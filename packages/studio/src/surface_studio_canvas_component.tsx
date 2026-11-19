@@ -1,4 +1,13 @@
-import { useState, useEffect, type JSX } from "react";
+import {
+  useState,
+  useRef,
+  useEffect,
+  type JSX,
+  type DragEvent,
+  type ChangeEvent,
+} from "react";
+
+import type { StudioFileMeta } from "./surface_studio_layer_panel_component";
 
 export interface StudioCanvasProgress {
   readonly percent: number;
@@ -7,9 +16,10 @@ export interface StudioCanvasProgress {
 
 /**
  * Main canvas panel (role: component). Matches the reference UI:
- * top zoom toolbar, large center preview mockup with label,
- * bottom quality/resolution/preview/render controls — all inside one
- * flex column so the bottom bar never overlaps the canvas.
+ * top zoom toolbar (with upload + re-inspect actions), large center
+ * preview mockup or empty-state dropzone, bottom quality/resolution/
+ * preview/render controls — all inside one flex column so the bottom
+ * bar never overlaps the canvas.
  *
  * The `runId` / `progress` props drive the real pipeline notification bar
  * in place of the old 1.2s fake timer. Quality / Resolution selectors are
@@ -20,6 +30,10 @@ export interface StudioCanvasProps {
   onRender?: (settings: { quality: string; resolution: string }) => void;
   readonly runId?: string | null;
   readonly progress?: StudioCanvasProgress | null;
+  readonly onPickFile?: (file: File) => void;
+  readonly onReinspect?: () => void;
+  readonly hasDocument?: boolean;
+  readonly fileMeta?: StudioFileMeta;
 }
 
 export function StudioCanvas({
@@ -27,6 +41,10 @@ export function StudioCanvas({
   onRender,
   runId,
   progress,
+  onPickFile,
+  onReinspect,
+  hasDocument = false,
+  fileMeta,
 }: StudioCanvasProps): JSX.Element {
   const [zoom, setZoom] = useState(78);
   const [quality, setQuality] = useState<"Low" | "Med" | "High">("High");
@@ -34,6 +52,8 @@ export function StudioCanvas({
   const [hasRendered, setHasRendered] = useState(false);
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
   const [localNotification, setLocalNotification] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // The real pipeline state (runId + progress) takes precedence over the
   // local cosmetic notification so the bar reflects the live run.
@@ -51,6 +71,32 @@ export function StudioCanvas({
   const handleZoomIn = () => setZoom((z) => Math.min(200, z + 10));
   const handleZoomFit = () => setZoom(78);
   const handleZoomActual = () => setZoom(100);
+
+  // Delegate file pick / drag-drop to the container through onPickFile.
+  // The canvas component stays passive (AES201 / AES406).
+  const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
+    // Prevent flickering when cursor moves across stage child elements.
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+      setIsDragging(false);
+    }
+  };
+
+  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      onPickFile?.(e.dataTransfer.files[0]);
+    }
+  };
+
+  const handleFileInputChange = (e: ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      onPickFile?.(e.target.files[0]);
+    }
+    // Clear the input value so selecting the same file path consecutively
+    // triggers onChange.
+    e.target.value = "";
+  };
 
   const handleRenderClick = () => {
     if (activeRun && isRendering) return;
@@ -106,8 +152,44 @@ export function StudioCanvas({
       aria-label="Studio canvas"
       data-testid="studio-canvas"
     >
+      <input
+        type="file"
+        ref={fileInputRef}
+        style={{ display: "none" }}
+        accept=".psd,image/*"
+        onChange={handleFileInputChange}
+        aria-hidden="true"
+        data-testid="studio-canvas-file-input"
+      />
+
       <div className="pt-studio-canvas-header">
         <div className="pt-studio-canvas-toolbar">
+          <button
+            type="button"
+            className="pt-studio-canvas-btn pt-studio-canvas-upload-btn"
+            onClick={() => fileInputRef.current?.click()}
+            aria-label="Upload PSD document"
+            title="Upload PSD document"
+            data-testid="studio-upload-btn"
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>
+              upload
+            </span>
+            Upload
+          </button>
+          {hasDocument ? (
+            <button
+              type="button"
+              className="pt-studio-canvas-btn"
+              onClick={onReinspect}
+              aria-label="Re-inspect PSD document"
+              title="Re-inspect PSD document"
+              data-testid="studio-reinspect-btn"
+            >
+              ↻
+            </button>
+          ) : null}
+          <span className="pt-studio-canvas-divider-v" aria-hidden="true" />
           <button
             type="button"
             className="pt-studio-canvas-btn"
@@ -150,48 +232,97 @@ export function StudioCanvas({
         </div>
       </div>
 
-      <div className="pt-studio-canvas-stage">
-        <div
-          className="pt-studio-canvas-frame"
-          style={{
-            transform: `scale(${zoom / 100})`,
-            transformOrigin: "center center",
-            transition: "transform 0.15s ease-out",
-          }}
-        >
-          <div className="pt-studio-canvas-preview">
-            <svg
-              width="64"
-              height="64"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-              className="pt-studio-canvas-icon"
+      <div
+        className="pt-studio-canvas-stage"
+        data-testid="studio-canvas-stage"
+        onDragOver={(e) => {
+          e.preventDefault();
+          setIsDragging(true);
+        }}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
+        {hasDocument ? (
+          <>
+            <div
+              className="pt-studio-canvas-frame"
+              style={{
+                transform: `scale(${zoom / 100})`,
+                transformOrigin: "center center",
+                transition: "transform 0.15s ease-out",
+              }}
             >
-              <rect
-                x="3"
-                y="3"
-                width="18"
-                height="18"
-                rx="3"
-                stroke="currentColor"
-                strokeWidth="1.2"
-              />
-              <circle cx="8.5" cy="8.5" r="1.75" fill="currentColor" />
-              <path
-                d="m3 17 5-5 4 4 3-3 6 6"
-                stroke="currentColor"
-                strokeWidth="1.2"
-                strokeLinejoin="round"
-                fill="none"
-              />
-            </svg>
-            <span className="pt-studio-canvas-label">img</span>
+              <div className="pt-studio-canvas-preview">
+                <svg
+                  width="64"
+                  height="64"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  aria-hidden="true"
+                  className="pt-studio-canvas-icon"
+                >
+                  <rect
+                    x="3"
+                    y="3"
+                    width="18"
+                    height="18"
+                    rx="3"
+                    stroke="currentColor"
+                    strokeWidth="1.2"
+                  />
+                  <circle cx="8.5" cy="8.5" r="1.75" fill="currentColor" />
+                  <path
+                    d="m3 17 5-5 4 4 3-3 6 6"
+                    stroke="currentColor"
+                    strokeWidth="1.2"
+                    strokeLinejoin="round"
+                    fill="none"
+                  />
+                </svg>
+                <span className="pt-studio-canvas-label">img</span>
+              </div>
+              <span
+                className="pt-studio-canvas-chip"
+                title={fileMeta?.name}
+                data-testid="studio-canvas-chip"
+              >
+                {fileMeta?.name
+                  ? `${fileMeta.name}${fileMeta.dimensions ? ` · ${fileMeta.dimensions} PX` : ""}`
+                  : "CANVAS PREVIEW · 3000 × 3000 PX"}
+              </span>
+            </div>
+            {isDragging ? (
+              <div className="pt-studio-canvas-drag-overlay">
+                <span>Drop new .PSD to replace</span>
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <div
+            className={`pt-studio-canvas-dropzone${isDragging ? " pt-studio-canvas-dropzone-drag" : ""}`}
+            onClick={() => fileInputRef.current?.click()}
+            role="button"
+            tabIndex={0}
+            aria-label="Drop PSD file or click to browse"
+            data-testid="studio-canvas-empty-dropzone"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                fileInputRef.current?.click();
+              }
+            }}
+          >
+            <span className="material-symbols-outlined pt-studio-canvas-dropzone-icon">
+              cloud_upload
+            </span>
+            <span className="pt-studio-canvas-dropzone-label">
+              {isDragging ? "Drop PSD file to inspect" : "Click or drag new .PSD to replace"}
+            </span>
+            <span className="pt-studio-canvas-dropzone-hint">
+              Photoshop CC 2024+ · Max 500 MB
+            </span>
           </div>
-          <span className="pt-studio-canvas-chip">
-            CANVAS PREVIEW · 3000 × 3000 PX
-          </span>
-        </div>
+        )}
 
         {renderNotification ? (
           <div
