@@ -2628,7 +2628,6 @@ body:has(.pt-app-page) {
 
 .pt-queue-main {
   position: relative;
-  z-index: 10;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -2663,7 +2662,8 @@ body:has(.pt-app-page) {
   position: absolute;
   right: 0.5rem;
   top: 0.5rem;
-  z-index: 10;
+  /* Escape the .pt-queue-main stacking context and sit above .pt-header (z-index 50). */
+  z-index: 60;
 }
 
 .pt-queue-head-icon {
@@ -2777,7 +2777,7 @@ body:has(.pt-app-page) {
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
   min-width: 0;
-  min-height: 10rem;
+  min-height: 14rem;
   overflow: hidden;
 }
 
@@ -2798,7 +2798,7 @@ body:has(.pt-app-page) {
     0 44px 80px -20px rgba(0, 0, 0, 0.9),
     0 0 0 1px rgba(255, 255, 255, 0.04),
     inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
-  min-height: 12rem;
+  min-height: 16rem;
 }
 
 .pt-queue-banner-head {
