@@ -188,6 +188,10 @@ class SystemOrchestrator(ISystemAggregate):
             return SystemResponseVO(
                 operation=op, workspace_init=self.init_workspace(request.target_dir)
             )
+        if op is SystemOperationVO.LIST_RUNS:
+            return SystemResponseVO(
+                operation=op, runs_list=self.list_runs()
+            )
         raise SystemControllerError(
             SystemErrorCode.VALIDATION_FAILED,
             MessageVO(value=f"Unknown System operation: {op}"),

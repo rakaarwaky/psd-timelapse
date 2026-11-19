@@ -6,6 +6,11 @@
  */
 
 import { ApiTransportError } from "./taxonomy_client_error.js";
+import type {
+  BooleanVO,
+  ErrorCodeVO,
+  StageVO,
+} from "./taxonomy_client_vo.js";
 
 /**
  * Parse an SSE chunk into individual event frames.
@@ -85,28 +90,34 @@ export function parseJsonSafely<T = unknown>(text: string, fallback: T = null as
  * - 400, 404, 422, and other 4xx: retryable = false
  */
 export function normalizeErrorEnvelope(status: number, json: unknown): ApiTransportError {
-  let code = `HTTP_${status}`;
-  let message = `Request failed with status ${status}`;
-  let stage: string | undefined;
+  let code: ErrorCodeVO = { value: `HTTP_${status}` };
+  let message: { value: string } = { value: `Request failed with status ${status}` };
+  let stage: StageVO | undefined;
 
   if (typeof json === "object" && json !== null && "error" in json) {
     const err = (json as Record<string, unknown>).error;
     if (typeof err === "object" && err !== null) {
       const errObj = err as Record<string, unknown>;
-      if (typeof errObj.code === "string") code = errObj.code;
-      if (typeof errObj.message === "string") message = errObj.message;
-      if (typeof errObj.stage === "string") stage = errObj.stage;
+      if (typeof errObj.code === "string") code = { value: errObj.code };
+      if (typeof errObj.message === "string") message = { value: errObj.message };
+      if (typeof errObj.stage === "string") stage = { value: errObj.stage };
     }
   }
 
-  let retryable: boolean;
+  let retryable: BooleanVO;
   if (status === 408 || status === 425 || status === 429 || status >= 500) {
-    retryable = true;
+    retryable = { value: true };
   } else if (status === 409) {
-    retryable = code === "ACTIVE_JOB_CONFLICT";
+    retryable = { value: code.value === "ACTIVE_JOB_CONFLICT" };
   } else {
-    retryable = false;
+    retryable = { value: false };
   }
 
-  return new ApiTransportError(message, code, status, retryable, stage);
+  return new ApiTransportError(
+    message,
+    code,
+    { value: status },
+    retryable,
+    stage,
+  );
 }

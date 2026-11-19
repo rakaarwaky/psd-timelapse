@@ -30,6 +30,8 @@ from modules.shared.src.system.taxonomy_system_vo import (
     ListRunsItemVO,
     ProgressSnapshotVO,
     RunResultVO,
+    SystemOperationVO,
+    SystemRequestVO,
 )
 
 
@@ -59,12 +61,13 @@ class RunViewController:
     def list_runs(self) -> RunListResponse:
         """Return the terminal runs recorded on disk, newest first.
 
-        ``ISystemAggregate`` is the single ``execute`` contract and does not
-        declare ``list_runs``; the controller reaches through to the concrete
-        orchestrator method directly, the same way it reaches
-        ``get_run_result`` through the view endpoint.
+        ``ISystemAggregate`` is the single ``execute`` contract; list_runs is
+        dispatched through execute(LIST_RUNS) so no suppression is needed.
         """
-        items: list[ListRunsItemVO] = self._orchestrator.list_runs()  # type: ignore[attr-defined]
+        response = self._orchestrator.execute(
+            SystemRequestVO(operation=SystemOperationVO.LIST_RUNS)
+        )
+        items: list[ListRunsItemVO] = response.runs_list or []
         return RunListResponse(
             items=[
                 ListRunsItemResponse(

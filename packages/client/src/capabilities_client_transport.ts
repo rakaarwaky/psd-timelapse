@@ -11,6 +11,10 @@ import {
   TIMEOUT_DEFAULT_MS,
 } from "../../shared/src/client/taxonomy_client_constant.js";
 import { NetworkConnectionError } from "../../shared/src/client/taxonomy_client_error.js";
+import type {
+  CauseVO,
+  ClientRoutePathVO,
+} from "../../shared/src/client/taxonomy_client_vo.js";
 import { normalizeErrorEnvelope } from "../../shared/src/client/utility_client_parser.js";
 import { buildApiUrl } from "../../shared/src/client/utility_client_url.js";
 
@@ -29,12 +33,16 @@ export class ClientTransport implements IClientTransportProtocol {
     this.baseUrl = options?.baseUrl ?? API_BASE_URL_DEFAULT;
   }
 
-  async get<T>(path: string, signal?: AbortSignal): Promise<T> {
-    return this.request<T>("GET", path, undefined, signal);
+  async get<T>(path: ClientRoutePathVO, signal?: AbortSignal): Promise<T> {
+    return this.request<T>("GET", path.value, undefined, signal);
   }
 
-  async post<T, B = unknown>(path: string, body?: B, signal?: AbortSignal): Promise<T> {
-    return this.request<T>("POST", path, body, signal);
+  async post<T, B = unknown>(
+    path: ClientRoutePathVO,
+    body?: B,
+    signal?: AbortSignal,
+  ): Promise<T> {
+    return this.request<T>("POST", path.value, body, signal);
   }
 
   // ─── Block 3: Module Helpers ───
@@ -63,18 +71,29 @@ export class ClientTransport implements IClientTransportProtocol {
         signal,
       });
     } catch (err: unknown) {
+      const cause: CauseVO | undefined =
+        err instanceof Error ? { value: err } : undefined;
       if (callerSignal?.aborted) {
-        throw new NetworkConnectionError("Request cancelled by caller", err);
+        throw new NetworkConnectionError(
+          { value: "Request cancelled by caller" },
+          cause,
+        );
       }
       if (
         (err instanceof DOMException && err.name === "AbortError") ||
         timeoutSignal.aborted
       ) {
-        throw new NetworkConnectionError("Request timed out", err);
+        throw new NetworkConnectionError(
+          { value: "Request timed out" },
+          cause,
+        );
       }
       throw new NetworkConnectionError(
-        err instanceof Error ? err.message : "Network request failed",
-        err,
+        {
+          value:
+            err instanceof Error ? err.message : "Network request failed",
+        },
+        cause,
       );
     }
 

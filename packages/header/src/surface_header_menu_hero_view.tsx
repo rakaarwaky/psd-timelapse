@@ -6,7 +6,7 @@
  * component — all data flows through props.
  */
 
-import { ctaStyle } from "../../shared/src/utility_shared_cta";
+import { ctaStyle } from "../../shared/src/common/utility_shared_cta";
 
 export interface HeroCta {
   label: string;

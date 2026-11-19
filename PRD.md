@@ -106,7 +106,7 @@ Renderer encodes H.264 MP4 at 1080x1920, 30fps, CRF 18 from Compositor's scene g
 2. Renderer encodes H.264 MP4 at 1080x1920, 30fps, CRF 18.
 3. The MP4 output is written to the configured output directory.
 
-### PR-PSD-004: compositor
+### PR-PSD-004: client
 
 #### User Stories
 
@@ -124,7 +124,7 @@ Compositor assembles camera projections, canvas mapping, and frame composition f
 2. Compositor assembles scene graph frames.
 3. Frames are handed to Renderer for MP4 encoding.
 
-### PR-PSD-005: footer
+### PR-PSD-005: compositor
 
 #### User Stories
 
@@ -142,7 +142,7 @@ Gallery surface lists completed renders with featured highlight, recent grid, an
 2. Featured render and recent grid are displayed.
 3. User downloads or plays a completed render.
 
-### PR-PSD-006: gallery
+### PR-PSD-006: footer
 
 #### User Stories
 
@@ -160,7 +160,7 @@ Homepage surface renders hero, features grid, showcase reel, workflow steps, CTA
 2. Marketing sections are rendered with shared design tokens.
 3. CTA links route to studio or queue pages.
 
-### PR-PSD-007: header
+### PR-PSD-007: gallery
 
 #### User Stories
 
@@ -178,7 +178,7 @@ Queue surface shows active, queued, and completed jobs with pause and cancel con
 2. Active and completed jobs are displayed.
 3. User pauses or cancels a queued job.
 
-### PR-PSD-008: home
+### PR-PSD-008: header
 
 #### User Stories
 
@@ -196,7 +196,7 @@ Renderer encodes scene graph frames into H.264 MP4 at 1080x1920, 30fps, CRF 18.
 2. Frames are encoded to H.264 MP4.
 3. The MP4 is written to the output directory.
 
-### PR-PSD-009: queue
+### PR-PSD-009: home
 
 #### User Stories
 
@@ -214,7 +214,7 @@ Scripting module reads the PSD file, classifies layers, computes sequential timi
 2. Layers are classified and timing is computed.
 3. The scripting manifest is written for Animator.
 
-### PR-PSD-010: renderer
+### PR-PSD-010: queue
 
 #### User Stories
 
@@ -232,7 +232,7 @@ Shared module provides taxonomy value objects, state constants, and common error
 2. Modules import shared types.
 3. No module duplicates shared definitions.
 
-### PR-PSD-011: scripting
+### PR-PSD-011: renderer
 
 #### User Stories
 
@@ -250,7 +250,7 @@ Scripting module reads the PSD file, classifies layers, computes sequential timi
 2. Layers are classified and timing is computed.
 3. The scripting manifest is written for Animator.
 
-### PR-PSD-012: shell
+### PR-PSD-012: scripting
 
 #### User Stories
 
@@ -268,7 +268,7 @@ Shell surface is a passive React layout (`ShellLayout`) that composes the shared
 2. `ShellLayout` renders the header, optional hero, content, and footer slots.
 3. The `pt-shell pt-app-page` wrapper activates the shared dark glassmorphism canvas.
 
-### PR-PSD-013: studio
+### PR-PSD-013: shell
 
 #### User Stories
 
@@ -286,7 +286,25 @@ Studio landing surface is a passive React surface that sells Timelapse Studio wi
 2. Studio landing page renders.
 3. CTA routes to the dashboard.
 
-### PR-PSD-014: system
+### PR-PSD-014: studio
+
+#### User Stories
+
+| As a | I want | So that | Priority |
+|------|--------|---------|----------|
+| Designer | to see the studio landing surface | I can enter the Timelapse Studio experience | P1 |
+
+#### Proposed Solution
+
+Studio landing surface is a passive React surface that sells Timelapse Studio with hero, features, showcase, and CTA sections.
+
+#### Main User Flow
+
+1. User navigates to #studio.
+2. Studio landing page renders.
+3. CTA routes to the dashboard.
+
+### PR-PSD-015: system
 
 #### User Stories
 

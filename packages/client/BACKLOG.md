@@ -42,12 +42,6 @@ Blocked: none.
 |----|---------|-----------|----------|-------|------------------|-------|--------------|---------|
 | FR-CLIENT-005 | FRD.md | System Health & Configuration Diagnostics | P1 | Done | Implemented and tested | @raka | FR-CLIENT-001 | 2026-11-18 |
 
-### FR-CLIENT-006
-
-| ID | FRD Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
-|----|---------|-----------|----------|-------|------------------|-------|--------------|---------|
-| FR-CLIENT-006 | FRD.md | Orchestration & Composition Root | P2 | Done | Aggregate facade wired; DI container created; full integration tests added | @raka | FR-CLIENT-001 through FR-CLIENT-005 | 2026-11-18 |
-
 ## Reference
 
 | Artifact | Purpose | Link |
