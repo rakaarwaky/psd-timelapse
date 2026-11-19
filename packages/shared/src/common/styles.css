@@ -5068,7 +5068,7 @@ body:has(.pt-app-page) {
   justify-content: center;
   width: 1.21875rem;
   height: 1.21875rem;
-  border-radius: var(--pt-radius-sm);
+  border-radius: var(--pt-radius-md);
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(255, 255, 255, 0.03);
   color: #e2e6ee;
@@ -5164,10 +5164,13 @@ body:has(.pt-app-page) {
 }
 
 .pt-studio-canvas-upload-btn {
-  width: auto;
-  padding: 0 0.5625rem;
+  width: 4.5rem;
+  height: 1.21875rem;
+  flex-shrink: 0;
+  padding: 0;
   gap: 0.28125rem;
-  font-size: 0.5625rem;
+  overflow: hidden;
+  font-size: 0.8125rem;
   font-weight: 500;
   font-family: var(--pt-font-mono);
   background: linear-gradient(
