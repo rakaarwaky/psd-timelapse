@@ -3,8 +3,8 @@
  * surface, no orchestrator, no business logic.
  */
 
-import { render, screen, fireEvent } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 
 import { HomeHeader } from "../src/surface_home_header_component";
 import type {
@@ -19,18 +19,15 @@ const defaultLinks: HomeNavLink[] = [
 ];
 
 function renderHeader(props: Partial<HomeHeaderProps> = {}) {
-  const onSettings = vi.fn();
   const base: HomeHeaderProps = {
     brandName: "PSD Timelapse",
     brandIcon: "motion_photos_on",
     queueCount: 2,
     navLinks: defaultLinks,
     isMobileMenuOpen: false,
-    onSettings,
     ...props,
   };
   render(<HomeHeader {...base} />);
-  return { onSettings };
 }
 
 describe("HomeHeader unit", () => {
@@ -58,10 +55,11 @@ describe("HomeHeader unit", () => {
     expect(screen.queryByLabelText("items in queue")).not.toBeInTheDocument();
   });
 
-  it("calls onSettings when Settings button is clicked", () => {
-    const { onSettings } = renderHeader();
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    expect(onSettings).toHaveBeenCalledTimes(1);
+  it("does not render Settings button", () => {
+    renderHeader();
+    expect(
+      screen.queryByRole("button", { name: "Settings" }),
+    ).not.toBeInTheDocument();
   });
 
   it("reflects mobile menu state closed on the header data attribute", () => {

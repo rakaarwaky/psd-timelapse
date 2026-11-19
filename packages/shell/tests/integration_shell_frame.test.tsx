@@ -31,7 +31,6 @@ describe("ShellLayout integration — app page frame", () => {
             queueCount={0}
             navLinks={NAV_LINKS}
             isMobileMenuOpen={false}
-            onSettings={() => {}}
             user={USER}
           />
         }
@@ -91,7 +90,6 @@ describe("ShellLayout integration — app page frame", () => {
             queueCount={0}
             navLinks={NAV_LINKS}
             isMobileMenuOpen={false}
-            onSettings={() => {}}
             user={USER}
           />
         }

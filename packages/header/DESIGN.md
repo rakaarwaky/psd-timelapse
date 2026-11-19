@@ -11,7 +11,7 @@ The header surface is a passive React surface (`surface_header_menu_component.ts
 | Variant      | Use case                                         | Token                        | Value                                      |
 | ------------ | ------------------------------------------------ | ---------------------------- | ------------------------------------------ |
 | Root section | Header page outer frame, `aria-label="Site header"` | `.header pt-shell`          | `--pt-background`, `--pt-on-surface`       |
-| Header bar   | Top bar with brand badge, nav, settings, user    | `.header__bar pt-header`    | `--pt-surface-dim`, `--pt-outline-variant` |
+| Header bar   | Top bar with brand badge, nav, user              | `.header__bar pt-header`    | `--pt-surface-dim`, `--pt-outline-variant` |
 | Brand badge  | Brand icon + brand name                          | `.header__brand`            | `--pt-font-headline`, `--pt-brand`         |
 | Nav link     | Capsule nav item with active pill                | `.header__nav-item`         | `--pt-surface-lowest`, hover lift          |
 | Queue badge  | Item count overlay on nav link                   | `.header__queue-badge`      | `--pt-brand-container`, `--pt-on-brand`    |
@@ -36,7 +36,6 @@ The header surface is a passive React surface (`surface_header_menu_component.ts
 | brandIcon       | Brand icon material symbol       | `HeaderMenuProps.brandIcon`           | `string`, required                  |
 | queueCount      | Number of items in queue         | `HeaderMenuProps.queueCount`          | `number`, default 0                 |
 | navLinks        | Navigation link list             | `HeaderMenuProps.navLinks`            | `NavLink[]`, required               |
-| onSettings      | Settings click handler           | `HeaderMenuProps.onSettings`          | `() => void`, required              |
 | user            | Optional user profile            | `HeaderMenuProps.user`                | `UserProfile or null`               |
 | activePage      | Active page identifier           | `HeaderMenuProps.activePage`          | `string or undefined`               |
 
@@ -69,7 +68,6 @@ The header surface is a passive React surface (`surface_header_menu_component.ts
 
 | Variant   | Use case                              | Token                               | Value                             |
 | --------- | ------------------------------------- | ----------------------------------- | --------------------------------- |
-| Settings  | Open settings dialog                  | `HeaderMenuProps.onSettings`        | `() => void`                      |
 | User      | Show user name/plan/initials          | `HeaderMenuProps.user`              | `UserProfile`                     |
 | Mobile    | Toggle mobile menu                    | `HeaderMenuProps.isMobileMenuOpen`  | `boolean`                         |
 

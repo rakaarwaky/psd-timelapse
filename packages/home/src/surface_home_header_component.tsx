@@ -17,16 +17,15 @@ export interface HomeHeaderProps {
   queueCount: number;
   navLinks: HomeNavLink[];
   isMobileMenuOpen: boolean;
-  onSettings: () => void;
   user?: HomeUserProfile;
 }
 
 /**
  * Passive component surface (role: component): fixed glass header with brand
- * glass badge, capsule nav (active pill + queue badge), settings icon, and user
- * profile. Holds no business logic; all data flows through props. Consumes
- * --pt-* tokens via inline var(--pt-*) and the shared .pt-glass/.pt-header
- * classes (AES201 row 13 compliant).
+ * glass badge, capsule nav (active pill + queue badge), and user profile.
+ * Holds no business logic; all data flows through props. Consumes --pt-*
+ * tokens via inline var(--pt-*) and the shared .pt-glass/.pt-header classes
+ * (AES201 row 13 compliant).
  */
 export function HomeHeader({
   brandName,
@@ -34,7 +33,6 @@ export function HomeHeader({
   queueCount,
   navLinks,
   isMobileMenuOpen,
-  onSettings,
   user,
 }: HomeHeaderProps) {
   const queueLabel =
@@ -76,20 +74,8 @@ export function HomeHeader({
         </nav>
 
         <div className="pt-header-actions">
-          <button
-            type="button"
-            className="pt-icon-btn"
-            aria-label="Settings"
-            onClick={onSettings}
-          >
-            <span className="material-symbols-outlined" aria-hidden="true">
-              settings
-            </span>
-          </button>
-
           {user ? (
             <div className="pt-header-user-group">
-              <span className="pt-header-divider" />
               <div className="pt-header-user">
                 <div className="pt-header-user-text">
                   <span className="pt-header-user-name">{user.name}</span>
