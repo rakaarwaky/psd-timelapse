@@ -460,28 +460,29 @@ export function StudioCanvas({
             </div>
           </div>
 
-          <button
-            type="button"
-            className="pt-studio-bottom-preview"
-            onClick={handlePreviewClick}
-            aria-label="Preview rendered result"
-            title="Preview rendered result"
-            style={{
-              borderColor: hasRendered ? "rgba(255, 255, 255, 0.35)" : undefined,
-              color: hasRendered ? "#ffffff" : "#e2e6ee",
-            }}
-          >
-            <span
-              className="material-symbols-outlined"
+          <div className="pt-studio-bottom-actions">
+            <button
+              type="button"
+              className="pt-studio-bottom-preview"
+              onClick={handlePreviewClick}
+              aria-label="Preview rendered result"
+              title="Preview rendered result"
               style={{
-                fontSize: "18px",
-                color: hasRendered ? "#ffffff" : "#8b919d",
+                borderColor: hasRendered ? "rgba(255, 255, 255, 0.35)" : undefined,
+                color: hasRendered ? "#ffffff" : "#e2e6ee",
               }}
             >
-              visibility
-            </span>
-            Preview
-          </button>
+              <span
+                className="material-symbols-outlined"
+                style={{
+                  fontSize: "18px",
+                  color: hasRendered ? "#ffffff" : "#8b919d",
+                }}
+              >
+                visibility
+              </span>
+              Preview
+            </button>
 
             <button
               type="button"
@@ -499,6 +500,7 @@ export function StudioCanvas({
               </span>
               {isRendering ? "RENDERING..." : "RENDER"}
             </button>
+          </div>
         </div>
       </footer>
 
