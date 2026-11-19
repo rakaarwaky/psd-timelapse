@@ -74,18 +74,34 @@ export function StudioCanvas({
 
   // Delegate file pick / drag-drop to the container through onPickFile.
   // The canvas component stays passive (AES201 / AES406).
-  const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
-    // Prevent flickering when cursor moves across stage child elements.
-    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+  //
+  // Drag-flicker guard: DragEvent.relatedTarget is null in browsers, so we
+  // use a counter incremented on onDragEnter and decremented on onDragLeave.
+  // Only clear isDragging when the counter reaches zero (pointer left the
+  // stage subtree entirely).
+  const dragCounterRef = useRef(0);
+
+  const handleDragEnter = () => {
+    dragCounterRef.current += 1;
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = () => {
+    dragCounterRef.current = Math.max(0, dragCounterRef.current - 1);
+    if (dragCounterRef.current === 0) {
       setIsDragging(false);
     }
   };
 
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
+    dragCounterRef.current = 0;
     setIsDragging(false);
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      onPickFile?.(e.dataTransfer.files[0]);
+      const file = e.dataTransfer.files[0];
+      if (file && (file.type.startsWith("image/") || file.name.toLowerCase().endsWith(".psd"))) {
+        onPickFile?.(file);
+      }
     }
   };
 
@@ -235,9 +251,9 @@ export function StudioCanvas({
       <div
         className="pt-studio-canvas-stage"
         data-testid="studio-canvas-stage"
+        onDragEnter={handleDragEnter}
         onDragOver={(e) => {
           e.preventDefault();
-          setIsDragging(true);
         }}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}

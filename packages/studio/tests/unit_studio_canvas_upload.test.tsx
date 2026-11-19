@@ -62,10 +62,10 @@ describe("StudioCanvas — empty state dropzone", () => {
     const clickSpy = vi.spyOn(fileInput, "click");
 
     const dropzone = screen.getByTestId("studio-canvas-empty-dropzone");
-    const preventDefaultSpy = vi.fn();
-    fireEvent.keyDown(dropzone, { key: "Enter", preventDefault: preventDefaultSpy });
+    const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    dropzone.dispatchEvent(event);
     expect(clickSpy).toHaveBeenCalledTimes(1);
-    expect(preventDefaultSpy).toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(true);
   });
 
   it("pressing Space on dropzone triggers file input click and preventDefault", () => {
@@ -74,10 +74,10 @@ describe("StudioCanvas — empty state dropzone", () => {
     const clickSpy = vi.spyOn(fileInput, "click");
 
     const dropzone = screen.getByTestId("studio-canvas-empty-dropzone");
-    const preventDefaultSpy = vi.fn();
-    fireEvent.keyDown(dropzone, { key: " ", preventDefault: preventDefaultSpy });
+    const event = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+    dropzone.dispatchEvent(event);
     expect(clickSpy).toHaveBeenCalledTimes(1);
-    expect(preventDefaultSpy).toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(true);
   });
 });
 
@@ -116,12 +116,56 @@ describe("StudioCanvas — drag-and-drop", () => {
     expect(onPickFile).toHaveBeenCalledWith(fakeFile);
   });
 
+  it("drop with image file type calls onPickFile", () => {
+    const onPickFile = vi.fn();
+    renderCanvas({ onPickFile, hasDocument: false });
+
+    const stage = screen.getByTestId("studio-canvas-stage");
+    const fakeFile = new File(["img"], "photo.png", {
+      type: "image/png",
+    });
+
+    fireEvent.drop(stage, {
+      dataTransfer: { files: [fakeFile] },
+    });
+
+    expect(onPickFile).toHaveBeenCalledTimes(1);
+    expect(onPickFile).toHaveBeenCalledWith(fakeFile);
+  });
+
+  it("drop with non-PSD/image file does not call onPickFile", () => {
+    const onPickFile = vi.fn();
+    renderCanvas({ onPickFile, hasDocument: false });
+
+    const stage = screen.getByTestId("studio-canvas-stage");
+    const fakeFile = new File(["txt"], "notes.txt", {
+      type: "text/plain",
+    });
+
+    fireEvent.drop(stage, {
+      dataTransfer: { files: [fakeFile] },
+    });
+
+    expect(onPickFile).not.toHaveBeenCalled();
+  });
+
   it("shows drag overlay on drag-over when hasDocument is true", () => {
     renderCanvas({ hasDocument: true });
     const stage = screen.getByTestId("studio-canvas-stage");
 
-    fireEvent.dragOver(stage, { preventDefault: vi.fn() });
+    fireEvent.dragEnter(stage);
     expect(screen.getByText("Drop new .PSD to replace")).toBeInTheDocument();
+  });
+
+  it("hides drag overlay after dragLeave resets isDragging", () => {
+    renderCanvas({ hasDocument: true });
+    const stage = screen.getByTestId("studio-canvas-stage");
+
+    fireEvent.dragEnter(stage);
+    expect(screen.getByText("Drop new .PSD to replace")).toBeInTheDocument();
+
+    fireEvent.dragLeave(stage);
+    expect(screen.queryByText("Drop new .PSD to replace")).not.toBeInTheDocument();
   });
 });
 
