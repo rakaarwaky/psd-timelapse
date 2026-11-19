@@ -80,11 +80,6 @@ export function HomeHero({
     <section className="pt-container" aria-label="Hero" data-testid="hero">
       <div className="pt-hero">
         <div className="pt-hero-copy" data-testid="hero-card">
-          <span className="pt-hero-tag" data-testid="hero-tag">
-            <span className="pt-hero-tag-dot" aria-hidden="true" />
-            {tag}
-          </span>
-
           <h1 className="pt-hero-headline" data-testid="hero-headline">
             <span className="pt-hero-headline-line">{headline}</span>{" "}
             <span className="pt-hero-headline-accent">{headlineAccent}</span>
@@ -170,13 +165,9 @@ export function HomeHero({
                 </span>
               </div>
               <div className="pt-window-right">
-                <span className="pt-window-live">
+                <span className="pt-window-live" data-testid="hero-canvas-status">
                   <span className="pt-window-live-dot" aria-hidden="true" />
-                  <span data-testid="hero-canvas-status">{canvasStatus}</span>
-                  <span> render engine</span>
-                </span>
-                <span className="pt-window-fps" data-testid="hero-canvas-fps">
-                  {canvasFps}
+                  {canvasStatus}
                 </span>
               </div>
             </div>
