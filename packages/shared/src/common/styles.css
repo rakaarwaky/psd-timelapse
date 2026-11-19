@@ -2640,6 +2640,7 @@ body:has(.pt-app-page) {
 .pt-queue-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
   gap: 1rem;
   padding: 0.25rem;
