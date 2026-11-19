@@ -5671,7 +5671,7 @@ body:has(.pt-app-page) {
    - White glowing bg for selected option */
 .pt-studio-quality-slider {
   display: inline-flex;
-  align-items: center;
+  align-items: stretch;
   position: relative;
   isolation: isolate;
   padding: 0.1875rem;
@@ -5686,7 +5686,7 @@ body:has(.pt-app-page) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.1875rem 0.625rem;
+  padding: 0 0.625rem;
   border-radius: var(--pt-radius-full);
   background: rgba(13, 17, 23, 0.7);
   border: 1px solid rgba(255, 255, 255, 0.08);
