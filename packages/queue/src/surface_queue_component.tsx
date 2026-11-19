@@ -429,21 +429,23 @@ export function QueueSurface({
             aria-label={ariaLabelQueued ?? "Queued renders"}
           >
             <QueueBannerHead icon="hourglass_top" title="Queued" />
-            {visibleQueued.length > 0 ? (
-              <div className="pt-queue-panel">
-                {visibleQueued.map((item) => (
-                  <QueuedRow
-                    key={item.id}
-                    item={item}
-                    onRemove={handleRemoveQueued}
-                  />
-                ))}
-              </div>
-            ) : (
-              <div className="pt-queue-card pt-queue-card-idle">
-                <p className="pt-queue-empty">No queued renders.</p>
-              </div>
-            )}
+            <div className="pt-queue-scroll pt-glass-scrollbar">
+              {visibleQueued.length > 0 ? (
+                <div className="pt-queue-panel">
+                  {visibleQueued.map((item) => (
+                    <QueuedRow
+                      key={item.id}
+                      item={item}
+                      onRemove={handleRemoveQueued}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="pt-queue-card pt-queue-card-idle">
+                  <p className="pt-queue-empty">No queued renders.</p>
+                </div>
+              )}
+            </div>
           </section>
 
           <section
@@ -451,20 +453,22 @@ export function QueueSurface({
             aria-label={ariaLabelActive ?? "Active processing"}
           >
             <QueueBannerHead icon="bolt" title="Active" />
-            {active.run !== null ? (
-              <ActiveProcessing
-                run={active.run}
-                progress={active.progress}
-                imageSrc={activeImageSrc}
-                onPause={handleTogglePause}
-                onCancel={onCancel}
-                isPaused={pausedRunIds.has(active.run.run_id)}
-              />
-            ) : (
-              <div className="pt-queue-card pt-queue-card-idle">
-                <p className="pt-queue-empty">No active render.</p>
-              </div>
-            )}
+            <div className="pt-queue-scroll pt-glass-scrollbar">
+              {active.run !== null ? (
+                <ActiveProcessing
+                  run={active.run}
+                  progress={active.progress}
+                  imageSrc={activeImageSrc}
+                  onPause={handleTogglePause}
+                  onCancel={onCancel}
+                  isPaused={pausedRunIds.has(active.run.run_id)}
+                />
+              ) : (
+                <div className="pt-queue-card pt-queue-card-idle">
+                  <p className="pt-queue-empty">No active render.</p>
+                </div>
+              )}
+            </div>
           </section>
 
           <section
@@ -492,21 +496,23 @@ export function QueueSurface({
                 </div>
               }
             />
-            {visibleCompleted.length > 0 ? (
-              <div className="pt-queue-done-grid">
-                {visibleCompleted.map((item) => (
-                  <CompletedCard
-                    key={item.id}
-                    item={item}
-                    onDownload={onDownload ?? (() => undefined)}
-                  />
-                ))}
-              </div>
-            ) : (
-              <div className="pt-queue-card pt-queue-card-idle">
-                <p className="pt-queue-empty">No completed renders.</p>
-              </div>
-            )}
+            <div className="pt-queue-scroll pt-glass-scrollbar">
+              {visibleCompleted.length > 0 ? (
+                <div className="pt-queue-done-grid">
+                  {visibleCompleted.map((item) => (
+                    <CompletedCard
+                      key={item.id}
+                      item={item}
+                      onDownload={onDownload ?? (() => undefined)}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="pt-queue-card pt-queue-card-idle">
+                  <p className="pt-queue-empty">No completed renders.</p>
+                </div>
+              )}
+            </div>
           </section>
         </div>
       </main>
