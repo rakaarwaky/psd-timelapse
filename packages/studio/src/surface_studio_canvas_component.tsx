@@ -223,30 +223,32 @@ export function StudioCanvas({
             {zoom}%
           </button>
           <span className="pt-studio-canvas-toolbar-spacer" aria-hidden="true" />
-          <button
-            type="button"
-            className="pt-studio-canvas-btn pt-studio-canvas-upload-btn"
-            onClick={() => fileInputRef.current?.click()}
-            aria-label="Upload PSD document"
-            title="Upload PSD document"
-            data-testid="studio-upload-btn"
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>
-              upload
-            </span>
-            Upload
-          </button>
           {hasDocument ? (
-            <button
-              type="button"
-              className="pt-studio-canvas-btn"
-              onClick={onReinspect}
-              aria-label="Re-inspect PSD document"
-              title="Re-inspect PSD document"
-              data-testid="studio-reinspect-btn"
-            >
-              ↻
-            </button>
+            <>
+              <button
+                type="button"
+                className="pt-studio-canvas-btn pt-studio-canvas-upload-btn"
+                onClick={() => fileInputRef.current?.click()}
+                aria-label="Replace PSD document"
+                title="Replace PSD document"
+                data-testid="studio-upload-btn"
+              >
+                <span className="material-symbols-outlined">
+                  upload
+                </span>
+                Replace
+              </button>
+              <button
+                type="button"
+                className="pt-studio-canvas-btn"
+                onClick={onReinspect}
+                aria-label="Re-inspect PSD document"
+                title="Re-inspect PSD document"
+                data-testid="studio-reinspect-btn"
+              >
+                ↻
+              </button>
+            </>
           ) : null}
         </div>
       </div>
@@ -486,14 +488,12 @@ export function StudioCanvas({
 
             <button
               type="button"
-              className="pt-studio-bottom-render"
+              className={`pt-studio-bottom-render${
+                !hasDocument ? " pt-studio-bottom-render--empty" : ""
+              }`}
               onClick={handleRenderClick}
               disabled={isRendering}
               aria-busy={isRendering}
-              style={{
-                opacity: isRendering ? 0.75 : 1,
-                cursor: isRendering ? "not-allowed" : "pointer",
-              }}
             >
               <span className="material-symbols-outlined">
                 {isRendering ? "hourglass_empty" : "play_arrow"}
