@@ -5015,12 +5015,12 @@ body:has(.pt-app-page) {
 }
 
 .pt-studio-sidebar {
-  width: 340px;
+  width: 400px;
   flex: none;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  min-width: 340px;
+  min-width: 400px;
 }
 
 /* ── Canvas panel ── */
