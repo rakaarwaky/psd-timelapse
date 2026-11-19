@@ -12,6 +12,9 @@ import {
  * the layer stack — LAYERS header with count badge, search filter, and
  * scrollable layer rows with visibility toggle and select.
  *
+ * Without a live inspect payload (no PSD imported) the panel renders an
+ * empty-state message instead of any placeholder layers.
+ *
  * File upload, drag-drop, and re-inspection live in StudioCanvas.
  * (AES201 / AES406 — no smart logic here.)
  */
@@ -36,21 +39,6 @@ export interface StudioLayerPanelProps {
   readonly onSelectLayer?: (layerId: string) => void;
 }
 
-// Fallback layer stack, used only when the `layers` prop is absent
-// (no live inspect payload available).
-const DEFAULT_LAYERS: readonly StudioLayerRow[] = [
-  { id: "L1", label: "Collar & Neck Ribbing", visible: true },
-  { id: "L2", label: "Chest Graphic & Print Artwork", visible: true },
-  { id: "L3", label: "Front Kangaroo Pocket", visible: true },
-  { id: "L4", label: "Shadowing & Fabric Folds", visible: true },
-  { id: "L5", label: "Metal Zipper & Drawstring Hardware", visible: true },
-  { id: "L6", label: "Sleeve Rib Cuffs & Hem", visible: true },
-  { id: "L7", label: "Shoulder & Arm Seam Stitching", visible: true },
-  { id: "L8", label: "Base Fabric Body Silhouette", visible: true },
-  { id: "L9", label: "Technical Spec Annotations", visible: true },
-  { id: "L10", label: "Background Color & Canvas Grid", visible: true },
-];
-
 function hiddenLayerIds(layers: readonly StudioLayerRow[]): Set<string> {
   return new Set(
     layers.filter((l) => !l.visible).map((l) => l.id),
@@ -64,20 +52,20 @@ export function StudioLayerPanel({
 }: StudioLayerPanelProps): JSX.Element {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeLayerId, setActiveLayerId] = useState<string>(
-    () => layers?.[0]?.id ?? "L4",
+    () => layers?.[0]?.id ?? "",
   );
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(
     () => hiddenLayerIds(layers ?? []),
   );
 
   // Re-sync visibility / focus when the inspected layer set changes
-  // (a fresh inspectFull result replaces the fallback stack).
+  // (a fresh inspectFull result replaces the current stack).
   useEffect(() => {
     setHiddenIds(hiddenLayerIds(layers ?? []));
-    setActiveLayerId(layers?.[0]?.id ?? "L4");
+    setActiveLayerId(layers?.[0]?.id ?? "");
   }, [layers]);
 
-  const rawLayers = layers ?? DEFAULT_LAYERS;
+  const rawLayers = layers ?? [];
   const filteredLayers = rawLayers.filter((l) =>
     l.label.toLowerCase().includes(searchQuery.trim().toLowerCase()),
   );
@@ -158,7 +146,30 @@ export function StudioLayerPanel({
         </div>
 
         <ul className="pt-studio-sidebar-layers-list pt-glass-scrollbar" aria-label="Layer stack">
-          {filteredLayers.length > 0 ? (
+          {rawLayers.length === 0 ? (
+            <li
+              className="pt-studio-sidebar-layer-empty"
+              style={{
+                padding: "1rem 0.5rem",
+                textAlign: "center",
+                color: "var(--pt-muted, #8b919d)",
+                fontSize: "12px",
+              }}
+            >
+              No PSD imported yet. Upload or drop a .PSD to inspect its layers.
+            </li>
+          ) : filteredLayers.length === 0 ? (
+            <li
+              style={{
+                padding: "1rem 0.5rem",
+                textAlign: "center",
+                color: "var(--pt-muted, #8b919d)",
+                fontSize: "12px",
+              }}
+            >
+              No layers matching &quot;{searchQuery}&quot;
+            </li>
+          ) : (
             filteredLayers.map((layer) => {
               const isHidden = hiddenIds.has(layer.id);
               const isActive = activeLayerId === layer.id;
@@ -218,17 +229,6 @@ export function StudioLayerPanel({
                 </li>
               );
             })
-          ) : (
-            <li
-              style={{
-                padding: "1rem 0.5rem",
-                textAlign: "center",
-                color: "var(--pt-muted, #8b919d)",
-                fontSize: "12px",
-              }}
-            >
-              No layers matching &quot;{searchQuery}&quot;
-            </li>
           )}
         </ul>
       </div>

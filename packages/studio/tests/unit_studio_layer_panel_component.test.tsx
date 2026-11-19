@@ -1,6 +1,6 @@
 /**
  * Unit category (AES704): StudioLayerPanel renders real layer rows
- * from props and falls back to DEFAULT_LAYERS when props are absent.
+ * from props and shows an empty state when no PSD is imported.
  * Upload, drag-drop, and re-inspection are tested in
  * unit_studio_canvas_upload.test.tsx (moved to StudioCanvas in PR 1).
  */
@@ -52,13 +52,17 @@ describe("StudioLayerPanel — real layer rows", () => {
   });
 });
 
-describe("StudioLayerPanel — fallback when props absent", () => {
-  it("falls back to DEFAULT_LAYERS when no layers provided", () => {
-    const utils = renderPanel({ layers: undefined });
-    // Fallback layer labels (10 DEFAULT_LAYERS)
-    expect(screen.getByText("Base Fabric Body Silhouette")).toBeInTheDocument();
-    expect(screen.getByText("10")).toBeInTheDocument();
-    utils.unmount();
+describe("StudioLayerPanel — empty state when no PSD imported", () => {
+  it("shows the empty-state message and no fake layers when no layers provided", () => {
+    renderPanel({ layers: undefined });
+    expect(
+      screen.getByText(/No PSD imported yet/),
+    ).toBeInTheDocument();
+    // No placeholder layer rows are rendered without a live payload.
+    expect(screen.queryByText("Collar & Neck Ribbing")).not.toBeInTheDocument();
+    expect(screen.queryByText("Base Fabric Body Silhouette")).not.toBeInTheDocument();
+    // Layer count badge reflects zero layers.
+    expect(screen.getByText("0")).toBeInTheDocument();
   });
 });
 

@@ -479,10 +479,6 @@ export function StudioCanvas({
         </div>
       </footer>
 
-      <span className="pt-studio-canvas-fps">
-        {resolution} · 60 FPS
-      </span>
-
       {isPreviewModalOpen ? (
         <div
           role="dialog"
