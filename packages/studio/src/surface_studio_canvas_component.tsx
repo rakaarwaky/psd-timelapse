@@ -437,45 +437,47 @@ export function StudioCanvas({
             </div>
           </div>
 
-          <button
-            type="button"
-            className="pt-studio-bottom-preview"
-            onClick={handlePreviewClick}
-            aria-label="Preview rendered result"
-            title="Preview rendered result"
-            style={{
-              borderColor: hasRendered ? "rgba(99, 102, 241, 0.5)" : undefined,
-              color: hasRendered ? "#ffffff" : undefined,
-            }}
-          >
-            <span
-              className="material-symbols-outlined"
+          <div className="pt-studio-bottom-actions">
+            <button
+              type="button"
+              className="pt-studio-bottom-preview"
+              onClick={handlePreviewClick}
+              aria-label="Preview rendered result"
+              title="Preview rendered result"
               style={{
-                fontSize: "18px",
-                color: hasRendered ? "#818cf8" : "#8b919d",
+                borderColor: hasRendered ? "rgba(99, 102, 241, 0.5)" : undefined,
+                color: hasRendered ? "#ffffff" : undefined,
               }}
             >
-              visibility
-            </span>
-            Preview
-          </button>
+              <span
+                className="material-symbols-outlined"
+                style={{
+                  fontSize: "18px",
+                  color: hasRendered ? "#818cf8" : "#8b919d",
+                }}
+              >
+                visibility
+              </span>
+              Preview
+            </button>
 
-          <button
-            type="button"
-            className="pt-studio-bottom-render"
-            onClick={handleRenderClick}
-            disabled={isRendering}
-            aria-busy={isRendering}
-            style={{
-              opacity: isRendering ? 0.75 : 1,
-              cursor: isRendering ? "not-allowed" : "pointer",
-            }}
-          >
-            <span className="material-symbols-outlined">
-              {isRendering ? "hourglass_empty" : "play_arrow"}
-            </span>
-            {isRendering ? "RENDERING..." : "RENDER"}
-          </button>
+            <button
+              type="button"
+              className="pt-studio-bottom-render"
+              onClick={handleRenderClick}
+              disabled={isRendering}
+              aria-busy={isRendering}
+              style={{
+                opacity: isRendering ? 0.75 : 1,
+                cursor: isRendering ? "not-allowed" : "pointer",
+              }}
+            >
+              <span className="material-symbols-outlined">
+                {isRendering ? "hourglass_empty" : "play_arrow"}
+              </span>
+              {isRendering ? "RENDERING..." : "RENDER"}
+            </button>
+          </div>
         </div>
       </footer>
 
