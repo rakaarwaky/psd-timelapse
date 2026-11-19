@@ -16,6 +16,12 @@ import {
   ROUTE_RENDER_EVENTS,
 } from "../../shared/src/client/taxonomy_client_constant.js";
 import { ServerStreamError } from "../../shared/src/client/taxonomy_client_error.js";
+import type {
+  BooleanVO,
+  CauseVO,
+  RunIdVO,
+  StageVO,
+} from "../../shared/src/client/taxonomy_client_vo.js";
 import {
   normalizeErrorEnvelope,
   parseJsonSafely,
@@ -30,7 +36,7 @@ interface StreamOptions {
   readonly baseUrl?: string;
 }
 
-type StateEvent = { stage: string; run_id: string; terminal: boolean };
+type StateEvent = { stage: StageVO; runId: RunIdVO; terminal: BooleanVO };
 
 // ─── Block 2: Module Contract ───
 
@@ -42,14 +48,14 @@ export class ClientStream implements IClientStreamProtocol {
   }
 
   subscribeEvents(
-    runId: string,
+    runId: RunIdVO,
     onState: (state: StateEvent) => void,
     onProgress: (progress: ProgressResponsePayload) => void,
     onTerminal: (result: RunResultResponsePayload) => void,
     onError: (error: Error) => void,
   ): () => void {
     const controller = new AbortController();
-    this.consumeStream(runId, controller, onState, onProgress, onTerminal, onError);
+    this.consumeStream(runId.value, controller, onState, onProgress, onTerminal, onError);
     return () => controller.abort();
   }
 
@@ -74,10 +80,12 @@ export class ClientStream implements IClientStreamProtocol {
       });
     } catch (err: unknown) {
       if (controller.signal.aborted) return;
+      const cause: CauseVO | undefined =
+        err instanceof Error ? { value: err } : undefined;
       onError(
         new ServerStreamError(
-          err instanceof Error ? err.message : "Stream connection failed",
-          err,
+          { value: err instanceof Error ? err.message : "Stream connection failed" },
+          cause,
         ),
       );
       return;
@@ -96,7 +104,7 @@ export class ClientStream implements IClientStreamProtocol {
 
     const body = response.body;
     if (!body) {
-      onError(new ServerStreamError("Response body is null"));
+      onError(new ServerStreamError({ value: "Response body is null" }));
       return;
     }
 
@@ -129,10 +137,12 @@ export class ClientStream implements IClientStreamProtocol {
       }
     } catch (err: unknown) {
       if (controller.signal.aborted) return;
+      const cause: CauseVO | undefined =
+        err instanceof Error ? { value: err } : undefined;
       onError(
         new ServerStreamError(
-          err instanceof Error ? err.message : "Stream read failed",
-          err,
+          { value: err instanceof Error ? err.message : "Stream read failed" },
+          cause,
         ),
       );
       return;

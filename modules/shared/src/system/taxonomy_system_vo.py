@@ -413,6 +413,7 @@ class SystemOperationVO(str, Enum):
     GET_RUN_RESULT = "get_run_result"
     WAIT_FOR_COMPLETION = "wait_for_completion"
     INIT_WORKSPACE = "init_workspace"
+    LIST_RUNS = "list_runs"
 
 
 @dataclass(frozen=True)
@@ -438,6 +439,7 @@ class SystemResponseVO:
     result: RunResultVO | None = None
     config: SystemConfigVO | None = None
     workspace_init: Mapping[str, str] | None = None
+    runs_list: list[ListRunsItemVO] | None = None
 
 
 __all__ = [

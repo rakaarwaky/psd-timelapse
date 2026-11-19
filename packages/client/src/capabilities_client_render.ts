@@ -29,6 +29,7 @@ import {
   ROUTE_OUTPUT,
   ROUTE_OUTPUT_META,
 } from "../../shared/src/client/taxonomy_client_constant.js";
+import type { ClientRoutePathVO, RunIdVO } from "../../shared/src/client/taxonomy_client_vo.js";
 import { normalizeErrorEnvelope } from "../../shared/src/client/utility_client_parser.js";
 import { buildApiUrl, formatRoute } from "../../shared/src/client/utility_client_url.js";
 
@@ -61,52 +62,52 @@ export class ClientRender implements IClientRenderProtocol {
     );
   }
 
-  async getProgress(runId: string, signal?: AbortSignal): Promise<ProgressResponsePayload> {
+  async getProgress(runId: RunIdVO, signal?: AbortSignal): Promise<ProgressResponsePayload> {
     return this.transport.get<ProgressResponsePayload>(
-      this.resolveRoute(ROUTE_RENDER_PROGRESS, runId),
+      this.resolveRoute(ROUTE_RENDER_PROGRESS, runId.value),
       signal,
     );
   }
 
-  async getResult(runId: string, signal?: AbortSignal): Promise<RunResultResponsePayload> {
+  async getResult(runId: RunIdVO, signal?: AbortSignal): Promise<RunResultResponsePayload> {
     return this.transport.get<RunResultResponsePayload>(
-      this.resolveRoute(ROUTE_RENDER_DETAIL, runId),
+      this.resolveRoute(ROUTE_RENDER_DETAIL, runId.value),
       signal,
     );
   }
 
-  async getView(runId: string, signal?: AbortSignal): Promise<RunViewResponsePayload> {
+  async getView(runId: RunIdVO, signal?: AbortSignal): Promise<RunViewResponsePayload> {
     return this.transport.get<RunViewResponsePayload>(
-      this.resolveRoute(ROUTE_RENDER_VIEW, runId),
+      this.resolveRoute(ROUTE_RENDER_VIEW, runId.value),
       signal,
     );
   }
 
-  async getOutputMeta(runId: string, signal?: AbortSignal): Promise<OutputMetaResponsePayload> {
+  async getOutputMeta(runId: RunIdVO, signal?: AbortSignal): Promise<OutputMetaResponsePayload> {
     return this.transport.get<OutputMetaResponsePayload>(
-      this.resolveRoute(ROUTE_OUTPUT_META, runId),
+      this.resolveRoute(ROUTE_OUTPUT_META, runId.value),
       signal,
     );
   }
 
-  async cancelRender(runId: string, signal?: AbortSignal): Promise<CancelResponsePayload> {
+  async cancelRender(runId: RunIdVO, signal?: AbortSignal): Promise<CancelResponsePayload> {
     return this.transport.post<CancelResponsePayload>(
-      this.resolveRoute(ROUTE_RENDER_CANCEL, runId),
+      this.resolveRoute(ROUTE_RENDER_CANCEL, runId.value),
       undefined,
       signal,
     );
   }
 
-  async retryRender(runId: string, signal?: AbortSignal): Promise<RunHandleResponsePayload> {
+  async retryRender(runId: RunIdVO, signal?: AbortSignal): Promise<RunHandleResponsePayload> {
     return this.transport.post<RunHandleResponsePayload>(
-      this.resolveRoute(ROUTE_RENDER_RETRY, runId),
+      this.resolveRoute(ROUTE_RENDER_RETRY, runId.value),
       undefined,
       signal,
     );
   }
 
-  async getOutput(runId: string, signal?: AbortSignal): Promise<Blob> {
-    const route = formatRoute(ROUTE_OUTPUT, { run_id: runId });
+  async getOutput(runId: RunIdVO, signal?: AbortSignal): Promise<Blob> {
+    const route = formatRoute(ROUTE_OUTPUT, { run_id: runId.value });
     const url = buildApiUrl(this.baseUrl, route);
     const response = await fetch(url, {
       headers: { Accept: "video/mp4" },
@@ -125,13 +126,16 @@ export class ClientRender implements IClientRenderProtocol {
   }
 
   async listCompletedRuns(signal?: AbortSignal): Promise<readonly ListRunsItemResponse[]> {
-    const response = await this.transport.get<{ items: ListRunsItemResponse[] }>(ROUTE_RENDERS, signal);
+    const response = await this.transport.get<{ items: ListRunsItemResponse[] }>(
+      ROUTE_RENDERS,
+      signal,
+    );
     return response.items;
   }
 
   // ─── Block 3: Module Helpers ───
 
-  private resolveRoute(template: string, runId: string): string {
-    return formatRoute(template, { run_id: runId });
+  private resolveRoute(template: ClientRoutePathVO, runId: string): string {
+    return formatRoute(template.value, { run_id: runId });
   }
 }

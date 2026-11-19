@@ -24,7 +24,7 @@ Blocked: None.
 
 | ID             | DESIGN Ref | Work Item                                                                                | Priority | State | Actual Condition                                                                                          | Owner | Dependencies                                    | Updated    |
 | -------------- | ---------- | ---------------------------------------------------------------------------------------- | -------- | ----- | --------------------------------------------------------------------------------------------------------- | ----- | ----------------------------------------------- | ---------- |
-| DS-HEADER-002  | DESIGN.md  | Shared hero surface (tag badge, headline, subhead, dual CTA, metrics bar)                | P1       | Done  | `packages/header/src/surface_header_menu_hero_view.tsx` created; `HeaderMenuHero` present                 | @raka | `packages/shared/src/utility_shared_cta.ts`   | 2026-11-17 |
+| DS-HEADER-002  | DESIGN.md  | Shared hero surface (tag badge, headline, subhead, dual CTA, metrics bar)                | P1       | Done  | `packages/header/src/surface_header_menu_hero_view.tsx` created; `HeaderMenuHero` present                 | @raka | `packages/shared/src/common/utility_shared_cta.ts`   | 2026-11-17 |
 
 ### DS-HEADER-003
 
@@ -48,7 +48,7 @@ Blocked: None.
 
 | ID             | DESIGN Ref | Work Item                                                                                | Priority | State | Actual Condition                                                                             | Owner | Dependencies   | Updated    |
 | -------------- | ---------- | ---------------------------------------------------------------------------------------- | -------- | ----- | -------------------------------------------------------------------------------------------- | ----- | ---------------- | ---------- |
-| DS-HEADER-006  | DESIGN.md  | CTA style utility (`ctaStyle`): pure utility, variant "white" or "subtle"                | P1       | Done  | `ctaStyle` imported from `packages/shared/src/utility_shared_cta.ts`                      | @raka | DS-HEADER-002    | 2026-11-17 |
+| DS-HEADER-006  | DESIGN.md  | CTA style utility (`ctaStyle`): pure utility, variant "white" or "subtle"                | P1       | Done  | `ctaStyle` imported from `packages/shared/src/common/utility_shared_cta.ts`                      | @raka | DS-HEADER-002    | 2026-11-17 |
 
 ### DS-HEADER-007
 

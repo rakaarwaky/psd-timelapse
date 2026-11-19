@@ -21,9 +21,98 @@ export type PipelineStageVO =
   | "failed"
   | "cancelled";
 
+// ── Error value objects ──────────────────────────────────
+export interface ErrorCodeVO {
+  readonly value: string;
+}
+
+export interface MessageVO {
+  readonly value: string;
+}
+
+export interface BooleanVO {
+  readonly value: boolean;
+}
+
+export interface StatusCodeVO {
+  readonly value: number;
+}
+
+export interface StageVO {
+  readonly value: string;
+}
+
+// ── Cause value object ───────────────────────────────────
+export interface CauseVO {
+  readonly value: Error;
+}
+
 // ── Run identity ─────────────────────────────────────────
 export interface RunIdVO {
   readonly value: string;
+}
+
+// ── Client path value objects ────────────────────────────
+export interface ClientInputPathVO {
+  readonly value: string;
+}
+
+export interface ClientOutputPathVO {
+  readonly value: string | null;
+}
+
+export interface ClientRoutePathVO {
+  readonly value: string;
+}
+
+// ── Render execution handle ──────────────────────────────
+export interface RenderExecutionHandle {
+  readonly runId: RunIdVO;
+  readonly state: StageVO;
+  readonly inputPath: ClientInputPathVO;
+}
+
+// ── Client operation identity ────────────────────────────
+export type ClientOperationVO =
+  | "inspect"
+  | "inspect_full"
+  | "start_render"
+  | "check_progress"
+  | "fetch_result"
+  | "cancel"
+  | "retry"
+  | "watch_progress"
+  | "probe_health"
+  | "load_config"
+  | "download_output"
+  | "list_completed_runs";
+
+// ── Client aggregate execute input/output ────────────────
+export interface ClientExecuteInput {
+  readonly operation: ClientOperationVO;
+  readonly inputPath?: ClientInputPathVO;
+  readonly outputPath?: ClientOutputPathVO;
+  readonly runId?: RunIdVO;
+  readonly onStatus?: (status: "connecting" | "open" | "closed" | "error") => void;
+  readonly onState?: (state: { stage: string; terminal: boolean }) => void;
+  readonly onProgress?: (snapshot: ProgressSnapshotVO) => void;
+  readonly onComplete?: (meta: RenderOutputMetaVO) => void;
+  readonly onError?: (err: Error) => void;
+}
+
+export interface ClientExecuteOutput {
+  readonly operation: ClientOperationVO;
+  readonly info?: PsdDocumentInfoVO;
+  readonly inspectFull?: InspectFullVO;
+  readonly handle?: RenderExecutionHandle;
+  readonly progress?: ProgressSnapshotVO;
+  readonly outputMeta?: RenderOutputMetaVO;
+  readonly cancelled?: BooleanVO;
+  readonly health?: SystemHealthVO;
+  readonly config?: SystemConfigVO;
+  readonly download?: RenderDownloadVO;
+  readonly completedRuns?: readonly RenderCompletedVO[];
+  readonly unsubscribe?: () => void;
 }
 
 // ── Layer metadata ───────────────────────────────────────

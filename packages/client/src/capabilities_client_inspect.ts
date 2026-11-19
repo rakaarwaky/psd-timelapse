@@ -43,7 +43,11 @@ export class ClientInspect implements IClientInspectProtocol {
 
   private validateInputPath(inputPath: string): void {
     if (!inputPath || !inputPath.trim()) {
-      throw new ClientError("input_path must be a non-empty string", "INVALID_INPUT", false);
+      throw new ClientError(
+        { value: "input_path must be a non-empty string" },
+        { value: "INVALID_INPUT" },
+        { value: false },
+      );
     }
   }
 }

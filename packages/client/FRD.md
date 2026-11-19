@@ -226,49 +226,6 @@ The client capabilities layer owns the concrete HTTP transport, domain-specific 
 |---------------|-------|
 | System endpoints | 2 (/health, /config) |
 
-### FR-CLIENT-006: Orchestration & Composition Root
-
-**Description:** The aggregate facade composes all subsystem protocol implementations into one `IClientAggregate` dependency, mapping wire payloads to domain VOs consumed by surfaces.
-
-#### Business Logic
-
-- `inspect` maps `InspectResponsePayload` → `PsdDocumentInfoVO`.
-- `startRender` maps `RunHandleResponsePayload` → `RenderExecutionHandle`.
-- `checkProgress` maps `ProgressResponsePayload` → `ProgressSnapshotVO`.
-- `fetchResult` maps `OutputMetaResponsePayload` → `RenderOutputMetaVO`.
-- `cancel` maps `CancelResponsePayload.cancelled` → `boolean`.
-- `retry` maps `RunHandleResponsePayload` → `RenderExecutionHandle`.
-- `watchProgress` composes stream subscription with VO mapping callbacks.
-- `probeHealth` maps `HealthResponsePayload` → `SystemHealthVO`.
-- `loadConfig` maps `ConfigResponsePayload` → `SystemConfigVO`.
-
-#### Edge Cases
-
-- Any subsystem error propagates to aggregate caller without masking.
-
-#### Technical Specification
-
-| Aspect | Detail |
-|--------|--------|
-| Protocol | `IClientAggregate` |
-| Method | `inspect`, `startRender`, `checkProgress`, `fetchResult`, `cancel`, `retry`, `watchProgress`, `probeHealth`, `loadConfig` |
-| Input | Domain-typed inputs |
-| Output | Domain VOs |
-| Error | Subsystem errors propagate |
-| Event | None |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| FR-CLIENT-006 | End-to-end | All aggregate methods delegate correctly |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
-| Aggregate methods | 9 |
-
 ## Public Interface
 
 ### Protocol API
@@ -280,20 +237,6 @@ The client capabilities layer owns the concrete HTTP transport, domain-specific 
 | `IClientRenderProtocol` | `startRender`, `getProgress`, `getResult`, `getView`, `getOutputMeta`, `cancelRender`, `retryRender` | Render execution lifecycle, progress polling, and cancellation |
 | `IClientStreamProtocol` | `subscribeEvents` | Server-Sent Events telemetry streaming and callback dispatch |
 | `IClientSystemProtocol` | `getHealth`, `getConfig` | System health check and configuration retrieval |
-
-### Aggregate API
-
-| Aggregate | Method | Delegates To |
-|-----------|--------|--------------|
-| `IClientAggregate` | `inspect` | `IClientInspectProtocol` |
-| `IClientAggregate` | `startRender` | `IClientRenderProtocol` |
-| `IClientAggregate` | `checkProgress` | `IClientRenderProtocol` |
-| `IClientAggregate` | `fetchResult` | `IClientRenderProtocol` |
-| `IClientAggregate` | `cancel` | `IClientRenderProtocol` |
-| `IClientAggregate` | `retry` | `IClientRenderProtocol` |
-| `IClientAggregate` | `watchProgress` | `IClientStreamProtocol` |
-| `IClientAggregate` | `probeHealth` | `IClientSystemProtocol` |
-| `IClientAggregate` | `loadConfig` | `IClientSystemProtocol` |
 
 ## Reference
 

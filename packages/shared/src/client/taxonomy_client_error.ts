@@ -7,20 +7,29 @@
  * never inspect status codes to decide retry eligibility.
  */
 
+import type {
+  BooleanVO,
+  CauseVO,
+  ErrorCodeVO,
+  MessageVO,
+  StatusCodeVO,
+  StageVO,
+} from "./taxonomy_client_vo.js";
+
 // ── Base ─────────────────────────────────────────────────
 export class ClientError extends Error {
-  readonly code: string;
-  readonly retryable: boolean;
-  readonly status?: number;
+  readonly code: ErrorCodeVO;
+  readonly retryable: BooleanVO;
+  readonly status?: StatusCodeVO;
 
   constructor(
-    message: string,
-    code = "CLIENT_ERROR",
-    retryable = false,
-    status?: number,
-    cause?: unknown,
+    message: MessageVO,
+    code: ErrorCodeVO = { value: "CLIENT_ERROR" },
+    retryable: BooleanVO = { value: false },
+    status?: StatusCodeVO,
+    cause?: CauseVO,
   ) {
-    super(message, cause !== undefined ? { cause } : undefined);
+    super(message.value, cause !== undefined ? { cause: cause.value } : undefined);
     this.name = "ClientError";
     this.code = code;
     this.retryable = retryable;
@@ -30,20 +39,20 @@ export class ClientError extends Error {
 
 // ── Transport ────────────────────────────────────────────
 export class ApiTransportError extends ClientError {
-  readonly stage?: string;
+  readonly stage?: StageVO;
 
   constructor(
-    message: string,
-    code: string,
-    status: number,
-    retryable?: boolean,
-    stage?: string,
-    cause?: unknown,
+    message: MessageVO,
+    code: ErrorCodeVO,
+    status: StatusCodeVO,
+    retryable?: BooleanVO,
+    stage?: StageVO,
+    cause?: CauseVO,
   ) {
     super(
       message,
       code,
-      retryable !== undefined ? retryable : status >= 500,
+      retryable !== undefined ? retryable : { value: status.value >= 500 },
       status,
       cause,
     );
@@ -54,16 +63,16 @@ export class ApiTransportError extends ClientError {
 
 // ── Network ──────────────────────────────────────────────
 export class NetworkConnectionError extends ClientError {
-  constructor(message: string, cause?: unknown) {
-    super(message, "NETWORK_CONNECTION_ERROR", true, undefined, cause);
+  constructor(message: MessageVO, cause?: CauseVO) {
+    super(message, { value: "NETWORK_CONNECTION_ERROR" }, { value: true }, undefined, cause);
     this.name = "NetworkConnectionError";
   }
 }
 
 // ── SSE stream ───────────────────────────────────────────
 export class ServerStreamError extends ClientError {
-  constructor(message: string, cause?: unknown) {
-    super(message, "STREAM_ERROR", true, undefined, cause);
+  constructor(message: MessageVO, cause?: CauseVO) {
+    super(message, { value: "STREAM_ERROR" }, { value: true }, undefined, cause);
     this.name = "ServerStreamError";
   }
 }

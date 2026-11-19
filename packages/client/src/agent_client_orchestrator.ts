@@ -1,15 +1,18 @@
 /**
  * Agent orchestrator for the PSD Timelapse client transport layer.
  *
- * Composes all subsystem capability protocols into a single
+ * Composes all subsystem protocol implementations into a single
  * `IClientAggregate` facade. Orchestration-only — no direct I/O,
  * no business calculations; every operation delegates to an
  * injected protocol and maps wire payloads to domain VOs.
+ *
+ * `execute(...)` is the single dispatch entry point. It switches on
+ * `ClientExecuteInput.operation` and routes to the matching subsystem
+ * protocol, mapping wire payloads to domain VOs in the output.
  */
 
 import type {
   IClientAggregate,
-  RenderExecutionHandle,
 } from "../../shared/src/client/contract_client_aggregate.js";
 import type {
   IClientInspectProtocol,
@@ -21,12 +24,13 @@ import type {
   PsdDocumentInfoVO,
   PipelineStageVO,
   ProgressSnapshotVO,
-  RenderCompletedVO,
-  RenderDownloadVO,
+  RenderExecutionHandle,
   RenderOutputMetaVO,
   SystemConfigVO,
   SystemHealthVO,
-  InspectFullVO,
+  ClientExecuteInput,
+  ClientExecuteOutput,
+  ClientOperationVO,
 } from "../../shared/src/client/taxonomy_client_vo.js";
 import type {
   InspectResponsePayload,
@@ -34,7 +38,6 @@ import type {
   OutputMetaResponsePayload,
   RunViewResponsePayload,
   ProgressResponsePayload,
-  RunResultResponsePayload,
   HealthResponsePayload,
   ConfigResponsePayload,
 } from "../../shared/src/client/taxonomy_client_response.js";
@@ -63,144 +66,212 @@ export class ClientOrchestrator implements IClientAggregate {
     this.systemCapability = deps.system;
   }
 
-  async inspect(inputPath: string, signal?: AbortSignal): Promise<PsdDocumentInfoVO> {
-    const payload = await this.inspectCapability.inspectPsd(
-      { input_path: inputPath },
-      signal,
-    );
-    return this.mapInspectResponse(payload);
+  async execute(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+    const { operation } = input;
+
+    switch (operation) {
+      case "inspect":
+        return this.doInspect(input);
+      case "inspect_full":
+        return this.doInspectFull(input);
+      case "start_render":
+        return this.doStartRender(input);
+      case "check_progress":
+        return this.doCheckProgress(input);
+      case "fetch_result":
+        return this.doFetchResult(input);
+      case "cancel":
+        return this.doCancel(input);
+      case "retry":
+        return this.doRetry(input);
+      case "watch_progress":
+        return this.doWatchProgress(input);
+      case "probe_health":
+        return this.doProbeHealth(input);
+      case "load_config":
+        return this.doLoadConfig(input);
+      case "download_output":
+        return this.doDownloadOutput(input);
+      case "list_completed_runs":
+        return this.doListCompletedRuns(input);
+      default:
+        return this.doUnreachable(operation);
+    }
   }
 
-  async inspectFull(inputPath: string, signal?: AbortSignal): Promise<InspectFullVO> {
+  // ─── Dispatch cases ───
+
+  private async doInspect(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+    const inputPath = input.inputPath?.value ?? "";
+    const signal = undefined;
     const payload = await this.inspectCapability.inspectPsd(
       { input_path: inputPath },
       signal,
     );
     return {
-      ...this.mapInspectResponse(payload),
-      layers: payload.layers,
+      operation: "inspect",
+      info: this.mapInspectResponse(payload),
     };
   }
 
-  async startRender(
-    inputPath: string,
-    outputPath?: string | null,
-    signal?: AbortSignal,
-  ): Promise<RenderExecutionHandle> {
+  private async doInspectFull(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+    const inputPath = input.inputPath?.value ?? "";
+    const payload = await this.inspectCapability.inspectPsd(
+      { input_path: inputPath },
+      undefined,
+    );
+    return {
+      operation: "inspect_full",
+      inspectFull: {
+        ...this.mapInspectResponse(payload),
+        layers: payload.layers,
+      },
+    };
+  }
+
+  private async doStartRender(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+    const inputPath = input.inputPath?.value ?? "";
+    const outputPath = input.outputPath?.value ?? null;
     const request =
       outputPath !== undefined && outputPath !== null
         ? { input_path: inputPath, output_path: outputPath }
         : { input_path: inputPath };
-    const payload = await this.renderCapability.startRender(request, signal);
-    return this.mapRunHandleToHandle(payload);
-  }
-
-  async checkProgress(runId: string, signal?: AbortSignal): Promise<ProgressSnapshotVO> {
-    const payload = await this.renderCapability.getView(runId, signal);
-    return this.mapViewToProgressSnapshot(payload);
-  }
-
-  async fetchResult(runId: string, signal?: AbortSignal): Promise<RenderOutputMetaVO> {
-    const payload = await this.renderCapability.getOutputMeta(runId, signal);
-    return this.mapOutputMetaToVO(payload);
-  }
-
-  async cancel(runId: string, signal?: AbortSignal): Promise<boolean> {
-    const payload = await this.renderCapability.cancelRender(runId, signal);
-    return payload.cancelled;
-  }
-
-  async retry(runId: string, signal?: AbortSignal): Promise<RenderExecutionHandle> {
-    const payload = await this.renderCapability.retryRender(runId, signal);
-    return this.mapRunHandleToHandle(payload);
-  }
-
-  watchProgress(
-    runId: string,
-    onStatus: (status: "connecting" | "open" | "closed" | "error") => void,
-    onState: (state: { stage: string; terminal: boolean }) => void,
-    onProgress: (snapshot: ProgressSnapshotVO) => void,
-    onComplete: (meta: RenderOutputMetaVO) => void,
-    onError: (err: Error) => void,
-  ): () => void {
-    onStatus("connecting");
-
-    const stateCb = (state: { stage: string; run_id: string; terminal: boolean }) => {
-      onState({ stage: state.stage, terminal: state.terminal });
+    const payload = await this.renderCapability.startRender(request, undefined);
+    return {
+      operation: "start_render",
+      handle: this.mapRunHandleToHandle(payload),
     };
+  }
 
-    const progressCb = (progress: ProgressResponsePayload) => {
-      onProgress(this.mapProgressPayloadToSnapshot(progress));
+  private async doCheckProgress(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+    const runId = input.runId?.value ?? "";
+    const payload = await this.renderCapability.getView({ value: runId }, undefined);
+    return {
+      operation: "check_progress",
+      progress: this.mapViewToProgressSnapshot(payload),
     };
+  }
 
-    const terminalCb = (result: RunResultResponsePayload) => {
-      if (result.error) {
-        onError(new Error(result.error.message));
-        onStatus("closed");
-        return;
-      }
-      this.renderCapability
-        .getOutputMeta(result.run_id)
-        .then((payload) => {
-          onComplete(this.mapOutputMetaToVO(payload));
-          onStatus("closed");
-        })
-        .catch((err: unknown) => {
-          onError(err instanceof Error ? err : new Error(String(err)));
-          onStatus("closed");
-        });
+  private async doFetchResult(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+    const runId = input.runId?.value ?? "";
+    const payload = await this.renderCapability.getOutputMeta({ value: runId }, undefined);
+    return {
+      operation: "fetch_result",
+      outputMeta: this.mapOutputMetaToVO(payload),
     };
+  }
 
-    const errorCb = (err: Error) => {
-      onStatus("error");
-      onError(err);
+  private async doCancel(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+    const runId = input.runId?.value ?? "";
+    const payload = await this.renderCapability.cancelRender({ value: runId }, undefined);
+    return {
+      operation: "cancel",
+      cancelled: { value: payload.cancelled },
     };
+  }
+
+  private async doRetry(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+    const runId = input.runId?.value ?? "";
+    const payload = await this.renderCapability.retryRender({ value: runId }, undefined);
+    return {
+      operation: "retry",
+      handle: this.mapRunHandleToHandle(payload),
+    };
+  }
+
+  private doWatchProgress(input: ClientExecuteInput): ClientExecuteOutput {
+    const runId = input.runId?.value ?? "";
+    const onStatus = input.onStatus;
+    const onState = input.onState;
+    const onProgress = input.onProgress;
+    const onComplete = input.onComplete;
+    const onError = input.onError;
 
     const unsub = this.streamCapability.subscribeEvents(
-      runId,
-      stateCb,
-      progressCb,
-      terminalCb,
-      errorCb,
+      { value: runId },
+      (state) => {
+        onState?.({ stage: state.stage.value, terminal: state.terminal.value });
+      },
+      (progress) => {
+        onProgress?.(this.mapProgressPayloadToSnapshot(progress));
+      },
+      (result) => {
+        if (result.error) {
+          onError?.(new Error(result.error.message));
+          onStatus?.("closed");
+          return;
+        }
+        this.renderCapability
+          .getOutputMeta({ value: result.run_id }, undefined)
+          .then((payload) => {
+            onComplete?.(this.mapOutputMetaToVO(payload));
+            onStatus?.("closed");
+          })
+          .catch((err: unknown) => {
+            onError?.(err instanceof Error ? err : new Error(String(err)));
+            onStatus?.("closed");
+          });
+      },
+      (err: Error) => {
+        onStatus?.("error");
+        onError?.(err);
+      },
     );
 
-    // Fire "open" only after subscription is successfully established.
     queueMicrotask(() => {
-      onStatus("open");
+      onStatus?.("open");
     });
 
-    return unsub;
-  }
-
-  async probeHealth(signal?: AbortSignal): Promise<SystemHealthVO> {
-    const payload = await this.systemCapability.getHealth(signal);
-    return this.mapHealthToVO(payload);
-  }
-
-  async loadConfig(signal?: AbortSignal): Promise<SystemConfigVO> {
-    const payload = await this.systemCapability.getConfig(signal);
-    return this.mapConfigToVO(payload);
-  }
-
-  async downloadOutput(runId: string, signal?: AbortSignal): Promise<RenderDownloadVO> {
-    // getOutput returns Blob only; Content-Disposition is not carried.
-    // Filename defaults to timelapse_<runId>.mp4 per the design contract.
-    const blob = await this.renderCapability.getOutput(runId, signal);
     return {
-      blob,
-      filename: `timelapse_${runId}.mp4`,
-      sizeBytes: blob.size,
+      operation: "watch_progress",
+      unsubscribe: unsub,
     };
   }
 
-  async listCompletedRuns(signal?: AbortSignal): Promise<readonly RenderCompletedVO[]> {
-    const items = await this.renderCapability.listCompletedRuns(signal);
-    return items.map((item) => ({
-      runId: item.run_id,
-      state: item.state,
-      inputPath: item.input_path,
-      durationSeconds: item.duration_s,
-    }));
+  private async doProbeHealth(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+    const payload = await this.systemCapability.getHealth(undefined);
+    return {
+      operation: "probe_health",
+      health: this.mapHealthToVO(payload),
+    };
+  }
+
+  private async doLoadConfig(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+    const payload = await this.systemCapability.getConfig(undefined);
+    return {
+      operation: "load_config",
+      config: this.mapConfigToVO(payload),
+    };
+  }
+
+  private async doDownloadOutput(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+    const runId = input.runId?.value ?? "";
+    const blob = await this.renderCapability.getOutput({ value: runId }, undefined);
+    return {
+      operation: "download_output",
+      download: {
+        blob,
+        filename: `timelapse_${runId}.mp4`,
+        sizeBytes: blob.size,
+      },
+    };
+  }
+
+  private async doListCompletedRuns(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+    const items = await this.renderCapability.listCompletedRuns(undefined);
+    return {
+      operation: "list_completed_runs",
+      completedRuns: items.map((item) => ({
+        runId: item.run_id,
+        state: item.state,
+        inputPath: item.input_path,
+        durationSeconds: item.duration_s,
+      })),
+    };
+  }
+
+  private doUnreachable(_operation: ClientOperationVO): ClientExecuteOutput {
+    return { operation: _operation };
   }
 
   // ─── Block 3: Module Helpers ───
@@ -224,9 +295,9 @@ export class ClientOrchestrator implements IClientAggregate {
 
   private mapRunHandleToHandle(payload: RunHandleResponsePayload): RenderExecutionHandle {
     return {
-      runId: payload.run_id,
-      state: payload.state,
-      inputPath: payload.input_path,
+      runId: { value: payload.run_id },
+      state: { value: payload.state },
+      inputPath: { value: payload.input_path },
     };
   }
 

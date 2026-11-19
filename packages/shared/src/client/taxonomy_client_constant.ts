@@ -27,3 +27,9 @@ export const POLL_INTERVAL_DEFAULT_MS = 250 as const;
 export const TIMEOUT_DEFAULT_MS = 10_000 as const;
 export const SSE_RECONNECT_INTERVAL_MS = 1_000 as const;
 
+// ── Constant category ────────────────────────────────────
+export enum ClientConstantKind {
+  Route = "route",
+  Tuning = "tuning",
+}
+
