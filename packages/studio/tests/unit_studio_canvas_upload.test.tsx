@@ -15,21 +15,54 @@ function renderCanvas(props: Partial<Parameters<typeof StudioCanvas>[0]> = {}) {
 }
 
 describe("StudioCanvas — upload button", () => {
-  it("renders Upload button in toolbar with correct aria-label", () => {
-    renderCanvas();
+  it("does not render Upload button when hasDocument is false", () => {
+    renderCanvas({ hasDocument: false });
+    expect(screen.queryByTestId("studio-upload-btn")).not.toBeInTheDocument();
+  });
+
+  it("renders Replace button when hasDocument is true", () => {
+    renderCanvas({ hasDocument: true });
     const uploadBtn = screen.getByTestId("studio-upload-btn");
     expect(uploadBtn).toBeInTheDocument();
-    expect(uploadBtn).toHaveAttribute("aria-label", "Upload PSD document");
-    expect(uploadBtn).toHaveTextContent("Upload");
+    expect(uploadBtn).toHaveAttribute("aria-label", "Replace PSD document");
+    expect(uploadBtn).toHaveTextContent("Replace");
   });
 
   it("upload button triggers file input click", () => {
-    renderCanvas();
+    renderCanvas({ hasDocument: true });
     const fileInput = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
     const clickSpy = vi.spyOn(fileInput, "click");
 
     fireEvent.click(screen.getByTestId("studio-upload-btn"));
     expect(clickSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("StudioCanvas — render button empty state", () => {
+  it("applies pt-studio-bottom-render--empty class when hasDocument is false", () => {
+    renderCanvas({ hasDocument: false });
+    const renderBtn = screen.getByRole("button", { name: /play_arrow RENDER/i });
+    expect(renderBtn).toHaveClass("pt-studio-bottom-render--empty");
+    expect(renderBtn).not.toBeDisabled();
+  });
+
+  it("does not apply --empty class when hasDocument is true", () => {
+    renderCanvas({ hasDocument: true });
+    const renderBtn = screen.getByRole("button", { name: /play_arrow RENDER/i });
+    expect(renderBtn).not.toHaveClass("pt-studio-bottom-render--empty");
+  });
+
+  it("is clickable but not disabled when hasDocument is false", () => {
+    renderCanvas({ hasDocument: false });
+    const renderBtn = screen.getByRole("button", { name: /play_arrow RENDER/i });
+    expect(renderBtn).not.toBeDisabled();
+    expect(renderBtn).toBeInTheDocument();
+  });
+
+  it("renders RENDER normally when hasDocument is true", () => {
+    renderCanvas({ hasDocument: true });
+    const renderBtn = screen.getByRole("button", { name: /play_arrow RENDER/i });
+    expect(renderBtn).not.toBeDisabled();
   });
 });
 
@@ -149,6 +182,47 @@ describe("StudioCanvas — drag-and-drop", () => {
     expect(onPickFile).not.toHaveBeenCalled();
   });
 
+  it("drop with empty files does not call onPickFile", () => {
+    const onPickFile = vi.fn();
+    renderCanvas({ onPickFile, hasDocument: false });
+
+    const stage = screen.getByTestId("studio-canvas-stage");
+
+    expect(() => {
+      fireEvent.drop(stage, { dataTransfer: { files: [] } });
+    }).not.toThrow();
+    expect(onPickFile).not.toHaveBeenCalled();
+  });
+
+  it("drop with missing dataTransfer.files does not call onPickFile", () => {
+    const onPickFile = vi.fn();
+    renderCanvas({ onPickFile, hasDocument: false });
+
+    const stage = screen.getByTestId("studio-canvas-stage");
+
+    expect(() => {
+      fireEvent.drop(stage, { dataTransfer: {} });
+    }).not.toThrow();
+    expect(onPickFile).not.toHaveBeenCalled();
+  });
+
+  it("drop with uppercase .PSD calls onPickFile", () => {
+    const onPickFile = vi.fn();
+    renderCanvas({ onPickFile, hasDocument: false });
+
+    const stage = screen.getByTestId("studio-canvas-stage");
+    const fakeFile = new File(["psd"], "TEST.PSD", {
+      type: "application/octet-stream",
+    });
+
+    fireEvent.drop(stage, {
+      dataTransfer: { files: [fakeFile] },
+    });
+
+    expect(onPickFile).toHaveBeenCalledTimes(1);
+    expect(onPickFile).toHaveBeenCalledWith(fakeFile);
+  });
+
   it("shows drag overlay on drag-over when hasDocument is true", () => {
     renderCanvas({ hasDocument: true });
     const stage = screen.getByTestId("studio-canvas-stage");
@@ -206,6 +280,35 @@ describe("StudioCanvas — file input", () => {
     expect(onPickFile).toHaveBeenCalledWith(fakeFile);
     expect(input.value).toBe("");
   });
+
+  it("triggers onChange twice when same file selected twice consecutively", () => {
+    const onPickFile = vi.fn();
+    renderCanvas({ onPickFile });
+
+    const input = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+    const fakeFile = new File(["psd"], "repeat.psd", {
+      type: "application/octet-stream",
+    });
+
+    fireEvent.change(input, { target: { files: [fakeFile] } });
+    expect(onPickFile).toHaveBeenCalledTimes(1);
+
+    // Selecting the same file again should trigger a second onChange
+    // because the component resets the input value to "".
+    fireEvent.change(input, { target: { files: [fakeFile] } });
+    expect(onPickFile).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not call onPickFile when file selection is cancelled (empty files)", () => {
+    const onPickFile = vi.fn();
+    renderCanvas({ onPickFile });
+
+    const input = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+
+    fireEvent.change(input, { target: { files: [] } });
+    expect(onPickFile).not.toHaveBeenCalled();
+    expect(input.value).toBe("");
+  });
 });
 
 describe("StudioCanvas — dynamic canvas chip", () => {
@@ -220,6 +323,23 @@ describe("StudioCanvas — dynamic canvas chip", () => {
     const chip = screen.getByTestId("studio-canvas-chip");
     expect(chip).toBeInTheDocument();
     expect(chip).toHaveTextContent("test-doc.psd · 1920 × 1080 PX");
+    expect(chip).toHaveAttribute("title", "test-doc.psd");
+    expect(chip).not.toHaveTextContent("50 MB");
+  });
+
+  it("renders name only (no dimensions) when dimensions omitted", () => {
+    const fileMeta: StudioFileMeta = {
+      name: "only-name.psd",
+      sizeLabel: "50 MB",
+    };
+    renderCanvas({ hasDocument: true, fileMeta });
+
+    const chip = screen.getByTestId("studio-canvas-chip");
+    expect(chip).toBeInTheDocument();
+    expect(chip).toHaveTextContent("only-name.psd");
+    expect(chip).not.toHaveTextContent("PX");
+    expect(chip).not.toHaveTextContent("50 MB");
+    expect(chip).toHaveAttribute("title", "only-name.psd");
   });
 
   it("falls back to default canvas chip text when fileMeta is omitted", () => {
