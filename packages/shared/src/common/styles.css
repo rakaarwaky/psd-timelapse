@@ -2300,8 +2300,8 @@ body:has(.pt-app-page) {
 body:has(.pt-app-page) {
   margin: 0;
   padding: 0;
-  min-height: 100vh;
-  overflow-x: hidden;
+  height: 100vh;
+  overflow: hidden;
   color: #e2e6ee;
   font-family: var(--pt-font-sans);
   -webkit-font-smoothing: antialiased;
@@ -2309,7 +2309,14 @@ body:has(.pt-app-page) {
 }
 
 .pt-app-page {
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* App pages (Studio, Queue, Gallery, Unified) are full-viewport with no
+   footer — the footer is hidden to keep each page fixed and no-scroll. */
+.pt-app-page > .pt-footer {
+  display: none;
 }
 
 :where(.pt-queue, .pt-gallery, .pt-studio) h1,
@@ -5620,22 +5627,12 @@ body:has(.pt-unified) {
 body:has(.pt-unified) {
   margin: 0;
   padding: 0;
-  min-height: 100vh;
+  height: 100vh;
   overflow: hidden;
   color: #e2e6ee;
   font-family: var(--pt-font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-}
-
-/* ShellLayout wrapper for the unified page: clip to viewport, hide footer. */
-.pt-app-page:has(> .pt-unified) {
-  height: 100vh;
-  overflow: hidden;
-}
-
-.pt-app-page:has(> .pt-unified) > .pt-footer {
-  display: none;
 }
 
 .pt-unified {
