@@ -2724,6 +2724,7 @@ body:has(.pt-app-page) {
   font-weight: 600;
   line-height: 1;
   cursor: pointer;
+  z-index: 10;
   box-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
   transition:
     background var(--pt-duration-fast) var(--pt-ease),
