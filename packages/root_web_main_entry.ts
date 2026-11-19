@@ -91,7 +91,6 @@ function HomeRoot() {
   });
 
   const hero = createElement(HomeHero, {
-      tag: "PSD to Video Engine",
       headline: "Layered PSD",
       headlineAccent: "Cinematic Timelapse.",
       subhead:
@@ -114,8 +113,6 @@ function HomeRoot() {
         { value: "< 15s", label: "Cloud Render" },
       ],
       canvasLabel: "STUDIO_CANVAS // HOODIE_01.psd",
-      canvasFps: "1080p • 60fps",
-      canvasStatus: "live",
     });
 
   return createElement(HomePageLayout, {

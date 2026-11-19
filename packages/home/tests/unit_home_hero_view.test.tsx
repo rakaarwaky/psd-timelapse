@@ -37,10 +37,11 @@ describe("HomeHero unit", () => {
     canvasStatus: "live",
   };
 
-  it("renders tag, headline with accent, subhead, dual CTA, and 3 metrics", () => {
+  it("renders headline with accent, subhead, dual CTA, and 3 metrics without tag", () => {
     render(<HomeHero {...props} />);
 
-    expect(screen.getByText("PSD to Video Engine")).toBeInTheDocument();
+    expect(screen.queryByText("PSD to Video Engine")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("hero-tag")).not.toBeInTheDocument();
     expect(screen.getByTestId("hero-headline")).toHaveTextContent(
       "Render your layers into timelapse",
     );
@@ -58,22 +59,19 @@ describe("HomeHero unit", () => {
     expect(screen.getAllByTestId("hero-metric")).toHaveLength(3);
   });
 
-  it("renders canvas label, fps, and status", () => {
+  it("renders canvas label and omits removed chrome (fps, status text, timeline meta)", () => {
     render(<HomeHero {...props} />);
 
     expect(screen.getByTestId("hero-canvas-label")).toHaveTextContent(
       "STUDIO_CANVAS // URBAN_UTILITY_HOODIE.psd",
     );
-    expect(screen.getByTestId("hero-canvas-fps")).toHaveTextContent(
-      "1080p • 60fps",
-    );
-    expect(screen.getByTestId("hero-canvas-status")).toHaveTextContent("live");
-  });
-
-  it("renders canvas status idle", () => {
-    render(<HomeHero {...props} canvasStatus="idle" />);
-
-    expect(screen.getByTestId("hero-canvas-status")).toHaveTextContent("idle");
+    expect(screen.queryByTestId("hero-canvas-fps")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("hero-canvas-status")).not.toBeInTheDocument();
+    expect(screen.queryByText("1080p • 60fps")).not.toBeInTheDocument();
+    expect(screen.queryByText("Speed: 1.0x")).not.toBeInTheDocument();
+    expect(screen.queryByText("Preview Quality: High")).not.toBeInTheDocument();
+    expect(screen.queryByText("render engine")).not.toBeInTheDocument();
+    expect(screen.queryByText("live")).not.toBeInTheDocument();
   });
 
   it("renders with empty metrics", () => {

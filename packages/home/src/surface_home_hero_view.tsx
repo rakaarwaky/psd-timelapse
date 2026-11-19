@@ -23,7 +23,7 @@ export interface HomeMetric {
 }
 
 export interface HomeHeroProps {
-  tag: string;
+  tag?: string;
   headline: string;
   headlineAccent: string;
   subhead: string;
@@ -31,8 +31,8 @@ export interface HomeHeroProps {
   secondaryCta: HomeCta;
   metrics: HomeMetric[];
   canvasLabel: string;
-  canvasFps: string;
-  canvasStatus: "live" | "idle";
+  canvasFps?: string;
+  canvasStatus?: "live" | "idle";
 }
 
 /** Static mockup copy — decorative studio chrome, not product data. */
@@ -65,7 +65,6 @@ const SEQUENCE = [
 ];
 
 export function HomeHero({
-  tag,
   headline,
   headlineAccent,
   subhead,
@@ -73,8 +72,6 @@ export function HomeHero({
   secondaryCta,
   metrics,
   canvasLabel,
-  canvasFps,
-  canvasStatus,
 }: HomeHeroProps) {
   return (
     <section className="pt-container" aria-label="Hero" data-testid="hero">
@@ -165,9 +162,8 @@ export function HomeHero({
                 </span>
               </div>
               <div className="pt-window-right">
-                <span className="pt-window-live" data-testid="hero-canvas-status">
+                <span className="pt-window-live">
                   <span className="pt-window-live-dot" aria-hidden="true" />
-                  {canvasStatus}
                 </span>
               </div>
             </div>
@@ -226,13 +222,7 @@ export function HomeHero({
                       00:14.28 / 00:22.00
                     </span>
                   </div>
-                  <div className="pt-timeline-meta" aria-hidden="true">
-                    <span>Speed: 1.0x</span>
-                    <span className="pt-timeline-dot" />
-                    <span className="pt-timeline-quality">
-                      Preview Quality: High
-                    </span>
-                  </div>
+                  <div className="pt-timeline-meta" aria-hidden="true" />
                 </div>
                 <div className="pt-timeline-track" aria-hidden="true">
                   <span className="pt-timeline-fill" />
