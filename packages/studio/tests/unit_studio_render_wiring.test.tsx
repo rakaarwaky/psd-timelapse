@@ -241,12 +241,12 @@ describe("StudioContainer — handleRender wiring (PR-4)", () => {
     );
   });
 
-  it("reports an error and does not start a render when server path is empty", () => {
+  it("reports an error and does not start a render when no file or server path is set", () => {
     const client = createMockClient();
     renderWithClient(<StudioContainer />, client);
     fireEvent.click(screen.getByRole("button", { name: /play_arrow RENDER/i }));
     expect(screen.getByTestId("studio-server-path-error")).toHaveTextContent(
-      "Server path is required before starting a render",
+      "Pick a PSD file or enter a server path before rendering",
     );
     expect(client.execute).not.toHaveBeenCalledWith(
       expect.objectContaining({ operation: "start_render" }),

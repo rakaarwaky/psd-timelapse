@@ -10,7 +10,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 The `packages/psd/` package owns client-side PSD document handling: parse a user-uploaded `.psd` file into an in-memory `PsdDocumentVO`, validate it before it is sent to the Python server, and prepare/preview simple layer edits (rearrange/sort, hide/show visibility, remove layer). It follows the single-workspace pattern used by `packages/client/`: no per-member `package.json` or `tsconfig.json`; registered via `packages/root_tsconfig_entry.json` (`@psd/*` path + `psd/src`, `psd/tests`, `psd/benches` in `include`) and `packages/root_config_vite_entry.ts` (`@psd` alias).
 
-`packages/studio/` remains passive — this package is not wired into `StudioContainer`/`root_web_smart_container.ts` in this plan; integration via smart container is future work.
+`packages/studio/` remains passive — this package is wired into `StudioContainer` (`root_web_smart_container.ts`) for client-side validate + parse on file pick and upload-on-render. Studio surface components stay passive; wiring lives in the smart container only.
 
 ## Functional Requirements
 

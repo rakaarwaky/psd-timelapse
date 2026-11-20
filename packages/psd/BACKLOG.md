@@ -2,14 +2,14 @@
 
 FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
-State: In Progress
-Last Updated: 2026-11-20
+State: Done
+Last Updated: 2026-11-21
 
 ## Progress Overview
 
-Done: `FR-PSD-001` through `FR-PSD-004` — validate capability (extension + magic bytes), rearrange, visibility, remove layer capabilities implemented and unit-tested; aggregate orchestrator + root container wired (AES503/AES505 orphan compliance); 9 test files + 1 bench added (≥30 assertions).
+Done: `FR-PSD-001` through `FR-PSD-004` — validate capability (extension + magic bytes), rearrange, visibility, remove layer capabilities implemented and unit-tested; aggregate orchestrator + root container wired (AES503/AES505 orphan compliance); 9 test files + 1 bench added (≥30 assertions). StudioContainer integration (PR-3): `createPsdAggregate` wired into `root_web_smart_container.ts`, client-side validate + parse on file pick (instant layers, no network), upload-on-render when `selectedFile` set, manual server-path inspect preserved as fallback. 7 StudioContainer wiring tests added (`unit_studio_client_psd_wiring.test.tsx`).
 Blocked: none.
-Next Action: Stack assembly into execute-plan/56d10c44-final.
+Next Action: Stack assembly into execute-plan/8bb62ead-final.
 
 ## Backlog Status
 

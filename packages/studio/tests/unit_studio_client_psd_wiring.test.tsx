@@ -1,0 +1,345 @@
+/**
+ * Unit tests for the StudioContainer client-side PSD wiring (PR-3).
+ *
+ * Verifies:
+ *  - handlePickFile validates + parses a valid .psd file client-side
+ *  - handlePickFile surfaces a validation error for a non-PSD file
+ *  - handlePickFile surfaces a validation error for a corrupt PSD (bad magic)
+ *  - handleRender with selectedFile set calls upload_file then start_render
+ *  - handleRender with serverPath only (no selectedFile) calls start_render directly
+ *  - handleRender with neither file nor path shows the new error message
+ *  - handleReinspect with serverPath still calls inspect_full (backward compat)
+ *
+ * AES103 prefix: unit_
+ */
+
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+
+import { ClientProvider } from "../../shell/src/surface_client_hook";
+import { StudioContainer } from "../../root_web_smart_container";
+import type { IClientAggregate } from "../../shared/src/client/contract_client_aggregate";
+import type {
+  IPsdAggregate,
+  PsdExecuteInput,
+  PsdExecuteOutput,
+  PsdValidationVO,
+} from "../../shared/src/psd/index";
+import { parsePsdFile } from "../../shared/src/psd/utility_psd_parser";
+
+// ---------------------------------------------------------------------------
+// Mock helpers
+// ---------------------------------------------------------------------------
+
+function makePsdFile(name = "design.psd", layerCount = 3): File {
+  const bytes = new Uint8Array(26);
+  bytes[0] = 0x38;
+  bytes[1] = 0x42;
+  bytes[2] = 0x50;
+  bytes[3] = 0x53;
+  bytes[4] = 0x00;
+  bytes[5] = 0x01;
+  bytes[6] = 0x00;
+  bytes[7] = 0x00;
+  bytes[8] = 0x00;
+  bytes[9] = 0x03;
+  bytes[10] = 0x00;
+  bytes[11] = layerCount;
+  const file = new File([bytes], name, { type: "application/octet-stream" });
+  // jsdom's File lacks arrayBuffer(); polyfill it for tests.
+  if (typeof (file as unknown as { arrayBuffer?: unknown }).arrayBuffer !== "function") {
+    Object.defineProperty(file, "arrayBuffer", {
+      value: () => Promise.resolve(bytes.buffer),
+      configurable: true,
+    });
+  }
+  return file;
+}
+
+function makeCorruptPsd(name = "corrupt.psd"): File {
+  const bytes = new Uint8Array([0x00, 0x01, 0x02, 0x03]);
+  const file = new File([bytes], name, { type: "application/octet-stream" });
+  if (typeof (file as unknown as { arrayBuffer?: unknown }).arrayBuffer !== "function") {
+    Object.defineProperty(file, "arrayBuffer", {
+      value: () => Promise.resolve(bytes.buffer),
+      configurable: true,
+    });
+  }
+  return file;
+}
+
+function makeNonPsd(name = "notes.txt"): File {
+  const bytes = new Uint8Array([0x41, 0x42]);
+  const file = new File([bytes], name, { type: "text/plain" });
+  if (typeof (file as unknown as { arrayBuffer?: unknown }).arrayBuffer !== "function") {
+    Object.defineProperty(file, "arrayBuffer", {
+      value: () => Promise.resolve(bytes.buffer),
+      configurable: true,
+    });
+  }
+  return file;
+}
+
+function setFileInputValue(input: HTMLInputElement, file: File): void {
+  // jsdom has no DataTransfer, so we set input.files directly with a fake FileList.
+  const files = [file] as unknown as FileList;
+  Object.defineProperty(input, "files", { value: files, configurable: true });
+  fireEvent.change(input);
+}
+
+function createMockClient(
+  overrides: Partial<IClientAggregate> = {},
+): IClientAggregate {
+  const execute = vi.fn(async (input: { operation: string }) => {
+    switch (input.operation) {
+      case "upload_file":
+        return { uploadPath: { value: "/ws/uploads/mock-uuid.psd" } };
+      case "start_render":
+        return { handle: { runId: "mock-run-id" } };
+      case "inspect_full":
+        return { inspectFull: undefined };
+      default:
+        return {};
+    }
+  });
+  return {
+    execute,
+    ...overrides,
+  } as unknown as IClientAggregate;
+}
+
+function createMockPsdAggregate(): IPsdAggregate {
+  return {
+    async execute(input: PsdExecuteInput): Promise<PsdExecuteOutput> {
+      if (input.operation === "validate" && input.file) {
+        try {
+          await parsePsdFile(input.file);
+          const validation: PsdValidationVO = {
+            valid: true,
+            errors: [],
+            summary: { source: "mock-aggregate" },
+            layerCount: 3,
+          };
+          return { operation: "validate", validation };
+        } catch (err: unknown) {
+          const validation: PsdValidationVO = {
+            valid: false,
+            errors: [err instanceof Error ? err.message : String(err)],
+            summary: {},
+            layerCount: 0,
+          };
+          return { operation: "validate", validation };
+        }
+      }
+      return { operation: "validate" };
+    },
+  };
+}
+
+function renderWithClientAndPsd(
+  client: IClientAggregate,
+  psdAggregate?: IPsdAggregate,
+): ReturnType<typeof render> {
+  const props = psdAggregate ? { psdAggregate } : {};
+  return render(
+    <ClientProvider client={client}>
+      <StudioContainer {...props} />
+    </ClientProvider>,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+describe("StudioContainer — client-side PSD wiring (PR-3)", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("handlePickFile with a valid .psd shows layers without calling inspect_full", async () => {
+    const client = createMockClient();
+    const psd = createMockPsdAggregate();
+    renderWithClientAndPsd(client, psd);
+
+    const fileInput = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+    act(() => {
+      setFileInputValue(fileInput, makePsdFile("design.psd", 3));
+    });
+
+    await waitFor(
+      () => {
+        expect(screen.queryByTestId("studio-server-path-ready")).not.toBeNull();
+      },
+      { timeout: 2000 },
+    );
+
+    expect(screen.getAllByText("Layer 1").length).toBeGreaterThan(0);
+    expect(client.execute).not.toHaveBeenCalledWith(
+      expect.objectContaining({ operation: "inspect_full" }),
+    );
+  });
+
+  it("handlePickFile with a non-PSD file shows an error and does not call inspect_full", async () => {
+    const client = createMockClient();
+    const psd = createMockPsdAggregate();
+    renderWithClientAndPsd(client, psd);
+
+    const fileInput = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+    act(() => {
+      setFileInputValue(fileInput, makeNonPsd("notes.txt"));
+    });
+
+    await waitFor(
+      () => {
+        const error = screen.queryByTestId("studio-server-path-error");
+        expect(error).not.toBeNull();
+        expect(error!.textContent).toContain("Unsupported file extension");
+      },
+      { timeout: 2000 },
+    );
+
+    expect(client.execute).not.toHaveBeenCalledWith(
+      expect.objectContaining({ operation: "inspect_full" }),
+    );
+  });
+
+  it("handlePickFile with a corrupt PSD (bad magic) shows a validation error", async () => {
+    const client = createMockClient();
+    const psd = createMockPsdAggregate();
+    renderWithClientAndPsd(client, psd);
+
+    const fileInput = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+    act(() => {
+      setFileInputValue(fileInput, makeCorruptPsd("corrupt.psd"));
+    });
+
+    await waitFor(
+      () => {
+        const error = screen.queryByTestId("studio-server-path-error");
+        expect(error).not.toBeNull();
+        expect(error!.textContent).toContain("Invalid PSD format");
+      },
+      { timeout: 2000 },
+    );
+
+    expect(client.execute).not.toHaveBeenCalledWith(
+      expect.objectContaining({ operation: "inspect_full" }),
+    );
+  });
+
+  it("handleRender with selectedFile set calls upload_file then start_render with returned path", async () => {
+    const client = createMockClient();
+    const psd = createMockPsdAggregate();
+    renderWithClientAndPsd(client, psd);
+
+    const fileInput = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+    act(() => {
+      setFileInputValue(fileInput, makePsdFile("render-me.psd", 2));
+    });
+
+    await waitFor(
+      () => {
+        expect(screen.queryByTestId("studio-server-path-ready")).not.toBeNull();
+      },
+      { timeout: 2000 },
+    );
+
+    const renderBtn = screen.getByRole("button", { name: /play_arrow RENDER/i });
+    fireEvent.click(renderBtn);
+
+    await waitFor(
+      () => {
+        expect(window.location.hash).toBe("#queue");
+      },
+      { timeout: 2000 },
+    );
+
+    const calls = (client.execute as ReturnType<typeof vi.fn>).mock.calls as unknown[][];
+    const ops = calls.map((call) => (call[0] as { operation: string }).operation);
+    const uploadIdx = ops.indexOf("upload_file");
+    const renderIdx = ops.indexOf("start_render");
+    expect(uploadIdx).toBeGreaterThanOrEqual(0);
+    expect(renderIdx).toBeGreaterThanOrEqual(0);
+    expect(uploadIdx).toBeLessThan(renderIdx);
+
+    const renderCall = calls.find((call) => (call[0] as { operation: string }).operation === "start_render");
+    expect(renderCall![0]).toEqual(
+      expect.objectContaining({
+        operation: "start_render",
+        inputPath: { value: "/ws/uploads/mock-uuid.psd" },
+      }),
+    );
+  });
+
+  it("handleRender with serverPath only (no selectedFile) calls start_render directly", async () => {
+    const client = createMockClient();
+    const psd = createMockPsdAggregate();
+    renderWithClientAndPsd(client, psd);
+
+    const pathInput = screen.getByTestId("studio-server-path-input") as HTMLInputElement;
+    fireEvent.change(pathInput, { target: { value: "/srv/psd/advanced.psd" } });
+
+    const renderBtn = screen.getByRole("button", { name: /play_arrow RENDER/i });
+    fireEvent.click(renderBtn);
+
+    await waitFor(
+      () => {
+        expect(window.location.hash).toBe("#queue");
+      },
+      { timeout: 2000 },
+    );
+
+    const calls2 = (client.execute as ReturnType<typeof vi.fn>).mock.calls as unknown[][];
+    const ops2 = calls2.map((call) => (call[0] as { operation: string }).operation);
+    expect(ops2).not.toContain("upload_file");
+
+    const renderCall2 = calls2.find((call) => (call[0] as { operation: string }).operation === "start_render");
+    expect(renderCall2![0]).toEqual(
+      expect.objectContaining({
+        operation: "start_render",
+        inputPath: { value: "/srv/psd/advanced.psd" },
+      }),
+    );
+  });
+
+  it("handleRender with neither file nor path shows the new error message", () => {
+    const client = createMockClient();
+    const psd = createMockPsdAggregate();
+    renderWithClientAndPsd(client, psd);
+
+    const renderBtn = screen.getByRole("button", { name: /play_arrow RENDER/i });
+    fireEvent.click(renderBtn);
+
+    expect(screen.getByTestId("studio-server-path-error")).toHaveTextContent(
+      "Pick a PSD file or enter a server path before rendering",
+    );
+    expect(client.execute).not.toHaveBeenCalledWith(
+      expect.objectContaining({ operation: "start_render" }),
+    );
+  });
+
+  it("handleReinspect with serverPath still calls inspect_full (backward compat)", async () => {
+    const client = createMockClient();
+    const psd = createMockPsdAggregate();
+    renderWithClientAndPsd(client, psd);
+
+    const pathInput = screen.getByTestId("studio-server-path-input") as HTMLInputElement;
+    fireEvent.change(pathInput, { target: { value: "/srv/psd/manual.psd" } });
+
+    const inspectBtn = screen.getByTestId("studio-server-path-inspect-btn");
+    fireEvent.click(inspectBtn);
+
+    await waitFor(
+      () => {
+        expect(client.execute).toHaveBeenCalledWith(
+          expect.objectContaining({ operation: "inspect_full" }),
+        );
+      },
+      { timeout: 2000 },
+    );
+  });
+});
