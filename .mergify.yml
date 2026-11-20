@@ -31,8 +31,10 @@ queue_rules:
   - name: default
     # No `merge_conditions`: single-step CI, so the checks run in place on
     # the PR branch and no batch/draft PR is created.
+    # Security: only PRs authored by rakaarwaky are allowed in the queue.
     queue_conditions:
       - base = main
+      - author = rakaarwaky
     merge_method: merge
     batch_size: 1
 
