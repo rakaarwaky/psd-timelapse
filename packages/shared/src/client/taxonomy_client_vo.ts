@@ -66,11 +66,7 @@ export interface ClientRoutePathVO {
 }
 
 // ── Render execution handle ──────────────────────────────
-export interface RenderExecutionHandle {
-  readonly runId: RunIdVO;
-  readonly state: StageVO;
-  readonly inputPath: ClientInputPathVO;
-}
+export type RenderExecutionHandle = import("./contract_client_aggregate.js").RenderExecutionHandle;
 
 // ── Client operation identity ────────────────────────────
 export type ClientOperationVO =
@@ -93,6 +89,7 @@ export interface ClientExecuteInput {
   readonly inputPath?: ClientInputPathVO;
   readonly outputPath?: ClientOutputPathVO;
   readonly runId?: RunIdVO;
+  readonly signal?: AbortSignal;
   readonly onStatus?: (status: "connecting" | "open" | "closed" | "error") => void;
   readonly onState?: (state: { stage: string; terminal: boolean }) => void;
   readonly onProgress?: (snapshot: ProgressSnapshotVO) => void;
