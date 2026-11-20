@@ -81,8 +81,8 @@ describe("ClientInspect", () => {
 
       const err = await inspect.inspectPsd({ input_path: "" })
         .catch((e: unknown) => e) as ClientError;
-      expect(err.code).toBe("INVALID_INPUT");
-      expect(err.retryable).toBe(false);
+      expect(err.code?.value).toBe("INVALID_INPUT");
+      expect(err.retryable.value).toBe(false);
     });
   });
 

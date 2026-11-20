@@ -29,7 +29,19 @@ import {
   ROUTE_OUTPUT,
   ROUTE_OUTPUT_META,
 } from "../../shared/src/client/taxonomy_client_constant.js";
-import type { ClientRoutePathVO, RunIdVO } from "../../shared/src/client/taxonomy_client_vo.js";
+import type {
+  ClientRoutePathVO,
+  RunIdVO,
+} from "../../shared/src/client/taxonomy_client_vo.js";
+
+type RunIdParam = RunIdVO | string;
+function resolveRunId(runId: RunIdParam): string {
+  return typeof runId === "string" ? runId : runId.value;
+}
+type RouteTemplate = ClientRoutePathVO | string;
+function resolveTemplate(template: RouteTemplate): string {
+  return typeof template === "string" ? template : template.value;
+}
 import { normalizeErrorEnvelope } from "../../shared/src/client/utility_client_parser.js";
 import { buildApiUrl, formatRoute } from "../../shared/src/client/utility_client_url.js";
 
@@ -62,52 +74,52 @@ export class ClientRender implements IClientRenderProtocol {
     );
   }
 
-  async getProgress(runId: RunIdVO, signal?: AbortSignal): Promise<ProgressResponsePayload> {
+  async getProgress(runId: RunIdParam, signal?: AbortSignal): Promise<ProgressResponsePayload> {
     return this.transport.get<ProgressResponsePayload>(
-      this.resolveRoute(ROUTE_RENDER_PROGRESS, runId.value),
+      this.resolveRoute(ROUTE_RENDER_PROGRESS, resolveRunId(runId)),
       signal,
     );
   }
 
-  async getResult(runId: RunIdVO, signal?: AbortSignal): Promise<RunResultResponsePayload> {
+  async getResult(runId: RunIdParam, signal?: AbortSignal): Promise<RunResultResponsePayload> {
     return this.transport.get<RunResultResponsePayload>(
-      this.resolveRoute(ROUTE_RENDER_DETAIL, runId.value),
+      this.resolveRoute(ROUTE_RENDER_DETAIL, resolveRunId(runId)),
       signal,
     );
   }
 
-  async getView(runId: RunIdVO, signal?: AbortSignal): Promise<RunViewResponsePayload> {
+  async getView(runId: RunIdParam, signal?: AbortSignal): Promise<RunViewResponsePayload> {
     return this.transport.get<RunViewResponsePayload>(
-      this.resolveRoute(ROUTE_RENDER_VIEW, runId.value),
+      this.resolveRoute(ROUTE_RENDER_VIEW, resolveRunId(runId)),
       signal,
     );
   }
 
-  async getOutputMeta(runId: RunIdVO, signal?: AbortSignal): Promise<OutputMetaResponsePayload> {
+  async getOutputMeta(runId: RunIdParam, signal?: AbortSignal): Promise<OutputMetaResponsePayload> {
     return this.transport.get<OutputMetaResponsePayload>(
-      this.resolveRoute(ROUTE_OUTPUT_META, runId.value),
+      this.resolveRoute(ROUTE_OUTPUT_META, resolveRunId(runId)),
       signal,
     );
   }
 
-  async cancelRender(runId: RunIdVO, signal?: AbortSignal): Promise<CancelResponsePayload> {
+  async cancelRender(runId: RunIdParam, signal?: AbortSignal): Promise<CancelResponsePayload> {
     return this.transport.post<CancelResponsePayload>(
-      this.resolveRoute(ROUTE_RENDER_CANCEL, runId.value),
+      this.resolveRoute(ROUTE_RENDER_CANCEL, resolveRunId(runId)),
       undefined,
       signal,
     );
   }
 
-  async retryRender(runId: RunIdVO, signal?: AbortSignal): Promise<RunHandleResponsePayload> {
+  async retryRender(runId: RunIdParam, signal?: AbortSignal): Promise<RunHandleResponsePayload> {
     return this.transport.post<RunHandleResponsePayload>(
-      this.resolveRoute(ROUTE_RENDER_RETRY, runId.value),
+      this.resolveRoute(ROUTE_RENDER_RETRY, resolveRunId(runId)),
       undefined,
       signal,
     );
   }
 
-  async getOutput(runId: RunIdVO, signal?: AbortSignal): Promise<Blob> {
-    const route = formatRoute(ROUTE_OUTPUT, { run_id: runId.value });
+  async getOutput(runId: RunIdParam, signal?: AbortSignal): Promise<Blob> {
+    const route = formatRoute(ROUTE_OUTPUT, { run_id: resolveRunId(runId) });
     const url = buildApiUrl(this.baseUrl, route);
     const response = await fetch(url, {
       headers: { Accept: "video/mp4" },
@@ -135,7 +147,7 @@ export class ClientRender implements IClientRenderProtocol {
 
   // ─── Block 3: Module Helpers ───
 
-  private resolveRoute(template: ClientRoutePathVO, runId: string): string {
-    return formatRoute(template.value, { run_id: runId });
+  private resolveRoute(template: RouteTemplate, runId: string): string {
+    return formatRoute(resolveTemplate(template), { run_id: runId });
   }
 }

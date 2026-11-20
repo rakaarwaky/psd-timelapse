@@ -169,8 +169,8 @@ describe("ClientStream", () => {
       expect(onError).toHaveBeenCalledOnce();
       const err = onError.mock.calls[0]![0] as ApiTransportError;
       expect(err).toBeInstanceOf(ApiTransportError);
-      expect(err.status).toBe(404);
-      expect(err.retryable).toBe(false);
+      expect(err.status?.value).toBe(404);
+      expect(err.retryable.value).toBe(false);
     });
 
     it("invokes onError with ServerStreamError when stream closes without terminal", async () => {

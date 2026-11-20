@@ -119,11 +119,11 @@ describe("normalizeErrorEnvelope", () => {
     };
     const err = normalizeErrorEnvelope(400, body);
     expect(err).toBeInstanceOf(ApiTransportError);
-    expect(err.code).toBe("VALIDATION_FAILED");
+    expect(err.code?.value).toBe("VALIDATION_FAILED");
     expect(err.message).toBe("Invalid PSD dimensions");
-    expect(err.stage).toBe("validating");
-    expect(err.status).toBe(400);
-    expect(err.retryable).toBe(false);
+    expect(err.stage?.value).toBe("validating");
+    expect(err.status?.value).toBe(400);
+    expect(err.retryable.value).toBe(false);
   });
 
   it("handles 5xx status codes with retryable=true", () => {
@@ -134,60 +134,60 @@ describe("normalizeErrorEnvelope", () => {
       },
     };
     const err500 = normalizeErrorEnvelope(500, body);
-    expect(err500.retryable).toBe(true);
-    expect(err500.status).toBe(500);
+    expect(err500.retryable.value).toBe(true);
+    expect(err500.status?.value).toBe(500);
 
     const err503 = normalizeErrorEnvelope(503, body);
-    expect(err503.retryable).toBe(true);
+    expect(err503.retryable.value).toBe(true);
   });
 
   it("maps retryable statuses 408, 425, and 429 to retryable=true", () => {
     const err408 = normalizeErrorEnvelope(408, { error: { code: "TIMEOUT", message: "Timeout" } });
-    expect(err408.retryable).toBe(true);
+    expect(err408.retryable.value).toBe(true);
 
     const err425 = normalizeErrorEnvelope(425, { error: { code: "TOO_EARLY", message: "Too early" } });
-    expect(err425.retryable).toBe(true);
+    expect(err425.retryable.value).toBe(true);
 
     const err429 = normalizeErrorEnvelope(429, { error: { code: "RATE_LIMITED", message: "Slow down" } });
-    expect(err429.retryable).toBe(true);
+    expect(err429.retryable.value).toBe(true);
   });
 
   it("maps standard 4xx statuses 400, 404, 422 to retryable=false", () => {
-    expect(normalizeErrorEnvelope(400, {}).retryable).toBe(false);
-    expect(normalizeErrorEnvelope(404, {}).retryable).toBe(false);
-    expect(normalizeErrorEnvelope(422, {}).retryable).toBe(false);
+    expect(normalizeErrorEnvelope(400, {}).retryable.value).toBe(false);
+    expect(normalizeErrorEnvelope(404, {}).retryable.value).toBe(false);
+    expect(normalizeErrorEnvelope(422, {}).retryable.value).toBe(false);
   });
 
   it("maps 409 to retryable only when code is ACTIVE_JOB_CONFLICT", () => {
     const conflictActive = normalizeErrorEnvelope(409, {
       error: { code: "ACTIVE_JOB_CONFLICT", message: "Another job is active" },
     });
-    expect(conflictActive.retryable).toBe(true);
+    expect(conflictActive.retryable.value).toBe(true);
 
     const conflictOther = normalizeErrorEnvelope(409, {
       error: { code: "FILE_EXISTS_CONFLICT", message: "File already exists" },
     });
-    expect(conflictOther.retryable).toBe(false);
+    expect(conflictOther.retryable.value).toBe(false);
   });
 
   it("handles missing fields in error object gracefully", () => {
     const err = normalizeErrorEnvelope(404, { error: {} });
     expect(err).toBeInstanceOf(ApiTransportError);
-    expect(err.code).toBe("HTTP_404");
+    expect(err.code?.value).toBe("HTTP_404");
     expect(err.message).toBe("Request failed with status 404");
     expect(err.stage).toBeUndefined();
-    expect(err.retryable).toBe(false);
+    expect(err.retryable.value).toBe(false);
   });
 
   it("handles non-object response bodies gracefully", () => {
     const errNull = normalizeErrorEnvelope(502, null);
-    expect(errNull.code).toBe("HTTP_502");
-    expect(errNull.status).toBe(502);
-    expect(errNull.retryable).toBe(true);
+    expect(errNull.code?.value).toBe("HTTP_502");
+    expect(errNull.status?.value).toBe(502);
+    expect(errNull.retryable.value).toBe(true);
 
     const errStr = normalizeErrorEnvelope(504, "Gateway Timeout");
-    expect(errStr.code).toBe("HTTP_504");
-    expect(errStr.status).toBe(504);
-    expect(errStr.retryable).toBe(true);
+    expect(errStr.code?.value).toBe("HTTP_504");
+    expect(errStr.status?.value).toBe(504);
+    expect(errStr.retryable.value).toBe(true);
   });
 });
