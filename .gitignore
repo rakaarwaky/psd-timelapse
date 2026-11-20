@@ -89,3 +89,8 @@ worktrees/
 .fuse_hidden*
 # pytest-cov artifact
 .coverage
+
+# execute-plan skill scratch artifacts (should live under ~/.agents/develop/, never in repo)
+exec-plan-*.json
+exec-summary-*.md
+exec-review-*.md
