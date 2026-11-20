@@ -2633,7 +2633,10 @@ body:has(.pt-app-page) {
   width: 100%;
   max-width: 1240px;
   margin: 0 auto;
-  padding: 1rem 2rem 0.5rem;
+  /* Push all page content below the fixed nav header (position: fixed,
+     height: 64px, z-index: 50) so the queue head text/icon/status no
+     longer get painted over by the header band on wide screens. */
+  padding: 64px 2rem 0.5rem;
 }
 
 /* Anchor the Add PSD button to the header's top-right corner so flexbox
@@ -3404,7 +3407,7 @@ body:has(.pt-app-page) {
 
 @media (max-width: 767px) {
   .pt-queue-main {
-    padding: 3rem 1rem 2rem;
+    padding: 64px 1rem 2rem;
   }
 
   .pt-queue-header {
