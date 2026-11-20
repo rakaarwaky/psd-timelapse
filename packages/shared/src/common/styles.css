@@ -2659,10 +2659,15 @@ body:has(.pt-app-page) {
 }
 
 .pt-queue-head > .pt-queue-add {
-  position: absolute;
-  right: 0.5rem;
-  top: 0.5rem;
-  /* Escape the .pt-queue-main stacking context and sit above .pt-header (z-index 50). */
+  /* Push to the right edge of the head in flow; kept compact so it fits inside
+     the queue head band and never overflows into the fixed header band. */
+  margin-left: auto;
+  padding: 0.1875rem 0.5rem;
+  height: 24px;
+  min-height: unset;
+  font-size: 0.6875rem;
+  line-height: 1;
+  /* Sit above the fixed header (z-index 50) where the user profile lives. */
   z-index: 60;
 }
 
