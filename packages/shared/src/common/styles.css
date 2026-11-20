@@ -2645,6 +2645,7 @@ body:has(.pt-app-page) {
   flex-wrap: wrap;
   gap: 1rem;
   padding: 0.25rem;
+  min-height: 5rem;
 }
 
 .pt-queue-head-left {
@@ -2652,26 +2653,24 @@ body:has(.pt-app-page) {
   align-items: center;
   gap: 0.75rem;
   flex-wrap: wrap;
-  /* Leave room for the absolutely-positioned Add PSD button. */
+  /* No longer need to reserve space for an absolute button. */
   flex-shrink: 1;
   min-width: 0;
-  padding-right: 8rem;
 }
 
+/* The button lives in its own band BELOW the fixed nav header (which
+   occupies y=0..64). Anchored to .pt-queue-head (starts at y=16), so
+   top:3.5rem puts the button at y≈16+56=72px — fully below the nav. */
 .pt-queue-head > .pt-queue-add {
-  /* Anchor flush right inside the head but far enough to clear the fixed
-     header's user profile pill (which overlaps this band horizontally).
-     Kept compact (24px) so it never protrudes below the head band. */
   position: absolute;
-  right: 10rem;
-  top: 0.5rem;
+  top: 3.5rem;
+  right: 2rem;
   padding: 0.1875rem 0.5rem;
   height: 24px;
   min-height: unset;
   font-size: 0.6875rem;
   line-height: 1;
-  /* Sit above the fixed header (z-index 50) where the user profile lives. */
-  z-index: 60;
+  z-index: 10;
 }
 
 .pt-queue-head-icon {
