@@ -33,6 +33,29 @@ export function hasPsdExtension(name: string): boolean {
   return /\.psd$/i.test(name);
 }
 
+/** Validate a PsdDocumentVO in memory: layer count within bounds, non-empty when expected. */
+export function validatePsdDocument(document: PsdDocumentVO): {
+  valid: boolean;
+  errors: string[];
+  summary: Record<string, unknown>;
+  layerCount: number;
+} {
+  const errors: string[] = [];
+  if (document.layerCount > MAX_LAYER_COUNT) {
+    errors.push(`Layer count ${document.layerCount} exceeds max ${MAX_LAYER_COUNT}`);
+  }
+  if (document.layers.length !== document.layerCount) {
+    errors.push(`Declared layerCount ${document.layerCount} != actual layers ${document.layers.length}`);
+  }
+  const valid = errors.length === 0;
+  return {
+    valid,
+    errors,
+    summary: { layerCount: document.layers.length, width: document.width, height: document.height },
+    layerCount: document.layers.length,
+  };
+}
+
 /** Validate a File's extension and size before parsing. Throws PsdValidationError on failure. */
 export function validateFileHeader(file: File): void {
   if (!hasPsdExtension(file.name)) {

@@ -9,12 +9,12 @@
  * implementation; mandatory import of taxonomy.
  */
 
-import type { PsdDocumentVO } from "./taxonomy_psd_vo.js";
+import type { PsdDocumentVO, PsdValidationVO } from "./taxonomy_psd_vo.js";
 
 /** PSD file/document validation protocol. */
 export interface IPsdValidateProtocol {
-  validatePsdFile(file: File): Promise<{ valid: boolean; errors: readonly string[]; summary: Record<string, unknown>; layerCount: number }>;
-  validatePsdDocument(document: PsdDocumentVO): { valid: boolean; errors: readonly string[]; summary: Record<string, unknown>; layerCount: number };
+  validatePsdFile(file: File): Promise<PsdValidationVO>;
+  validatePsdDocument(document: PsdDocumentVO): PsdValidationVO;
 }
 
 /** Layer rearrange / sort protocol. */
