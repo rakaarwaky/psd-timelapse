@@ -10,7 +10,15 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const css = readFileSync(join(here, "../../shared/src/common/styles.css"), "utf8");
+const COMMON_CSS = readFileSync(
+  join(here, "../../shared/src/common/common_style.css"),
+  "utf8",
+);
+const QUEUE_CSS = readFileSync(
+  join(here, "../../shared/src/common/queue_style.css"),
+  "utf8",
+);
+const css = COMMON_CSS + "\n" + QUEUE_CSS;
 
 const SURFACE_TOKENS = [
   "--pt-surface-lowest",
