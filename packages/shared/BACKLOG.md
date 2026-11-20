@@ -3,13 +3,13 @@
 DATA: [DATA.md](DATA.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 State: In Progress
-Last Updated: 2026-11-19
+Last Updated: 2026-11-20
 
 ## Progress Overview
 
-Done: `DT-SHARED-001` through `DT-SHARED-005` — taxonomy VOs, request/response payloads, error classes, transport constants, subsystem protocols, aggregate contract, and stateless URL/parser utilities are implemented and type-checked.
+Done: `DT-SHARED-001` through `DT-SHARED-005` — taxonomy VOs, request/response payloads, error classes, transport constants, subsystem protocols, aggregate contract, and stateless URL/parser utilities are implemented and type-checked. `DT-PSD-001` through `DT-PSD-005` — PSD domain value objects, aggregate dispatch envelope, requests/responses, error taxonomy/constants, and subsystem protocols — are registered and planned.
 Blocked: none.
-Next Action: Wire capabilities (PR 4) and integration tests.
+Next Action: Implement PR-2 parser utility + validate capability (gated on Open Question 1 parser strategy).
 
 ## Backlog Status
 
@@ -42,6 +42,36 @@ Next Action: Wire capabilities (PR 4) and integration tests.
 | ID | Data Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
 |----|----------|-----------|----------|-------|------------------|-------|--------------|---------|
 | DT-SHARED-005 | DATA.md | Error taxonomy and transport constants | P1 | Done | Implemented | @raka | None | 2026-11-18 |
+
+### DT-PSD-001
+
+| ID | Data Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+|----|----------|-----------|----------|-------|------------------|-------|--------------|---------|
+| DT-PSD-001 | DATA.md | PSD domain value objects | P1 | Planned | Registered in DATA.md | @raka | None | 2026-11-20 |
+
+### DT-PSD-002
+
+| ID | Data Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+|----|----------|-----------|----------|-------|------------------|-------|--------------|---------|
+| DT-PSD-002 | DATA.md | PSD aggregate dispatch envelope | P1 | Planned | Registered in DATA.md | @raka | DT-PSD-001 | 2026-11-20 |
+
+### DT-PSD-003
+
+| ID | Data Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+|----|----------|-----------|----------|-------|------------------|-------|--------------|---------|
+| DT-PSD-003 | DATA.md | PSD requests and responses | P1 | Planned | Registered in DATA.md | @raka | DT-PSD-002 | 2026-11-20 |
+
+### DT-PSD-004
+
+| ID | Data Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+|----|----------|-----------|----------|-------|------------------|-------|--------------|---------|
+| DT-PSD-004 | DATA.md | PSD error taxonomy and constants | P1 | Planned | Registered in DATA.md | @raka | DT-PSD-001 | 2026-11-20 |
+
+### DT-PSD-005
+
+| ID | Data Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+|----|----------|-----------|----------|-------|------------------|-------|--------------|---------|
+| DT-PSD-005 | DATA.md | PSD subsystem protocols | P1 | Planned | Registered in DATA.md | @raka | DT-PSD-002 | 2026-11-20 |
 
 ## Reference
 
