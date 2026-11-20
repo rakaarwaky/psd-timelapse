@@ -29,7 +29,6 @@ from modules.shared.src.system.taxonomy_system_vo import (
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 PSD_FIXTURE = REPO_ROOT / "fixtures" / "sycan-pants.psd"
-CORRUPT_FIXTURE = REPO_ROOT / "fixtures" / "corrupt.psd"
 
 
 def _config_mock(workspace_dir: Path) -> Mock:
@@ -51,7 +50,6 @@ def _config_mock(workspace_dir: Path) -> Mock:
 
 def _client(orchestrator: Mock) -> TestClient:
     from modules.scripting.src.root_scripting_container import ScriptingContainer
-
     controller = ApiController(
         orchestrator=orchestrator,
         scripting=ScriptingContainer().orchestrator,
@@ -69,20 +67,23 @@ def test_upload_valid_psd_returns_server_path(tmp_path: Path) -> None:
         )
     assert response.status_code == 200, response.text
     body = response.json()
-    assert "path" in body
+    assert set(body.keys()) == {"path"}
+    assert body["path"].endswith(".psd")
     saved = Path(body["path"])
     assert saved.is_file()
     assert saved.parent.name == "uploads"
-    assert saved.suffix == ".psd"
-    # Verify the saved file has the same content as the fixture.
+    assert saved.parent.parent == tmp_path
     assert saved.read_bytes() == PSD_FIXTURE.read_bytes()
+    orchestrator.load_config.assert_called_once()
 
 
 def test_upload_missing_file_returns_error(tmp_path: Path) -> None:
     orchestrator = _config_mock(tmp_path)
     client = _client(orchestrator)
     response = client.post("/api/upload", files={})
-    assert response.status_code in (400, 422)
+    assert response.status_code == 400
+    body = response.json()
+    assert "error" in body
 
 
 def test_upload_non_psd_extension_rejected(tmp_path: Path) -> None:
@@ -93,14 +94,13 @@ def test_upload_non_psd_extension_rejected(tmp_path: Path) -> None:
         files={"file": ("notes.txt", b"hello", "text/plain")},
     )
     assert response.status_code == 400
-    assert "Only .psd" in response.text or "INPUT_UNSUPPORTED" in response.text
+    body = response.json()
+    assert body["error"]["code"] == "INPUT_UNSUPPORTED"
+    assert "Only .psd" in body["error"]["message"]
 
 
-def test_upload_oversize_rejected(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_upload_oversize_rejected(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import modules.api.src.surface_api_upload_controller as uc
-
     monkeypatch.setattr(uc, "MAX_PSD_FILE_SIZE_BYTES", 10)
     orchestrator = _config_mock(tmp_path)
     client = _client(orchestrator)
@@ -110,6 +110,9 @@ def test_upload_oversize_rejected(
             files={"file": ("design.psd", f, "application/octet-stream")},
         )
     assert response.status_code == 400
+    body = response.json()
+    assert body["error"]["code"] == "VALIDATION_FAILED"
+    assert "too large" in body["error"]["message"].lower()
 
 
 def test_upload_invalid_magic_bytes_rejected(tmp_path: Path) -> None:
@@ -120,6 +123,9 @@ def test_upload_invalid_magic_bytes_rejected(tmp_path: Path) -> None:
         files={"file": ("bad.psd", b"NOTAPSD", "application/octet-stream")},
     )
     assert response.status_code == 400
+    body = response.json()
+    assert body["error"]["code"] == "VALIDATION_FAILED"
+    assert "magic" in body["error"]["message"].lower()
 
 
 def test_upload_saves_to_workspace_dir(tmp_path: Path) -> None:
@@ -132,8 +138,11 @@ def test_upload_saves_to_workspace_dir(tmp_path: Path) -> None:
         )
     assert response.status_code == 200
     saved = Path(response.json()["path"])
-    assert str(saved).startswith(str(tmp_path)), "saved path not under workspace dir"
     assert saved.parent == tmp_path / "uploads"
+    assert saved.name.endswith(".psd")
+    # UUID naming: the filename must be a valid UUID string.
+    import uuid
+    uuid.UUID(saved.stem)
 
 
 def test_upload_idempotent_filename(tmp_path: Path) -> None:

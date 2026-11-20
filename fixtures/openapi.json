@@ -1,6 +1,20 @@
 {
   "components": {
     "schemas": {
+      "Body_upload_file_api_upload_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_file_api_upload_post",
+        "type": "object"
+      },
       "CancelResponse": {
         "description": "Whether a cancellation was pending for the addressed run.",
         "properties": {
@@ -537,6 +551,21 @@
         "title": "StartRenderRequest",
         "type": "object"
       },
+      "UploadResponse": {
+        "description": "Server-side path of the uploaded PSD.",
+        "properties": {
+          "path": {
+            "description": "Absolute server path of the saved PSD",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "UploadResponse",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -774,7 +803,7 @@
     },
     "/api/renders": {
       "get": {
-        "description": "Return the terminal runs recorded on disk, newest first.\n\n``ISystemAggregate`` is the single ``execute`` contract and does not\ndeclare ``list_runs``; the controller reaches through to the concrete\norchestrator method directly, the same way it reaches\n``get_run_result`` through the view endpoint.",
+        "description": "Return the terminal runs recorded on disk, newest first.\n\n``ISystemAggregate`` is the single ``execute`` contract; list_runs is\ndispatched through execute(LIST_RUNS) so no suppression is needed.",
         "operationId": "list_runs_api_renders_get",
         "responses": {
           "200": {
@@ -2466,6 +2495,155 @@
           }
         },
         "summary": "Get View"
+      }
+    },
+    "/api/upload": {
+      "post": {
+        "description": "Accept one multipart PSD file and return its server-side path.",
+        "operationId": "upload_file_api_upload_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_file_api_upload_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Malformed request, or an output path the transport will not write"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unexpected controller failure"
+          }
+        },
+        "summary": "Upload File"
       }
     }
   }

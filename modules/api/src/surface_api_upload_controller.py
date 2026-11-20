@@ -6,8 +6,8 @@ directory. Returns the server-side path for downstream render operations.
 
 from __future__ import annotations
 
-import asyncio
 import logging
+import shutil
 import uuid
 from pathlib import Path
 
@@ -48,7 +48,7 @@ class UploadController:
             responses=error_responses(400, 500),
         )
 
-    async def upload_file(self, file: UploadFile) -> dict[str, str]:
+    def upload_file(self, file: UploadFile) -> dict[str, str]:
         """Accept one multipart PSD file and return its server-side path."""
         filename = file.filename or ""
         if not filename.lower().endswith(".psd"):
@@ -62,19 +62,19 @@ class UploadController:
             raise ApiTransportError(
                 status_code=400,
                 code=SystemErrorCode.VALIDATION_FAILED.value,
-                message=(
-                    f"PSD file exceeds {MAX_PSD_FILE_SIZE_BYTES} bytes: {filename}"
-                ),
+                message=(f"PSD file is too large (max 500 MB): {filename}"),
                 stage=PipelineStage.VALIDATING,
             )
 
-        # Read the first chunk to validate magic bytes before streaming the rest.
-        head = await file.read(4)
+        # Read magic bytes from the underlying file (positioned at byte 0).
+        head = file.file.read(4)
         if len(head) < 4 or head[:4] != _PSD_MAGIC:
             raise ApiTransportError(
                 status_code=400,
                 code=SystemErrorCode.VALIDATION_FAILED.value,
-                message=f"File {filename} is not a valid PSD (bad magic bytes)",
+                message=(
+                    f"File {filename} is not a valid PSD — expected magic bytes 8BPS"
+                ),
                 stage=PipelineStage.VALIDATING,
             )
 
@@ -84,16 +84,10 @@ class UploadController:
         saved_name = f"{uuid.uuid4()}.psd"
         saved_path = upload_dir / saved_name
 
-        # Read the remaining bytes async, then write them synchronously off-thread.
-        chunks = [head]
-        while chunk := await file.read(1024 * 1024):
-            chunks.append(chunk)
-
-        def _write_file() -> None:
-            with open(saved_path, "wb") as dest:
-                dest.writelines(chunks)
-
-        await asyncio.to_thread(_write_file)
+        # file.file is positioned at byte 4 after the head read; stream the rest.
+        with open(saved_path, "wb") as dest:
+            dest.write(head)
+            shutil.copyfileobj(file.file, dest)
 
         _LOGGER.info(
             "upload-received: filename=%s saved=%s size=%d",
