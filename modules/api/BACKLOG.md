@@ -102,6 +102,16 @@ Done: DS-API-001..DS-API-009 (local profile) shipped and green — `pytest modul
 | Risk | None |
 | Updated | 2026-11-17 |
 
+### DS-API-010: PSD file upload (`POST /api/upload`)
+
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | New `POST /api/upload` multipart endpoint accepts one `.psd` file, validates extension + size (`MAX_PSD_FILE_SIZE_BYTES`, 500 MB) + magic bytes (`8BPS`), saves to `workspace_dir/uploads/<uuid>.psd`, and returns `{path}`. Wired in `ApiController.__init__` as `surface_api_upload_controller.UploadController`. 7 unit tests in `modules/api/tests/unit_api_upload.py`: valid upload, missing file, non-PSD extension, oversize, bad magic, workspace-dir placement, UUID naming. `fixtures/openapi.json` documents `/api/upload`. |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-11-21 |
+
 ## Reference
 
 | Artifact | Purpose | Link |

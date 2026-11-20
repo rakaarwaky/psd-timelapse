@@ -12,6 +12,7 @@ export const API_BASE_URL_DEFAULT = "http://127.0.0.1:8000/api" as const;
 export const ROUTE_HEALTH = "/health" as const;
 export const ROUTE_CONFIG = "/config" as const;
 export const ROUTE_INSPECT = "/inspect" as const;
+export const ROUTE_UPLOAD = "/upload" as const;
 export const ROUTE_RENDERS = "/renders" as const;
 export const ROUTE_RENDER_DETAIL = "/renders/:run_id" as const;
 export const ROUTE_RENDER_PROGRESS = "/renders/:run_id/progress" as const;

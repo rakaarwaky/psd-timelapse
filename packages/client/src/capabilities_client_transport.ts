@@ -66,13 +66,24 @@ export class ClientTransport implements IClientTransportProtocol {
 
     let response: Response;
     try {
+      const isFormData = body instanceof FormData;
+      const headers: Record<string, string> = isFormData
+        ? { Accept: "application/json" }
+        : {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          };
+      const fetchBody: BodyInit | undefined =
+        body === undefined
+          ? undefined
+          : isFormData
+            ? (body as FormData)
+            : JSON.stringify(body);
+
       response = await fetch(url, {
         method,
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: body !== undefined ? JSON.stringify(body) : undefined,
+        headers,
+        body: fetchBody,
         signal,
       });
     } catch (err: unknown) {

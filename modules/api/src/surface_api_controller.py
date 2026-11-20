@@ -49,6 +49,7 @@ from modules.api.src.surface_api_schema_view import (
     RunResultResponse,
     error_responses,
 )
+from modules.api.src.surface_api_upload_controller import UploadController
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
@@ -106,6 +107,7 @@ class ApiController:
         self._output.register(self.router)
         RunViewController(orchestrator).register(self.router)
         EventsController(orchestrator).register(self.router)
+        UploadController(orchestrator).register(self.router)
         self.app = FastAPI(title="PSD Timelapse API", version="0.1.0")
         self.app.include_router(self.router)
         self._install_error_handlers()

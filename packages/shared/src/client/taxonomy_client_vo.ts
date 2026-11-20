@@ -81,12 +81,14 @@ export type ClientOperationVO =
   | "probe_health"
   | "load_config"
   | "download_output"
-  | "list_completed_runs";
+  | "list_completed_runs"
+  | "upload_file";
 
 // ── Client aggregate execute input/output ────────────────
 export interface ClientExecuteInput {
   readonly operation: ClientOperationVO;
   readonly inputPath?: ClientInputPathVO;
+  readonly file?: File;
   readonly outputPath?: ClientOutputPathVO;
   readonly runId?: RunIdVO;
   readonly signal?: AbortSignal;
@@ -109,6 +111,7 @@ export interface ClientExecuteOutput {
   readonly config?: SystemConfigVO;
   readonly download?: RenderDownloadVO;
   readonly completedRuns?: readonly RenderCompletedVO[];
+  readonly uploadPath?: ClientUploadPathVO;
   readonly unsubscribe?: () => void;
 }
 
@@ -195,4 +198,9 @@ export interface RenderCompletedVO {
   readonly state: string;
   readonly inputPath: string;
   readonly durationSeconds: number | null;
+}
+
+// ── Upload path ──────────────────────────────────────────
+export interface ClientUploadPathVO {
+  readonly value: string;
 }

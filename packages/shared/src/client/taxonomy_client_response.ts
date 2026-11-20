@@ -119,3 +119,8 @@ export interface ApiErrorEnvelopePayload {
     readonly stage: string | null;
   };
 }
+
+// ── Upload ──────────────────────────────────────────────
+export interface UploadFileResponsePayload {
+  readonly path: string;
+}

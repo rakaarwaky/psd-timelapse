@@ -20,6 +20,7 @@ export type {
   InspectFullVO,
   RenderDownloadVO,
   RenderCompletedVO,
+  ClientUploadPathVO,
   ErrorCodeVO,
   MessageVO,
   BooleanVO,
@@ -62,6 +63,7 @@ export type {
   OutputMetaResponsePayload,
   ListRunsItemResponse,
   ApiErrorEnvelopePayload,
+  UploadFileResponsePayload,
 } from "./taxonomy_client_response.js";
 
 // ── Taxonomy constants ───────────────────────────────────
@@ -70,6 +72,7 @@ export {
   ROUTE_HEALTH,
   ROUTE_CONFIG,
   ROUTE_INSPECT,
+  ROUTE_UPLOAD,
   ROUTE_RENDERS,
   ROUTE_RENDER_DETAIL,
   ROUTE_RENDER_PROGRESS,
@@ -107,4 +110,5 @@ export type {
   IClientRenderProtocol,
   IClientStreamProtocol,
   IClientSystemProtocol,
+  IClientUploadProtocol,
 } from "./contract_client_protocol.js";
