@@ -175,6 +175,12 @@ class InspectResponse(BaseModel):
     layers: list[InspectLayerResponse]
 
 
+class UploadResponse(BaseModel):
+    """Server-side path of the uploaded PSD."""
+
+    path: str = Field(..., description="Absolute server path of the saved PSD")
+
+
 def error_responses(*statuses: int) -> dict[int | str, dict[str, object]]:
     """Return the OpenAPI ``responses`` mapping for the given failure statuses.
 
@@ -214,5 +220,6 @@ __all__ = [
     "RunListResponse",
     "RunResultResponse",
     "RunViewResponse",
+    "UploadResponse",
     "error_responses",
 ]
