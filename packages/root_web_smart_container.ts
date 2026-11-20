@@ -43,6 +43,13 @@ import type {
   RenderDownloadVO,
 } from "./shared/src/client/taxonomy_client_vo.js";
 import type { IClientAggregate } from "./shared/src/client/contract_client_aggregate.js";
+import { createPsdAggregate } from "./psd/src/root_psd_container.js";
+import { parsePsdFile } from "./shared/src/psd/utility_psd_parser.js";
+import type {
+  IPsdAggregate,
+  PsdDocumentVO,
+  LayerVO,
+} from "./shared/src/psd/index.js";
 import {
   loadActiveRun,
   clearActiveRun,
@@ -171,6 +178,14 @@ async function downloadOutput(
 async function inspectFull(client: IClientAggregate, path: string): Promise<InspectFullVO> {
   const out = await client.execute({ operation: "inspect_full", inputPath: { value: path } });
   return out.inspectFull!;
+}
+
+async function uploadFile(
+  client: IClientAggregate,
+  file: File,
+): Promise<{ path: string }> {
+  const out = await client.execute({ operation: "upload_file", file });
+  return { path: out.uploadPath?.value ?? "" };
 }
 
 function watchProgress(
@@ -346,16 +361,27 @@ interface InspectState {
   readonly error?: Error;
 }
 
+export interface StudioContainerProps {
+  readonly psdAggregate?: IPsdAggregate;
+}
+
 /**
  * StudioContainer (smart container):
- * Owns `selectedFile`, `inspectState`, `serverPath` (editable text field
- * pre-filled from `File.name`, labelled "absolute path on the server").
- * Drives `client.inspectFull(serverPath)` on file pick / drop / re-inspect,
- * and maps the resulting `InspectFullVO` into passive `StudioLanding` props.
+ * Owns `selectedFile`, `psdDoc`, `inspectState`, `serverPath` (editable
+ * text field, labelled "server path (optional, for manual inspect)").
+ * Drives `client.inspectFull(serverPath)` on manual re-inspect,
+ * maps client-side `psdDoc` layers into passive `StudioLanding` props,
+ * and on RENDER uploads the picked file (if any) before calling
+ * `startRender(serverPath)`.
  */
-export function StudioContainer() {
+export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerProps = {}) {
   const client = useOptionalClient();
+  const psdAggregate = useMemo(
+    () => injectedPsd ?? createPsdAggregate(),
+    [injectedPsd],
+  );
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [psdDoc, setPsdDoc] = useState<PsdDocumentVO | null>(null);
   // Prefill the server-path field from the persisted active run's inputPath
   // so re-entering Studio after navigating to #queue resumes the path.
   const [serverPath, setServerPath] = useState<string>(() => {
@@ -423,11 +449,38 @@ export function StudioContainer() {
 
   function handlePickFile(file: File) {
     setSelectedFile(file);
-    const nextPath = file.name;
-    setServerPath(nextPath);
-    if (client) {
-      executeInspect(nextPath);
+    setPsdDoc(null);
+    if (!psdAggregate) {
+      setInspectState({
+        status: "error",
+        error: new Error("PSD aggregate not available"),
+      });
+      return;
     }
+    setInspectState({ status: "loading" });
+    psdAggregate
+      .execute({ operation: "validate", file })
+      .then((out) => {
+        if (!out.validation?.valid) {
+          setInspectState({
+            status: "error",
+            error: new Error(
+              out.validation?.errors?.join("; ") || "Invalid PSD file",
+            ),
+          });
+          return;
+        }
+        return parsePsdFile(file).then((doc) => {
+          setPsdDoc(doc);
+          setInspectState({ status: "ready" });
+        });
+      })
+      .catch((err: unknown) => {
+        setInspectState({
+          status: "error",
+          error: err instanceof Error ? err : new Error(String(err)),
+        });
+      });
   }
 
   function handleReinspect() {
@@ -444,13 +497,37 @@ export function StudioContainer() {
       });
       return;
     }
-    const pathToRender = serverPath.trim();
-    if (!pathToRender) {
-      setInspectState({
-        status: "error",
-        error: new Error("Server path is required before starting a render"),
-      });
-      return;
+    let pathToRender = "";
+    if (selectedFile) {
+      try {
+        const uploaded = await uploadFile(client, selectedFile);
+        pathToRender = uploaded.path;
+        if (!pathToRender) {
+          setInspectState({
+            status: "error",
+            error: new Error("Upload succeeded but server returned no path"),
+          });
+          return;
+        }
+        setServerPath(pathToRender);
+      } catch (err: unknown) {
+        setInspectState({
+          status: "error",
+          error: err instanceof Error ? err : new Error(String(err)),
+        });
+        return;
+      }
+    } else {
+      pathToRender = serverPath.trim();
+      if (!pathToRender) {
+        setInspectState({
+          status: "error",
+          error: new Error(
+            "Pick a PSD file or enter a server path before rendering",
+          ),
+        });
+        return;
+      }
     }
     try {
       const { runId } = await startRender(client, pathToRender);
@@ -467,21 +544,45 @@ export function StudioContainer() {
     }
   }
 
-  const layers: readonly StudioLayerRow[] | undefined = useMemo(
-    () =>
-      inspectState.doc
-        ? inspectState.doc.layers.map((layer) => ({
-            id: layer.name,
-            label: layer.name,
-            visible: layer.visible,
-            classification: layer.classification,
-          }))
-        : undefined,
-    [inspectState.doc],
-  );
+  const layers: readonly StudioLayerRow[] | undefined = useMemo(() => {
+    if (psdDoc) {
+      return psdDoc.layers.map((layer: LayerVO) => ({
+        id: layer.id,
+        label: layer.name,
+        visible: layer.visible,
+        classification: layer.classification ?? "",
+      }));
+    }
+    if (inspectState.doc) {
+      return inspectState.doc.layers.map((layer) => ({
+        id: layer.name,
+        label: layer.name,
+        visible: layer.visible,
+        classification: layer.classification,
+      }));
+    }
+    return undefined;
+  }, [psdDoc, inspectState.doc]);
 
-  const fileMeta: StudioFileMeta | undefined = inspectState.doc
-    ? {
+  const fileMeta: StudioFileMeta | undefined = useMemo(() => {
+    if (psdDoc) {
+      const name = psdDoc.sourceFile?.name ?? selectedFile?.name ?? "document.psd";
+      const sizeBytes = psdDoc.sourceFile?.sizeBytes ?? selectedFile?.size ?? 0;
+      const sizeLabel = sizeBytes > 0
+        ? `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`
+        : "";
+      const dims = psdDoc.width > 0 && psdDoc.height > 0
+        ? `${psdDoc.width} × ${psdDoc.height}`
+        : "";
+      return {
+        name,
+        sizeLabel,
+        dimensions: dims,
+        layerCount: psdDoc.layerCount,
+      };
+    }
+    if (inspectState.doc) {
+      return {
         name:
           selectedFile?.name ??
           serverPath.split(/[/\\]/).filter(Boolean).pop() ??
@@ -491,13 +592,16 @@ export function StudioContainer() {
           : "",
         dimensions: `${inspectState.doc.width} × ${inspectState.doc.height}`,
         layerCount: inspectState.doc.layer_count,
-      }
-    : selectedFile
-      ? {
-          name: selectedFile.name,
-          sizeLabel: `${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB`,
-        }
-      : undefined;
+      };
+    }
+    if (selectedFile) {
+      return {
+        name: selectedFile.name,
+        sizeLabel: `${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB`,
+      };
+    }
+    return undefined;
+  }, [psdDoc, inspectState.doc, selectedFile, serverPath]);
 
   const progress = useMemo(
     () => (activeRunId ? { percent: currentPercent, stage: currentStage } : null),
@@ -537,7 +641,7 @@ export function StudioContainer() {
         {
           htmlFor: "pt-studio-server-path-input",
           title:
-            "Absolute path to the PSD on the server hosting the API. Required for server-side inspection and render.",
+            "Type or paste the full absolute path to a PSD already on the server. Only needed if you did not pick a file from your computer.",
           style: {
             display: "inline-flex",
             alignItems: "center",
@@ -553,13 +657,13 @@ export function StudioContainer() {
           { className: "material-symbols-outlined", style: { fontSize: "16px" } },
           "dns",
         ),
-        "absolute path on the server:",
+        "server path (optional, for manual inspect):",
       ),
       createElement("input", {
         id: "pt-studio-server-path-input",
         "data-testid": "studio-server-path-input",
         type: "text",
-        "aria-label": "absolute path on the server",
+        "aria-label": "server path (optional, for manual inspect)",
         title: "Type or paste the full absolute path to the PSD on the server",
         value: serverPath,
         onChange: (e: ChangeEvent<HTMLInputElement>) =>
