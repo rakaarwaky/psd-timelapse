@@ -15,6 +15,11 @@ import type {
   CauseVO,
   ClientRoutePathVO,
 } from "../../shared/src/client/taxonomy_client_vo.js";
+
+type RoutePath = ClientRoutePathVO | string;
+function resolvePath(path: RoutePath): string {
+  return typeof path === "string" ? path : path.value;
+}
 import { normalizeErrorEnvelope } from "../../shared/src/client/utility_client_parser.js";
 import { buildApiUrl } from "../../shared/src/client/utility_client_url.js";
 
@@ -33,16 +38,16 @@ export class ClientTransport implements IClientTransportProtocol {
     this.baseUrl = options?.baseUrl ?? API_BASE_URL_DEFAULT;
   }
 
-  async get<T>(path: ClientRoutePathVO, signal?: AbortSignal): Promise<T> {
-    return this.request<T>("GET", path.value, undefined, signal);
+  async get<T>(path: RoutePath, signal?: AbortSignal): Promise<T> {
+    return this.request<T>("GET", resolvePath(path), undefined, signal);
   }
 
   async post<T, B = unknown>(
-    path: ClientRoutePathVO,
+    path: RoutePath,
     body?: B,
     signal?: AbortSignal,
   ): Promise<T> {
-    return this.request<T>("POST", path.value, body, signal);
+    return this.request<T>("POST", resolvePath(path), body, signal);
   }
 
   // ─── Block 3: Module Helpers ───

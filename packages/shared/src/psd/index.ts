@@ -1,0 +1,72 @@
+/**
+ * Public barrel for the PSD Timelapse psd shared mirror.
+ *
+ * Re-exports all taxonomy value objects, errors, requests, responses,
+ * constants, utilities, and contracts so consumers import from a
+ * single entry point.
+ *
+ * Mirrors packages/shared/src/client/index.ts exactly.
+ */
+
+// ── Taxonomy value objects ───────────────────────────────
+export type {
+  PsdDocumentVO,
+  LayerVO,
+  LayerBoundsVO,
+  PsdFileInfoVO,
+  PsdEditOperationVO,
+  PsdExecuteInput,
+  PsdExecuteOutput,
+  PsdValidationVO,
+  PsdEditResultVO,
+} from "./taxonomy_psd_vo.js";
+
+// ── Taxonomy errors ──────────────────────────────────────
+export {
+  PsdError,
+  PsdParseError,
+  PsdValidationError,
+} from "./taxonomy_psd_error.js";
+
+// ── Taxonomy requests ────────────────────────────────────
+export type {
+  ValidatePsdRequest,
+  RearrangeLayersRequest,
+  ToggleVisibilityRequest,
+  RemoveLayerRequest,
+} from "./taxonomy_psd_request.js";
+
+// ── Taxonomy responses ───────────────────────────────────
+export type {
+  ValidatePsdResponsePayload,
+  LayerEditResponsePayload,
+} from "./taxonomy_psd_response.js";
+
+// ── Taxonomy constants ───────────────────────────────────
+export {
+  PSD_MAGIC_BYTES,
+  MAX_PSD_FILE_SIZE_BYTES,
+  MAX_LAYER_COUNT,
+  PsdConstantKind,
+} from "./taxonomy_psd_constant.js";
+
+// ── Taxonomy utilities ───────────────────────────────────
+export {
+  parsePsdFile,
+  serializePsdDocument,
+  validateMagicBytes,
+  validateFileHeader,
+  hasPsdExtension,
+  type ParsedLayerVO,
+} from "./utility_psd_parser.js";
+
+// ── Taxonomy contracts ───────────────────────────────────
+export type {
+  IPsdAggregate,
+} from "./contract_psd_aggregate.js";
+export type {
+  IPsdValidateProtocol,
+  IPsdLayerRearrangeProtocol,
+  IPsdLayerVisibilityProtocol,
+  IPsdLayerRemoveProtocol,
+} from "./contract_psd_protocol.js";

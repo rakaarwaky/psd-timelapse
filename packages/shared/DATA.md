@@ -54,6 +54,57 @@ This kernel manages the wire value objects for every API route, the HTTP client 
 | DO-022 | PipelineStageVO | vo | Union type matching live PipelineStage StrEnum |
 | DO-023 | RunIdVO | vo | Opaque run identifier value object |
 
+### DT-PSD-001: PSD domain value objects
+
+| ID | Field | Type | Description |
+|----|-------|------|-------------|
+| DO-024 | PsdDocumentVO | vo | In-memory parsed PSD (width, height, layers[]) |
+| DO-025 | LayerVO | vo | Single layer with id, name, visible, bounds, optional classification |
+| DO-026 | LayerBoundsVO | vo | Layer geometry (x, y, width, height) |
+| DO-027 | PsdFileInfoVO | vo | Source file info (name, sizeBytes, type) |
+| DO-028 | PsdValidationVO | vo | Validation result (valid, errors, summary, layerCount) |
+| DO-029 | PsdEditResultVO | vo | Edit result (ok, editedLayerId, layerCount) |
+| DO-030 | PsdEditOperationVO | vo | Union: validate | rearrange_layers | toggle_visibility | remove_layer |
+
+### DT-PSD-002: PSD aggregate dispatch envelope
+
+| ID | Field | Type | Description |
+|----|-------|------|-------------|
+| DO-031 | PsdExecuteInput | vo | Aggregate dispatch input (operation + optional file/document/indices) |
+| DO-032 | PsdExecuteOutput | vo | Aggregate dispatch output (validation/document/editResult/blob) |
+| DO-033 | IPsdAggregate | aggregate | Single execute() dispatch contract over PsdEditOperationVO |
+
+### DT-PSD-003: PSD requests and responses
+
+| ID | Field | Type | Description |
+|----|-------|------|-------------|
+| DO-034 | ValidatePsdRequest | request | PSD file to validate |
+| DO-035 | RearrangeLayersRequest | request | Document + fromIndex/toIndex for layer sort |
+| DO-036 | ToggleVisibilityRequest | request | Document + layerId + visible flag |
+| DO-037 | RemoveLayerRequest | request | Document + layerId to remove |
+| DO-038 | ValidatePsdResponsePayload | response | Validation result payload |
+| DO-039 | LayerEditResponsePayload | response | Layer-edit result payload (ok, editedLayerId, layerCount, document) |
+
+### DT-PSD-004: PSD error taxonomy and constants
+
+| ID | Field | Type | Description |
+|----|-------|------|-------------|
+| DO-040 | PsdError | error | Base error with code, retryable, status, cause |
+| DO-041 | PsdParseError | error | PSD parse failure (retryable=false) |
+| DO-042 | PsdValidationError | error | PSD validation failure (retryable=false) |
+| DO-043 | PSD_MAGIC_BYTES | constant | 8BPS magic-byte signature |
+| DO-044 | MAX_PSD_FILE_SIZE_BYTES | constant | Default max file size (500 MB) |
+| DO-045 | MAX_LAYER_COUNT | constant | Default max layer count (10,000) |
+
+### DT-PSD-005: PSD subsystem protocols
+
+| ID | Field | Type | Description |
+|----|-------|------|-------------|
+| DO-046 | IPsdValidateProtocol | protocol | validatePsdFile / validatePsdDocument |
+| DO-047 | IPsdLayerRearrangeProtocol | protocol | rearrangeLayers |
+| DO-048 | IPsdLayerVisibilityProtocol | protocol | toggleVisibility |
+| DO-049 | IPsdLayerRemoveProtocol | protocol | removeLayer |
+
 ## Reference
 
 | Artifact | Purpose | Link |

@@ -1,0 +1,41 @@
+{
+  "planId": "56d10c44",
+  "title": "New TypeScript package packages/psd/ (PSD adapter)",
+  "repo": "/home/raka/Project/psd-timelapse",
+  "worktree": "/home/raka/orca/workspaces/psd-timelapse/56d10c44",
+  "branch": "main",
+  "commit": "f05f18966838cad9581ed69a622cfe0ce9e49742",
+  "currentBranch": "execute-plan/56d10c44-final",
+  "dag": [
+    { "prId": "pr-1", "deps": [], "status": "done", "branch": "rakaarwaky/56d10c44-pr-1" },
+    { "prId": "pr-2", "deps": ["pr-1"], "status": "done", "branch": "rakaarwaky/56d10c44-pr-2" },
+    { "prId": "pr-3", "deps": ["pr-1"], "status": "done", "branch": "rakaarwaky/56d10c44-pr-3" },
+    { "prId": "pr-4", "deps": ["pr-1", "pr-2", "pr-3"], "status": "done", "branch": "rakaarwaky/56d10c44-pr-4" },
+    { "prId": "pr-5", "deps": ["pr-4"], "status": "done", "branch": "rakaarwaky/56d10c44-pr-5" }
+  ],
+  "maxParallelism": 2,
+  "finalBranch": "execute-plan/56d10c44-final",
+  "openQuestion1": "parser strategy — if no browser PSD dependency approved, PR-2 scope reduces to validateMagicBytes + validatePsdDocument only",
+  "countGuard": "packages/tests/count-guard.mjs created (was missing on disk, referenced by packages/package.json line 15)",
+  "artifactsDir": "/tmp",
+  "completed": true,
+  "finalPrOpened": true,
+  "finalPrNumber": 301,
+  "finalPrUrl": "https://github.com/rakaarwaky/psd-timelapse/pull/301",
+  "finalPrDraft": true,
+  "stackAssembled": true,
+  "reviewerPanel": {
+    "general": "done-all",
+    "tests": "done-all",
+    "simplicity": "done-all",
+    "lint": "done-all",
+    "user": "done-all"
+  },
+  "artifacts": {
+    "pr-1": { "summary": "/tmp/exec-summary-56d10c44-pr-1.md", "review": "/tmp/exec-review-56d10c44-pr-1.md" },
+    "pr-2": { "summary": "/tmp/exec-summary-56d10c44-pr-2.md", "review": "/tmp/exec-review-56d10c44-pr-2.md" },
+    "pr-3": { "summary": "/tmp/exec-summary-56d10c44-pr-3.md", "review": "/tmp/exec-review-56d10c44-pr-3.md" },
+    "pr-4": { "summary": "/tmp/exec-summary-56d10c44-pr-4.md", "review": "/tmp/exec-review-56d10c44-pr-4.md" },
+    "pr-5": { "summary": "/tmp/exec-summary-56d10c44-pr-5.md", "review": "/tmp/exec-review-56d10c44-pr-5.md" }
+  }
+}

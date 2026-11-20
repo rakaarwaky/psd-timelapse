@@ -271,8 +271,8 @@ describe("ClientRender", () => {
           caught = e;
         }
         expect(caught).toBeInstanceOf(ApiTransportError);
-        expect((caught as ApiTransportError).status).toBe(404);
-        expect((caught as ApiTransportError).retryable).toBe(false);
+        expect((caught as ApiTransportError).status?.value).toBe(404);
+        expect((caught as ApiTransportError).retryable.value).toBe(false);
       } finally {
         globalThis.fetch = originalFetch;
       }
@@ -296,9 +296,9 @@ describe("ClientRender", () => {
           caught = e;
         }
         expect(caught).toBeInstanceOf(ApiTransportError);
-        expect((caught as ApiTransportError).status).toBe(409);
-        expect((caught as ApiTransportError).retryable).toBe(true);
-        expect((caught as ApiTransportError).code).toBe("ACTIVE_JOB_CONFLICT");
+        expect((caught as ApiTransportError).status?.value).toBe(409);
+        expect((caught as ApiTransportError).retryable.value).toBe(true);
+        expect((caught as ApiTransportError).code?.value).toBe("ACTIVE_JOB_CONFLICT");
       } finally {
         globalThis.fetch = originalFetch;
       }

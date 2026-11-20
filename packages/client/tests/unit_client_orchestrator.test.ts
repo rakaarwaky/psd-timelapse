@@ -232,9 +232,9 @@ describe("ClientOrchestrator", () => {
         { input_path: "/test.psd" },
         undefined,
       );
-      expect(result.runId).toBe("run-1");
-      expect(result.state).toBe("validating");
-      expect(result.inputPath).toBe("/test.psd");
+      expect(result.runId?.value).toBe("run-1");
+      expect(result.state?.value).toBe("validating");
+      expect(result.inputPath?.value).toBe("/test.psd");
     });
 
     it("includes output_path when provided", async () => {
@@ -333,9 +333,9 @@ describe("ClientOrchestrator", () => {
       const result = await orch.retry("run-1");
 
       expect(render.retryRender).toHaveBeenCalledWith("run-1", undefined);
-      expect(result.runId).toBe("run-2");
-      expect(result.state).toBe("validating");
-      expect(result.inputPath).toBe("/test.psd");
+      expect(result.runId?.value).toBe("run-2");
+      expect(result.state?.value).toBe("validating");
+      expect(result.inputPath?.value).toBe("/test.psd");
     });
   });
 

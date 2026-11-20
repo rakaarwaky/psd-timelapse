@@ -22,6 +22,11 @@ import type {
   RunIdVO,
   StageVO,
 } from "../../shared/src/client/taxonomy_client_vo.js";
+
+type RunIdParam = RunIdVO | string;
+function resolveRunId(runId: RunIdParam): string {
+  return typeof runId === "string" ? runId : runId.value;
+}
 import {
   normalizeErrorEnvelope,
   parseJsonSafely,
@@ -48,14 +53,14 @@ export class ClientStream implements IClientStreamProtocol {
   }
 
   subscribeEvents(
-    runId: RunIdVO,
+    runId: RunIdParam,
     onState: (state: StateEvent) => void,
     onProgress: (progress: ProgressResponsePayload) => void,
     onTerminal: (result: RunResultResponsePayload) => void,
     onError: (error: Error) => void,
   ): () => void {
     const controller = new AbortController();
-    this.consumeStream(runId.value, controller, onState, onProgress, onTerminal, onError);
+    this.consumeStream(resolveRunId(runId), controller, onState, onProgress, onTerminal, onError);
     return () => controller.abort();
   }
 
@@ -149,7 +154,7 @@ export class ClientStream implements IClientStreamProtocol {
     }
 
     if (!receivedTerminal && !controller.signal.aborted) {
-      onError(new ServerStreamError("Stream closed without terminal event"));
+      onError(new ServerStreamError({ value: "Stream closed without terminal event" }));
     }
   }
 

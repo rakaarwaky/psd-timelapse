@@ -39,8 +39,8 @@ describe("Client integration: end-to-end flows", () => {
     it("executes full render lifecycle: start, watch SSE stream, fetch output meta", async () => {
       const handle = await aggregate.startRender("/test.psd");
       expect(handle.runId).toBeDefined();
-      expect(handle.state).toBe("validating");
-      expect(handle.inputPath).toBe("/test.psd");
+      expect(handle.state?.value).toBe("validating");
+      expect(handle.inputPath?.value).toBe("/test.psd");
 
       // Watch progress via SSE
       const statuses: string[] = [];
@@ -90,7 +90,7 @@ describe("Client integration: end-to-end flows", () => {
 
       const progress = await aggregate.checkProgress(handle.runId);
 
-      expect(progress.run_id).toBe(handle.runId);
+      expect(progress.run_id).toBe(handle.runId?.value);
       expect(progress.stage).toBeDefined();
       expect(progress.percent).toBeGreaterThanOrEqual(0);
     });
@@ -126,9 +126,9 @@ describe("Client integration: end-to-end flows", () => {
       // Now retry
       const retryHandle = await aggregate.retry(handle.runId);
 
-      expect(retryHandle.runId).not.toBe(handle.runId);
-      expect(retryHandle.state).toBe("validating");
-      expect(retryHandle.inputPath).toBe("/retry-test.psd");
+      expect(retryHandle.runId).not.toBe(handle.runId?.value);
+      expect(retryHandle.state?.value).toBe("validating");
+      expect(retryHandle.inputPath?.value).toBe("/retry-test.psd");
     });
   });
 
@@ -163,7 +163,7 @@ describe("Client integration: end-to-end flows", () => {
 
       expect(errors).toHaveLength(1);
       expect(errors[0]).toBeInstanceOf(ApiTransportError);
-      expect((errors[0] as ApiTransportError).status).toBe(404);
+      expect((errors[0] as ApiTransportError).status?.value).toBe(404);
       expect(statuses).toContain("connecting");
       expect(statuses).toContain("open");
       expect(statuses).toContain("error");

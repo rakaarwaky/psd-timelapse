@@ -108,8 +108,8 @@ describe("ClientTransport", () => {
         errorEnvelopeResponse(400, "VALIDATION_FAILED", "Bad input"),
       );
       const err = await transport.get("/inspect").catch((e: unknown) => e) as ApiTransportError;
-      expect(err.retryable).toBe(false);
-      expect(err.status).toBe(400);
+      expect(err.retryable.value).toBe(false);
+      expect(err.status?.value).toBe(400);
     });
 
     it("throws ApiTransportError with retryable=false for 404", async () => {
@@ -119,8 +119,8 @@ describe("ClientTransport", () => {
 
       const err = await transport.get("/renders/missing").catch((e: unknown) => e) as ApiTransportError;
       expect(err).toBeInstanceOf(ApiTransportError);
-      expect(err.retryable).toBe(false);
-      expect(err.status).toBe(404);
+      expect(err.retryable.value).toBe(false);
+      expect(err.status?.value).toBe(404);
     });
 
     it("throws ApiTransportError with retryable=false for 422", async () => {
@@ -130,8 +130,8 @@ describe("ClientTransport", () => {
 
       const err = await transport.post("/inspect", {}).catch((e: unknown) => e) as ApiTransportError;
       expect(err).toBeInstanceOf(ApiTransportError);
-      expect(err.retryable).toBe(false);
-      expect(err.status).toBe(422);
+      expect(err.retryable.value).toBe(false);
+      expect(err.status?.value).toBe(422);
     });
   });
 
@@ -142,8 +142,8 @@ describe("ClientTransport", () => {
       );
 
       const err = await transport.get("/health").catch((e: unknown) => e) as ApiTransportError;
-      expect(err.retryable).toBe(true);
-      expect(err.status).toBe(408);
+      expect(err.retryable.value).toBe(true);
+      expect(err.status?.value).toBe(408);
     });
 
     it("throws ApiTransportError with retryable=true for 425", async () => {
@@ -152,7 +152,7 @@ describe("ClientTransport", () => {
       );
 
       const err = await transport.get("/health").catch((e: unknown) => e) as ApiTransportError;
-      expect(err.retryable).toBe(true);
+      expect(err.retryable.value).toBe(true);
     });
 
     it("throws ApiTransportError with retryable=true for 429", async () => {
@@ -161,8 +161,8 @@ describe("ClientTransport", () => {
       );
 
       const err = await transport.get("/health").catch((e: unknown) => e) as ApiTransportError;
-      expect(err.retryable).toBe(true);
-      expect(err.status).toBe(429);
+      expect(err.retryable.value).toBe(true);
+      expect(err.status?.value).toBe(429);
     });
 
     it("throws ApiTransportError with retryable=true for 500", async () => {
@@ -171,8 +171,8 @@ describe("ClientTransport", () => {
       );
 
       const err = await transport.get("/health").catch((e: unknown) => e) as ApiTransportError;
-      expect(err.retryable).toBe(true);
-      expect(err.status).toBe(500);
+      expect(err.retryable.value).toBe(true);
+      expect(err.status?.value).toBe(500);
     });
 
     it("throws ApiTransportError with retryable=true for 502", async () => {
@@ -181,8 +181,8 @@ describe("ClientTransport", () => {
       );
 
       const err = await transport.get("/health").catch((e: unknown) => e) as ApiTransportError;
-      expect(err.retryable).toBe(true);
-      expect(err.status).toBe(502);
+      expect(err.retryable.value).toBe(true);
+      expect(err.status?.value).toBe(502);
     });
   });
 
@@ -194,8 +194,8 @@ describe("ClientTransport", () => {
 
       const err = await transport.post("/renders", { input_path: "/test.psd" })
         .catch((e: unknown) => e) as ApiTransportError;
-      expect(err.retryable).toBe(true);
-      expect(err.code).toBe("ACTIVE_JOB_CONFLICT");
+      expect(err.retryable.value).toBe(true);
+      expect(err.code?.value).toBe("ACTIVE_JOB_CONFLICT");
     });
 
     it("409 with other code is not retryable", async () => {
@@ -205,7 +205,7 @@ describe("ClientTransport", () => {
 
       const err = await transport.post("/renders", { input_path: "/test.psd" })
         .catch((e: unknown) => e) as ApiTransportError;
-      expect(err.retryable).toBe(false);
+      expect(err.retryable.value).toBe(false);
     });
   });
 
@@ -216,7 +216,7 @@ describe("ClientTransport", () => {
       );
 
       const err = await transport.get("/renders/run-1").catch((e: unknown) => e) as ApiTransportError;
-      expect(err.stage).toBe("encoding");
+      expect(err.stage?.value).toBe("encoding");
     });
   });
 
@@ -226,7 +226,7 @@ describe("ClientTransport", () => {
 
       const err = await transport.get("/health").catch((e: unknown) => e) as NetworkConnectionError;
       expect(err).toBeInstanceOf(NetworkConnectionError);
-      expect(err.retryable).toBe(true);
+      expect(err.retryable.value).toBe(true);
       expect(err.message).toBe("Failed to fetch");
     });
   });
@@ -239,7 +239,7 @@ describe("ClientTransport", () => {
       const err = await transport.get("/health").catch((e: unknown) => e) as NetworkConnectionError;
       expect(err).toBeInstanceOf(NetworkConnectionError);
       expect(err.message).toBe("Request timed out");
-      expect(err.retryable).toBe(true);
+      expect(err.retryable.value).toBe(true);
     });
   });
 
