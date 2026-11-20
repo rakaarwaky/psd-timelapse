@@ -16,6 +16,7 @@ import type {
   IClientRenderProtocol,
   IClientStreamProtocol,
   IClientSystemProtocol,
+  IClientUploadProtocol,
 } from "../../shared/src/client/contract_client_protocol.js";
 import type {
   InspectInputRequest,
@@ -32,6 +33,7 @@ import type {
   RunHandleResponsePayload,
   RunResultResponsePayload,
   RunViewResponsePayload,
+  UploadFileResponsePayload,
 } from "../../shared/src/client/taxonomy_client_response.js";
 import type {
   PsdDocumentInfoVO,
@@ -143,6 +145,14 @@ function mockSystemProtocol(): IClientSystemProtocol {
   };
 }
 
+function mockUploadProtocol(): IClientUploadProtocol {
+  return {
+    async uploadFile(_file: File, _signal?: AbortSignal): Promise<UploadFileResponsePayload> {
+      return { path: "/ws/uploads/mock.psd" };
+    },
+  };
+}
+
 function mockAggregate(): IClientAggregate {
   return {
     async inspect(_inputPath: string, _signal?: AbortSignal): Promise<PsdDocumentInfoVO> {
@@ -212,6 +222,12 @@ function mockAggregate(): IClientAggregate {
         { runId: "run-completed-1", state: "completed", inputPath: "design.psd", durationSeconds: 12.5 },
         { runId: "run-failed-1", state: "failed", inputPath: "broken.psd", durationSeconds: 3.0 },
       ];
+    },
+    async uploadFile(_file: File, _signal?: AbortSignal): Promise<{ path: string }> {
+      return { path: "/ws/uploads/mock.psd" };
+    },
+    async execute(_input: import("../../shared/src/client/taxonomy_client_vo.js").ClientExecuteInput): Promise<import("../../shared/src/client/taxonomy_client_vo.js").ClientExecuteOutput> {
+      return { operation: "probe_health" };
     },
   };
 }
@@ -337,6 +353,7 @@ describe("Client protocol conformance", () => {
       render: mockRenderProtocol(),
       stream: mockStreamProtocol(),
       system: mockSystemProtocol(),
+      upload: mockUploadProtocol(),
     });
 
     // Runtime exercises confirm the orchestrator works as a drop-in IClientAggregate.

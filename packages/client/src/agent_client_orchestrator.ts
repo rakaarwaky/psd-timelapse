@@ -19,6 +19,7 @@ import type {
   IClientRenderProtocol,
   IClientStreamProtocol,
   IClientSystemProtocol,
+  IClientUploadProtocol,
 } from "../../shared/src/client/contract_client_protocol.js";
 import type {
   PsdDocumentInfoVO,
@@ -31,6 +32,8 @@ import type {
   ClientExecuteInput,
   ClientExecuteOutput,
   ClientOperationVO,
+  RenderCompletedVO,
+  InspectFullVO,
 } from "../../shared/src/client/taxonomy_client_vo.js";
 import type {
   InspectResponsePayload,
@@ -49,6 +52,7 @@ export type ClientOrchestratorDeps = {
   readonly render: IClientRenderProtocol;
   readonly stream: IClientStreamProtocol;
   readonly system: IClientSystemProtocol;
+  readonly upload: IClientUploadProtocol;
 };
 
 // ─── Block 2: Module Contract ───
@@ -58,12 +62,14 @@ export class ClientOrchestrator implements IClientAggregate {
   private readonly renderCapability: IClientRenderProtocol;
   private readonly streamCapability: IClientStreamProtocol;
   private readonly systemCapability: IClientSystemProtocol;
+  private readonly uploadCapability: IClientUploadProtocol;
 
   constructor(deps: ClientOrchestratorDeps) {
     this.inspectCapability = deps.inspect;
     this.renderCapability = deps.render;
     this.streamCapability = deps.stream;
     this.systemCapability = deps.system;
+    this.uploadCapability = deps.upload;
   }
 
   async execute(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
@@ -94,6 +100,8 @@ export class ClientOrchestrator implements IClientAggregate {
         return this.doDownloadOutput(input);
       case "list_completed_runs":
         return this.doListCompletedRuns(input);
+      case "upload_file":
+        return this.doUploadFile(input);
       default:
         return this.doUnreachable(operation);
     }
@@ -275,6 +283,18 @@ export class ClientOrchestrator implements IClientAggregate {
     };
   }
 
+  private async doUploadFile(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+    const file = input.file;
+    if (!file) {
+      return { operation: "upload_file", uploadPath: { value: "" } };
+    }
+    const payload = await this.uploadCapability.uploadFile(file, input.signal);
+    return {
+      operation: "upload_file",
+      uploadPath: { value: payload.path },
+    };
+  }
+
   private doUnreachable(_operation: ClientOperationVO): ClientExecuteOutput {
     return { operation: _operation };
   }
@@ -400,6 +420,11 @@ export class ClientOrchestrator implements IClientAggregate {
   async listCompletedRuns(signal?: AbortSignal): Promise<readonly RenderCompletedVO[]> {
     const result = await this.execute({ operation: "list_completed_runs", signal });
     return result.completedRuns!;
+  }
+
+  async uploadFile(file: File, signal?: AbortSignal): Promise<{ path: string }> {
+    const result = await this.execute({ operation: "upload_file", file, signal });
+    return { path: result.uploadPath?.value ?? "" };
   }
 
   // ─── Block 3: Module Helpers ───

@@ -46,6 +46,7 @@ import {
   ROUTE_RENDER_RETRY,
   ROUTE_RENDER_VIEW,
   ROUTE_RENDERS,
+  ROUTE_UPLOAD,
 } from "../../shared/src/client/taxonomy_client_constant.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -198,6 +199,7 @@ const ALL_CLIENT_ROUTES = [
   ROUTE_HEALTH,
   ROUTE_CONFIG,
   ROUTE_INSPECT,
+  ROUTE_UPLOAD,
   ROUTE_RENDERS,
   ROUTE_RENDER_DETAIL,
   ROUTE_RENDER_PROGRESS,

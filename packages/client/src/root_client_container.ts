@@ -19,6 +19,7 @@ import { ClientInspect } from "./capabilities_client_inspect.js";
 import { ClientRender } from "./capabilities_client_render.js";
 import { ClientStream } from "./capabilities_client_stream.js";
 import { ClientSystem } from "./capabilities_client_system.js";
+import { ClientUpload } from "./capabilities_client_upload.js";
 import { ClientOrchestrator } from "./agent_client_orchestrator.js";
 
 // ─── Block 1: Module Declaration ───
@@ -45,5 +46,6 @@ export function createClientAggregate(
     config?.baseUrl !== undefined ? { baseUrl: config.baseUrl } : undefined,
   );
   const system = new ClientSystem({ transport });
-  return new ClientOrchestrator({ inspect, render, stream, system });
+  const upload = new ClientUpload({ transport });
+  return new ClientOrchestrator({ inspect, render, stream, system, upload });
 }

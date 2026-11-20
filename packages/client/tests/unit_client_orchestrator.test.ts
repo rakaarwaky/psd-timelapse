@@ -13,6 +13,7 @@ import type {
   IClientRenderProtocol,
   IClientStreamProtocol,
   IClientSystemProtocol,
+  IClientUploadProtocol,
 } from "../../shared/src/client/contract_client_protocol.js";
 import type {
   InspectResponsePayload,
@@ -70,6 +71,12 @@ function createMockSystem(): IClientSystemProtocol & {
   getConfig: ReturnType<typeof vi.fn>;
 } {
   return { getHealth: vi.fn(), getConfig: vi.fn() };
+}
+
+function createMockUpload(): IClientUploadProtocol & {
+  uploadFile: ReturnType<typeof vi.fn>;
+} {
+  return { uploadFile: vi.fn() };
 }
 
 const FIXTURE_INSPECT_RESPONSE: InspectResponsePayload = {
@@ -166,8 +173,9 @@ function createOrchestrator(
   render = createMockRender(),
   stream = createMockStream(),
   system = createMockSystem(),
+  upload = createMockUpload(),
 ) {
-  return new ClientOrchestrator({ inspect, render, stream, system });
+  return new ClientOrchestrator({ inspect, render, stream, system, upload });
 }
 
 describe("ClientOrchestrator", () => {

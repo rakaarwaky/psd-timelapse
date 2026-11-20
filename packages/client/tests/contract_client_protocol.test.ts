@@ -16,6 +16,7 @@ import type {
   IClientStreamProtocol,
   IClientSystemProtocol,
   IClientTransportProtocol,
+  IClientUploadProtocol,
 } from "../../shared/src/client/contract_client_protocol.js";
 import type {
   InspectInputRequest,
@@ -32,6 +33,7 @@ import type {
   RunHandleResponsePayload,
   RunResultResponsePayload,
   RunViewResponsePayload,
+  UploadFileResponsePayload,
 } from "../../shared/src/client/taxonomy_client_response.js";
 import type {
   InspectFullVO,
@@ -165,6 +167,12 @@ class MockSystemProtocol implements IClientSystemProtocol {
   }
 }
 
+class MockUpload implements IClientUploadProtocol {
+  async uploadFile(_file: File, _signal?: AbortSignal): Promise<UploadFileResponsePayload> {
+    return { path: "/ws/uploads/mock.psd" };
+  }
+}
+
 class MockClientAggregate implements IClientAggregate {
   async inspect(_inputPath: string, _signal?: AbortSignal): Promise<PsdDocumentInfoVO> {
     return {
@@ -251,6 +259,9 @@ class MockClientAggregate implements IClientAggregate {
       { runId: "run-completed-1", state: "completed", inputPath: "design.psd", durationSeconds: 12.5 },
     ];
   }
+  async uploadFile(_file: File, _signal?: AbortSignal): Promise<{ path: string }> {
+    return { path: "/ws/uploads/mock.psd" };
+  }
 }
 
 describe("Protocol and Aggregate conformance", () => {
@@ -285,6 +296,10 @@ describe("Protocol and Aggregate conformance", () => {
 
     const health = await systemProto.getHealth(controller.signal);
     expect(health.status).toBe("ok");
+
+    const upload = new MockUpload();
+    const uploaded = await upload.uploadFile(new File(["psd"], "design.psd"), controller.signal);
+    expect(uploaded.path).toBe("/ws/uploads/mock.psd");
   });
 
   it("instantiates and exercises IClientAggregate facade", async () => {
@@ -306,5 +321,8 @@ describe("Protocol and Aggregate conformance", () => {
       () => {},
     );
     expect(typeof unsub).toBe("function");
+
+    const uploadResult = await aggregate.uploadFile(new File(["psd"], "design.psd"), controller.signal);
+    expect(uploadResult.path).toBe("/ws/uploads/mock.psd");
   });
 });

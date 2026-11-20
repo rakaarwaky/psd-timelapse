@@ -21,6 +21,7 @@ import type {
   RunHandleResponsePayload,
   RunResultResponsePayload,
   RunViewResponsePayload,
+  UploadFileResponsePayload,
 } from "./taxonomy_client_response.js";
 import type {
   BooleanVO,
@@ -68,4 +69,9 @@ export interface IClientStreamProtocol {
 export interface IClientSystemProtocol {
   getHealth(signal?: AbortSignal): Promise<HealthResponsePayload>;
   getConfig(signal?: AbortSignal): Promise<ConfigResponsePayload>;
+}
+
+/** PSD upload capability protocol. */
+export interface IClientUploadProtocol {
+  uploadFile(file: File, signal?: AbortSignal): Promise<UploadFileResponsePayload>;
 }

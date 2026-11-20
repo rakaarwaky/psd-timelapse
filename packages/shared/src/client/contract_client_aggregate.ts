@@ -74,6 +74,9 @@ export interface IClientAggregate {
   /** List completed/terminal runs, newest first. */
   listCompletedRuns(signal?: AbortSignal): Promise<readonly RenderCompletedVO[]>;
 
+  /** Upload a PSD file and return the server-side path. */
+  uploadFile(file: File, signal?: AbortSignal): Promise<{ path: string }>;
+
   /** Single dispatch entry point over all client transport operations. */
   execute(input: ClientExecuteInput): Promise<ClientExecuteOutput>;
 }
