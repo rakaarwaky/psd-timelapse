@@ -2,14 +2,14 @@
 
 FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
-State: Planned
+State: In Progress
 Last Updated: 2026-11-20
 
 ## Progress Overview
 
-Done: none.
-Blocked: none (PR-2 gated on Open Question 1 parser strategy decision).
-Next Action: PR-2 parser utility + validate capability.
+Done: `FR-PSD-001` through `FR-PSD-004` — validate capability (extension + magic bytes), rearrange, visibility, remove layer capabilities implemented and unit-tested; aggregate orchestrator + root container wired (AES503/AES505 orphan compliance); 9 test files + 1 bench added (≥30 assertions).
+Blocked: none.
+Next Action: Stack assembly into execute-plan/56d10c44-final.
 
 ## Backlog Status
 

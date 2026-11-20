@@ -8,8 +8,8 @@
  * Imports only taxonomy (AES201 row 5 — utility allows only taxonomy).
  */
 
-import type { PsdDocumentVO, LayerVO, LayerBoundsVO, PsdFileInfoVO } from "./taxonomy_psd_vo.js";
-import { PSD_MAGIC_BYTES, MAX_PSD_FILE_SIZE_BYTES, MAX_LAYER_COUNT } from "./taxonomy_psd_constant.js";
+import type { PsdDocumentVO, LayerVO, LayerBoundsVO } from "./taxonomy_psd_vo.js";
+import { MAX_PSD_FILE_SIZE_BYTES, MAX_LAYER_COUNT } from "./taxonomy_psd_constant.js";
 import { PsdValidationError } from "./taxonomy_psd_error.js";
 
 // ── Magic bytes ────────────────────────────────────────────
