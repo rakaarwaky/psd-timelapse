@@ -2659,9 +2659,12 @@ body:has(.pt-app-page) {
 }
 
 .pt-queue-head > .pt-queue-add {
-  /* Push to the right edge of the head in flow; kept compact so it fits inside
-     the queue head band and never overflows into the fixed header band. */
-  margin-left: auto;
+  /* Anchor flush right inside the head but far enough to clear the fixed
+     header's user profile pill (which overlaps this band horizontally).
+     Kept compact (24px) so it never protrudes below the head band. */
+  position: absolute;
+  right: 10rem;
+  top: 0.5rem;
   padding: 0.1875rem 0.5rem;
   height: 24px;
   min-height: unset;
