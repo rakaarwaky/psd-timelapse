@@ -160,7 +160,12 @@ async function startRender(
     operation: "start_render",
     inputPath: { value: inputPath },
   });
-  return { runId: out.handle?.runId.value ?? "" };
+  const handleRunId = out.handle?.runId;
+  const runId =
+    typeof handleRunId === "string"
+      ? handleRunId
+      : ((handleRunId as unknown as { value?: string } | undefined)?.value ?? "");
+  return { runId };
 }
 
 async function cancelRun(client: IClientAggregate, runId: string): Promise<void> {
@@ -391,6 +396,13 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
   const [inspectState, setInspectState] = useState<InspectState>({
     status: "idle",
   });
+  // Tracks client-side layer edits (remove / rearrange) applied to a
+  // server-inspected document. Kept separate from `inspectState.doc` so the
+  // original inspect payload stays intact while edits accumulate. Cleared
+  // whenever a new inspect/pick replaces the source document.
+  const [editedInspectDoc, setEditedInspectDoc] =
+    useState<PsdDocumentVO | null>(null);
+  const [activeLayerId, setActiveLayerId] = useState<string | null>(null);
 
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [currentStage, setCurrentStage] = useState<string>("idle");
@@ -437,6 +449,8 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
     setInspectState({ status: "loading" });
     inspectFull(client, target)
       .then((doc) => {
+        setEditedInspectDoc(null);
+        setActiveLayerId(doc.layers[0]?.name ? "layer-0" : null);
         setInspectState({ status: "ready", doc });
       })
       .catch((err: unknown) => {
@@ -450,6 +464,8 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
   function handlePickFile(file: File) {
     setSelectedFile(file);
     setPsdDoc(null);
+    setEditedInspectDoc(null);
+    setActiveLayerId(null);
     if (!psdAggregate) {
       setInspectState({
         status: "error",
@@ -472,6 +488,7 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
         }
         return parsePsdFile(file).then((doc) => {
           setPsdDoc(doc);
+          setActiveLayerId(doc.layers[0]?.id ?? null);
           setInspectState({ status: "ready" });
         });
       })
@@ -553,16 +570,99 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
         classification: layer.classification ?? "",
       }));
     }
+    if (editedInspectDoc) {
+      return editedInspectDoc.layers.map((layer: LayerVO) => ({
+        id: layer.id,
+        label: layer.name,
+        visible: layer.visible,
+        classification: layer.classification ?? "",
+      }));
+    }
     if (inspectState.doc) {
-      return inspectState.doc.layers.map((layer) => ({
-        id: layer.name,
+      return inspectState.doc.layers.map((layer, index) => ({
+        id: `layer-${index}`,
         label: layer.name,
         visible: layer.visible,
         classification: layer.classification,
       }));
     }
     return undefined;
-  }, [psdDoc, inspectState.doc]);
+  }, [psdDoc, editedInspectDoc, inspectState.doc]);
+
+  // Builds an in-memory PsdDocumentVO from the inspect payload if not yet converted
+  const resolveCurrentDoc = useCallback((): PsdDocumentVO | null => {
+    if (psdDoc) return psdDoc;
+    if (editedInspectDoc) return editedInspectDoc;
+    if (inspectState.doc) {
+      const inspectLayers: LayerVO[] = inspectState.doc.layers.map((l, index) => ({
+        id: `layer-${index}`,
+        name: l.name,
+        visible: l.visible,
+        bounds: l.bounds,
+        classification: l.classification,
+      }));
+      return {
+        width: inspectState.doc.width,
+        height: inspectState.doc.height,
+        layerCount: inspectLayers.length,
+        layers: inspectLayers,
+      };
+    }
+    return null;
+  }, [psdDoc, editedInspectDoc, inspectState.doc]);
+
+  const handleSelectLayer = useCallback((layerId: string) => {
+    setActiveLayerId(layerId);
+  }, []);
+
+  const handleRemoveLayer = useCallback(async (layerId: string) => {
+    const currentDoc = resolveCurrentDoc();
+    if (!currentDoc) return;
+    try {
+      const out = await psdAggregate.execute({
+        operation: "remove_layer",
+        document: currentDoc,
+        layerId,
+      });
+      if (out.document) {
+        if (psdDoc) {
+          setPsdDoc(out.document);
+        } else {
+          setEditedInspectDoc(out.document);
+        }
+        setActiveLayerId((prev) => {
+          if (prev === layerId) {
+            return out.document?.layers[0]?.id ?? null;
+          }
+          return prev;
+        });
+      }
+    } catch (err: unknown) {
+      console.error("remove_layer failed", err);
+    }
+  }, [resolveCurrentDoc, psdAggregate, psdDoc]);
+
+  const handleRearrangeLayers = useCallback(async (fromIndex: number, toIndex: number) => {
+    const currentDoc = resolveCurrentDoc();
+    if (!currentDoc) return;
+    try {
+      const out = await psdAggregate.execute({
+        operation: "rearrange_layers",
+        document: currentDoc,
+        fromIndex,
+        toIndex,
+      });
+      if (out.document) {
+        if (psdDoc) {
+          setPsdDoc(out.document);
+        } else {
+          setEditedInspectDoc(out.document);
+        }
+      }
+    } catch (err: unknown) {
+      console.error("rearrange_layers failed", err);
+    }
+  }, [resolveCurrentDoc, psdAggregate, psdDoc]);
 
   const fileMeta: StudioFileMeta | undefined = useMemo(() => {
     if (psdDoc) {
@@ -591,7 +691,7 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
           ? `${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB`
           : "",
         dimensions: `${inspectState.doc.width} × ${inspectState.doc.height}`,
-        layerCount: inspectState.doc.layer_count,
+        layerCount: editedInspectDoc?.layerCount ?? inspectState.doc.layer_count,
       };
     }
     if (selectedFile) {
@@ -748,7 +848,11 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
       onPickFile: handlePickFile,
       onReinspect: handleReinspect,
       onRender: handleRender,
+      onSelectLayer: handleSelectLayer,
+      onRemoveLayer: handleRemoveLayer,
+      onRearrangeLayers: handleRearrangeLayers,
       layers,
+      activeLayerId: activeLayerId ?? undefined,
       fileMeta,
       runId: activeRunId,
       progress,

@@ -19,6 +19,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { ClientProvider } from "../../shell/src/surface_client_hook";
 import { StudioContainer } from "../../root_web_smart_container";
 import type { IClientAggregate } from "../../shared/src/client/contract_client_aggregate";
+import { createPsdAggregate } from "../../psd/src/root_psd_container";
 import type {
   IPsdAggregate,
   PsdExecuteInput,
@@ -108,31 +109,36 @@ function createMockClient(
   } as unknown as IClientAggregate;
 }
 
-function createMockPsdAggregate(): IPsdAggregate {
-  return {
-    async execute(input: PsdExecuteInput): Promise<PsdExecuteOutput> {
-      if (input.operation === "validate" && input.file) {
-        try {
-          await parsePsdFile(input.file);
-          const validation: PsdValidationVO = {
-            valid: true,
-            errors: [],
-            summary: { source: "mock-aggregate" },
-            layerCount: 3,
-          };
-          return { operation: "validate", validation };
-        } catch (err: unknown) {
-          const validation: PsdValidationVO = {
-            valid: false,
-            errors: [err instanceof Error ? err.message : String(err)],
-            summary: {},
-            layerCount: 0,
-          };
-          return { operation: "validate", validation };
-        }
+function createMockPsdAggregate(
+  overrides?: Partial<IPsdAggregate>,
+): IPsdAggregate & { execute: ReturnType<typeof vi.fn> } {
+  const realAggregate = createPsdAggregate();
+  const execute = vi.fn(async (input: PsdExecuteInput): Promise<PsdExecuteOutput> => {
+    if (input.operation === "validate" && input.file) {
+      try {
+        await parsePsdFile(input.file);
+        const validation: PsdValidationVO = {
+          valid: true,
+          errors: [],
+          summary: { source: "mock-aggregate" },
+          layerCount: 3,
+        };
+        return { operation: "validate", validation };
+      } catch (err: unknown) {
+        const validation: PsdValidationVO = {
+          valid: false,
+          errors: [err instanceof Error ? err.message : String(err)],
+          summary: {},
+          layerCount: 0,
+        };
+        return { operation: "validate", validation };
       }
-      return { operation: "validate" };
-    },
+    }
+    return realAggregate.execute(input);
+  });
+  return {
+    execute,
+    ...overrides,
   };
 }
 
@@ -340,6 +346,174 @@ describe("StudioContainer — client-side PSD wiring (PR-3)", () => {
         );
       },
       { timeout: 2000 },
+    );
+  });
+
+  it("StudioContainer dispatches remove_layer to psdAggregate.execute and updates rendered layer rows", async () => {
+    const client = createMockClient();
+    const psd = createMockPsdAggregate();
+    renderWithClientAndPsd(client, psd);
+
+    const fileInput = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+    act(() => {
+      setFileInputValue(fileInput, makePsdFile("multi.psd", 3));
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("studio-server-path-ready")).not.toBeNull();
+    });
+
+    // 3 layers initially
+    expect(screen.getByText("Layer 1")).toBeInTheDocument();
+    expect(screen.getByText("Layer 2")).toBeInTheDocument();
+    expect(screen.getByText("Layer 3")).toBeInTheDocument();
+
+    // Open options menu on Layer 2 (layer-1)
+    const menuBtn = screen.getByRole("button", {
+      name: "Layer options Layer 2",
+    });
+    fireEvent.click(menuBtn);
+
+    const removeBtn = screen.getByTestId("studio-layer-remove-layer-1");
+    fireEvent.click(removeBtn);
+
+    await waitFor(() => {
+      expect(screen.queryByText("Layer 2")).not.toBeInTheDocument();
+    });
+
+    // Layer 1 and Layer 3 remain
+    expect(screen.getByText("Layer 1")).toBeInTheDocument();
+    expect(screen.getByText("Layer 3")).toBeInTheDocument();
+
+    // Verify psdAggregate.execute was called with operation: "remove_layer"
+    expect(psd.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        operation: "remove_layer",
+        layerId: "layer-1",
+      }),
+    );
+  });
+
+  it("StudioContainer dispatches rearrange_layers to psdAggregate.execute and updates rendered layer order", async () => {
+    const client = createMockClient();
+    const psd = createMockPsdAggregate();
+    renderWithClientAndPsd(client, psd);
+
+    const fileInput = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+    act(() => {
+      setFileInputValue(fileInput, makePsdFile("order.psd", 3));
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("studio-server-path-ready")).not.toBeNull();
+    });
+
+    const row0 = screen.getByTestId("studio-layer-row-layer-0");
+    const row2 = screen.getByTestId("studio-layer-row-layer-2");
+
+    const dataTransfer = {
+      data: {} as Record<string, string>,
+      effectAllowed: "",
+      dropEffect: "",
+      setData(format: string, data: string) {
+        this.data[format] = data;
+      },
+      getData(format: string) {
+        return this.data[format] || "";
+      },
+    };
+
+    // Drag layer-0 (Layer 1) to layer-2 (Layer 3)
+    fireEvent.dragStart(row0, { dataTransfer });
+    fireEvent.dragEnter(row2, { dataTransfer });
+    fireEvent.dragOver(row2, { dataTransfer });
+    fireEvent.drop(row2, { dataTransfer });
+
+    await waitFor(() => {
+      expect(psd.execute).toHaveBeenCalledWith(
+        expect.objectContaining({
+          operation: "rearrange_layers",
+          fromIndex: 0,
+          toIndex: 2,
+        }),
+      );
+    });
+
+    // The order should now be Layer 2, Layer 3, Layer 1
+    const renderedRows = screen.getAllByRole("listitem").filter((el) =>
+      el.className.includes("pt-studio-sidebar-layer-row"),
+    );
+    expect(renderedRows[0]).toHaveTextContent("Layer 2");
+    expect(renderedRows[1]).toHaveTextContent("Layer 3");
+    expect(renderedRows[2]).toHaveTextContent("Layer 1");
+  });
+
+  it("StudioContainer supports remove_layer and rearrange_layers for server-inspected files", async () => {
+    const inspectDoc = {
+      has_layers: true,
+      width: 1920,
+      height: 1080,
+      layer_count: 2,
+      top_level_count: 2,
+      layers: [
+        {
+          name: "Server Layer A",
+          classification: "background",
+          reveal_style: "fade",
+          bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+          visible: true,
+        },
+        {
+          name: "Server Layer B",
+          classification: "text",
+          reveal_style: "pop",
+          bounds: { x: 100, y: 100, width: 400, height: 100 },
+          visible: true,
+        },
+      ],
+    };
+
+    const client = createMockClient({
+      execute: vi.fn(async (input: { operation: string }) => {
+        if (input.operation === "inspect_full") {
+          return { inspectFull: inspectDoc };
+        }
+        return {};
+      }) as unknown as IClientAggregate["execute"],
+    });
+    const psd = createMockPsdAggregate();
+    renderWithClientAndPsd(client, psd);
+
+    const pathInput = screen.getByTestId("studio-server-path-input") as HTMLInputElement;
+    fireEvent.change(pathInput, { target: { value: "/srv/psd/inspected.psd" } });
+
+    const inspectBtn = screen.getByTestId("studio-server-path-inspect-btn");
+    fireEvent.click(inspectBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText("Server Layer A")).toBeInTheDocument();
+      expect(screen.getByText("Server Layer B")).toBeInTheDocument();
+    });
+
+    // Remove Server Layer A (layer-0)
+    const menuBtn = screen.getByRole("button", {
+      name: "Layer options Server Layer A",
+    });
+    fireEvent.click(menuBtn);
+
+    const removeBtn = screen.getByTestId("studio-layer-remove-layer-0");
+    fireEvent.click(removeBtn);
+
+    await waitFor(() => {
+      expect(screen.queryByText("Server Layer A")).not.toBeInTheDocument();
+      expect(screen.getByText("Server Layer B")).toBeInTheDocument();
+    });
+
+    expect(psd.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        operation: "remove_layer",
+        layerId: "layer-0",
+      }),
     );
   });
 });
