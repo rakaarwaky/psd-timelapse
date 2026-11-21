@@ -250,6 +250,15 @@ jobs:
         with:
           version: ${{ env.UV_VERSION }}
 
+      - name: Set up environment
+        uses: ./.github/actions/setup-psd-env
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          uv-version: ${{ env.UV_VERSION }}
+          apt-packages: libegl1 libgl1 ffmpeg
+          sync-project: 'false'
+          test-dependencies: 'false'
+
       - name: Create clean virtual environment
         run: |
           uv python install ${{ env.PYTHON_VERSION }}
