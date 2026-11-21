@@ -69,16 +69,6 @@ priority_rules:
     priority: low
 
 pull_request_rules:
-  - name: keep-prs-up-to-date
-    conditions:
-      - base = main
-      - -draft
-      - -merged
-      - -closed
-      - -conflict
-    actions:
-      update: {}
-
   - name: warn-on-conflicts
     conditions:
       - conflict
