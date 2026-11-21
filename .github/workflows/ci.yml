@@ -41,7 +41,8 @@ jobs:
           - shared
           - system
           - animator
-          - compositor
+          - compositor-unit
+          - compositor-integration
           - renderer
           - scripting
           - api
@@ -60,4 +61,15 @@ jobs:
       - name: Run tests
         env:
           PSD_RASTER_BACKEND: cpu
-        run: uv run --python 3.14 python -m pytest modules/${{ matrix.shard }}/tests/ -q --tb=short
+        run: |
+          # compositor-unit: unit_* + smoke_* + dogfood_* + e2e_*
+          # compositor-integration: contract_* + regression_* + integration_* + acceptance_*
+          if [ "${{ matrix.shard }}" = "compositor-unit" ]; then
+            uv run --python 3.14 python -m pytest modules/compositor/tests/ -q --tb=short \
+              -k "unit or smoke or dogfood or e2e"
+          elif [ "${{ matrix.shard }}" = "compositor-integration" ]; then
+            uv run --python 3.14 python -m pytest modules/compositor/tests/ -q --tb=short \
+              -k "contract or regression or integration or acceptance"
+          else
+            uv run --python 3.14 python -m pytest modules/${{ matrix.shard }}/tests/ -q --tb=short
+          fi
