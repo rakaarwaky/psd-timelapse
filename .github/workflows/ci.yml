@@ -30,6 +30,21 @@ jobs:
         working-directory: packages
         run: npm test -- --run
 
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Set up Python
+        run: uv python install "3.14"
+      - name: Install lint-arwaky-cli
+        run: uv pip install --system lint-arwaky-cli
+      - name: Run lint-arwaky
+        run: lint-arwaky-cli scan
+
   test:
     name: Test (${{ matrix.shard }})
     runs-on: ubuntu-latest

@@ -65,7 +65,7 @@ jobs:
           MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          version=$(git log -1 --format=%s "$MERGE_SHA" | sed -E 's/^chore\(release\): v?//' | xargs)
+          version=$(git log -1 --format=%s "$MERGE_SHA" | sed -E 's/^chore\(release\): v?([0-9]+\.[0-9]+\.[0-9]+).*/\1/' | xargs)
           if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Invalid release version from merge commit: ${version}"
             exit 1
