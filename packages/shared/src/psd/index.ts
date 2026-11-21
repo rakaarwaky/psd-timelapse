@@ -57,6 +57,17 @@ export {
   validateMagicBytes,
   validateFileHeader,
   hasPsdExtension,
+  readLayerInfoSection,
+  parsePsdLayerCount,
+  readPsdWidth,
+  readPsdHeight,
+  PSD_HEADER_SIZE,
+  HEADER_HEIGHT_OFFSET,
+  HEADER_WIDTH_OFFSET,
+  COLOR_MODE_DATA_LENGTH_OFFSET,
+  LAYER_COUNT_OFFSET_IN_SECTION,
+  LAYER_INFO_LENGTH_FIELD_SIZE,
+  MIN_HEADER_BYTES,
   type ParsedLayerVO,
 } from "./utility_psd_parser.js";
 

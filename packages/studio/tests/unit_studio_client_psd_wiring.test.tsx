@@ -5,6 +5,7 @@
  *  - handlePickFile validates + parses a valid .psd file client-side
  *  - handlePickFile surfaces a validation error for a non-PSD file
  *  - handlePickFile surfaces a validation error for a corrupt PSD (bad magic)
+ *  - handlePickFile surfaces an error for a PSD with no layer and mask info section
  *  - handleRender with selectedFile set calls upload_file then start_render
  *  - handleRender with serverPath only (no selectedFile) calls start_render directly
  *  - handleRender with neither file nor path shows the new error message
@@ -32,22 +33,56 @@ import { parsePsdFile } from "../../shared/src/psd/utility_psd_parser";
 // Mock helpers
 // ---------------------------------------------------------------------------
 
+const PSD_MAGIC = new Uint8Array([0x38, 0x42, 0x50, 0x53]); // "8BPS"
+
+/**
+ * Build a structurally valid minimal PSD: 26-byte header (8BPS magic,
+ * version 1, width/height) + color mode data length (0) + image
+ * resources length (0) + layer and mask info length (2) + 2-byte
+ * big-endian layer count. parsePsdFile reads the real section, so the
+ * layer count lives at bytes 38-39, not the reserved header bytes 10-11.
+ */
 function makePsdFile(name = "design.psd", layerCount = 3): File {
-  const bytes = new Uint8Array(26);
-  bytes[0] = 0x38;
-  bytes[1] = 0x42;
-  bytes[2] = 0x50;
-  bytes[3] = 0x53;
-  bytes[4] = 0x00;
-  bytes[5] = 0x01;
-  bytes[6] = 0x00;
-  bytes[7] = 0x00;
-  bytes[8] = 0x00;
-  bytes[9] = 0x03;
-  bytes[10] = 0x00;
-  bytes[11] = layerCount;
+  const bytes = new Uint8Array(40);
+  bytes.set(PSD_MAGIC, 0);
+  bytes[4] = 0x00; // version high
+  bytes[5] = 0x01; // version low (1 = PSD)
+  bytes[12] = 0x00; // channels high
+  bytes[13] = 0x04; // channels low
+  // height (bytes 14-17) and width (bytes 18-21), big-endian uint32
+  bytes[17] = 0x64; // height = 100
+  bytes[21] = 0xc8; // width = 200
+  bytes[23] = 0x08; // depth = 8
+  bytes[25] = 0x03; // color mode = RGB
+  // color mode data length (bytes 26-29) = 0
+  // image resources length (bytes 30-33) = 0
+  // layer and mask info length (bytes 34-37) = 2
+  bytes[37] = 0x02;
+  // layer count (bytes 38-39, big-endian uint16)
+  bytes[38] = (layerCount >>> 8) & 0xff;
+  bytes[39] = layerCount & 0xff;
   const file = new File([bytes], name, { type: "application/octet-stream" });
   // jsdom's File lacks arrayBuffer(); polyfill it for tests.
+  if (typeof (file as unknown as { arrayBuffer?: unknown }).arrayBuffer !== "function") {
+    Object.defineProperty(file, "arrayBuffer", {
+      value: () => Promise.resolve(bytes.buffer),
+      configurable: true,
+    });
+  }
+  return file;
+}
+
+/** Build a PSD whose Layer and Mask Info section is absent (zero-length). */
+function makeEmptyLayerInfoPsd(name = "empty-layer-info.psd"): File {
+  // Header + zero color mode data + zero image resources + zero
+  // layer and mask info length (bytes 34-37 stay 0).
+  const bytes = new Uint8Array(38);
+  bytes.set(PSD_MAGIC, 0);
+  bytes[5] = 0x01; // version 1
+  bytes[17] = 0x64; // height = 100
+  bytes[21] = 0xc8; // width = 200
+  bytes[37] = 0x00; // layer and mask info length = 0
+  const file = new File([bytes], name, { type: "application/octet-stream" });
   if (typeof (file as unknown as { arrayBuffer?: unknown }).arrayBuffer !== "function") {
     Object.defineProperty(file, "arrayBuffer", {
       value: () => Promise.resolve(bytes.buffer),
@@ -116,12 +151,12 @@ function createMockPsdAggregate(
   const execute = vi.fn(async (input: PsdExecuteInput): Promise<PsdExecuteOutput> => {
     if (input.operation === "validate" && input.file) {
       try {
-        await parsePsdFile(input.file);
+        const doc = await parsePsdFile(input.file);
         const validation: PsdValidationVO = {
-          valid: true,
-          errors: [],
+          valid: doc.layerCount > 0,
+          errors: doc.layerCount > 0 ? [] : ["no layers"],
           summary: { source: "mock-aggregate" },
-          layerCount: 3,
+          layerCount: doc.layerCount,
         };
         return { operation: "validate", validation };
       } catch (err: unknown) {
@@ -139,7 +174,7 @@ function createMockPsdAggregate(
   return {
     execute,
     ...overrides,
-  };
+  } as IPsdAggregate & { execute: ReturnType<typeof vi.fn> };
 }
 
 function renderWithClientAndPsd(
@@ -228,6 +263,30 @@ describe("StudioContainer — client-side PSD wiring (PR-3)", () => {
         const error = screen.queryByTestId("studio-server-path-error");
         expect(error).not.toBeNull();
         expect(error!.textContent).toContain("Invalid PSD format");
+      },
+      { timeout: 2000 },
+    );
+
+    expect(client.execute).not.toHaveBeenCalledWith(
+      expect.objectContaining({ operation: "inspect_full" }),
+    );
+  });
+
+  it("handlePickFile with a PSD whose layer and mask info section is missing shows an error", async () => {
+    const client = createMockClient();
+    const psd = createMockPsdAggregate();
+    renderWithClientAndPsd(client, psd);
+
+    const fileInput = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+    act(() => {
+      setFileInputValue(fileInput, makeEmptyLayerInfoPsd("empty-layer-info.psd"));
+    });
+
+    await waitFor(
+      () => {
+        const error = screen.queryByTestId("studio-server-path-error");
+        expect(error).not.toBeNull();
+        expect(error!.textContent).toContain("layer and mask info section");
       },
       { timeout: 2000 },
     );

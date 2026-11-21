@@ -17,6 +17,23 @@ import { PsdValidationError } from "./taxonomy_psd_error.js";
 /** PSD file magic-byte signature: "8BPS" (0x38, 0x42, 0x50, 0x53). */
 export const PSD_MAGIC = new Uint8Array([0x38, 0x42, 0x50, 0x53]);
 
+// ── PSD binary-layout offsets ──────────────────────────────
+
+/** Total fixed header size in bytes (signature through color mode). */
+export const PSD_HEADER_SIZE = 26;
+/** Big-endian uint32 height offset within the fixed header. */
+export const HEADER_HEIGHT_OFFSET = 14;
+/** Big-endian uint32 width offset within the fixed header. */
+export const HEADER_WIDTH_OFFSET = 18;
+/** Color mode data length (big-endian uint32) immediately after the header. */
+export const COLOR_MODE_DATA_LENGTH_OFFSET = PSD_HEADER_SIZE;
+/** Layer and Mask Info section: first 2 bytes are the big-endian uint16 layer count. */
+export const LAYER_COUNT_OFFSET_IN_SECTION = 0;
+/** Layer and Mask Info section: 4-byte big-endian uint32 length precedes the section. */
+export const LAYER_INFO_LENGTH_FIELD_SIZE = 4;
+/** Fixed header fields that must be present for the section walk to proceed. */
+export const MIN_HEADER_BYTES = PSD_HEADER_SIZE + LAYER_INFO_LENGTH_FIELD_SIZE;
+
 // ── Validation ─────────────────────────────────────────────
 
 /** Returns true when `bytes` start with the PSD magic bytes "8BPS". */
@@ -72,6 +89,94 @@ export function validateFileHeader(file: File): void {
   }
 }
 
+// ── Header / section walk ──────────────────────────────────
+
+/** Read a big-endian uint32 at `offset`; throws when the read would run past EOF. */
+function readUint32BE(bytes: Uint8Array, offset: number, fileLabel: string): number {
+  if (offset + 4 > bytes.length) {
+    throw new PsdValidationError(
+      `Invalid PSD file: truncated before the layer and mask info section in ${fileLabel}`,
+      "TRUNCATED_LAYER_INFO",
+    );
+  }
+  return (
+    bytes[offset] * 0x1000000 +
+    (bytes[offset + 1] << 16) +
+    (bytes[offset + 2] << 8) +
+    bytes[offset + 3]
+  );
+}
+
+/** Big-endian uint32 width from the fixed 26-byte header. */
+export function readPsdWidth(bytes: Uint8Array): number {
+  return readUint32BE(bytes, HEADER_WIDTH_OFFSET, "psd");
+}
+
+/** Big-endian uint32 height from the fixed 26-byte header. */
+export function readPsdHeight(bytes: Uint8Array): number {
+  return readUint32BE(bytes, HEADER_HEIGHT_OFFSET, "psd");
+}
+
+/**
+ * Walk the PSD header + color mode data + image resources to the Layer
+ * and Mask Information section. Returns the section's content offset
+ * (first byte after the 4-byte big-endian length field) and its length.
+ * Throws PsdValidationError TRUNCATED_LAYER_INFO when a length field or
+ * the section itself runs past EOF.
+ */
+export function readLayerInfoSection(
+  bytes: Uint8Array,
+  fileLabel: string,
+): { offset: number; length: number } {
+  if (bytes.length < MIN_HEADER_BYTES) {
+    throw new PsdValidationError(
+      `Invalid PSD file: truncated before the layer and mask info section in ${fileLabel}`,
+      "TRUNCATED_LAYER_INFO",
+    );
+  }
+  const colorModeDataLength = readUint32BE(bytes, COLOR_MODE_DATA_LENGTH_OFFSET, fileLabel);
+  const imageResourcesLengthOffset = COLOR_MODE_DATA_LENGTH_OFFSET + 4 + colorModeDataLength;
+  const imageResourcesLength = readUint32BE(bytes, imageResourcesLengthOffset, fileLabel);
+  const layerInfoLengthOffset =
+    imageResourcesLengthOffset + 4 + imageResourcesLength;
+  const layerInfoLength = readUint32BE(bytes, layerInfoLengthOffset, fileLabel);
+  const offset = layerInfoLengthOffset + LAYER_INFO_LENGTH_FIELD_SIZE;
+  if (offset + layerInfoLength > bytes.length) {
+    throw new PsdValidationError(
+      `Invalid PSD file: layer and mask info section is truncated in ${fileLabel} ` +
+        `(section end ${offset + layerInfoLength} exceeds file size ${bytes.length})`,
+      "TRUNCATED_LAYER_INFO",
+    );
+  }
+  return { offset, length: layerInfoLength };
+}
+
+/**
+ * Read the real layer count from the Layer and Mask Information section
+ * (first 2 bytes of the section, big-endian uint16).
+ * Throws PsdValidationError EMPTY_LAYER_INFO when the section is absent
+ * or zero-length, and TRUNCATED_LAYER_INFO when it runs past EOF.
+ */
+export function parsePsdLayerCount(bytes: Uint8Array, fileLabel: string): number {
+  const { offset, length } = readLayerInfoSection(bytes, fileLabel);
+  if (length < 2) {
+    throw new PsdValidationError(
+      `Invalid PSD file: layer and mask info section is missing or empty in ${fileLabel}`,
+      "EMPTY_LAYER_INFO",
+    );
+  }
+  const layerCount =
+    (bytes[offset + LAYER_COUNT_OFFSET_IN_SECTION] << 8) |
+    bytes[offset + LAYER_COUNT_OFFSET_IN_SECTION + 1];
+  if (layerCount > MAX_LAYER_COUNT) {
+    throw new PsdValidationError(
+      `Layer count ${layerCount} exceeds max ${MAX_LAYER_COUNT} in ${fileLabel}`,
+      "LAYER_COUNT_EXCEEDS_MAX",
+    );
+  }
+  return layerCount;
+}
+
 // ── Parse ──────────────────────────────────────────────────
 
 /** Minimal layer value object extracted from a parsed PSD. */
@@ -84,10 +189,11 @@ export interface ParsedLayerVO {
 
 /** Parse a user-uploaded File into an in-memory PsdDocumentVO.
  *
- * v1 is main-thread with an async Promise<PsdDocumentVO> signature kept
- * stable so a future Web Worker offload does not change the call contract.
- * Only the document model (layer names, bounds, visibility) is retained,
- * not pixel data — a parsed document is small even for multi-hundred-MB PSDs.
+ * Reads the real layer count, width, and height from the PSD header
+ * and the Layer and Mask Information section (issue #306). v1 still
+ * synthesizes N placeholder LayerVOs from the real count rather than
+ * decoding full layer records; full fidelity is deferred pending the
+ * parser strategy decision (Open Question 1).
  */
 export async function parsePsdFile(file: File): Promise<PsdDocumentVO> {
   validateFileHeader(file);
@@ -102,14 +208,9 @@ export async function parsePsdFile(file: File): Promise<PsdDocumentVO> {
     );
   }
 
-  // v1 minimal parse: header (26 bytes) + color mode (2 bytes) +
-  // layer count (2 bytes, big-endian at offset 10) and placeholder layer
-  // metadata. Full fidelity parse is deferred to PR2a pending the parser
-  // strategy decision (Open Question 1).
-  const layerCount = Math.min(
-    Number(uint8[10]) * 256 + Number(uint8[11]),
-    MAX_LAYER_COUNT,
-  );
+  const layerCount = parsePsdLayerCount(uint8, file.name);
+  const width = readPsdWidth(uint8);
+  const height = readPsdHeight(uint8);
 
   const layers: LayerVO[] = [];
   for (let i = 0; i < layerCount; i++) {
@@ -123,8 +224,8 @@ export async function parsePsdFile(file: File): Promise<PsdDocumentVO> {
   }
 
   const document: PsdDocumentVO = {
-    width: 0,
-    height: 0,
+    width,
+    height,
     layerCount: layers.length,
     layers,
     colorMode: undefined,

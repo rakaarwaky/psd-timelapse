@@ -11,8 +11,10 @@ Older releases are available as git tags.
 ### Fixed
 
 - *(client)* Graceful offline state for render/inspect (#308)
-## [1.0.5] - 2026-11-21
+- *(psd)* Correct layer count parsing and corrupt PSD validation (#306 #307)
 
-### Other
+## [1.0.6] - 2026-11-21
 
-- Remove keep-prs-up-to-date rule from Mergify config
+### Added
+
+- *(studio)* Layer panel remove and reorder UI controls (#309)

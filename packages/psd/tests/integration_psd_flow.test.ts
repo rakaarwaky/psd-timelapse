@@ -10,8 +10,26 @@ import { createPsdAggregate } from "../src/root_psd_container.js";
 import type { IPsdAggregate } from "../../shared/src/psd/contract_psd_aggregate.js";
 import type { PsdDocumentVO } from "../../shared/src/psd/taxonomy_psd_vo.js";
 
+/**
+ * Build a structurally valid minimal PSD: 26-byte header (8BPS magic,
+ * version 1, width/height) + color mode data length (0) + image
+ * resources length (0) + layer and mask info length (2) + 2-byte
+ * big-endian layer count. parsePsdFile/PsdValidate read the real Layer
+ * and Mask Information section, so bare magic bytes are not enough.
+ */
 function makePsdFile(name: string, magic: boolean = true): File {
-  const bytes = magic ? new Uint8Array([0x38, 0x42, 0x50, 0x53]) : new Uint8Array([0, 0, 0, 0]);
+  const bytes = magic
+    ? (() => {
+        const b = new Uint8Array(40);
+        b.set([0x38, 0x42, 0x50, 0x53], 0);
+        b[5] = 0x01; // version 1 = PSD
+        b[17] = 0x64; // height = 100
+        b[21] = 0xc8; // width = 200
+        b[37] = 0x02; // layer and mask info length = 2
+        b[39] = 1; // layer count = 1
+        return b;
+      })()
+    : new Uint8Array([0, 0, 0, 0]);
   const file = new File([bytes], name, { type: "image/vnd.adobe.photoshop" });
   Object.defineProperty(file, "arrayBuffer", {
     value: async () => Promise.resolve(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)),
