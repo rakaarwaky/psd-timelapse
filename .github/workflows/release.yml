@@ -245,6 +245,9 @@ jobs:
         # slow. The test suite assumes the CPU raster path.
         env:
           PSD_RASTER_BACKEND: cpu
+        # Hard 5-minute cap per shard. A hung test fails the shard instead of
+        # blocking the whole release pipeline until the 20-minute job timeout.
+        timeout-minutes: 5
         run: uv run --python ${{ env.PYTHON_VERSION }} python -m pytest modules/${{ matrix.shard }}/tests/ -q --tb=short
 
   build:

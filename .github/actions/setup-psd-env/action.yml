@@ -39,6 +39,7 @@ runs:
       with:
         version: ${{ inputs.uv-version }}
         enable-cache: true
+        cache-suffix: ${{ runner.os }}-${{ inputs.python-version }}-${{ github.job }}-${{ strategy.job-index || '0' }}
 
     - name: Set up Python
       shell: bash
@@ -79,6 +80,8 @@ runs:
           redis==7.2.0 \
           rich==14.3.3 \
           fastapi==0.141.1 \
+          uvicorn==0.52.4 \
+          python-multipart==0.0.34 \
           httpx==0.28.1 \
           PyOpenGL==3.1.10 \
           pytest==9.0.3 \
