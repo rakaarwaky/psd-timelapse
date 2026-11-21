@@ -1,8 +1,10 @@
 import {
   useState,
   useEffect,
+  useRef,
   type JSX,
   type MouseEvent as ReactMouseEvent,
+  type DragEvent as ReactDragEvent,
 } from "react";
 
 /**
@@ -36,7 +38,10 @@ export interface StudioFileMeta {
 export interface StudioLayerPanelProps {
   className?: string;
   readonly layers?: readonly StudioLayerRow[];
+  readonly activeLayerId?: string;
   readonly onSelectLayer?: (layerId: string) => void;
+  readonly onRemoveLayer?: (layerId: string) => void;
+  readonly onRearrangeLayers?: (fromIndex: number, toIndex: number) => void;
 }
 
 function hiddenLayerIds(layers: readonly StudioLayerRow[]): Set<string> {
@@ -48,21 +53,60 @@ function hiddenLayerIds(layers: readonly StudioLayerRow[]): Set<string> {
 export function StudioLayerPanel({
   className,
   layers,
+  activeLayerId: controlledActiveLayerId,
   onSelectLayer,
+  onRemoveLayer,
+  onRearrangeLayers,
 }: StudioLayerPanelProps): JSX.Element {
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeLayerId, setActiveLayerId] = useState<string>(
-    () => layers?.[0]?.id ?? "",
+  const [internalActiveLayerId, setInternalActiveLayerId] = useState<string>(
+    () => controlledActiveLayerId ?? layers?.[0]?.id ?? "",
   );
+  const activeLayerId = controlledActiveLayerId ?? internalActiveLayerId;
   const [hiddenIds, setHiddenIds] = useState<Set<string>>(
     () => hiddenLayerIds(layers ?? []),
   );
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const dragCounterRef = useRef<Record<string, number>>({});
+
+  // Outside-click and keyboard escape dismissal for the active layer menu
+  useEffect(() => {
+    if (!openMenuId) return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        !target.closest(".pt-studio-sidebar-layer-menu") &&
+        !target.closest(".pt-studio-sidebar-layer-menu-dropdown")
+      ) {
+        setOpenMenuId(null);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpenMenuId(null);
+      }
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [openMenuId]);
 
   // Re-sync visibility / focus when the inspected layer set changes
   // (a fresh inspectFull result replaces the current stack).
   useEffect(() => {
     setHiddenIds(hiddenLayerIds(layers ?? []));
-    setActiveLayerId(layers?.[0]?.id ?? "");
+    setInternalActiveLayerId((prev) => {
+      if (layers && layers.some((l) => l.id === prev)) {
+        return prev;
+      }
+      return layers?.[0]?.id ?? "";
+    });
   }, [layers]);
 
   const rawLayers = layers ?? [];
@@ -84,8 +128,74 @@ export function StudioLayerPanel({
   };
 
   const handleSelect = (id: string) => {
-    setActiveLayerId(id);
+    setInternalActiveLayerId(id);
     onSelectLayer?.(id);
+  };
+
+  const toggleMenu = (id: string, e: ReactMouseEvent) => {
+    e.stopPropagation();
+    setOpenMenuId((prev) => (prev === id ? null : id));
+  };
+
+  const handleRemove = (id: string, e: ReactMouseEvent) => {
+    e.stopPropagation();
+    setOpenMenuId(null);
+    onRemoveLayer?.(id);
+  };
+
+  // Reorder is expressed as absolute indices into the full layer array.
+  // Indices are resolved from the (possibly filtered) rendered rows against
+  // the underlying `rawLayers` order so search filtering cannot corrupt them.
+  const resolveIndex = (id: string): number =>
+    rawLayers.findIndex((l) => l.id === id);
+
+  const handleDragStart = (id: string, e: ReactDragEvent) => {
+    setDraggingId(id);
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", id);
+  };
+
+  const handleDragOver = (id: string, e: ReactDragEvent) => {
+    if (!draggingId || draggingId === id) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+  };
+
+  const handleDragEnter = (id: string, e: ReactDragEvent) => {
+    e.preventDefault();
+    if (!draggingId || draggingId === id) return;
+    dragCounterRef.current[id] = (dragCounterRef.current[id] ?? 0) + 1;
+    setDragOverId(id);
+  };
+
+  const handleDragLeave = (id: string, e: ReactDragEvent) => {
+    e.preventDefault();
+    if (!draggingId || draggingId === id) return;
+    const count = (dragCounterRef.current[id] ?? 1) - 1;
+    dragCounterRef.current[id] = Math.max(0, count);
+    if (count <= 0) {
+      setDragOverId((prev) => (prev === id ? null : prev));
+    }
+  };
+
+  const handleDrop = (toId: string, e: ReactDragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragCounterRef.current = {};
+    setDragOverId(null);
+    const sourceId = draggingId;
+    setDraggingId(null);
+    if (!sourceId || sourceId === toId) return;
+    const fromIndex = resolveIndex(sourceId);
+    const toIndex = resolveIndex(toId);
+    if (fromIndex === -1 || toIndex === -1) return;
+    onRearrangeLayers?.(fromIndex, toIndex);
+  };
+
+  const handleDragEnd = () => {
+    dragCounterRef.current = {};
+    setDraggingId(null);
+    setDragOverId(null);
   };
 
   return (
@@ -173,15 +283,25 @@ export function StudioLayerPanel({
             filteredLayers.map((layer) => {
               const isHidden = hiddenIds.has(layer.id);
               const isActive = activeLayerId === layer.id;
+              const isDragging = draggingId === layer.id;
+              const isDragOver = dragOverId === layer.id;
               return (
                 <li
                   key={layer.id}
-                  className={`pt-studio-sidebar-layer-row ${isActive ? "pt-studio-sidebar-layer-active" : ""}`}
+                  className={`pt-studio-sidebar-layer-row ${isActive ? "pt-studio-sidebar-layer-active" : ""} ${isDragging ? "pt-studio-sidebar-layer-dragging" : ""} ${isDragOver ? "pt-studio-sidebar-layer-drag-over" : ""}`}
+                  data-testid={`studio-layer-row-${layer.id}`}
                   style={{
                     opacity: isHidden ? 0.4 : 1,
                     cursor: "pointer",
                     transition: "opacity 0.2s ease",
                   }}
+                  draggable={Boolean(onRearrangeLayers)}
+                  onDragStart={(e) => handleDragStart(layer.id, e)}
+                  onDragOver={(e) => handleDragOver(layer.id, e)}
+                  onDragEnter={(e) => handleDragEnter(layer.id, e)}
+                  onDragLeave={(e) => handleDragLeave(layer.id, e)}
+                  onDrop={(e) => handleDrop(layer.id, e)}
+                  onDragEnd={handleDragEnd}
                   onClick={() => handleSelect(layer.id)}
                 >
                   <span className="pt-studio-sidebar-layer-id">{layer.id}</span>
@@ -222,10 +342,36 @@ export function StudioLayerPanel({
                     type="button"
                     className="pt-studio-sidebar-layer-menu"
                     aria-label={`Layer options ${layer.label}`}
-                    onClick={(e) => e.stopPropagation()}
+                    aria-expanded={openMenuId === layer.id}
+                    onClick={(e) => toggleMenu(layer.id, e)}
                   >
                     ⋮
                   </button>
+                  {openMenuId === layer.id ? (
+                    <ul
+                      className="pt-studio-sidebar-layer-menu-dropdown"
+                      role="menu"
+                      aria-label={`Layer actions for ${layer.label}`}
+                      onClick={(e) => e.stopPropagation()}
+                      onBlur={() => setOpenMenuId(null)}
+                    >
+                      <li
+                        className="pt-studio-sidebar-layer-menu-item"
+                        role="menuitem"
+                        tabIndex={0}
+                        data-testid={`studio-layer-remove-${layer.id}`}
+                        onClick={(e) => handleRemove(layer.id, e)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            handleRemove(layer.id, e as unknown as ReactMouseEvent);
+                          }
+                        }}
+                      >
+                        Remove
+                      </li>
+                    </ul>
+                  ) : null}
                 </li>
               );
             })

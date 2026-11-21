@@ -24,9 +24,12 @@ export interface StudioLandingProps {
   dataQa?: string;
   readonly onPickFile?: (file: File) => void;
   readonly onSelectLayer?: (layerId: string) => void;
+  readonly onRemoveLayer?: (layerId: string) => void;
+  readonly onRearrangeLayers?: (fromIndex: number, toIndex: number) => void;
   readonly onReinspect?: () => void;
   readonly onRender?: (settings: { quality: string; resolution: string }) => void;
   readonly layers?: readonly StudioLayerRow[];
+  readonly activeLayerId?: string;
   readonly fileMeta?: StudioFileMeta;
   readonly runId?: string | null;
   readonly progress?: StudioLandingProgress | null;
@@ -44,9 +47,12 @@ export function StudioLanding({
   dataQa,
   onPickFile,
   onSelectLayer,
+  onRemoveLayer,
+  onRearrangeLayers,
   onReinspect,
   onRender,
   layers,
+  activeLayerId,
   fileMeta,
   runId,
   progress,
@@ -75,7 +81,10 @@ export function StudioLanding({
         <aside className="pt-studio-sidebar">
           <StudioLayerPanel
             layers={layers}
+            activeLayerId={activeLayerId}
             onSelectLayer={onSelectLayer}
+            onRemoveLayer={onRemoveLayer}
+            onRearrangeLayers={onRearrangeLayers}
           />
         </aside>
       </div>
