@@ -2,6 +2,7 @@
 
 This changelog shows the current release in full plus a summary of the previous release.
 Older releases are available as git tags.
+## [1.0.1] - 2026-11-21
 
 ## 1.0.0 (2026-11-21)
 
