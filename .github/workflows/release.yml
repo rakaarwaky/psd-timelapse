@@ -26,9 +26,21 @@ env:
 
 jobs:
   test:
-    name: Release test suite
+    name: Release test suite (${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard:
+          - shared
+          - system
+          - animator
+          - compositor
+          - renderer
+          - scripting
+          - api
+          - cli
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -52,7 +64,7 @@ jobs:
         # slow. The test suite assumes the CPU raster path.
         env:
           PSD_RASTER_BACKEND: cpu
-        run: uv run --python ${{ env.PYTHON_VERSION }} python -m pytest modules/ -q
+        run: uv run --python ${{ env.PYTHON_VERSION }} python -m pytest modules/${{ matrix.shard }}/tests/ -q --tb=short
 
   build:
     name: Build distributions
