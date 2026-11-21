@@ -160,7 +160,12 @@ async function startRender(
     operation: "start_render",
     inputPath: { value: inputPath },
   });
-  return { runId: out.handle?.runId.value ?? "" };
+  const handleRunId = out.handle?.runId;
+  const runId =
+    typeof handleRunId === "string"
+      ? handleRunId
+      : ((handleRunId as unknown as { value?: string } | undefined)?.value ?? "");
+  return { runId };
 }
 
 async function cancelRun(client: IClientAggregate, runId: string): Promise<void> {
@@ -471,6 +476,18 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
           return;
         }
         return parsePsdFile(file).then((doc) => {
+          // Issue #307: a document with zero layers is a corrupt/invalid
+          // PSD (missing layer and mask info section); surface the error
+          // instead of showing an empty layer panel.
+          if (doc.layerCount === 0) {
+            setInspectState({
+              status: "error",
+              error: new Error(
+                `Invalid PSD file: no layers found in ${file.name} (missing or empty layer and mask info section)`,
+              ),
+            });
+            return;
+          }
           setPsdDoc(doc);
           setInspectState({ status: "ready" });
         });
