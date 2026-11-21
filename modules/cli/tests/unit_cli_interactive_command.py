@@ -4,6 +4,7 @@ import builtins
 import contextlib
 import io
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -23,6 +24,11 @@ from modules.root_cli_main_entry import (
 from modules.root_cli_main_entry import (
     main as interactive_main,
 )
+
+
+def _strip_ansi(text: str) -> str:
+    """Remove ANSI escape codes so assertions match the plain message."""
+    return re.sub(r"\x1b\[[0-9;]*m", "", text)
 from modules.shared.src.cli.taxonomy_cli_error import CliExecutionError
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.scripting.taxonomy_scripting_error import PsdValidationError
@@ -45,8 +51,8 @@ def test_unknown_option_prints_error_then_exit(monkeypatch) -> None:
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
         assert run_studio() == 0
-    assert "Unknown option: 9" in buffer.getvalue()
-    assert "Goodbye!" in buffer.getvalue()
+    assert "Unknown option: 9" in _strip_ansi(buffer.getvalue())
+    assert "Goodbye!" in _strip_ansi(buffer.getvalue())
 
 
 def test_help_option_lists_cli_equivalents(monkeypatch) -> None:
@@ -176,7 +182,7 @@ def test_unknown_option_via_letter_still_reports(monkeypatch) -> None:
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
         assert studio.run_once("z") == 1
-    assert "Unknown option: z" in buffer.getvalue()
+    assert "Unknown option: z" in _strip_ansi(buffer.getvalue())
 
 
 def test_failed_action_prints_taxonomy_code_not_bare_message(monkeypatch) -> None:
@@ -208,7 +214,7 @@ def test_taxonomy_error_is_reported_and_loop_survives(monkeypatch) -> None:
     assert "validation-failed" in out
     with contextlib.redirect_stdout(buffer):
         assert studio.run_once("z") == 1
-    assert "Unknown option: z" in buffer.getvalue()
+    assert "Unknown option: z" in _strip_ansi(buffer.getvalue())
 
 
 def test_cli_domain_error_is_caught_like_a_builtin(monkeypatch) -> None:
