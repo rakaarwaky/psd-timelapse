@@ -13,8 +13,8 @@ Older releases are available as git tags.
 - *(client)* Graceful offline state for render/inspect (#308)
 - *(psd)* Correct layer count parsing and corrupt PSD validation (#306 #307)
 
-## [1.0.6] - 2026-11-21
+## [1.0.7] - 2026-11-21
 
-### Added
+### Fixed
 
-- *(studio)* Layer panel remove and reorder UI controls (#309)
+- *(psd)* Correct layer count parsing and corrupt PSD validation (#306 #307)
