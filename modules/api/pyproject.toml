@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "psd-timelapse-api"
-version = "0.2.0"
+version = "0.2.1"
 description = "API surface: FastAPI REST endpoints"
 requires-python = ">=3.14"
 dependencies = [
@@ -16,6 +16,7 @@ dependencies = [
     "psd-timelapse-system",
     "fastapi",
     "uvicorn",
+    "python-multipart",
 ]
 
 [project.optional-dependencies]

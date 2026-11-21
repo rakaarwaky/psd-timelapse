@@ -198,10 +198,9 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
             return CompositorDebugResponseVO(operation=op, exit_code=code)
         raise ValueError(f"Unknown Compositor debug operation: {op}")
 
-    def debug_dir(self, subdir: DebugSubdirVO, explicit: FilePath | None) -> FilePath:
+    def debug_dir(self, subdir: DebugSubdirVO, explicit: FilePath | None) -> Path:
         """Resolve a debug output directory owned by the compositor aggregate."""
-        path = self._debug_dir(subdir.value, explicit.value if explicit else None)
-        return FilePath(value=str(path))
+        return self._debug_dir(subdir.value, explicit.value if explicit else None)
 
     def run_ui(
         self,
