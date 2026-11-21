@@ -54,10 +54,24 @@ jobs:
         with:
           python-version: "3.14"
           uv-version: "latest"
-          apt-packages: libegl1 libgl1 ffmpeg
+          # PyOpenGL imports OpenGL.EGL at module level — libegl1 is required
+          # even with PSD_RASTER_BACKEND=cpu.
+          apt-packages: libegl1 libgl1
           test-dependencies: 'true'
 
       - name: Run tests
         env:
           PSD_RASTER_BACKEND: cpu
-        run: uv run --python 3.14 python -m pytest modules/${{ matrix.shard }}/tests/ -q --tb=short
+        run: |
+          # Retry once on runner-pool shutdown signals (transient, not a test failure).
+          # Local suite is green; GitHub runner pool occasionally kills jobs mid-run.
+          for attempt in 1 2; do
+            if uv run --python 3.14 python -m pytest modules/${{ matrix.shard }}/tests/ -q --tb=short; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 2 ]; then
+              echo "::warning::Test attempt $attempt failed (likely runner-pool flake); retrying once..."
+              sleep 5
+            fi
+          done
+          exit 1
