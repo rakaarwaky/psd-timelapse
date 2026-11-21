@@ -106,3 +106,93 @@ describe("StudioLayerPanel — select + visibility callbacks", () => {
     expect(screen.getByText(/No layers matching/)).toBeInTheDocument();
   });
 });
+
+describe("StudioLayerPanel — layer action menu and drag-and-drop (Issue #309)", () => {
+  it("clicking the ⋮ menu button opens the action menu with Remove", () => {
+    renderPanel();
+    const menuBtn = screen.getByRole("button", {
+      name: "Layer options Collar & Neck Ribbing",
+    });
+
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    fireEvent.click(menuBtn);
+
+    const menu = screen.getByRole("menu");
+    expect(menu).toBeInTheDocument();
+    expect(screen.getByTestId("studio-layer-remove-layer-0")).toHaveTextContent("Remove");
+  });
+
+  it("clicking Remove invokes onRemoveLayer with layer ID, stops propagation, and closes menu", () => {
+    const onRemoveLayer = vi.fn();
+    const onSelectLayer = vi.fn();
+    renderPanel({ onRemoveLayer, onSelectLayer });
+
+    const menuBtn = screen.getByRole("button", {
+      name: "Layer options Collar & Neck Ribbing",
+    });
+    fireEvent.click(menuBtn);
+
+    const removeBtn = screen.getByTestId("studio-layer-remove-layer-0");
+    fireEvent.click(removeBtn);
+
+    expect(onRemoveLayer).toHaveBeenCalledTimes(1);
+    expect(onRemoveLayer).toHaveBeenCalledWith("layer-0");
+    // Click propagation stopped: does not select the row
+    expect(onSelectLayer).not.toHaveBeenCalled();
+    // Menu is closed after removal
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("dismisses open menu on outside click or Escape key", () => {
+    renderPanel();
+    const menuBtn = screen.getByRole("button", {
+      name: "Layer options Collar & Neck Ribbing",
+    });
+    fireEvent.click(menuBtn);
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+
+    // Escape closes the menu
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+
+    // Reopen and test outside click
+    fireEvent.click(menuBtn);
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("drag-and-drop reordering between two rows invokes onRearrangeLayers with correct indices", () => {
+    const onRearrangeLayers = vi.fn();
+    renderPanel({ onRearrangeLayers });
+
+    const row0 = screen.getByTestId("studio-layer-row-layer-0");
+    const row1 = screen.getByTestId("studio-layer-row-layer-1");
+
+    const dataTransfer = {
+      data: {} as Record<string, string>,
+      effectAllowed: "",
+      dropEffect: "",
+      setData(format: string, data: string) {
+        this.data[format] = data;
+      },
+      getData(format: string) {
+        return this.data[format] || "";
+      },
+    };
+
+    // Drag row0 over row1 and drop
+    fireEvent.dragStart(row0, { dataTransfer });
+    expect(row0).toHaveClass("pt-studio-sidebar-layer-dragging");
+
+    fireEvent.dragEnter(row1, { dataTransfer });
+    fireEvent.dragOver(row1, { dataTransfer });
+    expect(row1).toHaveClass("pt-studio-sidebar-layer-drag-over");
+
+    fireEvent.drop(row1, { dataTransfer });
+
+    expect(onRearrangeLayers).toHaveBeenCalledTimes(1);
+    expect(onRearrangeLayers).toHaveBeenCalledWith(0, 1);
+  });
+});
