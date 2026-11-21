@@ -12,7 +12,8 @@ name: Release
 #    The run stops there; it does not tag or publish.
 #
 # 2. pull_request closed (the release PR was merged into main): the `create-tag`
-#    job derives vX.Y.Z from the merge commit subject and pushes the tag. That
+#    job derives vX.Y.Z from the PR title (stripping the optional
+#    "(#N)" suffix) and pushes the tag. That
 #    tag push re-triggers this workflow through `push.tags` and drives the
 #    publish path below. Risa can also tag manually with `git tag` + `git push`,
 #    which takes the same publish path.
@@ -63,11 +64,12 @@ jobs:
       - name: Create and push release tag
         env:
           MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          RAW_TITLE: ${{ github.event.pull_request.title }}
           GITHUB_TOKEN: ${{ secrets.BOT_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
-          version=$(git log -1 --format=%s "$MERGE_SHA" | sed -E 's/^chore\(release\): v?([0-9]+\.[0-9]+\.[0-9]+).*/\1/' | xargs)
+          version=$(echo "$RAW_TITLE" | sed -E -e 's/^chore\(release\):[[:space:]]*v?//' -e 's/[[:space:]]*\(#[0-9]+\)$//' | xargs)
           if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "Invalid release version from merge commit: ${version}"
+            echo "Invalid release version from PR title: ${version}"
             exit 1
           fi
           tag="v${version}"
