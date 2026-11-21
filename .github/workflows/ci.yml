@@ -54,7 +54,8 @@ jobs:
         with:
           python-version: "3.14"
           uv-version: "latest"
-          apt-packages: libegl1 libgl1 ffmpeg
+          # No apt packages needed: PSD_RASTER_BACKEND=cpu bypasses GL/EGL,
+          # ffmpeg is pre-installed on the ubuntu-26.04 runner image.
           test-dependencies: 'true'
 
       - name: Run tests
