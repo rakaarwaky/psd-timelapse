@@ -10,10 +10,17 @@ import { bench } from "vitest";
 import { parsePsdFile } from "../../shared/src/psd/utility_psd_parser.js";
 
 const MAGIC = new Uint8Array([0x38, 0x42, 0x50, 0x53]);
-const header = new Uint8Array(26);
+
+// Structurally valid PSD header + section lengths: layer count lives in
+// the Layer and Mask Information section (bytes 38-39), not the reserved
+// header bytes 10-11.
+const header = new Uint8Array(40);
 header.set(MAGIC, 0);
-header[10] = 0;
-header[11] = 3; // layer count = 3
+header[5] = 0x01; // version 1 = PSD
+header[17] = 0x64; // height = 100
+header[21] = 0xc8; // width = 200
+header[37] = 0x02; // layer and mask info length = 2
+header[39] = 3; // layer count = 3
 
 function makeFile(sizeBytes: number): File {
   const bytes = new Uint8Array(sizeBytes);
