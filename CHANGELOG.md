@@ -1,3 +1,8 @@
+## [0.2.2] - 2026-11-21
+
+### Fixed
+
+- Point auto-merge dependabot check at main (develop is gone)
 ## [0.2.1] - 2026-11-21
 
 ### Added
@@ -302,6 +307,8 @@
 - *(client)* Restore IClientAggregate named methods on ClientOrchestrator
 - *(client)* Fix transport test VO assertions and accept string paths
 - *(client)* Fix VO assertions and accept string/VO paths across client package
+- Restore missing test helpers and unblock release 0.2.1
+- *(release)* Add python-multipart to root deps so CI syncs it
 
 ### Changed
 
@@ -5540,3 +5547,4 @@ Removed:
 
 Drop taxonomy, utility, and contract imports that are no longer referenced in root_client_container.ts, simplifying the module's dependency surface.
 - *(shared)* Add z-index: 10 to .pt-queue-add base class
+- Consolidate release workflows into single release.yml
