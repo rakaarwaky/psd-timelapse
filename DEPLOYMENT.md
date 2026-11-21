@@ -122,8 +122,12 @@ protecting it would add an up-to-date-branch gate to each of them.
    `ruff check modules/`, mypy on `modules/scripting/src` and `modules/shared/src`,
    bandit, `lint-arwaky-cli scan .`, and `uv build`. The web UI is gated by the `web`
    CI job (vitest + build + count guard) — see `packages/BACKLOG.md` `DASH-02`.
-2. `auto-release.yml` opens a versioned release PR `develop → main` after green CI.
-3. Tag on merge (`release.yml`); `main` is the stable deployment ref.
+2. `release.yml` (run via `workflow_dispatch`) computes the next SemVer from the
+   last `vX.Y.Z` tag and opens a versioned release PR `main` ← `release/vX.Y.Z`
+   carrying the `release` label.
+3. Merging that PR into `main` lets the same `release.yml` push the `vX.Y.Z` tag
+   (or Risa tags manually with `git tag`); the tag push runs the build and
+   publish jobs. `main` is the stable deployment ref.
 
 ## 7. Rollback
 

@@ -1,15 +1,34 @@
 name: Release
 
+# Single self-contained release workflow. It replaces the former
+# auto-release.yml + tag-release-prs.yml + release.yml trio and owns the whole
+# release lifecycle, with no cross-workflow dispatch.
+#
+# Two entry points:
+#
+# 1. workflow_dispatch (no tag): compute the next SemVer version from the last
+#    vX.Y.Z tag, bump pyproject.toml + uv.lock + CHANGELOG.md, commit on a
+#    release/vX.Y.Z branch and open a PR into main with the `release` label.
+#    The run stops there; it does not tag or publish.
+#
+# 2. pull_request closed (the release PR was merged into main): the `create-tag`
+#    job derives vX.Y.Z from the merge commit subject and pushes the tag. That
+#    tag push re-triggers this workflow through `push.tags` and drives the
+#    publish path below. Risa can also tag manually with `git tag` + `git push`,
+#    which takes the same publish path.
+#
+# 3. push tags 'v*.*.*': test -> build -> smoke-test -> provenance -> draft
+#    GitHub Release.
+
 on:
   push:
     tags:
       - "v*.*.*"
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: "Release tag to build (for example, v0.3.0)"
-        required: true
-        type: string
+  pull_request:
+    types: [closed]
+    branches:
+      - main
+  workflow_dispatch: {}
 
 permissions:
   contents: read
@@ -19,8 +38,176 @@ env:
   UV_VERSION: "latest"
 
 jobs:
+  # ---------------------------------------------------------------------------
+  # Path 2a: watch for the merged release PR on main and push the vX.Y.Z tag.
+  # ---------------------------------------------------------------------------
+  create-tag:
+    name: Create release tag
+    if: >
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      startsWith(github.event.pull_request.head.ref, 'release/v') &&
+      startsWith(github.event.pull_request.title, 'chore(release):')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Create and push release tag
+        env:
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(git log -1 --format=%s "$MERGE_SHA" | sed -E 's/^chore\(release\): v//' | xargs)
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid release version from merge commit: ${version}"
+            exit 1
+          fi
+          tag="v${version}"
+          if git rev-parse "$tag" >/dev/null 2>&1; then
+            echo "Tag ${tag} already exists."
+          else
+            git tag "$tag" "$MERGE_SHA"
+            git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$tag"
+          fi
+
+  # ---------------------------------------------------------------------------
+  # Path 1: workflow_dispatch bumps the version and opens a release PR to main.
+  # ---------------------------------------------------------------------------
+  prepare-release:
+    name: Open release PR
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up environment
+        uses: ./.github/actions/setup-psd-env
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          uv-version: ${{ env.UV_VERSION }}
+          sync-project: 'false'
+
+      - name: Determine next semantic version
+        id: version
+        run: |
+          last_tag=$(git tag --merged HEAD --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
+          if [ -z "$last_tag" ]; then
+            # First release ever: seed as v1.0.0.
+            current="1.0.0"
+            last_tag="v${current}"
+            range="HEAD"
+          else
+            range="${last_tag}..HEAD"
+          fi
+
+          major_subject=$(git log "$range" --oneline --grep='^[a-zA-Z]+(\([^)]*\))?!:' -E | head -1 || true)
+          major_footer=$(git log "$range" --format=%B | grep -m1 '^BREAKING CHANGE:' || true)
+          feature_commit=$(git log "$range" --oneline --grep='^feat(\([^)]+\))?:' -E | head -1 || true)
+
+          base="${last_tag#v}"
+          IFS='.' read -r major minor patch <<< "$base"
+          major=${major:-0}
+          minor=${minor:-0}
+          patch=${patch:-0}
+          if [ -n "$major_subject" ] || [ -n "$major_footer" ]; then
+            version="$((major + 1)).0.0"
+          elif [ -n "$feature_commit" ]; then
+            version="${major}.$((minor + 1)).0"
+          else
+            version="${major}.${minor}.$((patch + 1))"
+          fi
+          echo "range=${range}" >> "$GITHUB_OUTPUT"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "Next version: ${version}"
+
+      - name: Update version and lockfile
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          sed -i "s/^version = .*/version = \"${VERSION}\"/" pyproject.toml
+          uv lock
+
+      - name: Update CHANGELOG.md
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          RANGE: ${{ steps.version.outputs.range }}
+        run: |
+          date=$(date +%Y-%m-%d)
+          feats=$(git log "$RANGE" --pretty=format:'- %s' --grep='^feat(\([^)]+\))?:' -E | head -20)
+          fixes=$(git log "$RANGE" --pretty=format:'- %s' --grep='^fix(\([^)]+\))?:' -E | head -20)
+          chores=$(git log "$RANGE" --pretty=format:'- %s' --grep='^(chore|refactor|docs|test|perf|ci|build|style)(\([^)]+\))?:' -E | head -20)
+          python - "$VERSION" "$date" "$feats" "$fixes" "$chores" <<'PY'
+          import re
+          import sys
+
+          version, date, feats, fixes, chores = sys.argv[1:6]
+          sections = []
+          if feats.strip():
+              sections.append("### Added\n\n" + feats.strip())
+          if fixes.strip():
+              sections.append("### Fixed\n\n" + fixes.strip())
+          if chores.strip():
+              sections.append("### Changed\n\n" + chores.strip())
+          if not sections:
+              sections.append("- No significant changes")
+          body = "\n\n".join(sections)
+          entry = f"## [{version}] - {date}\n\n{body}\n\n"
+          path = "CHANGELOG.md"
+          try:
+              content = open(path, encoding="utf-8").read()
+          except FileNotFoundError:
+              content = "# Changelog\n\nAll notable changes to this project will be documented here.\n\n"
+          match = re.search(r"^## \[", content, flags=re.M)
+          index = match.start() if match else len(content)
+          with open(path, "w", encoding="utf-8") as handle:
+              handle.write(content[:index] + entry + content[index:])
+          PY
+
+      - name: Open release PR
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          branch="release/v${VERSION}"
+          if gh pr list --head "$branch" --state open --json number --jq 'length' | grep -q '[1-9]'; then
+            echo "Release PR ${branch} is already open; skipping duplicate."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pyproject.toml uv.lock CHANGELOG.md
+          git commit -m "chore(release): v${VERSION}"
+          git switch -c "$branch"
+          git push -u origin "$branch" --force-with-lease
+          gh pr create \
+            --base main \
+            --head "$branch" \
+            --title "chore(release): v${VERSION}" \
+            --label release \
+            --body "Automated semantic release PR for v${VERSION}. Review and merge this PR manually. On merge, the \`create-tag\` job pushes the \`v${VERSION}\` tag, which triggers the build and publish jobs in this workflow."
+
+  # ---------------------------------------------------------------------------
+  # Build + publish path (push tag 'vX.Y.Z').
+  # ---------------------------------------------------------------------------
   test:
     name: Release test suite
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -50,6 +237,7 @@ jobs:
 
   build:
     name: Build distributions
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     needs: test
     timeout-minutes: 15
@@ -78,6 +266,7 @@ jobs:
 
   smoke-test:
     name: Smoke test wheel entry point
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     needs: build
     timeout-minutes: 10
@@ -106,6 +295,7 @@ jobs:
 
   provenance:
     name: Generate build provenance
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     needs: build
     permissions:
@@ -123,6 +313,7 @@ jobs:
 
   release:
     name: Create GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     needs: [smoke-test, provenance]
     permissions:
@@ -135,6 +326,8 @@ jobs:
 
       - uses: softprops/action-gh-release@3d0d9888cb7fd7b750713d6e236d1fcb99157228 # v3.0.2
         with:
+          tag_name: ${{ github.ref_name }}
+          draft: true
           files: dist/*
           generate_release_notes: true
         env:
