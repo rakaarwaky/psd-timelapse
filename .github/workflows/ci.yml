@@ -36,17 +36,10 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-        with:
-          enable-cache: true
-      - name: Set up Python
-        run: uv python install "3.14"
       - name: Install lint-arwaky-cli
         run: |
-          mkdir -p "$HOME/.local/bin"
-          curl -sSL "https://github.com/rakaarwaky/lint-arwaky/releases/latest/download/lint-arwaky-cli" -o "$HOME/.local/bin/lint-arwaky-cli" && chmod +x "$HOME/.local/bin/lint-arwaky-cli" || true
-          echo "$HOME/.local/bin" >> $GITHUB_PATH
-          uv pip install lint-arwaky-cli 2>/dev/null || true
+          sudo curl -sSL https://github.com/rakaarwaky/lint-arwaky/releases/latest/download/lint-arwaky-cli -o /usr/local/bin/lint-arwaky-cli
+          sudo chmod +x /usr/local/bin/lint-arwaky-cli
       - name: Run lint-arwaky
         run: lint-arwaky-cli scan
 
