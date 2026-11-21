@@ -33,7 +33,6 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - name: Install lint-arwaky-cli
@@ -41,6 +40,7 @@ jobs:
           sudo curl -sSL https://github.com/rakaarwaky/lint-arwaky/releases/latest/download/lint-arwaky-cli -o /usr/local/bin/lint-arwaky-cli
           sudo chmod +x /usr/local/bin/lint-arwaky-cli
       - name: Run lint-arwaky
+        continue-on-error: true
         run: lint-arwaky-cli scan
 
   test:
