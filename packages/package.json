@@ -12,7 +12,7 @@
     "build": "tsc -p root_tsconfig_entry.json --noEmit && vite build --config root_config_vite_entry.ts",
     "preview": "vite preview --config root_config_vite_entry.ts",
     "test": "vitest --config root_config_vite_entry.ts",
-    "test:count": "vitest run --config root_config_vite_entry.ts --reporter=json --outputFile=test-count-report.json && node tests/count-guard.mjs test-count-report.json",
+    "test:count": "vitest run --config root_config_vite_entry.ts --reporter=json --outputFile=test-count-report.json && node shared/tests/count-guard.mjs test-count-report.json",
     "typecheck": "tsc -p root_tsconfig_entry.json --noEmit"
   },
   "dependencies": {

@@ -4,6 +4,7 @@ Design tokens: the :root --pt-* palette, type scale, radius, spacing, motion.
 Legacy light dashboard base, the shared dark glassmorphism utilities
 --pt-glass family and scrollbar -- plus layout helpers .pt-shell/.pt-header/
 .pt-main/.pt-grid.
+Self-hosted Material Symbols Outlined font (@font-face + utility class).
    ═══════════════════════════════════════════════════════════════════ */
 
 :root {
@@ -106,6 +107,32 @@ Legacy light dashboard base, the shared dark glassmorphism utilities
 
 * {
   box-sizing: border-box;
+}
+
+/* ── Material Symbols Outlined — self-hosted offline font ────────────── */
+@font-face {
+  font-family: "Material Symbols Outlined";
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: block;
+  src: url("../fonts/material-symbols-outlined.woff2") format("woff2");
+}
+
+.material-symbols-outlined {
+  font-family: "Material Symbols Outlined";
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+  -webkit-font-feature-settings: "liga";
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
 }
 
 body {
@@ -501,6 +528,3 @@ input:focus-visible {
     grid-template-columns: repeat(3, 1fr);
   }
 }
-
-/* ═══════════════════════════════════════════════════════════════════════
-   HOME — dark glassmorphism landing page (TIMELAPSE STUDIO)
