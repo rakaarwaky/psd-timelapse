@@ -17,8 +17,9 @@ name: Release
 #    publish path below. Risa can also tag manually with `git tag` + `git push`,
 #    which takes the same publish path.
 #
-# 3. push tags 'v*.*.*': test -> build -> smoke-test -> provenance -> draft
-#    GitHub Release.
+# 3. push tags 'v*': build -> smoke-test -> provenance -> draft
+#    GitHub Release. Test shards run in ci.yml and gate PR merges via
+#    branch protection; a tag only exists after CI has already passed.
 
 on:
   push:
@@ -204,53 +205,10 @@ jobs:
   # ---------------------------------------------------------------------------
   # Build + publish path (push tag 'vX.Y.Z').
   # ---------------------------------------------------------------------------
-  test:
-    name: Release test suite (${{ matrix.shard }})
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        shard:
-          - shared
-          - system
-          - animator
-          - compositor
-          - renderer
-          - scripting
-          - api
-          - cli
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up environment
-        # PyOpenGL's EGL platform loads libEGL.so.1/libGL.so.1 at import time;
-        # without them `import OpenGL.EGL` raises AttributeError (None.platform),
-        # breaking every test that imports the renderer container.
-        # The ffmpeg binary is a hard renderer dependency and is not shipped by
-        # ubuntu runners; `ffmpeg-python` alone provides bindings only. Without it
-        # the real-encode integration and unit tests silently skip instead of running.
-        uses: ./.github/actions/setup-psd-env
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-          uv-version: ${{ env.UV_VERSION }}
-          apt-packages: libegl1 libgl1 ffmpeg
-          test-dependencies: 'true'
-
-      - name: Run tests
-        # ubuntu runners ship Mesa's software EGL, so the GPU raster probe
-        # "succeeds" on a GPU-less host and makes every frame pathologically
-        # slow. The test suite assumes the CPU raster path.
-        env:
-          PSD_RASTER_BACKEND: cpu
-        run: uv run --python ${{ env.PYTHON_VERSION }} python -m pytest modules/${{ matrix.shard }}/tests/ -q --tb=short
-
   build:
     name: Build distributions
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    needs: test
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
