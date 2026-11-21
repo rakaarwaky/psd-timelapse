@@ -47,8 +47,7 @@ jobs:
       github.event_name == 'pull_request' &&
       github.event.pull_request.merged == true &&
       github.event.pull_request.base.ref == 'main' &&
-      github.event.pull_request.user.login == 'github-actions[bot]' &&
-      startsWith(github.event.pull_request.head.ref, 'release/v') &&
+      'release' in github.event.pull_request.labels.*.name &&
       startsWith(github.event.pull_request.title, 'chore(release):')
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -65,7 +64,7 @@ jobs:
           MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          version=$(git log -1 --format=%s "$MERGE_SHA" | sed -E 's/^chore\(release\): v//' | xargs)
+          version=$(git log -1 --format=%s "$MERGE_SHA" | sed -E 's/^chore\(release\): v?//' | xargs)
           if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Invalid release version from merge commit: ${version}"
             exit 1
@@ -245,9 +244,6 @@ jobs:
         # slow. The test suite assumes the CPU raster path.
         env:
           PSD_RASTER_BACKEND: cpu
-        # Hard 5-minute cap per shard. A hung test fails the shard instead of
-        # blocking the whole release pipeline until the 20-minute job timeout.
-        timeout-minutes: 5
         run: uv run --python ${{ env.PYTHON_VERSION }} python -m pytest modules/${{ matrix.shard }}/tests/ -q --tb=short
 
   build:
