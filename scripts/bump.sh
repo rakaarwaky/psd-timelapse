@@ -30,6 +30,10 @@ CLI_ENTRY="${CLI_ENTRY:-psd-timelapse --help}"
 DIST_DIR="${DIST_DIR:-dist}"
 CHANGELOG="CHANGELOG.md"
 CLIFF_TOML="cliff.toml"
+TS_VERSION_FILE="${TS_VERSION_FILE:-packages/package.json}"
+TS_LOCK_FILE="${TS_LOCK_FILE:-packages/package-lock.json}"
+TS_VERSION_FILE="${TS_VERSION_FILE:-packages/package.json}"
+TS_LOCK_FILE="${TS_LOCK_FILE:-packages/package-lock.json}"
 
 DRY_RUN=false
 NO_COMMIT=false
@@ -88,6 +92,11 @@ current_version() {
   esac
 }
 
+ts_current_version() {
+  [[ -f "$TS_VERSION_FILE" ]] || return 0
+  python3 -c "import json; print(json.load(open('$TS_VERSION_FILE')).get('version',''))" 2>/dev/null || true
+}
+
 bump_version() {
   local cur="$1" type="$2"
   IFS='.' read -r major minor patch <<< "${cur//[^0-9.]}"
@@ -133,6 +142,27 @@ with open('$VERSION_FILE', 'w') as f: json.dump(data, f, indent=2, ensure_ascii=
       grep -q "$ver" "$VERSION_FILE" || sed -i -E "s/^[[:space:]]*(version|__version__|VERSION)[[:space:]]*=.*/\1 = \"${ver}\"/" "$VERSION_FILE"
       ;;
   esac
+}
+
+ts_stamp_version() {
+  local ver="$1"
+  [[ -f "$TS_VERSION_FILE" ]] || return 0
+  python3 -c "
+import json
+with open('$TS_VERSION_FILE') as f: data = json.load(f)
+data['version'] = '$ver'
+with open('$TS_VERSION_FILE', 'w') as f: json.dump(data, f, indent=2, ensure_ascii=False); f.write('\n')
+"
+  if [[ -f "$TS_LOCK_FILE" ]]; then
+    python3 -c "
+import json
+with open('$TS_LOCK_FILE') as f: data = json.load(f)
+data['version'] = '$ver'
+data['packages'][''] = data['packages'].get('', {})
+data['packages']['']['version'] = '$ver'
+with open('$TS_LOCK_FILE', 'w') as f: json.dump(data, f, indent=2, ensure_ascii=False); f.write('\n')
+"
+  fi
 }
 
 generate_changelog() {
@@ -225,7 +255,7 @@ echo "  New:      $NEW"
 echo ""
 
 if $DRY_RUN; then
-  echo "[DRY-RUN] Would update: $VERSION_FILE, $CHANGELOG"
+  echo "[DRY-RUN] Would update: $VERSION_FILE, $TS_VERSION_FILE, $CHANGELOG"
   exit 0
 fi
 
@@ -238,6 +268,8 @@ fi
 
 stamp_version "$NEW"
 echo "  ✓ Updated $VERSION_FILE: $NEW"
+ts_stamp_version "$NEW"
+echo "  ✓ Updated $TS_VERSION_FILE: $NEW"
 
 if ! $NO_CHANGELOG; then
   generate_changelog "$NEW"
@@ -249,7 +281,7 @@ sync_lockfile "$NEW"
 # ── Commit ────────────────────────────────────────────────────────────────────
 
 if [[ "$NO_COMMIT" = false ]]; then
-  git add "$VERSION_FILE" "$CHANGELOG" 2>/dev/null || true
+  git add "$VERSION_FILE" "$TS_VERSION_FILE" "$TS_LOCK_FILE" "$CHANGELOG" 2>/dev/null || true
   [[ -f "$CLIFF_TOML" ]] && git add "$CLIFF_TOML" 2>/dev/null || true
   [[ -f "scripts/bump.sh" ]] && git add "scripts/bump.sh"
   [[ -n "$LOCK_FILE" && -f "$LOCK_FILE" ]] && git add "$LOCK_FILE" 2>/dev/null || true
