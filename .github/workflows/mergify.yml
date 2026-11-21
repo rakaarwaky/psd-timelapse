@@ -41,8 +41,10 @@ queue_rules:
 merge_protections_settings:
   # Auto-merge: every PR targeting `main` is queued and merged automatically
   # without requiring the `auto-merge` label.
+  # Security: only PRs authored by rakaarwaky are allowed.
   auto_merge_conditions:
     - base = main
+    - author = rakaarwaky
 
 pull_request_rules:
   - name: remove the auto-merge label when a PR is merged or closed
