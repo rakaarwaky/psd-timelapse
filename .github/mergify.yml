@@ -26,6 +26,7 @@
 
 merge_queue:
   max_parallel_checks: 1
+  mode: serial
   status_comments: outcomes
   queue_controls_comment: true
 
@@ -45,6 +46,7 @@ queue_rules:
       - author = rakaarwaky
     merge_method: merge
     batch_size: 1
+    max_checks_retries: 0
 
 merge_protections_settings:
   # Auto-merge: every PR targeting `main` is queued and merged automatically
