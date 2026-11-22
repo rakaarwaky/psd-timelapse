@@ -46,7 +46,7 @@ export class ClientStream implements IClientStreamProtocol {
   }
 
   subscribeEvents(
-    runId: RunIdVO | string,
+    runId: RunIdParam,
     onState: (state: StateEvent) => void,
     onProgress: (progress: ProgressResponsePayload) => void,
     onTerminal: (result: RunResultResponsePayload) => void,

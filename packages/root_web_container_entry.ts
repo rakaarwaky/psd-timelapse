@@ -19,9 +19,10 @@ import type {
   ProgressSnapshot,
 } from "./queue/src/surface_queue_component";
 import type {
+  ActiveRunRecord,
   CompletedRunRecord,
 } from "./root_run_container.js";
-import { COMPLETED_KEY } from "./root_run_container.js";
+import { loadCompletedRuns, COMPLETED_KEY } from "./root_run_container.js";
 
 // ---------------------------------------------------------------------------
 // Live state helpers — localStorage-backed run tracking
