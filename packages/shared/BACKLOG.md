@@ -1,8 +1,7 @@
-# Feature Backlog: client shared contracts
+# BACKLOG — client shared contracts
 
 DATA: [DATA.md](DATA.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
-State: In Progress
 Last Updated: 2026-11-20
 
 ## Progress Overview
@@ -13,72 +12,111 @@ Next Action: Implement PR-2 parser utility + validate capability (gated on Open 
 
 ## Backlog Status
 
-### DT-SHARED-001
+### DT-SHARED-001: Wire VOs for health and config
 
-| ID | Data Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
-|----|----------|-----------|----------|-------|------------------|-------|--------------|---------|
-| DT-SHARED-001 | DATA.md | Wire VOs for health and config | P1 | Done | Implemented | @raka | None | 2026-11-18 |
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | Implemented |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-11-18 |
 
-### DT-SHARED-002
+### DT-SHARED-002: Wire VOs for inspect and render
 
-| ID | Data Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
-|----|----------|-----------|----------|-------|------------------|-------|--------------|---------|
-| DT-SHARED-002 | DATA.md | Wire VOs for inspect and render | P1 | Done | Implemented | @raka | None | 2026-11-18 |
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | Implemented |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-11-18 |
 
-### DT-SHARED-003
+### DT-SHARED-003: Wire VOs for progress and lifecycle
 
-| ID | Data Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
-|----|----------|-----------|----------|-------|------------------|-------|--------------|---------|
-| DT-SHARED-003 | DATA.md | Wire VOs for progress and lifecycle | P1 | Done | Implemented | @raka | None | 2026-11-18 |
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | Implemented |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-11-18 |
 
-### DT-SHARED-004
+### DT-SHARED-004: Wire VOs for output and errors
 
-| ID | Data Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
-|----|----------|-----------|----------|-------|------------------|-------|--------------|---------|
-| DT-SHARED-004 | DATA.md | Wire VOs for output and errors | P1 | Done | Implemented | @raka | None | 2026-11-18 |
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | Implemented |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-11-18 |
 
-### DT-SHARED-005
+### DT-SHARED-005: Error taxonomy and transport constants
 
-| ID | Data Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
-|----|----------|-----------|----------|-------|------------------|-------|--------------|---------|
-| DT-SHARED-005 | DATA.md | Error taxonomy and transport constants | P1 | Done | Implemented | @raka | None | 2026-11-18 |
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | Implemented |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-11-18 |
 
-### DT-PSD-001
+### DT-PSD-001: PSD domain value objects
 
-| ID | Data Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
-|----|----------|-----------|----------|-------|------------------|-------|--------------|---------|
-| DT-PSD-001 | DATA.md | PSD domain value objects | P1 | Planned | Registered in DATA.md | @raka | None | 2026-11-20 |
+| Aspect | Detail |
+|--------|--------|
+| State | Planned |
+| Done | None |
+| In Progress | Registered in DATA.md |
+| Risk | None |
+| Updated | 2026-11-20 |
 
-### DT-PSD-002
+### DT-PSD-002: PSD aggregate dispatch envelope
 
-| ID | Data Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
-|----|----------|-----------|----------|-------|------------------|-------|--------------|---------|
-| DT-PSD-002 | DATA.md | PSD aggregate dispatch envelope | P1 | Planned | Registered in DATA.md | @raka | DT-PSD-001 | 2026-11-20 |
+| Aspect | Detail |
+|--------|--------|
+| State | Planned |
+| Done | None |
+| In Progress | Registered in DATA.md |
+| Risk | None |
+| Updated | 2026-11-20 |
 
-### DT-PSD-003
+### DT-PSD-003: PSD requests and responses
 
-| ID | Data Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
-|----|----------|-----------|----------|-------|------------------|-------|--------------|---------|
-| DT-PSD-003 | DATA.md | PSD requests and responses | P1 | Planned | Registered in DATA.md | @raka | DT-PSD-002 | 2026-11-20 |
+| Aspect | Detail |
+|--------|--------|
+| State | Planned |
+| Done | None |
+| In Progress | Registered in DATA.md |
+| Risk | None |
+| Updated | 2026-11-20 |
 
-### DT-PSD-004
+### DT-PSD-004: PSD error taxonomy and constants
 
-| ID | Data Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
-|----|----------|-----------|----------|-------|------------------|-------|--------------|---------|
-| DT-PSD-004 | DATA.md | PSD error taxonomy and constants | P1 | Planned | Registered in DATA.md | @raka | DT-PSD-001 | 2026-11-20 |
+| Aspect | Detail |
+|--------|--------|
+| State | Planned |
+| Done | None |
+| In Progress | Registered in DATA.md |
+| Risk | None |
+| Updated | 2026-11-20 |
 
-### DT-PSD-005
+### DT-PSD-005: PSD subsystem protocols
 
-| ID | Data Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
-|----|----------|-----------|----------|-------|------------------|-------|--------------|---------|
-| DT-PSD-005 | DATA.md | PSD subsystem protocols | P1 | Planned | Registered in DATA.md | @raka | DT-PSD-002 | 2026-11-20 |
+| Aspect | Detail |
+|--------|--------|
+| State | Planned |
+| Done | None |
+| In Progress | Registered in DATA.md |
+| Risk | None |
+| Updated | 2026-11-20 |
 
 ## Reference
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
-| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
-| ARCHITECTURE | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| PRD | Business goals and scope | [PRD.md](../../PRD.md) |
 | FRD | Functional requirement specification | [FRD.md](FRD.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
