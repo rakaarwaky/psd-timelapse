@@ -248,7 +248,8 @@ The client capabilities layer owns the concrete HTTP transport, domain-specific 
 | Protocol | `IClientUploadProtocol` |
 | Method | `uploadFile(file, signal?)` |
 | Input | `File`, optional AbortSignal |
-| Output | `UploadFileResponsePayload` with `path` || Error | Transport errors propagate |
+| Output | `UploadFileResponsePayload` with `path` |
+| Error | Transport errors propagate |
 | Event | None |
 
 #### Test
