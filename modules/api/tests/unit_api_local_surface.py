@@ -97,9 +97,7 @@ def _client(
     # For tests that need get_state / get_run_result on the same mock,
     # _set_execute_result helpers below set the return per operation.
     orchestrator.execute.side_effect = _make_execute_side_effect(
-        config=_config(
-            tmp_path if tmp_path is not None else Path("/non-managed-dir")
-        ),
+        config=_config(tmp_path if tmp_path is not None else Path("/non-managed-dir")),
         result=result,
     )
     controller = ApiController(
@@ -515,9 +513,9 @@ def test_supplied_request_id_is_bound_and_echoed() -> None:
                     input_path=PsdFilePathVO(value="fixture.psd"),
                 ),
             )
-        return _make_execute_side_effect(
-            config=_config(Path("/non-managed-dir"))
-        )(request)
+        return _make_execute_side_effect(config=_config(Path("/non-managed-dir")))(
+            request
+        )
 
     orchestrator.execute.side_effect = _capture
     response = client.post(

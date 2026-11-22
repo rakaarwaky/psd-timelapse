@@ -50,7 +50,9 @@ def _client(result: RunResultVO | None) -> tuple[TestClient, Mock]:
     orchestrator = Mock(spec=ISystemAggregate)
     orchestrator.execute.side_effect = lambda request: SystemResponseVO(
         operation=request.operation,
-        result=result if request.operation == SystemOperationVO.GET_RUN_RESULT else None,
+        result=result
+        if request.operation == SystemOperationVO.GET_RUN_RESULT
+        else None,
     )
     controller = ApiController(
         orchestrator=orchestrator, scripting=Mock(spec=ScriptingAggregate)

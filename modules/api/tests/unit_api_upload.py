@@ -83,8 +83,7 @@ def test_upload_valid_psd_returns_server_path(tmp_path: Path) -> None:
     assert saved.parent.parent == tmp_path
     assert saved.read_bytes() == PSD_FIXTURE.read_bytes()
     assert any(
-        call.args
-        and call.args[0].operation == SystemOperationVO.LOAD_CONFIG
+        call.args and call.args[0].operation == SystemOperationVO.LOAD_CONFIG
         for call in orchestrator.execute.call_args_list
     )
 
