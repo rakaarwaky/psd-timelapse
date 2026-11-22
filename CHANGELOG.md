@@ -2,6 +2,7 @@
 
 This changelog shows the current release in full plus a summary of the previous release.
 Older releases are available as git tags.
+## [1.2.3] - 2026-11-22
 ## [1.2.2] - 2026-11-22
 
 ### Fixed
@@ -27,24 +28,3 @@ Older releases are available as git tags.
 - Clean up unused imports in web containers and align backlog reference tables
 
 Remove unused imports (ActiveRunRecord, loadCompletedRuns, useMemo, IClientAggregate, useRef, CompletedRunRecord) from web container entry points, and standardize BACKLOG.md reference tables across modules to a consistent PRD/Roadmap/Architecture/DESIGN format.
-## [1.2.1] - 2026-11-22
-
-### Fixed
-
-- Resolve all AES lint violations across packages
-
-### Other
-
-- Collapse surface APIs to single execute dispatch with VO envelopes
-
-Replace named system aggregate methods (start_render, get_state,
-get_progress, get_run_result, cancel_render, retry_render, load_config)
-and client transport methods with one execute(request) entry point that
-returns SystemResponseVO / ClientExecuteOutput envelopes. Update API and
-CLI controllers and their tests to dispatch SystemRequestVO operations.
-Add LayerIdVO and LayerIndexVO value objects and type PSD protocol layer
-parameters with them instead of raw primitives.
-- Format API test files with ruff
-
-- Wrap long lines in local surface, output, and upload unit tests
-- Reformat ternary and call arguments to match project line length
