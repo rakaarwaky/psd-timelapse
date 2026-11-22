@@ -77,9 +77,9 @@ describe("Client integration: end-to-end flows", () => {
 
       // Fetch result
       const result = await aggregate.execute({ operation: "fetch_result", runId: { value: handle.handle!.runId } });
-      expect(result.available).toBe(true);
-      expect(result.state).toBe("completed");
-      expect(result.video_path).toBeDefined();
+      expect(result.outputMeta!.available).toBe(true);
+      expect(result.outputMeta!.state).toBe("completed");
+      expect(result.outputMeta!.video_path).toBeDefined();
     });
   });
 

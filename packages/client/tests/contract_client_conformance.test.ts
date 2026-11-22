@@ -154,8 +154,94 @@ function mockUploadProtocol(): IClientUploadProtocol {
 
 function mockAggregate(): IClientAggregate {
   return {
-    async execute(_input: ClientExecuteInput): Promise<ClientExecuteOutput> {
-      return { operation: "probe_health" };
+    async execute(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+      switch (input.operation) {
+        case "inspect":
+          return {
+            info: {
+              has_layers: true,
+              width: 1920,
+              height: 1080,
+              layer_count: 5,
+              top_level_count: 3,
+            },
+          };
+        case "inspect_full":
+          return {
+            inspectFull: {
+              layers: [],
+              has_layers: true,
+              width: 1920,
+              height: 1080,
+              layer_count: 5,
+              top_level_count: 3,
+            },
+          };
+        case "start_render":
+          return { handle: { runId: "run-1", state: "validating", inputPath: "/test.psd" } };
+        case "check_progress":
+          return {
+            progress: {
+              run_id: "run-1",
+              stage: "validating",
+              current: 1,
+              total: 10,
+              percent: 10,
+              message: "checking",
+            },
+          };
+        case "fetch_result":
+          return {
+            outputMeta: {
+              available: true,
+              video_path: "/out/test.mp4",
+              size_bytes: 2048,
+              state: "completed",
+            },
+          };
+        case "cancel":
+          return { cancelled: { value: true } };
+        case "retry":
+          return { handle: { runId: "run-2", state: "validating", inputPath: "/test.psd" } };
+        case "watch_progress":
+          return { unsubscribe: () => {} };
+        case "probe_health":
+          return { health: { status: "ok", state: "idle" } };
+        case "load_config":
+          return {
+            config: {
+              width: 1920,
+              height: 1080,
+              fps: 30,
+              codec: "libx264",
+              crf: 23,
+              preset: "medium",
+              pixel_format: "yuv420p",
+              output_dir: "/out",
+              workspace_dir: "/work",
+              cleanup_on_failure: true,
+            },
+          };
+        case "download_output":
+          return {
+            download: {
+              blob: new Blob(["fake-mp4-bytes"], { type: "video/mp4" }),
+              filename: "test.mp4",
+              sizeBytes: 15,
+            },
+          };
+        case "list_completed_runs":
+          return {
+            completedRuns: [
+              { runId: "run-completed-1", state: "completed", inputPath: "/test.psd", durationSeconds: null },
+              { runId: "run-completed-2", state: "completed", inputPath: "/test2.psd", durationSeconds: null },
+            ],
+          };
+        case "upload_file":
+          return { uploadPath: { value: "/ws/uploads/mock.psd" } };
+        default:
+          return { operation: "probe_health" };
+      }
     },
   };
 }

@@ -175,8 +175,28 @@ class MockUpload implements IClientUploadProtocol {
 }
 
 class MockClientAggregate implements IClientAggregate {
-  async execute(_input: ClientExecuteInput): Promise<ClientExecuteOutput> {
-    return { operation: "probe_health" };
+  async execute(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+    switch (input.operation) {
+      case "inspect":
+        return {
+          info: {
+            has_layers: true,
+            width: 1920,
+            height: 1080,
+            layer_count: 5,
+            top_level_count: 3,
+          },
+        };
+      case "start_render":
+        return { handle: { runId: "run-1", state: "validating", inputPath: "/test.psd" } };
+      case "watch_progress":
+        return { unsubscribe: () => {} };
+
+      case "upload_file":
+        return { uploadPath: { value: "/ws/uploads/mock.psd" } };
+      default:
+        return { operation: "probe_health" };
+    }
   }
 }
 

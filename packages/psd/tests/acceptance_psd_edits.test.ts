@@ -13,10 +13,10 @@ describe("acceptance: PSD edits preserve immutability", () => {
     ],
   } as const;
 
-  it("rearrange_layers returns a new document and leaves the original unchanged", () => {
+  it("rearrange_layers returns a new document and leaves the original unchanged", async () => {
     const aggregate = createPsdAggregate();
     const before = JSON.parse(JSON.stringify(doc));
-    const out = aggregate.execute({
+    const out = await aggregate.execute({
       operation: "rearrange_layers",
       document: doc,
       fromIndex: 0,
@@ -27,9 +27,9 @@ describe("acceptance: PSD edits preserve immutability", () => {
     expect(out.document?.layers[2].name).toBe("Layer 1");
   });
 
-  it("remove_layer decrements layerCount and returns unchanged original", () => {
+  it("remove_layer decrements layerCount and returns unchanged original", async () => {
     const aggregate = createPsdAggregate();
-    const out = aggregate.execute({ operation: "remove_layer", document: doc, layerId: "layer-0" });
+    const out = await aggregate.execute({ operation: "remove_layer", document: doc, layerId: "layer-0" });
     expect(out.document?.layerCount).toBe(2);
     expect(out.document?.layers.length).toBe(2);
     expect(out.document?.layers[0].id).toBe("layer-1");
