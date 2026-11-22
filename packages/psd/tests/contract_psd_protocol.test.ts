@@ -14,6 +14,7 @@ import type {
   IPsdLayerRemoveProtocol,
 } from "../../shared/src/psd/contract_psd_protocol.js";
 import type { PsdExecuteInput, PsdExecuteOutput, PsdDocumentVO } from "../../shared/src/psd/taxonomy_psd_vo.js";
+import type { LayerIndexVO, LayerIdVO } from "../../shared/src/psd/taxonomy_psd_vo.js";
 
 class MockValidate implements IPsdValidateProtocol {
   async validatePsdFile(_file: File) {
@@ -25,19 +26,19 @@ class MockValidate implements IPsdValidateProtocol {
 }
 
 class MockRearrange implements IPsdLayerRearrangeProtocol {
-  rearrangeLayers(_document: PsdDocumentVO, _fromIndex: number, _toIndex: number) {
+  rearrangeLayers(_document: PsdDocumentVO, _fromIndex: LayerIndexVO, _toIndex: LayerIndexVO) {
     return { layers: [], layerCount: 0 } as unknown as PsdDocumentVO;
   }
 }
 
 class MockVisibility implements IPsdLayerVisibilityProtocol {
-  toggleVisibility(_document: PsdDocumentVO, _layerId: string, _visible: boolean) {
+  toggleVisibility(_document: PsdDocumentVO, _layerId: LayerIdVO, _visible: boolean) {
     return { layers: [], layerCount: 0 } as unknown as PsdDocumentVO;
   }
 }
 
 class MockRemove implements IPsdLayerRemoveProtocol {
-  removeLayer(_document: PsdDocumentVO, _layerId: string) {
+  removeLayer(_document: PsdDocumentVO, _layerId: LayerIdVO) {
     return { layers: [], layerCount: 0 } as unknown as PsdDocumentVO;
   }
 }
@@ -61,9 +62,9 @@ describe("Psd protocol and aggregate conformance", () => {
 
     const doc = { layers: [], layerCount: 0 } as never;
     expect(validate.validatePsdDocument(doc).valid).toBe(true);
-    expect(rearrange.rearrangeLayers(doc, 0, 1).layerCount).toBe(0);
-    expect(visibility.toggleVisibility(doc, "layer-0", false).layerCount).toBe(0);
-    expect(remove.removeLayer(doc, "layer-0").layerCount).toBe(0);
+    expect(rearrange.rearrangeLayers(doc, { value: 0 }, { value: 1 }).layerCount).toBe(0);
+    expect(visibility.toggleVisibility(doc, { value: "layer-0" }, false).layerCount).toBe(0);
+    expect(remove.removeLayer(doc, { value: "layer-0" }).layerCount).toBe(0);
   });
 
   it("instantiates and exercises IPsdAggregate facade", async () => {

@@ -52,6 +52,9 @@ export interface RunIdVO {
   readonly value: string;
 }
 
+/** Run id accepted either as a VO or a plain string. */
+export type RunIdParam = RunIdVO | string;
+
 // ── Client path value objects ────────────────────────────
 export interface ClientInputPathVO {
   readonly value: string;
@@ -63,6 +66,18 @@ export interface ClientOutputPathVO {
 
 export interface ClientRoutePathVO {
   readonly value: string;
+}
+
+// ── Stream options ───────────────────────────────────────
+export interface StreamOptions {
+  readonly baseUrl?: string;
+}
+
+// ── Stream state event ───────────────────────────────────
+export interface StateEvent {
+  readonly stage: StageVO;
+  readonly runId: RunIdVO;
+  readonly terminal: BooleanVO;
 }
 
 // ── Render execution handle ──────────────────────────────

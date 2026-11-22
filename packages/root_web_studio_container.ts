@@ -456,21 +456,20 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
         title: "Type or paste the full absolute path to the PSD on the server",
         value: serverPath,
         onChange: (e) =>
-          setServerPath(e.target.value),
+          setServerPath((e.target as HTMLInputElement).value),
         onKeyDown: (e) => {
-          if (e.key === "Enter") handleReinspect();
+          if (e.key === "Enter") {
+            handleReinspect();
+          }
         },
-        placeholder: "/absolute/path/to/design.psd",
         style: {
           flex: 1,
-          background: "rgba(255, 255, 255, 0.05)",
-          border: "1px solid rgba(255, 255, 255, 0.15)",
+          padding: "6px 10px",
           borderRadius: "4px",
-          padding: "4px 10px",
-          color: "#ffffff",
-          fontFamily: "var(--pt-font-mono, monospace)",
+          border: "1px solid rgba(255, 255, 255, 0.12)",
+          background: "rgba(255, 255, 255, 0.04)",
+          color: "var(--pt-text, #e6e8ec)",
           fontSize: "12px",
-          outline: "none",
         },
       }),
       createElement(

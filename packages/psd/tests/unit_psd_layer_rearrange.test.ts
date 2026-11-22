@@ -6,6 +6,11 @@
 
 import { describe, expect, it } from "vitest";
 import { PsdLayerRearrange } from "../src/capabilities_psd_layer_rearrange.js";
+import type { LayerIndexVO } from "../../shared/src/psd/taxonomy_psd_vo.js";
+
+function layerIndex(value: number): LayerIndexVO {
+  return { value };
+}
 
 function doc(names: string[]) {
   return {
@@ -26,7 +31,7 @@ describe("PsdLayerRearrange", () => {
 
   it("moves a layer from one index to another immutably", () => {
     const input = doc(["A", "B", "C", "D"]);
-    const result = rearrange.rearrangeLayers(input, 0, 2);
+    const result = rearrange.rearrangeLayers(input, layerIndex(0), layerIndex(2));
 
     expect(result.layers.map((l) => l.name)).toEqual(["B", "C", "A", "D"]);
     expect(result.layerCount).toBe(4);
@@ -36,25 +41,25 @@ describe("PsdLayerRearrange", () => {
 
   it("clamps out-of-range fromIndex to the last index", () => {
     const input = doc(["A", "B", "C"]);
-    const result = rearrange.rearrangeLayers(input, 99, 0);
+    const result = rearrange.rearrangeLayers(input, layerIndex(99), layerIndex(0));
     expect(result.layers.map((l) => l.name)).toEqual(["C", "A", "B"]);
   });
 
   it("clamps out-of-range toIndex to the last index", () => {
     const input = doc(["A", "B", "C"]);
-    const result = rearrange.rearrangeLayers(input, 0, 99);
+    const result = rearrange.rearrangeLayers(input, layerIndex(0), layerIndex(99));
     expect(result.layers.map((l) => l.name)).toEqual(["B", "C", "A"]);
   });
 
   it("returns the document unchanged when fromIndex equals toIndex", () => {
     const input = doc(["A", "B", "C"]);
-    const result = rearrange.rearrangeLayers(input, 1, 1);
+    const result = rearrange.rearrangeLayers(input, layerIndex(1), layerIndex(1));
     expect(result.layers.map((l) => l.name)).toEqual(["A", "B", "C"]);
   });
 
   it("returns the document unchanged for an empty layer list", () => {
     const input = doc([]);
-    const result = rearrange.rearrangeLayers(input, 0, 0);
+    const result = rearrange.rearrangeLayers(input, layerIndex(0), layerIndex(0));
     expect(result.layerCount).toBe(0);
     expect(result.layers).toEqual([]);
   });

@@ -1,36 +1,31 @@
 /**
- * Gallery smart container for the PSD Timelapse AES root layer.
+ * Gallery smart container (AES root layer).
  *
- * Wraps GallerySurface with live client data. Fetches completed runs
- * via listCompletedRuns, resolves video object-URLs lazily on play via
- * downloadOutput, and revokes on close.
+ * Wraps GallerySurface with live client data. Fetches completed runs via
+ * listCompletedRunsAggregate, resolves video object-URLs lazily on play via
+ * downloadOutputAggregate, and revokes on close.
  */
 
 import {
-  useState,
-  useEffect,
   useCallback,
+  useEffect,
   useRef,
+  useState,
   createElement,
 } from "react";
 
+import type {
+  GalleryFeatured,
+  GalleryItem,
+} from "./gallery/src/surface_gallery_component";
+import { GallerySurface } from "./gallery/src/surface_gallery_component";
 import { useOptionalClient } from "./shell/src/surface_client_hook.js";
 import {
-  GallerySurface,
-  type GalleryFeatured,
-  type GalleryItem,
-} from "./gallery/src/surface_gallery_component";
-import { listCompletedRuns, downloadOutput } from "./root_web_container_entry.js";
+  downloadOutputAggregate,
+  listCompletedRunsAggregate,
+  triggerBrowserDownload,
+} from "./root_web_container_entry.js";
 
-// ---------------------------------------------------------------------------
-// Gallery smart container
-// ---------------------------------------------------------------------------
-
-/**
- * GalleryContainer wraps GallerySurface with live client data.
- * Fetches completed runs via `listCompletedRuns`, resolves video
- * object-URLs lazily on play via `downloadOutput`, and revokes on close.
- */
 export function GalleryContainer() {
   const client = useOptionalClient();
   const [state, setState] = useState<{
@@ -45,7 +40,7 @@ export function GalleryContainer() {
       return;
     }
     try {
-      const runs = await listCompletedRuns(client);
+      const runs = await listCompletedRunsAggregate(client);
       const mapped: GalleryItem[] = runs.map((r) => {
         const stem = r.inputPath.split("/").pop()?.replace(/\.psd$/i, "") ?? r.runId;
         return {
@@ -82,7 +77,7 @@ export function GalleryContainer() {
       if (urlsRef.current.has(id) || pendingRef.current.has(id)) return;
       pendingRef.current.add(id);
       try {
-        const { blob } = await downloadOutput(client, id);
+        const { blob } = await downloadOutputAggregate(client, id);
         const url = URL.createObjectURL(blob);
         let evictedId: string | undefined;
         // Bound to 2 concurrent object-URLs; evict oldest when exceeded.
@@ -133,6 +128,7 @@ export function GalleryContainer() {
     }));
   }, []);
 
+  // Revoke all active object-URLs on unmount
   useEffect(() => {
     return () => {
       urlsRef.current.forEach((url: string) => URL.revokeObjectURL(url));
@@ -141,21 +137,21 @@ export function GalleryContainer() {
   }, []);
 
   const handleDownload = useCallback(
-    (id: string) => {
+    async (id: string) => {
       if (!client) return;
-      const { blob, filename } = {} as { blob: Blob; filename: string };
-      downloadOutput(client, id).then(({ blob: b, filename: f }) => {
-        triggerBrowserDownload(b, f);
-      });
+      const { blob, filename } = await downloadOutputAggregate(client, id);
+      triggerBrowserDownload(blob, filename);
     },
     [client],
   );
 
+  const recentItems = state.featured
+    ? state.items.filter((item) => item.id !== state.featured!.id)
+    : state.items;
+
   return createElement(GallerySurface, {
     featured: state.featured ?? null,
-    recent: state.featured
-      ? state.items.filter((item) => item.id !== state.featured!.id)
-      : state.items,
+    recent: recentItems,
     completedCount: state.items.length,
     loading: state.status === "loading",
     onPlay: (id: string) => void handlePlay(id),
@@ -163,15 +159,4 @@ export function GalleryContainer() {
     onRefresh: () => void load(),
     onClose: handleClose,
   });
-}
-
-function triggerBrowserDownload(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

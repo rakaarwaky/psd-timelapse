@@ -3,7 +3,6 @@
 FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
-State: Done
 Last Updated: 2026-10-11
 
 ## Progress Overview
@@ -106,8 +105,7 @@ Done: FR-001..FR-005 shipped and green — `pytest modules/compositor -q` → 26
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD.md | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
-| ROADMAP.md | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
-| ARCHITECTURE.md | System boundaries, tech stack, and infrastructure | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
-| FRD.md | Functional requirements specification | [FRD.md](FRD.md) |
-| BACKLOG.md | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| PRD | Business goals and scope | [PRD.md](../../PRD.md) |
+| FRD | Functional requirement specification | [FRD.md](FRD.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |

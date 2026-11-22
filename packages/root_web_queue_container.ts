@@ -18,7 +18,6 @@ import {
   type ProgressSnapshot,
   QueueSurface,
 } from "./queue/src/surface_queue_component";
-import type { IClientAggregate } from "./shared/src/client/contract_client_aggregate.js";
 import {
   loadActiveRun,
   clearActiveRun,

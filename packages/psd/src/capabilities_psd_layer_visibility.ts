@@ -10,7 +10,7 @@
  * taxonomy + contract(protocol) only; never imports other capabilities.
  */
 
-import type { PsdDocumentVO } from "../../shared/src/psd/taxonomy_psd_vo.js";
+import type { LayerIdVO, PsdDocumentVO } from "../../shared/src/psd/taxonomy_psd_vo.js";
 import type { IPsdLayerVisibilityProtocol } from "../../shared/src/psd/contract_psd_protocol.js";
 
 // ─── Block 1: Module Declaration ───
@@ -20,10 +20,10 @@ import type { IPsdLayerVisibilityProtocol } from "../../shared/src/psd/contract_
 export class PsdLayerVisibility implements IPsdLayerVisibilityProtocol {
   toggleVisibility(
     document: PsdDocumentVO,
-    layerId: string,
+    layerId: LayerIdVO,
     visible: boolean,
   ): PsdDocumentVO {
-    const index = document.layers.findIndex((layer) => layer.id === layerId);
+    const index = document.layers.findIndex((layer) => layer.id === layerId.value);
     if (index === -1) {
       return document;
     }

@@ -17,13 +17,13 @@ import {
 } from "../../shared/src/client/taxonomy_client_constant.js";
 import { ServerStreamError } from "../../shared/src/client/taxonomy_client_error.js";
 import type {
-  BooleanVO,
   CauseVO,
-  RunIdVO,
-  StageVO,
+  RunIdParam,
+  StateEvent,
+  StreamOptions,
 } from "../../shared/src/client/taxonomy_client_vo.js";
 
-function resolveRunId(runId: RunIdVO | string): string {
+function resolveRunId(runId: RunIdParam): string {
   return typeof runId === "string" ? runId : runId.value;
 }
 import {
@@ -36,12 +36,6 @@ import { formatRoute } from "../../shared/src/client/utility_client_url.js";
 
 // ─── Block 1: Module Declaration ───
 
-interface StreamOptions {
-  readonly baseUrl?: string;
-}
-
-type StateEvent = { stage: StageVO; runId: RunIdVO; terminal: BooleanVO };
-
 // ─── Block 2: Module Contract ───
 
 export class ClientStream implements IClientStreamProtocol {
@@ -52,7 +46,7 @@ export class ClientStream implements IClientStreamProtocol {
   }
 
   subscribeEvents(
-    runId: RunIdVO | string,
+    runId: RunIdParam,
     onState: (state: StateEvent) => void,
     onProgress: (progress: ProgressResponsePayload) => void,
     onTerminal: (result: RunResultResponsePayload) => void,

@@ -27,6 +27,16 @@ export interface LayerBoundsVO {
   readonly height: number;
 }
 
+// ── Layer identity / position ──────────────────────────────
+
+export interface LayerIdVO {
+  readonly value: string;
+}
+
+export interface LayerIndexVO {
+  readonly value: number;
+}
+
 // ── Layer ──────────────────────────────────────────────────
 
 export interface LayerVO {

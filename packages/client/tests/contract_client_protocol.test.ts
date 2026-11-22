@@ -8,7 +8,6 @@
 import { describe, expect, it } from "vitest";
 import type {
   IClientAggregate,
-  RenderExecutionHandle,
 } from "../../shared/src/client/contract_client_aggregate.js";
 import type {
   IClientInspectProtocol,
@@ -44,6 +43,8 @@ import type {
   RenderOutputMetaVO,
   SystemConfigVO,
   SystemHealthVO,
+  ClientExecuteInput,
+  ClientExecuteOutput,
 } from "../../shared/src/client/taxonomy_client_vo.js";
 
 class MockTransport implements IClientTransportProtocol {
@@ -174,93 +175,28 @@ class MockUpload implements IClientUploadProtocol {
 }
 
 class MockClientAggregate implements IClientAggregate {
-  async inspect(_inputPath: string, _signal?: AbortSignal): Promise<PsdDocumentInfoVO> {
-    return {
-      has_layers: true,
-      width: 1920,
-      height: 1080,
-      layer_count: 5,
-      top_level_count: 3,
-    };
-  }
-  async inspectFull(_inputPath: string, _signal?: AbortSignal): Promise<InspectFullVO> {
-    return {
-      has_layers: true,
-      width: 1920,
-      height: 1080,
-      layer_count: 5,
-      top_level_count: 3,
-      layers: [],
-    };
-  }
-  async startRender(
-    _inputPath: string,
-    _outputPath?: string | null,
-    _signal?: AbortSignal,
-  ): Promise<RenderExecutionHandle> {
-    return { runId: "run-1", state: "validating", inputPath: "/test.psd" };
-  }
-  async checkProgress(_runId: string, _signal?: AbortSignal): Promise<ProgressSnapshotVO> {
-    return {
-      run_id: "run-1",
-      stage: "validating",
-      current: 1,
-      total: 10,
-      percent: 10,
-      message: "checking",
-    };
-  }
-  async fetchResult(_runId: string, _signal?: AbortSignal): Promise<RenderOutputMetaVO> {
-    return {
-      available: true,
-      video_path: "/out/test.mp4",
-      size_bytes: 2048,
-      state: "completed",
-    };
-  }
-  async cancel(_runId: string, _signal?: AbortSignal): Promise<boolean> {
-    return true;
-  }
-  async retry(_runId: string, _signal?: AbortSignal): Promise<RenderExecutionHandle> {
-    return { runId: "run-2", state: "validating", inputPath: "/test.psd" };
-  }
-  watchProgress(
-    _runId: string,
-    _onStatus: (status: "connecting" | "open" | "closed" | "error") => void,
-    _onState: (state: { stage: string; terminal: boolean }) => void,
-    _onProgress: (snapshot: ProgressSnapshotVO) => void,
-    _onComplete: (meta: RenderOutputMetaVO) => void,
-    _onError: (err: Error) => void,
-  ): () => void {
-    return () => {};
-  }
-  async probeHealth(_signal?: AbortSignal): Promise<SystemHealthVO> {
-    return { status: "ok", state: "idle" };
-  }
-  async loadConfig(_signal?: AbortSignal): Promise<SystemConfigVO> {
-    return {
-      width: 1920,
-      height: 1080,
-      fps: 30,
-      codec: "libx264",
-      crf: 23,
-      preset: "medium",
-      pixel_format: "yuv420p",
-      output_dir: "/out",
-      workspace_dir: "/work",
-      cleanup_on_failure: true,
-    };
-  }
-  async downloadOutput(_runId: string, _signal?: AbortSignal): Promise<RenderDownloadVO> {
-    return { blob: new Blob(["fake-mp4-bytes"], { type: "video/mp4" }), filename: "test.mp4", sizeBytes: 15 };
-  }
-  async listCompletedRuns(_signal?: AbortSignal): Promise<readonly RenderCompletedVO[]> {
-    return [
-      { runId: "run-completed-1", state: "completed", inputPath: "design.psd", durationSeconds: 12.5 },
-    ];
-  }
-  async uploadFile(_file: File, _signal?: AbortSignal): Promise<{ path: string }> {
-    return { path: "/ws/uploads/mock.psd" };
+  async execute(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+    switch (input.operation) {
+      case "inspect":
+        return {
+          info: {
+            has_layers: true,
+            width: 1920,
+            height: 1080,
+            layer_count: 5,
+            top_level_count: 3,
+          },
+        };
+      case "start_render":
+        return { handle: { runId: "run-1", state: "validating", inputPath: "/test.psd" } };
+      case "watch_progress":
+        return { unsubscribe: () => {} };
+
+      case "upload_file":
+        return { uploadPath: { value: "/ws/uploads/mock.psd" } };
+      default:
+        return { operation: "probe_health" };
+    }
   }
 }
 
@@ -306,23 +242,16 @@ describe("Protocol and Aggregate conformance", () => {
     const aggregate: IClientAggregate = new MockClientAggregate();
     const controller = new AbortController();
 
-    const doc = await aggregate.inspect("/test.psd", controller.signal);
-    expect(doc.has_layers).toBe(true);
+    const doc = await aggregate.execute({ operation: "inspect", inputPath: { value: "/test.psd" }, signal: controller.signal });
+    expect(doc.info!.has_layers).toBe(true);
 
-    const handle = await aggregate.startRender("/test.psd", null, controller.signal);
-    expect(handle.runId).toBe("run-1");
+    const handle = await aggregate.execute({ operation: "start_render", inputPath: { value: "/test.psd" }, signal: controller.signal });
+    expect(handle.handle!.runId).toBe("run-1");
 
-    const unsub = aggregate.watchProgress(
-      "run-1",
-      () => {},
-      () => {},
-      () => {},
-      () => {},
-      () => {},
-    );
-    expect(typeof unsub).toBe("function");
+    const unsub = await aggregate.execute({ operation: "watch_progress", runId: { value: "run-1" } });
+    expect(typeof unsub.unsubscribe).toBe("function");
 
-    const uploadResult = await aggregate.uploadFile(new File(["psd"], "design.psd"), controller.signal);
-    expect(uploadResult.path).toBe("/ws/uploads/mock.psd");
+    const uploadResult = await aggregate.execute({ operation: "upload_file", file: new File(["psd"], "design.psd"), signal: controller.signal });
+    expect(uploadResult.uploadPath!.value).toBe("/ws/uploads/mock.psd");
   });
 });

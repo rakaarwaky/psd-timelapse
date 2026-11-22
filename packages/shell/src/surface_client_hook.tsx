@@ -79,17 +79,18 @@ export function useRenderProgress(
   useEffect(() => {
     if (!runId || !aggregate) return;
 
-    const unsubscribe = aggregate.watchProgress(
-      runId,
-      (status) => setState((prev) => ({ ...prev, status })),
-      (stageObj) => setState((prev) => ({ ...prev, stage: stageObj.stage })),
-      (snapshot) => {
+    const result = aggregate.execute({
+      operation: "watch_progress",
+      runId: { value: runId },
+      onStatus: (status) => setState((prev) => ({ ...prev, status })),
+      onState: (stageObj) => setState((prev) => ({ ...prev, stage: stageObj.stage })),
+      onProgress: (snapshot) => {
         setState((prev) => ({ ...prev, progress: snapshot, error: null }));
       },
-      (meta) => {
+      onComplete: (meta) => {
         setState((prev) => ({ ...prev, result: meta, error: null, status: "closed" }));
       },
-      (err) => {
+      onError: (err) => {
         setState((prev) => ({
           ...prev,
           error: err,
@@ -98,9 +99,9 @@ export function useRenderProgress(
           status: "error",
         }));
       },
-    );
+    });
 
-    return () => unsubscribe();
+    return () => result.unsubscribe?.();
   }, [aggregate, runId]);
 
   return state;

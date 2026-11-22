@@ -10,7 +10,7 @@
  * taxonomy + contract(protocol) only; never imports other capabilities.
  */
 
-import type { PsdDocumentVO } from "../../shared/src/psd/taxonomy_psd_vo.js";
+import type { LayerIndexVO, PsdDocumentVO } from "../../shared/src/psd/taxonomy_psd_vo.js";
 import type { IPsdLayerRearrangeProtocol } from "../../shared/src/psd/contract_psd_protocol.js";
 
 // ─── Block 1: Module Declaration ───
@@ -18,15 +18,15 @@ import type { IPsdLayerRearrangeProtocol } from "../../shared/src/psd/contract_p
 // ─── Block 2: Module Contract ───
 
 export class PsdLayerRearrange implements IPsdLayerRearrangeProtocol {
-  rearrangeLayers(document: PsdDocumentVO, fromIndex: number, toIndex: number): PsdDocumentVO {
+  rearrangeLayers(document: PsdDocumentVO, fromIndex: LayerIndexVO, toIndex: LayerIndexVO): PsdDocumentVO {
     const layers = document.layers.slice();
     const count = layers.length;
-    if (count === 0 || fromIndex === toIndex) {
+    if (count === 0 || fromIndex.value === toIndex.value) {
       return document;
     }
 
-    const from = Math.max(0, Math.min(count - 1, fromIndex));
-    const to = Math.max(0, Math.min(count - 1, toIndex));
+    const from = Math.max(0, Math.min(count - 1, fromIndex.value));
+    const to = Math.max(0, Math.min(count - 1, toIndex.value));
 
     const [moved] = layers.splice(from, 1);
     layers.splice(to, 0, moved);
