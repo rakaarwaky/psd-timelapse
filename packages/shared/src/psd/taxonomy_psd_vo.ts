@@ -48,6 +48,16 @@ export interface PsdDocumentVO {
   readonly sourceFile?: PsdFileInfoVO;
 }
 
+// ── Layer identity / index value objects ─────────────────
+
+export interface LayerIdVO {
+  readonly value: string;
+}
+
+export interface LayerIndexVO {
+  readonly value: number;
+}
+
 // ── Edit operation union ───────────────────────────────────
 
 export type PsdEditOperationVO =

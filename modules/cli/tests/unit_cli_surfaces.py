@@ -29,6 +29,8 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
 from modules.shared.src.system.taxonomy_system_vo import (
     ProgressSnapshotVO,
     SystemConfigVO,
+    SystemOperationVO,
+    SystemResponseVO,
 )
 
 
@@ -109,12 +111,29 @@ def test_animator_surface_uses_current_manifest_contract(capsys) -> None:
 
 def test_system_surface_serializes_typed_controller_results(capsys) -> None:
     aggregate = Mock()
-    aggregate.load_config.return_value = SystemConfigVO()
-    aggregate.get_state.return_value = PipelineStage.IDLE
-    aggregate.get_progress.return_value = ProgressSnapshotVO(
-        run_id=Uuid(),
-        progress=PipelineProgress(stage=PipelineStage.IDLE, current=0, total=0),
-    )
+
+    def _execute(request):
+        if request.operation == SystemOperationVO.LOAD_CONFIG:
+            return SystemResponseVO(
+                operation=request.operation, config=SystemConfigVO()
+            )
+        if request.operation == SystemOperationVO.GET_STATE:
+            return SystemResponseVO(
+                operation=request.operation, state=PipelineStage.IDLE
+            )
+        if request.operation == SystemOperationVO.GET_PROGRESS:
+            return SystemResponseVO(
+                operation=request.operation,
+                progress=ProgressSnapshotVO(
+                    run_id=Uuid(),
+                    progress=PipelineProgress(
+                        stage=PipelineStage.IDLE, current=0, total=0
+                    ),
+                ),
+            )
+        raise AssertionError(f"unexpected operation: {request.operation}")
+
+    aggregate.execute.side_effect = _execute
     command = SystemCommand(aggregate)
 
     assert command.run_config() == 0

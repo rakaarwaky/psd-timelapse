@@ -18,6 +18,9 @@ from modules.shared.src.common.taxonomy_common_vo import (
     FilePath,
     FrameRate,
 )
+from modules.shared.src.system.contract_system_aggregate import (
+    ISystemAggregate,
+)
 from modules.shared.src.system.taxonomy_system_vo import (
     CodecVO,
     CrfVO,
@@ -25,6 +28,8 @@ from modules.shared.src.system.taxonomy_system_vo import (
     PixelFormatVO,
     PresetVO,
     SystemConfigVO,
+    SystemOperationVO,
+    SystemResponseVO,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -32,18 +37,21 @@ PSD_FIXTURE = REPO_ROOT / "fixtures" / "sycan-pants.psd"
 
 
 def _config_mock(workspace_dir: Path) -> Mock:
-    """Build a Mock ISystemAggregate whose load_config() points at tmp_path."""
-    orchestrator = Mock()
-    orchestrator.load_config.return_value = SystemConfigVO(
-        output_size=PixelDimension(width=1500, height=1500),
-        frame_rate=FrameRate(fps=30.0),
-        codec=CodecVO(),
-        crf=CrfVO(),
-        preset=PresetVO(),
-        pixel_format=PixelFormatVO(),
-        output_dir=FilePath(value=str(workspace_dir / "out")),
-        workspace_dir=FilePath(value=str(workspace_dir)),
-        cleanup_on_failure=True,
+    """Build a Mock ISystemAggregate whose execute(LOAD_CONFIG) points at tmp_path."""
+    orchestrator = Mock(spec=ISystemAggregate)
+    orchestrator.execute.return_value = SystemResponseVO(
+        operation=SystemOperationVO.LOAD_CONFIG,
+        config=SystemConfigVO(
+            output_size=PixelDimension(width=1500, height=1500),
+            frame_rate=FrameRate(fps=30.0),
+            codec=CodecVO(),
+            crf=CrfVO(),
+            preset=PresetVO(),
+            pixel_format=PixelFormatVO(),
+            output_dir=FilePath(value=str(workspace_dir / "out")),
+            workspace_dir=FilePath(value=str(workspace_dir)),
+            cleanup_on_failure=True,
+        ),
     )
     return orchestrator
 
@@ -74,7 +82,11 @@ def test_upload_valid_psd_returns_server_path(tmp_path: Path) -> None:
     assert saved.parent.name == "uploads"
     assert saved.parent.parent == tmp_path
     assert saved.read_bytes() == PSD_FIXTURE.read_bytes()
-    orchestrator.load_config.assert_called_once()
+    assert any(
+        call.args
+        and call.args[0].operation == SystemOperationVO.LOAD_CONFIG
+        for call in orchestrator.execute.call_args_list
+    )
 
 
 def test_upload_missing_file_returns_error(tmp_path: Path) -> None:

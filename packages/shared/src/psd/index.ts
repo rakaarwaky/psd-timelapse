@@ -19,6 +19,8 @@ export type {
   PsdExecuteOutput,
   PsdValidationVO,
   PsdEditResultVO,
+  LayerIdVO,
+  LayerIndexVO,
 } from "./taxonomy_psd_vo.js";
 
 // ── Taxonomy errors ──────────────────────────────────────

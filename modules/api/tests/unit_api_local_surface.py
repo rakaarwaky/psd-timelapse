@@ -52,9 +52,14 @@ from modules.shared.src.system.taxonomy_system_utility_vo import (
 from modules.shared.src.system.taxonomy_system_vo import (
     MessageVO,
     ProgressSnapshotVO,
+    RenderRequestVO,
     RunErrorVO,
+    RunHandleVO,
     RunResultVO,
     SystemConfigVO,
+    SystemOperationVO,
+    SystemRequestVO,
+    SystemResponseVO,
 )
 
 RUN_ID = "6f1f2b34-9c1a-4f2e-8a71-0d3b6a2f5c11"
@@ -89,15 +94,79 @@ def _client(
 ) -> tuple[TestClient, Mock]:
     """Wire the surface onto a stubbed System aggregate."""
     orchestrator = Mock(spec=ISystemAggregate)
-    orchestrator.load_config.return_value = _config(
-        tmp_path if tmp_path is not None else Path("/non-managed-dir")
+    # For tests that need get_state / get_run_result on the same mock,
+    # _set_execute_result helpers below set the return per operation.
+    orchestrator.execute.side_effect = _make_execute_side_effect(
+        config=_config(
+            tmp_path if tmp_path is not None else Path("/non-managed-dir")
+        ),
+        result=result,
     )
-    orchestrator.get_state.return_value = PipelineStage.IDLE
-    orchestrator.get_run_result.return_value = result
     controller = ApiController(
         orchestrator=orchestrator, scripting=Mock(spec=ScriptingAggregate)
     )
     return TestClient(controller.app), orchestrator
+
+
+def _make_execute_side_effect(
+    config: object,
+    result: RunResultVO | None = None,
+    state: PipelineStage = PipelineStage.IDLE,
+    progress: ProgressSnapshotVO | None = None,
+    handle: object | None = None,
+    cancelled: bool = False,
+    raise_conflict: bool = False,
+    raise_keyerror: bool = False,
+):
+    """Return a side_effect function that dispatches on request.operation."""
+
+    def _side_effect(request: object) -> object:
+        assert isinstance(request, SystemRequestVO)
+        if raise_conflict:
+            raise SystemControllerError(
+                SystemErrorCode.ACTIVE_JOB_CONFLICT,
+                MessageVO(value="A render is already active"),
+                PipelineStage.COMPOSITING,
+            )
+        op = request.operation
+        if op == SystemOperationVO.LOAD_CONFIG:
+            return SystemResponseVO(operation=op, config=config)
+        if op == SystemOperationVO.GET_STATE:
+            return SystemResponseVO(operation=op, state=state)
+        if op == SystemOperationVO.GET_RUN_RESULT:
+            return SystemResponseVO(operation=op, result=result)
+        if op == SystemOperationVO.GET_PROGRESS:
+            if raise_keyerror:
+                raise KeyError(request.run_id)
+            return SystemResponseVO(operation=op, progress=progress)
+        if op == SystemOperationVO.START_RENDER:
+            return SystemResponseVO(operation=op, handle=handle)
+        if op == SystemOperationVO.RETRY_RENDER:
+            return SystemResponseVO(operation=op, handle=handle)
+        if op == SystemOperationVO.CANCEL_RENDER:
+            return SystemResponseVO(operation=op, cancelled=cancelled)
+        return SystemResponseVO(operation=op)
+
+    return _side_effect
+
+
+def _start_render_args(orchestrator: Mock) -> RenderRequestVO:
+    """Return the RenderRequestVO the controller handed to the START_RENDER call."""
+    calls = [
+        call
+        for call in orchestrator.execute.call_args_list
+        if call.args and call.args[0].operation == SystemOperationVO.START_RENDER
+    ]
+    assert calls, "no START_RENDER operation was dispatched"
+    return calls[0].args[0].request
+
+
+def _no_start_render_dispatched(orchestrator: Mock) -> bool:
+    """Return True when no START_RENDER operation was ever dispatched."""
+    return all(
+        call.args and call.args[0].operation != SystemOperationVO.START_RENDER
+        for call in orchestrator.execute.call_args_list
+    )
 
 
 def _result(
@@ -204,7 +273,7 @@ def test_rejects_non_mp4_output_path(tmp_path: Path) -> None:
     )
     assert response.status_code == 400
     assert ".mp4" in response.json()["error"]["message"]
-    orchestrator.start_render.assert_not_called()
+    assert _no_start_render_dispatched(orchestrator)
 
 
 def test_rejects_output_path_outside_the_managed_dirs(tmp_path: Path) -> None:
@@ -217,7 +286,7 @@ def test_rejects_output_path_outside_the_managed_dirs(tmp_path: Path) -> None:
     assert response.status_code == 400
     message = response.json()["error"]["message"]
     assert ALLOW_ANY_OUTPUT_ENV_VAR in message
-    orchestrator.start_render.assert_not_called()
+    assert _no_start_render_dispatched(orchestrator)
 
 
 def test_rejects_symlink_that_escapes_the_managed_dirs(tmp_path: Path) -> None:
@@ -232,16 +301,19 @@ def test_rejects_symlink_that_escapes_the_managed_dirs(tmp_path: Path) -> None:
     )
     assert response.status_code == 400
     assert "resolves outside" in response.json()["error"]["message"]
-    orchestrator.start_render.assert_not_called()
+    assert _no_start_render_dispatched(orchestrator)
     assert outside.read_bytes() == b""
 
 
 def test_allows_output_path_inside_the_managed_dirs(tmp_path: Path) -> None:
     client, orchestrator = _client(tmp_path)
-    orchestrator.start_render.return_value = Mock(
-        run_id=Uuid(value=UUID(RUN_ID)),
-        state=PipelineStage.VALIDATING,
-        input_path=PsdFilePathVO(value="fixture.psd"),
+    orchestrator.execute.side_effect = _make_execute_side_effect(
+        config=_config(tmp_path),
+        handle=RunHandleVO(
+            run_id=Uuid(value=UUID(RUN_ID)),
+            state=PipelineStage.VALIDATING,
+            input_path=PsdFilePathVO(value="fixture.psd"),
+        ),
     )
     inside = tmp_path / "run" / "movie.mp4"
     response = client.post(
@@ -249,8 +321,8 @@ def test_allows_output_path_inside_the_managed_dirs(tmp_path: Path) -> None:
         json={"input_path": "fixture.psd", "output_path": str(inside)},
     )
     assert response.status_code == 200, response.text
-    assert orchestrator.start_render.call_count == 1
-    accepted = orchestrator.start_render.call_args[0][0]
+    accepted = _start_render_args(orchestrator)
+    assert accepted.output_path is not None
     assert accepted.output_path.value == str(resolve_for_write(inside))
 
 
@@ -259,10 +331,13 @@ def test_allow_any_output_env_var_lifts_confinement(
 ) -> None:
     monkeypatch.setenv(ALLOW_ANY_OUTPUT_ENV_VAR, "1")
     client, orchestrator = _client(tmp_path)
-    orchestrator.start_render.return_value = Mock(
-        run_id=Uuid(value=UUID(RUN_ID)),
-        state=PipelineStage.VALIDATING,
-        input_path=PsdFilePathVO(value="fixture.psd"),
+    orchestrator.execute.side_effect = _make_execute_side_effect(
+        config=_config(tmp_path),
+        handle=RunHandleVO(
+            run_id=Uuid(value=UUID(RUN_ID)),
+            state=PipelineStage.VALIDATING,
+            input_path=PsdFilePathVO(value="fixture.psd"),
+        ),
     )
     response = client.post(
         "/api/renders",
@@ -284,7 +359,7 @@ def test_hosted_profile_ignores_the_allow_any_output_override(
     )
     assert response.status_code == 400
     assert "resolves outside" in response.json()["error"]["message"]
-    orchestrator.start_render.assert_not_called()
+    assert _no_start_render_dispatched(orchestrator)
 
 
 def test_confinement_lift_and_hosted_refusal_write_audit_lines(
@@ -303,10 +378,13 @@ def test_confinement_lift_and_hosted_refusal_write_audit_lines(
     )
     monkeypatch.setenv(ALLOW_ANY_OUTPUT_ENV_VAR, "1")
     client, orchestrator = _client(tmp_path)
-    orchestrator.start_render.return_value = Mock(
-        run_id=Uuid(value=UUID(RUN_ID)),
-        state=PipelineStage.VALIDATING,
-        input_path=PsdFilePathVO(value="fixture.psd"),
+    orchestrator.execute.side_effect = _make_execute_side_effect(
+        config=_config(tmp_path),
+        handle=RunHandleVO(
+            run_id=Uuid(value=UUID(RUN_ID)),
+            state=PipelineStage.VALIDATING,
+            input_path=PsdFilePathVO(value="fixture.psd"),
+        ),
     )
     body = {"input_path": "fixture.psd", "output_path": "/elsewhere/movie.mp4"}
     assert client.post("/api/renders", json=body).status_code == 200
@@ -322,7 +400,7 @@ def test_in_use_output_path_answers_409_not_400(tmp_path: Path) -> None:
     client, orchestrator = _client(tmp_path)
     requested = tmp_path / "movie.mp4"
 
-    def _conflict(request: object) -> Mock:
+    def _conflict(request: object) -> object:
         del request
         raise SystemControllerError(
             SystemErrorCode.ACTIVE_JOB_CONFLICT,
@@ -330,7 +408,7 @@ def test_in_use_output_path_answers_409_not_400(tmp_path: Path) -> None:
             PipelineStage.COMPOSITING,
         )
 
-    orchestrator.start_render.side_effect = _conflict
+    orchestrator.execute.side_effect = _conflict
     response = client.post(
         "/api/renders",
         json={"input_path": "fixture.psd", "output_path": str(requested)},
@@ -351,7 +429,11 @@ def test_run_view_reports_the_five_documented_fields(tmp_path: Path) -> None:
         ),
         overall_percent=50.0,
     )
-    orchestrator.get_progress.return_value = snapshot
+    orchestrator.execute.side_effect = _make_execute_side_effect(
+        config=_config(tmp_path),
+        result=_result(PipelineStage.COMPLETED, video),
+        progress=snapshot,
+    )
     response = client.get(f"/api/renders/{RUN_ID}/view")
     assert response.status_code == 200, response.text
     body = response.json()
@@ -370,10 +452,15 @@ def test_run_view_reports_the_five_documented_fields(tmp_path: Path) -> None:
 
 def test_run_view_of_a_running_run_has_no_output_yet(tmp_path: Path) -> None:
     client, orchestrator = _client(tmp_path)
-    orchestrator.get_progress.return_value = ProgressSnapshotVO(
-        run_id=Uuid(value=UUID(RUN_ID)),
-        progress=PipelineProgress(stage=PipelineStage.ANIMATING, current=12, total=120),
-        overall_percent=10.0,
+    orchestrator.execute.side_effect = _make_execute_side_effect(
+        config=_config(tmp_path),
+        progress=ProgressSnapshotVO(
+            run_id=Uuid(value=UUID(RUN_ID)),
+            progress=PipelineProgress(
+                stage=PipelineStage.ANIMATING, current=12, total=120
+            ),
+            overall_percent=10.0,
+        ),
     )
     body = client.get(f"/api/renders/{RUN_ID}/view").json()
     assert body["stage"] == PipelineStage.ANIMATING.value
@@ -416,17 +503,23 @@ def test_supplied_request_id_is_bound_and_echoed() -> None:
     client, orchestrator = _client()
     seen: list[str] = []
 
-    def _capture(request: object) -> Mock:
+    def _capture(request: SystemRequestVO) -> SystemResponseVO:
         """Record the identifier the middleware bound for this call."""
-        del request
-        seen.append(current_request_id())
-        return Mock(
-            run_id=Uuid(value=UUID(RUN_ID)),
-            state=PipelineStage.VALIDATING,
-            input_path=PsdFilePathVO(value="fixture.psd"),
-        )
+        if request.operation == SystemOperationVO.START_RENDER:
+            seen.append(current_request_id())
+            return SystemResponseVO(
+                operation=request.operation,
+                handle=RunHandleVO(
+                    run_id=Uuid(value=UUID(RUN_ID)),
+                    state=PipelineStage.VALIDATING,
+                    input_path=PsdFilePathVO(value="fixture.psd"),
+                ),
+            )
+        return _make_execute_side_effect(
+            config=_config(Path("/non-managed-dir"))
+        )(request)
 
-    orchestrator.start_render.side_effect = _capture
+    orchestrator.execute.side_effect = _capture
     response = client.post(
         "/api/renders",
         json={"input_path": "fixture.psd"},

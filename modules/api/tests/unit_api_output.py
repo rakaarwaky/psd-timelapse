@@ -24,7 +24,11 @@ from modules.shared.src.scripting.contract_scripting_aggregate import (
 from modules.shared.src.system.contract_system_aggregate import (
     ISystemAggregate,
 )
-from modules.shared.src.system.taxonomy_system_vo import RunResultVO
+from modules.shared.src.system.taxonomy_system_vo import (
+    RunResultVO,
+    SystemOperationVO,
+    SystemResponseVO,
+)
 
 RUN_ID = "6f1f2b34-9c1a-4f2e-8a71-0d3b6a2f5c11"
 MP4_BYTES = b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom" + bytes(range(64))
@@ -44,7 +48,10 @@ def _result(state: PipelineStage, video: Path | None = None) -> RunResultVO:
 def _client(result: RunResultVO | None) -> tuple[TestClient, Mock]:
     """Wire the surface onto a stubbed System aggregate."""
     orchestrator = Mock(spec=ISystemAggregate)
-    orchestrator.get_run_result.return_value = result
+    orchestrator.execute.side_effect = lambda request: SystemResponseVO(
+        operation=request.operation,
+        result=result if request.operation == SystemOperationVO.GET_RUN_RESULT else None,
+    )
     controller = ApiController(
         orchestrator=orchestrator, scripting=Mock(spec=ScriptingAggregate)
     )
@@ -170,6 +177,12 @@ def test_output_meta_unknown_run_returns_not_found_envelope() -> None:
 def test_output_routes_ask_the_controller_for_the_requested_run() -> None:
     client, orchestrator = _client(None)
     client.get(f"/api/renders/{RUN_ID}/output")
-    called = orchestrator.get_run_result.call_args.args[0]
+    calls = [
+        call
+        for call in orchestrator.execute.call_args_list
+        if call.args and call.args[0].operation == SystemOperationVO.GET_RUN_RESULT
+    ]
+    assert calls, "no GET_RUN_RESULT operation was dispatched"
+    called = calls[0].args[0].run_id
     assert isinstance(called, Uuid)
     assert str(called.value) == RUN_ID

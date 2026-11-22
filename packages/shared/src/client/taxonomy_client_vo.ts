@@ -66,7 +66,11 @@ export interface ClientRoutePathVO {
 }
 
 // ── Render execution handle ──────────────────────────────
-export type RenderExecutionHandle = import("./contract_client_aggregate.js").RenderExecutionHandle;
+export interface RenderExecutionHandle {
+  readonly runId: RunIdVO;
+  readonly state: PipelineStageVO;
+  readonly inputPath: ClientInputPathVO;
+}
 
 // ── Client operation identity ────────────────────────────
 export type ClientOperationVO =

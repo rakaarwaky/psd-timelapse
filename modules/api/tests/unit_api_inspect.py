@@ -34,6 +34,11 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
 from modules.shared.src.system.contract_system_aggregate import (
     ISystemAggregate,
 )
+from modules.shared.src.system.taxonomy_system_vo import (
+    SystemOperationVO,
+    SystemRequestVO,
+    SystemResponseVO,
+)
 
 FIXTURE = Path(__file__).resolve().parents[3] / "fixtures" / "sycan-pants.psd"
 
@@ -99,15 +104,23 @@ def test_inspect_does_not_start_a_render(
     production_scripting: ScriptingAggregate,
 ) -> None:
     orchestrator = Mock(spec=ISystemAggregate)
-    orchestrator.get_state.return_value = PipelineStage.IDLE
+    orchestrator.execute.return_value = SystemResponseVO(
+        operation=SystemOperationVO.GET_STATE, state=PipelineStage.IDLE
+    )
     client = _client(production_scripting, orchestrator)
-    before = orchestrator.get_state()
+    orchestrator.execute(
+        SystemRequestVO(operation=SystemOperationVO.GET_STATE)
+    )
     assert (
         client.post("/api/inspect", json={"input_path": str(FIXTURE)}).status_code
         == 200
     )
-    orchestrator.start_render.assert_not_called()
-    assert orchestrator.get_state() is before
+    # Verify execute was called for state check, not for start_render
+    execute_calls = orchestrator.execute.call_args_list
+    assert all(
+        call.args[0].operation != SystemOperationVO.START_RENDER
+        for call in execute_calls
+    )
 
 
 def test_inspect_missing_file_returns_structured_error() -> None:
