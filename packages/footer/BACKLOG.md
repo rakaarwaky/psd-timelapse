@@ -3,7 +3,6 @@
 FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
-State: Implemented (PR scaffold complete)
 Last Updated: 2026-11-17
 
 ## Progress Overview
@@ -45,5 +44,5 @@ Blocked: None.
 | ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | ARCHITECTURE | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | DESIGN | Visual and interaction contract | [DESIGN.md](DESIGN.md) |
-| FRD | Feature specification and contract | [FRD.md](FRD.md) |
-| BACKLOG | Progress and remaining work | [BACKLOG.md](BACKLOG.md) |
+| FRD | Functional requirement specification | [FRD.md](FRD.md) |
+| Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |

@@ -3,7 +3,6 @@
 FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
-State: Spec (PR-1 scaffold only)
 Last Updated: 2026-11-08
 
 ## Progress Overview
@@ -44,5 +43,5 @@ Blocked: FR-QUEUE-001/002/003 on `packages/queue/src/surface_queue_component.tsx
 | PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
 | ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | ARCHITECTURE | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
-| FRD | Feature specification and contract | [FRD.md](FRD.md) |
-| DESIGN | Visual and interaction contract | [DESIGN.md](DESIGN.md) |
+| FRD | Functional requirement specification | [FRD.md](FRD.md) |
+| Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |

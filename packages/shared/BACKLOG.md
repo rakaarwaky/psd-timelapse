@@ -80,6 +80,5 @@ Next Action: Implement PR-2 parser utility + validate capability (gated on Open 
 | PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
 | ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | ARCHITECTURE | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
-| FRD | Feature specification and contract | [FRD.md](FRD.md) |
-| DATA | Wire VOs and domain data model | [DATA.md](DATA.md) |
-| BACKLOG | Progress and remaining work | [BACKLOG.md](BACKLOG.md) |
+| FRD | Functional requirement specification | [FRD.md](FRD.md) |
+| Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |

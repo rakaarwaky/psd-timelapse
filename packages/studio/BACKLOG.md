@@ -3,7 +3,6 @@
 FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 
-State: In Progress
 Last Updated: 2026-11-09
 
 ## Progress Overview
@@ -23,6 +22,5 @@ No declared spec IDs for this surface layer (passive surface, no FRD).
 | PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
 | ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
-| FRD | Feature specification and contract | [FRD.md](FRD.md) |
-| DESIGN | Visual and interaction contract | [DESIGN.md](DESIGN.md) |
-| BACKLOG | Progress and remaining work | [BACKLOG.md](BACKLOG.md) |
+| FRD | Functional requirement specification | [FRD.md](FRD.md) |
+| Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
