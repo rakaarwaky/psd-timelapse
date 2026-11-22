@@ -94,8 +94,8 @@ export class PsdOrchestrator implements IPsdAggregate {
     }
     const document = this.rearrangeCapability.rearrangeLayers(
       input.document,
-      input.fromIndex,
-      input.toIndex,
+      { value: input.fromIndex },
+      { value: input.toIndex },
     );
     return {
       operation: "rearrange_layers",
@@ -110,7 +110,7 @@ export class PsdOrchestrator implements IPsdAggregate {
     }
     const document = this.visibilityCapability.toggleVisibility(
       input.document,
-      input.layerId,
+      { value: input.layerId },
       input.visible ?? false,
     );
     return {
@@ -124,7 +124,7 @@ export class PsdOrchestrator implements IPsdAggregate {
     if (input.document === undefined || input.layerId === undefined) {
       return { operation: "remove_layer", editResult: { ok: false, layerCount: 0 } };
     }
-    const document = this.removeCapability.removeLayer(input.document, input.layerId);
+    const document = this.removeCapability.removeLayer(input.document, { value: input.layerId });
     return {
       operation: "remove_layer",
       document,

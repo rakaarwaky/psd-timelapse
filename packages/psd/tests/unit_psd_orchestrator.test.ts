@@ -66,7 +66,7 @@ describe("PsdOrchestrator", () => {
     const orchestrator = new PsdOrchestrator(deps);
     const doc = { layers: [], layerCount: 0 } as never;
     await orchestrator.execute(input("rearrange_layers", { document: doc, fromIndex: 0, toIndex: 1 }));
-    expect(deps.rearrange.rearrangeLayers).toHaveBeenCalledWith(doc, 0, 1);
+    expect(deps.rearrange.rearrangeLayers).toHaveBeenCalledWith(doc, { value: 0 }, { value: 1 });
   });
 
   it("dispatches toggle_visibility to the visibility protocol", async () => {
@@ -74,7 +74,7 @@ describe("PsdOrchestrator", () => {
     const orchestrator = new PsdOrchestrator(deps);
     const doc = { layers: [], layerCount: 0 } as never;
     await orchestrator.execute(input("toggle_visibility", { document: doc, layerId: "layer-0", visible: false }));
-    expect(deps.visibility.toggleVisibility).toHaveBeenCalledWith(doc, "layer-0", false);
+    expect(deps.visibility.toggleVisibility).toHaveBeenCalledWith(doc, { value: "layer-0" }, false);
   });
 
   it("dispatches remove_layer to the remove protocol", async () => {
@@ -82,7 +82,7 @@ describe("PsdOrchestrator", () => {
     const orchestrator = new PsdOrchestrator(deps);
     const doc = { layers: [], layerCount: 0 } as never;
     await orchestrator.execute(input("remove_layer", { document: doc, layerId: "layer-0" }));
-    expect(deps.remove.removeLayer).toHaveBeenCalledWith(doc, "layer-0");
+    expect(deps.remove.removeLayer).toHaveBeenCalledWith(doc, { value: "layer-0" });
   });
 
   it("returns a validation error when validate has neither file nor document", async () => {

@@ -31,10 +31,9 @@ import {
 } from "../../shared/src/client/taxonomy_client_constant.js";
 import type {
   ClientRoutePathVO,
-  RunIdVO,
+  RunIdParam,
 } from "../../shared/src/client/taxonomy_client_vo.js";
 
-type RunIdParam = RunIdVO | string;
 function resolveRunId(runId: RunIdParam): string {
   return typeof runId === "string" ? runId : runId.value;
 }

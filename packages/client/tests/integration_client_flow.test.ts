@@ -37,10 +37,10 @@ describe("Client integration: end-to-end flows", () => {
 
   describe("startRender → watchProgress → fetchResult", () => {
     it("executes full render lifecycle: start, watch SSE stream, fetch output meta", async () => {
-      const handle = await aggregate.startRender("/test.psd");
-      expect(handle.runId).toBeDefined();
-      expect(handle.state?.value).toBe("validating");
-      expect(handle.inputPath?.value).toBe("/test.psd");
+      const handle = await aggregate.execute({ operation: "start_render", inputPath: { value: "/test.psd" } });
+      expect(handle.handle!.runId).toBeDefined();
+      expect(handle.handle!.state?.value).toBe("validating");
+      expect(handle.handle!.inputPath?.value).toBe("/test.psd");
 
       // Watch progress via SSE
       const statuses: string[] = [];
@@ -48,18 +48,17 @@ describe("Client integration: end-to-end flows", () => {
       const progressEvents: Array<{ stage: string; percent: number }> = [];
       let completedMeta: { available: boolean; video_path: string | null; state: string } | null = null;
 
-      const unsub = aggregate.watchProgress(
-        handle.runId,
-        (s) => statuses.push(s),
-        (s) => states.push(s),
-        (p) => progressEvents.push({ stage: p.stage, percent: p.percent }),
-        (m) => { completedMeta = m; },
-        () => {},
-      );
-
-      // Wait for stream to process all frames
+      const unsub = await aggregate.execute({
+        operation: "watch_progress",
+        runId: { value: handle.handle!.runId },
+        onStatus: (s) => statuses.push(s),
+        onState: (s) => states.push(s),
+        onProgress: (p) => progressEvents.push({ stage: p.stage, percent: p.percent }),
+        onComplete: (m) => { completedMeta = m; },
+        onError: () => {},
+      });
       await waitMicrotask();
-      unsub();
+      unsub.unsubscribe();
 
       expect(statuses).toContain("connecting");
       expect(statuses).toContain("open");
@@ -77,7 +76,7 @@ describe("Client integration: end-to-end flows", () => {
       expect((completedMeta as unknown as { available: boolean; video_path: string | null; state: string }).available).toBe(true);
 
       // Fetch result
-      const result = await aggregate.fetchResult(handle.runId);
+      const result = await aggregate.execute({ operation: "fetch_result", runId: { value: handle.handle!.runId } });
       expect(result.available).toBe(true);
       expect(result.state).toBe("completed");
       expect(result.video_path).toBeDefined();
@@ -86,62 +85,63 @@ describe("Client integration: end-to-end flows", () => {
 
   describe("checkProgress polling fallback", () => {
     it("queries progress via GET /renders/:run_id/view", async () => {
-      const handle = await aggregate.startRender("/poll-test.psd");
+      const handle = await aggregate.execute({ operation: "start_render", inputPath: { value: "/poll-test.psd" } });
 
-      const progress = await aggregate.checkProgress(handle.runId);
+      const progress = await aggregate.execute({ operation: "check_progress", runId: { value: handle.handle!.runId } });
 
-      expect(progress.run_id).toBe(handle.runId?.value);
-      expect(progress.stage).toBeDefined();
-      expect(progress.percent).toBeGreaterThanOrEqual(0);
+      expect(progress.progress!.run_id).toBe(handle.handle!.runId?.value);
+      expect(progress.progress!.stage).toBeDefined();
+      expect(progress.progress!.percent).toBeGreaterThanOrEqual(0);
     });
   });
 
   describe("cancel", () => {
     it("cancels an active run and returns true", async () => {
-      const handle = await aggregate.startRender("/cancel-test.psd");
+      const handle = await aggregate.execute({ operation: "start_render", inputPath: { value: "/cancel-test.psd" } });
 
-      const cancelled = await aggregate.cancel(handle.runId);
+      const cancelled = await aggregate.execute({ operation: "cancel", runId: { value: handle.handle!.runId } });
 
-      expect(cancelled).toBe(true);
+      expect(cancelled.cancelled!.value).toBe(true);
     });
   });
 
   describe("retry", () => {
     it("retries a terminal run and returns a new handle", async () => {
       // Start and complete a run first
-      const handle = await aggregate.startRender("/retry-test.psd");
+      const handle = await aggregate.execute({ operation: "start_render", inputPath: { value: "/retry-test.psd" } });
 
       // Wait for the SSE stream to complete the run
-      const unsub = aggregate.watchProgress(
-        handle.runId,
-        () => {},
-        () => {},
-        () => {},
-        () => {},
-        () => {},
-      );
+      const unsub = await aggregate.execute({
+        operation: "watch_progress",
+        runId: { value: handle.handle!.runId },
+        onStatus: () => {},
+        onState: () => {},
+        onProgress: () => {},
+        onComplete: () => {},
+        onError: () => {},
+      });
       await waitMicrotask();
-      unsub();
+      unsub.unsubscribe();
 
       // Now retry
-      const retryHandle = await aggregate.retry(handle.runId);
+      const retryHandle = await aggregate.execute({ operation: "retry", runId: { value: handle.handle!.runId } });
 
-      expect(retryHandle.runId).not.toBe(handle.runId?.value);
-      expect(retryHandle.state?.value).toBe("validating");
-      expect(retryHandle.inputPath?.value).toBe("/retry-test.psd");
+      expect(retryHandle.handle!.runId).not.toBe(handle.handle!.runId?.value);
+      expect(retryHandle.handle!.state?.value).toBe("validating");
+      expect(retryHandle.handle!.inputPath?.value).toBe("/retry-test.psd");
     });
   });
 
   describe("listCompletedRuns", () => {
     it("fetches GET /renders and returns the items array from the live server", async () => {
-      const runs = await aggregate.listCompletedRuns();
-      expect(runs.length).toBe(2);
-      expect(runs[0]!.runId).toBe("run-completed-1");
-      expect(runs[0]!.state).toBe("completed");
-      expect(runs[0]!.inputPath).toBe("design.psd");
-      expect(runs[0]!.durationSeconds).toBe(12.5);
-      expect(runs[1]!.runId).toBe("run-failed-1");
-      expect(runs[1]!.state).toBe("failed");
+      const runs = await aggregate.execute({ operation: "list_completed_runs" });
+      expect(runs.completedRuns!.length).toBe(2);
+      expect(runs.completedRuns![0]!.runId).toBe("run-completed-1");
+      expect(runs.completedRuns![0]!.state).toBe("completed");
+      expect(runs.completedRuns![0]!.inputPath).toBe("design.psd");
+      expect(runs.completedRuns![0]!.durationSeconds).toBe(12.5);
+      expect(runs.completedRuns![1]!.runId).toBe("run-failed-1");
+      expect(runs.completedRuns![1]!.state).toBe("failed");
     });
   });
 
@@ -150,14 +150,15 @@ describe("Client integration: end-to-end flows", () => {
       const statuses: string[] = [];
       const errors: Error[] = [];
 
-      aggregate.watchProgress(
-        "nonexistent-run",
-        (s) => statuses.push(s),
-        () => {},
-        () => {},
-        () => {},
-        (e) => errors.push(e),
-      );
+      await aggregate.execute({
+        operation: "watch_progress",
+        runId: { value: "nonexistent-run" },
+        onStatus: (s) => statuses.push(s),
+        onState: () => {},
+        onProgress: () => {},
+        onComplete: () => {},
+        onError: (e) => errors.push(e),
+      });
 
       await waitMicrotask();
 

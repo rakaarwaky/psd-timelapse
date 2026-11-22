@@ -2,12 +2,12 @@
  * Aggregate contract for the PSD Timelapse client transport layer.
  *
  * `IClientAggregate` is the single facade that surfaces consume. It
- * composes every subsystem protocol into one dependency the DI
- * container wires once. `execute(...)` is the single dispatch entry
- * point over the feature.
+ * exposes exactly one `execute(...)` method that dispatches on the
+ * operation field of `ClientExecuteInput`. All subsystem-specific
+ * method signatures live in `contract_client_protocol.ts`.
  *
- * AES402: exactly one public `execute` entry point; all signatures
- * speak taxonomy VOs, never TS primitives.
+ * AES402 contract role — aggregate hides capabilities from surfaces;
+ * mandatory import of taxonomy. Contract declarations carry no bodies.
  */
 
 import type {

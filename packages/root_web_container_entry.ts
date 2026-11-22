@@ -1,17 +1,118 @@
 /**
- * Execute-dispatch helpers for the PSD Timelapse AES root layer.
+ * Execute-dispatch and localStorage helpers for the PSD Timelapse AES root layer.
  *
  * Single entry point over IClientAggregate. Centralizes every client
  * aggregate call so smart containers never touch removed direct methods.
+ *
+ * Also provides localStorage-backed run tracking helpers shared by the
+ * queue, studio, and gallery smart containers.
  */
 
-import type { IClientAggregate } from "./shared/src/client/contract_client_aggregate.js";
 import type {
   InspectFullVO,
   RenderCompletedVO,
   RenderDownloadVO,
 } from "./shared/src/client/taxonomy_client_vo.js";
-import type { ProgressSnapshot } from "./queue/src/surface_queue_component";
+import type { IClientAggregate } from "./shared/src/client/contract_client_aggregate.js";
+import type {
+  CompletedItem,
+  ProgressSnapshot,
+} from "./queue/src/surface_queue_component";
+import type {
+  ActiveRunRecord,
+  CompletedRunRecord,
+} from "./root_run_container.js";
+import { loadCompletedRuns, COMPLETED_KEY } from "./root_run_container.js";
+
+// ---------------------------------------------------------------------------
+// Live state helpers — localStorage-backed run tracking
+// ---------------------------------------------------------------------------
+
+/** Map a persisted completed-run record into a surface CompletedItem. */
+export function completedItemFromStorage(
+  r: CompletedRunRecord,
+): CompletedItem {
+  return {
+    id: r.id,
+    inputPath: "",
+    outputPath: r.outputPath ?? undefined,
+    sizeBytes: r.sizeBytes ?? undefined,
+    durationSeconds: r.durationSeconds ?? 0,
+    imageSrc: undefined,
+  };
+}
+
+/** Serialize a CompletedItem into the persisted storage record. */
+export function serializeCompletedItem(c: CompletedItem): CompletedRunRecord {
+  return {
+    id: c.id,
+    outputPath: c.outputPath ?? null,
+    sizeBytes: c.sizeBytes ?? null,
+    durationSeconds: c.durationSeconds,
+  };
+}
+
+/** Persist completed runs to localStorage (or the in-memory fallback). */
+export function saveCompletedRuns(items: ReadonlyArray<CompletedItem>): void {
+  const records = items.map(serializeCompletedItem);
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      window.localStorage.setItem(COMPLETED_KEY, JSON.stringify(records));
+    }
+  } catch (err) {
+    console.warn("saveCompletedRuns: failed to persist completed runs", err);
+  }
+}
+
+/**
+ * Merge server-truth completed runs into the localStorage cache.
+ *
+ * - Server data is authoritative: for runs present in both lists the server
+ *   version replaces the local one, preferring server metadata
+ *   (`durationSeconds`, `inputPath`).
+ * - `outputPath` is intentionally `undefined` for server-truth items: the
+ *   download handler keys off `item.id`, so the field is dead data for them
+ *   and the Download button stays disabled until a session-local render
+ *   supplies a real output identifier.
+ */
+export function mergeCompletedRuns(
+  prev: ReadonlyArray<CompletedItem>,
+  serverItems: ReadonlyArray<CompletedItem>,
+): CompletedItem[] {
+  const byId = new Map<string, CompletedItem>();
+  for (const item of prev) byId.set(item.id, item);
+  for (const item of serverItems) byId.set(item.id, item);
+  return [...byId.values()];
+}
+
+/** Load completed runs from localStorage as surface CompletedItems. */
+export function loadCompletedRunsFromStorage(): CompletedItem[] {
+  return loadCompletedRuns().map(completedItemFromStorage);
+}
+
+/** Trigger a browser download for an in-memory blob. */
+export function triggerDownload(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * Alias for `triggerDownload` matching the PR's `triggerBrowserDownload`
+ * import name used by the gallery and smart containers.
+ */
+export const triggerBrowserDownload = triggerDownload;
+
+// ---------------------------------------------------------------------------
+// Execute-dispatch helpers — single entry point over IClientAggregate.
+// AES103: centralize every client aggregate call so the smart containers
+// never touch removed direct methods (e.g. client.listCompletedRuns).
+// ---------------------------------------------------------------------------
 
 export async function listCompletedRuns(
   client: IClientAggregate,
@@ -93,3 +194,20 @@ export function watchProgress(
     void unsubPromise.then((out) => out.unsubscribe?.());
   };
 }
+
+// ---------------------------------------------------------------------------
+// *Aggregate aliases — the PR's smart containers import these names.
+// Each delegates to the canonical helper above so both naming conventions
+// share one implementation.
+// ---------------------------------------------------------------------------
+
+export const listCompletedRunsAggregate = listCompletedRuns;
+export const startRenderAggregate = startRender;
+export const cancelRunAggregate = cancelRun;
+export const downloadOutputAggregate = downloadOutput;
+export const inspectFullAggregate = inspectFull;
+export const uploadFileAggregate = uploadFile;
+export const watchProgressAggregate = watchProgress;
+
+// Re-exported types so smart containers can import them alongside the helpers.
+export type { ActiveRunRecord, CompletedRunRecord };

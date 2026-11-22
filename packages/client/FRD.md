@@ -226,19 +226,20 @@ The client capabilities layer owns the concrete HTTP transport, domain-specific 
 |---------------|-------|
 | System endpoints | 2 (/health, /config) |
 
-### FR-CLIENT-006: File Upload
+### FR-CLIENT-006: PSD File Upload
 
-**Description:** Upload a PSD file to the server via multipart POST, returning the stored file path.
+**Description:** PSD file upload posts a multipart `.psd` file to `/upload` via `IClientUploadProtocol` and returns the stored server path.
 
 #### Business Logic
 
-- `uploadFile`: POSTs a `File` to `/upload` via transport.
-- Returns `UploadFileResponsePayload` with the stored path.
+- `uploadFile`: POSTs a `File` to `/upload` (ROUTE_UPLOAD) via `IClientUploadProtocol`.
+- Validates the file extension is `.psd` before the request.
+- Returns `UploadFileResponsePayload` with `path` mapped to the stored upload.
 
 #### Edge Cases
 
-- No file provided → returns empty upload path.
-- Server returns non-2xx → transport error propagates.
+- Non-`.psd` extension → throws `ClientError` (INVALID_INPUT) before the network call.
+- Empty file name → rejected as `INVALID_INPUT`.
 
 #### Technical Specification
 
@@ -247,23 +248,21 @@ The client capabilities layer owns the concrete HTTP transport, domain-specific 
 | Protocol | `IClientUploadProtocol` |
 | Method | `uploadFile(file, signal?)` |
 | Input | `File`, optional AbortSignal |
-| Output | `UploadFileResponsePayload` |
-| Error | Transport errors propagate |
+| Output | `UploadFileResponsePayload` with `path` || Error | Transport errors propagate |
 | Event | None |
 
 #### Test
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
-| FR-CLIENT-006 | uploadFile with valid file | POSTs to /upload with file |
-| FR-CLIENT-006 | uploadFile with no file | Returns empty upload path |
+| FR-CLIENT-006 | uploadFile with valid .psd | Returns UploadFileResponsePayload with path |
+| FR-CLIENT-006 | uploadFile with non-.psd | Throws ClientError INVALID_INPUT without network call |
 
 #### Metric
 
 | Target Metric | Value |
 |---------------|-------|
-| Upload methods | 1 |
-
+| Upload endpoints | 1 (/upload) |
 ## Public Interface
 
 ### Protocol API
@@ -275,8 +274,7 @@ The client capabilities layer owns the concrete HTTP transport, domain-specific 
 | `IClientRenderProtocol` | `startRender`, `getProgress`, `getResult`, `getView`, `getOutputMeta`, `cancelRender`, `retryRender` | Render execution lifecycle, progress polling, and cancellation |
 | `IClientStreamProtocol` | `subscribeEvents` | Server-Sent Events telemetry streaming and callback dispatch |
 | `IClientSystemProtocol` | `getHealth`, `getConfig` | System health check and configuration retrieval |
-| `IClientUploadProtocol` | `uploadFile` | Multipart PSD file upload to the server |
-
+| `IClientUploadProtocol` | `uploadFile` | Multipart PSD file upload to `/upload` |
 ## Reference
 
 | Artifact | Purpose | Link |

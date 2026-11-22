@@ -10,7 +10,7 @@
  * taxonomy + contract(protocol) only; never imports other capabilities.
  */
 
-import type { PsdDocumentVO } from "../../shared/src/psd/taxonomy_psd_vo.js";
+import type { LayerIdVO, PsdDocumentVO } from "../../shared/src/psd/taxonomy_psd_vo.js";
 import type { IPsdLayerRemoveProtocol } from "../../shared/src/psd/contract_psd_protocol.js";
 
 // ─── Block 1: Module Declaration ───
@@ -18,8 +18,8 @@ import type { IPsdLayerRemoveProtocol } from "../../shared/src/psd/contract_psd_
 // ─── Block 2: Module Contract ───
 
 export class PsdLayerRemove implements IPsdLayerRemoveProtocol {
-  removeLayer(document: PsdDocumentVO, layerId: string): PsdDocumentVO {
-    const index = document.layers.findIndex((layer) => layer.id === layerId);
+  removeLayer(document: PsdDocumentVO, layerId: LayerIdVO): PsdDocumentVO {
+    const index = document.layers.findIndex((layer) => layer.id === layerId.value);
     if (index === -1) {
       return document;
     }

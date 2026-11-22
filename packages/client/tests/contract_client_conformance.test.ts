@@ -9,7 +9,6 @@
 import { describe, expect, it } from "vitest";
 import type {
   IClientAggregate,
-  RenderExecutionHandle,
 } from "../../shared/src/client/contract_client_aggregate.js";
 import type {
   IClientInspectProtocol,
@@ -155,78 +154,7 @@ function mockUploadProtocol(): IClientUploadProtocol {
 
 function mockAggregate(): IClientAggregate {
   return {
-    async inspect(_inputPath: string, _signal?: AbortSignal): Promise<PsdDocumentInfoVO> {
-      return { has_layers: true, width: 1920, height: 1080, layer_count: 5, top_level_count: 3 };
-    },
-    async inspectFull(_inputPath: string, _signal?: AbortSignal): Promise<InspectFullVO> {
-      return {
-        has_layers: true,
-        width: 1920,
-        height: 1080,
-        layer_count: 5,
-        top_level_count: 3,
-        layers: [],
-      };
-    },
-    async startRender(
-      _inputPath: string,
-      _outputPath?: string | null,
-      _signal?: AbortSignal,
-    ): Promise<RenderExecutionHandle> {
-      return { runId: "run-1", state: "validating", inputPath: "/test.psd" };
-    },
-    async checkProgress(_runId: string, _signal?: AbortSignal): Promise<ProgressSnapshotVO> {
-      return { run_id: "run-1", stage: "validating", current: 1, total: 10, percent: 10, message: "checking" };
-    },
-    async fetchResult(_runId: string, _signal?: AbortSignal): Promise<RenderOutputMetaVO> {
-      return { available: true, video_path: "/out/test.mp4", size_bytes: 2048, state: "completed" };
-    },
-    async cancel(_runId: string, _signal?: AbortSignal): Promise<boolean> {
-      return true;
-    },
-    async retry(_runId: string, _signal?: AbortSignal): Promise<RenderExecutionHandle> {
-      return { runId: "run-2", state: "validating", inputPath: "/test.psd" };
-    },
-    watchProgress(
-      _runId: string,
-      _onStatus: (status: "connecting" | "open" | "closed" | "error") => void,
-      _onState: (state: { stage: string; terminal: boolean }) => void,
-      _onProgress: (snapshot: ProgressSnapshotVO) => void,
-      _onComplete: (meta: RenderOutputMetaVO) => void,
-      _onError: (err: Error) => void,
-    ): () => void {
-      return () => {};
-    },
-    async probeHealth(_signal?: AbortSignal): Promise<SystemHealthVO> {
-      return { status: "ok", state: "idle" };
-    },
-    async loadConfig(_signal?: AbortSignal): Promise<SystemConfigVO> {
-      return {
-        width: 1920,
-        height: 1080,
-        fps: 30,
-        codec: "libx264",
-        crf: 23,
-        preset: "medium",
-        pixel_format: "yuv420p",
-        output_dir: "/out",
-        workspace_dir: "/work",
-        cleanup_on_failure: true,
-      };
-    },
-    async downloadOutput(_runId: string, _signal?: AbortSignal): Promise<RenderDownloadVO> {
-      return { blob: new Blob(["fake-mp4-bytes"], { type: "video/mp4" }), filename: "test.mp4", sizeBytes: 15 };
-    },
-    async listCompletedRuns(_signal?: AbortSignal): Promise<readonly RenderCompletedVO[]> {
-      return [
-        { runId: "run-completed-1", state: "completed", inputPath: "design.psd", durationSeconds: 12.5 },
-        { runId: "run-failed-1", state: "failed", inputPath: "broken.psd", durationSeconds: 3.0 },
-      ];
-    },
-    async uploadFile(_file: File, _signal?: AbortSignal): Promise<{ path: string }> {
-      return { path: "/ws/uploads/mock.psd" };
-    },
-    async execute(_input: import("../../shared/src/client/taxonomy_client_vo.js").ClientExecuteInput): Promise<import("../../shared/src/client/taxonomy_client_vo.js").ClientExecuteOutput> {
+    async execute(_input: ClientExecuteInput): Promise<ClientExecuteOutput> {
       return { operation: "probe_health" };
     },
   };
@@ -318,28 +246,45 @@ describe("Client protocol conformance", () => {
   it("IClientAggregate — all 12 methods delegate correctly", async () => {
     const agg = mockAggregate();
 
-    expect((await agg.inspect("/test.psd")).has_layers).toBe(true);
-    expect((await agg.inspectFull("/test.psd")).layers).toEqual([]);
-    const full = await agg.inspectFull("/test.psd");
-    expect(full.has_layers).toBe(true);
-    expect(full.width).toBe(1920);
-    expect(full.height).toBe(1080);
-    expect(full.layer_count).toBe(5);
-    expect(full.top_level_count).toBe(3);
-    expect((await agg.startRender("/test.psd")).runId).toBe("run-1");
-    expect((await agg.checkProgress("run-1")).stage).toBe("validating");
-    expect((await agg.fetchResult("run-1")).video_path).toBe("/out/test.mp4");
-    expect(await agg.cancel("run-1")).toBe(true);
-    expect((await agg.retry("run-1")).runId).toBe("run-2");
-    expect(typeof agg.watchProgress("run-1", () => {}, () => {}, () => {}, () => {}, () => {})).toBe("function");
-    expect((await agg.probeHealth()).status).toBe("ok");
-    expect((await agg.loadConfig()).codec).toBe("libx264");
-    const dl = await agg.downloadOutput("run-1");
-    expect(dl.filename).toBe("test.mp4");
-    expect(dl.sizeBytes).toBe(15);
-    const runs = await agg.listCompletedRuns();
-    expect(runs.length).toBe(2);
-    expect(runs[0]!.runId).toBe("run-completed-1");
+    const doc = await agg.execute({ operation: "inspect", inputPath: { value: "/test.psd" } });
+    expect(doc.info!.has_layers).toBe(true);
+    const full = await agg.execute({ operation: "inspect_full", inputPath: { value: "/test.psd" } });
+    expect(full.inspectFull!.layers).toEqual([]);
+    expect(full.inspectFull!.has_layers).toBe(true);
+    expect(full.inspectFull!.width).toBe(1920);
+    expect(full.inspectFull!.height).toBe(1080);
+    expect(full.inspectFull!.layer_count).toBe(5);
+    expect(full.inspectFull!.top_level_count).toBe(3);
+    const render = await agg.execute({ operation: "start_render", inputPath: { value: "/test.psd" } });
+    expect(render.handle!.runId).toBe("run-1");
+    const progress = await agg.execute({ operation: "check_progress", runId: { value: "run-1" } });
+    expect(progress.progress!.stage).toBe("validating");
+    const result = await agg.execute({ operation: "fetch_result", runId: { value: "run-1" } });
+    expect(result.outputMeta!.video_path).toBe("/out/test.mp4");
+    const cancelled = await agg.execute({ operation: "cancel", runId: { value: "run-1" } });
+    expect(cancelled.cancelled!.value).toBe(true);
+    const retried = await agg.execute({ operation: "retry", runId: { value: "run-1" } });
+    expect(retried.handle!.runId).toBe("run-2");
+    const watch = await agg.execute({
+      operation: "watch_progress",
+      runId: { value: "run-1" },
+      onStatus: () => {},
+      onState: () => {},
+      onProgress: () => {},
+      onComplete: () => {},
+      onError: () => {},
+    });
+    expect(typeof watch.unsubscribe).toBe("function");
+    const health = await agg.execute({ operation: "probe_health" });
+    expect(health.health!.status).toBe("ok");
+    const config = await agg.execute({ operation: "load_config" });
+    expect(config.config!.codec).toBe("libx264");
+    const dl = await agg.execute({ operation: "download_output", runId: { value: "run-1" } });
+    expect(dl.download!.filename).toBe("test.mp4");
+    expect(dl.download!.sizeBytes).toBe(15);
+    const runs = await agg.execute({ operation: "list_completed_runs" });
+    expect(runs.completedRuns!.length).toBe(2);
+    expect(runs.completedRuns![0]!.runId).toBe("run-completed-1");
   });
 
   it("type-level conformance: ClientOrchestrator implements IClientAggregate", async () => {

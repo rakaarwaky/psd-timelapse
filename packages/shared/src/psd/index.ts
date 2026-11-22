@@ -22,6 +22,10 @@ export type {
   LayerIdVO,
   LayerIndexVO,
   ParsedLayerVO,
+  PsdErrorCodeVO,
+  PsdErrorMessageVO,
+  PsdErrorRetryableVO,
+  PsdErrorStatusVO,
 } from "./taxonomy_psd_vo.js";
 
 // ── Taxonomy errors ──────────────────────────────────────
@@ -72,6 +76,11 @@ export {
   LAYER_INFO_LENGTH_FIELD_SIZE,
   MIN_HEADER_BYTES,
 } from "./utility_psd_parser.js";
+
+// ── Parsed layer value object ────────────────────────────
+export type {
+  ParsedLayerVO,
+} from "./taxonomy_psd_vo.js";
 
 // ── Taxonomy contracts ───────────────────────────────────
 export type {
