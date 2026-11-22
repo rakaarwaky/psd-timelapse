@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "psd-timelapse-scripting"
-version = "1.2.1"
+version = "1.2.2"
 description = "Scripting capability: PSD analysis, narrative planning, timeline generation"
 requires-python = ">=3.14"
 # Root pins psd-tools==1.17.1, which closed PYSEC-2026-2262/-2969/-1845
