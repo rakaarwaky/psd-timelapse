@@ -105,8 +105,7 @@ Done: DS-API-001..DS-API-009 (local profile) shipped and green — `pytest modul
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD.md | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
-| ROADMAP.md | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
-| ARCHITECTURE.md | System boundaries, tech stack, and infrastructure | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
-| FRD | Functional requirement specification | [FRD.md](FRD.md) |
+| PRD | Business goals and scope | [PRD.md](../../PRD.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| DESIGN | Visual and interaction contract | [DESIGN.md](DESIGN.md) |

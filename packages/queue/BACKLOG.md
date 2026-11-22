@@ -40,8 +40,7 @@ Blocked: FR-QUEUE-001/002/003 on `packages/queue/src/surface_queue_component.tsx
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
-| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
-| ARCHITECTURE | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
-| FRD | Functional requirement specification | [FRD.md](FRD.md) |
+| PRD | Business goals and scope | [PRD.md](../../PRD.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| DESIGN | Visual and interaction contract | [DESIGN.md](DESIGN.md) |
