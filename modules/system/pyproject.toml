@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "psd-timelapse-system"
-version = "1.2.4"
+version = "1.2.5"
 description = "Local sequential PSD-to-MP4 render controller"
 requires-python = ">=3.14"
 dependencies = [
