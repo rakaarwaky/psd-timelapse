@@ -12,7 +12,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import type { ReactElement } from "react";
 
 import { ClientProvider } from "../../shell/src/surface_client_hook";
-import { QueueContainer } from "../../root_web_smart_container";
+import { QueueContainer } from "../../root_web_queue_container";
 import type { IClientAggregate } from "../../shared/src/client/contract_client_aggregate";
 
 function renderWithClient(ui: ReactElement, client: IClientAggregate | null) {

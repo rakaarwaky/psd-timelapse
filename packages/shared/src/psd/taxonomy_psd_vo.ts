@@ -58,6 +58,28 @@ export interface LayerIndexVO {
   readonly value: number;
 }
 
+// ── Error taxonomy value objects ─────────────────────────
+
+export interface PsdErrorCodeVO {
+  readonly value: string;
+}
+
+export interface PsdErrorMessageVO {
+  readonly value: string;
+}
+
+export interface PsdErrorRetryableVO {
+  readonly value: boolean;
+}
+
+export interface PsdErrorStatusVO {
+  readonly value: number;
+}
+
+export interface PsdErrorCauseVO {
+  readonly value: Error;
+}
+
 // ── Edit operation union ───────────────────────────────────
 
 export type PsdEditOperationVO =
@@ -101,4 +123,13 @@ export interface PsdEditResultVO {
   readonly ok: boolean;
   readonly editedLayerId?: string;
   readonly layerCount: number;
+}
+
+// ── Parsed layer (used by utility parser) ──────────────────
+
+export interface ParsedLayerVO {
+  readonly id: string;
+  readonly name: string;
+  readonly visible: boolean;
+  readonly bounds: LayerBoundsVO;
 }

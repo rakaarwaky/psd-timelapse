@@ -8,7 +8,10 @@
  * Imports only taxonomy (AES201 row 5 — utility allows only taxonomy).
  */
 
-import type { PsdDocumentVO, LayerVO, LayerBoundsVO } from "./taxonomy_psd_vo.js";
+import type {
+  PsdDocumentVO,
+  LayerVO,
+} from "./taxonomy_psd_vo.js";
 import { MAX_PSD_FILE_SIZE_BYTES, MAX_LAYER_COUNT } from "./taxonomy_psd_constant.js";
 import { PsdValidationError } from "./taxonomy_psd_error.js";
 
@@ -77,14 +80,14 @@ export function validatePsdDocument(document: PsdDocumentVO): {
 export function validateFileHeader(file: File): void {
   if (!hasPsdExtension(file.name)) {
     throw new PsdValidationError(
-      `Unsupported file extension. Only .psd is supported: ${file.name}`,
-      "INVALID_EXTENSION",
+      { value: `Unsupported file extension. Only .psd is supported: ${file.name}` },
+      { value: "INVALID_EXTENSION" },
     );
   }
   if (file.size > MAX_PSD_FILE_SIZE_BYTES) {
     throw new PsdValidationError(
-      `PSD file too large: ${file.size} bytes (max ${MAX_PSD_FILE_SIZE_BYTES})`,
-      "FILE_TOO_LARGE",
+      { value: `PSD file too large: ${file.size} bytes (max ${MAX_PSD_FILE_SIZE_BYTES})` },
+      { value: "FILE_TOO_LARGE" },
     );
   }
 }
@@ -95,8 +98,8 @@ export function validateFileHeader(file: File): void {
 function readUint32BE(bytes: Uint8Array, offset: number, fileLabel: string): number {
   if (offset + 4 > bytes.length) {
     throw new PsdValidationError(
-      `Invalid PSD file: truncated before the layer and mask info section in ${fileLabel}`,
-      "TRUNCATED_LAYER_INFO",
+      { value: `Invalid PSD file: truncated before the layer and mask info section in ${fileLabel}` },
+      { value: "TRUNCATED_LAYER_INFO" },
     );
   }
   return (
@@ -130,8 +133,8 @@ export function readLayerInfoSection(
 ): { offset: number; length: number } {
   if (bytes.length < MIN_HEADER_BYTES) {
     throw new PsdValidationError(
-      `Invalid PSD file: truncated before the layer and mask info section in ${fileLabel}`,
-      "TRUNCATED_LAYER_INFO",
+      { value: `Invalid PSD file: truncated before the layer and mask info section in ${fileLabel}` },
+      { value: "TRUNCATED_LAYER_INFO" },
     );
   }
   const colorModeDataLength = readUint32BE(bytes, COLOR_MODE_DATA_LENGTH_OFFSET, fileLabel);
@@ -143,9 +146,9 @@ export function readLayerInfoSection(
   const offset = layerInfoLengthOffset + LAYER_INFO_LENGTH_FIELD_SIZE;
   if (offset + layerInfoLength > bytes.length) {
     throw new PsdValidationError(
-      `Invalid PSD file: layer and mask info section is truncated in ${fileLabel} ` +
-        `(section end ${offset + layerInfoLength} exceeds file size ${bytes.length})`,
-      "TRUNCATED_LAYER_INFO",
+      { value: `Invalid PSD file: layer and mask info section is truncated in ${fileLabel} ` +
+        `(section end ${offset + layerInfoLength} exceeds file size ${bytes.length})` },
+      { value: "TRUNCATED_LAYER_INFO" },
     );
   }
   return { offset, length: layerInfoLength };
@@ -161,8 +164,8 @@ export function parsePsdLayerCount(bytes: Uint8Array, fileLabel: string): number
   const { offset, length } = readLayerInfoSection(bytes, fileLabel);
   if (length < 2) {
     throw new PsdValidationError(
-      `Invalid PSD file: layer and mask info section is missing or empty in ${fileLabel}`,
-      "EMPTY_LAYER_INFO",
+      { value: `Invalid PSD file: layer and mask info section is missing or empty in ${fileLabel}` },
+      { value: "EMPTY_LAYER_INFO" },
     );
   }
   const layerCount =
@@ -170,22 +173,14 @@ export function parsePsdLayerCount(bytes: Uint8Array, fileLabel: string): number
     bytes[offset + LAYER_COUNT_OFFSET_IN_SECTION + 1];
   if (layerCount > MAX_LAYER_COUNT) {
     throw new PsdValidationError(
-      `Layer count ${layerCount} exceeds max ${MAX_LAYER_COUNT} in ${fileLabel}`,
-      "LAYER_COUNT_EXCEEDS_MAX",
+      { value: `Layer count ${layerCount} exceeds max ${MAX_LAYER_COUNT} in ${fileLabel}` },
+      { value: "LAYER_COUNT_EXCEEDS_MAX" },
     );
   }
   return layerCount;
 }
 
 // ── Parse ──────────────────────────────────────────────────
-
-/** Minimal layer value object extracted from a parsed PSD. */
-export interface ParsedLayerVO {
-  readonly id: string;
-  readonly name: string;
-  readonly visible: boolean;
-  readonly bounds: LayerBoundsVO;
-}
 
 /** Parse a user-uploaded File into an in-memory PsdDocumentVO.
  *
@@ -203,8 +198,8 @@ export async function parsePsdFile(file: File): Promise<PsdDocumentVO> {
 
   if (!validateMagicBytes(uint8)) {
     throw new PsdValidationError(
-      `Invalid PSD format: missing 8BPS magic bytes in ${file.name}`,
-      "INVALID_FORMAT",
+      { value: `Invalid PSD format: missing 8BPS magic bytes in ${file.name}` },
+      { value: "INVALID_FORMAT" },
     );
   }
 

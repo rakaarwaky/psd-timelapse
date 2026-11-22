@@ -21,6 +21,7 @@ export type {
   PsdEditResultVO,
   LayerIdVO,
   LayerIndexVO,
+  ParsedLayerVO,
 } from "./taxonomy_psd_vo.js";
 
 // ── Taxonomy errors ──────────────────────────────────────
@@ -70,7 +71,6 @@ export {
   LAYER_COUNT_OFFSET_IN_SECTION,
   LAYER_INFO_LENGTH_FIELD_SIZE,
   MIN_HEADER_BYTES,
-  type ParsedLayerVO,
 } from "./utility_psd_parser.js";
 
 // ── Taxonomy contracts ───────────────────────────────────

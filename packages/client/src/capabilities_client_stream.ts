@@ -23,8 +23,7 @@ import type {
   StageVO,
 } from "../../shared/src/client/taxonomy_client_vo.js";
 
-type RunIdParam = RunIdVO | string;
-function resolveRunId(runId: RunIdParam): string {
+function resolveRunId(runId: RunIdVO | string): string {
   return typeof runId === "string" ? runId : runId.value;
 }
 import {
@@ -53,7 +52,7 @@ export class ClientStream implements IClientStreamProtocol {
   }
 
   subscribeEvents(
-    runId: RunIdParam,
+    runId: RunIdVO | string,
     onState: (state: StateEvent) => void,
     onProgress: (progress: ProgressResponsePayload) => void,
     onTerminal: (result: RunResultResponsePayload) => void,

@@ -38,8 +38,7 @@ type RunIdParam = RunIdVO | string;
 function resolveRunId(runId: RunIdParam): string {
   return typeof runId === "string" ? runId : runId.value;
 }
-type RouteTemplate = ClientRoutePathVO | string;
-function resolveTemplate(template: RouteTemplate): string {
+function resolveTemplate(template: ClientRoutePathVO | string): string {
   return typeof template === "string" ? template : template.value;
 }
 import { normalizeErrorEnvelope } from "../../shared/src/client/utility_client_parser.js";
