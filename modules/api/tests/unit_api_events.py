@@ -22,6 +22,9 @@ from modules.shared.src.system.taxonomy_system_vo import (
     ProgressSnapshotVO,
     RunErrorVO,
     RunResultVO,
+    SystemOperationVO,
+    SystemRequestVO,
+    SystemResponseVO,
 )
 
 RUN_ID = "6f1c9a2e-0000-4000-8000-00000000000e"
@@ -47,25 +50,31 @@ class _FakeOrchestrator:
         # stream-opening state read, and the polls before the terminal frame.
         self._guard_reads = guard_reads
 
-    def get_progress(self, run_id: Uuid | None = None) -> ProgressSnapshotVO:
-        if run_id != self._run_id:
-            raise KeyError(run_id)
-        return ProgressSnapshotVO(
-            run_id=self._run_id,
-            progress=PipelineProgress(
-                stage=PipelineStage.COMPOSITING, current=40, total=100
-            ),
-            message=MessageVO(value="compositing"),
-            overall_percent=40.0,
-        )
-
-    def get_run_result(self, run_id: Uuid | None = None) -> RunResultVO | None:
-        if run_id != self._run_id:
-            return None
-        self._result_reads += 1
-        if self._result_reads <= self._guard_reads:
-            return None
-        return self._terminal_result
+    def execute(self, request: SystemRequestVO) -> SystemResponseVO:
+        if request.operation == SystemOperationVO.GET_PROGRESS:
+            if request.run_id != self._run_id:
+                raise KeyError(request.run_id)
+            return SystemResponseVO(
+                operation=request.operation,
+                progress=ProgressSnapshotVO(
+                    run_id=self._run_id,
+                    progress=PipelineProgress(
+                        stage=PipelineStage.COMPOSITING, current=40, total=100
+                    ),
+                    message=MessageVO(value="compositing"),
+                    overall_percent=40.0,
+                ),
+            )
+        if request.operation == SystemOperationVO.GET_RUN_RESULT:
+            if request.run_id != self._run_id:
+                return SystemResponseVO(operation=request.operation, result=None)
+            self._result_reads += 1
+            if self._result_reads <= self._guard_reads:
+                return SystemResponseVO(operation=request.operation, result=None)
+            return SystemResponseVO(
+                operation=request.operation, result=self._terminal_result
+            )
+        return SystemResponseVO(operation=request.operation)
 
 
 def _client(fake: _FakeOrchestrator | None = None) -> TestClient:

@@ -38,7 +38,8 @@ from modules.shared.src.system.taxonomy_system_error import (
 from modules.shared.src.system.taxonomy_system_vo import (
     MessageVO,
     RunResultVO,
-    ToggleVO,
+    SystemOperationVO,
+    SystemResponseVO,
 )
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
@@ -208,7 +209,10 @@ def test_failures_emit_the_envelope_and_a_non_zero_exit(
 def test_job_cancel_no_active_run_emits_the_envelope() -> None:
     """T10: ``job cancel`` with no active run is ``execution-failed``, exit 1."""
     aggregate = Mock()
-    aggregate.cancel_render.return_value = ToggleVO(value=False)
+    aggregate.execute.return_value = SystemResponseVO(
+        operation=SystemOperationVO.CANCEL_RENDER,
+        cancelled=False,
+    )
     command = SystemCommand(aggregate)
     with pytest.raises(CliExecutionError, match="no active render to cancel"):
         command.run_cancel()
@@ -217,7 +221,10 @@ def test_job_cancel_no_active_run_emits_the_envelope() -> None:
 def test_job_result_no_terminal_evidence_emits_the_envelope() -> None:
     """T10: ``job result`` with no terminal run is ``execution-failed``, exit 1."""
     aggregate = Mock()
-    aggregate.get_run_result.return_value = None
+    aggregate.execute.return_value = SystemResponseVO(
+        operation=SystemOperationVO.GET_RUN_RESULT,
+        result=None,
+    )
     command = SystemCommand(aggregate)
     with pytest.raises(CliExecutionError, match="no terminal run result available"):
         command.run_result()

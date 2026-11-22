@@ -16,11 +16,9 @@ import { PsdOrchestrator } from "./agent_psd_orchestrator.js";
 
 // ─── Block 1: Module Declaration ───
 
-export interface PsdContainerConfig {}
-
 // ─── Block 2: Module Contract ───
 
-export function createPsdAggregate(_config?: PsdContainerConfig): IPsdAggregate {
+export function createPsdAggregate(): IPsdAggregate {
   const validate = new PsdValidate();
   const rearrange = new PsdLayerRearrange();
   const visibility = new PsdLayerVisibility();

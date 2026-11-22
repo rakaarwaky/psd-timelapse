@@ -11,7 +11,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 
-import { GalleryContainer } from "../../root_web_smart_container";
+import { GalleryContainer } from "../../root_web_gallery_container";
 import { ClientProvider } from "../../shell/src/surface_client_hook";
 import type { IClientAggregate } from "../../client/src/index";
 import type { RenderCompletedVO, RenderDownloadVO } from "../../shared/src/client/taxonomy_client_vo";

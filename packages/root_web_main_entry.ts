@@ -43,9 +43,13 @@ import { ShellLayout } from "./shell/src/surface_shell_layout";
 // Smart containers (extracted to keep this entry file under AES301).
 import {
   QueueContainer,
+} from "./root_web_queue_container.js";
+import {
   StudioContainer,
+} from "./root_web_studio_container.js";
+import {
   GalleryContainer,
-} from "./root_web_smart_container.js";
+} from "./root_web_gallery_container.js";
 
 // Shared header + hero re-exported for AES506 surface-orphan compliance.
 export { HeaderMenu, HeaderMenuHero };

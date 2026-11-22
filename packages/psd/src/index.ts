@@ -8,7 +8,6 @@
 
 // ── Composition root ─────────────────────────────────────
 export { createPsdAggregate } from "./root_psd_container.js";
-export type { PsdContainerConfig } from "./root_psd_container.js";
 
 // ── Agent (orchestrator) ─────────────────────────────────
 export { PsdOrchestrator } from "./agent_psd_orchestrator.js";

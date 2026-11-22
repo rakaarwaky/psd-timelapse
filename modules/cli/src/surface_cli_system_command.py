@@ -14,6 +14,8 @@ from modules.shared.src.system.taxonomy_system_vo import (
     ProgressSnapshotVO,
     RenderRequestVO,
     RunResultVO,
+    SystemOperationVO,
+    SystemRequestVO,
 )
 
 
@@ -57,9 +59,16 @@ class SystemCommand:
             print(f"{line}{' ' * pad}", end="", flush=True)
             last_line_len[0] = len(line)
 
-        handle = self._orchestrator.start_render(
-            request, progress_callback=_progress if owns_progress else progress_callback
+        response = self._orchestrator.execute(
+            SystemRequestVO(
+                operation=SystemOperationVO.START_RENDER,
+                request=request,
+                progress_callback=_progress if owns_progress else progress_callback,
+            )
         )
+        if response.handle is None:
+            raise CliExecutionError("no active render to start")
+        handle = response.handle
         result = self._orchestrator.wait_for_completion(handle.run_id)
         if owns_progress and not quiet:
             print()
@@ -68,8 +77,16 @@ class SystemCommand:
 
     def run_status(self) -> int:
         """Print the current controller state and progress."""
-        state = self._orchestrator.get_state()
-        progress = self._orchestrator.get_progress()
+        state_response = self._orchestrator.execute(
+            SystemRequestVO(operation=SystemOperationVO.GET_STATE)
+        )
+        state = state_response.state
+        progress_response = self._orchestrator.execute(
+            SystemRequestVO(operation=SystemOperationVO.GET_PROGRESS)
+        )
+        progress = progress_response.progress
+        if progress is None:
+            raise CliExecutionError("no active render to show")
         print(
             json.dumps(
                 {
@@ -85,9 +102,15 @@ class SystemCommand:
 
     def run_progress(self, run_id: str | None = None) -> int:
         """Print one run's current progress snapshot."""
-        progress = self._orchestrator.get_progress(
-            None if run_id is None else _uuid(run_id)
+        progress_response = self._orchestrator.execute(
+            SystemRequestVO(
+                operation=SystemOperationVO.GET_PROGRESS,
+                run_id=None if run_id is None else _uuid(run_id),
+            )
         )
+        progress = progress_response.progress
+        if progress is None:
+            raise CliExecutionError("no active render to show")
         print(
             json.dumps(
                 {
@@ -105,19 +128,27 @@ class SystemCommand:
 
     def run_cancel(self, run_id: str | None = None) -> int:
         """Request cancellation of the active run."""
-        cancelled = self._orchestrator.cancel_render(
-            None if run_id is None else _uuid(run_id)
+        cancel_response = self._orchestrator.execute(
+            SystemRequestVO(
+                operation=SystemOperationVO.CANCEL_RENDER,
+                run_id=None if run_id is None else _uuid(run_id),
+            )
         )
-        if not cancelled.value:
+        cancelled = cancel_response.cancelled
+        if not cancelled:
             raise CliExecutionError("no active render to cancel")
-        print(json.dumps({"cancelled": cancelled.value}))
+        print(json.dumps({"cancelled": cancelled}))
         return 0
 
     def run_result(self, run_id: str | None = None) -> int:
         """Print terminal run evidence, if available."""
-        result = self._orchestrator.get_run_result(
-            None if run_id is None else _uuid(run_id)
+        result_response = self._orchestrator.execute(
+            SystemRequestVO(
+                operation=SystemOperationVO.GET_RUN_RESULT,
+                run_id=None if run_id is None else _uuid(run_id),
+            )
         )
+        result = result_response.result
         if result is None:
             raise CliExecutionError("no terminal run result available")
         self._print_result(result)
@@ -125,16 +156,27 @@ class SystemCommand:
 
     def run_retry(self, run_id: str | None = None) -> int:
         """Retry the most recent terminal run and print its result."""
-        handle = self._orchestrator.retry_render(
-            None if run_id is None else _uuid(run_id)
+        retry_response = self._orchestrator.execute(
+            SystemRequestVO(
+                operation=SystemOperationVO.RETRY_RENDER,
+                run_id=None if run_id is None else _uuid(run_id),
+            )
         )
+        if retry_response.handle is None:
+            raise CliExecutionError("no terminal run to retry")
+        handle = retry_response.handle
         result = self._orchestrator.wait_for_completion(handle.run_id)
         self._print_result(result)
         return 0 if result.completed else 1
 
     def run_config(self) -> int:
         """Print validated local System configuration."""
-        config = self._orchestrator.load_config()
+        config_response = self._orchestrator.execute(
+            SystemRequestVO(operation=SystemOperationVO.LOAD_CONFIG)
+        )
+        if config_response.config is None:
+            raise CliExecutionError("no active render to show")
+        config = config_response.config
         print(
             json.dumps(
                 {

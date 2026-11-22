@@ -85,7 +85,13 @@ class RunViewController:
         identifier = parse_run_id(run_id)
         if identifier is None:
             raise invalid_run_id(run_id)
-        result = self._orchestrator.get_run_result(identifier)
+        result_response = self._orchestrator.execute(
+            SystemRequestVO(
+                operation=SystemOperationVO.GET_RUN_RESULT,
+                run_id=identifier,
+            )
+        )
+        result = result_response.result
         snapshot = self._snapshot_for(identifier)
         if result is None and snapshot is None:
             raise run_not_found(run_id)
@@ -99,10 +105,16 @@ class RunViewController:
         failure, because terminal evidence may still exist for that run.
         """
         try:
-            snapshot = self._orchestrator.get_progress(run_id)
+            progress_response = self._orchestrator.execute(
+                SystemRequestVO(
+                    operation=SystemOperationVO.GET_PROGRESS,
+                    run_id=run_id,
+                )
+            )
+            snapshot = progress_response.progress
         except (KeyError, RuntimeError):
             return None
-        return None if snapshot.run_id != run_id else snapshot
+        return None if snapshot is None or snapshot.run_id != run_id else snapshot
 
 
 def run_view_payload(

@@ -32,6 +32,7 @@ export type {
   ClientOperationVO,
   ClientExecuteInput,
   ClientExecuteOutput,
+  RenderExecutionHandle,
 } from "./taxonomy_client_vo.js";
 
 // ── Taxonomy errors ──────────────────────────────────────
@@ -102,7 +103,6 @@ export {
 // ── Taxonomy contracts ───────────────────────────────────
 export type {
   IClientAggregate,
-  RenderExecutionHandle,
 } from "./contract_client_aggregate.js";
 export type {
   IClientTransportProtocol,

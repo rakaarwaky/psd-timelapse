@@ -1,0 +1,550 @@
+/**
+ * Studio smart container for the PSD Timelapse AES root layer.
+ *
+ * Wraps StudioLanding with live client-aggregate state, PSD parse/validate,
+ * and render dispatch wiring.
+ */
+
+import {
+  useState,
+  useEffect,
+  useMemo,
+  useCallback,
+  createElement,
+} from "react";
+
+import { useOptionalClient } from "./shell/src/surface_client_hook.js";
+import {
+  StudioLanding,
+  type StudioLayerRow,
+  type StudioFileMeta,
+} from "./studio/src/surface_studio_landing_component";
+import type {
+  IPsdAggregate,
+  PsdDocumentVO,
+  LayerVO,
+} from "./shared/src/psd/index.js";
+import { createPsdAggregate } from "./psd/src/root_psd_container.js";
+import { parsePsdFile } from "./shared/src/psd/utility_psd_parser.js";
+import { inspectFull, startRender, uploadFile, watchProgress } from "./root_web_container_entry.js";
+import type { InspectFullVO } from "./shared/src/client/taxonomy_client_vo.js";
+import {
+  loadActiveRun,
+  persistActiveRun,
+} from "./root_run_container.js";
+
+// ---------------------------------------------------------------------------
+// Studio smart container
+// ---------------------------------------------------------------------------
+
+interface InspectState {
+  readonly status: "idle" | "loading" | "error" | "ready";
+  readonly doc?: InspectFullVO;
+  readonly error?: Error;
+}
+
+export interface StudioContainerProps {
+  readonly psdAggregate?: IPsdAggregate;
+}
+
+/**
+ * StudioContainer (smart container):
+ * Owns `selectedFile`, `psdDoc`, `inspectState`, `serverPath` (editable
+ * text field, labelled "server path (optional, for manual inspect)").
+ * Drives `client.inspectFull(serverPath)` on manual re-inspect,
+ * maps client-side `psdDoc` layers into passive `StudioLanding` props,
+ * and on RENDER uploads the picked file (if any) before calling
+ * `startRender(serverPath)`.
+ */
+export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerProps = {}) {
+  const client = useOptionalClient();
+  const psdAggregate = useMemo(
+    () => injectedPsd ?? createPsdAggregate(),
+    [injectedPsd],
+  );
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [psdDoc, setPsdDoc] = useState<PsdDocumentVO | null>(null);
+  // Prefill the server-path field from the persisted active run's inputPath
+  // so re-entering Studio after navigating to #queue resumes the path.
+  const [serverPath, setServerPath] = useState<string>(() => {
+    const stored = loadActiveRun();
+    return stored?.inputPath ?? "";
+  });
+  const [inspectState, setInspectState] = useState<InspectState>({
+    status: "idle",
+  });
+  // Tracks client-side layer edits (remove / rearrange) applied to a
+  // server-inspected document. Kept separate from `inspectState.doc` so the
+  // original inspect payload stays intact while edits accumulate. Cleared
+  // whenever a new inspect/pick replaces the source document.
+  const [editedInspectDoc, setEditedInspectDoc] =
+    useState<PsdDocumentVO | null>(null);
+  const [activeLayerId, setActiveLayerId] = useState<string | null>(null);
+
+  const [activeRunId, setActiveRunId] = useState<string | null>(null);
+  const [currentStage, setCurrentStage] = useState<string>("idle");
+  const [currentPercent, setCurrentPercent] = useState<number>(0);
+
+  useEffect(() => {
+    if (!client || !activeRunId) return;
+    // Only subscribe to progress while the Studio page is the active route.
+    if (window.location.hash.slice(1) !== "studio") return;
+    const unsub = watchProgress(client, activeRunId, {
+      onStatus: () => {},
+      onState: (stageObj) => setCurrentStage(stageObj.stage),
+      onProgress: (snapshot) => {
+        setCurrentStage(snapshot.stage);
+        setCurrentPercent(snapshot.percent);
+      },
+      onComplete: () => {
+        setCurrentStage("completed");
+        setCurrentPercent(100);
+      },
+      onError: () => {
+        setCurrentStage("failed");
+      },
+    });
+    return unsub;
+  }, [client, activeRunId]);
+
+  function executeInspect(path: string) {
+    if (!client) {
+      setInspectState({
+        status: "error",
+        error: new Error("Server client not available"),
+      });
+      return;
+    }
+    const target = path.trim();
+    if (!target) {
+      setInspectState({
+        status: "error",
+        error: new Error("Server path cannot be empty"),
+      });
+      return;
+    }
+    setInspectState({ status: "loading" });
+    inspectFull(client, target)
+      .then((doc) => {
+        setEditedInspectDoc(null);
+        setActiveLayerId(doc.layers[0]?.name ? "layer-0" : null);
+        setInspectState({ status: "ready", doc });
+      })
+      .catch((err: unknown) => {
+        setInspectState({
+          status: "error",
+          error: err instanceof Error ? err : new Error(String(err)),
+        });
+      });
+  }
+
+  function handlePickFile(file: File) {
+    setSelectedFile(file);
+    setPsdDoc(null);
+    setEditedInspectDoc(null);
+    setActiveLayerId(null);
+    if (!psdAggregate) {
+      setInspectState({
+        status: "error",
+        error: new Error("PSD aggregate not available"),
+      });
+      return;
+    }
+    setInspectState({ status: "loading" });
+    psdAggregate
+      .execute({ operation: "validate", file })
+      .then((out) => {
+        if (!out.validation?.valid) {
+          setInspectState({
+            status: "error",
+            error: new Error(
+              out.validation?.errors?.join("; ") || "Invalid PSD file",
+            ),
+          });
+          return;
+        }
+        return parsePsdFile(file).then((doc) => {
+          // Issue #307: a document with zero layers is a corrupt/invalid
+          // PSD (missing layer and mask info section); surface the error
+          // instead of showing an empty layer panel.
+          if (doc.layerCount === 0) {
+            setInspectState({
+              status: "error",
+              error: new Error(
+                `Invalid PSD file: no layers found in ${file.name} (missing or empty layer and mask info section)`,
+              ),
+            });
+            return;
+          }
+          setPsdDoc(doc);
+          setActiveLayerId(doc.layers[0]?.id ?? null);
+          setInspectState({ status: "ready" });
+        });
+      })
+      .catch((err: unknown) => {
+        setInspectState({
+          status: "error",
+          error: err instanceof Error ? err : new Error(String(err)),
+        });
+      });
+  }
+
+  function handleReinspect() {
+    if (serverPath.trim()) {
+      executeInspect(serverPath);
+    }
+  }
+
+  async function handleRender(_settings: { quality: string; resolution: string }) {
+    if (!client) {
+      setInspectState({
+        status: "error",
+        error: new Error("Server client not available"),
+      });
+      return;
+    }
+    let pathToRender = "";
+    if (selectedFile) {
+      try {
+        const uploaded = await uploadFile(client, selectedFile);
+        pathToRender = uploaded.path;
+        if (!pathToRender) {
+          setInspectState({
+            status: "error",
+            error: new Error("Upload succeeded but server returned no path"),
+          });
+          return;
+        }
+        setServerPath(pathToRender);
+      } catch (err: unknown) {
+        setInspectState({
+          status: "error",
+          error: err instanceof Error ? err : new Error(String(err)),
+        });
+        return;
+      }
+    } else {
+      pathToRender = serverPath.trim();
+      if (!pathToRender) {
+        setInspectState({
+          status: "error",
+          error: new Error(
+            "Pick a PSD file or enter a server path before rendering",
+          ),
+        });
+        return;
+      }
+    }
+    try {
+      const { runId } = await startRender(client, pathToRender);
+      persistActiveRun(runId, pathToRender);
+      setActiveRunId(runId);
+      setCurrentStage("planning");
+      setCurrentPercent(0);
+      window.location.hash = "#queue";
+    } catch (err: unknown) {
+      setInspectState({
+        status: "error",
+        error: err instanceof Error ? err : new Error(String(err)),
+      });
+    }
+  }
+
+  const layers: readonly StudioLayerRow[] | undefined = useMemo(() => {
+    if (psdDoc) {
+      return psdDoc.layers.map((layer: LayerVO) => ({
+        id: layer.id,
+        label: layer.name,
+        visible: layer.visible,
+        classification: layer.classification ?? "",
+      }));
+    }
+    if (editedInspectDoc) {
+      return editedInspectDoc.layers.map((layer: LayerVO) => ({
+        id: layer.id,
+        label: layer.name,
+        visible: layer.visible,
+        classification: layer.classification ?? "",
+      }));
+    }
+    if (inspectState.doc) {
+      return inspectState.doc.layers.map((layer, index) => ({
+        id: `layer-${index}`,
+        label: layer.name,
+        visible: layer.visible,
+        classification: layer.classification,
+      }));
+    }
+    return undefined;
+  }, [psdDoc, editedInspectDoc, inspectState.doc]);
+
+  // Builds an in-memory PsdDocumentVO from the inspect payload if not yet converted
+  const resolveCurrentDoc = useCallback((): PsdDocumentVO | null => {
+    if (psdDoc) return psdDoc;
+    if (editedInspectDoc) return editedInspectDoc;
+    if (inspectState.doc) {
+      const inspectLayers: LayerVO[] = inspectState.doc.layers.map((l, index) => ({
+        id: `layer-${index}`,
+        name: l.name,
+        visible: l.visible,
+        bounds: l.bounds,
+        classification: l.classification,
+      }));
+      return {
+        width: inspectState.doc.width,
+        height: inspectState.doc.height,
+        layerCount: inspectLayers.length,
+        layers: inspectLayers,
+      };
+    }
+    return null;
+  }, [psdDoc, editedInspectDoc, inspectState.doc]);
+
+  const handleSelectLayer = useCallback((layerId: string) => {
+    setActiveLayerId(layerId);
+  }, []);
+
+  const handleRemoveLayer = useCallback(async (layerId: string) => {
+    const currentDoc = resolveCurrentDoc();
+    if (!currentDoc) return;
+    try {
+      const out = await psdAggregate.execute({
+        operation: "remove_layer",
+        document: currentDoc,
+        layerId,
+      });
+      if (out.document) {
+        if (psdDoc) {
+          setPsdDoc(out.document);
+        } else {
+          setEditedInspectDoc(out.document);
+        }
+        setActiveLayerId((prev) => {
+          if (prev === layerId) {
+            return out.document?.layers[0]?.id ?? null;
+          }
+          return prev;
+        });
+      }
+    } catch (err: unknown) {
+      console.error("remove_layer failed", err);
+    }
+  }, [resolveCurrentDoc, psdAggregate, psdDoc]);
+
+  const handleRearrangeLayers = useCallback(async (fromIndex: number, toIndex: number) => {
+    const currentDoc = resolveCurrentDoc();
+    if (!currentDoc) return;
+    try {
+      const out = await psdAggregate.execute({
+        operation: "rearrange_layers",
+        document: currentDoc,
+        fromIndex,
+        toIndex,
+      });
+      if (out.document) {
+        if (psdDoc) {
+          setPsdDoc(out.document);
+        } else {
+          setEditedInspectDoc(out.document);
+        }
+      }
+    } catch (err: unknown) {
+      console.error("rearrange_layers failed", err);
+    }
+  }, [resolveCurrentDoc, psdAggregate, psdDoc]);
+
+  const fileMeta: StudioFileMeta | undefined = useMemo(() => {
+    if (psdDoc) {
+      const name = psdDoc.sourceFile?.name ?? selectedFile?.name ?? "document.psd";
+      const sizeBytes = psdDoc.sourceFile?.sizeBytes ?? selectedFile?.size ?? 0;
+      const sizeLabel = sizeBytes > 0
+        ? `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`
+        : "";
+      const dims = psdDoc.width > 0 && psdDoc.height > 0
+        ? `${psdDoc.width} × ${psdDoc.height}`
+        : "";
+      return {
+        name,
+        sizeLabel,
+        dimensions: dims,
+        layerCount: psdDoc.layerCount,
+      };
+    }
+    if (inspectState.doc) {
+      return {
+        name:
+          selectedFile?.name ??
+          serverPath.split(/[/\\]/).filter(Boolean).pop() ??
+          "document.psd",
+        sizeLabel: selectedFile
+          ? `${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB`
+          : "",
+        dimensions: `${inspectState.doc.width} × ${inspectState.doc.height}`,
+        layerCount: editedInspectDoc?.layerCount ?? inspectState.doc.layer_count,
+      };
+    }
+    if (selectedFile) {
+      return {
+        name: selectedFile.name,
+        sizeLabel: `${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB`,
+      };
+    }
+    return undefined;
+  }, [psdDoc, inspectState.doc, selectedFile, serverPath]);
+
+  const progress = useMemo(
+    () => (activeRunId ? { percent: currentPercent, stage: currentStage } : null),
+    [activeRunId, currentPercent, currentStage],
+  );
+
+  return createElement(
+    "div",
+    {
+      className: "pt-studio-container",
+      style: {
+        display: "flex",
+        flexDirection: "column",
+        flex: 1,
+        minHeight: 0,
+        width: "100%",
+      },
+    },
+    createElement(
+      "div",
+      {
+        className: "pt-studio-server-path-bar",
+        "data-testid": "studio-server-path-bar",
+        style: {
+          display: "flex",
+          alignItems: "center",
+          gap: "12px",
+          padding: "8px 20px",
+          background: "rgba(10, 14, 23, 0.95)",
+          borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
+          fontSize: "12px",
+          zIndex: 2,
+        },
+      },
+      createElement(
+        "label",
+        {
+          htmlFor: "pt-studio-server-path-input",
+          title:
+            "Type or paste the full absolute path to a PSD already on the server. Only needed if you did not pick a file from your computer.",
+          style: {
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "6px",
+            color: "var(--pt-muted, #8b919d)",
+            fontWeight: 500,
+            whiteSpace: "nowrap",
+            cursor: "help",
+          },
+        },
+        createElement(
+          "span",
+          { className: "material-symbols-outlined", style: { fontSize: "16px" } },
+          "dns",
+        ),
+        "server path (optional, for manual inspect):",
+      ),
+      createElement("input", {
+        id: "pt-studio-server-path-input",
+        "data-testid": "studio-server-path-input",
+        type: "text",
+        "aria-label": "server path (optional, for manual inspect)",
+        title: "Type or paste the full absolute path to the PSD on the server",
+        value: serverPath,
+        onChange: (e) =>
+          setServerPath(e.target.value),
+        onKeyDown: (e) => {
+          if (e.key === "Enter") handleReinspect();
+        },
+        placeholder: "/absolute/path/to/design.psd",
+        style: {
+          flex: 1,
+          background: "rgba(255, 255, 255, 0.05)",
+          border: "1px solid rgba(255, 255, 255, 0.15)",
+          borderRadius: "4px",
+          padding: "4px 10px",
+          color: "#ffffff",
+          fontFamily: "var(--pt-font-mono, monospace)",
+          fontSize: "12px",
+          outline: "none",
+        },
+      }),
+      createElement(
+        "button",
+        {
+          type: "button",
+          "data-testid": "studio-server-path-inspect-btn",
+          onClick: handleReinspect,
+          disabled: inspectState.status === "loading" || !serverPath.trim(),
+          style: {
+            padding: "4px 12px",
+            borderRadius: "4px",
+            background: "var(--pt-primary, #6366f1)",
+            color: "#ffffff",
+            border: "none",
+            fontSize: "12px",
+            fontWeight: 500,
+            cursor:
+              inspectState.status === "loading" || !serverPath.trim()
+                ? "not-allowed"
+                : "pointer",
+            opacity:
+              inspectState.status === "loading" || !serverPath.trim() ? 0.6 : 1,
+          },
+        },
+        inspectState.status === "loading" ? "Inspecting..." : "Inspect",
+      ),
+      inspectState.status === "error" && inspectState.error
+        ? createElement(
+            "span",
+            {
+              "data-testid": "studio-server-path-error",
+              style: { color: "#ef4444", fontSize: "11px" },
+            },
+            inspectState.error.message,
+          )
+        : null,
+      inspectState.status === "ready"
+        ? createElement(
+            "span",
+            {
+              "data-testid": "studio-server-path-ready",
+              style: {
+                color: "#10b981",
+                fontSize: "11px",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "4px",
+              },
+            },
+            createElement(
+              "span",
+              {
+                className: "material-symbols-outlined",
+                style: { fontSize: "14px" },
+              },
+              "check",
+            ),
+            "Inspected",
+          )
+        : null,
+    ),
+    createElement(StudioLanding, {
+      onPickFile: handlePickFile,
+      onReinspect: handleReinspect,
+      onRender: handleRender,
+      onSelectLayer: handleSelectLayer,
+      onRemoveLayer: handleRemoveLayer,
+      onRearrangeLayers: handleRearrangeLayers,
+      layers,
+      activeLayerId: activeLayerId ?? undefined,
+      fileMeta,
+      runId: activeRunId,
+      progress,
+    }),
+  );
+}

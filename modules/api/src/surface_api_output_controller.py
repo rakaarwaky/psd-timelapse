@@ -26,7 +26,11 @@ from modules.shared.src.system.contract_system_aggregate import (
     ISystemAggregate,
 )
 from modules.shared.src.system.taxonomy_system_error import SystemErrorCode
-from modules.shared.src.system.taxonomy_system_vo import RunResultVO
+from modules.shared.src.system.taxonomy_system_vo import (
+    RunResultVO,
+    SystemOperationVO,
+    SystemRequestVO,
+)
 
 
 class OutputController:
@@ -92,7 +96,13 @@ class OutputController:
         identifier = parse_run_id(run_id)
         if identifier is None:
             raise invalid_run_id(run_id)
-        result = self._orchestrator.get_run_result(identifier)
+        result_response = self._orchestrator.execute(
+            SystemRequestVO(
+                operation=SystemOperationVO.GET_RUN_RESULT,
+                run_id=identifier,
+            )
+        )
+        result = result_response.result
         if result is None:
             raise run_not_found(run_id)
         return result

@@ -22,6 +22,10 @@ from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.system.contract_system_aggregate import ISystemAggregate
 from modules.shared.src.system.taxonomy_system_error import SystemErrorCode
+from modules.shared.src.system.taxonomy_system_vo import (
+    SystemOperationVO,
+    SystemRequestVO,
+)
 
 _LOGGER = logging.getLogger(LOGGER_NAME)
 
@@ -78,7 +82,17 @@ class UploadController:
                 stage=PipelineStage.VALIDATING,
             )
 
-        config = self._orchestrator.load_config()
+        config_response = self._orchestrator.execute(
+            SystemRequestVO(operation=SystemOperationVO.LOAD_CONFIG)
+        )
+        if config_response.config is None:
+            raise ApiTransportError(
+                status_code=500,
+                code=SystemErrorCode.VALIDATION_FAILED.value,
+                message="Configuration not available for upload",
+                stage=PipelineStage.VALIDATING,
+            )
+        config = config_response.config
         upload_dir = Path(config.workspace_dir.value) / "uploads"
         upload_dir.mkdir(parents=True, exist_ok=True)
         saved_name = f"{uuid.uuid4()}.psd"

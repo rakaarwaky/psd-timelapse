@@ -11,21 +11,29 @@
  * primitives; no business rules, no cross-layer imports.
  */
 
+import type {
+  PsdErrorCauseVO,
+  PsdErrorCodeVO,
+  PsdErrorMessageVO,
+  PsdErrorRetryableVO,
+  PsdErrorStatusVO,
+} from "./taxonomy_psd_vo.js";
+
 // ── Base ───────────────────────────────────────────────────
 
 export class PsdError extends Error {
-  readonly code: string;
-  readonly retryable: boolean;
-  readonly status?: number;
+  readonly code: PsdErrorCodeVO;
+  readonly retryable: PsdErrorRetryableVO;
+  readonly status?: PsdErrorStatusVO;
 
   constructor(
-    message: string,
-    code: string = "PSD_ERROR",
-    retryable: boolean = false,
-    status?: number,
-    cause?: Error,
+    message: PsdErrorMessageVO,
+    code: PsdErrorCodeVO = { value: "PSD_ERROR" },
+    retryable: PsdErrorRetryableVO = { value: false },
+    status?: PsdErrorStatusVO,
+    cause?: PsdErrorCauseVO,
   ) {
-    super(message, cause !== undefined ? { cause } : undefined);
+    super(message.value, cause?.value !== undefined ? { cause: cause.value } : undefined);
     this.name = "PsdError";
     this.code = code;
     this.retryable = retryable;
@@ -36,8 +44,8 @@ export class PsdError extends Error {
 // ── Parse ──────────────────────────────────────────────────
 
 export class PsdParseError extends PsdError {
-  constructor(message: string, code: string = "PSD_PARSE_ERROR", cause?: Error) {
-    super(message, code, false, undefined, cause);
+  constructor(message: PsdErrorMessageVO, code: PsdErrorCodeVO = { value: "PSD_PARSE_ERROR" }, cause?: PsdErrorCauseVO) {
+    super(message, code, { value: false }, undefined, cause);
     this.name = "PsdParseError";
   }
 }
@@ -45,8 +53,8 @@ export class PsdParseError extends PsdError {
 // ── Validation ─────────────────────────────────────────────
 
 export class PsdValidationError extends PsdError {
-  constructor(message: string, code: string = "PSD_VALIDATION_ERROR", cause?: Error) {
-    super(message, code, false, undefined, cause);
+  constructor(message: PsdErrorMessageVO, code: PsdErrorCodeVO = { value: "PSD_VALIDATION_ERROR" }, cause?: PsdErrorCauseVO) {
+    super(message, code, { value: false }, undefined, cause);
     this.name = "PsdValidationError";
   }
 }

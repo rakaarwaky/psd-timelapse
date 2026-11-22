@@ -9,7 +9,12 @@
  * implementation; mandatory import of taxonomy.
  */
 
-import type { PsdDocumentVO, PsdValidationVO } from "./taxonomy_psd_vo.js";
+import type {
+  LayerIdVO,
+  LayerIndexVO,
+  PsdDocumentVO,
+  PsdValidationVO,
+} from "./taxonomy_psd_vo.js";
 
 /** PSD file/document validation protocol. */
 export interface IPsdValidateProtocol {
@@ -19,15 +24,23 @@ export interface IPsdValidateProtocol {
 
 /** Layer rearrange / sort protocol. */
 export interface IPsdLayerRearrangeProtocol {
-  rearrangeLayers(document: PsdDocumentVO, fromIndex: number, toIndex: number): PsdDocumentVO;
+  rearrangeLayers(
+    document: PsdDocumentVO,
+    fromIndex: LayerIndexVO,
+    toIndex: LayerIndexVO,
+  ): PsdDocumentVO;
 }
 
 /** Layer visibility toggle protocol. */
 export interface IPsdLayerVisibilityProtocol {
-  toggleVisibility(document: PsdDocumentVO, layerId: string, visible: boolean): PsdDocumentVO;
+  toggleVisibility(
+    document: PsdDocumentVO,
+    layerId: LayerIdVO,
+    visible: boolean,
+  ): PsdDocumentVO;
 }
 
 /** Layer remove protocol. */
 export interface IPsdLayerRemoveProtocol {
-  removeLayer(document: PsdDocumentVO, layerId: string): PsdDocumentVO;
+  removeLayer(document: PsdDocumentVO, layerId: LayerIdVO): PsdDocumentVO;
 }

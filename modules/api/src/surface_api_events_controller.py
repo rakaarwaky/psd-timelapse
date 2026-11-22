@@ -35,6 +35,10 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.system.contract_system_aggregate import (
     ISystemAggregate,
 )
+from modules.shared.src.system.taxonomy_system_vo import (
+    SystemOperationVO,
+    SystemRequestVO,
+)
 
 _TERMINAL_STAGES = frozenset(
     {PipelineStage.COMPLETED, PipelineStage.FAILED, PipelineStage.CANCELLED}
@@ -83,13 +87,26 @@ class EventsController:
 
     def _is_known(self, run_id: Uuid) -> bool:
         """Return True when the controller still tracks this run or its evidence."""
-        if self._orchestrator.get_run_result(run_id) is not None:
-            return True
         try:
-            snapshot = self._orchestrator.get_progress(run_id)
+            result_response = self._orchestrator.execute(
+                SystemRequestVO(
+                    operation=SystemOperationVO.GET_RUN_RESULT,
+                    run_id=run_id,
+                )
+            )
+            if result_response.result is not None:
+                return True
+            progress_response = self._orchestrator.execute(
+                SystemRequestVO(
+                    operation=SystemOperationVO.GET_PROGRESS,
+                    run_id=run_id,
+                )
+            )
+            if progress_response.progress is None:
+                return False
+            return progress_response.progress.run_id == run_id
         except (KeyError, RuntimeError):
             return False
-        return snapshot.run_id == run_id
 
     def _opening_state(self, run_id: Uuid) -> dict[str, object] | None:
         """Return the run's current state payload for the stream's first frame.
@@ -98,14 +115,26 @@ class EventsController:
         progress snapshot; a run that vanished between the 404 guard and this
         read yields ``None`` and the stream simply carries no state frame.
         """
-        result = self._orchestrator.get_run_result(run_id)
+        result_response = self._orchestrator.execute(
+            SystemRequestVO(
+                operation=SystemOperationVO.GET_RUN_RESULT,
+                run_id=run_id,
+            )
+        )
+        result = result_response.result
         if result is not None and result.state in _TERMINAL_STAGES:
             return state_payload(result.state, run_id, terminal=True)
         try:
-            snapshot = self._orchestrator.get_progress(run_id)
+            progress_response = self._orchestrator.execute(
+                SystemRequestVO(
+                    operation=SystemOperationVO.GET_PROGRESS,
+                    run_id=run_id,
+                )
+            )
         except (KeyError, RuntimeError):
             return None
-        if snapshot.run_id != run_id:
+        snapshot = progress_response.progress
+        if snapshot is None or snapshot.run_id != run_id:
             return None
         return state_payload(snapshot.progress.stage, run_id, terminal=False)
 
@@ -122,12 +151,24 @@ class EventsController:
             seq += 1
         last_progress: dict[str, object] | None = None
         while True:
-            result = self._orchestrator.get_run_result(run_id)
+            result_response = self._orchestrator.execute(
+                SystemRequestVO(
+                    operation=SystemOperationVO.GET_RUN_RESULT,
+                    run_id=run_id,
+                )
+            )
+            result = result_response.result
             if result is not None and result.state in _TERMINAL_STAGES:
                 yield _event("terminal", run_result_payload(result), seq)
                 return
             try:
-                snapshot = self._orchestrator.get_progress(run_id)
+                progress_response = self._orchestrator.execute(
+                    SystemRequestVO(
+                        operation=SystemOperationVO.GET_PROGRESS,
+                        run_id=run_id,
+                    )
+                )
+                snapshot = progress_response.progress
             except (KeyError, RuntimeError):
                 snapshot = None
             if snapshot is not None and snapshot.run_id == run_id:

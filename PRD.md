@@ -214,7 +214,7 @@ Scripting module reads the PSD file, classifies layers, computes sequential timi
 2. Layers are classified and timing is computed.
 3. The scripting manifest is written for Animator.
 
-### PR-PSD-010: queue
+### PR-PSD-010: psd
 
 #### User Stories
 
@@ -232,7 +232,7 @@ Shared module provides taxonomy value objects, state constants, and common error
 2. Modules import shared types.
 3. No module duplicates shared definitions.
 
-### PR-PSD-011: renderer
+### PR-PSD-011: queue
 
 #### User Stories
 
@@ -250,7 +250,7 @@ Scripting module reads the PSD file, classifies layers, computes sequential timi
 2. Layers are classified and timing is computed.
 3. The scripting manifest is written for Animator.
 
-### PR-PSD-012: scripting
+### PR-PSD-012: renderer
 
 #### User Stories
 
@@ -268,7 +268,7 @@ Shell surface is a passive React layout (`ShellLayout`) that composes the shared
 2. `ShellLayout` renders the header, optional hero, content, and footer slots.
 3. The `pt-shell pt-app-page` wrapper activates the shared dark glassmorphism canvas.
 
-### PR-PSD-013: shell
+### PR-PSD-013: scripting
 
 #### User Stories
 
@@ -286,7 +286,7 @@ Studio landing surface is a passive React surface that sells Timelapse Studio wi
 2. Studio landing page renders.
 3. CTA routes to the dashboard.
 
-### PR-PSD-014: studio
+### PR-PSD-014: shell
 
 #### User Stories
 
@@ -304,7 +304,25 @@ Studio landing surface is a passive React surface that sells Timelapse Studio wi
 2. Studio landing page renders.
 3. CTA routes to the dashboard.
 
-### PR-PSD-015: system
+### PR-PSD-015: studio
+
+#### User Stories
+
+| As a | I want | So that | Priority |
+|------|--------|---------|----------|
+| Operator | to have system configuration and logging | The pipeline runs with proper evidence and diagnostics | P0 |
+
+#### Proposed Solution
+
+System module provides configuration, evidence, logging, progress, pipeline, and workspace capabilities for the render pipeline.
+
+#### Main User Flow
+
+1. System configuration is loaded.
+2. Pipeline progress is tracked.
+3. Evidence and logs are written.
+
+### PR-PSD-016: system
 
 #### User Stories
 

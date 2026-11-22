@@ -77,7 +77,12 @@ from modules.shared.src.system.taxonomy_system_utility_vo import (
     LOOPBACK_ORIGIN_REGEX,
     hosted_profile_enabled,
 )
-from modules.shared.src.system.taxonomy_system_vo import RenderRequestVO
+from modules.shared.src.system.taxonomy_system_vo import (
+    MessageVO,
+    RenderRequestVO,
+    SystemOperationVO,
+    SystemRequestVO,
+)
 
 #: App logger held by the stdlib manager, configured by the app logging
 #: capability through the wiring in the root layer (ARCHITECTURE.md § 12).
@@ -192,36 +197,60 @@ class ApiController:
 
     def health(self) -> dict[str, str]:
         """Return service liveness and current controller state."""
+        response = self._orchestrator.execute(
+            SystemRequestVO(operation=SystemOperationVO.GET_STATE)
+        )
+        state = response.state
         return {
             "status": "ok",
-            "state": self._orchestrator.get_state().value,
+            "state": state.value if state is not None else "idle",
         }
 
     def get_config(self) -> dict[str, object]:
         """Return validated local System configuration."""
-        return config_payload(self._orchestrator.load_config())
+        response = self._orchestrator.execute(
+            SystemRequestVO(operation=SystemOperationVO.LOAD_CONFIG)
+        )
+        if response.config is None:
+            raise SystemControllerError(
+                SystemControllerError.__dataclass_fields__["code"].default,
+                MessageVO(value="Configuration not available"),
+            )
+        return config_payload(response.config)
 
     def start_render(self, request: StartRenderRequest) -> dict[str, object]:
         """Start one render and return its handle."""
         try:
-            handle = self._orchestrator.start_render(
-                RenderRequestVO(
-                    input_path=PsdFilePathVO(value=request.input_path),
-                    output_path=_validated_output_path(
-                        request.output_path, self._managed_output_dirs()
+            response = self._orchestrator.execute(
+                SystemRequestVO(
+                    operation=SystemOperationVO.START_RENDER,
+                    request=RenderRequestVO(
+                        input_path=PsdFilePathVO(value=request.input_path),
+                        output_path=_validated_output_path(
+                            request.output_path, self._managed_output_dirs()
+                        ),
                     ),
                 )
             )
+            if response.handle is None:
+                raise SystemControllerError(
+                    SystemControllerError.__dataclass_fields__["code"].default,
+                    MessageVO(value="Render did not return a handle"),
+                )
+            return run_handle_payload(response.handle)
         except SystemControllerError as exc:
             raise transport_error(exc) from exc
-        return run_handle_payload(handle)
 
     def _managed_output_dirs(self) -> tuple[Path, ...]:
         """Return the directories this transport is allowed to write into."""
-        config = self._orchestrator.load_config()
+        response = self._orchestrator.execute(
+            SystemRequestVO(operation=SystemOperationVO.LOAD_CONFIG)
+        )
+        if response.config is None:
+            return (XDGPaths.data_dir(),)
         return (
-            Path(config.output_dir.value),
-            Path(config.workspace_dir.value),
+            Path(response.config.output_dir.value),
+            Path(response.config.workspace_dir.value),
             XDGPaths.data_dir(),
         )
 
@@ -231,19 +260,32 @@ class ApiController:
         if identifier is None:
             raise invalid_run_id(run_id)
         try:
-            snapshot = self._orchestrator.get_progress(identifier)
+            response = self._orchestrator.execute(
+                SystemRequestVO(
+                    operation=SystemOperationVO.GET_PROGRESS,
+                    run_id=identifier,
+                )
+            )
+            if response.progress is None:
+                raise KeyError(f"Unknown render run: {identifier}")
+            return progress_payload(response.progress)
         except KeyError as exc:
             raise run_not_found(run_id) from exc
         except RuntimeError as exc:
             raise _state_error(run_id, exc) from exc
-        return progress_payload(snapshot)
 
     def get_result(self, run_id: str) -> dict[str, object]:
         """Return terminal run evidence, or 404 if not available."""
         identifier = parse_run_id(run_id)
         if identifier is None:
             raise invalid_run_id(run_id)
-        result = self._orchestrator.get_run_result(identifier)
+        response = self._orchestrator.execute(
+            SystemRequestVO(
+                operation=SystemOperationVO.GET_RUN_RESULT,
+                run_id=identifier,
+            )
+        )
+        result = response.result
         if result is None:
             raise run_not_found(run_id)
         return run_result_payload(result)
@@ -253,8 +295,13 @@ class ApiController:
         identifier = parse_run_id(run_id)
         if identifier is None:
             raise invalid_run_id(run_id)
-        cancelled = self._orchestrator.cancel_render(identifier)
-        return {"cancelled": cancelled.value}
+        response = self._orchestrator.execute(
+            SystemRequestVO(
+                operation=SystemOperationVO.CANCEL_RENDER,
+                run_id=identifier,
+            )
+        )
+        return {"cancelled": response.cancelled}
 
     def retry_render(self, run_id: str) -> dict[str, object]:
         """Retry one terminal run and return its new handle."""
@@ -262,12 +309,19 @@ class ApiController:
         if identifier is None:
             raise invalid_run_id(run_id)
         try:
-            handle = self._orchestrator.retry_render(identifier)
+            response = self._orchestrator.execute(
+                SystemRequestVO(
+                    operation=SystemOperationVO.RETRY_RENDER,
+                    run_id=identifier,
+                )
+            )
+            if response.handle is None:
+                raise KeyError(f"Unknown render run: {run_id}")
+            return run_handle_payload(response.handle)
         except SystemControllerError as exc:
             raise transport_error(exc) from exc
         except KeyError as exc:
             raise run_not_found(run_id) from exc
-        return run_handle_payload(handle)
 
 
 def _validated_output_path(

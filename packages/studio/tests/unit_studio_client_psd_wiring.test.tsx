@@ -18,7 +18,7 @@ import { render, screen, fireEvent, waitFor, act } from "@testing-library/react"
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 
 import { ClientProvider } from "../../shell/src/surface_client_hook";
-import { StudioContainer } from "../../root_web_smart_container";
+import { StudioContainer } from "../../root_web_studio_container";
 import type { IClientAggregate } from "../../shared/src/client/contract_client_aggregate";
 import { createPsdAggregate } from "../../psd/src/root_psd_container";
 import type {

@@ -299,7 +299,7 @@ export class ClientOrchestrator implements IClientAggregate {
     return { operation: _operation };
   }
 
-  // ─── Block 2b: Direct-method convenience wrappers ───
+  // ─── Block 2: Module Contract ───
   // These delegate to execute() and unwrap the relevant output field.
 
   async inspect(inputPath: string, signal?: AbortSignal): Promise<PsdDocumentInfoVO> {
