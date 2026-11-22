@@ -219,4 +219,3 @@ The renderer is compute-agnostic: it runs on a headless surfaceless EGL/PyOpenGL
 | ROADMAP.md | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | ARCHITECTURE.md | System boundaries, tech stack, and infrastructure | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | BACKLOG.md | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| DESIGN.md | UI and component layout | [DESIGN.md](DESIGN.md) |

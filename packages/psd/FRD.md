@@ -178,20 +178,13 @@ The `packages/psd/` package owns client-side PSD document handling: parse a user
 
 ## Public Interface
 
-### Protocol API
-
-| Protocol | Method | Seam Responsibility |
-|----------|--------|---------------------|
-| `IPsdValidateProtocol` | `validatePsdFile`, `validatePsdDocument` | PSD file/document validation (extension + magic bytes) |
-| `IPsdLayerRearrangeProtocol` | `rearrangeLayers` | Immutable layer reorder / sort |
-| `IPsdLayerVisibilityProtocol` | `toggleVisibility` | Immutable layer hide/show |
-| `IPsdLayerRemoveProtocol` | `removeLayer` | Immutable layer removal |
-
-### Aggregate API
-
-| Aggregate | Method | Seam Responsibility |
-|-----------|--------|---------------------|
-| `IPsdAggregate` | `execute(input)` | Single dispatch over `PsdEditOperationVO` |
+| Aspect | Detail |
+|--------|--------|
+| Agent | `PsdOrchestrator` |
+| Aggregate | `IPsdAggregate` |
+| Method | `execute` |
+| Request | `PsdEditOperationVO` |
+| Response | `PsdEditResultVO` |
 
 ## Reference
 

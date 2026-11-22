@@ -263,18 +263,17 @@ The client capabilities layer owns the concrete HTTP transport, domain-specific 
 | Target Metric | Value |
 |---------------|-------|
 | Upload endpoints | 1 (/upload) |
+
 ## Public Interface
 
-### Protocol API
+| Aspect | Detail |
+|--------|--------|
+| Agent | `ClientOrchestrator` |
+| Aggregate | `IClientAggregate` |
+| Method | `execute` |
+| Request | `ClientExecuteInput` |
+| Response | `ClientExecuteOutput` |
 
-| Protocol | Method | Seam Responsibility |
-|----------|--------|---------------------|
-| `IClientTransportProtocol` | `get`, `post` | HTTP transport with error normalization and timeout composition |
-| `IClientInspectProtocol` | `inspectPsd` | PSD input path validation and layer inspection dispatch |
-| `IClientRenderProtocol` | `startRender`, `getProgress`, `getResult`, `getView`, `getOutputMeta`, `cancelRender`, `retryRender` | Render execution lifecycle, progress polling, and cancellation |
-| `IClientStreamProtocol` | `subscribeEvents` | Server-Sent Events telemetry streaming and callback dispatch |
-| `IClientSystemProtocol` | `getHealth`, `getConfig` | System health check and configuration retrieval |
-| `IClientUploadProtocol` | `uploadFile` | Multipart PSD file upload to `/upload` |
 ## Reference
 
 | Artifact | Purpose | Link |
