@@ -2,302 +2,302 @@
   "benchmarks": {
     "modules/animator/benches/bench_animator_manifest_writer.py::test_bench_read_scripting_manifest": {
       "iterations": 1,
-      "max": 0.00018966100469697267,
-      "mean": 3.2287977915605255e-05,
-      "median": 3.337350062793121e-05,
-      "min": 2.0129002223256975e-05,
-      "rounds": 6556,
-      "stddev": 9.252696179363405e-06
+      "max": 4.119300001548254e-05,
+      "mean": 1.4958120635660532e-05,
+      "median": 1.4741000001095017e-05,
+      "min": 1.3661999986425144e-05,
+      "rounds": 5413,
+      "stddev": 1.3910321397232106e-06
     },
     "modules/animator/benches/bench_animator_manifest_writer.py::test_bench_to_json_serialization": {
       "iterations": 1,
-      "max": 0.0005841410020366311,
-      "mean": 0.0003093484776100614,
-      "median": 0.0002947210014099255,
-      "min": 0.0002784300013445318,
-      "rounds": 2921,
-      "stddev": 4.2774295337606036e-05
+      "max": 0.0004164919999993799,
+      "mean": 0.0002602822742629851,
+      "median": 0.0002583090000030097,
+      "min": 0.00024970600000528975,
+      "rounds": 3019,
+      "stddev": 1.0560470438975316e-05
     },
     "modules/animator/benches/bench_animator_manifest_writer.py::test_bench_write_animator_manifest_json": {
       "iterations": 1,
-      "max": 0.0019274939986644313,
-      "mean": 0.00041087571020279696,
-      "median": 0.0003843910017167218,
-      "min": 0.0003541529949870892,
-      "rounds": 2088,
-      "stddev": 7.353659998866518e-05
+      "max": 0.0027221219999944424,
+      "mean": 0.00035621958799067835,
+      "median": 0.0003499499999861655,
+      "min": 0.00031009100001710976,
+      "rounds": 2165,
+      "stddev": 6.418579168877316e-05
     },
     "modules/animator/benches/bench_brush_path.py::test_bench_generate_brush_path": {
       "iterations": 1,
-      "max": 0.01356667199434014,
-      "mean": 0.00048538560100629683,
-      "median": 0.0003665469994302839,
-      "min": 0.00032565899891778827,
-      "rounds": 1897,
-      "stddev": 0.0007161523276134799
+      "max": 0.0003553349999947386,
+      "mean": 0.0002503832965865316,
+      "median": 0.0002500359999828561,
+      "min": 0.00022892699999488286,
+      "rounds": 3193,
+      "stddev": 7.649328713619556e-06
     },
     "modules/animator/benches/bench_drag_path.py::test_bench_generate_drag_path[bottom-right]": {
       "iterations": 1,
-      "max": 0.0010172039983444847,
-      "mean": 0.00015842515498992846,
-      "median": 0.00014837749768048525,
-      "min": 0.00014183999883243814,
-      "rounds": 5866,
-      "stddev": 2.8064360312961394e-05
+      "max": 0.00019731800000499788,
+      "mean": 0.0001269998273382162,
+      "median": 0.0001256860000182769,
+      "min": 0.0001192869999897539,
+      "rounds": 4309,
+      "stddev": 5.8624540875751584e-06
     },
     "modules/animator/benches/bench_drag_path.py::test_bench_generate_drag_path[left]": {
       "iterations": 1,
-      "max": 0.0003177940016030334,
-      "mean": 0.0001586885459022233,
-      "median": 0.00015083699690876529,
-      "min": 0.00014380299398908392,
-      "rounds": 4805,
-      "stddev": 2.1215523443899793e-05
+      "max": 0.00019958999999403204,
+      "mean": 0.00012656390814005448,
+      "median": 0.00012543299999379087,
+      "min": 0.00011857100000156606,
+      "rounds": 5356,
+      "stddev": 4.981880255243082e-06
     },
     "modules/animator/benches/bench_drag_path.py::test_bench_generate_drag_path[top]": {
       "iterations": 1,
-      "max": 0.0016714969970053062,
-      "mean": 0.00011772758060722773,
-      "median": 0.00010858699533855543,
-      "min": 0.00010414799908176064,
-      "rounds": 6459,
-      "stddev": 3.0368759263055488e-05
+      "max": 0.0001544929999965916,
+      "mean": 9.118068494765252e-05,
+      "median": 9.00260000094022e-05,
+      "min": 8.651499999245971e-05,
+      "rounds": 8497,
+      "stddev": 4.213307545329634e-06
     },
     "modules/compositor/benches/bench_camera_projection.py::test_bench_camera_projection_anchoring_and_scaling": {
       "iterations": 1,
-      "max": 2.0389001292642206e-05,
-      "mean": 3.061817058569147e-06,
-      "median": 2.925997250713408e-06,
-      "min": 2.724998921621591e-06,
-      "rounds": 25905,
-      "stddev": 6.151067993452372e-07
+      "max": 9.043000000019674e-05,
+      "mean": 3.3690187116033806e-06,
+      "median": 3.5860000195953035e-06,
+      "min": 2.229000017450744e-06,
+      "rounds": 34898,
+      "stddev": 1.1336036521313263e-06
     },
     "modules/compositor/benches/bench_canvas_mapping.py::test_bench_build_canvas_mapping": {
       "iterations": 1,
-      "max": 1.2033000530209392e-05,
-      "mean": 1.3985234230450407e-06,
-      "median": 1.2929958757013083e-06,
-      "min": 1.18200114229694e-06,
-      "rounds": 64148,
-      "stddev": 3.7639675638785003e-07
+      "max": 2.7950999992754078e-05,
+      "mean": 1.7008927881848135e-06,
+      "median": 1.667999981691537e-06,
+      "min": 1.2090000041098392e-06,
+      "rounds": 57988,
+      "stddev": 4.714421317468179e-07
     },
     "modules/compositor/benches/bench_canvas_mapping.py::test_bench_canvas_mapping_coordinate_conversions": {
       "iterations": 1,
-      "max": 0.0001129849988501519,
-      "mean": 3.6351617882008415e-06,
-      "median": 3.396999090909958e-06,
-      "min": 3.215995093341917e-06,
-      "rounds": 30560,
-      "stddev": 1.0288373236015518e-06
+      "max": 3.261700001644385e-05,
+      "mean": 4.6430652878526924e-06,
+      "median": 4.55899998996756e-06,
+      "min": 3.563000007034134e-06,
+      "rounds": 20984,
+      "stddev": 7.4625335242114e-07
     },
     "modules/compositor/benches/bench_compositor_pipeline_frame.py::test_bench_full_compositor_single_frame_pipeline": {
       "iterations": 1,
-      "max": 0.34385510100401007,
-      "mean": 0.3367981292016339,
-      "median": 0.33893197100405814,
-      "min": 0.32722562800336163,
+      "max": 0.35524173400000336,
+      "mean": 0.3165569017999985,
+      "median": 0.30686182700000586,
+      "min": 0.30547797199997717,
       "rounds": 5,
-      "stddev": 0.006998963910019638
+      "stddev": 0.021668630797105248
     },
     "modules/compositor/benches/bench_design_mockup.py::test_bench_generate_design_mockup_frame": {
       "iterations": 1,
-      "max": 0.0017016650017467327,
-      "mean": 0.0012153377094025843,
-      "median": 0.0012060325025231577,
-      "min": 0.0009236260011675768,
-      "rounds": 86,
-      "stddev": 0.0001741610037815356
+      "max": 0.0009808929999906013,
+      "mean": 0.0008079668561143541,
+      "median": 0.0008070549999956711,
+      "min": 0.0007834040000034292,
+      "rounds": 139,
+      "stddev": 1.8702397603634795e-05
     },
     "modules/compositor/benches/bench_design_mockup.py::test_bench_infer_scene_space": {
       "iterations": 1,
-      "max": 3.274299524491653e-05,
-      "mean": 1.8158411522235782e-06,
-      "median": 1.7130005289800465e-06,
-      "min": 1.5929981600493193e-06,
-      "rounds": 66147,
-      "stddev": 5.477759093863251e-07
+      "max": 0.0001713380000012421,
+      "mean": 1.6580737224780248e-06,
+      "median": 1.594999986309631e-06,
+      "min": 1.3840000008258357e-06,
+      "rounds": 63739,
+      "stddev": 7.976099634793361e-07
     },
     "modules/compositor/benches/bench_design_mockup.py::test_bench_map_layers_base": {
       "iterations": 1,
-      "max": 0.004141744000662584,
-      "mean": 0.0012692801126713894,
-      "median": 0.0012373120043775998,
-      "min": 0.0009419199996045791,
-      "rounds": 709,
-      "stddev": 0.00020166324973921977
+      "max": 0.002456367000007731,
+      "mean": 0.0006928432611460897,
+      "median": 0.0006922299999985171,
+      "min": 0.0006635580000136088,
+      "rounds": 785,
+      "stddev": 6.718274484995432e-05
     },
     "modules/compositor/benches/bench_interaction_ui.py::test_bench_generate_interaction_ui_brush_frame": {
       "iterations": 1,
-      "max": 0.003848476000712253,
-      "mean": 0.0008040588948315105,
-      "median": 0.0007770970041747205,
-      "min": 0.000565123998967465,
-      "rounds": 817,
-      "stddev": 0.00016148690360076208
+      "max": 0.0023316189999889048,
+      "mean": 0.00037102097149379476,
+      "median": 0.00036271599999793125,
+      "min": 0.00035175800002207325,
+      "rounds": 1754,
+      "stddev": 5.064178927574667e-05
     },
     "modules/compositor/benches/bench_interaction_ui.py::test_bench_generate_interaction_ui_drag_frame": {
       "iterations": 1,
-      "max": 0.004025112000817899,
-      "mean": 0.0008760458041134078,
-      "median": 0.0008145489991875365,
-      "min": 0.0005549749985220842,
-      "rounds": 781,
-      "stddev": 0.00023316795359382847
+      "max": 0.0028488960000174757,
+      "mean": 0.00036516442090890616,
+      "median": 0.00035459449999564185,
+      "min": 0.00034666199999833225,
+      "rounds": 1100,
+      "stddev": 7.824926945355374e-05
     },
     "modules/compositor/benches/bench_photoshop_ui.py::test_bench_generate_photoshop_ui_frame": {
       "iterations": 1,
-      "max": 0.0045041420016787015,
-      "mean": 0.003700925915836706,
-      "median": 0.003580601500289049,
-      "min": 0.0033384459966327995,
-      "rounds": 12,
-      "stddev": 0.00035877832518760625
+      "max": 0.0014952690000029634,
+      "mean": 0.001397505411766949,
+      "median": 0.0013937559999988025,
+      "min": 0.0013750660000084736,
+      "rounds": 17,
+      "stddev": 2.951187124031829e-05
     },
     "modules/renderer/benches/bench_frame_rasterizer.py::test_bench_frame_rasterizer_software_pass": {
       "iterations": 1,
-      "max": 0.2991084149980452,
-      "mean": 0.29384364720026496,
-      "median": 0.2971156810017419,
-      "min": 0.2856044180007302,
+      "max": 0.2872068689999878,
+      "mean": 0.28634858520000533,
+      "median": 0.28602728800001387,
+      "min": 0.2855713190000131,
       "rounds": 5,
-      "stddev": 0.006068528164463455
+      "stddev": 0.0006943684658107332
     },
     "modules/scripting/benches/bench_layer_classifier.py::test_bench_classify_batch": {
       "iterations": 1,
-      "max": 7.438099419232458e-05,
-      "mean": 8.36068664266497e-06,
-      "median": 7.504000677727163e-06,
-      "min": 7.142996764741838e-06,
-      "rounds": 44360,
-      "stddev": 2.0901608301830357e-06
+      "max": 5.3839999992533194e-05,
+      "mean": 6.341357841896191e-06,
+      "median": 6.2209999782680825e-06,
+      "min": 5.864000002020475e-06,
+      "rounds": 41183,
+      "stddev": 8.693200015329983e-07
     },
     "modules/scripting/benches/bench_layer_classifier.py::test_bench_classify_single": {
       "iterations": 1,
-      "max": 1.9177001377101988e-05,
-      "mean": 1.1730806876161057e-06,
-      "median": 1.0830044629983604e-06,
-      "min": 1.0209987522102892e-06,
-      "rounds": 50847,
-      "stddev": 4.2566146724349147e-07
+      "max": 2.01519999905031e-05,
+      "mean": 9.325621799529904e-07,
+      "median": 9.000000034120603e-07,
+      "min": 8.030000060443854e-07,
+      "rounds": 45891,
+      "stddev": 3.4906113496217296e-07
     },
     "modules/scripting/benches/bench_layer_classifier.py::test_bench_resolve_source_direction": {
-      "iterations": 22,
-      "max": 2.1586363965814765e-06,
-      "mean": 2.2777452080626246e-07,
-      "median": 2.131366107443517e-07,
-      "min": 2.054092130327428e-07,
-      "rounds": 194932,
-      "stddev": 4.911244488229497e-08
+      "iterations": 1,
+      "max": 1.184200002057878e-05,
+      "mean": 2.3687618598767117e-07,
+      "median": 2.2800000465394987e-07,
+      "min": 2.0599998151737964e-07,
+      "rounds": 198887,
+      "stddev": 1.268342816825831e-07
     },
     "modules/scripting/benches/bench_manifest_writer.py::test_bench_generate_manifest": {
       "iterations": 1,
-      "max": 5.1808005082421005e-05,
-      "mean": 9.374361614865864e-06,
-      "median": 8.495997462887317e-06,
-      "min": 8.19600245449692e-06,
-      "rounds": 16509,
-      "stddev": 2.606361168212693e-06
+      "max": 2.2003999987418865e-05,
+      "mean": 8.174035513984352e-06,
+      "median": 8.08199999369208e-06,
+      "min": 6.971999994220823e-06,
+      "rounds": 15149,
+      "stddev": 9.502045269163188e-07
     },
     "modules/scripting/benches/bench_manifest_writer.py::test_bench_write_manifest_json": {
       "iterations": 1,
-      "max": 0.00014791199646424502,
-      "mean": 5.4285393437541694e-05,
-      "median": 5.14779967488721e-05,
-      "min": 4.6107998059596866e-05,
-      "rounds": 6763,
-      "stddev": 8.13872282705235e-06
+      "max": 0.00021660499999143212,
+      "mean": 5.0814262869779226e-05,
+      "median": 4.819099999053833e-05,
+      "min": 4.184400000895039e-05,
+      "rounds": 5847,
+      "stddev": 9.098282229920678e-06
     },
     "modules/scripting/benches/bench_psd_read.py::test_bench_get_psd_info[sycan-front-shirt.psd]": {
       "iterations": 1,
-      "max": 6.727800064254552e-05,
-      "mean": 3.0768388145857924e-05,
-      "median": 2.9755996365565807e-05,
-      "min": 2.9025999538134784e-05,
-      "rounds": 554,
-      "stddev": 3.6773362766004797e-06
+      "max": 4.253899999184796e-05,
+      "mean": 1.8498981949428675e-05,
+      "median": 1.8159999996214538e-05,
+      "min": 1.6958000003342022e-05,
+      "rounds": 831,
+      "stddev": 1.9597400189129687e-06
     },
     "modules/scripting/benches/bench_psd_read.py::test_bench_get_psd_info[sycan-pants.psd]": {
       "iterations": 1,
-      "max": 7.494299643440172e-05,
-      "mean": 1.6301990870735995e-05,
-      "median": 1.5108998923096806e-05,
-      "min": 1.4637000276707113e-05,
-      "rounds": 1204,
-      "stddev": 3.6583620647091656e-06
+      "max": 2.6622999996561703e-05,
+      "mean": 9.712726141254674e-06,
+      "median": 9.559000005765483e-06,
+      "min": 8.500999996385872e-06,
+      "rounds": 1928,
+      "stddev": 1.2758860435220885e-06
     },
     "modules/scripting/benches/bench_psd_read.py::test_bench_load_psd_for_input[sycan-front-shirt.psd]": {
       "iterations": 1,
-      "max": 0.19529261600109749,
-      "mean": 0.12896728255630782,
-      "median": 0.11880064299475634,
-      "min": 0.10600167500524549,
-      "rounds": 9,
-      "stddev": 0.0279467355359484
+      "max": 0.1097484809999969,
+      "mean": 0.09623955019999642,
+      "median": 0.09322890899998981,
+      "min": 0.09134589799998594,
+      "rounds": 10,
+      "stddev": 0.0068601895884818406
     },
     "modules/scripting/benches/bench_psd_read.py::test_bench_load_psd_for_input[sycan-pants.psd]": {
       "iterations": 1,
-      "max": 0.0029286969947861508,
-      "mean": 4.854158056156349e-05,
-      "median": 2.91955002467148e-05,
-      "min": 2.5178000214509666e-05,
-      "rounds": 248,
-      "stddev": 0.00018694004129529834
+      "max": 0.0001086990000089827,
+      "mean": 2.1886122324748882e-05,
+      "median": 2.132499997742343e-05,
+      "min": 2.0427999999128588e-05,
+      "rounds": 981,
+      "stddev": 3.6947822545852006e-06
     },
     "modules/scripting/benches/bench_psd_read.py::test_bench_psd_open[sycan-front-shirt.psd]": {
       "iterations": 1,
-      "max": 0.01802728600159753,
-      "mean": 0.002235160032358652,
-      "median": 0.0014545044978149235,
-      "min": 0.001067608995072078,
-      "rounds": 216,
-      "stddev": 0.0017830123468774465
+      "max": 0.011278928999985283,
+      "mean": 0.0019080011926609832,
+      "median": 0.002242627000015318,
+      "min": 0.0008542579999755162,
+      "rounds": 545,
+      "stddev": 0.0008252113993771487
     },
     "modules/scripting/benches/bench_psd_read.py::test_bench_psd_open[sycan-pants.psd]": {
       "iterations": 1,
-      "max": 0.0013657559975399636,
-      "mean": 0.000536075906515903,
-      "median": 0.0004980819976481143,
-      "min": 0.00040623200038680807,
-      "rounds": 342,
-      "stddev": 0.00013089143587811122
+      "max": 0.03577652299998135,
+      "mean": 0.00047032216096923893,
+      "median": 0.00038777599999662016,
+      "min": 0.0003565540000067813,
+      "rounds": 702,
+      "stddev": 0.0013419374855916804
     },
     "modules/scripting/benches/bench_timeline_calculator.py::test_bench_calculate_clip_duration": {
-      "iterations": 8,
-      "max": 6.0552501963684335e-06,
-      "mean": 3.826068147890899e-07,
-      "median": 3.481245585135184e-07,
-      "min": 3.343748176121153e-07,
-      "rounds": 195351,
-      "stddev": 1.2423271502954096e-07
+      "iterations": 20,
+      "max": 2.798949999771594e-06,
+      "mean": 2.7803267097723716e-07,
+      "median": 2.721000001315588e-07,
+      "min": 2.57000000658536e-07,
+      "rounds": 165344,
+      "stddev": 3.8444724627494854e-08
     },
     "modules/scripting/benches/bench_timeline_calculator.py::test_bench_calculate_duration_brush": {
       "iterations": 1,
-      "max": 2.4195993319153786e-05,
-      "mean": 4.312179495966515e-07,
-      "median": 3.9099541027098894e-07,
-      "min": 3.399982233531773e-07,
-      "rounds": 197278,
-      "stddev": 2.7302086997111467e-07
+      "max": 0.0018619120000096245,
+      "mean": 4.5287964348392326e-07,
+      "median": 4.3200000732213084e-07,
+      "min": 2.8400000928741065e-07,
+      "rounds": 134193,
+      "stddev": 6.716901651389049e-06
     },
     "modules/scripting/benches/bench_timeline_calculator.py::test_bench_calculate_duration_drag": {
-      "iterations": 16,
-      "max": 1.5061124940984882e-05,
-      "mean": 3.432989118653837e-07,
-      "median": 3.1875015338300727e-07,
-      "min": 3.0499995773425326e-07,
-      "rounds": 190115,
-      "stddev": 8.655915348789659e-08
+      "iterations": 1,
+      "max": 9.797000018352264e-06,
+      "mean": 3.3385771968598915e-07,
+      "median": 3.1499999408879376e-07,
+      "min": 2.879999954075174e-07,
+      "rounds": 53254,
+      "stddev": 1.8744839681653161e-07
     }
   },
   "generated": {
-    "commit": "070c2d2",
-    "date": "2026-10-25",
+    "commit": "a6c2e01",
+    "date": "2026-11-24",
     "environment": {
       "PSD_RASTER_BACKEND": "cpu"
     },
     "host": "GitHub ubuntu-latest runner, pytest-benchmark autosave",
     "pytest_benchmark": "5.2.3",
-    "python": "3.14.7"
+    "python": "3.14.10"
   },
   "schema": "psd-timelapse-bench-baseline/v1",
   "thresholds": {
