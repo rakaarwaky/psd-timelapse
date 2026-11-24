@@ -10,12 +10,6 @@ Last Updated: 2026-11-24
 Done: FR-QUEUE-001 through FR-QUEUE-004 are implemented across the queue surface, container wiring, shared tokens, and import boundaries; package tests are green.
 Blocked: None.
 
-## Roll-up Verification
-
-| Row | State | Evidence |
-| --- | --- | --- |
-| `packages/queue` | Done | `npx --yes node@24 ./node_modules/vitest/vitest.mjs --config root_config_vite_entry.ts --run queue/tests` → **98 passed**. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
-
 ## Backlog Status
 
 ### FR-QUEUE-001
