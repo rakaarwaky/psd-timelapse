@@ -30,6 +30,7 @@ export type {
   PsdExecuteOutput,
   PsdValidationVO,
   PsdEditResultVO,
+  ParsedLayerVO,
 } from "../../shared/src/psd/taxonomy_psd_vo.js";
 
 export {
@@ -63,7 +64,6 @@ export {
   validateMagicBytes,
   validateFileHeader,
   hasPsdExtension,
-  type ParsedLayerVO,
 } from "../../shared/src/psd/utility_psd_parser.js";
 
 // ── Shared contracts ─────────────────────────────────────

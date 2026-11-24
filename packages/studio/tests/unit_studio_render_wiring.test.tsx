@@ -270,7 +270,12 @@ describe("StudioContainer — handleRender wiring (PR-4)", () => {
   it("persists the run and navigates to #queue on successful startRender", async () => {
     const client = createMockClient();
     vi.mocked(client.execute).mockResolvedValueOnce({
-      handle: { runId: { value: "r42" } },
+      operation: "start_render",
+      handle: {
+        runId: { value: "r42" },
+        state: "validating",
+        inputPath: { value: "/psd/hoodie.psd" },
+      },
     });
     renderWithClient(<StudioContainer />, client);
     fireEvent.change(screen.getByTestId("studio-server-path-input"), {

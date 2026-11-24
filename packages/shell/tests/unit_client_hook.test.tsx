@@ -2,20 +2,20 @@
  * Unit tests for shell/surface_client_hook — ClientProvider, useOptionalClient,
  * and useRenderProgress idle-state path.
  *
- * All 3 symbols are exercised. The live subscription path (watchProgress) is
- * covered by integration_client_flow.test.ts; this file verifies the hook's
- * local state contract in isolation.
+ * All 3 symbols are exercised. The hook's subscription and cleanup lifecycle
+ * are verified here; integration_client_flow.test.ts covers the live stream.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { createElement } from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import {
   ClientProvider,
   useOptionalClient,
   useRenderProgress,
 } from "../src/surface_client_hook";
 import type { IClientAggregate } from "../../client/src/index";
+import type { ClientExecuteInput, ClientExecuteOutput } from "../../shared/src/client/taxonomy_client_vo";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -26,19 +26,14 @@ function Harness({ children }: { children: React.ReactNode }) {
   return createElement(ClientProvider, { client: mockClient, children });
 }
 
+const unsubscribe = vi.fn();
 const mockClient = vi.mocked({
-  inspect: vi.fn(),
-  inspectFull: vi.fn(),
-  startRender: vi.fn(),
-  downloadOutput: vi.fn(),
-  listCompletedRuns: vi.fn(),
-  checkProgress: vi.fn(),
-  fetchResult: vi.fn(),
-  cancel: vi.fn(),
-  retry: vi.fn(),
-  watchProgress: vi.fn(() => () => undefined),
-  probeHealth: vi.fn(),
-  loadConfig: vi.fn(),
+  execute: vi.fn(async (input: ClientExecuteInput): Promise<ClientExecuteOutput> => {
+    if (input.operation === "watch_progress") {
+      return { operation: "watch_progress", unsubscribe };
+    }
+    return { operation: input.operation };
+  }),
 } as unknown as IClientAggregate);
 
 function consumeOptional() {
@@ -79,7 +74,7 @@ describe("surface_client_hook", () => {
     }
     render(createElement(Harness, null, createElement(ProgressReader)));
     expect(screen.getByText(/status=idle/)).toBeInTheDocument();
-    expect(mockClient.watchProgress).not.toHaveBeenCalled();
+    expect(mockClient.execute).not.toHaveBeenCalled();
   });
 
   it("useRenderProgress does not subscribe when aggregate is absent", () => {
@@ -90,6 +85,33 @@ describe("surface_client_hook", () => {
     // No ClientProvider wraps this
     render(createElement(ProgressReader));
     expect(screen.getByText(/status=idle/)).toBeInTheDocument();
-    expect(mockClient.watchProgress).not.toHaveBeenCalled();
+    expect(mockClient.execute).not.toHaveBeenCalled();
+  });
+
+  it("disposes a subscription that resolves after the hook unmounts", async () => {
+    let resolveWatch!: (output: ClientExecuteOutput) => void;
+    const pendingWatch = new Promise<ClientExecuteOutput>((resolve) => {
+      resolveWatch = resolve;
+    });
+    mockClient.execute.mockImplementationOnce(() => pendingWatch);
+
+    function ProgressReader() {
+      const s = useRenderProgress("run-42");
+      return createElement("span", null, `status=${s.status}`);
+    }
+    const { unmount } = render(createElement(Harness, null, createElement(ProgressReader)));
+
+    await waitFor(() => {
+      expect(mockClient.execute).toHaveBeenCalledWith(
+        expect.objectContaining({ operation: "watch_progress", runId: { value: "run-42" } }),
+      );
+    });
+    const signal = mockClient.execute.mock.calls[0]?.[0].signal;
+    expect(signal).toBeInstanceOf(AbortSignal);
+
+    unmount();
+    expect(signal?.aborted).toBe(true);
+    resolveWatch({ operation: "watch_progress", unsubscribe });
+    await waitFor(() => expect(unsubscribe).toHaveBeenCalledOnce());
   });
 });

@@ -79,9 +79,14 @@ export function useRenderProgress(
   useEffect(() => {
     if (!runId || !aggregate) return;
 
-    const result = aggregate.execute({
+    let disposed = false;
+    let unsubscribe: (() => void) | undefined;
+    const controller = new AbortController();
+
+    void aggregate.execute({
       operation: "watch_progress",
       runId: { value: runId },
+      signal: controller.signal,
       onStatus: (status) => setState((prev) => ({ ...prev, status })),
       onState: (stageObj) => setState((prev) => ({ ...prev, stage: stageObj.stage })),
       onProgress: (snapshot) => {
@@ -99,9 +104,26 @@ export function useRenderProgress(
           status: "error",
         }));
       },
+    }).then((output) => {
+      if (disposed) {
+        output.unsubscribe?.();
+      } else {
+        unsubscribe = output.unsubscribe;
+      }
+    }).catch((err: unknown) => {
+      if (disposed) return;
+      setState((prev) => ({
+        ...prev,
+        error: err instanceof Error ? err : new Error(String(err)),
+        status: "error",
+      }));
     });
 
-    return () => result.unsubscribe?.();
+    return () => {
+      disposed = true;
+      controller.abort();
+      unsubscribe?.();
+    };
   }, [aggregate, runId]);
 
   return state;

@@ -5,7 +5,7 @@
  * AES103 prefix: dogfood_
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { createPsdAggregate } from "../src/root_psd_container.js";
 
 const LIVE_SERVICE = typeof process.env.PSD_LIVE_SERVICE !== "undefined";

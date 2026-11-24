@@ -69,10 +69,25 @@ describe("ClientStream", () => {
       await waitMicrotask();
 
       expect(onState).toHaveBeenCalledWith({
-        stage: "validating",
-        run_id: "run-1",
-        terminal: false,
+        stage: { value: "validating" },
+        runId: { value: "run-1" },
+        terminal: { value: false },
       });
+    });
+
+    it("ignores state events that do not match the wire contract", async () => {
+      const sseData =
+        'event: state\ndata: {"stage":"validating","run_id":12,"terminal":false}\n\n' +
+        'event: terminal\ndata: {"run_id":"run-1","state":"completed","input_path":"/t.psd","video_path":"/o.mp4","scripting_manifest_path":null,"animator_manifest_path":null,"total_frames":100,"fps":30,"error":null}\n\n';
+      fetchMock.mockResolvedValueOnce(sseResponse(sseData));
+
+      const onState = vi.fn();
+      const onError = vi.fn();
+      stream.subscribeEvents("run-1", onState, vi.fn(), vi.fn(), onError);
+      await waitMicrotask();
+
+      expect(onState).not.toHaveBeenCalled();
+      expect(onError).not.toHaveBeenCalled();
     });
 
     it("dispatches progress events to onProgress callback", async () => {

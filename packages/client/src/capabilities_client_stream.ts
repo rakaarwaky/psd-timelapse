@@ -22,17 +22,16 @@ import type {
   StateEvent,
   StreamOptions,
 } from "../../shared/src/client/taxonomy_client_vo.js";
-
-function resolveRunId(runId: RunIdParam): string {
-  return typeof runId === "string" ? runId : runId.value;
-}
 import {
   normalizeErrorEnvelope,
   parseJsonSafely,
   parseSseChunk,
 } from "../../shared/src/client/utility_client_parser.js";
-import { buildApiUrl } from "../../shared/src/client/utility_client_url.js";
-import { formatRoute } from "../../shared/src/client/utility_client_url.js";
+import { buildApiUrl, formatRoute } from "../../shared/src/client/utility_client_url.js";
+
+function resolveRunId(runId: RunIdParam): string {
+  return typeof runId === "string" ? runId : runId.value;
+}
 
 // ─── Block 1: Module Declaration ───
 
@@ -161,9 +160,23 @@ export class ClientStream implements IClientStreamProtocol {
     if (parsed === null) return;
 
     switch (frame.event) {
-      case "state":
-        onState(parsed as StateEvent);
+      case "state": {
+        if (typeof parsed !== "object" || parsed === null) return;
+        const state = parsed as Record<string, unknown>;
+        if (
+          typeof state.stage !== "string" ||
+          typeof state.run_id !== "string" ||
+          typeof state.terminal !== "boolean"
+        ) {
+          return;
+        }
+        onState({
+          stage: { value: state.stage },
+          runId: { value: state.run_id },
+          terminal: { value: state.terminal },
+        });
         break;
+      }
       case "progress":
         onProgress(parsed as ProgressResponsePayload);
         break;

@@ -6,14 +6,7 @@
  * orchestrator in one pass with no global mutable state.
  */
 
-import type {
-  IClientAggregate,
-  IClientInspectProtocol,
-  IClientRenderProtocol,
-  IClientStreamProtocol,
-  IClientSystemProtocol,
-  IClientTransportProtocol,
-} from "../../shared/src/client/index.js";
+import type { IClientAggregate } from "../../shared/src/client/index.js";
 import { ClientTransport } from "./capabilities_client_transport.js";
 import { ClientInspect } from "./capabilities_client_inspect.js";
 import { ClientRender } from "./capabilities_client_render.js";

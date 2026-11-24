@@ -34,7 +34,7 @@ describe("ClientSystem", () => {
 
       const result = await system.getHealth();
 
-      expect(transport.get).toHaveBeenCalledWith(ROUTE_HEALTH, undefined);
+      expect(transport.get).toHaveBeenCalledWith({ value: ROUTE_HEALTH }, undefined);
       expect(result).toEqual({ status: "ok", state: "idle" });
     });
 
@@ -83,7 +83,7 @@ describe("ClientSystem", () => {
 
       const result = await system.getConfig();
 
-      expect(transport.get).toHaveBeenCalledWith(ROUTE_CONFIG, undefined);
+      expect(transport.get).toHaveBeenCalledWith({ value: ROUTE_CONFIG }, undefined);
       expect(result).toEqual(configResponse);
     });
 

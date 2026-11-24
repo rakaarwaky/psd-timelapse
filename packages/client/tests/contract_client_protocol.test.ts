@@ -35,23 +35,22 @@ import type {
   UploadFileResponsePayload,
 } from "../../shared/src/client/taxonomy_client_response.js";
 import type {
-  InspectFullVO,
-  PsdDocumentInfoVO,
-  ProgressSnapshotVO,
-  RenderCompletedVO,
-  RenderDownloadVO,
-  RenderOutputMetaVO,
-  SystemConfigVO,
-  SystemHealthVO,
   ClientExecuteInput,
   ClientExecuteOutput,
+  ClientRoutePathVO,
+  RunIdVO,
+  StateEvent,
 } from "../../shared/src/client/taxonomy_client_vo.js";
 
 class MockTransport implements IClientTransportProtocol {
-  async get<T>(_path: string, _signal?: AbortSignal): Promise<T> {
+  async get<T>(_path: ClientRoutePathVO, _signal?: AbortSignal): Promise<T> {
     return {} as T;
   }
-  async post<T, B = unknown>(_path: string, _body?: B, _signal?: AbortSignal): Promise<T> {
+  async post<T, B = unknown>(
+    _path: ClientRoutePathVO,
+    _body?: B,
+    _signal?: AbortSignal,
+  ): Promise<T> {
     return {} as T;
   }
 }
@@ -77,7 +76,7 @@ class MockRenderProtocol implements IClientRenderProtocol {
   ): Promise<RunHandleResponsePayload> {
     return { run_id: "test-run", state: "validating", input_path: "/test.psd" };
   }
-  async getProgress(_runId: string, _signal?: AbortSignal): Promise<ProgressResponsePayload> {
+  async getProgress(_runId: RunIdVO, _signal?: AbortSignal): Promise<ProgressResponsePayload> {
     return {
       run_id: "test-run",
       stage: "planning",
@@ -87,7 +86,7 @@ class MockRenderProtocol implements IClientRenderProtocol {
       message: "planning",
     };
   }
-  async getResult(_runId: string, _signal?: AbortSignal): Promise<RunResultResponsePayload> {
+  async getResult(_runId: RunIdVO, _signal?: AbortSignal): Promise<RunResultResponsePayload> {
     return {
       run_id: "test-run",
       state: "completed",
@@ -100,7 +99,7 @@ class MockRenderProtocol implements IClientRenderProtocol {
       error: null,
     };
   }
-  async getView(_runId: string, _signal?: AbortSignal): Promise<RunViewResponsePayload> {
+  async getView(_runId: RunIdVO, _signal?: AbortSignal): Promise<RunViewResponsePayload> {
     return {
       run_id: "test-run",
       stage: "completed",
@@ -109,7 +108,7 @@ class MockRenderProtocol implements IClientRenderProtocol {
       error: null,
     };
   }
-  async getOutputMeta(_runId: string, _signal?: AbortSignal): Promise<OutputMetaResponsePayload> {
+  async getOutputMeta(_runId: RunIdVO, _signal?: AbortSignal): Promise<OutputMetaResponsePayload> {
     return {
       available: true,
       video_path: "/test.mp4",
@@ -117,16 +116,16 @@ class MockRenderProtocol implements IClientRenderProtocol {
       state: "completed",
     };
   }
-  async cancelRender(_runId: string, _signal?: AbortSignal): Promise<CancelResponsePayload> {
+  async cancelRender(_runId: RunIdVO, _signal?: AbortSignal): Promise<CancelResponsePayload> {
     return { cancelled: true };
   }
   async retryRender(
-    _runId: string,
+    _runId: RunIdVO,
     _signal?: AbortSignal,
   ): Promise<RunHandleResponsePayload> {
     return { run_id: "test-run-2", state: "validating", input_path: "/test.psd" };
   }
-  async getOutput(_runId: string, _signal?: AbortSignal): Promise<Blob> {
+  async getOutput(_runId: RunIdVO, _signal?: AbortSignal): Promise<Blob> {
     return new Blob(["fake-mp4-bytes"], { type: "video/mp4" });
   }
   async listCompletedRuns(_signal?: AbortSignal): Promise<readonly ListRunsItemResponse[]> {
@@ -138,8 +137,8 @@ class MockRenderProtocol implements IClientRenderProtocol {
 
 class MockStreamProtocol implements IClientStreamProtocol {
   subscribeEvents(
-    _runId: string,
-    _onState: (state: { stage: string; run_id: string; terminal: boolean }) => void,
+    _runId: RunIdVO,
+    _onState: (state: StateEvent) => void,
     _onProgress: (progress: ProgressResponsePayload) => void,
     _onTerminal: (result: RunResultResponsePayload) => void,
     _onError: (error: Error) => void,
@@ -179,6 +178,7 @@ class MockClientAggregate implements IClientAggregate {
     switch (input.operation) {
       case "inspect":
         return {
+          operation: "inspect",
           info: {
             has_layers: true,
             width: 1920,
@@ -188,12 +188,19 @@ class MockClientAggregate implements IClientAggregate {
           },
         };
       case "start_render":
-        return { handle: { runId: "run-1", state: "validating", inputPath: "/test.psd" } };
+        return {
+          operation: "start_render",
+          handle: {
+            runId: { value: "run-1" },
+            state: "validating",
+            inputPath: { value: "/test.psd" },
+          },
+        };
       case "watch_progress":
-        return { unsubscribe: () => {} };
+        return { operation: "watch_progress", unsubscribe: () => {} };
 
       case "upload_file":
-        return { uploadPath: { value: "/ws/uploads/mock.psd" } };
+        return { operation: "upload_file", uploadPath: { value: "/ws/uploads/mock.psd" } };
       default:
         return { operation: "probe_health" };
     }
@@ -210,7 +217,7 @@ describe("Protocol and Aggregate conformance", () => {
 
     const controller = new AbortController();
 
-    await expect(transport.get("/test", controller.signal)).resolves.toEqual({});
+    await expect(transport.get({ value: "/test" }, controller.signal)).resolves.toEqual({});
     await expect(
       inspectProto.inspectPsd({ input_path: "/test.psd" }, controller.signal),
     ).resolves.toHaveProperty("valid", true);
@@ -222,7 +229,7 @@ describe("Protocol and Aggregate conformance", () => {
     expect(runHandle.run_id).toBe("test-run");
 
     const unsub = streamProto.subscribeEvents(
-      "test-run",
+      { value: "test-run" },
       () => {},
       () => {},
       () => {},
@@ -246,7 +253,7 @@ describe("Protocol and Aggregate conformance", () => {
     expect(doc.info!.has_layers).toBe(true);
 
     const handle = await aggregate.execute({ operation: "start_render", inputPath: { value: "/test.psd" }, signal: controller.signal });
-    expect(handle.handle!.runId).toBe("run-1");
+    expect(handle.handle!.runId.value).toBe("run-1");
 
     const unsub = await aggregate.execute({ operation: "watch_progress", runId: { value: "run-1" } });
     expect(typeof unsub.unsubscribe).toBe("function");
