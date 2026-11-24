@@ -12,12 +12,6 @@ pytest modules/renderer -q` → 95 passed + 3 skipped at `0af2cd2` (2026-09-18).
 Test Scenarios carry named tests in Scenario evidence and
 re-run green.
 
-## Roll-up Verification
-
-| Row | State | Evidence |
-| --- | --- | --- |
-| `modules/renderer` | In Progress | CPU-compatible renderer subset → **113 passed, 21 skipped, 2 deselected** (the two native EGL/GPU probes are deselected). The full `python3.14 -m pytest modules/renderer/tests -q --tb=short` gate is pending CI because this sandbox has no native EGL/GL runtime. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
-
 ## Backlog Status
 
 ### FR-RENDERER-001: Render context and driver capability

@@ -9,12 +9,6 @@ Last Updated: 2026-11-24
 
 Done: DS-API-001..DS-API-009 (local profile) shipped and green — `pytest modules/api -q` → 81 passed on this branch tip. The hosted-profile half of DS-API-008 (auth, tenancy, queue) is unbuilt and deferred as API-04.
 
-## Roll-up Verification
-
-| Row | State | Evidence |
-| --- | --- | --- |
-| `modules/api` | Done | `python3.14 -m pytest modules/api/tests -q --tb=short` → **101 passed** (one upstream Starlette deprecation warning). Executed with `PSD_RASTER_BACKEND=cpu` and a test-only EGL/GL loader shim for eager imports (no GPU path used). Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
-
 ## Backlog Status
 
 ### DS-API-001: Transport envelope and error taxonomy

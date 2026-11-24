@@ -16,12 +16,6 @@ Done: DS-GALLERY-001 through DS-GALLERY-008 are implemented in the passive surfa
 
 Blocked: None.
 
-## Roll-up Verification
-
-| Row | State | Evidence |
-| --- | --- | --- |
-| `packages/gallery` | Done | `npx --yes node@24 ./node_modules/vitest/vitest.mjs --config root_config_vite_entry.ts --run gallery/tests` → **28 passed**. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
-
 ## Backlog Status
 
 ### DS-GALLERY-001
