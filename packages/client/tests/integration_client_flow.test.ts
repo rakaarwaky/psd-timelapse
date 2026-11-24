@@ -18,6 +18,32 @@ function waitMicrotask(): Promise<void> {
   });
 }
 
+/**
+ * Poll until `predicate` returns true or the deadline elapses.
+ *
+ * Used in place of a fixed timer to let the SSE terminal-frame path
+ * (onComplete → getOutputMeta → onStatus("closed")) fully resolve before
+ * the test asserts. On a loaded CI runner the async getOutputMeta round-trip
+ * may exceed a fixed wait; this helper tolerates that.
+ */
+function waitFor(predicate: () => boolean, timeoutMs = 5000): Promise<boolean> {
+  return new Promise((resolve) => {
+    const deadline = Date.now() + timeoutMs;
+    const tick = (): void => {
+      if (predicate()) {
+        resolve(true);
+        return;
+      }
+      if (Date.now() >= deadline) {
+        resolve(false);
+        return;
+      }
+      setTimeout(tick, 10);
+    };
+    tick();
+  });
+}
+
 describe("Client integration: end-to-end flows", () => {
   let server: MockServerHandle;
   let aggregate: IClientAggregate;
@@ -57,8 +83,12 @@ describe("Client integration: end-to-end flows", () => {
         onComplete: (m) => { completedMeta = m; },
         onError: () => {},
       });
-      await waitMicrotask();
+      // Wait until the SSE terminal-frame path has resolved (onComplete →
+      // getOutputMeta → onStatus("closed")) before unsubscribing. A fixed
+      // timer races the async getOutputMeta round-trip on a loaded CI runner.
+      const closedSeen = await waitFor(() => statuses.includes("closed"));
       unsub.unsubscribe?.();
+      expect(closedSeen).toBe(true);
 
       expect(statuses).toContain("connecting");
       expect(statuses).toContain("open");
