@@ -13,7 +13,7 @@ FR-SCRIPTING-001..FR-SCRIPTING-004 shipped and green — `pytest modules/scripti
 
 | Row | State | Evidence |
 | --- | --- | --- |
-| `modules/scripting` | Done | `python3.14 -m pytest modules/scripting/tests -q --tb=short` → **94 passed**. Executed with `PSD_RASTER_BACKEND=cpu` and a test-only EGL/GL loader shim for eager imports (no GPU path used). |
+| `modules/scripting` | Done | `python3.14 -m pytest modules/scripting/tests -q --tb=short` → **94 passed**. Executed with `PSD_RASTER_BACKEND=cpu` and a test-only EGL/GL loader shim for eager imports (no GPU path used). Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 
 ## Backlog Status
 
@@ -22,7 +22,7 @@ FR-SCRIPTING-001..FR-SCRIPTING-004 shipped and green — `pytest modules/scripti
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | `tests/acceptance_fr001_validate_psd.py`, `unit_scripting_psdtools_adapter.py` and `unit_scripting_psdtools_negative_paths.py` green inside the 88-test run at `fa19c37`. The corrupt and zero-layer cases now read `fixtures/corrupt.psd` and `fixtures/empty.psd` rather than in-test fakes.  Current gate: `python3.14 -m pytest modules/scripting/tests -q --tb=short` → 94 passed; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports |
+| Done | `tests/acceptance_fr001_validate_psd.py`, `unit_scripting_psdtools_adapter.py` and `unit_scripting_psdtools_negative_paths.py` green inside the 88-test run at `fa19c37`. The corrupt and zero-layer cases now read `fixtures/corrupt.psd` and `fixtures/empty.psd` rather than in-test fakes.  Current gate: `python3.14 -m pytest modules/scripting/tests -q --tb=short` → 94 passed; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-11-24 |
@@ -32,7 +32,7 @@ FR-SCRIPTING-001..FR-SCRIPTING-004 shipped and green — `pytest modules/scripti
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | `tests/acceptance_fr002_classify_layers.py` (incl. `TestAcceptanceFR002SingleLayerIsBackground`), `unit_scripting_layer_classifier.py` and `unit_scripting_visibility_mapping.py` green inside the 88-test run. A one-layer PSD yields `ZLayer.BOTTOM` and a `BACKGROUND` classification with no reveal (`9f4385a`).  Current gate: `python3.14 -m pytest modules/scripting/tests -q --tb=short` → 94 passed; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports |
+| Done | `tests/acceptance_fr002_classify_layers.py` (incl. `TestAcceptanceFR002SingleLayerIsBackground`), `unit_scripting_layer_classifier.py` and `unit_scripting_visibility_mapping.py` green inside the 88-test run. A one-layer PSD yields `ZLayer.BOTTOM` and a `BACKGROUND` classification with no reveal (`9f4385a`).  Current gate: `python3.14 -m pytest modules/scripting/tests -q --tb=short` → 94 passed; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-11-24 |
@@ -42,7 +42,7 @@ FR-SCRIPTING-001..FR-SCRIPTING-004 shipped and green — `pytest modules/scripti
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | `tests/acceptance_fr003_sequential_timing.py` (incl. `TestAcceptanceFR003BackgroundOnlyTimeline`, which pins the 1.0 s intro hold) and `unit_scripting_timeline_calculator.py` green inside the 88-test run.  Current gate: `python3.14 -m pytest modules/scripting/tests -q --tb=short` → 94 passed; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports |
+| Done | `tests/acceptance_fr003_sequential_timing.py` (incl. `TestAcceptanceFR003BackgroundOnlyTimeline`, which pins the 1.0 s intro hold) and `unit_scripting_timeline_calculator.py` green inside the 88-test run.  Current gate: `python3.14 -m pytest modules/scripting/tests -q --tb=short` → 94 passed; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-11-24 |
@@ -52,7 +52,7 @@ FR-SCRIPTING-001..FR-SCRIPTING-004 shipped and green — `pytest modules/scripti
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | `tests/acceptance_fr004_write_manifest.py`, `unit_scripting_manifest_writer.py` and `unit_scripting_manifest_motion.py` green inside the 88-test run. The manifest duration is the timeline's configured duration, so a reveal-free timeline still writes a positive total frame count (`9f4385a`).  Current gate: `python3.14 -m pytest modules/scripting/tests -q --tb=short` → 94 passed; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports |
+| Done | `tests/acceptance_fr004_write_manifest.py`, `unit_scripting_manifest_writer.py` and `unit_scripting_manifest_motion.py` green inside the 88-test run. The manifest duration is the timeline's configured duration, so a reveal-free timeline still writes a positive total frame count (`9f4385a`).  Current gate: `python3.14 -m pytest modules/scripting/tests -q --tb=short` → 94 passed; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-11-24 |

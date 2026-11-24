@@ -14,7 +14,7 @@ Blocked: None.
 
 | Row | State | Evidence |
 | --- | --- | --- |
-| `packages/header` | Done | `npx --yes node@24 ./node_modules/vitest/vitest.mjs --config root_config_vite_entry.ts --run header/tests` → **10 passed**; the full web suite → **525 passed**. TypeScript typecheck and production build pass. |
+| `packages/header` | Done | `npx --yes node@24 ./node_modules/vitest/vitest.mjs --config root_config_vite_entry.ts --run header/tests` → **10 passed**; the full web suite → **528 passed**. TypeScript typecheck and production build pass. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 
 ## Backlog Status
 

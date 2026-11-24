@@ -14,7 +14,7 @@ Blocked: None.
 
 | Row | State | Evidence |
 | --- | --- | --- |
-| `packages/queue` | Done | `npx --yes node@24 ./node_modules/vitest/vitest.mjs --config root_config_vite_entry.ts --run queue/tests` → **98 passed**. |
+| `packages/queue` | Done | `npx --yes node@24 ./node_modules/vitest/vitest.mjs --config root_config_vite_entry.ts --run queue/tests` → **98 passed**. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 
 ## Backlog Status
 

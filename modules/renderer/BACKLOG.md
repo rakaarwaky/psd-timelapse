@@ -16,7 +16,7 @@ re-run green.
 
 | Row | State | Evidence |
 | --- | --- | --- |
-| `modules/renderer` | In Progress | CPU-compatible renderer subset → **113 passed, 21 skipped, 2 deselected** (the two native EGL/GPU probes are deselected). The full `python3.14 -m pytest modules/renderer/tests -q --tb=short` gate is pending CI because this sandbox has no native EGL/GL runtime. |
+| `modules/renderer` | In Progress | CPU-compatible renderer subset → **113 passed, 21 skipped, 2 deselected** (the two native EGL/GPU probes are deselected). The full `python3.14 -m pytest modules/renderer/tests -q --tb=short` gate is pending CI because this sandbox has no native EGL/GL runtime. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 
 ## Backlog Status
 
@@ -25,7 +25,7 @@ re-run green.
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | `contract_renderer_wiring.py`, `unit_renderer_gpu_pipeline_state.py` and the thread-affinity regressions `regression_renderer_egl_thread_affinity.py` / `regression_renderer_gpu_rasterizer_thread.py` green inside the 77-test run at `b8a624d`.  Current CPU gate: 113 passed, 21 skipped; 2 GPU-only cases need the native EGL/GL CI runner; local CPU gate used a test-only EGL/GL loader shim for eager imports. |
+| Done | `contract_renderer_wiring.py`, `unit_renderer_gpu_pipeline_state.py` and the thread-affinity regressions `regression_renderer_egl_thread_affinity.py` / `regression_renderer_gpu_rasterizer_thread.py` green inside the 77-test run at `b8a624d`.  Current CPU gate: 113 passed, 21 skipped; 2 GPU-only cases need the native EGL/GL CI runner; local CPU gate used a test-only EGL/GL loader shim for eager imports. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-11-24 |
@@ -35,7 +35,7 @@ re-run green.
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | `unit_renderer_surface_cache.py`, `unit_renderer_gpu_texture_lru.py` and `unit_renderer_dedup_raster_key.py` green; the unified surface caches were hardened after the PR #61 review as `ba8a4f1` (2026-09-15).  Current CPU gate: 113 passed, 21 skipped; 2 GPU-only cases need the native EGL/GL CI runner; local CPU gate used a test-only EGL/GL loader shim for eager imports. |
+| Done | `unit_renderer_surface_cache.py`, `unit_renderer_gpu_texture_lru.py` and `unit_renderer_dedup_raster_key.py` green; the unified surface caches were hardened after the PR #61 review as `ba8a4f1` (2026-09-15).  Current CPU gate: 113 passed, 21 skipped; 2 GPU-only cases need the native EGL/GL CI runner; local CPU gate used a test-only EGL/GL loader shim for eager imports. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-11-24 |
@@ -45,7 +45,7 @@ re-run green.
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | `unit_renderer_frame_rasterizer.py` asserts golden pixel values and `regression_renderer_pipeline_size_invariant.py` pins the invariant, both inside the 77-test run.  Current CPU gate: 113 passed, 21 skipped; 2 GPU-only cases need the native EGL/GL CI runner; local CPU gate used a test-only EGL/GL loader shim for eager imports. |
+| Done | `unit_renderer_frame_rasterizer.py` asserts golden pixel values and `regression_renderer_pipeline_size_invariant.py` pins the invariant, both inside the 77-test run.  Current CPU gate: 113 passed, 21 skipped; 2 GPU-only cases need the native EGL/GL CI runner; local CPU gate used a test-only EGL/GL loader shim for eager imports. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-11-24 |
@@ -55,7 +55,7 @@ re-run green.
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | `unit_renderer_encoder_robustness.py` and `unit_renderer_lifecycle.py` green inside the 77-test run.  Current CPU gate: 113 passed, 21 skipped; 2 GPU-only cases need the native EGL/GL CI runner; local CPU gate used a test-only EGL/GL loader shim for eager imports. |
+| Done | `unit_renderer_encoder_robustness.py` and `unit_renderer_lifecycle.py` green inside the 77-test run.  Current CPU gate: 113 passed, 21 skipped; 2 GPU-only cases need the native EGL/GL CI runner; local CPU gate used a test-only EGL/GL loader shim for eager imports. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-11-24 |
@@ -65,7 +65,7 @@ re-run green.
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | FR-RENDERER-003's description and business rules no longer credit the rasterizer with clipping; `CompositedSceneVO.clip_bounds` and `SceneFrame.clip_bounds` are deleted along with their five constructor sites, and compositor FRD FR-RENDERER-005's `SceneFrame` output drops the clip-bounds term. Design-only clipping is compositor-side silhouette masking, held by the compositor silhouette test (`test_design_only_clipping_never_clips_non_design_planes` in `tests/unit_renderer_frame_rasterizer.py`).  Current CPU gate: 113 passed, 21 skipped; 2 GPU-only cases need the native EGL/GL CI runner; local CPU gate used a test-only EGL/GL loader shim for eager imports. |
+| Done | FR-RENDERER-003's description and business rules no longer credit the rasterizer with clipping; `CompositedSceneVO.clip_bounds` and `SceneFrame.clip_bounds` are deleted along with their five constructor sites, and compositor FRD FR-RENDERER-005's `SceneFrame` output drops the clip-bounds term. Design-only clipping is compositor-side silhouette masking, held by the compositor silhouette test (`test_design_only_clipping_never_clips_non_design_planes` in `tests/unit_renderer_frame_rasterizer.py`).  Current CPU gate: 113 passed, 21 skipped; 2 GPU-only cases need the native EGL/GL CI runner; local CPU gate used a test-only EGL/GL loader shim for eager imports. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-11-24 |

@@ -13,7 +13,7 @@ Done: FR-001..FR-005 shipped and green — `pytest modules/compositor -q` → 26
 
 | Row | State | Evidence |
 | --- | --- | --- |
-| `modules/compositor` | Done | `python3.14 -m pytest modules/compositor/tests -q --tb=short` → **142 passed, 13 skipped**. Executed with `PSD_RASTER_BACKEND=cpu` and a test-only EGL/GL loader shim for eager imports (no GPU path used). |
+| `modules/compositor` | Done | `python3.14 -m pytest modules/compositor/tests -q --tb=short` → **142 passed, 13 skipped**. Executed with `PSD_RASTER_BACKEND=cpu` and a test-only EGL/GL loader shim for eager imports (no GPU path used). Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 
 ## Backlog Status
 
@@ -22,7 +22,7 @@ Done: FR-001..FR-005 shipped and green — `pytest modules/compositor -q` → 26
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | `regression_compositor_interaction_overlay_coords.py` and `regression_compositor_interaction_overlay_tracking.py` green inside the 180-test run at `b8a624d`; drag cursor rides the projected design center, reconciled and merged as `cd0e397` (PR #48, 2026-09-14).  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports |
+| Done | `regression_compositor_interaction_overlay_coords.py` and `regression_compositor_interaction_overlay_tracking.py` green inside the 180-test run at `b8a624d`; drag cursor rides the projected design center, reconciled and merged as `cd0e397` (PR #48, 2026-09-14).  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-11-24 |
@@ -32,7 +32,7 @@ Done: FR-001..FR-005 shipped and green — `pytest modules/compositor -q` → 26
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | Layer-name truncation now has one owner (`utility_photoshop_layers.py`, character cap via `LAYER_NAME_MAX_CHARS`); thumbnail cache keys on the source image; `photoshop_safe_area_geometry` returns non-inverted rects. `unit_compositor_photoshop_ui_safe_area.py` and `regression_compositor_ui_screen_fixed.py` green.  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports |
+| Done | Layer-name truncation now has one owner (`utility_photoshop_layers.py`, character cap via `LAYER_NAME_MAX_CHARS`); thumbnail cache keys on the source image; `photoshop_safe_area_geometry` returns non-inverted rects. `unit_compositor_photoshop_ui_safe_area.py` and `regression_compositor_ui_screen_fixed.py` green.  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-11-24 |
@@ -42,7 +42,7 @@ Done: FR-001..FR-005 shipped and green — `pytest modules/compositor -q` → 26
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | Motion, reveal, clipping and layer order per manifest. `unit_compositor_design_mockup.py` green inside the 180-test run.  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports |
+| Done | Motion, reveal, clipping and layer order per manifest. `unit_compositor_design_mockup.py` green inside the 180-test run.  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-11-24 |
@@ -52,7 +52,7 @@ Done: FR-001..FR-005 shipped and green — `pytest modules/compositor -q` → 26
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | `unit_compositor_canvas_mapping.py` and `regression_compositor_ui_canvas_scaling.py` green; `read_generated_manifests` now raises a structured `ValueError` naming the missing animator key.  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports |
+| Done | `unit_compositor_canvas_mapping.py` and `regression_compositor_ui_canvas_scaling.py` green; `read_generated_manifests` now raises a structured `ValueError` naming the missing animator key.  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-11-24 |
@@ -62,7 +62,7 @@ Done: FR-001..FR-005 shipped and green — `pytest modules/compositor -q` → 26
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | `unit_compositor_camera_projection.py` green inside the 180-test run.  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports |
+| Done | `unit_compositor_camera_projection.py` green inside the 180-test run.  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-11-24 |
@@ -72,7 +72,7 @@ Done: FR-001..FR-005 shipped and green — `pytest modules/compositor -q` → 26
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | Capability-owned mapping errors block stage-2. `unit_compositor_canvas_mapping.py` covers invalid-dimension and round-trip rejection.  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports |
+| Done | Capability-owned mapping errors block stage-2. `unit_compositor_canvas_mapping.py` covers invalid-dimension and round-trip rejection.  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-11-24 |
@@ -82,7 +82,7 @@ Done: FR-001..FR-005 shipped and green — `pytest modules/compositor -q` → 26
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | `CompositorDebugAggregate` now implements both `CompositorDebugAggregateProtocol` and `ICompositorDebugProtocol` in `capabilities_compositor_debug.py`. Residual `AES502` on `contract_compositor_debug_aggregate.py` documented as a scanner rule collision.  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports |
+| Done | `CompositorDebugAggregate` now implements both `CompositorDebugAggregateProtocol` and `ICompositorDebugProtocol` in `capabilities_compositor_debug.py`. Residual `AES502` on `contract_compositor_debug_aggregate.py` documented as a scanner rule collision.  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-11-24 |
@@ -92,7 +92,7 @@ Done: FR-001..FR-005 shipped and green — `pytest modules/compositor -q` → 26
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | The per-frame plane cluster lives in `capabilities_compositor_frame_composition.py` behind `CompositorFrameCompositionProtocol`; `agent_compositor_orchestrator.py` is 283 lines, 377 compositor + system tests green.  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports |
+| Done | The per-frame plane cluster lives in `capabilities_compositor_frame_composition.py` behind `CompositorFrameCompositionProtocol`; `agent_compositor_orchestrator.py` is 283 lines, 377 compositor + system tests green.  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-11-24 |
@@ -102,7 +102,7 @@ Done: FR-001..FR-005 shipped and green — `pytest modules/compositor -q` → 26
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | `SAFE_ZONE_FIT_FACTOR` = 0.92, `SAFE_ZONE_MARGIN_PX` = 24. `unit_compositor_camera_projection.py` green inside the 180-test run.  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports |
+| Done | `SAFE_ZONE_FIT_FACTOR` = 0.92, `SAFE_ZONE_MARGIN_PX` = 24. `unit_compositor_camera_projection.py` green inside the 180-test run.  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-11-24 |

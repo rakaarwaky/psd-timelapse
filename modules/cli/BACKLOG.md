@@ -13,7 +13,7 @@ The CLI is a passive surface over the System, Animator, Compositor, Renderer, an
 
 | Row | State | Evidence |
 | --- | --- | --- |
-| `modules/cli` | Done | `python3.14 -m pytest modules/cli/tests -q --tb=short` → **125 passed**. Executed with `PSD_RASTER_BACKEND=cpu` and a test-only EGL/GL loader shim for eager imports (no GPU path used). |
+| `modules/cli` | Done | `python3.14 -m pytest modules/cli/tests -q --tb=short` → **125 passed**. Executed with `PSD_RASTER_BACKEND=cpu` and a test-only EGL/GL loader shim for eager imports (no GPU path used). Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 
 ## Backlog Status
 

@@ -15,7 +15,7 @@ PR-3: PSD wiring added to `packages/root_web_smart_container.ts` (`StudioContain
 
 | Row | State | Evidence |
 | --- | --- | --- |
-| `packages/studio` | Done | `npx --yes node@24 ./node_modules/vitest/vitest.mjs --config root_config_vite_entry.ts --run studio/tests` → **69 passed**. |
+| `packages/studio` | Done | `npx --yes node@24 ./node_modules/vitest/vitest.mjs --config root_config_vite_entry.ts --run studio/tests` → **69 passed**. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 
 ## Backlog Status
 
