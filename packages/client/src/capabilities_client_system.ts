@@ -31,11 +31,11 @@ export class ClientSystem implements IClientSystemProtocol {
   }
 
   async getHealth(signal?: AbortSignal): Promise<HealthResponsePayload> {
-    return this.transport.get<HealthResponsePayload>(ROUTE_HEALTH, signal);
+    return this.transport.get<HealthResponsePayload>({ value: ROUTE_HEALTH }, signal);
   }
 
   // ─── Block 3: Module Helpers ───
   async getConfig(signal?: AbortSignal): Promise<ConfigResponsePayload> {
-    return this.transport.get<ConfigResponsePayload>(ROUTE_CONFIG, signal);
+    return this.transport.get<ConfigResponsePayload>({ value: ROUTE_CONFIG }, signal);
   }
 }

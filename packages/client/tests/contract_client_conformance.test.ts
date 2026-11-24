@@ -35,14 +35,10 @@ import type {
   UploadFileResponsePayload,
 } from "../../shared/src/client/taxonomy_client_response.js";
 import type {
-  PsdDocumentInfoVO,
-  ProgressSnapshotVO,
-  RenderOutputMetaVO,
-  SystemConfigVO,
-  SystemHealthVO,
-  InspectFullVO,
-  RenderDownloadVO,
-  RenderCompletedVO,
+  ClientExecuteInput,
+  ClientExecuteOutput,
+  RunIdVO,
+  StateEvent,
 } from "../../shared/src/client/taxonomy_client_vo.js";
 import { ApiTransportError } from "../../shared/src/client/taxonomy_client_error.js";
 
@@ -68,10 +64,10 @@ function mockRenderProtocol(): IClientRenderProtocol {
     async startRender(_req: StartRenderRequest, _signal?: AbortSignal): Promise<RunHandleResponsePayload> {
       return { run_id: "run-1", state: "validating", input_path: "/test.psd" };
     },
-    async getProgress(_runId: string, _signal?: AbortSignal): Promise<ProgressResponsePayload> {
+    async getProgress(_runId: RunIdVO, _signal?: AbortSignal): Promise<ProgressResponsePayload> {
       return { run_id: "run-1", stage: "planning", current: 1, total: 10, percent: 10, message: "planning" };
     },
-    async getResult(_runId: string, _signal?: AbortSignal): Promise<RunResultResponsePayload> {
+    async getResult(_runId: RunIdVO, _signal?: AbortSignal): Promise<RunResultResponsePayload> {
       return {
         run_id: "run-1",
         state: "completed",
@@ -84,19 +80,19 @@ function mockRenderProtocol(): IClientRenderProtocol {
         error: null,
       };
     },
-    async getView(_runId: string, _signal?: AbortSignal): Promise<RunViewResponsePayload> {
+    async getView(_runId: RunIdVO, _signal?: AbortSignal): Promise<RunViewResponsePayload> {
       return { run_id: "run-1", stage: "completed", progress: 100, output_path: "/test.mp4", error: null };
     },
-    async getOutputMeta(_runId: string, _signal?: AbortSignal): Promise<OutputMetaResponsePayload> {
+    async getOutputMeta(_runId: RunIdVO, _signal?: AbortSignal): Promise<OutputMetaResponsePayload> {
       return { available: true, video_path: "/test.mp4", size_bytes: 1024, state: "completed" };
     },
-    async cancelRender(_runId: string, _signal?: AbortSignal): Promise<CancelResponsePayload> {
+    async cancelRender(_runId: RunIdVO, _signal?: AbortSignal): Promise<CancelResponsePayload> {
       return { cancelled: true };
     },
-    async retryRender(_runId: string, _signal?: AbortSignal): Promise<RunHandleResponsePayload> {
+    async retryRender(_runId: RunIdVO, _signal?: AbortSignal): Promise<RunHandleResponsePayload> {
       return { run_id: "run-2", state: "validating", input_path: "/test.psd" };
     },
-    async getOutput(_runId: string, _signal?: AbortSignal): Promise<Blob> {
+    async getOutput(_runId: RunIdVO, _signal?: AbortSignal): Promise<Blob> {
       return new Blob(["fake-mp4-bytes"], { type: "video/mp4" });
     },
     async listCompletedRuns(_signal?: AbortSignal): Promise<readonly ListRunsItemResponse[]> {
@@ -111,8 +107,8 @@ function mockRenderProtocol(): IClientRenderProtocol {
 function mockStreamProtocol(): IClientStreamProtocol {
   return {
     subscribeEvents(
-      _runId: string,
-      _onState: (state: { stage: string; run_id: string; terminal: boolean }) => void,
+      _runId: RunIdVO,
+      _onState: (state: StateEvent) => void,
       _onProgress: (progress: ProgressResponsePayload) => void,
       _onTerminal: (result: RunResultResponsePayload) => void,
       _onError: (error: Error) => void,
@@ -158,6 +154,7 @@ function mockAggregate(): IClientAggregate {
       switch (input.operation) {
         case "inspect":
           return {
+            operation: "inspect",
             info: {
               has_layers: true,
               width: 1920,
@@ -168,6 +165,7 @@ function mockAggregate(): IClientAggregate {
           };
         case "inspect_full":
           return {
+            operation: "inspect_full",
             inspectFull: {
               layers: [],
               has_layers: true,
@@ -178,9 +176,17 @@ function mockAggregate(): IClientAggregate {
             },
           };
         case "start_render":
-          return { handle: { runId: "run-1", state: "validating", inputPath: "/test.psd" } };
+          return {
+            operation: "start_render",
+            handle: {
+              runId: { value: "run-1" },
+              state: "validating",
+              inputPath: { value: "/test.psd" },
+            },
+          };
         case "check_progress":
           return {
+            operation: "check_progress",
             progress: {
               run_id: "run-1",
               stage: "validating",
@@ -192,6 +198,7 @@ function mockAggregate(): IClientAggregate {
           };
         case "fetch_result":
           return {
+            operation: "fetch_result",
             outputMeta: {
               available: true,
               video_path: "/out/test.mp4",
@@ -200,15 +207,23 @@ function mockAggregate(): IClientAggregate {
             },
           };
         case "cancel":
-          return { cancelled: { value: true } };
+          return { operation: "cancel", cancelled: { value: true } };
         case "retry":
-          return { handle: { runId: "run-2", state: "validating", inputPath: "/test.psd" } };
+          return {
+            operation: "retry",
+            handle: {
+              runId: { value: "run-2" },
+              state: "validating",
+              inputPath: { value: "/test.psd" },
+            },
+          };
         case "watch_progress":
-          return { unsubscribe: () => {} };
+          return { operation: "watch_progress", unsubscribe: () => {} };
         case "probe_health":
-          return { health: { status: "ok", state: "idle" } };
+          return { operation: "probe_health", health: { status: "ok", state: "idle" } };
         case "load_config":
           return {
+            operation: "load_config",
             config: {
               width: 1920,
               height: 1080,
@@ -224,6 +239,7 @@ function mockAggregate(): IClientAggregate {
           };
         case "download_output":
           return {
+            operation: "download_output",
             download: {
               blob: new Blob(["fake-mp4-bytes"], { type: "video/mp4" }),
               filename: "test.mp4",
@@ -232,13 +248,14 @@ function mockAggregate(): IClientAggregate {
           };
         case "list_completed_runs":
           return {
+            operation: "list_completed_runs",
             completedRuns: [
               { runId: "run-completed-1", state: "completed", inputPath: "/test.psd", durationSeconds: null },
               { runId: "run-completed-2", state: "completed", inputPath: "/test2.psd", durationSeconds: null },
             ],
           };
         case "upload_file":
-          return { uploadPath: { value: "/ws/uploads/mock.psd" } };
+          return { operation: "upload_file", uploadPath: { value: "/ws/uploads/mock.psd" } };
         default:
           return { operation: "probe_health" };
       }
@@ -260,13 +277,14 @@ describe("Client protocol conformance", () => {
   it("IClientRenderProtocol — mock satisfies all 9 lifecycle methods", async () => {
     const proto = mockRenderProtocol();
     expect((await proto.startRender({ input_path: "/test.psd" })).run_id).toBe("run-1");
-    expect((await proto.getProgress("run-1")).percent).toBe(10);
-    expect((await proto.getResult("run-1")).state).toBe("completed");
-    expect((await proto.getView("run-1")).progress).toBe(100);
-    expect((await proto.getOutputMeta("run-1")).available).toBe(true);
-    expect((await proto.cancelRender("run-1")).cancelled).toBe(true);
-    expect((await proto.retryRender("run-1")).run_id).toBe("run-2");
-    expect((await proto.getOutput("run-1")).size).toBeGreaterThan(0);
+    const runId = { value: "run-1" };
+    expect((await proto.getProgress(runId)).percent).toBe(10);
+    expect((await proto.getResult(runId)).state).toBe("completed");
+    expect((await proto.getView(runId)).progress).toBe(100);
+    expect((await proto.getOutputMeta(runId)).available).toBe(true);
+    expect((await proto.cancelRender(runId)).cancelled).toBe(true);
+    expect((await proto.retryRender(runId)).run_id).toBe("run-2");
+    expect((await proto.getOutput(runId)).size).toBeGreaterThan(0);
     const listed = await proto.listCompletedRuns();
     expect(listed.length).toBe(2);
     expect(listed[0]!.run_id).toBe("run-completed-1");
@@ -275,7 +293,7 @@ describe("Client protocol conformance", () => {
   it("IClientStreamProtocol — subscribeEvents returns a callable unsubscribe", () => {
     const proto = mockStreamProtocol();
     const unsub = proto.subscribeEvents(
-      "run-1",
+      { value: "run-1" },
       () => {},
       () => {},
       () => {},
@@ -288,7 +306,12 @@ describe("Client protocol conformance", () => {
     // Verify that retryRender rejects with 409 when a run is active
     const proto = mockRenderProtocol();
     const retry409 = async () => {
-      throw new ApiTransportError("ACTIVE_JOB_CONFLICT", "ACTIVE_JOB_CONFLICT", 409, true);
+      throw new ApiTransportError(
+        { value: "Active job conflict" },
+        { value: "ACTIVE_JOB_CONFLICT" },
+        { value: 409 },
+        { value: true },
+      );
     };
     const patchedProto: IClientRenderProtocol = {
       ...proto,
@@ -296,20 +319,25 @@ describe("Client protocol conformance", () => {
     };
     let caught: unknown;
     try {
-      await patchedProto.retryRender("active-run");
+      await patchedProto.retryRender({ value: "active-run" });
     } catch (e) {
       caught = e;
     }
     expect(caught).toBeInstanceOf(ApiTransportError);
-    expect((caught as ApiTransportError).status).toBe(409);
-    expect((caught as ApiTransportError).retryable).toBe(true);
+    expect((caught as ApiTransportError).status?.value).toBe(409);
+    expect((caught as ApiTransportError).retryable.value).toBe(true);
   });
 
   it("IClientInspectProtocol — invalid input rejects with 400", async () => {
     // Verify that inspectPsd rejects with 400 when input is invalid
     const patchedProto: IClientInspectProtocol = {
       inspectPsd: async () => {
-        throw new ApiTransportError("input_path is required", "INVALID_INPUT", 400, false);
+        throw new ApiTransportError(
+          { value: "input_path is required" },
+          { value: "INVALID_INPUT" },
+          { value: 400 },
+          { value: false },
+        );
       },
     };
     let caught: unknown;
@@ -319,8 +347,8 @@ describe("Client protocol conformance", () => {
       caught = e;
     }
     expect(caught).toBeInstanceOf(ApiTransportError);
-    expect((caught as ApiTransportError).status).toBe(400);
-    expect((caught as ApiTransportError).retryable).toBe(false);
+    expect((caught as ApiTransportError).status?.value).toBe(400);
+    expect((caught as ApiTransportError).retryable.value).toBe(false);
   });
 
   it("IClientSystemProtocol — getHealth and getConfig return expected payloads", async () => {
@@ -342,7 +370,7 @@ describe("Client protocol conformance", () => {
     expect(full.inspectFull!.layer_count).toBe(5);
     expect(full.inspectFull!.top_level_count).toBe(3);
     const render = await agg.execute({ operation: "start_render", inputPath: { value: "/test.psd" } });
-    expect(render.handle!.runId).toBe("run-1");
+    expect(render.handle!.runId.value).toBe("run-1");
     const progress = await agg.execute({ operation: "check_progress", runId: { value: "run-1" } });
     expect(progress.progress!.stage).toBe("validating");
     const result = await agg.execute({ operation: "fetch_result", runId: { value: "run-1" } });
@@ -350,7 +378,7 @@ describe("Client protocol conformance", () => {
     const cancelled = await agg.execute({ operation: "cancel", runId: { value: "run-1" } });
     expect(cancelled.cancelled!.value).toBe(true);
     const retried = await agg.execute({ operation: "retry", runId: { value: "run-1" } });
-    expect(retried.handle!.runId).toBe("run-2");
+    expect(retried.handle!.runId.value).toBe("run-2");
     const watch = await agg.execute({
       operation: "watch_progress",
       runId: { value: "run-1" },
@@ -389,7 +417,12 @@ describe("Client protocol conformance", () => {
 
     // Runtime exercises confirm the orchestrator works as a drop-in IClientAggregate.
     const agg: IClientAggregate = orchestrator;
-    expect((await agg.probeHealth()).status).toBe("ok");
-    expect(await agg.cancel("run-1")).toBe(true);
+    const health = await agg.execute({ operation: "probe_health" });
+    expect(health.health?.status).toBe("ok");
+    const cancelled = await agg.execute({
+      operation: "cancel",
+      runId: { value: "run-1" },
+    });
+    expect(cancelled.cancelled?.value).toBe(true);
   });
 });

@@ -96,7 +96,7 @@ describe("ClientInspect", () => {
 
       expect(transport.post).toHaveBeenCalledOnce();
       expect(transport.post).toHaveBeenCalledWith(
-        ROUTE_INSPECT,
+        { value: ROUTE_INSPECT },
         { input_path: "/test.psd" },
         undefined,
       );

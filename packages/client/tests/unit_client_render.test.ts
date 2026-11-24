@@ -45,7 +45,7 @@ describe("ClientRender", () => {
       const result = await render.startRender({ input_path: "/test.psd" });
 
       expect(transport.post).toHaveBeenCalledWith(
-        "/renders",
+        { value: "/renders" },
         { input_path: "/test.psd" },
         undefined,
       );
@@ -92,7 +92,7 @@ describe("ClientRender", () => {
 
       const result = await render.getProgress("run-1");
 
-      expect(transport.get).toHaveBeenCalledWith("/renders/run-1/progress", undefined);
+      expect(transport.get).toHaveBeenCalledWith({ value: "/renders/run-1/progress" }, undefined);
       expect(result).toEqual(progress);
     });
   });
@@ -116,7 +116,7 @@ describe("ClientRender", () => {
 
       const result = await render.getResult("run-1");
 
-      expect(transport.get).toHaveBeenCalledWith("/renders/run-1", undefined);
+      expect(transport.get).toHaveBeenCalledWith({ value: "/renders/run-1" }, undefined);
       expect(result).toEqual(runResult);
     });
   });
@@ -136,7 +136,7 @@ describe("ClientRender", () => {
 
       const result = await render.getView("run-1");
 
-      expect(transport.get).toHaveBeenCalledWith("/renders/run-1/view", undefined);
+      expect(transport.get).toHaveBeenCalledWith({ value: "/renders/run-1/view" }, undefined);
       expect(result).toEqual(view);
     });
   });
@@ -155,7 +155,7 @@ describe("ClientRender", () => {
 
       const result = await render.getOutputMeta("run-1");
 
-      expect(transport.get).toHaveBeenCalledWith("/renders/run-1/output/meta", undefined);
+      expect(transport.get).toHaveBeenCalledWith({ value: "/renders/run-1/output/meta" }, undefined);
       expect(result).toEqual(meta);
     });
 
@@ -187,7 +187,7 @@ describe("ClientRender", () => {
       const result = await render.cancelRender("run-1");
 
       expect(transport.post).toHaveBeenCalledWith(
-        "/renders/run-1/cancel",
+        { value: "/renders/run-1/cancel" },
         undefined,
         undefined,
       );
@@ -219,7 +219,7 @@ describe("ClientRender", () => {
       const result = await render.retryRender("run-1");
 
       expect(transport.post).toHaveBeenCalledWith(
-        "/renders/run-1/retry",
+        { value: "/renders/run-1/retry" },
         undefined,
         undefined,
       );
@@ -337,7 +337,7 @@ describe("ClientRender", () => {
 
       const result = await render.listCompletedRuns();
 
-      expect(transport.get).toHaveBeenCalledWith("/renders", undefined);
+      expect(transport.get).toHaveBeenCalledWith({ value: "/renders" }, undefined);
       expect(result).toEqual(body.items);
       expect(result.length).toBe(2);
       expect(result[0]!.run_id).toBe("run-completed-1");

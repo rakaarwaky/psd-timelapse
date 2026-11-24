@@ -77,11 +77,6 @@ export {
   MIN_HEADER_BYTES,
 } from "./utility_psd_parser.js";
 
-// ── Parsed layer value object ────────────────────────────
-export type {
-  ParsedLayerVO,
-} from "./taxonomy_psd_vo.js";
-
 // ── Taxonomy contracts ───────────────────────────────────
 export type {
   IPsdAggregate,

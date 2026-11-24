@@ -16,6 +16,10 @@ import type {
   IClientUploadProtocol,
 } from "../../shared/src/client/contract_client_protocol.js";
 import type {
+  RunIdVO,
+  StateEvent,
+} from "../../shared/src/client/taxonomy_client_vo.js";
+import type {
   InspectResponsePayload,
   RunHandleResponsePayload,
   OutputMetaResponsePayload,
@@ -241,8 +245,22 @@ describe("ClientOrchestrator", () => {
         undefined,
       );
       expect(result.runId?.value).toBe("run-1");
-      expect(result.state?.value).toBe("validating");
+      expect(result.state).toBe("validating");
       expect(result.inputPath?.value).toBe("/test.psd");
+    });
+
+    it("forwards AbortSignal", async () => {
+      const render = createMockRender();
+      render.startRender.mockResolvedValueOnce(FIXTURE_RUN_HANDLE);
+      const orch = createOrchestrator(createMockInspect(), render);
+      const controller = new AbortController();
+
+      await orch.startRender("/test.psd", undefined, controller.signal);
+
+      expect(render.startRender).toHaveBeenCalledWith(
+        { input_path: "/test.psd" },
+        controller.signal,
+      );
     });
 
     it("includes output_path when provided", async () => {
@@ -280,7 +298,7 @@ describe("ClientOrchestrator", () => {
 
       const result = await orch.checkProgress("run-1");
 
-      expect(render.getView).toHaveBeenCalledWith("run-1", undefined);
+      expect(render.getView).toHaveBeenCalledWith({ value: "run-1" }, undefined);
       expect(result.run_id).toBe("run-1");
       expect(result.stage).toBe("encoding");
       expect(result.current).toBe(50);
@@ -297,7 +315,7 @@ describe("ClientOrchestrator", () => {
 
       const result = await orch.fetchResult("run-1");
 
-      expect(render.getOutputMeta).toHaveBeenCalledWith("run-1", undefined);
+      expect(render.getOutputMeta).toHaveBeenCalledWith({ value: "run-1" }, undefined);
       expect(result.available).toBe(true);
       expect(result.video_path).toBe("/out.mp4");
       expect(result.size_bytes).toBe(1024);
@@ -313,7 +331,7 @@ describe("ClientOrchestrator", () => {
 
       const result = await orch.cancel("run-1");
 
-      expect(render.cancelRender).toHaveBeenCalledWith("run-1", undefined);
+      expect(render.cancelRender).toHaveBeenCalledWith({ value: "run-1" }, undefined);
       expect(result).toBe(true);
     });
 
@@ -340,21 +358,52 @@ describe("ClientOrchestrator", () => {
 
       const result = await orch.retry("run-1");
 
-      expect(render.retryRender).toHaveBeenCalledWith("run-1", undefined);
+      expect(render.retryRender).toHaveBeenCalledWith({ value: "run-1" }, undefined);
       expect(result.runId?.value).toBe("run-2");
-      expect(result.state?.value).toBe("validating");
+      expect(result.state).toBe("validating");
       expect(result.inputPath?.value).toBe("/test.psd");
     });
   });
 
   describe("watchProgress — SSE lifecycle", () => {
+    it("forwards AbortSignal to output metadata lookup after terminal", async () => {
+      const stream = createMockStream();
+      const render = createMockRender();
+      render.getOutputMeta.mockResolvedValueOnce(FIXTURE_OUTPUT_META);
+      stream.subscribeEvents.mockImplementationOnce(
+        (
+          _runId: RunIdVO,
+          _onState: (state: StateEvent) => void,
+          _onProgress: (progress: ProgressResponsePayload) => void,
+          onTerminal: (result: RunResultResponsePayload) => void,
+        ) => {
+          onTerminal(FIXTURE_RUN_RESULT);
+          return vi.fn();
+        },
+      );
+      const orch = createOrchestrator(createMockInspect(), render, stream);
+      const controller = new AbortController();
+
+      await orch.execute({
+        operation: "watch_progress",
+        runId: { value: "run-1" },
+        signal: controller.signal,
+      });
+      await waitMicrotask();
+
+      expect(render.getOutputMeta).toHaveBeenCalledWith(
+        { value: "run-1" },
+        controller.signal,
+      );
+    });
+
     it("fires connecting→open→progress→terminal→closed in order", async () => {
       const stream = createMockStream();
       const render = createMockRender();
       render.getOutputMeta.mockResolvedValueOnce(FIXTURE_OUTPUT_META);
 
       let streamCb: {
-        onState: (s: { stage: string; run_id: string; terminal: boolean }) => void;
+        onState: (s: StateEvent) => void;
         onProgress: (p: ProgressResponsePayload) => void;
         onTerminal: (r: RunResultResponsePayload) => void;
         onError: (e: Error) => void;
@@ -362,8 +411,8 @@ describe("ClientOrchestrator", () => {
 
       stream.subscribeEvents.mockImplementationOnce(
         (
-          _runId: string,
-          onState: (s: { stage: string; run_id: string; terminal: boolean }) => void,
+          _runId: RunIdVO,
+          onState: (s: StateEvent) => void,
           onProgress: (p: ProgressResponsePayload) => void,
           onTerminal: (r: RunResultResponsePayload) => void,
           onError: (e: Error) => void,
@@ -389,7 +438,7 @@ describe("ClientOrchestrator", () => {
       );
 
       // Simulate SSE events
-      streamCb!.onState({ stage: "validating", run_id: "run-1", terminal: false });
+      streamCb!.onState({ stage: { value: "validating" }, runId: { value: "run-1" }, terminal: { value: false } });
       streamCb!.onProgress(FIXTURE_PROGRESS);
       streamCb!.onTerminal(FIXTURE_RUN_RESULT);
 
@@ -414,7 +463,7 @@ describe("ClientOrchestrator", () => {
     it("handles error-after-partial-progress (progress then error clears state)", async () => {
       const stream = createMockStream();
       let streamCb: {
-        onState: (s: { stage: string; run_id: string; terminal: boolean }) => void;
+        onState: (s: StateEvent) => void;
         onProgress: (p: ProgressResponsePayload) => void;
         onTerminal: (r: RunResultResponsePayload) => void;
         onError: (e: Error) => void;
@@ -422,8 +471,8 @@ describe("ClientOrchestrator", () => {
 
       stream.subscribeEvents.mockImplementationOnce(
         (
-          _runId: string,
-          onState: (s: { stage: string; run_id: string; terminal: boolean }) => void,
+          _runId: RunIdVO,
+          onState: (s: StateEvent) => void,
           onProgress: (p: ProgressResponsePayload) => void,
           onTerminal: (r: RunResultResponsePayload) => void,
           onError: (e: Error) => void,
@@ -465,7 +514,7 @@ describe("ClientOrchestrator", () => {
       render.getOutputMeta.mockRejectedValueOnce(new Error("OUTPUT_NOT_FOUND"));
 
       let streamCb: {
-        onState: (s: { stage: string; run_id: string; terminal: boolean }) => void;
+        onState: (s: StateEvent) => void;
         onProgress: (p: ProgressResponsePayload) => void;
         onTerminal: (r: RunResultResponsePayload) => void;
         onError: (e: Error) => void;
@@ -473,8 +522,8 @@ describe("ClientOrchestrator", () => {
 
       stream.subscribeEvents.mockImplementationOnce(
         (
-          _runId: string,
-          onState: (s: { stage: string; run_id: string; terminal: boolean }) => void,
+          _runId: RunIdVO,
+          onState: (s: StateEvent) => void,
           onProgress: (p: ProgressResponsePayload) => void,
           onTerminal: (r: RunResultResponsePayload) => void,
           onError: (e: Error) => void,
@@ -509,7 +558,7 @@ describe("ClientOrchestrator", () => {
     it("handles already-terminal-at-stream-open (first frame terminal:true)", async () => {
       const stream = createMockStream();
       let streamCb: {
-        onState: (s: { stage: string; run_id: string; terminal: boolean }) => void;
+        onState: (s: StateEvent) => void;
         onProgress: (p: ProgressResponsePayload) => void;
         onTerminal: (r: RunResultResponsePayload) => void;
         onError: (e: Error) => void;
@@ -517,8 +566,8 @@ describe("ClientOrchestrator", () => {
 
       stream.subscribeEvents.mockImplementationOnce(
         (
-          _runId: string,
-          onState: (s: { stage: string; run_id: string; terminal: boolean }) => void,
+          _runId: RunIdVO,
+          onState: (s: StateEvent) => void,
           onProgress: (p: ProgressResponsePayload) => void,
           onTerminal: (r: RunResultResponsePayload) => void,
           onError: (e: Error) => void,
@@ -545,7 +594,7 @@ describe("ClientOrchestrator", () => {
       );
 
       // First event has terminal: true
-      streamCb!.onState({ stage: "completed", run_id: "run-1", terminal: true });
+      streamCb!.onState({ stage: { value: "completed" }, runId: { value: "run-1" }, terminal: { value: true } });
       streamCb!.onTerminal(FIXTURE_RUN_RESULT);
 
       await waitMicrotask();
@@ -563,8 +612,8 @@ describe("ClientOrchestrator", () => {
 
       stream.subscribeEvents.mockImplementationOnce(
         (
-          _runId: string,
-          _onState: (s: { stage: string; run_id: string; terminal: boolean }) => void,
+          _runId: RunIdVO,
+          _onState: (s: StateEvent) => void,
           _onProgress: (p: ProgressResponsePayload) => void,
           _onTerminal: (r: RunResultResponsePayload) => void,
           onError: (e: Error) => void,
@@ -725,7 +774,7 @@ describe("ClientOrchestrator", () => {
 
       const result = await orch.downloadOutput("run-1");
 
-      expect(render.getOutput).toHaveBeenCalledWith("run-1", undefined);
+      expect(render.getOutput).toHaveBeenCalledWith({ value: "run-1" }, undefined);
       expect(result.blob).toBe(blob);
       expect(result.filename).toBe("timelapse_run-1.mp4");
       expect(result.sizeBytes).toBe(blob.size);
@@ -746,7 +795,12 @@ describe("ClientOrchestrator", () => {
     it("propagates ApiTransportError from getOutput without wrapping", async () => {
       const render = createMockRender();
       render.getOutput.mockRejectedValueOnce(
-        new ApiTransportError("not found", "RUN_NOT_FOUND", 404, false),
+        new ApiTransportError(
+          { value: "not found" },
+          { value: "RUN_NOT_FOUND" },
+          { value: 404 },
+          { value: false },
+        ),
       );
       const orch = createOrchestrator(createMockInspect(), render);
 

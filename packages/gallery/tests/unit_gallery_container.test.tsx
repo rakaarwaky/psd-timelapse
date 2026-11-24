@@ -14,7 +14,11 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { GalleryContainer } from "../../root_web_gallery_container";
 import { ClientProvider } from "../../shell/src/surface_client_hook";
 import type { IClientAggregate } from "../../client/src/index";
-import type { RenderCompletedVO, RenderDownloadVO } from "../../shared/src/client/taxonomy_client_vo";
+import type {
+  ClientExecuteInput,
+  ClientExecuteOutput,
+  RenderCompletedVO,
+} from "../../shared/src/client/taxonomy_client_vo";
 
 describe("GalleryContainer", () => {
   let mockClient: IClientAggregate;
@@ -40,13 +44,13 @@ describe("GalleryContainer", () => {
       execute: vi.fn(async (input: { operation: string }) => {
         switch (input.operation) {
           case "list_completed_runs":
-            return { completedRuns: [] };
+            return { operation: "list_completed_runs", completedRuns: [] };
           case "download_output":
-            return { download: undefined };
+            return { operation: "download_output", download: undefined };
           case "watch_progress":
-            return { unsubscribe: () => undefined };
+            return { operation: "watch_progress", unsubscribe: () => undefined };
           default:
-            return {};
+            return { operation: input.operation };
         }
       }),
     } as unknown as IClientAggregate;
@@ -87,7 +91,7 @@ describe("GalleryContainer", () => {
         durationSeconds: 18,
       },
     ];
-    vi.mocked(mockClient.execute).mockResolvedValueOnce({ completedRuns: runs });
+    vi.mocked(mockClient.execute).mockResolvedValueOnce({ operation: "list_completed_runs", completedRuns: runs });
 
     renderWithClient();
 
@@ -132,8 +136,9 @@ describe("GalleryContainer", () => {
       },
     ];
     vi.mocked(mockClient.execute)
-      .mockResolvedValueOnce({ completedRuns: runs })
+      .mockResolvedValueOnce({ operation: "list_completed_runs", completedRuns: runs })
       .mockResolvedValueOnce({
+        operation: "download_output",
         download: {
           blob: new Blob(["video-content"], { type: "video/mp4" }),
           filename: "hoodie.mp4",
@@ -174,7 +179,7 @@ describe("GalleryContainer", () => {
       },
     ];
     vi.mocked(mockClient.execute)
-      .mockResolvedValueOnce({ completedRuns: runs })
+      .mockResolvedValueOnce({ operation: "list_completed_runs", completedRuns: runs })
       .mockRejectedValueOnce(new Error("Download failed"));
 
     renderWithClient();
@@ -201,8 +206,9 @@ describe("GalleryContainer", () => {
       },
     ];
     vi.mocked(mockClient.execute)
-      .mockResolvedValueOnce({ completedRuns: runs })
+      .mockResolvedValueOnce({ operation: "list_completed_runs", completedRuns: runs })
       .mockResolvedValueOnce({
+        operation: "download_output",
         download: {
           blob: new Blob(["video"]),
           filename: "hoodie.mp4",
@@ -237,12 +243,13 @@ describe("GalleryContainer", () => {
       { runId: "r2", inputPath: "/b.psd", state: "completed", durationSeconds: 5 },
       { runId: "r3", inputPath: "/c.psd", state: "completed", durationSeconds: 5 },
     ];
-    vi.mocked(mockClient.execute).mockResolvedValueOnce({ completedRuns: runs });
+    vi.mocked(mockClient.execute).mockResolvedValueOnce({ operation: "list_completed_runs", completedRuns: runs });
 
     // Each download_output returns a distinct blob per runId
-    const downloadImpl = vi.fn(async (_input: { operation: string }) => {
-      return { download: { blob: new Blob(["video"]), filename: "x.mp4", sizeBytes: 10 } };
-    });
+    const downloadImpl = vi.fn(async (_input: ClientExecuteInput): Promise<ClientExecuteOutput> => ({
+      operation: "download_output",
+      download: { blob: new Blob(["video"]), filename: "x.mp4", sizeBytes: 10 },
+    }));
     vi.mocked(mockClient.execute).mockImplementation(downloadImpl);
 
     renderWithClient();
@@ -271,8 +278,9 @@ describe("GalleryContainer", () => {
       { runId: "r1", inputPath: "/a.psd", state: "completed", durationSeconds: 5 },
     ];
     vi.mocked(mockClient.execute)
-      .mockResolvedValueOnce({ completedRuns: runs })
+      .mockResolvedValueOnce({ operation: "list_completed_runs", completedRuns: runs })
       .mockResolvedValueOnce({
+        operation: "download_output",
         download: { blob: new Blob(["video"]), filename: "a.mp4", sizeBytes: 5 },
       });
 

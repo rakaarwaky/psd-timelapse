@@ -12,7 +12,10 @@ import { ClientUpload } from "../src/capabilities_client_upload.js";
 import { ClientOrchestrator } from "../src/agent_client_orchestrator.js";
 import { ClientError } from "../../shared/src/client/taxonomy_client_error.js";
 import type { IClientTransportProtocol } from "../../shared/src/client/contract_client_protocol.js";
-import type { ClientExecuteOutput } from "../../shared/src/client/taxonomy_client_vo.js";
+import type {
+  ClientExecuteOutput,
+  ClientRoutePathVO,
+} from "../../shared/src/client/taxonomy_client_vo.js";
 
 describe("ClientUpload", () => {
   it("posts multipart FormData to ROUTE_UPLOAD", async () => {
@@ -27,8 +30,8 @@ describe("ClientUpload", () => {
     const result = await upload.uploadFile(file);
 
     expect(mockPost).toHaveBeenCalledOnce();
-    const [path, body] = mockPost.mock.calls[0] as [string, FormData, AbortSignal | undefined];
-    expect(path).toBe("/upload");
+    const [path, body] = mockPost.mock.calls[0] as [ClientRoutePathVO, FormData, AbortSignal | undefined];
+    expect(path.value).toBe("/upload");
     expect(body).toBeInstanceOf(FormData);
     expect((body as FormData).get("file")).toBe(file);
     expect(result.path).toBe("/ws/uploads/uuid.psd");

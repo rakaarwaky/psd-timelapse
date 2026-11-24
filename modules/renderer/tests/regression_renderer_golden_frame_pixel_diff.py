@@ -57,11 +57,12 @@ def _render_sample_frames(
         config=PsdToMp4Config(width=output_size[0], height=output_size[1])
     )
     scene = compositor.orchestrator.prepare_scene(_FIXTURE_PSD, workspace)
-    frames = list(compositor.orchestrator.iter_frames(scene))
+    # Keep this a streaming read: materializing every interpolated scene frame
+    # makes the golden gate's memory scale with the entire animation duration.
     rasterizer = renderer.frame_rasterizer
     by_index: dict[int, np.ndarray] = {}
     wanted = set(sample_indices)
-    for frame in frames:
+    for frame in compositor.orchestrator.iter_frames(scene):
         if frame.frame_index in wanted:
             buffer = rasterizer.rasterize(frame)
             by_index[frame.frame_index] = np.frombuffer(

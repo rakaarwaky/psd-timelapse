@@ -144,7 +144,7 @@ export class ClientOrchestrator implements IClientAggregate {
       outputPath !== undefined && outputPath !== null
         ? { input_path: inputPath, output_path: outputPath }
         : { input_path: inputPath };
-    const payload = await this.renderCapability.startRender(request, undefined);
+    const payload = await this.renderCapability.startRender(request, input.signal);
     return {
       operation: "start_render",
       handle: this.mapRunHandleToHandle(payload),
@@ -152,7 +152,7 @@ export class ClientOrchestrator implements IClientAggregate {
   }
 
   private async doCheckProgress(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
-    const runId = input.runId?.value ?? "";
+    const runId = input.runId ?? { value: "" };
     const payload = await this.renderCapability.getView(runId, input.signal);
     return {
       operation: "check_progress",
@@ -161,7 +161,7 @@ export class ClientOrchestrator implements IClientAggregate {
   }
 
   private async doFetchResult(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
-    const runId = input.runId?.value ?? "";
+    const runId = input.runId ?? { value: "" };
     const payload = await this.renderCapability.getOutputMeta(runId, input.signal);
     return {
       operation: "fetch_result",
@@ -170,7 +170,7 @@ export class ClientOrchestrator implements IClientAggregate {
   }
 
   private async doCancel(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
-    const runId = input.runId?.value ?? "";
+    const runId = input.runId ?? { value: "" };
     const payload = await this.renderCapability.cancelRender(runId, input.signal);
     return {
       operation: "cancel",
@@ -179,7 +179,7 @@ export class ClientOrchestrator implements IClientAggregate {
   }
 
   private async doRetry(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
-    const runId = input.runId?.value ?? "";
+    const runId = input.runId ?? { value: "" };
     const payload = await this.renderCapability.retryRender(runId, input.signal);
     return {
       operation: "retry",
@@ -188,7 +188,7 @@ export class ClientOrchestrator implements IClientAggregate {
   }
 
   private doWatchProgress(input: ClientExecuteInput): ClientExecuteOutput {
-    const runId = input.runId?.value ?? "";
+    const runId = input.runId ?? { value: "" };
     const onStatus = input.onStatus;
     const onState = input.onState;
     const onProgress = input.onProgress;
@@ -201,8 +201,8 @@ export class ClientOrchestrator implements IClientAggregate {
       runId,
       (state) => {
         onState?.({
-          stage: typeof state.stage === "string" ? state.stage : state.stage.value,
-          terminal: typeof state.terminal === "boolean" ? state.terminal : state.terminal.value,
+          stage: state.stage.value,
+          terminal: state.terminal.value,
         });
       },
       (progress) => {
@@ -215,7 +215,7 @@ export class ClientOrchestrator implements IClientAggregate {
           return;
         }
         this.renderCapability
-          .getOutputMeta(result.run_id, undefined)
+          .getOutputMeta({ value: result.run_id }, input.signal)
           .then((payload) => {
             onComplete?.(this.mapOutputMetaToVO(payload));
             onStatus?.("closed");
@@ -258,13 +258,13 @@ export class ClientOrchestrator implements IClientAggregate {
   }
 
   private async doDownloadOutput(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
-    const runId = input.runId?.value ?? "";
+    const runId = input.runId ?? { value: "" };
     const blob = await this.renderCapability.getOutput(runId, input.signal);
     return {
       operation: "download_output",
       download: {
         blob,
-        filename: `timelapse_${runId}.mp4`,
+        filename: `timelapse_${runId.value}.mp4`,
         sizeBytes: blob.size,
       },
     };
@@ -378,7 +378,7 @@ export class ClientOrchestrator implements IClientAggregate {
     onComplete?: (meta: RenderOutputMetaVO) => void,
     onError?: (err: Error) => void,
   ): () => void {
-    const result = this.execute({
+    const result = this.doWatchProgress({
       operation: "watch_progress",
       runId: { value: runId },
       onStatus,
@@ -449,7 +449,7 @@ export class ClientOrchestrator implements IClientAggregate {
   private mapRunHandleToHandle(payload: RunHandleResponsePayload): RenderExecutionHandle {
     return {
       runId: { value: payload.run_id },
-      state: { value: payload.state },
+      state: payload.state as PipelineStageVO,
       inputPath: { value: payload.input_path },
     };
   }

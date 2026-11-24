@@ -34,7 +34,7 @@ export class ClientUpload implements IClientUploadProtocol {
     const form = new FormData();
     form.append("file", file);
     return this.transport.post<UploadFileResponsePayload, FormData>(
-      ROUTE_UPLOAD,
+      { value: ROUTE_UPLOAD },
       form,
       signal,
     );

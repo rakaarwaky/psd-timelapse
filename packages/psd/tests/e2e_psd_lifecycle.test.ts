@@ -53,8 +53,6 @@ describe("Psd e2e: full request lifecycle", () => {
         0x00, 0x00, 0x00, 0x02, // layer info length 2
         0x00, 0x03,             // layer count 3
       ]),
-      "design.psd",
-      { type: "image/vnd.adobe.photoshop" },
     );
     const validation = await aggregate.execute({ operation: "validate", file });
     expect(validation.operation).toBe("validate");

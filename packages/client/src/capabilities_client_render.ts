@@ -33,15 +33,18 @@ import type {
   ClientRoutePathVO,
   RunIdParam,
 } from "../../shared/src/client/taxonomy_client_vo.js";
+import { normalizeErrorEnvelope } from "../../shared/src/client/utility_client_parser.js";
+import { buildApiUrl, formatRoute } from "../../shared/src/client/utility_client_url.js";
 
 function resolveRunId(runId: RunIdParam): string {
   return typeof runId === "string" ? runId : runId.value;
 }
-function resolveTemplate(template: ClientRoutePathVO | string): string {
+
+type RouteTemplate = ClientRoutePathVO | string;
+
+function resolveTemplate(template: RouteTemplate): string {
   return typeof template === "string" ? template : template.value;
 }
-import { normalizeErrorEnvelope } from "../../shared/src/client/utility_client_parser.js";
-import { buildApiUrl, formatRoute } from "../../shared/src/client/utility_client_url.js";
 
 // ─── Block 1: Module Declaration ───
 
@@ -66,7 +69,7 @@ export class ClientRender implements IClientRenderProtocol {
     signal?: AbortSignal,
   ): Promise<RunHandleResponsePayload> {
     return this.transport.post<RunHandleResponsePayload, StartRenderRequest>(
-      ROUTE_RENDERS,
+      { value: ROUTE_RENDERS },
       request,
       signal,
     );
@@ -137,7 +140,7 @@ export class ClientRender implements IClientRenderProtocol {
 
   async listCompletedRuns(signal?: AbortSignal): Promise<readonly ListRunsItemResponse[]> {
     const response = await this.transport.get<{ items: ListRunsItemResponse[] }>(
-      ROUTE_RENDERS,
+      { value: ROUTE_RENDERS },
       signal,
     );
     return response.items;
@@ -145,7 +148,7 @@ export class ClientRender implements IClientRenderProtocol {
 
   // ─── Block 3: Module Helpers ───
 
-  private resolveRoute(template: RouteTemplate, runId: string): string {
-    return formatRoute(resolveTemplate(template), { run_id: runId });
+  private resolveRoute(template: RouteTemplate, runId: string): ClientRoutePathVO {
+    return { value: formatRoute(resolveTemplate(template), { run_id: runId }) };
   }
 }

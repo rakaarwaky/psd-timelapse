@@ -33,7 +33,7 @@ export class ClientInspect implements IClientInspectProtocol {
   ): Promise<InspectResponsePayload> {
     this.validateInputPath(request.input_path);
     return this.transport.post<InspectResponsePayload, InspectInputRequest>(
-      ROUTE_INSPECT,
+      { value: ROUTE_INSPECT },
       request,
       signal,
     );
