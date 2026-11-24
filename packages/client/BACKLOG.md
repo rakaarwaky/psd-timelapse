@@ -8,7 +8,7 @@ Last Updated: 2026-11-24
 ## Progress Overview
 
 Done: FR-CLIENT-001 through FR-CLIENT-006 — typed transport, inspect, render, stream, system, upload, and aggregate dispatch are implemented and reverified.
-Blocked: none. Node 24 suite: 515 tests passed; TypeScript typecheck and production build pass.
+Blocked: none. Node 24 full Vitest suite: 528 tests passed; TypeScript typecheck and production build pass.
 
 ## Backlog Status
 
