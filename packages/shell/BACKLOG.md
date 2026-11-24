@@ -10,12 +10,6 @@ Last Updated: 2026-11-24
 Done: ShellLayout passive layout surface + unit tests + barrel export.
 Blocked: None.
 
-## Roll-up Verification
-
-| Row | State | Evidence |
-| --- | --- | --- |
-| `packages/shell` | Done | `npx --yes node@24 ./node_modules/vitest/vitest.mjs --config root_config_vite_entry.ts --run shell/tests` → **12 passed**. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
-
 ## Backlog Status
 
 ### FR-SHELL-001
