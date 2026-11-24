@@ -8,12 +8,6 @@ Last Updated: 2026-11-24
 ## Progress Overview
 Done: FR-SYSTEM-001..FR-SYSTEM-006 shipped and green — `pytest modules/system -q` → 95 passed at `22d5626` (2026-09-15).
 
-## Roll-up Verification
-
-| Row | State | Evidence |
-| --- | --- | --- |
-| `modules/system` | Done | `python3.14 -m pytest modules/system/tests -q --tb=short` → **129 passed, 14 skipped**. Executed with `PSD_RASTER_BACKEND=cpu` and a test-only EGL/GL loader shim for eager imports (no GPU path used). Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
-
 ## Backlog Status
 
 ### FR-SYSTEM-001: Typed configuration and structured logging

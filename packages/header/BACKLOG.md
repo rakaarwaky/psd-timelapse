@@ -10,12 +10,6 @@ Last Updated: 2026-11-24
 Done: HeaderMenu + HeaderMenuHero are shared across all pages and covered by direct component tests (10 passed).
 Blocked: None.
 
-## Roll-up Verification
-
-| Row | State | Evidence |
-| --- | --- | --- |
-| `packages/header` | Done | `npx --yes node@24 ./node_modules/vitest/vitest.mjs --config root_config_vite_entry.ts --run header/tests` → **10 passed**; the full web suite → **528 passed**. TypeScript typecheck and production build pass. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
-
 ## Backlog Status
 
 ### DS-HEADER-001
