@@ -8,27 +8,31 @@ The footer surface is a passive React surface (`surface_footer_component.tsx`) u
 
 ### DS-FOOTER-001: Footer shell
 
-| Variant         | Use case                                         | Token                        | Value                                      |
-| --------------- | ------------------------------------------------ | ---------------------------- | ------------------------------------------ |
-| Footer          | Page outer frame, `aria-label="Site footer"`     | `.footer pt-shell`           | `--pt-background`, `--pt-on-surface`       |
-| Footer inner    | Content container centered                       | `.footer__inner`             | `--pt-surface-lowest`, padding gutters     |
-| Copyright block | Copyright line + tagline                         | `.footer__copy`              | `--pt-font-body`, `--pt-text-muted`        |
-| Quick links     | Nav links in centre column                       | `.footer__links`             | flex row, `--pt-text-body`                 |
-| Status indicator| System status dot + label                        | `.footer__status`            | `--pt-surface-dim`, `--pt-error`           |
+Canonical class scheme: `.pt-footer / .pt-footer-*` (the Design Overview scheme). The shared stylesheet `packages/shared/src/common/home_style.css` defines these selectors, and the sibling `packages/home/src/surface_home_footer_component.tsx` renders the same classes. The table below is the single token map; the component uses exactly these classes.
+
+| Variant          | Use case                                     | Token                | Value                                      |
+| ---------------- | -------------------------------------------- | -------------------- | ------------------------------------------ |
+| Footer           | Page outer frame, `aria-label="Site footer"` | `.pt-footer`         | `--pt-background`, `--pt-on-surface`       |
+| Footer inner     | Content container centered                   | `.pt-footer-inner`   | `--pt-surface-lowest`, padding gutters     |
+| Copyright block  | Copyright line                               | `.pt-footer-copy`    | `--pt-font-body`, `--pt-text-muted`        |
+| Quick links      | Nav links in centre column                   | `.pt-footer-links`   | flex row, `--pt-text-body`                 |
+| Status indicator | System status dot + label                    | `.pt-footer-status`  | `--pt-surface-dim`, green dot (shared default) |
+| Status dot       | Status color cue (always paired w/ label)    | `.pt-status-dot`     | green (shared CSS default)                   |
+| Empty state      | No footer content                            | `.pt-glass-card`     | muted text, hint (see DS-FOOTER-003)         |
 
 ### DS-FOOTER-002: Props interface
 
 | Variant         | Use case                         | Token                                 | Value                               |
 | --------------- | -------------------------------- | ------------------------------------- | ----------------------------------- |
-| statusLabel     | System status label text         | `FooterProps.statusLabel`             | `string`, required                  |
-| quickLinks      | Quick link list                  | `FooterProps.quickLinks`              | `FooterLink[]`, required            |
+| statusLabel     | System status label text         | `FooterProps.statusLabel`             | `string`, optional (default `""`)   |
+| quickLinks      | Quick link list                  | `FooterProps.quickLinks`              | `FooterLink[]`, optional (default `[]`) |
 | copyright       | Copyright line text              | `FooterProps.copyright`               | `string`, required                  |
 
 ### DS-FOOTER-003: States — empty / loaded
 
 | Variant | Use case                    | Token                                              | Value                           |
 | ------- | --------------------------- | -------------------------------------------------- | --------------------------------- |
-| Empty   | No footer content           | `.footer__empty pt-glass-card`, `role="status"`   | muted text, hint                  |
+| Empty   | No footer content           | `.pt-glass-card`, `role="status"`   | muted text, hint                  |
 | Loaded  | Footer rendered normally    | `.footer` shell + links                            | all tokens above                  |
 
 ### DS-FOOTER-004: Token map
