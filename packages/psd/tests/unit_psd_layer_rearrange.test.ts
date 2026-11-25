@@ -57,6 +57,32 @@ describe("PsdLayerRearrange", () => {
     expect(result.layers.map((l) => l.name)).toEqual(["A", "B", "C"]);
   });
 
+  it("clamps a negative fromIndex to 0", () => {
+    const input = doc(["A", "B", "C"]);
+    const result = rearrange.rearrangeLayers(input, layerIndex(-5), layerIndex(2));
+    expect(result.layers.map((l) => l.name)).toEqual(["B", "C", "A"]);
+  });
+
+  it("clamps a negative toIndex to 0", () => {
+    const input = doc(["A", "B", "C"]);
+    const result = rearrange.rearrangeLayers(input, layerIndex(2), layerIndex(-5));
+    expect(result.layers.map((l) => l.name)).toEqual(["C", "A", "B"]);
+  });
+
+  it("truncates fractional indices toward zero", () => {
+    const input = doc(["A", "B", "C"]);
+    const result = rearrange.rearrangeLayers(input, layerIndex(0.9), layerIndex(2.9));
+    // trunc → from 0, to 2
+    expect(result.layers.map((l) => l.name)).toEqual(["B", "C", "A"]);
+  });
+
+  it("returns the document unchanged when indices are equal only after clamping", () => {
+    const input = doc(["A", "B", "C"]);
+    // from -5 clamps to 0, to 0 stays 0 → equal after clamp
+    const result = rearrange.rearrangeLayers(input, layerIndex(-5), layerIndex(0));
+    expect(result.layers.map((l) => l.name)).toEqual(["A", "B", "C"]);
+  });
+
   it("returns the document unchanged for an empty layer list", () => {
     const input = doc([]);
     const result = rearrange.rearrangeLayers(input, layerIndex(0), layerIndex(0));

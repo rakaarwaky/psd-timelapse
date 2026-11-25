@@ -44,6 +44,7 @@ const EDIT_RESULT_FIELDS: Record<keyof PsdEditResultVO, true> = {
   ok: true,
   editedLayerId: true,
   layerCount: true,
+  errors: true,
 };
 
 describe("Psd contract: schema exhaustiveness", () => {
@@ -74,6 +75,6 @@ describe("Psd contract: schema exhaustiveness", () => {
   });
 
   it("covers every PsdEditResultVO field", () => {
-    expect(Object.keys(EDIT_RESULT_FIELDS).sort()).toEqual(["editedLayerId", "layerCount", "ok"]);
+    expect(Object.keys(EDIT_RESULT_FIELDS).sort()).toEqual(["editedLayerId", "errors", "layerCount", "ok"]);
   });
 });

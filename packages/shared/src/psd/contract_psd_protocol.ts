@@ -20,6 +20,7 @@ import type {
 export interface IPsdValidateProtocol {
   validatePsdFile(file: File): Promise<PsdValidationVO>;
   validatePsdDocument(document: PsdDocumentVO): PsdValidationVO;
+  parsePsdFile(file: File): Promise<PsdDocumentVO>;
 }
 
 /** Layer rearrange / sort protocol. */

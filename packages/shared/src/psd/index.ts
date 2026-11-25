@@ -26,6 +26,7 @@ export type {
   PsdErrorMessageVO,
   PsdErrorRetryableVO,
   PsdErrorStatusVO,
+  PsdSecurityAuditEventVO,
 } from "./taxonomy_psd_vo.js";
 
 // ── Taxonomy errors ──────────────────────────────────────
@@ -64,6 +65,8 @@ export {
   validateMagicBytes,
   validateFileHeader,
   hasPsdExtension,
+  readFileBytes,
+  validatePsdDocument,
   readLayerInfoSection,
   parsePsdLayerCount,
   readPsdWidth,

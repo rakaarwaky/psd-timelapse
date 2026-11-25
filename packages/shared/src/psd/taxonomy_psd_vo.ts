@@ -58,15 +58,7 @@ export interface PsdDocumentVO {
   readonly sourceFile?: PsdFileInfoVO;
 }
 
-// ── Layer identity / index value objects ─────────────────
-
-export interface LayerIdVO {
-  readonly value: string;
-}
-
-export interface LayerIndexVO {
-  readonly value: number;
-}
+// LayerIdVO and LayerIndexVO are declared once above (Layer identity / position).
 
 // ── Error taxonomy value objects ─────────────────────────
 
@@ -94,6 +86,7 @@ export interface PsdErrorCauseVO {
 
 export type PsdEditOperationVO =
   | "validate"
+  | "parse"
   | "rearrange_layers"
   | "toggle_visibility"
   | "remove_layer";
@@ -133,6 +126,7 @@ export interface PsdEditResultVO {
   readonly ok: boolean;
   readonly editedLayerId?: string;
   readonly layerCount: number;
+  readonly errors?: readonly string[]; // populated when ok === false
 }
 
 // ── Parsed layer (used by utility parser) ──────────────────
@@ -142,4 +136,13 @@ export interface ParsedLayerVO {
   readonly name: string;
   readonly visible: boolean;
   readonly bounds: LayerBoundsVO;
+}
+
+// ── Security audit event ───────────────────────────────────
+
+export interface PsdSecurityAuditEventVO {
+  readonly code: string;
+  readonly fileName: string;
+  readonly sizeBytes: number;
+  readonly at: number;
 }

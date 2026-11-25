@@ -58,4 +58,19 @@ describe("PsdLayerVisibility", () => {
     expect(result.layers[0].visible).toBe(false);
     expect(result.layerCount).toBe(1);
   });
+
+  it("recomputes layerCount to match layers after the edit", () => {
+    // a document whose layerCount already diverges from layers.length
+    const input = {
+      width: 1920,
+      height: 1080,
+      layerCount: 99,
+      layers: [
+        { id: "layer-0", name: "A", visible: true, bounds: { x: 0, y: 0, width: 100, height: 100 } },
+        { id: "layer-1", name: "B", visible: true, bounds: { x: 0, y: 0, width: 100, height: 100 } },
+      ],
+    } as const;
+    const result = visibility.toggleVisibility(input, layerId("layer-0"), false);
+    expect(result.layerCount).toBe(2);
+  });
 });
