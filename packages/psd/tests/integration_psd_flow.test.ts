@@ -60,9 +60,11 @@ describe("Psd integration: parse → validate → edit → preview", () => {
     expect(out.validation?.valid).toBe(true);
   });
 
-  it("rejects a non-.psd file through the aggregate", async () => {
+  it("maps a non-.psd file to valid:false through the aggregate without rejecting", async () => {
     const file = makePsdFile("photo.png");
-    await expect(aggregate.execute({ operation: "validate", file })).rejects.toThrow();
+    const out = await aggregate.execute({ operation: "validate", file });
+    expect(out.validation?.valid).toBe(false);
+    expect(out.validation?.errors.join("; ")).toContain("INVALID_EXTENSION");
   });
 
   it("applies rearrange → toggle → remove through the aggregate immutably", async () => {

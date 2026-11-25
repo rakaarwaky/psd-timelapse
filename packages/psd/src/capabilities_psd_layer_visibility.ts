@@ -34,6 +34,7 @@ export class PsdLayerVisibility implements IPsdLayerVisibilityProtocol {
     return {
       ...document,
       layers,
+      layerCount: layers.length,
     };
   }
 }

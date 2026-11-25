@@ -272,7 +272,7 @@ describe("StudioContainer — client-side PSD wiring (PR-3)", () => {
     );
   });
 
-  it("handlePickFile with a PSD whose layer and mask info section is missing shows an error", async () => {
+  it("handlePickFile with a PSD whose layer and mask info section is zero-length shows an empty document", async () => {
     const client = createMockClient();
     const psd = createMockPsdAggregate();
     renderWithClientAndPsd(client, psd);
@@ -282,11 +282,12 @@ describe("StudioContainer — client-side PSD wiring (PR-3)", () => {
       setFileInputValue(fileInput, makeEmptyLayerInfoPsd("empty-layer-info.psd"));
     });
 
+    // A zero-length Layer and Mask Information section is a valid empty
+    // PSD: it parses to a document with zero layers, no error.
     await waitFor(
       () => {
         const error = screen.queryByTestId("studio-server-path-error");
-        expect(error).not.toBeNull();
-        expect(error!.textContent).toContain("layer and mask info section");
+        expect(error).toBeNull();
       },
       { timeout: 2000 },
     );
