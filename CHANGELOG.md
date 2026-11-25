@@ -22,4 +22,4 @@ Older releases are available as git tags.
 
 ### Fixed
 
-- Use repo-token input for actions/labeler@v5 (#356)
+- Harden lint-arwaky violation gate in ci.yml (empty/missing report guard)
