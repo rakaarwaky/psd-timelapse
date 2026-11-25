@@ -7,7 +7,7 @@ Last Updated: 2026-11-24
 
 ## Progress Overview
 
-Done: ShellLayout passive layout surface + unit tests + barrel export.
+State: Done — ShellLayout passive layout surface + unit tests + barrel export. Package tests green: `npx vitest run --config root_config_vite_entry.ts shell` → 3 files, 12 passed (2026-11-25).
 Blocked: None.
 
 ## Backlog Status

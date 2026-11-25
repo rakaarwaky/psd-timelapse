@@ -7,7 +7,7 @@ Last Updated: 2026-11-24
 
 ## Progress Overview
 
-Done: HeaderMenu + HeaderMenuHero are shared across all pages and covered by direct component tests (10 passed).
+State: Done — HeaderMenu + HeaderMenuHero are shared across all pages and covered by direct component tests. Package tests green: `npx vitest run --config root_config_vite_entry.ts header` → 3 files, 18 passed (2026-11-25).
 Blocked: None.
 
 ## Backlog Status

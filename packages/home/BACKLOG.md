@@ -7,7 +7,7 @@ Last Updated: 2026-11-24
 
 ## Progress Overview
 
-Done: FR-HOME-001 scaffold and token map are implemented; all home surface, navigation, and smoke/acceptance tests pass.
+State: Done — FR-HOME-001 scaffold and token map are implemented; all home surface, navigation, and smoke/acceptance tests pass. Package tests green: `npx vitest run --config root_config_vite_entry.ts home` → 17 files, 66 passed (2026-11-25).
 Blocked: None.
 
 ## Backlog Status
