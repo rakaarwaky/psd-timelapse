@@ -25,5 +25,6 @@ PSD Timelapse converts Adobe Photoshop `.psd` layer trees into `.mp4` video rend
 | PRD.md          | Product scope and source of truth        | [PRD.md](PRD.md)                |
 | ROADMAP.md      | How the priority progresses              | [ROADMAP.md](ROADMAP.md)        |
 | ARCHITECTURE.md | Layer boundaries and allowed dependencies| [ARCHITECTURE.md](ARCHITECTURE.md) |
+| TEST.md         | Test suite guidelines and verification   | [TEST.md](TEST.md)              |
 
 PRD.md wins on ambiguity.
