@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 
 /** Surface-local view-model types (not persisted taxonomy VOs). */
 export interface GalleryItem {
@@ -40,12 +40,22 @@ export interface GallerySurfaceProps {
   /** Completed-render total shown in the page-head pill. */
   readonly completedCount: number;
   readonly onPlay: (id: string) => void;
-  readonly onDownload: (id: string) => void;
+  readonly onDownload: (id: string) => Promise<void>;
   readonly onRefresh: () => void;
   /** Optional callback invoked when the video player modal is closed. */
   readonly onClose?: () => void;
+  /** Optional callback invoked when a download fails. */
+  readonly onDownloadError?: () => void;
+  /** Optional download-error flag (set by container when downloadOutput rejects). */
+  readonly downloadError?: boolean;
   /** Optional loading state */
   readonly loading?: boolean;
+  /**
+   * Optional load-error state. When set, the surface renders an error panel
+   * with a retry affordance instead of the empty panel. `null`/absent means
+   * no error.
+   */
+  readonly error?: { readonly code?: string; readonly message?: string } | null;
 }
 
 /** Page head: title, completed total, and the render search field. */
@@ -89,7 +99,12 @@ function GalleryPageHead({
                 border: "none",
                 color: "var(--pt-muted, #8b919d)",
                 cursor: "pointer",
-                padding: "0 6px",
+                minHeight: "var(--pt-touch-target, 44px)",
+                minWidth: "var(--pt-touch-target, 44px)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: 0,
               }}
               aria-label="Clear search"
             >
@@ -302,6 +317,53 @@ function GalleryEmpty({ onRefresh }: { onRefresh: () => void }) {
   );
 }
 
+/** GalleryError — load-error state panel with retry. */
+function GalleryError({
+  error,
+  onRefresh,
+}: {
+  error: { readonly code?: string; readonly message?: string };
+  onRefresh: () => void;
+}) {
+  return (
+    <section
+      className="pt-gallery-panel"
+      style={{
+        border: "1px solid var(--pt-error, #ff6b6b)",
+        borderColor: "rgba(255, 107, 107, 0.4)",
+      }}
+      role="alert"
+      aria-label="Gallery load error"
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", justifyContent: "center" }}>
+        <span
+          className="material-symbols-outlined"
+          style={{ color: "var(--pt-error, #ff6b6b)", fontSize: "22px" }}
+          aria-hidden="true"
+        >
+          error_outline
+        </span>
+        <p className="pt-gallery-panel-title" style={{ color: "var(--pt-error, #ff6b6b)" }}>
+          Could not load renders
+        </p>
+      </div>
+      {error.code ? (
+        <code className="pt-gallery-panel-code">{error.code}</code>
+      ) : null}
+      <p className="pt-gallery-panel-text">
+        {error.message ?? "Please try again."}
+      </p>
+      <button
+        type="button"
+        className="pt-gallery-panel-btn"
+        onClick={onRefresh}
+      >
+        Retry
+      </button>
+    </section>
+  );
+}
+
 /** Video preview modal overlay */
 function VideoPlayerModal({
   title,
@@ -316,16 +378,63 @@ function VideoPlayerModal({
   onClose: () => void;
   onDownload: () => void;
 }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const node = dialogRef.current;
+    const focusables = (): HTMLElement[] =>
+      node
+        ? Array.from(
+            node.querySelectorAll<HTMLElement>(
+              'button, [href], video, [tabindex]:not([tabindex="-1"])',
+            ),
+          )
+        : [];
+    // Initial focus adjacent to content: last focusable before close button
+    // (download button), not the close button itself.
+    const contentFocusable = focusables().slice(0, -1);
+    contentFocusable[0]?.focus();
+    // Mark main inert for assistive technology while modal is open.
+    const mainEl = document.querySelector<HTMLElement>(".pt-main");
+    if (mainEl) mainEl.inert = true;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (e.key === "Tab") {
+        const f = focusables();
+        if (f.length === 0) return;
+        const first = f[0];
+        const last = f[f.length - 1];
+        // Guard: if focus is outside the dialog, redirect to first.
+        if (node && !node.contains(document.activeElement)) {
+          e.preventDefault();
+          first.focus();
+          return;
+        }
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      const mainEl = document.querySelector<HTMLElement>(".pt-main");
+      if (mainEl) mainEl.inert = false;
+      previouslyFocused?.focus();
+    };
   }, [onClose]);
 
   return (
     <div
+      ref={dialogRef}
       style={{
         position: "fixed",
         inset: 0,
@@ -515,13 +624,27 @@ function VideoPlayerModal({
  * transient client state.
  */
 export function GallerySurface(props: GallerySurfaceProps) {
-  const { featured, recent, completedCount, loading } = props;
+  const { featured, recent, completedCount, loading, error, onDownloadError } = props;
   const { onPlay, onDownload, onRefresh, onClose } = props;
   const [query, setQuery] = useState("");
   const [view, setView] = useState<"grid" | "list">("grid");
   const [activeModalId, setActiveModalId] = useState<string | null>(null);
   const [downloadToast, setDownloadToast] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleDownloadError = () => {
+    setDownloadError(true);
+    setDownloadToast("Download failed — try again");
+    if (toastTimerRef.current !== null) {
+      clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = setTimeout(() => {
+      setDownloadToast(null);
+      toastTimerRef.current = null;
+    }, 5000);
+    onDownloadError?.();
+  };
 
   useEffect(() => {
     return () => {
@@ -531,6 +654,25 @@ export function GallerySurface(props: GallerySurfaceProps) {
     };
   }, []);
 
+  const handleDownloadItem = (id: string) => {
+    const title =
+      featured?.id === id
+        ? featured.title
+        : recent.find((r) => r.id === id)?.title ?? "Render";
+    setDownloadError(false);
+    setDownloadToast(`Downloading ${title}.mp4`);
+    if (toastTimerRef.current !== null) {
+      clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = setTimeout(() => {
+      setDownloadToast(null);
+      toastTimerRef.current = null;
+    }, 3000);
+    // Fire-and-forget download; errors surface through handleDownloadError
+    // via the onDownloadError callback prop when the container rejects.
+    onDownload(id).catch(() => handleDownloadError());
+  };
+
   const activeModalItem = activeModalId
     ? featured?.id === activeModalId
       ? featured
@@ -538,10 +680,20 @@ export function GallerySurface(props: GallerySurfaceProps) {
     : null;
 
   const needle = query.trim().toLowerCase();
-  const matches = (title: string): boolean =>
-    needle === "" || title.toLowerCase().includes(needle);
-  const visibleRecent = recent.filter((item) => matches(item.title));
-  const featuredVisible = featured !== null && matches(featured.title);
+  const visibleRecent = useMemo(
+    () =>
+      recent.filter(
+        (item) =>
+          needle === "" || item.title.toLowerCase().includes(needle),
+      ),
+    [recent, needle],
+  );
+  const featuredVisible = useMemo(
+    () =>
+      featured !== null &&
+      (needle === "" || featured.title.toLowerCase().includes(needle)),
+    [featured, needle],
+  );
   const isEmpty = featured === null && recent.length === 0;
 
   const handlePlayItem = (id: string) => {
@@ -552,22 +704,6 @@ export function GallerySurface(props: GallerySurfaceProps) {
   const handleCloseModal = () => {
     setActiveModalId(null);
     onClose?.();
-  };
-
-  const handleDownloadItem = (id: string) => {
-    onDownload(id);
-    const title =
-      featured?.id === id
-        ? featured.title
-        : recent.find((r) => r.id === id)?.title ?? "Render";
-    setDownloadToast(`Downloading ${title}.mp4`);
-    if (toastTimerRef.current !== null) {
-      clearTimeout(toastTimerRef.current);
-    }
-    toastTimerRef.current = setTimeout(() => {
-      setDownloadToast(null);
-      toastTimerRef.current = null;
-    }, 3000);
   };
 
   return (
@@ -593,8 +729,10 @@ export function GallerySurface(props: GallerySurfaceProps) {
             position: "fixed",
             bottom: "2rem",
             right: "2rem",
-            background: "rgba(16, 24, 38, 0.95)",
-            border: "1px solid var(--pt-outline-variant, rgba(255, 255, 255, 0.15))",
+            background: downloadError ? "rgba(180, 40, 40, 0.95)" : "rgba(16, 24, 38, 0.95)",
+            border: downloadError
+              ? "1px solid rgba(255, 100, 100, 0.3)"
+              : "1px solid var(--pt-outline-variant, rgba(255, 255, 255, 0.15))",
             color: "#ffffff",
             padding: "0.75rem 1.25rem",
             borderRadius: "var(--pt-radius-md, 8px)",
@@ -606,13 +744,13 @@ export function GallerySurface(props: GallerySurfaceProps) {
             alignItems: "center",
             gap: "10px",
           }}
-          role="status"
+          role={downloadError ? "alert" : "status"}
         >
           <span
             className="material-symbols-outlined"
-            style={{ color: "#10b981", fontSize: "18px" }}
+            style={{ color: downloadError ? "#ff6b6b" : "#10b981", fontSize: "18px" }}
           >
-            download_done
+            {downloadError ? "error" : "download_done"}
           </span>
           {downloadToast}
         </div>
@@ -625,8 +763,22 @@ export function GallerySurface(props: GallerySurfaceProps) {
             role="status"
             aria-label="Loading renders"
           >
-            <p className="pt-gallery-panel-title">Loading renders...</p>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.5rem" }}>
+              <span
+                className="material-symbols-outlined"
+                style={{
+                  fontSize: "32px",
+                  color: "var(--pt-primary, #6366f1)",
+                }}
+                aria-hidden="true"
+              >
+                autorenew
+              </span>
+              <p className="pt-gallery-panel-title" style={{ margin: 0 }}>Loading renders...</p>
+            </div>
           </section>
+        ) : error ? (
+          <GalleryError error={error} onRefresh={onRefresh} />
         ) : isEmpty ? (
           <GalleryEmpty onRefresh={onRefresh} />
         ) : (

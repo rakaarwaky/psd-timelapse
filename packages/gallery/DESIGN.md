@@ -10,7 +10,7 @@ The gallery surface is a passive web component that renders a grid of completed 
 
 | Variant      | Use case                                         | Token                        | Value                                      |
 | ------------ | ------------------------------------------------ | ---------------------------- | ------------------------------------------ |
-| Root section | Gallery page outer frame, `aria-label="Gallery"` | `.gallery pt-shell`          | `--pt-background`, `--pt-on-surface`       |
+| Root section | Gallery page outer frame, `aria-label="Gallery"` | `pt-shell pt-gallery`          | `--pt-background`, `--pt-on-surface`       |
 | Header       | Top bar with "GALLERY" title and completed count | `.gallery__header pt-header` | `--pt-surface-dim`, `--pt-outline-variant` |
 | Title        | "GALLERY" headline, uppercase                    | `.gallery__title`            | `--pt-text-headline-sm`                    |
 | Count badge  | "N completed" count, mono font                   | `.gallery__count`            | `--pt-font-mono`, `--pt-surface-lowest`    |
@@ -20,7 +20,7 @@ The gallery surface is a passive web component that renders a grid of completed 
 
 | Variant           | Use case                                 | Token                              | Value                                 |
 | ----------------- | ---------------------------------------- | ---------------------------------- | ------------------------------------- |
-| Card              | Large featured render card (16/10 media) | `.gallery__featured pt-glass-card` | `--pt-radius-lg`                      |
+| Card              | Large featured render card (16/10 media) | `pt-gallery-featured`               | `--pt-radius-lg`                      |
 | Media wrapper     | Video or placeholder, 16/10 aspect       | `.gallery__media`                  | `aspect-ratio 16/10`, overflow hidden |
 | Video             | Render video playback                    | `.gallery__media-video`            | `controls`, `preload=none`            |
 | Duration badge    | Bottom-left duration overlay             | `.gallery__duration`               | `--pt-font-mono`, code-path           |
@@ -71,9 +71,11 @@ The gallery surface is a passive web component that renders a grid of completed 
 
 | Variant          | Use case                              | Token                            | Value           |
 | ---------------- | ------------------------------------- | -------------------------------- | --------------- |
-| Compact / Mobile | `< 1024px`, single column, grid 1 col | `--pt-breakpoint-compact`        | `< 1024px`      |
-| Field Laptop     | `1024–1439px`, grid 2 cols            | `--pt-breakpoint-field-laptop`   | `1024px–1439px` |
-| Studio Desktop   | `>= 1440px`, grid 3 cols              | `--pt-breakpoint-studio-desktop` | `>= 1440px`     |
+| Compact / Mobile | `< 640px`, single column, grid 1 col  | `--pt-breakpoint-compact`        | `< 640px`       |
+| Field Laptop     | `640–1023px`, grid 2 cols             | `--pt-breakpoint-field-laptop`   | `640px–1023px`  |
+| Studio Desktop   | `>= 1024px`, grid 3 cols              | `--pt-breakpoint-studio-desktop` | `>= 1024px`     |
+
+> These bands match the shipped `packages/shared/common/styles.css` breakpoint declarations (640px / 1024px). DESIGN documents the logical token names; the CSS file carries the numeric thresholds.
 
 ### DS-GALLERY-008: Token map
 

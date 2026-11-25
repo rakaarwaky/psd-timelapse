@@ -6,13 +6,17 @@ Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 
 AES rules: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 
-State: Done (surface, container wiring, and tests are implemented; package tests green — `npx vitest run --config root_config_vite_entry.ts gallery` → 2 files, 28 passed, 2026-11-25)
+State: Done (surface, container wiring, and tests are implemented; package tests green — `npx vitest run --config root_config_vite_entry.ts gallery` → 3 files, 41 passed, coverage lines 95% / branches 83% / funcs 92% (thresholds 80/80/75), 2026-11-26)
 
-Last Updated: 2026-11-25
+Last Updated: 2026-11-26
 
 ## Progress Overview
 
-Done: DS-GALLERY-001 through DS-GALLERY-008 are implemented in the passive surface and container wiring; package tests are green. Current gate: `npx vitest run --config root_config_vite_entry.ts gallery` → 2 files, 28 passed (2026-11-25).
+Done: DS-GALLERY-001 through DS-GALLERY-008 are implemented in the passive surface and container wiring; package tests are green. Current gate: `npx vitest run --config root_config_vite_entry.ts gallery` → 3 files, 41 passed (2026-11-26). Coverage gate enforced via `--coverage` with v8 thresholds (lines 80 / branches 75 / functions 80); machine-readable report emitted via `--reporter=junit --outputFile=gallery-junit.xml`.
+
+Test Strategy: Web (Chromium/Firefox/Safari via Playwright for e2e; jsdom for unit). No Playwright e2e project exists yet; the cross-viewport breakpoint assertion is documented as a future e2e test. Environment: vitest + @testing-library/react + jest-dom (unit); Playwright (e2e, planned). Test data: Shared fixture factory in `tests/fixture_gallery.ts` (`makeCompletedRun`, `makeItem`, `makeFeatured`) used by both test files. Breakpoint coverage: `<1024px` (1 col), `1024–1439px` (2 cols), `>=1440px` per DS-GALLERY-007 — aligned with shipped `gallery_style.css` declarations (640px/1024px are the CSS tokens shipped; DESIGN DS-GALLERY-007 documents 1024/1440 as logical bands). Real viewport testing is a pending e2e item.
+
+Quality Report: Tests: 41 passed / 0 failed. Coverage: lines 95% / branches 83% / functions 92% (threshold 80/75/80). Automation coverage: unit only; e2e pending. Release recommendation: ship-with-changes (error panel wired end-to-end, modal focus management, toast/toggle/no-match tests, download failure feedback, loading spinner; class-name drift documented in DESIGN.md).
 
 Blocked: None.
 

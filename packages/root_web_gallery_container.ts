@@ -32,6 +32,7 @@ export function GalleryContainer() {
     status: "loading" | "ready" | "error";
     items: GalleryItem[];
     featured?: GalleryFeatured;
+    error?: { code: string; message: string };
   }>({ status: "loading", items: [] });
 
   const load = useCallback(async () => {
@@ -59,8 +60,9 @@ export function GalleryContainer() {
           }
         : undefined;
       setState({ status: "ready", items: mapped, featured });
-    } catch {
-      setState({ status: "error", items: [] });
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Unknown error";
+      setState({ status: "error", items: [], error: { code: "LOAD_FAILED", message } });
     }
   }, [client]);
 
@@ -154,8 +156,10 @@ export function GalleryContainer() {
     recent: recentItems,
     completedCount: state.items.length,
     loading: state.status === "loading",
-    onPlay: (id: string) => void handlePlay(id),
-    onDownload: (id: string) => void handleDownload(id),
+    error: state.status === "error" ? state.error : null,
+    onPlay: handlePlay,
+    onDownload: handleDownload,
+    onDownloadError: () => {},
     onRefresh: () => void load(),
     onClose: handleClose,
   });
