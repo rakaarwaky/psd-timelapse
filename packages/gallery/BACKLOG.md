@@ -6,13 +6,13 @@ Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 
 AES rules: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 
-State: Done (surface, container wiring, and tests are implemented)
+State: Done (surface, container wiring, and tests are implemented; package tests green — `npx vitest run --config root_config_vite_entry.ts gallery` → 2 files, 28 passed, 2026-11-25)
 
-Last Updated: 2026-11-24
+Last Updated: 2026-11-25
 
 ## Progress Overview
 
-Done: DS-GALLERY-001 through DS-GALLERY-008 are implemented in the passive surface and container wiring; package tests are green.
+Done: DS-GALLERY-001 through DS-GALLERY-008 are implemented in the passive surface and container wiring; package tests are green. Current gate: `npx vitest run --config root_config_vite_entry.ts gallery` → 2 files, 28 passed (2026-11-25).
 
 Blocked: None.
 

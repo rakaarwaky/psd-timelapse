@@ -3,11 +3,11 @@
 FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
-Last Updated: 2026-11-24
+Last Updated: 2026-11-25
 
 ## Progress Overview
 
-Done: Footer surface component with copyright, quick links, and status dot.
+State: Done — Footer surface component with copyright, quick links, and status dot. Package tests green: `npx vitest run --config root_config_vite_entry.ts footer` → 2 files, 14 passed (2026-11-25).
 Blocked: None.
 
 ## Backlog Status
