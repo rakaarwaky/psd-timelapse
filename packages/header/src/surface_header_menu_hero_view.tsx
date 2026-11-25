@@ -6,6 +6,7 @@
  * component — all data flows through props.
  */
 
+// TODO: use shared public entry — shared has no package entry exporting ctaStyle yet.
 import { ctaStyle } from "../../shared/src/common/utility_shared_cta";
 
 export interface HeroCta {
@@ -73,7 +74,6 @@ export function HeaderMenuHero({
                 <span
                   className="material-symbols-outlined"
                   aria-hidden="true"
-                  style={{ fontSize: "1.125rem" }}
                 >
                   {primaryCta.icon}
                 </span>
@@ -90,7 +90,6 @@ export function HeaderMenuHero({
                   <span
                     className="material-symbols-outlined"
                     aria-hidden="true"
-                    style={{ fontSize: "1.125rem" }}
                   >
                     {secondaryCta.icon}
                   </span>
