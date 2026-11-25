@@ -7,7 +7,7 @@ Last Updated: 2026-11-24
 
 ## Progress Overview
 
-The CLI is a passive surface over the System, Animator, Compositor, Renderer, and Scripting aggregates. All six design-requirement IDs declared in DESIGN.md (DS-CLI-001 through DS-CLI-006) are implemented and verified. `pytest modules/cli -q` → 89 passed at `898bb94` (2026-09-18). Nothing open in this module.
+State: Done — The CLI is a passive surface over the System, Animator, Compositor, Renderer, and Scripting aggregates. All six design-requirement IDs declared in DESIGN.md (DS-CLI-001 through DS-CLI-006) are implemented and verified. Current gate: `uv run --python 3.14 python -m pytest modules/cli/tests -q` → 125 passed (2026-11-25). Nothing open in this module.
 
 ## Backlog Status
 
