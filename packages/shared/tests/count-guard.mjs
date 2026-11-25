@@ -41,11 +41,24 @@ const EXPECTED = {
   "smoke_psd_aggregate": 1,
 };
 
+// vitest's --reporter=json emits Jest-compatible `testResults[]`, each with
+// an `assertionResults[]` whose entries carry a `status`. Older/alternate
+// shapes used `results[].assertions.passed`; support both.
+function passedCount(report, subject) {
+  const needle = `psd/tests/${subject}`;
+  const testResults = report.testResults ?? [];
+  const tr = testResults.find((r) => (r.name ?? r.file ?? "").includes(needle));
+  if (tr && Array.isArray(tr.assertionResults)) {
+    return tr.assertionResults.filter((a) => a.status === "passed").length;
+  }
+  const results = report.results ?? [];
+  const legacy = results.find((r) => r.file && r.file.includes(needle));
+  return legacy?.assertions?.passed ?? 0;
+}
+
 let failures = 0;
 for (const [subject, expected] of Object.entries(EXPECTED)) {
-  const results = report.results ?? [];
-  const file = results.find((r) => r.file && r.file.includes(`psd/tests/${subject}`));
-  const actual = file?.assertions?.passed ?? 0;
+  const actual = passedCount(report, subject);
   const status = actual >= expected ? "OK" : "FAIL";
   if (status === "FAIL") failures += 1;
   console.log(
