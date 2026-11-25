@@ -26,6 +26,8 @@ export interface HeaderMenuProps {
   queueCount: number;
   navLinks: NavLink[];
   isMobileMenuOpen: boolean;
+  /** Parent-owned callback to toggle the mobile menu. Renders a toggle control when provided. */
+  onMenuToggle?: () => void;
   user?: UserProfile;
   /** Active page identifier — controls aria-current on nav links. */
   activePage?: string;
@@ -41,6 +43,7 @@ export function HeaderMenu({
   queueCount,
   navLinks,
   isMobileMenuOpen,
+  onMenuToggle,
   user,
   activePage,
 }: HeaderMenuProps) {
@@ -67,6 +70,20 @@ export function HeaderMenu({
           </span>
           <span className="pt-brand-name">{brandName}</span>
         </a>
+
+        {onMenuToggle ? (
+          <button
+            type="button"
+            className="pt-header-menu-toggle"
+            aria-expanded={isMobileMenuOpen}
+            aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
+            onClick={onMenuToggle}
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">
+              {isMobileMenuOpen ? "close" : "menu"}
+            </span>
+          </button>
+        ) : null}
 
         <nav className="pt-nav" aria-label="Main navigation">
           {navLinks.map((link) => (
