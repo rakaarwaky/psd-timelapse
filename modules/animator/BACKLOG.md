@@ -7,7 +7,7 @@ Last Updated: 2026-11-24
 
 ## Progress Overview
 
-Done: FR-ANIMATOR-001..FR-ANIMATOR-003 shipped and green — `pytest modules/animator -q` → 38 passed at `ddeba77` (2026-09-18). All 3 FRD Test Scenarios carry named tests and re-run green at `ddeba77`.
+State: Done — FR-ANIMATOR-001..FR-ANIMATOR-003 shipped and green. Current gate: `uv run --python 3.14 python -m pytest modules/animator/tests -q` → 41 passed (2026-11-25). All 3 FRD Test Scenarios carry named tests and re-run green.
 
 ## Backlog Status
 

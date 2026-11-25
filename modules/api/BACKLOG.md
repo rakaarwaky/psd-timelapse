@@ -7,7 +7,7 @@ Last Updated: 2026-11-24
 
 ## Progress Overview
 
-Done: DS-API-001..DS-API-009 (local profile) shipped and green — `pytest modules/api -q` → 81 passed on this branch tip. The hosted-profile half of DS-API-008 (auth, tenancy, queue) is unbuilt and deferred as API-04.
+State: Done — DS-API-001..DS-API-009 (local profile) shipped and green. Current gate: `uv run --python 3.14 python -m pytest modules/api/tests -q` → 101 passed (2026-11-25). The hosted-profile half of DS-API-008 (auth, tenancy, queue) is unbuilt and deferred as API-04.
 
 ## Backlog Status
 
