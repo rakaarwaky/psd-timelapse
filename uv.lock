@@ -281,7 +281,7 @@ wheels = [
 
 [[package]]
 name = "psd-timelapse"
-version = "1.2.8"
+version = "1.2.9"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
