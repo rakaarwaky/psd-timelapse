@@ -42,6 +42,7 @@ export interface StudioLayerPanelProps {
   readonly onSelectLayer?: (layerId: string) => void;
   readonly onRemoveLayer?: (layerId: string) => void;
   readonly onRearrangeLayers?: (fromIndex: number, toIndex: number) => void;
+  readonly onToggleVisibility?: (layerId: string, visible: boolean) => void;
 }
 
 function hiddenLayerIds(layers: readonly StudioLayerRow[]): Set<string> {
@@ -57,6 +58,7 @@ export function StudioLayerPanel({
   onSelectLayer,
   onRemoveLayer,
   onRearrangeLayers,
+  onToggleVisibility,
 }: StudioLayerPanelProps): JSX.Element {
   const [searchQuery, setSearchQuery] = useState("");
   const [internalActiveLayerId, setInternalActiveLayerId] = useState<string>(
@@ -116,13 +118,14 @@ export function StudioLayerPanel({
 
   const toggleVisibility = (id: string, e: ReactMouseEvent) => {
     e.stopPropagation();
+    // Is this layer currently hidden?
+    const currentlyHidden = hiddenIds.has(id);
+    onToggleVisibility?.(id, !currentlyHidden);
+    // Optimistically reflect locally; backend may revert on failure.
     setHiddenIds((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
+      if (!currentlyHidden) next.add(id);
+      else next.delete(id);
       return next;
     });
   };

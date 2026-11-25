@@ -55,6 +55,13 @@ export interface PsdDocumentVO {
   readonly layerCount: number;
   readonly layers: readonly LayerVO[];
   readonly colorMode?: string;
+  /**
+   * Optional composite preview image (object URL or data URL) for the
+   * canvas. Populated by the backend inspect endpoint; undefined while
+   * the composite is unavailable so the canvas falls back to the
+   * placeholder.
+   */
+  readonly previewUrl?: string;
   readonly sourceFile?: PsdFileInfoVO;
 }
 

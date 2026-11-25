@@ -26,6 +26,7 @@ export interface StudioLandingProps {
   readonly onSelectLayer?: (layerId: string) => void;
   readonly onRemoveLayer?: (layerId: string) => void;
   readonly onRearrangeLayers?: (fromIndex: number, toIndex: number) => void;
+  readonly onToggleVisibility?: (layerId: string, visible: boolean) => void;
   readonly onReinspect?: () => void;
   readonly onRender?: (settings: { quality: string; resolution: string }) => void;
   readonly layers?: readonly StudioLayerRow[];
@@ -33,6 +34,16 @@ export interface StudioLandingProps {
   readonly fileMeta?: StudioFileMeta;
   readonly runId?: string | null;
   readonly progress?: StudioLandingProgress | null;
+  /**
+   * Live inspect status. Only when "ready" with a real previewUrl does
+   * the canvas render document content (fileMeta alone is just header
+   * text, not proof a PSD was loaded).
+   */
+  readonly status?: string;
+  /**
+   * Optional composite preview image URL for the PSD document.
+   */
+  readonly previewUrl?: string;
 }
 
 // Re-export the shared surface types so the composition root can type the
@@ -49,6 +60,7 @@ export function StudioLanding({
   onSelectLayer,
   onRemoveLayer,
   onRearrangeLayers,
+  onToggleVisibility,
   onReinspect,
   onRender,
   layers,
@@ -56,6 +68,8 @@ export function StudioLanding({
   fileMeta,
   runId,
   progress,
+  status,
+  previewUrl,
 }: StudioLandingProps): JSX.Element {
   return (
     <div
@@ -74,7 +88,8 @@ export function StudioLanding({
             progress={progress}
             onPickFile={onPickFile}
             onReinspect={onReinspect}
-            hasDocument={Boolean(fileMeta)}
+            hasDocument={status === "ready" && Boolean(previewUrl)}
+            previewUrl={previewUrl}
             fileMeta={fileMeta}
           />
         </main>
@@ -85,6 +100,7 @@ export function StudioLanding({
             onSelectLayer={onSelectLayer}
             onRemoveLayer={onRemoveLayer}
             onRearrangeLayers={onRearrangeLayers}
+            onToggleVisibility={onToggleVisibility}
           />
         </aside>
       </div>

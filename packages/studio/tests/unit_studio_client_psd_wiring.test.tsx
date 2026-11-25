@@ -28,6 +28,7 @@ import type {
   PsdValidationVO,
 } from "../../shared/src/psd/index";
 import { parsePsdFile } from "../../shared/src/psd/utility_psd_parser";
+import { syntheticPsdFile } from "../../psd/tests/synthetic_psd_helper";
 
 // ---------------------------------------------------------------------------
 // Mock helpers
@@ -36,40 +37,16 @@ import { parsePsdFile } from "../../shared/src/psd/utility_psd_parser";
 const PSD_MAGIC = new Uint8Array([0x38, 0x42, 0x50, 0x53]); // "8BPS"
 
 /**
- * Build a structurally valid minimal PSD: 26-byte header (8BPS magic,
- * version 1, width/height) + color mode data length (0) + image
- * resources length (0) + layer and mask info length (2) + 2-byte
- * big-endian layer count. parsePsdFile reads the real section, so the
- * layer count lives at bytes 38-39, not the reserved header bytes 10-11.
+ * Build a structurally valid minimal PSD with `layerCount` real layer
+ * records. The signed int16 layer count sits at offset + 4 of the Layer
+ * and Mask Information section (immediately after the 4-byte layer-info
+ * length prefix), matching the PSD spec and parsePsdLayerCount().
  */
 function makePsdFile(name = "design.psd", layerCount = 3): File {
-  const bytes = new Uint8Array(40);
-  bytes.set(PSD_MAGIC, 0);
-  bytes[4] = 0x00; // version high
-  bytes[5] = 0x01; // version low (1 = PSD)
-  bytes[12] = 0x00; // channels high
-  bytes[13] = 0x04; // channels low
-  // height (bytes 14-17) and width (bytes 18-21), big-endian uint32
-  bytes[17] = 0x64; // height = 100
-  bytes[21] = 0xc8; // width = 200
-  bytes[23] = 0x08; // depth = 8
-  bytes[25] = 0x03; // color mode = RGB
-  // color mode data length (bytes 26-29) = 0
-  // image resources length (bytes 30-33) = 0
-  // layer and mask info length (bytes 34-37) = 2
-  bytes[37] = 0x02;
-  // layer count (bytes 38-39, big-endian uint16)
-  bytes[38] = (layerCount >>> 8) & 0xff;
-  bytes[39] = layerCount & 0xff;
-  const file = new File([bytes], name, { type: "application/octet-stream" });
-  // jsdom's File lacks arrayBuffer(); polyfill it for tests.
-  if (typeof (file as unknown as { arrayBuffer?: unknown }).arrayBuffer !== "function") {
-    Object.defineProperty(file, "arrayBuffer", {
-      value: () => Promise.resolve(bytes.buffer),
-      configurable: true,
-    });
-  }
-  return file;
+  const layers = Array.from({ length: layerCount }, (_, i) => ({
+    name: `Layer ${i + 1}`,
+  }));
+  return syntheticPsdFile(name, layers, 200, 100);
 }
 
 /** Build a PSD whose Layer and Mask Info section is absent (zero-length). */
@@ -126,6 +103,36 @@ function setFileInputValue(input: HTMLInputElement, file: File): void {
 function createMockClient(
   overrides: Partial<IClientAggregate> = {},
 ): IClientAggregate {
+  const inspectDoc = {
+    has_layers: true,
+    width: 200,
+    height: 100,
+    layer_count: 3,
+    top_level_count: 3,
+    layers: [
+      {
+        name: "Layer 1",
+        classification: "background",
+        reveal_style: "fade",
+        bounds: { x: 0, y: 0, width: 200, height: 100 },
+        visible: true,
+      },
+      {
+        name: "Layer 2",
+        classification: "design",
+        reveal_style: "pop",
+        bounds: { x: 0, y: 0, width: 200, height: 100 },
+        visible: true,
+      },
+      {
+        name: "Layer 3",
+        classification: "text",
+        reveal_style: "slice",
+        bounds: { x: 0, y: 0, width: 200, height: 100 },
+        visible: true,
+      },
+    ],
+  };
   const execute = vi.fn(async (input: { operation: string }) => {
     switch (input.operation) {
       case "upload_file":
@@ -133,7 +140,7 @@ function createMockClient(
       case "start_render":
         return { handle: { runId: "mock-run-id" } };
       case "inspect_full":
-        return { inspectFull: undefined };
+        return { inspectFull: inspectDoc };
       default:
         return {};
     }
@@ -201,7 +208,7 @@ describe("StudioContainer — client-side PSD wiring (PR-3)", () => {
     window.localStorage.clear();
   });
 
-  it("handlePickFile with a valid .psd shows layers without calling inspect_full", async () => {
+  it("handlePickFile with a valid .psd shows layers via inspect_full", async () => {
     const client = createMockClient();
     const psd = createMockPsdAggregate();
     renderWithClientAndPsd(client, psd);
@@ -218,10 +225,11 @@ describe("StudioContainer — client-side PSD wiring (PR-3)", () => {
       { timeout: 2000 },
     );
 
-    expect(screen.getAllByText("Layer 1").length).toBeGreaterThan(0);
-    expect(client.execute).not.toHaveBeenCalledWith(
+    // Defect C: inspect_full is called as source of truth (no client-side parse-only path)
+    expect(client.execute).toHaveBeenCalledWith(
       expect.objectContaining({ operation: "inspect_full" }),
     );
+    expect(screen.getAllByText("Layer 1").length).toBeGreaterThan(0);
   });
 
   it("handlePickFile with a non-PSD file shows an error and does not call inspect_full", async () => {
