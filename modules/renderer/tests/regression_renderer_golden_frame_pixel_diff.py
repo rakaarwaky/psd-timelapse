@@ -27,6 +27,7 @@ import pytest
 from modules.compositor.src.root_compositor_container import CompositorContainer
 from modules.renderer.src.root_renderer_container import RendererContainer
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
+from modules.shared.src.renderer.taxonomy_renderer_vo import RenderDeviceConfigVO
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _FIXTURE_PSD = _REPO_ROOT / "fixtures" / "sycan-front-shirt.psd"
@@ -57,6 +58,14 @@ def _render_sample_frames(
         config=PsdToMp4Config(width=output_size[0], height=output_size[1])
     )
     scene = compositor.orchestrator.prepare_scene(_FIXTURE_PSD, workspace)
+    # Acquire a render session at the output size so the process-global GPU
+    # pipeline is initialized at exactly these dimensions. This matches the
+    # P0-7 invariant enforced by render_frame: pipeline size must equal frame
+    # size. Acquisition, not per-frame re-init, owns realignment (PR #61).
+    render_context = renderer.render_context
+    render_context.acquire_session(
+        RenderDeviceConfigVO(width=output_size[0], height=output_size[1])
+    )
     # Keep this a streaming read: materializing every interpolated scene frame
     # makes the golden gate's memory scale with the entire animation duration.
     rasterizer = renderer.frame_rasterizer
