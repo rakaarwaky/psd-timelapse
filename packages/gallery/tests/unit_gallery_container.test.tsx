@@ -17,8 +17,8 @@ import type { IClientAggregate } from "../../client/src/index";
 import type {
   ClientExecuteInput,
   ClientExecuteOutput,
-  RenderCompletedVO,
 } from "../../shared/src/client/taxonomy_client_vo";
+import { makeCompletedRun } from "./fixture_gallery";
 
 describe("GalleryContainer", () => {
   let mockClient: IClientAggregate;
@@ -77,19 +77,9 @@ describe("GalleryContainer", () => {
   });
 
   it("loads completed runs, maps featured and recent without duplicating featured in recent", async () => {
-    const runs: RenderCompletedVO[] = [
-      {
-        runId: "run-1",
-        inputPath: "/workspace/hoodie.psd",
-        state: "completed",
-        durationSeconds: 12,
-      },
-      {
-        runId: "run-2",
-        inputPath: "/workspace/bomber.psd",
-        state: "completed",
-        durationSeconds: 18,
-      },
+    const runs = [
+      makeCompletedRun({ runId: "run-1", inputPath: "/workspace/hoodie.psd", durationSeconds: 12 }),
+      makeCompletedRun({ runId: "run-2", inputPath: "/workspace/bomber.psd", durationSeconds: 18 }),
     ];
     vi.mocked(mockClient.execute).mockResolvedValueOnce({ operation: "list_completed_runs", completedRuns: runs });
 
@@ -117,23 +107,18 @@ describe("GalleryContainer", () => {
     );
   });
 
-  it("handles listCompletedRuns rejection gracefully", async () => {
+  it("handles listCompletedRuns rejection by showing error panel", async () => {
     vi.mocked(mockClient.execute).mockRejectedValueOnce(new Error("Network error"));
     renderWithClient();
 
     await waitFor(() => {
-      expect(screen.getByRole("status", { name: "No completed renders" })).toBeInTheDocument();
+      expect(screen.getByRole("alert", { name: "Gallery load error" })).toBeInTheDocument();
     });
   });
 
   it("lazily downloads output on play and resolves videoUrl", async () => {
-    const runs: RenderCompletedVO[] = [
-      {
-        runId: "run-1",
-        inputPath: "/workspace/hoodie.psd",
-        state: "completed",
-        durationSeconds: 10,
-      },
+    const runs = [
+      makeCompletedRun({ runId: "run-1", inputPath: "/workspace/hoodie.psd", durationSeconds: 10 }),
     ];
     vi.mocked(mockClient.execute)
       .mockResolvedValueOnce({ operation: "list_completed_runs", completedRuns: runs })
@@ -170,13 +155,8 @@ describe("GalleryContainer", () => {
   });
 
   it("handles downloadOutput error gracefully without crashing", async () => {
-    const runs: RenderCompletedVO[] = [
-      {
-        runId: "run-1",
-        inputPath: "/workspace/hoodie.psd",
-        state: "completed",
-        durationSeconds: 10,
-      },
+    const runs = [
+      makeCompletedRun({ runId: "run-1", inputPath: "/workspace/hoodie.psd", durationSeconds: 10 }),
     ];
     vi.mocked(mockClient.execute)
       .mockResolvedValueOnce({ operation: "list_completed_runs", completedRuns: runs })
@@ -197,13 +177,8 @@ describe("GalleryContainer", () => {
   });
 
   it("revokes object-URLs when modal is closed", async () => {
-    const runs: RenderCompletedVO[] = [
-      {
-        runId: "run-1",
-        inputPath: "/workspace/hoodie.psd",
-        state: "completed",
-        durationSeconds: 10,
-      },
+    const runs = [
+      makeCompletedRun({ runId: "run-1", inputPath: "/workspace/hoodie.psd", durationSeconds: 10 }),
     ];
     vi.mocked(mockClient.execute)
       .mockResolvedValueOnce({ operation: "list_completed_runs", completedRuns: runs })
@@ -238,10 +213,10 @@ describe("GalleryContainer", () => {
   });
 
   it("bounds concurrent object-URLs to 2 and evicts the oldest", async () => {
-    const runs: RenderCompletedVO[] = [
-      { runId: "r1", inputPath: "/a.psd", state: "completed", durationSeconds: 5 },
-      { runId: "r2", inputPath: "/b.psd", state: "completed", durationSeconds: 5 },
-      { runId: "r3", inputPath: "/c.psd", state: "completed", durationSeconds: 5 },
+    const runs = [
+      makeCompletedRun({ runId: "r1", inputPath: "/a.psd", durationSeconds: 5 }),
+      makeCompletedRun({ runId: "r2", inputPath: "/b.psd", durationSeconds: 5 }),
+      makeCompletedRun({ runId: "r3", inputPath: "/c.psd", durationSeconds: 5 }),
     ];
     vi.mocked(mockClient.execute).mockResolvedValueOnce({ operation: "list_completed_runs", completedRuns: runs });
 
@@ -274,8 +249,8 @@ describe("GalleryContainer", () => {
   });
 
   it("revokes all active object-URLs on unmount", async () => {
-    const runs: RenderCompletedVO[] = [
-      { runId: "r1", inputPath: "/a.psd", state: "completed", durationSeconds: 5 },
+    const runs = [
+      makeCompletedRun({ runId: "r1", inputPath: "/a.psd", durationSeconds: 5 }),
     ];
     vi.mocked(mockClient.execute)
       .mockResolvedValueOnce({ operation: "list_completed_runs", completedRuns: runs })
