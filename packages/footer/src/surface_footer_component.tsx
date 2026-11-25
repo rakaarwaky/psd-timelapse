@@ -4,9 +4,9 @@ export interface FooterLink {
 }
 
 export interface FooterProps {
-  /** Optional system status label next to the green dot. */
+  /** System status label next to the status dot. */
   statusLabel?: string;
-  /** Optional navigation links rendered in the centre column. */
+  /** Navigation links rendered in the centre column. */
   quickLinks?: FooterLink[];
   /** Copyright line, e.g. "© 2026 PSD Timelapse". */
   copyright: string;
@@ -19,10 +19,24 @@ export interface FooterProps {
  * classes from shared/src/common/styles.css (AES406 passive).
  */
 export function Footer({
-  statusLabel,
-  quickLinks,
+  statusLabel = "",
+  quickLinks = [],
   copyright,
 }: FooterProps) {
+  const hasStatus = statusLabel.trim().length > 0;
+
+  // Empty state (DESIGN DS-FOOTER-003): no quick links, no status label, and
+  // no copyright — fires only when the footer has nothing to display.
+  if (quickLinks.length === 0 && !hasStatus && !copyright.trim()) {
+    return (
+      <footer className="pt-footer" aria-label="Site footer">
+        <div className="pt-glass-card" role="status">
+          Nothing to show here yet
+        </div>
+      </footer>
+    );
+  }
+
   return (
     <footer className="pt-footer" aria-label="Site footer">
       <div className="pt-footer-inner">
@@ -30,27 +44,49 @@ export function Footer({
           <span>{copyright}</span>
         </div>
 
-        {quickLinks && quickLinks.length > 0 ? (
+        {quickLinks.length > 0 ? (
           <nav className="quick-links" aria-label="Quick links">
             <ul className="pt-footer-links quick-links-list">
-              {quickLinks.map((link) => (
-                <li key={link.href} className="quick-link-item">
-                  <a href={link.href} className="quick-link">
-                    {link.label}
-                  </a>
-                </li>
-              ))}
+              {quickLinks.map((link, index) => {
+                const isExternal = link.href.startsWith("http");
+                return (
+                  <li key={`${link.href}-${index}`} className="quick-link-item">
+                    <a
+                      href={link.href}
+                      className="quick-link"
+                      {...(isExternal
+                        ? { target: "_blank", rel: "noopener noreferrer" }
+                        : {})}
+                    >
+                      {link.label}
+                      {isExternal ? (
+                        <>
+                          <span className="pt-visually-hidden">
+                            (opens in new tab)
+                          </span>
+                          <span aria-hidden="true" className="quick-link-ext">
+                            {" "}↗
+                          </span>
+                        </>
+                      ) : null}
+                    </a>
+                  </li>
+                );
+              })}
             </ul>
           </nav>
         ) : null}
 
-        {statusLabel ? (
+        {hasStatus ? (
           <div
-            className="footer-status pt-footer-status"
+            className="pt-footer-status"
             aria-label="System status"
           >
-            <span className="pt-status-dot status-dot" aria-hidden="true" />
-            <span className="status-label">{statusLabel}</span>
+            <span
+              className="pt-status-dot"
+              aria-hidden="true"
+            />
+            <span>{statusLabel}</span>
           </div>
         ) : null}
       </div>

@@ -7,8 +7,12 @@ Last Updated: 2026-11-25
 
 ## Progress Overview
 
-State: Done — Footer surface component with copyright, quick links, and status dot. Package tests green: `npx vitest run --config root_config_vite_entry.ts footer` → 2 files, 14 passed (2026-11-25).
+State: Done — Footer surface component with copyright, quick links, and status dot. Package tests green: `npx vitest run --config root_config_vite_entry.ts footer` → 1 file, 14 passed (2026-11-25).
 Blocked: None.
+
+CI: Footer unit tests run under the `web-ui` job of `.github/workflows/ci.yml` via `npm test -- --run` (vitest glob `*/tests/**/*.test.ts?(x)` includes `packages/footer/tests/`); no separate footer CI step is needed. See Q-5 in the review issue.
+
+Coverage target: 80% lines / 80% branches for the footer package (documented here; the shared vitest config lives at packages/root_config_vite_entry.ts, outside packages/footer/ scope). See FTR-S5-002.
 
 ## Backlog Status
 
@@ -16,7 +20,7 @@ Blocked: None.
 
 | ID | FRD Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
 |---|---|---|---|---|---|---|---|---|
-| DS-FOOTER-001 | Footer shell | Footer shell variant with outer frame and inner container | P2 | Done | `.footer pt-shell` + `.footer__inner` implemented | @raka | None | 2026-11-24 |
+| DS-FOOTER-001 | Footer shell | Footer shell variant with outer frame and inner container | P2 | Done | `.pt-footer` + `.pt-footer-inner` implemented | @raka | None | 2026-11-24 |
 
 ### DS-FOOTER-002
 
@@ -28,7 +32,7 @@ Blocked: None.
 
 | ID | FRD Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
 |---|---|---|---|---|---|---|---|---|
-| DS-FOOTER-003 | States | Empty state and loaded state handling | P2 | Done | `.footer__empty pt-glass-card` with role="status" | @raka | DS-FOOTER-001 | 2026-11-24 |
+| DS-FOOTER-003 | States | Empty state and loaded state handling | P2 | Done | `.pt-glass-card` with role="status" | @raka | DS-FOOTER-001 | 2026-11-24 |
 
 ### DS-FOOTER-004
 
