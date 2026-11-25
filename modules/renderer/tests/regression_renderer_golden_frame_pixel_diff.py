@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -27,6 +28,7 @@ import pytest
 from modules.compositor.src.root_compositor_container import CompositorContainer
 from modules.renderer.src.root_renderer_container import RendererContainer
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
+from modules.shared.src.renderer.taxonomy_renderer_vo import RenderDeviceConfigVO
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _FIXTURE_PSD = _REPO_ROOT / "fixtures" / "sycan-front-shirt.psd"
@@ -57,19 +59,36 @@ def _render_sample_frames(
         config=PsdToMp4Config(width=output_size[0], height=output_size[1])
     )
     scene = compositor.orchestrator.prepare_scene(_FIXTURE_PSD, workspace)
+    # Acquire a render session at the output size so the process-global GPU
+    # pipeline is initialized at exactly these dimensions. This matches the
+    # P0-7 invariant enforced by render_frame: pipeline size must equal frame
+    # size. Acquisition, not per-frame re-init, owns realignment (PR #61).
+    # Guard behind PSD_RASTER_BACKEND so the CPU-forced CI path never probes
+    # the GPU pipeline (acquire_session calls _probe_gpu_pipeline which does
+    # not consult the env var).
+    render_context = renderer.render_context
+    _cpu_forced = os.environ.get("PSD_RASTER_BACKEND", "").strip().lower() == "cpu"
+    if not _cpu_forced:
+        render_context.acquire_session(
+            RenderDeviceConfigVO(width=output_size[0], height=output_size[1])
+        )
     # Keep this a streaming read: materializing every interpolated scene frame
     # makes the golden gate's memory scale with the entire animation duration.
     rasterizer = renderer.frame_rasterizer
     by_index: dict[int, np.ndarray] = {}
     wanted = set(sample_indices)
-    for frame in compositor.orchestrator.iter_frames(scene):
-        if frame.frame_index in wanted:
-            buffer = rasterizer.rasterize(frame)
-            by_index[frame.frame_index] = np.frombuffer(
-                buffer.data, dtype=np.uint8
-            ).reshape(buffer.height, buffer.width, 4)
-        if len(by_index) == len(wanted):
-            break
+    try:
+        for frame in compositor.orchestrator.iter_frames(scene):
+            if frame.frame_index in wanted:
+                buffer = rasterizer.rasterize(frame)
+                by_index[frame.frame_index] = np.frombuffer(
+                    buffer.data, dtype=np.uint8
+                ).reshape(buffer.height, buffer.width, 4)
+            if len(by_index) == len(wanted):
+                break
+    finally:
+        if not _cpu_forced:
+            render_context.release_session()
     missing = sorted(wanted - set(by_index))
     if missing:
         raise AssertionError(f"sample frames not produced: {missing}")
