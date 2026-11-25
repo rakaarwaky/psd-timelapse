@@ -1,5 +1,6 @@
-import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+// Performance: these are lightweight passive-surface tests; no timeout override needed.
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { HeaderMenu } from "../src/surface_header_menu_component";
 import type {
@@ -95,5 +96,38 @@ describe("HeaderMenu passive surface", () => {
     const navigation = screen.getByRole("navigation", { name: "Mobile navigation" });
     expect(within(navigation).getByRole("link", { name: /Gallery/ })).toHaveAttribute("href", "#gallery");
     expect(screen.getAllByLabelText("2 items in queue")).toHaveLength(2);
+  });
+
+  it("toggles the mobile menu via the callback", () => {
+    const onMenuToggle = vi.fn();
+    renderHeader({ isMobileMenuOpen: false, onMenuToggle });
+
+    const toggle = screen.getByRole("button", { name: /open menu/i });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    expect(onMenuToggle).toHaveBeenCalledOnce();
+  });
+
+  it("reflects the open state on the toggle and header when the menu is open", () => {
+    renderHeader({ isMobileMenuOpen: true, onMenuToggle: vi.fn() });
+
+    expect(screen.getByRole("button", { name: /close menu/i })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("banner", { name: "Site header" })).toHaveAttribute("data-mobile-menu", "open");
+  });
+
+  it("renders without a toggle control when no callback is supplied", () => {
+    renderHeader();
+    expect(screen.queryByRole("button", { name: /menu/i })).not.toBeInTheDocument();
+  });
+
+  it("renders without error at representative prop states", () => {
+    // The component is viewport-agnostic; the responsive grid lives in shared
+    // styles.css (out of scope). This is a render-smoke test across open/closed states.
+    for (const isMobileMenuOpen of [false, true]) {
+      const { unmount } = renderHeader({ isMobileMenuOpen });
+      expect(screen.getByRole("banner", { name: "Site header" })).toBeInTheDocument();
+      expect(screen.getByRole("navigation", { name: "Main navigation" })).toBeInTheDocument();
+      unmount();
+    }
   });
 });

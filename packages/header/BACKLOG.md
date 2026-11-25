@@ -7,7 +7,7 @@ Last Updated: 2026-11-25
 
 ## Progress Overview
 
-State: Done — HeaderMenu + HeaderMenuHero are shared across all pages and covered by direct component tests. Package tests green: `npx vitest run --config root_config_vite_entry.ts header` → 3 files, 18 passed (2026-11-25).
+State: Done — HeaderMenu + HeaderMenuHero are shared across all pages and covered by direct component tests. Package tests green: `npx vitest run --config root_config_vite_entry.ts header --reporter=junit --outputFile=header-junit.xml` → 25 passed (2026-11-26). Quality: 25/25 pass, 0 flaky; release recommendation Ready with changes.
 Blocked: None.
 
 ## Backlog Status
@@ -40,7 +40,7 @@ Blocked: None.
 
 | ID             | DESIGN Ref | Work Item                                 | Priority | State | Actual Condition                                                               | Owner | Dependencies   | Updated    |
 | -------------- | ---------- | ----------------------------------------- | -------- | ----- | ------------------------------------------------------------------------------ | ----- | ---------------- | ---------- |
-| DS-HEADER-005  | DESIGN.md  | States — empty / loading / error / loaded | P1       | Done  | `HeaderEmpty`, `HeaderLoading`, `HeaderError`, loaded path all prop-driven     | @raka | DS-HEADER-001    | 2026-11-24 |
+| DS-HEADER-005  | DESIGN.md  | States — empty / loading / error / loaded | P1       | Pending | Header is always-loaded; state surfaces not implemented (see issue HDR-S3-001) | @raka | DS-HEADER-001    | 2026-11-26 |
 
 ### DS-HEADER-006
 
@@ -52,7 +52,7 @@ Blocked: None.
 
 | ID             | DESIGN Ref | Work Item                                                                  | Priority | State | Actual Condition                                                                              | Owner | Dependencies   | Updated    |
 | -------------- | ---------- | -------------------------------------------------------------------------- | -------- | ----- | --------------------------------------------------------------------------------------------- | ----- | ---------------- | ---------- |
-| DS-HEADER-007  | DESIGN.md  | Header menu actions: user profile, mobile menu toggle                       | P1       | Done  | `HeaderMenuProps.user` present                                                                                 | @raka | DS-HEADER-001    | 2026-11-24 |
+| DS-HEADER-007  | DESIGN.md  | Header menu actions: user profile, mobile menu toggle                       | P1       | Done  | `HeaderMenuProps.user` present; optional `onMenuToggle` renders toggle with `aria-expanded` | @raka | DS-HEADER-001    | 2026-11-26 |
 
 ### DS-HEADER-008
 

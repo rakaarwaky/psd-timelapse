@@ -10,23 +10,24 @@ The header surface is a passive React surface (`surface_header_menu_component.ts
 
 | Variant      | Use case                                         | Token                        | Value                                      |
 | ------------ | ------------------------------------------------ | ---------------------------- | ------------------------------------------ |
-| Root section | Header page outer frame, `aria-label="Site header"` | `.header pt-shell`          | `--pt-background`, `--pt-on-surface`       |
-| Header bar   | Top bar with brand badge, nav, user              | `.header__bar pt-header`    | `--pt-surface-dim`, `--pt-outline-variant` |
-| Brand badge  | Brand icon + brand name                          | `.header__brand`            | `--pt-font-headline`, `--pt-brand`         |
-| Nav link     | Capsule nav item with active pill                | `.header__nav-item`         | `--pt-surface-lowest`, hover lift          |
-| Queue badge  | Item count overlay on nav link                   | `.header__queue-badge`      | `--pt-brand-container`, `--pt-on-brand`    |
-| User chip    | User name, plan, initials                        | `.header__user-chip`        | `--pt-font-body`, `--pt-text-body`         |
+| Root section | Header page outer frame, `aria-label="Site header"` | `.pt-glass pt-header`       | `--pt-background`, `--pt-on-surface`       |
+| Header inner | Top bar with brand badge, nav, user              | `.pt-header-inner`          | `--pt-surface-dim`, `--pt-outline-variant` |
+| Brand badge  | Brand icon + brand name                          | `.pt-brand` / `.pt-brand-badge` | `--pt-font-headline`, `--pt-brand`     |
+| Nav link     | Capsule nav item with active pill                | `.pt-nav-item`              | `--pt-surface-lowest`, hover lift          |
+| Queue badge  | Item count overlay on nav link                   | `.queue-badge`              | `--pt-brand-container`, `--pt-on-brand`    |
+| User chip    | User name, plan, initials                        | `.pt-header-user`           | `--pt-font-body`, `--pt-text-body`         |
 
 ### DS-HEADER-002: Hero section
 
 | Variant   | Use case                              | Token                               | Value                             |
 | --------- | ------------------------------------- | ----------------------------------- | --------------------------------- |
-| Hero card | Featured hero with tag, headline, CTA | `.hero__card pt-glass-card`         | `--pt-radius-lg`, glass surface   |
-| Tag badge | Small label above headline            | `.hero__tag`                        | `--pt-font-mono`, uppercase       |
-| Headline  | Main headline with accent segment     | `.hero__headline`                   | `--pt-text-headline-xl`           |
-| Subhead   | Supporting text below headline        | `.hero__subhead`                    | `--pt-text-body-md`               |
-| CTA       | Primary / secondary action buttons    | `.hero__cta pt-btn`                 | `onClick` callback                |
-| Metrics   | Value + label row                     | `.hero__metric`                     | `--pt-font-mono`, `--pt-text-dim` |
+| Hero      | Featured hero with tag, headline, CTA | `.pt-hero`                          | `--pt-radius-lg`, glass surface   |
+| Hero copy | Content column wrapper                | `.pt-hero-copy`                     | layout container                  |
+| Tag badge | Small label above headline            | `.pt-hero-tag`                      | `--pt-font-mono`, uppercase       |
+| Headline  | Main headline with accent segment     | `.pt-hero-headline`                 | `--pt-text-headline-xl`           |
+| Subhead   | Supporting text below headline        | `.pt-hero-subhead`                  | `--pt-text-body-md`               |
+| CTA       | Primary / secondary action buttons    | `.pt-hero-ctas .pt-btn`             | `onClick` callback                |
+| Metrics   | Value + label row                     | `.pt-hero-metrics .pt-hero-metric`  | `--pt-font-mono`, `--pt-text-dim` |
 
 ### DS-HEADER-003: Props interface
 
@@ -36,8 +37,11 @@ The header surface is a passive React surface (`surface_header_menu_component.ts
 | brandIcon       | Brand icon material symbol       | `HeaderMenuProps.brandIcon`           | `string`, required                  |
 | queueCount      | Number of items in queue         | `HeaderMenuProps.queueCount`          | `number`, default 0                 |
 | navLinks        | Navigation link list             | `HeaderMenuProps.navLinks`            | `NavLink[]`, required               |
+| isMobileMenuOpen | Mobile menu open flag           | `HeaderMenuProps.isMobileMenuOpen`    | `boolean`, required (parent-owned)  |
 | user            | Optional user profile            | `HeaderMenuProps.user`                | `UserProfile or null`               |
 | activePage      | Active page identifier           | `HeaderMenuProps.activePage`          | `string or undefined`               |
+
+The parent owns `isMobileMenuOpen`; the component renders a toggle control (with `aria-expanded`) when `onMenuToggle` is supplied.
 
 ### DS-HEADER-004: Responsive breakpoints
 
@@ -55,6 +59,8 @@ The header surface is a passive React surface (`surface_header_menu_component.ts
 | Loading | Skeleton + spinner          | `.header__loading pt-glass-card`, `role="status"` | muted text                        |
 | Error   | Error code/message + retry  | `.header__error pt-glass-card`, `role="alert"`    | `--pt-error`, `<code>` for code   |
 | Loaded  | Header rendered normally    | `.header` shell + nav                              | all tokens above                  |
+
+> Note: the header is a passive, always-loaded surface with no async data. The Empty/Loading/Error state surfaces are not implemented (see issue HDR-S3-001); the table above records the intended contract should a state surface be added later.
 
 ### DS-HEADER-006: CTA style utility
 
@@ -88,6 +94,8 @@ The header surface is a passive React surface (`surface_header_menu_component.ts
 | Touch target | Minimum tap target                | `--pt-touch-target`                                       | shared `--pt-*`        |
 | Motion       | Durations and easing              | `--pt-duration-fast` / `--pt-duration-base` / `--pt-ease` | shared `--pt-*`        |
 | Import boundary | AES201 row 13 / AES406       | Taxonomy VOs + state constants + shared styles only     | contract/agent/capabilities never imported |
+
+Tests: `npx vitest run --config root_config_vite_entry.ts header` (Vitest + @testing-library/react on jsdom; add `--reporter=junit --outputFile=header-junit.xml` for a machine-readable report).
 
 ## Reference
 
