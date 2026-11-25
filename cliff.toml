@@ -13,6 +13,12 @@ commit_parsers = [
 ]
 
 [changelog]
+# After each `bump.sh` run, inspect the rendered CHANGELOG.md and correct any
+# artifacts the trim/prepend + `Other` catch-all can produce: duplicate bullets,
+# `Co-authored-by:` trailer lines inside bullet lists, missing blank-line
+# separators before `## [` headers, or an empty/one-entry prior-release section.
+# The release record must show the current release in full plus a summary of the
+# previous release (see the CHANGELOG.md header).
 prepend = true
 trim = true
 header = """
