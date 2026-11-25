@@ -23,6 +23,9 @@ class MockValidate implements IPsdValidateProtocol {
   validatePsdDocument(_document: PsdDocumentVO) {
     return { valid: true, errors: [], summary: {}, layerCount: 0 };
   }
+  async parsePsdFile(_file: File) {
+    return { width: 0, height: 0, layerCount: 0, layers: [] } as unknown as PsdDocumentVO;
+  }
 }
 
 class MockRearrange implements IPsdLayerRearrangeProtocol {
@@ -62,6 +65,7 @@ describe("Psd protocol and aggregate conformance", () => {
 
     const doc = { layers: [], layerCount: 0 } as never;
     expect(validate.validatePsdDocument(doc).valid).toBe(true);
+    expect((await validate.parsePsdFile(new File([], "a.psd"))).layerCount).toBe(0);
     expect(rearrange.rearrangeLayers(doc, { value: 0 }, { value: 1 }).layerCount).toBe(0);
     expect(visibility.toggleVisibility(doc, { value: "layer-0" }, false).layerCount).toBe(0);
     expect(remove.removeLayer(doc, { value: "layer-0" }).layerCount).toBe(0);

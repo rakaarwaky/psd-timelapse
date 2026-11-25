@@ -1,9 +1,11 @@
 /**
  * Benchmark for PSD parse performance (AES704 coverage).
  *
- * Measures parsePsdFile latency over a synthetic PSD File so a future
- * Web Worker offload decision can be data-driven. Profiling trigger:
- * if p95 > 500 ms on a 100 MB fixture, open a worker-offload PR.
+ * Measures parsePsdFile latency over synthetic PSD Files (1 KB and
+ * 10 MB) so a future Web Worker offload decision can be data-driven.
+ * These benches report raw latency only; a p95 gate over a 100 MB
+ * fixture is not measured here and must be added before relying on a
+ * percentile threshold.
  */
 
 import { bench } from "vitest";

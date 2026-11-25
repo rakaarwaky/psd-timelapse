@@ -36,5 +36,16 @@ export default defineConfig({
     css: false,
     include: ["*/tests/**/*.test.ts?(x)", "tests/**/*.test.ts?(x)"],
     setupFiles: ["./root_test_entry.ts"],
+    coverage: {
+      provider: "v8",
+      include: ["psd/src/**/*.ts"],
+      reporter: ["text", "json-summary"],
+      thresholds: {
+        statements: 80,
+        branches: 75,
+        functions: 90,
+        lines: 80,
+      },
+    },
   },
 });

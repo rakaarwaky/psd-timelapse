@@ -6,6 +6,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { PsdOrchestrator } from "../src/agent_psd_orchestrator.js";
+import { PsdValidationError } from "../../shared/src/psd/taxonomy_psd_error.js";
 import type { IPsdValidateProtocol } from "../../shared/src/psd/contract_psd_protocol.js";
 import type { IPsdLayerRearrangeProtocol } from "../../shared/src/psd/contract_psd_protocol.js";
 import type { IPsdLayerVisibilityProtocol } from "../../shared/src/psd/contract_psd_protocol.js";
@@ -31,6 +32,7 @@ function makeDeps(overrides: {
       summary: {},
       layerCount: 2,
     }),
+    parsePsdFile: vi.fn().mockResolvedValue({ layers: [], layerCount: 0 } as never),
     ...overrides.validate,
   };
   const rearrange: IPsdLayerRearrangeProtocol = {
@@ -91,5 +93,59 @@ describe("PsdOrchestrator", () => {
     const out = await orchestrator.execute(input("validate"));
     expect(out.validation?.valid).toBe(false);
     expect(out.validation?.errors).toContain("validate requires a file or a document");
+  });
+
+  it("dispatches parse to the validate protocol and returns the document", async () => {
+    const deps = makeDeps();
+    const orchestrator = new PsdOrchestrator(deps);
+    const out = await orchestrator.execute(input("parse", { file: new File([], "a.psd") }));
+    expect(deps.validate.parsePsdFile).toHaveBeenCalled();
+    expect(out.operation).toBe("parse");
+    expect(out.document).toBeDefined();
+  });
+
+  it("maps a thrown validation error to valid:false instead of rejecting", async () => {
+    const deps = makeDeps({
+      validate: {
+        validatePsdFile: vi.fn().mockRejectedValue(
+          new PsdValidationError({ value: "bad magic" }, { value: "INVALID_FORMAT" }),
+        ),
+      },
+    });
+    const orchestrator = new PsdOrchestrator(deps);
+    const out = await orchestrator.execute(input("validate", { file: new File([], "a.psd") }));
+    expect(out.validation?.valid).toBe(false);
+    expect(out.validation?.errors.join("; ")).toContain("INVALID_FORMAT");
+  });
+
+  it("returns ok:false with a reason when toggle_visibility omits visible", async () => {
+    const deps = makeDeps();
+    const orchestrator = new PsdOrchestrator(deps);
+    const doc = { layers: [], layerCount: 0 } as never;
+    const out = await orchestrator.execute(input("toggle_visibility", { document: doc, layerId: "layer-0" }));
+    expect(out.editResult?.ok).toBe(false);
+    expect(out.editResult?.errors?.join("; ")).toContain("visible");
+    expect(deps.visibility.toggleVisibility).not.toHaveBeenCalled();
+  });
+
+  it("reports ok:false when a remove targets an unknown layer", async () => {
+    const deps = makeDeps({
+      remove: { removeLayer: vi.fn().mockImplementation((document) => document) },
+    });
+    const orchestrator = new PsdOrchestrator(deps);
+    const doc = { layers: [], layerCount: 0 } as never;
+    const out = await orchestrator.execute(input("remove_layer", { document: doc, layerId: "missing" }));
+    expect(out.editResult?.ok).toBe(false);
+  });
+
+  it("reports ok:true when a remove changes the document", async () => {
+    const doc = { layers: [{ id: "layer-0" }], layerCount: 1 } as never;
+    const changed = { layers: [], layerCount: 0 } as never;
+    const deps = makeDeps({
+      remove: { removeLayer: vi.fn().mockReturnValue(changed) },
+    });
+    const orchestrator = new PsdOrchestrator(deps);
+    const out = await orchestrator.execute(input("remove_layer", { document: doc, layerId: "layer-0" }));
+    expect(out.editResult?.ok).toBe(true);
   });
 });

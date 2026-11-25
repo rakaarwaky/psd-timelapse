@@ -29,6 +29,11 @@ jobs:
       - name: Run web unit + contract tests
         working-directory: packages
         run: npm test -- --run
+      - name: Enforce web test count + coverage
+        working-directory: packages
+        run: |
+          npm run test:count
+          npm run test:coverage
 
   lint:
     runs-on: ubuntu-latest

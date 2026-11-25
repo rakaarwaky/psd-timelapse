@@ -92,6 +92,12 @@ export function validateFileHeader(file: File): void {
   }
 }
 
+/** Read a File's bytes into a Uint8Array. Callers must enforce the size cap first. */
+export async function readFileBytes(file: File): Promise<Uint8Array> {
+  const bytes = await file.arrayBuffer();
+  return new Uint8Array(bytes);
+}
+
 // ── Header / section walk ──────────────────────────────────
 
 /** Read a big-endian uint32 at `offset`; throws when the read would run past EOF. */
@@ -157,15 +163,22 @@ export function readLayerInfoSection(
 /**
  * Read the real layer count from the Layer and Mask Information section
  * (first 2 bytes of the section, big-endian uint16).
- * Throws PsdValidationError EMPTY_LAYER_INFO when the section is absent
- * or zero-length, and TRUNCATED_LAYER_INFO when it runs past EOF.
+ *
+ * A zero-length section is a valid PSD with no layers and returns 0
+ * (Adobe permits a zero-length Layer and Mask Information section).
+ * Throws PsdValidationError TRUNCATED_LAYER_INFO when a 1-byte section
+ * or a section that runs past EOF is encountered, and
+ * LAYER_COUNT_EXCEEDS_MAX when the count is out of bounds.
  */
 export function parsePsdLayerCount(bytes: Uint8Array, fileLabel: string): number {
   const { offset, length } = readLayerInfoSection(bytes, fileLabel);
+  if (length === 0) {
+    return 0; // valid PSD with no layers
+  }
   if (length < 2) {
     throw new PsdValidationError(
-      { value: `Invalid PSD file: layer and mask info section is missing or empty in ${fileLabel}` },
-      { value: "EMPTY_LAYER_INFO" },
+      { value: `Invalid PSD file: layer and mask info section is truncated in ${fileLabel}` },
+      { value: "TRUNCATED_LAYER_INFO" },
     );
   }
   const layerCount =
