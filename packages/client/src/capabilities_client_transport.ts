@@ -8,6 +8,9 @@
 import type { IClientTransportProtocol } from "../../shared/src/client/contract_client_protocol.js";
 import {
   API_BASE_URL_DEFAULT,
+  AUTHORIZATION_HEADER_ENV_VAR,
+  CSRF_HEADER_ENV_VAR,
+  CSRF_TOKEN_ENV_VAR,
   TIMEOUT_DEFAULT_MS,
 } from "../../shared/src/client/taxonomy_client_constant.js";
 import { NetworkConnectionError } from "../../shared/src/client/taxonomy_client_error.js";
@@ -27,6 +30,18 @@ import { buildApiUrl } from "../../shared/src/client/utility_client_url.js";
 
 interface TransportOptions {
   readonly baseUrl?: string;
+}
+
+/**
+ * Read one operator-configured secret from the environment. Returns "" when
+ * unset so the local loopback profile sends no auth headers at all. Reads
+ * `globalThis.process.env` (Node/tests) and falls back to an empty string in
+ * the browser bundle, where secrets are injected at build time instead.
+ */
+function readEnv(name: string): string {
+  const proc = (globalThis as { process?: { env?: Record<string, string | undefined> } })
+    .process;
+  return proc?.env?.[name]?.trim() ?? "";
 }
 
 // ─── Block 2: Module Contract ───
@@ -73,6 +88,17 @@ export class ClientTransport implements IClientTransportProtocol {
             "Content-Type": "application/json",
             Accept: "application/json",
           };
+      // Mutating backend calls carry a bearer token and CSRF token when the
+      // operator configured them. Both are opt-in: with neither set (the
+      // local loopback default) the header set is unchanged.
+      const authToken = readEnv(AUTHORIZATION_HEADER_ENV_VAR);
+      if (authToken) {
+        headers.Authorization = `Bearer ${authToken}`;
+      }
+      const csrfToken = readEnv(CSRF_TOKEN_ENV_VAR);
+      if (csrfToken) {
+        headers[CSRF_HEADER_ENV_VAR] = csrfToken;
+      }
       const fetchBody: BodyInit | undefined =
         body === undefined
           ? undefined

@@ -9,9 +9,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import cast
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
+from modules.api.src.surface_api_auth_controller import (
+    authorize_mutating_request,
+)
 from modules.api.src.surface_api_response_view import (
     ApiTransportError,
     inspect_payload,
@@ -22,6 +25,7 @@ from modules.api.src.surface_api_schema_view import (
 )
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
+from modules.shared.src.common.utility_common_auth import has_parent_traversal
 from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
@@ -57,8 +61,18 @@ class InspectController:
             responses=error_responses(400, 500),
         )
 
-    def inspect_input(self, request: InspectRequest) -> dict[str, object]:
+    def inspect_input(
+        self, request: InspectRequest, http: Request
+    ) -> dict[str, object]:
         """Validate one local PSD and transport the Scripting result."""
+        authorize_mutating_request(http)
+        if has_parent_traversal(request.input_path):
+            raise ApiTransportError(
+                status_code=400,
+                code=SystemErrorCode.INPUT_UNSUPPORTED.value,
+                message="input_path must not contain '..' parent-directory segments",
+                stage=PipelineStage.VALIDATING,
+            )
         path = Path(request.input_path)
         if path.suffix.lower() != ".psd":
             raise ApiTransportError(

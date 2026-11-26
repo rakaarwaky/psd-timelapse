@@ -52,6 +52,7 @@ export {
 
 export {
   parsePsdFile,
+  parsePsdLayers,
   serializePsdDocument,
   validateMagicBytes,
   validateFileHeader,

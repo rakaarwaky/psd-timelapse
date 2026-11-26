@@ -7,17 +7,20 @@
 
 import { describe, expect, it } from "vitest";
 import { createPsdAggregate } from "../src/root_psd_container.js";
+import { buildSyntheticPsd } from "./fixture_synthetic_psd.js";
 
-const MAGIC = new Uint8Array([0x38, 0x42, 0x50, 0x53]); // "8BPS"
-
-/** Build a structurally valid minimal PSD with the given layer count. */
+/**
+ * Build a structurally valid minimal PSD with the given layer count.
+ *
+ * The signed int16 count sits at offset + 4 of the Layer and Mask
+ * Information section (after the 4-byte nested layer-info length prefix),
+ * matching the PSD spec and parsePsdLayerCount().
+ */
 function makeValidPsdFile(layerCount: number): File {
-  const bytes = new Uint8Array(26 + 4 + 4 + 4 + 2);
-  bytes.set(MAGIC, 0);
-  bytes[5] = 0x01; // version 1 = PSD
-  bytes[37] = 0x02; // layer and mask info length = 2
-  bytes[38] = (layerCount >>> 8) & 0xff;
-  bytes[39] = layerCount & 0xff;
+  const layers = Array.from({ length: layerCount }, (_, i) => ({
+    name: `Layer ${i + 1}`,
+  }));
+  const bytes = buildSyntheticPsd(layers, 100, 50);
   const file = new File([bytes as unknown as BlobPart], "design.psd", {
     type: "image/vnd.adobe.photoshop",
   });

@@ -61,6 +61,7 @@ export {
 // ── Taxonomy utilities ───────────────────────────────────
 export {
   parsePsdFile,
+  parsePsdLayers,
   serializePsdDocument,
   validateMagicBytes,
   validateFileHeader,
@@ -75,8 +76,10 @@ export {
   HEADER_HEIGHT_OFFSET,
   HEADER_WIDTH_OFFSET,
   COLOR_MODE_DATA_LENGTH_OFFSET,
-  LAYER_COUNT_OFFSET_IN_SECTION,
   LAYER_INFO_LENGTH_FIELD_SIZE,
+  LAYER_RECORD_FIXED_FIELDS_BEFORE_CHANNELS,
+  LAYER_CHANNEL_INFO_BYTES,
+  LAYER_RECORD_FIXED_FIELDS_AFTER_CHANNELS,
   MIN_HEADER_BYTES,
 } from "./utility_psd_parser.js";
 

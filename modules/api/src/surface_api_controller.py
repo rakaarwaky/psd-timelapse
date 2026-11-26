@@ -20,6 +20,9 @@ from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.cors import CORSMiddleware
 
+from modules.api.src.surface_api_auth_controller import (
+    authorize_mutating_request,
+)
 from modules.api.src.surface_api_events_controller import EventsController
 from modules.api.src.surface_api_inspect_controller import InspectController
 from modules.api.src.surface_api_output_controller import OutputController
@@ -218,8 +221,9 @@ class ApiController:
             )
         return config_payload(response.config)
 
-    def start_render(self, request: StartRenderRequest) -> dict[str, object]:
+    def start_render(self, request: StartRenderRequest, http: Request) -> dict[str, object]:
         """Start one render and return its handle."""
+        authorize_mutating_request(http)
         try:
             response = self._orchestrator.execute(
                 SystemRequestVO(

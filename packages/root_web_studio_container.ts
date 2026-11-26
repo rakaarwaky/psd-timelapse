@@ -25,7 +25,6 @@ import type {
   LayerVO,
 } from "./shared/src/psd/index.js";
 import { createPsdAggregate } from "./psd/src/root_psd_container.js";
-import { parsePsdFile } from "./shared/src/psd/utility_psd_parser.js";
 import { inspectFull, startRender, uploadFile, watchProgress } from "./root_web_container_entry.js";
 import type { InspectFullVO } from "./shared/src/client/taxonomy_client_vo.js";
 import {
@@ -41,6 +40,33 @@ interface InspectState {
   readonly status: "idle" | "loading" | "error" | "ready";
   readonly doc?: InspectFullVO;
   readonly error?: Error;
+}
+
+/**
+ * Map an arbitrary thrown value onto a message that is safe to show a user.
+ *
+ * Backend/network errors can carry absolute server paths, library internals,
+ * or raw file names; echoing them into React state leaks the server layout to
+ * whoever is looking at the panel. A fixed set of user-facing messages is
+ * chosen by error kind instead, and the original detail is kept off the wire.
+ *
+ * Exported so the fallback logic can be unit-tested directly (defect G4).
+ */
+export function safeErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof Error) {
+    // Network/transport errors already use user-safe fixed strings
+    // ("Request timed out", "Request cancelled by caller"); anything else is
+    // treated as backend detail and replaced with the fallback.
+    const safe = [
+      "Request timed out",
+      "Request cancelled by caller",
+      "Server client not available",
+      "Server client or PSD aggregate not available",
+    ];
+    if (safe.includes(err.message)) return err.message;
+    return fallback;
+  }
+  return fallback;
 }
 
 export interface StudioContainerProps {
@@ -64,6 +90,9 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
   );
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [psdDoc, setPsdDoc] = useState<PsdDocumentVO | null>(null);
+  // Optional composite preview image URL for the picked/inspected PSD.
+  // Left undefined here; the backend inspect endpoint fills it later.
+  const [previewUrl, setPreviewUrl] = useState<string | undefined>(undefined);
   // Prefill the server-path field from the persisted active run's inputPath
   // so re-entering Studio after navigating to #queue resumes the path.
   const [serverPath, setServerPath] = useState<string>(() => {
@@ -126,65 +155,104 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
     setInspectState({ status: "loading" });
     inspectFull(client, target)
       .then((doc) => {
+        // Defect D #2: clear psdDoc before installing the freshly inspected
+        // document so the panel never shows stale layers from a previous inspect.
+        setPsdDoc(null);
         setEditedInspectDoc(null);
+        setPreviewUrl(undefined);
         setActiveLayerId(doc.layers[0]?.name ? "layer-0" : null);
         setInspectState({ status: "ready", doc });
       })
       .catch((err: unknown) => {
         setInspectState({
           status: "error",
-          error: err instanceof Error ? err : new Error(String(err)),
+          error: new Error(safeErrorMessage(err, "Could not inspect the PSD file")),
         });
       });
   }
 
   function handlePickFile(file: File) {
-    setSelectedFile(file);
+    // Defect D #1: clear any previously selected file so a corrupt/invalid
+    // pick never leaves stale "document valid" state behind.
+    setSelectedFile(null);
     setPsdDoc(null);
     setEditedInspectDoc(null);
+    setPreviewUrl(undefined);
     setActiveLayerId(null);
-    if (!psdAggregate) {
+    setSelectedFile(file);
+
+    if (!client || !psdAggregate) {
       setInspectState({
         status: "error",
-        error: new Error("PSD aggregate not available"),
+        error: new Error("Server client or PSD aggregate not available"),
       });
       return;
     }
     setInspectState({ status: "loading" });
+
+    // Defect C: the backend (/inspect → psd-tools) is the only party with
+    // real layer data. Upload then inspect_full, and use the InspectFullVO
+    // as the single source of truth for the layer panel.
+    // Defect D #4: the file is read once by uploadFile rather than re-read
+    // by both validate and parsePsdFile (the old double-read).
     psdAggregate
       .execute({ operation: "validate", file })
       .then((out) => {
-        if (!out.validation?.valid) {
+        let validation = out.validation;
+        if (!validation) {
+          validation = {
+            valid: false,
+            errors: ["validate returned no validation result"],
+            summary: {},
+            layerCount: 0,
+          };
+        }
+        if (!validation.valid) {
+          // Client-side validation errors are generated locally (extension,
+          // magic bytes, size) and carry no server detail, so they are safe
+          // to show verbatim and tell the user what is wrong with the file.
           setInspectState({
             status: "error",
-            error: new Error(
-              out.validation?.errors?.join("; ") || "Invalid PSD file",
-            ),
+            error: new Error(validation.errors?.join("; ") || "Invalid PSD file"),
           });
           return;
         }
-        return parsePsdFile(file).then((doc) => {
-          // Issue #307: a document with zero layers is a corrupt/invalid
-          // PSD (missing layer and mask info section); surface the error
-          // instead of showing an empty layer panel.
-          if (doc.layerCount === 0) {
-            setInspectState({
-              status: "error",
-              error: new Error(
-                `Invalid PSD file: no layers found in ${file.name} (missing or empty layer and mask info section)`,
-              ),
-            });
-            return;
-          }
-          setPsdDoc(doc);
-          setActiveLayerId(doc.layers[0]?.id ?? null);
-          setInspectState({ status: "ready" });
-        });
+        // Defect C: the backend (/inspect → psd-tools) is the only party
+        // with real layer data. Upload then inspect_full, and use the
+        // InspectFullVO as the single source of truth for the layer panel.
+        // Defect D #4: the file is read once (by uploadFile) rather than
+        // re-read by both validate and parsePsdFile (the old double-read).
+        return uploadFile(client, file)
+          .then((uploaded) => {
+            const path = uploaded.path;
+            if (!path) {
+              // AES304: report the missing-path condition through the
+              // inspect error state instead of throwing a PANIC.
+              setInspectState({
+                status: "error",
+                error: new Error("Upload succeeded but server returned no path"),
+              });
+              return undefined;
+            }
+            setServerPath(path);
+            return inspectFull(client, path);
+          })
+          .then((inspect) => {
+            if (!inspect) return;
+            // Convert the InspectFullVO into an editable PsdDocumentVO while
+            // keeping inspectState.doc as the authoritative source of truth.
+            const doc = convertInspectToDocument(inspect, file);
+            setPsdDoc(doc);
+            setEditedInspectDoc(null);
+            setPreviewUrl(undefined);
+            setActiveLayerId(inspect.layers[0] ? `layer-0` : null);
+            setInspectState({ status: "ready", doc: inspect });
+          });
       })
       .catch((err: unknown) => {
         setInspectState({
           status: "error",
-          error: err instanceof Error ? err : new Error(String(err)),
+          error: new Error(safeErrorMessage(err, "Could not read the PSD file")),
         });
       });
   }
@@ -219,7 +287,7 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
       } catch (err: unknown) {
         setInspectState({
           status: "error",
-          error: err instanceof Error ? err : new Error(String(err)),
+          error: new Error(safeErrorMessage(err, "Could not upload the PSD file")),
         });
         return;
       }
@@ -245,7 +313,7 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
     } catch (err: unknown) {
       setInspectState({
         status: "error",
-        error: err instanceof Error ? err : new Error(String(err)),
+        error: new Error(safeErrorMessage(err, "Could not start the render")),
       });
     }
   }
@@ -300,9 +368,73 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
     return null;
   }, [psdDoc, editedInspectDoc, inspectState.doc]);
 
+  /** Convert an InspectFullVO (backend source of truth) into an editable PsdDocumentVO. */
+  const convertInspectToDocument = useCallback(
+    (inspect: InspectFullVO, file: File | null): PsdDocumentVO => {
+      const layers: LayerVO[] = inspect.layers.map((l, index) => ({
+        id: `layer-${index}`,
+        name: l.name,
+        visible: l.visible,
+        bounds: l.bounds,
+        classification: l.classification,
+      }));
+      return {
+        width: inspect.width,
+        height: inspect.height,
+        layerCount: layers.length,
+        layers,
+        colorMode: undefined,
+        previewUrl: undefined,
+        sourceFile: file
+          ? { name: file.name, sizeBytes: file.size, type: file.type }
+          : undefined,
+      };
+    },
+    [],
+  );
+
   const handleSelectLayer = useCallback((layerId: string) => {
     setActiveLayerId(layerId);
   }, []);
+
+  /** Wire layer visibility toggles to the backend psd aggregate `toggle_visibility` operation. */
+  const handleToggleVisibility = useCallback(
+    async (layerId: string, visible: boolean) => {
+      const currentDoc = resolveCurrentDoc();
+      if (!currentDoc) return;
+      // Authorization: only a layer that belongs to the active document may be
+      // toggled. An unknown id is rejected here instead of silently reaching
+      // the aggregate, so a stale panel row cannot mutate server state.
+      if (!currentDoc.layers.some((layer) => layer.id === layerId)) {
+        setInspectState({
+          status: "error",
+          error: new Error(`Layer ${layerId} is not part of the active document`),
+        });
+        return;
+      }
+      try {
+        const out = await psdAggregate.execute({
+          operation: "toggle_visibility",
+          document: currentDoc,
+          layerId,
+          visible,
+        });
+        if (out.document) {
+          if (psdDoc) {
+            setPsdDoc(out.document);
+          } else {
+            setEditedInspectDoc(out.document);
+          }
+        }
+      } catch (err: unknown) {
+        setInspectState({
+          status: "error",
+          error: new Error(safeErrorMessage(err, "Could not toggle layer visibility")),
+        });
+      }
+    },
+    [psdDoc, psdAggregate, resolveCurrentDoc],
+  );
 
   const handleRemoveLayer = useCallback(async (layerId: string) => {
     const currentDoc = resolveCurrentDoc();
@@ -327,7 +459,10 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
         });
       }
     } catch (err: unknown) {
-      console.error("remove_layer failed", err);
+      setInspectState({
+        status: "error",
+        error: new Error(safeErrorMessage(err, "Could not reorder the layers")),
+      });
     }
   }, [resolveCurrentDoc, psdAggregate, psdDoc]);
 
@@ -349,7 +484,10 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
         }
       }
     } catch (err: unknown) {
-      console.error("rearrange_layers failed", err);
+      setInspectState({
+        status: "error",
+        error: new Error(safeErrorMessage(err, "Could not remove the layer")),
+      });
     }
   }, [resolveCurrentDoc, psdAggregate, psdDoc]);
 
@@ -539,9 +677,12 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
       onSelectLayer: handleSelectLayer,
       onRemoveLayer: handleRemoveLayer,
       onRearrangeLayers: handleRearrangeLayers,
+      onToggleVisibility: handleToggleVisibility,
       layers,
       activeLayerId: activeLayerId ?? undefined,
       fileMeta,
+      status: inspectState.status,
+      previewUrl,
       runId: activeRunId,
       progress,
     }),

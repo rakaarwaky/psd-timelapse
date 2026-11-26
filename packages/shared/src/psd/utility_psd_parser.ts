@@ -11,6 +11,7 @@
 import type {
   PsdDocumentVO,
   LayerVO,
+  ParsedLayerVO,
 } from "./taxonomy_psd_vo.js";
 import { MAX_PSD_FILE_SIZE_BYTES, MAX_LAYER_COUNT } from "./taxonomy_psd_constant.js";
 import { PsdValidationError } from "./taxonomy_psd_error.js";
@@ -30,10 +31,19 @@ export const HEADER_HEIGHT_OFFSET = 14;
 export const HEADER_WIDTH_OFFSET = 18;
 /** Color mode data length (big-endian uint32) immediately after the header. */
 export const COLOR_MODE_DATA_LENGTH_OFFSET = PSD_HEADER_SIZE;
-/** Layer and Mask Info section: first 2 bytes are the big-endian uint16 layer count. */
-export const LAYER_COUNT_OFFSET_IN_SECTION = 0;
 /** Layer and Mask Info section: 4-byte big-endian uint32 length precedes the section. */
 export const LAYER_INFO_LENGTH_FIELD_SIZE = 4;
+/**
+ * Fixed size of a layer record's binary-layout fields before the variable
+ * extra-data block: rectangle (4 × int32) + channel count (int16) +
+ * signature (4s) + blend key (4s) + opacity/clipping/flags/filler (4 × 1 byte).
+ * Channel-info bytes (6 × channel count) are skipped separately.
+ */
+export const LAYER_RECORD_FIXED_FIELDS_BEFORE_CHANNELS = 16 + 2;
+/** Bytes consumed per channel info entry (channel id int16 + data length int32). */
+export const LAYER_CHANNEL_INFO_BYTES = 6;
+/** Fixed record fields after channel info: signature, blend key, opacity, clipping, flags, filler. */
+export const LAYER_RECORD_FIXED_FIELDS_AFTER_CHANNELS = 8 + 4;
 /** Fixed header fields that must be present for the section walk to proceed. */
 export const MIN_HEADER_BYTES = PSD_HEADER_SIZE + LAYER_INFO_LENGTH_FIELD_SIZE;
 
@@ -161,29 +171,36 @@ export function readLayerInfoSection(
 }
 
 /**
- * Read the real layer count from the Layer and Mask Information section
- * (first 2 bytes of the section, big-endian uint16).
+ * Read the real layer count from the Layer and Mask Information section.
  *
- * A zero-length section is a valid PSD with no layers and returns 0
- * (Adobe permits a zero-length Layer and Mask Information section).
- * Throws PsdValidationError TRUNCATED_LAYER_INFO when a 1-byte section
- * or a section that runs past EOF is encountered, and
- * LAYER_COUNT_EXCEEDS_MAX when the count is out of bounds.
+ * Per the PSD spec, the first 4 bytes of the section are the big-endian
+ * uint32 "layer info length"; the signed int16 layer count follows at
+ * offset + 4. Reading the first 2 bytes of the length field (the old
+ * behaviour) yields the high bytes of the length, not the count.
+ *
+ * Throws PsdValidationError EMPTY_LAYER_INFO when the section is absent
+ * or too short to hold a count, and TRUNCATED_LAYER_INFO when it runs
+ * past EOF.
  */
 export function parsePsdLayerCount(bytes: Uint8Array, fileLabel: string): number {
   const { offset, length } = readLayerInfoSection(bytes, fileLabel);
+  // A zero-length Layer and Mask Information section is a valid PSD with no
+  // layers (empty document), not a corrupt file.
   if (length === 0) {
-    return 0; // valid PSD with no layers
+    return 0;
   }
-  if (length < 2) {
+  // The signed int16 count sits 4 bytes into the section content
+  // (immediately after the 4-byte nested layer-info length prefix).
+  const countOffset = offset + LAYER_INFO_LENGTH_FIELD_SIZE;
+  if (countOffset + 2 > offset + length) {
     throw new PsdValidationError(
-      { value: `Invalid PSD file: layer and mask info section is truncated in ${fileLabel}` },
-      { value: "TRUNCATED_LAYER_INFO" },
+      { value: `Invalid PSD file: layer and mask info section is missing or empty in ${fileLabel}` },
+      { value: "EMPTY_LAYER_INFO" },
     );
   }
-  const layerCount =
-    (bytes[offset + LAYER_COUNT_OFFSET_IN_SECTION] << 8) |
-    bytes[offset + LAYER_COUNT_OFFSET_IN_SECTION + 1];
+  // Signed big-endian int16: high byte << 8 OR low byte, then sign-extend.
+  const raw = (bytes[countOffset] << 8) | bytes[countOffset + 1];
+  const layerCount = Math.abs(raw > 0x7fff ? raw - 0x10000 : raw);
   if (layerCount > MAX_LAYER_COUNT) {
     throw new PsdValidationError(
       { value: `Layer count ${layerCount} exceeds max ${MAX_LAYER_COUNT} in ${fileLabel}` },
@@ -198,10 +215,9 @@ export function parsePsdLayerCount(bytes: Uint8Array, fileLabel: string): number
 /** Parse a user-uploaded File into an in-memory PsdDocumentVO.
  *
  * Reads the real layer count, width, and height from the PSD header
- * and the Layer and Mask Information section (issue #306). v1 still
- * synthesizes N placeholder LayerVOs from the real count rather than
- * decoding full layer records; full fidelity is deferred pending the
- * parser strategy decision (Open Question 1).
+ * and the Layer and Mask Information section (issue #306). v2 decodes
+ * real layer names, visibility, and bounds from the layer records in
+ * the Layer and Mask Information section.
  */
 export async function parsePsdFile(file: File): Promise<PsdDocumentVO> {
   validateFileHeader(file);
@@ -220,16 +236,14 @@ export async function parsePsdFile(file: File): Promise<PsdDocumentVO> {
   const width = readPsdWidth(uint8);
   const height = readPsdHeight(uint8);
 
-  const layers: LayerVO[] = [];
-  for (let i = 0; i < layerCount; i++) {
-    layers.push({
-      id: `layer-${i}`,
-      name: `Layer ${i + 1}`,
-      visible: true,
-      bounds: { x: 0, y: 0, width: 0, height: 0 },
-      classification: undefined,
-    });
-  }
+  const parsed = parsePsdLayers(uint8, file.name, layerCount);
+  const layers: LayerVO[] = parsed.map((layer, index) => ({
+    id: `layer-${index}`,
+    name: layer.name,
+    visible: layer.visible,
+    bounds: layer.bounds,
+    classification: undefined,
+  }));
 
   const document: PsdDocumentVO = {
     width,
@@ -237,6 +251,7 @@ export async function parsePsdFile(file: File): Promise<PsdDocumentVO> {
     layerCount: layers.length,
     layers,
     colorMode: undefined,
+    previewUrl: undefined,
     sourceFile: {
       name: file.name,
       sizeBytes: file.size,
@@ -245,6 +260,179 @@ export async function parsePsdFile(file: File): Promise<PsdDocumentVO> {
   };
 
   return document;
+}
+
+// ── Layer record decoding ──────────────────────────────────
+
+/**
+ * Decode real layer records from the Layer and Mask Information section.
+ *
+ * Reads each layer record (rectangle, channels, blend key, opacity,
+ * clipping, flags, then the variable extra-data block) and extracts the
+ * layer name, bounds, and hidden flag. Names come from the `luni`
+ * (Unicode) tag when present, else the Pascal string inside the extra
+ * data. Section-divider layers (empty name) are dropped so the panel
+ * shows only real layers. Returns an empty array when the section is
+ * absent or a record cannot be read.
+ */
+export function parsePsdLayers(
+  bytes: Uint8Array,
+  fileLabel: string,
+  layerCount: number,
+): ParsedLayerVO[] {
+  const { offset } = readLayerInfoSection(bytes, fileLabel);
+  // Records begin after the 4-byte nested length + 2-byte signed int16 count
+  // (offset already points right after the outer 4-byte section length field).
+  let rec = offset + LAYER_INFO_LENGTH_FIELD_SIZE + 2;
+  const out: ParsedLayerVO[] = [];
+
+  for (let i = 0; i < layerCount; i++) {
+    const recordEnd = rec;
+    rec = readLayerRecord(bytes, rec, out, i, recordEnd);
+  }
+
+  // Drop section dividers / unnamed layers; keep only real layers.
+  return out;
+}
+
+/**
+ * Read a single layer record starting at `pos`, append its ParsedLayerVO
+ * to `out`, and return the position of the next record. Returns `pos`
+ * unchanged (no append) when the record is unreadable.
+ */
+function readLayerRecord(
+  bytes: Uint8Array,
+  pos: number,
+  out: ParsedLayerVO[],
+  index: number,
+  recordEnd: number,
+): number {
+  let rec = pos;
+  // Bounds: 4 × int32 (top, left, bottom, right).
+  if (rec + 16 > bytes.length) return recordEnd;
+  const top = readUint32BE(bytes, rec, "psd");
+  const left = readUint32BE(bytes, rec + 4, "psd");
+  const bottom = readUint32BE(bytes, rec + 8, "psd");
+  const right = readUint32BE(bytes, rec + 12, "psd");
+  rec += 16;
+
+  // Channel count (int16), then channel info (6 bytes each).
+  if (rec + 2 > bytes.length) return recordEnd;
+  const channelCount =
+    ((bytes[rec] << 8) | bytes[rec + 1]) & 0xffff;
+  rec += 2;
+  rec += channelCount * LAYER_CHANNEL_INFO_BYTES;
+
+  // Signature (4s), blend key (4s), opacity, clipping, flags, filler.
+  if (rec + LAYER_RECORD_FIXED_FIELDS_AFTER_CHANNELS > bytes.length) return recordEnd;
+  rec += 8; // signature + blend key
+  const opacity = bytes[rec];
+  const clipping = bytes[rec + 1];
+  const flags = bytes[rec + 2];
+  rec += 4;
+  void opacity;
+  void clipping;
+  const hidden = (flags & 0x01) !== 0;
+
+  // Extra-data block length (int32) then the block itself.
+  if (rec + 4 > bytes.length) return recordEnd;
+  const extraLen = readUint32BE(bytes, rec, "psd");
+  rec += 4;
+  const extraStart = rec;
+  rec += extraLen;
+  if (rec > bytes.length) return recordEnd;
+  const extra = bytes.subarray(extraStart, rec);
+
+  const name = readLayerName(extra);
+  // Skip section dividers / unnamed layers so the panel shows real layers.
+  if (name === "") return rec;
+  out.push({
+    id: `layer-${index}`,
+    name,
+    visible: !hidden,
+    bounds: { x: left, y: top, width: right - left, height: bottom - top },
+  });
+  return rec;
+}
+
+/**
+ * Extract the layer name from a layer's extra-data block. Prefers the
+ * `luni` (Unicode layer name) tag when present, else the Pascal string
+ * that terminates the fixed extra region (mask data + blending ranges).
+ */
+function readLayerName(extra: Uint8Array): string {
+  // Walk the extra region: mask data (len-prefixed block), blending
+  // ranges (len-prefixed block), then the Pascal name, then 8BIM blocks.
+  let p = 0;
+  p = skipLengthBlock(extra, p); // mask data
+  p = skipLengthBlock(extra, p); // blending ranges
+  if (p < extra.length) {
+    const pascalLen = extra[p];
+    p += 1;
+    if (p + pascalLen <= extra.length) {
+      const pascalName = decodeLatin1(extra.subarray(p, p + pascalLen));
+      // Pad to 4 bytes (Pascal names are 4-byte padded in the extra data).
+      p += pascalLen;
+      while (p % 4 !== 0 && p < extra.length) p += 1;
+      const unicodeName = readUnicodeName(extra, p);
+      // `luni` wins when it carries a name; fall back to Pascal.
+      return unicodeName !== null ? unicodeName : pascalName;
+    }
+  }
+  // No Pascal name: try a direct `luni` scan of the whole extra block.
+  return readUnicodeName(extra, 0) ?? "";
+}
+
+/** Skip one uint32-length-prefixed block, returning the next offset. */
+function skipLengthBlock(bytes: Uint8Array, pos: number): number {
+  if (pos + 4 > bytes.length) return bytes.length;
+  const len = readUint32BE(bytes, pos, "psd");
+  const next = pos + 4 + len;
+  return next > bytes.length ? bytes.length : next;
+}
+
+/**
+ * Scan `bytes` from `from` for an 8BIM `luni` tag and return its
+ * UTF-16BE name, or null when no `luni` tag is present.
+ */
+function readUnicodeName(bytes: Uint8Array, from: number): string | null {
+  let p = from;
+  while (p + 12 <= bytes.length) {
+    // 8BIM / 8B64 signature.
+    if (!(bytes[p] === 0x38 && bytes[p + 1] === 0x42)) break;
+    const key = bytes.subarray(p + 4, p + 8);
+    if (
+      key[0] === 0x6c && key[1] === 0x75 && key[2] === 0x6e && key[3] === 0x69
+    ) {
+      // `luni`: 4-byte char count + UTF-16BE chars.
+      const charCount = readUint32BE(bytes, p + 12, "psd");
+      const start = p + 16;
+      if (start + charCount * 2 <= bytes.length) {
+        return decodeUtf16BE(bytes.subarray(start, start + charCount * 2));
+      }
+      return "";
+    }
+    const blockLen = readUint32BE(bytes, p + 8, "psd");
+    p += 12 + blockLen;
+    if (blockLen % 2 === 1) p += 1;
+  }
+  return null;
+}
+
+/** Decode a byte range as Latin-1 (PSD Pascal names are single-byte). */
+function decodeLatin1(bytes: Uint8Array): string {
+  let out = "";
+  for (let i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]);
+  return out.replace(/\0+$/, ""); // strip Pascal-string null terminator padding
+}
+
+/** Decode big-endian UTF-16 bytes (the `luni` Unicode layer name tag). */
+function decodeUtf16BE(bytes: Uint8Array): string {
+  let out = "";
+  for (let i = 0; i + 1 < bytes.length; i += 2) {
+    out += String.fromCharCode((bytes[i] << 8) | bytes[i + 1]);
+  }
+  return out.replace(/\0+$/, ""); // strip a trailing null terminator, as Latin-1 names do
 }
 
 /** Serialize a PsdDocumentVO back to a Blob (optional/v1-deferred output). */

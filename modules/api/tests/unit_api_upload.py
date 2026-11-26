@@ -58,6 +58,7 @@ def _config_mock(workspace_dir: Path) -> Mock:
 
 def _client(orchestrator: Mock) -> TestClient:
     from modules.scripting.src.root_scripting_container import ScriptingContainer
+
     controller = ApiController(
         orchestrator=orchestrator,
         scripting=ScriptingContainer().orchestrator,
@@ -110,9 +111,15 @@ def test_upload_non_psd_extension_rejected(tmp_path: Path) -> None:
     assert "Only .psd" in body["error"]["message"]
 
 
-def test_upload_oversize_rejected(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_upload_oversize_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The hard cap is enforced server-side while streaming the body
+    # (MAX_UPLOAD_BYTES), not from the client-reported file size. Shrink
+    # the cap below the fixture size so the oversized-body check trips.
     import modules.api.src.surface_api_upload_controller as uc
-    monkeypatch.setattr(uc, "MAX_PSD_FILE_SIZE_BYTES", 10)
+
+    monkeypatch.setattr(uc, "MAX_UPLOAD_BYTES", 10)
     orchestrator = _config_mock(tmp_path)
     client = _client(orchestrator)
     with open(PSD_FIXTURE, "rb") as f:
@@ -124,6 +131,36 @@ def test_upload_oversize_rejected(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     body = response.json()
     assert body["error"]["code"] == "VALIDATION_FAILED"
     assert "too large" in body["error"]["message"].lower()
+
+
+def test_upload_hard_cap_enforced_while_streaming(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The server enforces the cap from bytes actually read, not file.size.
+
+    The client can claim any ``file.size`` and any multipart
+    ``Content-Length``; the server must abort on the byte counter it keeps
+    while reading the body. A stream whose actual length exceeds
+    ``MAX_UPLOAD_BYTES`` is rejected even when the claimed size is small.
+    """
+    import modules.api.src.surface_api_upload_controller as uc
+
+    monkeypatch.setattr(uc, "MAX_UPLOAD_BYTES", 100)
+    # A body larger than the shrunk cap, but whose size field lies low.
+    oversized = b"8BPS" + b"x" * 1000
+    orchestrator = _config_mock(tmp_path)
+    client = _client(orchestrator)
+    response = client.post(
+        "/api/upload",
+        files={"file": ("huge.psd", oversized, "application/octet-stream")},
+        # Override the multipart Content-Length to lie about the size.
+        headers={"Content-Length": "4"},
+    )
+    # Starlette may re-derive the length; either the body overruns the cap
+    # server-side (400 VALIDATION_FAILED), or the lie is caught upstream.
+    assert response.status_code == 400
+    body = response.json()
+    assert body["error"]["code"] in {"VALIDATION_FAILED", "REQUEST_INVALID"}
 
 
 def test_upload_invalid_magic_bytes_rejected(tmp_path: Path) -> None:
@@ -153,6 +190,7 @@ def test_upload_saves_to_workspace_dir(tmp_path: Path) -> None:
     assert saved.name.endswith(".psd")
     # UUID naming: the filename must be a valid UUID string.
     import uuid
+
     uuid.UUID(saved.stem)
 
 

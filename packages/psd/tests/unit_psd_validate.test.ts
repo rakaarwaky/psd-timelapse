@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { PsdValidate } from "../src/capabilities_psd_validate.js";
 import type { PsdSecurityAuditEventVO } from "../../shared/src/psd/taxonomy_psd_vo.js";
 import { PsdValidationError } from "../../shared/src/psd/taxonomy_psd_error.js";
+import { buildSyntheticPsd } from "./fixture_synthetic_psd.js";
 
 function makeFile(name: string, bytes: Uint8Array): File {
   const file = new File([bytes as unknown as BlobPart], name, {
@@ -24,43 +25,16 @@ function makeFile(name: string, bytes: Uint8Array): File {
 const MAGIC = new Uint8Array([0x38, 0x42, 0x50, 0x53]); // "8BPS"
 
 /**
- * Build a structurally valid minimal PSD: 26-byte header (8BPS magic,
- * version 1, width/height) + color mode data length (0) + image
- * resources length (0) + layer and mask info length + 2-byte layer count.
+ * Build a structurally valid minimal PSD with `layerCount` real layer
+ * records. The signed int16 layer count sits at offset + 4 of the Layer
+ * and Mask Information section (immediately after the 4-byte layer-info
+ * length prefix), matching the PSD spec and parsePsdLayerCount().
  */
 function makeMinimalPsd(layerCount: number, width = 100, height = 50): Uint8Array {
-  const bytes = new Uint8Array(26 + 4 + 4 + 4 + 2);
-  bytes.set(MAGIC, 0);
-  bytes[4] = 0x00; // version high
-  bytes[5] = 0x01; // version low (1 = PSD)
-  // bytes 6-11 reserved (must be 0)
-  bytes[12] = 0x00; // channels high
-  bytes[13] = 0x04; // channels low
-  // height at bytes 14-17 (big-endian uint32)
-  bytes[14] = (height >>> 24) & 0xff;
-  bytes[15] = (height >>> 16) & 0xff;
-  bytes[16] = (height >>> 8) & 0xff;
-  bytes[17] = height & 0xff;
-  // width at bytes 18-21 (big-endian uint32)
-  bytes[18] = (width >>> 24) & 0xff;
-  bytes[19] = (width >>> 16) & 0xff;
-  bytes[20] = (width >>> 8) & 0xff;
-  bytes[21] = width & 0xff;
-  bytes[22] = 0x00; // depth high
-  bytes[23] = 0x08; // depth low (8)
-  bytes[24] = 0x00; // color mode high
-  bytes[25] = 0x03; // color mode low (RGB)
-  // color mode data length (bytes 26-29) = 0
-  // image resources length (bytes 30-33) = 0
-  // layer and mask info length (bytes 34-37) = 2
-  bytes[34] = 0x00;
-  bytes[35] = 0x00;
-  bytes[36] = 0x00;
-  bytes[37] = 0x02;
-  // layer count (bytes 38-39, big-endian uint16)
-  bytes[38] = (layerCount >>> 8) & 0xff;
-  bytes[39] = layerCount & 0xff;
-  return bytes;
+  const layers = Array.from({ length: layerCount }, (_, i) => ({
+    name: `Layer ${i + 1}`,
+  }));
+  return buildSyntheticPsd(layers, width, height);
 }
 
 describe("PsdValidate", () => {
