@@ -88,6 +88,14 @@ export function StudioLanding({
             progress={progress}
             onPickFile={onPickFile}
             onReinspect={onReinspect}
+            // Show document content only when an inspect actually completed
+            // (status "ready") AND a composite preview exists to render.
+            // `previewUrl` is currently only ever undefined client-side:
+            // the real preview image lands with the backend preview
+            // endpoint (a follow-up), which will feed it here as a prop.
+            // Until then this gate intentionally renders the empty
+            // dropzone, and the gate logic is unit-tested directly by
+            // passing previewUrl as a prop (defect G2).
             hasDocument={status === "ready" && Boolean(previewUrl)}
             previewUrl={previewUrl}
             fileMeta={fileMeta}

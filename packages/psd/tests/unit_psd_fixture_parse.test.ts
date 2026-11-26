@@ -82,3 +82,23 @@ describe("Pascal layer name null-terminator stripping", () => {
     expect(layers[0]?.name).toBe("shirt");
   });
 });
+
+describe("UTF-16BE (luni) layer name null-terminator stripping (G3)", () => {
+  it("strips a trailing null terminator from a luni UTF-16BE name", async () => {
+    // The sycan-pants.psd fixture stores its real layer names in `luni`
+    // (Unicode) tags, each with a trailing null terminator in the UTF-16BE
+    // payload: charCount includes the null, so the raw decode yields
+    // "pants-composite\0". decodeUtf16BE must strip it so the panel shows
+    // the clean name. This is the dedicated UTF-16 counterpart to the
+    // Pascal-name test above.
+    const bytes = readFixture("sycan-pants.psd");
+    const doc = await parsePsdFile(fileFrom("sycan-pants.psd", bytes));
+    const names = doc.layers.map((layer) => layer.name);
+    expect(names).toContain("pants-composite");
+    expect(names).toContain("pants");
+    // The stripped names must carry no trailing null character.
+    for (const name of names) {
+      expect(name.endsWith("\0")).toBe(false);
+    }
+  });
+});

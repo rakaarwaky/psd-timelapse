@@ -23,8 +23,11 @@ type ResolutionOption = (typeof RESOLUTION_OPTIONS)[number];
  * ``blob``, and ``data:image/*``. Anything else (``javascript:``,
  * ``data:text/html``, a bare relative path that could be hijacked) is dropped
  * so a hostile ``previewUrl`` cannot execute script through the DOM.
+ *
+ * Exported so the XSS guard can be unit-tested directly without rendering
+ * the whole canvas (defect G1).
  */
-function sanitizePreviewUrl(url: string | undefined): string | undefined {
+export function sanitizePreviewUrl(url: string | undefined): string | undefined {
   if (!url) return undefined;
   const trimmed = url.trim();
   if (/^https?:\/\//i.test(trimmed)) return trimmed;

@@ -49,8 +49,10 @@ interface InspectState {
  * or raw file names; echoing them into React state leaks the server layout to
  * whoever is looking at the panel. A fixed set of user-facing messages is
  * chosen by error kind instead, and the original detail is kept off the wire.
+ *
+ * Exported so the fallback logic can be unit-tested directly (defect G4).
  */
-function safeErrorMessage(err: unknown, fallback: string): string {
+export function safeErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof Error) {
     // Network/transport errors already use user-safe fixed strings
     // ("Request timed out", "Request cancelled by caller"); anything else is
