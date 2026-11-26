@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { PsdValidate } from "../src/capabilities_psd_validate.js";
 import type { PsdSecurityAuditEventVO } from "../../shared/src/psd/taxonomy_psd_vo.js";
 import { PsdValidationError } from "../../shared/src/psd/taxonomy_psd_error.js";
-import { buildSyntheticPsd } from "./synthetic_psd_helper.js";
+import { buildSyntheticPsd } from "./fixture_synthetic_psd.js";
 
 function makeFile(name: string, bytes: Uint8Array): File {
   const file = new File([bytes as unknown as BlobPart], name, {

@@ -28,7 +28,7 @@ import type {
   PsdValidationVO,
 } from "../../shared/src/psd/index";
 import { parsePsdFile } from "../../shared/src/psd/utility_psd_parser";
-import { syntheticPsdFile } from "../../psd/tests/synthetic_psd_helper";
+import { syntheticPsdFile } from "../../psd/tests/fixture_synthetic_psd";
 
 // ---------------------------------------------------------------------------
 // Mock helpers
@@ -394,6 +394,58 @@ describe("StudioContainer — client-side PSD wiring (PR-3)", () => {
     expect(client.execute).not.toHaveBeenCalledWith(
       expect.objectContaining({ operation: "start_render" }),
     );
+  });
+
+  it("handlePickFile renders the real decoded layer names from inspect_full", async () => {
+    // Defect A validation: the panel must show the actual layer names the
+    // backend decoded from the PSD, not a synthetic "Layer N" placeholder.
+    const realNames = ["mockup only hoodie", "design left", "design right", "design center"];
+    const realInspectDoc = {
+      has_layers: true,
+      width: 1500,
+      height: 1500,
+      layer_count: realNames.length,
+      top_level_count: realNames.length,
+      layers: realNames.map((name, i) => ({
+        name,
+        classification: i === 0 ? "background" : "design",
+        reveal_style: "fade",
+        bounds: { x: 0, y: 0, width: 1500, height: 1500 },
+        visible: true,
+      })),
+    };
+    const client = createMockClient({
+      execute: vi.fn(async (input: { operation: string }) => {
+        switch (input.operation) {
+          case "upload_file":
+            return { uploadPath: { value: "/ws/uploads/real.psd" } };
+          case "inspect_full":
+            return { inspectFull: realInspectDoc };
+          default:
+            return {};
+        }
+      }) as unknown as IClientAggregate["execute"],
+    });
+    const psd = createMockPsdAggregate();
+    renderWithClientAndPsd(client, psd);
+
+    const fileInput = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+    act(() => {
+      setFileInputValue(fileInput, makePsdFile("real.psd", 4));
+    });
+
+    await waitFor(
+      () => {
+        expect(screen.queryByTestId("studio-server-path-ready")).not.toBeNull();
+      },
+      { timeout: 2000 },
+    );
+
+    for (const name of realNames) {
+      expect(screen.getByText(name)).toBeInTheDocument();
+    }
+    // The synthetic placeholder names must not appear.
+    expect(screen.queryByText("Layer 1")).toBeNull();
   });
 
   it("handleReinspect with serverPath still calls inspect_full (backward compat)", async () => {

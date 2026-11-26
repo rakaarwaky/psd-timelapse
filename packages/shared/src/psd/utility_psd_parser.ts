@@ -184,6 +184,11 @@ export function readLayerInfoSection(
  */
 export function parsePsdLayerCount(bytes: Uint8Array, fileLabel: string): number {
   const { offset, length } = readLayerInfoSection(bytes, fileLabel);
+  // A zero-length Layer and Mask Information section is a valid PSD with no
+  // layers (empty document), not a corrupt file.
+  if (length === 0) {
+    return 0;
+  }
   // The signed int16 count sits 4 bytes into the section content
   // (immediately after the 4-byte nested layer-info length prefix).
   const countOffset = offset + LAYER_INFO_LENGTH_FIELD_SIZE;
@@ -427,7 +432,7 @@ function decodeUtf16BE(bytes: Uint8Array): string {
   for (let i = 0; i + 1 < bytes.length; i += 2) {
     out += String.fromCharCode((bytes[i] << 8) | bytes[i + 1]);
   }
-  return out;
+  return out.replace(/\0+$/, ""); // strip a trailing null terminator, as Latin-1 names do
 }
 
 /** Serialize a PsdDocumentVO back to a Blob (optional/v1-deferred output). */

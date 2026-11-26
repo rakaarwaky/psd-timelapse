@@ -253,4 +253,38 @@ describe("ClientTransport", () => {
       expect(init.signal).toBeDefined();
     });
   });
+
+  describe("auth / CSRF headers", () => {
+    afterEach(() => {
+      delete process.env.PSD_API_AUTH_TOKEN;
+      delete process.env.PSD_API_CSRF_TOKEN;
+    });
+
+    it("omits auth headers when no token is configured", async () => {
+      delete process.env.PSD_API_AUTH_TOKEN;
+      delete process.env.PSD_API_CSRF_TOKEN;
+      fetchMock.mockResolvedValueOnce(jsonResponse({ status: "ok" }));
+
+      await transport.get("/health");
+
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(init.headers).toEqual({
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      });
+    });
+
+    it("sends bearer and CSRF headers when configured", async () => {
+      process.env.PSD_API_AUTH_TOKEN = "secret-token";
+      process.env.PSD_API_CSRF_TOKEN = "csrf-token";
+      fetchMock.mockResolvedValueOnce(jsonResponse({ status: "ok" }));
+
+      await transport.post("/inspect", { input_path: "/x.psd" });
+
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      const headers = init.headers as Record<string, string>;
+      expect(headers.Authorization).toBe("Bearer secret-token");
+      expect(headers["X-CSRF-Token"]).toBe("csrf-token");
+    });
+  });
 });

@@ -15,6 +15,24 @@ type QualityOption = (typeof QUALITY_OPTIONS)[number];
 const RESOLUTION_OPTIONS = ["720p", "1080p"] as const;
 type ResolutionOption = (typeof RESOLUTION_OPTIONS)[number];
 
+/**
+ * Return `url` only when it uses a scheme safe for an `<img src>`.
+ *
+ * A composite preview arrives from the backend or a local object URL, so the
+ * only schemes allowed are the ones that render pixels: ``http``/``https``,
+ * ``blob``, and ``data:image/*``. Anything else (``javascript:``,
+ * ``data:text/html``, a bare relative path that could be hijacked) is dropped
+ * so a hostile ``previewUrl`` cannot execute script through the DOM.
+ */
+function sanitizePreviewUrl(url: string | undefined): string | undefined {
+  if (!url) return undefined;
+  const trimmed = url.trim();
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^blob:/i.test(trimmed)) return trimmed;
+  if (/^data:image\//i.test(trimmed)) return trimmed;
+  return undefined;
+}
+
 export interface StudioCanvasProgress {
   readonly percent: number;
   readonly stage: string;
@@ -56,8 +74,9 @@ export function StudioCanvas({
   onReinspect,
   hasDocument = false,
   fileMeta,
-  previewUrl,
+  previewUrl: rawPreviewUrl,
 }: StudioCanvasProps): JSX.Element {
+  const previewUrl = sanitizePreviewUrl(rawPreviewUrl);
   const [zoom, setZoom] = useState(78);
   const [quality, setQuality] = useState<QualityOption>(QUALITY_OPTIONS[2]);
   const [resolution, setResolution] = useState<ResolutionOption>("1080p");

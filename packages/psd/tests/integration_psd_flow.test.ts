@@ -9,7 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createPsdAggregate } from "../src/root_psd_container.js";
 import type { IPsdAggregate } from "../../shared/src/psd/contract_psd_aggregate.js";
 import type { PsdDocumentVO } from "../../shared/src/psd/taxonomy_psd_vo.js";
-import { syntheticPsdFile } from "./synthetic_psd_helper.js";
+import { syntheticPsdFile } from "./fixture_synthetic_psd.js";
 
 /**
  * Build a structurally valid minimal PSD with one real layer record.

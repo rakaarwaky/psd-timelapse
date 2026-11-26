@@ -28,6 +28,21 @@ export const POLL_INTERVAL_DEFAULT_MS = 250 as const;
 export const TIMEOUT_DEFAULT_MS = 10_000 as const;
 export const SSE_RECONNECT_INTERVAL_MS = 1_000 as const;
 
+// ── Auth / CSRF headers ──────────────────────────────────
+/**
+ * Environment variable holding a bearer token the transport sends as the
+ * `Authorization` header on every mutating backend call (inspect, upload,
+ * render). Empty by default so the local loopback profile keeps working
+ * without configuration; set it when the API is reachable beyond loopback.
+ */
+export const AUTHORIZATION_HEADER_ENV_VAR = "PSD_API_AUTH_TOKEN" as const;
+/** Environment variable holding the CSRF token echoed as `X-CSRF-Token`. */
+export const CSRF_TOKEN_ENV_VAR = "PSD_API_CSRF_TOKEN" as const;
+/** Header name the backend reads the CSRF token from. */
+export const CSRF_HEADER_ENV_VAR = "X-CSRF-Token" as const;
+/** Header name the backend reads the bearer token from. */
+export const AUTHORIZATION_HEADER_NAME = "Authorization" as const;
+
 // ── Constant category ────────────────────────────────────
 export enum ClientConstantKind {
   Route = "route",

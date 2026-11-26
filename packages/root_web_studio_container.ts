@@ -42,6 +42,31 @@ interface InspectState {
   readonly error?: Error;
 }
 
+/**
+ * Map an arbitrary thrown value onto a message that is safe to show a user.
+ *
+ * Backend/network errors can carry absolute server paths, library internals,
+ * or raw file names; echoing them into React state leaks the server layout to
+ * whoever is looking at the panel. A fixed set of user-facing messages is
+ * chosen by error kind instead, and the original detail is kept off the wire.
+ */
+function safeErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof Error) {
+    // Network/transport errors already use user-safe fixed strings
+    // ("Request timed out", "Request cancelled by caller"); anything else is
+    // treated as backend detail and replaced with the fallback.
+    const safe = [
+      "Request timed out",
+      "Request cancelled by caller",
+      "Server client not available",
+      "Server client or PSD aggregate not available",
+    ];
+    if (safe.includes(err.message)) return err.message;
+    return fallback;
+  }
+  return fallback;
+}
+
 export interface StudioContainerProps {
   readonly psdAggregate?: IPsdAggregate;
 }
@@ -139,7 +164,7 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
       .catch((err: unknown) => {
         setInspectState({
           status: "error",
-          error: err instanceof Error ? err : new Error(String(err)),
+          error: new Error(safeErrorMessage(err, "Could not inspect the PSD file")),
         });
       });
   }
@@ -181,6 +206,9 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
           };
         }
         if (!validation.valid) {
+          // Client-side validation errors are generated locally (extension,
+          // magic bytes, size) and carry no server detail, so they are safe
+          // to show verbatim and tell the user what is wrong with the file.
           setInspectState({
             status: "error",
             error: new Error(validation.errors?.join("; ") || "Invalid PSD file"),
@@ -196,12 +224,19 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
           .then((uploaded) => {
             const path = uploaded.path;
             if (!path) {
-              throw new Error("Upload succeeded but server returned no path");
+              // AES304: report the missing-path condition through the
+              // inspect error state instead of throwing a PANIC.
+              setInspectState({
+                status: "error",
+                error: new Error("Upload succeeded but server returned no path"),
+              });
+              return undefined;
             }
             setServerPath(path);
             return inspectFull(client, path);
           })
           .then((inspect) => {
+            if (!inspect) return;
             // Convert the InspectFullVO into an editable PsdDocumentVO while
             // keeping inspectState.doc as the authoritative source of truth.
             const doc = convertInspectToDocument(inspect, file);
@@ -215,7 +250,7 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
       .catch((err: unknown) => {
         setInspectState({
           status: "error",
-          error: err instanceof Error ? err : new Error(String(err)),
+          error: new Error(safeErrorMessage(err, "Could not read the PSD file")),
         });
       });
   }
@@ -250,7 +285,7 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
       } catch (err: unknown) {
         setInspectState({
           status: "error",
-          error: err instanceof Error ? err : new Error(String(err)),
+          error: new Error(safeErrorMessage(err, "Could not upload the PSD file")),
         });
         return;
       }
@@ -276,7 +311,7 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
     } catch (err: unknown) {
       setInspectState({
         status: "error",
-        error: err instanceof Error ? err : new Error(String(err)),
+        error: new Error(safeErrorMessage(err, "Could not start the render")),
       });
     }
   }
@@ -365,6 +400,16 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
     async (layerId: string, visible: boolean) => {
       const currentDoc = resolveCurrentDoc();
       if (!currentDoc) return;
+      // Authorization: only a layer that belongs to the active document may be
+      // toggled. An unknown id is rejected here instead of silently reaching
+      // the aggregate, so a stale panel row cannot mutate server state.
+      if (!currentDoc.layers.some((layer) => layer.id === layerId)) {
+        setInspectState({
+          status: "error",
+          error: new Error(`Layer ${layerId} is not part of the active document`),
+        });
+        return;
+      }
       try {
         const out = await psdAggregate.execute({
           operation: "toggle_visibility",
@@ -380,7 +425,10 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
           }
         }
       } catch (err: unknown) {
-        console.error("toggle_visibility failed", err);
+        setInspectState({
+          status: "error",
+          error: new Error(safeErrorMessage(err, "Could not toggle layer visibility")),
+        });
       }
     },
     [psdDoc, psdAggregate, resolveCurrentDoc],
@@ -409,7 +457,10 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
         });
       }
     } catch (err: unknown) {
-      console.error("remove_layer failed", err);
+      setInspectState({
+        status: "error",
+        error: new Error(safeErrorMessage(err, "Could not reorder the layers")),
+      });
     }
   }, [resolveCurrentDoc, psdAggregate, psdDoc]);
 
@@ -431,7 +482,10 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
         }
       }
     } catch (err: unknown) {
-      console.error("rearrange_layers failed", err);
+      setInspectState({
+        status: "error",
+        error: new Error(safeErrorMessage(err, "Could not remove the layer")),
+      });
     }
   }, [resolveCurrentDoc, psdAggregate, psdDoc]);
 

@@ -254,7 +254,7 @@ describe("StudioContainer — handleRender wiring (PR-4)", () => {
     );
   });
 
-  it("surfaces the startRender rejection in the studio-server-path-error node", async () => {
+  it("surfaces a safe message (not the raw backend error) when startRender rejects", async () => {
     const client = createMockClient();
     vi.mocked(client.execute).mockRejectedValueOnce(new Error("render failed"));
     renderWithClient(<StudioContainer />, client);
@@ -262,9 +262,10 @@ describe("StudioContainer — handleRender wiring (PR-4)", () => {
       target: { value: "/psd/hoodie.psd" },
     });
     fireEvent.click(screen.getByRole("button", { name: /play_arrow RENDER/i }));
-    expect(await screen.findByTestId("studio-server-path-error")).toHaveTextContent(
-      "render failed",
-    );
+    const errorNode = await screen.findByTestId("studio-server-path-error");
+    // Item 11: the raw backend message must not leak into the UI.
+    expect(errorNode).toHaveTextContent("Could not start the render");
+    expect(errorNode).not.toHaveTextContent("render failed");
   });
 
   it("persists the run and navigates to #queue on successful startRender", async () => {

@@ -8,7 +8,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createPsdAggregate } from "../src/root_psd_container.js";
 import type { IPsdAggregate } from "../../shared/src/psd/contract_psd_aggregate.js";
-import { syntheticPsdFile } from "./synthetic_psd_helper.js";
+import { syntheticPsdFile } from "./fixture_synthetic_psd.js";
 
 describe("Psd e2e: full request lifecycle", () => {
   let aggregate: IPsdAggregate;

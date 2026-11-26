@@ -11,8 +11,11 @@ import shutil
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, UploadFile
+from fastapi import APIRouter, Request, UploadFile
 
+from modules.api.src.surface_api_auth_controller import (
+    authorize_mutating_request,
+)
 from modules.api.src.surface_api_response_view import ApiTransportError
 from modules.api.src.surface_api_schema_view import (
     UploadResponse,
@@ -52,8 +55,9 @@ class UploadController:
             responses=error_responses(400, 500),
         )
 
-    def upload_file(self, file: UploadFile) -> dict[str, str]:
+    def upload_file(self, file: UploadFile, http: Request) -> dict[str, str]:
         """Accept one multipart PSD file and return its server-side path."""
+        authorize_mutating_request(http)
         filename = file.filename or ""
         if not filename.lower().endswith(".psd"):
             raise ApiTransportError(
