@@ -44,7 +44,7 @@ env:
 jobs:
   gpu-path:
     name: GPU raster path (EGL surfaceless on llvmpipe)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 30
     env:
       # Surfaceless EGL is what makes a GPU-less runner able to answer the probe:
@@ -156,7 +156,7 @@ jobs:
 
   benchmarks:
     name: Benchmark regression against the committed baseline
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 45
     env:
       # The CPU raster path is the one the PR gate exercises and the one the
