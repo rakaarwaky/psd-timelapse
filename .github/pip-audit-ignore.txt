@@ -1,4 +1,4 @@
-# Waivers for the pip-audit step in .github/workflows/ci.yml (`security` job).
+# Waivers for pip-audit advisories that block the local CI gate.
 #
 # The step blocks a merge on any HIGH or CRITICAL advisory that is not listed
 # here, and reports LOW/MODERATE advisories without blocking. UNKNOWN severity

@@ -19,8 +19,8 @@ name: Release
 #    which takes the same publish path.
 #
 # 3. push tags 'v*': build -> smoke-test -> provenance -> draft
-#    GitHub Release. Test shards run in ci.yml and gate PR merges via
-#    branch protection; a tag only exists after CI has already passed.
+#    GitHub Release. Tests and lint are run locally via scripts/ci_local.sh
+#    before a tag is pushed; a tag only exists after local CI has passed.
 
 on:
   push:
