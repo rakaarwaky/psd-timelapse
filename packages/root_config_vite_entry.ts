@@ -36,6 +36,17 @@ export default defineConfig({
     css: false,
     include: ["*/tests/**/*.test.ts?(x)", "tests/**/*.test.ts?(x)"],
     setupFiles: ["./root_test_entry.ts"],
+    pool: "forks",
+    poolOptions: {
+      forks: {
+        // Limit concurrent workers: the default threads pool spawns one per CPU
+        // and the v8 coverage collector occasionally kills workers mid-run on
+        // memory-constrained hosts (ERR_IPC_CHANNEL_CLOSED). Two forks is
+        // enough to keep coverage parallel without the channel-closed flake.
+        maxForks: 2,
+        minForks: 1,
+      },
+    },
     coverage: {
       provider: "v8",
       include: [here + "gallery/src/**", "psd/src/**/*.ts"],

@@ -49,7 +49,7 @@ jobs:
       - name: Fail on any lint-arwaky violation
         run: |
           [ -s lint-arwaky-report.json ] || { echo "::error::lint-arwaky produced no JSON report — scan may have failed"; exit 1; }
-          violations=$(python -c 'import json; d=json.load(open("lint-arwaky-report.json")); print(len(d.get("results", [])))')
+          violations=$(python3 -c 'import json; d=json.load(open("lint-arwaky-report.json")); print(len(d.get("results", [])))')
           if [ "$violations" -gt 0 ]; then
             echo "::error::lint-arwaky reported $violations violation(s) — CI must stay at 0"
             exit 1
