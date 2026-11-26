@@ -7,7 +7,7 @@ description: "PSD Timelapse operational guide."
 
 ## Agent Overview
 
-PSD Timelapse converts PSD layer trees into MP4 renders: a human author's Photoshop document is read, animated through controller orchestration, rasterized by the compositor, encoded by the renderer, and written to MP4 output. PRD.md wins on ambiguity; the CLI gate matches scripts/ci_local.sh exactly. CI is fully local: never create or modify GitHub Actions workflow files (ci.yml, labeler.yml, nightly.yml); run bash scripts/ci_local.sh before every push. GitHub hosts the repository and releases (release.yml on tag push) and Mergify manages PR merges; it runs no CI.
+PSD Timelapse converts PSD layer trees into MP4 renders: a human author's Photoshop document is read, animated through controller orchestration, rasterized by the compositor, encoded by the renderer, and written to MP4 output. PRD.md wins on ambiguity; the CLI gate matches scripts/ci.sh exactly. CI is fully local: never create or modify GitHub Actions workflow files (ci.yml, labeler.yml, nightly.yml); run bash scripts/ci.sh before every push. GitHub hosts the repository and releases (release.yml on tag push) and Mergify manages PR merges; it runs no CI.
 
 ## Runtime
 
@@ -55,13 +55,13 @@ PSD Timelapse converts PSD layer trees into MP4 renders: a human author's Photos
 
 | Category | Command | Scope | CI Gate |
 |----------|---------|-------|---------|
-| Test (all) | `npm test -- --run` | All | ci_local.sh: web-ui |
-| Test (unit) | `uv run pytest modules/` | One unit | ci_local.sh: pytest |
-| Test (file) | `uv run pytest modules/<member>/tests/<file>.py` | One file | ci_local.sh: pytest |
-| Lint | `uv run ruff check modules/` | All | ci_local.sh: ruff |
-| Lint | `uv run ruff format --check modules/` | All | ci_local.sh: ruff |
-| Type Check | `uv run mypy` | All | ci_local.sh: mypy |
-| Arch Scan | `lint-arwaky-cli scan .` | All | ci_local.sh: self-lint |
+| Test (all) | `npm test -- --run` | All | ci.sh: web-ui |
+| Test (unit) | `uv run pytest modules/` | One unit | ci.sh: pytest |
+| Test (file) | `uv run pytest modules/<member>/tests/<file>.py` | One file | ci.sh: pytest |
+| Lint | `uv run ruff check modules/` | All | ci.sh: ruff |
+| Lint | `uv run ruff format --check modules/` | All | ci.sh: ruff |
+| Type Check | `uv run mypy` | All | ci.sh: mypy |
+| Arch Scan | `lint-arwaky-cli scan .` | All | ci.sh: self-lint |
 
 ## Reference
 

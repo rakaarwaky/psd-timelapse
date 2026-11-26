@@ -50,7 +50,7 @@ runs:
       # host cache restores .venv so `uv sync` resolves from the warm cache
       # instead of downloading.
       shell: bash
-      run: bash scripts/ci-cache.sh restore
+      run: bash scripts/ci.sh cache-restore
 
     - name: Install system packages
       # Interpolated unquoted on purpose: the value is a whitespace-separated
@@ -97,4 +97,4 @@ runs:
 
     - name: Save dependency cache
       shell: bash
-      run: bash scripts/ci-cache.sh save
+      run: bash scripts/ci.sh cache-save

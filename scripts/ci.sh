@@ -1,11 +1,45 @@
 #!/usr/bin/env bash
-# Local CI — mirrors .github/workflows/ci.yml (test, lint, security, self-lint).
-# Run all checks, print a summary, exit non-zero if any check fails.
+# ci.sh — local CI for psd-timelapse (test, lint, security, self-lint) plus
+# the host-side dependency cache used by the release workflow's runner.
+#
+# Usage:
+#   bash scripts/ci.sh                 # run all checks, exit non-zero on failure
+#   bash scripts/ci.sh cache-restore   # restore node_modules/.venv from host cache
+#   bash scripts/ci.sh cache-save      # save node_modules/.venv to host cache
+#
+# The cache lives at $PSD_CI_CACHE_DIR (default ~/.cache/psd-ci/psd-timelapse),
+# keyed on the SHA-256 of packages/package-lock.json + uv.lock.
 
 set -u
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
+
+case "${1:-}" in
+  cache-restore|cache-save)
+    cache_root="${PSD_CI_CACHE_DIR:-$HOME/.cache/psd-ci}"
+    dir="$cache_root/psd-timelapse"
+    mkdir -p "$dir"
+    key="$(cat packages/package-lock.json uv.lock 2>/dev/null | sha256sum | awk '{print $1}')"
+    case "$1" in
+      cache-restore)
+        if [ ! -f "$dir/$key" ]; then
+          echo "ci-cache: no cached $key, installing fresh"
+          exit 0
+        fi
+        echo "ci-cache: restoring $key"
+        [ -f "$dir/$key.node" ] && { mkdir -p packages; tar -xzf "$dir/$key.node" -C packages/ && echo "restored packages/node_modules"; }
+        [ -f "$dir/$key.venv" ] && { tar -xzf "$dir/$key.venv" -C . && echo "restored .venv"; }
+        ;;
+      cache-save)
+        echo "ci-cache: saving $key"
+        [ -d packages/node_modules ] && tar -C packages -czf "$dir/$key.node" node_modules && echo "saved packages/node_modules ($(du -h "$dir/$key.node" | awk '{print $1}'))"
+        [ -d .venv ] && tar -C . --exclude='.venv/lib/python*/site-packages/_sounddevice*' -czf "$dir/$key.venv" .venv && echo "saved .venv ($(du -h "$dir/$key.venv" | awk '{print $1}'))"
+        ;;
+    esac
+    exit 0
+    ;;
+esac
 
 PYTHON_BIN="${PYTHON_BIN:-python3}"
 REPORT_DIR="$(mktemp -d /tmp/ci-local.XXXXXX)"
