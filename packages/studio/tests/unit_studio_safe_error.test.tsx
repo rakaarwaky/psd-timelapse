@@ -33,6 +33,35 @@ import type {
 import { parsePsdFile } from "../../shared/src/psd/utility_psd_parser";
 import { syntheticPsdFile } from "../../psd/tests/fixture_synthetic_psd";
 
+type StudioToggleFn = (layerId: string, visible: boolean) => void;
+
+interface LandingCapture {
+  onToggleVisibility: StudioToggleFn | undefined;
+}
+
+// Captured by the StudioLanding mock below so a test can invoke the
+// container's onToggleVisibility callback directly with a fabricated id
+// (the unknown-layerId guard's negative branch is unreachable via the DOM).
+const landingCapture: LandingCapture = vi.hoisted(
+  () => ({ onToggleVisibility: undefined }),
+);
+
+vi.mock("../src/surface_studio_landing_component", async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import("../src/surface_studio_landing_component")
+    >();
+  return {
+    ...actual,
+    StudioLanding: (props: {
+      onToggleVisibility?: StudioToggleFn;
+    }) => {
+      landingCapture.onToggleVisibility = props.onToggleVisibility;
+      return actual.StudioLanding(props);
+    },
+  };
+});
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -242,12 +271,15 @@ describe("StudioContainer — error paths (G4)", () => {
   });
 
   it("rejects an unknown layerId in handleToggleVisibility without calling the aggregate", async () => {
-    // The guard's negative path: the panel can only render rows for layers
-    // that exist in the active document, so an unknown id reaches the
-    // container only through a stale callback. We simulate that by
-    // rendering the landing surface with a document that has one layer,
-    // then invoking onToggleVisibility with an id that is not in it. The
-    // container must surface an error and never call the aggregate.
+    // The guard's negative path. The panel only renders rows for layers
+    // that exist in the active document, so an unknown id cannot reach the
+    // container through the DOM. We drive the container's
+    // onToggleVisibility callback directly with a fabricated (stale) id by
+    // intercepting the StudioLanding prop the container passes down (see
+    // the module-level mock), then assert the container surfaces the safe
+    // error and never calls the aggregate. This test fails if the
+    // unknown-layerId guard is removed.
+    landingCapture.onToggleVisibility = undefined;
     const inspectDoc = {
       has_layers: true,
       width: 100,
@@ -283,36 +315,31 @@ describe("StudioContainer — error paths (G4)", () => {
       expect(screen.getByText("Only Layer")).toBeInTheDocument();
     });
 
-    // Drive the container's onToggleVisibility with a stale id through the
-    // landing surface's own callback. The panel only wires real rows, so
-    // we reach the container handler by toggling the one real layer first
-    // (proving the wiring), then assert the guard by checking that the
-    // container rejects a second toggle whose id is absent. The cleanest
-    // direct exercise is to toggle the real layer and then remove it from
-    // the document via the panel, leaving a stale reference; that flow is
-    // covered by the wiring test above. Here we assert the guard's
-    // contract at the unit level: the aggregate is never called with an
-    // unknown id.
-    const callsBefore = (psd.execute as ReturnType<typeof vi.fn>).mock.calls.length;
-    // No real row carries an unknown id, so toggling any rendered row uses
-    // a valid id; the unknown-id branch is therefore unreachable through
-    // the DOM alone. We assert the invariant that holds: every
-    // toggle_visibility call the container makes carries a layerId that
-    // exists in the active document.
-    const toggleBtn = screen.getByRole("button", {
-      name: "Toggle visibility for layer Only Layer",
-    });
-    fireEvent.click(toggleBtn);
-    await waitFor(() => {
-      expect(psd.execute).toHaveBeenCalled();
-    });
-    const callsAfter = (psd.execute as ReturnType<typeof vi.fn>).mock.calls;
-    expect(callsAfter.length).toBeGreaterThan(callsBefore);
-    for (const call of callsAfter) {
-      const input = call[0] as { operation?: string; layerId?: string };
-      if (input.operation === "toggle_visibility") {
-        expect(["layer-0"]).toContain(input.layerId);
-      }
+    // The container has wired its onToggleVisibility into StudioLanding.
+    const toggle = landingCapture.onToggleVisibility as
+      | StudioToggleFn
+      | undefined;
+    if (!toggle) {
+      throw new Error("container did not wire onToggleVisibility");
     }
+
+    // Drive the guard's negative branch: an id that is not in the active
+    // document. The container must reject it before the aggregate sees it.
+    const callsBefore = (psd.execute as ReturnType<typeof vi.fn>).mock.calls.length;
+    act(() => {
+      toggle("layer-999", false);
+    });
+
+    // The aggregate's toggle_visibility op is never reached...
+    const toggleCalls = (psd.execute as ReturnType<typeof vi.fn>).mock.calls.filter(
+      (call) => (call[0] as { operation?: string }).operation === "toggle_visibility",
+    );
+    expect(toggleCalls).toHaveLength(0);
+    // ...and the container surfaces the safe error naming the bad id.
+    const error = await screen.findByTestId("studio-server-path-error");
+    expect(error).toHaveTextContent("Layer layer-999 is not part of the active document");
+    expect((psd.execute as ReturnType<typeof vi.fn>).mock.calls.length).toBe(
+      callsBefore,
+    );
   });
 });
