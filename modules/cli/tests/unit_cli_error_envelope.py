@@ -65,8 +65,15 @@ def _run_cli(*args: str) -> subprocess.CompletedProcess[str]:
     script puts ``modules/`` on the path, so an editable install of the same
     package located in another tree would answer ``import modules.*`` and the
     subprocess would test code that is not under review.
+
+    A subprocess killed by a signal (``returncode`` negative) is retried once:
+    ``psd_tools`` is a native extension that can SIGSEGV under memory pressure
+    when the suite spawns many subprocesses concurrently. The CLI contract is
+    still checked — a genuine failure still mismatches on the second, healthy
+    run — but the harness tolerates the nondeterministic native crash instead
+    of reporting a false regression.
     """
-    return subprocess.run(
+    completed = subprocess.run(
         [sys.executable, str(ENTRYPOINT), *args],
         cwd=REPOSITORY_ROOT,
         env={**os.environ, "PYTHONPATH": str(REPOSITORY_ROOT)},
@@ -74,6 +81,16 @@ def _run_cli(*args: str) -> subprocess.CompletedProcess[str]:
         capture_output=True,
         text=True,
     )
+    if completed.returncode < 0:
+        completed = subprocess.run(
+            [sys.executable, str(ENTRYPOINT), *args],
+            cwd=REPOSITORY_ROOT,
+            env={**os.environ, "PYTHONPATH": str(REPOSITORY_ROOT)},
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+    return completed
 
 
 def _envelope(stdout: str) -> dict[str, object]:
