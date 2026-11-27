@@ -30,7 +30,7 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
     PHOTOSHOP_UI_PALETTE as PALETTE,
 )
 
-ShellFont = ImageFont.FreeTypeFont | ImageFont.ImageFont
+type ShellFont = ImageFont.FreeTypeFont | ImageFont.ImageFont
 # ``(category, file name, edge) -> icon``: supplied by the owner of the icon
 # fallback cache, which decides where a missing decorative asset comes from.
 IconLoader = Callable[[str, str, tuple[int, int]], Image.Image]

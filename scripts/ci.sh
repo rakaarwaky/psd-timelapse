@@ -41,7 +41,7 @@ case "${1:-}" in
     ;;
 esac
 
-PYTHON_BIN="${PYTHON_BIN:-python3}"
+PYTHON_BIN="${PYTHON_BIN:-uv run python}"
 REPORT_DIR="$(mktemp -d /tmp/ci-local.XXXXXX)"
 trap 'rm -rf "$REPORT_DIR"' EXIT
 
