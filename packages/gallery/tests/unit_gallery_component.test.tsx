@@ -159,13 +159,13 @@ describe("GallerySurface — video player modal", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders placeholder when videoUrl is absent", async () => {
+  it("renders a loading spinner when videoUrl is absent", async () => {
     const recent = [makeItem({ id: "r1", title: "Bomber" })];
     renderGallery({ featured: makeFeatured(), recent, completedCount: 2 });
     const playBtn = screen.getByRole("button", { name: "Play Bomber" });
     await userEvent.click(playBtn);
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText("play_circle")).toBeInTheDocument();
+    expect(within(dialog).getByTestId("gallery-video-loading")).toBeInTheDocument();
     expect(within(dialog).queryByRole("video")).not.toBeInTheDocument();
   });
 
@@ -192,7 +192,7 @@ describe("GallerySurface — video player modal", () => {
     await userEvent.click(playBtn);
 
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText("play_circle")).toBeInTheDocument();
+    expect(within(dialog).getByTestId("gallery-video-loading")).toBeInTheDocument();
     expect(dialog.querySelector("video")).toBeNull();
 
     // Simulate lazy videoUrl resolution prop update

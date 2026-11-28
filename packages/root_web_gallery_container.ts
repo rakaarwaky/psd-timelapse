@@ -28,12 +28,26 @@ import {
 
 export function GalleryContainer() {
   const client = useOptionalClient();
+  // Single-use hand-off from the Queue completed-card navigation: consume
+  // `gallery:selectedRunId` on mount so the play modal auto-opens once.
+  const [initialActiveModalId] = useState<string | null>(() => {
+    try {
+      const id = sessionStorage.getItem("gallery:selectedRunId");
+      if (id) sessionStorage.removeItem("gallery:selectedRunId");
+      return id;
+    } catch {
+      return null;
+    }
+  });
   const [state, setState] = useState<{
     status: "loading" | "ready" | "error";
     items: GalleryItem[];
     featured?: GalleryFeatured;
     error?: { code: string; message: string };
   }>({ status: "loading", items: [] });
+
+  const urlsRef = useRef<Map<string, string>>(new Map());
+  const pendingRef = useRef<Set<string>>(new Set());
 
   const load = useCallback(async () => {
     if (!client) {
@@ -49,6 +63,9 @@ export function GalleryContainer() {
           title: stem,
           duration: r.durationSeconds != null ? `${r.durationSeconds}s` : "—",
           meta: r.state,
+          // A play may have resolved (auto-open) before the runs list did;
+          // re-attach the already-minted object URL so the modal gets its video.
+          videoUrl: urlsRef.current.get(r.runId),
         };
       });
       const featured: GalleryFeatured | undefined = mapped[0]
@@ -69,9 +86,6 @@ export function GalleryContainer() {
   useEffect(() => {
     void load();
   }, [load]);
-
-  const urlsRef = useRef<Map<string, string>>(new Map());
-  const pendingRef = useRef<Set<string>>(new Set());
 
   const handlePlay = useCallback(
     async (id: string) => {
@@ -162,5 +176,6 @@ export function GalleryContainer() {
     onDownloadError: () => {},
     onRefresh: () => void load(),
     onClose: handleClose,
+    initialActiveModalId,
   });
 }

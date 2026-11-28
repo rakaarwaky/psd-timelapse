@@ -67,13 +67,9 @@ export function saveCompletedRuns(items: ReadonlyArray<CompletedItem>): void {
 /**
  * Merge server-truth completed runs into the localStorage cache.
  *
- * - Server data is authoritative: for runs present in both lists the server
- *   version replaces the local one, preferring server metadata
- *   (`durationSeconds`, `inputPath`).
- * - `outputPath` is intentionally `undefined` for server-truth items: the
- *   download handler keys off `item.id`, so the field is dead data for them
- *   and the Download button stays disabled until a session-local render
- *   supplies a real output identifier.
+ * Server items win on duplicates, but only for fields the server actually
+ * provides: `listCompletedRuns` carries no `outputPath`/`sizeBytes`, so a
+ * server item must never clobber a real local `outputPath` with `undefined`.
  */
 export function mergeCompletedRuns(
   prev: ReadonlyArray<CompletedItem>,
@@ -81,7 +77,24 @@ export function mergeCompletedRuns(
 ): CompletedItem[] {
   const byId = new Map<string, CompletedItem>();
   for (const item of prev) byId.set(item.id, item);
-  for (const item of serverItems) byId.set(item.id, item);
+  for (const item of serverItems) {
+    const existing = byId.get(item.id);
+    if (!existing) {
+      byId.set(item.id, item);
+      continue;
+    }
+    byId.set(item.id, {
+      ...existing,
+      inputPath: item.inputPath !== undefined ? item.inputPath : existing.inputPath,
+      durationSeconds:
+        item.durationSeconds !== undefined && item.durationSeconds !== 0
+          ? item.durationSeconds
+          : existing.durationSeconds,
+      outputPath: item.outputPath ?? existing.outputPath,
+      sizeBytes: item.sizeBytes ?? existing.sizeBytes,
+      imageSrc: item.imageSrc ?? existing.imageSrc,
+    });
+  }
   return [...byId.values()];
 }
 

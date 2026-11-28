@@ -56,6 +56,12 @@ export interface GallerySurfaceProps {
    * no error.
    */
   readonly error?: { readonly code?: string; readonly message?: string } | null;
+  /**
+   * Optional run id to auto-open in the play modal once, on mount (used by
+   * the Queue completed-card → Gallery navigation). Absent → no auto-open;
+   * within Gallery, Play requires an explicit click.
+   */
+  readonly initialActiveModalId?: string | null;
 }
 
 /** Page head: title, completed total, and the render search field. */
@@ -552,13 +558,17 @@ function VideoPlayerModal({
               >
                 <span
                   className="material-symbols-outlined"
+                  data-testid="gallery-video-loading"
+                  role="status"
+                  aria-label="Loading video preview"
                   style={{
                     fontSize: "52px",
                     color: "#ffffff",
                     filter: "drop-shadow(0 4px 12px rgba(0,0,0,0.6))",
+                    animation: "spin 1s linear infinite",
                   }}
                 >
-                  play_circle
+                  progress_activity
                 </span>
                 <span
                   style={{
@@ -567,7 +577,7 @@ function VideoPlayerModal({
                     fontFamily: "var(--pt-font-mono, monospace)",
                   }}
                 >
-                  1080p 60 FPS · Cinematic Timelapse Render
+                  Loading video preview…
                 </span>
               </div>
             </>
@@ -624,7 +634,7 @@ function VideoPlayerModal({
  * transient client state.
  */
 export function GallerySurface(props: GallerySurfaceProps) {
-  const { featured, recent, completedCount, loading, error, onDownloadError } = props;
+  const { featured, recent, completedCount, loading, error, onDownloadError, initialActiveModalId } = props;
   const { onPlay, onDownload, onRefresh, onClose } = props;
   const [query, setQuery] = useState("");
   const [view, setView] = useState<"grid" | "list">("grid");
@@ -700,6 +710,17 @@ export function GallerySurface(props: GallerySurfaceProps) {
     onPlay(id);
     setActiveModalId(id);
   };
+
+  // Auto-open the play modal once on mount when a run id was handed over
+  // (Queue completed-card navigation). Absent id → no auto-open.
+  const initialModalRef = useRef(false);
+  useEffect(() => {
+    if (initialModalRef.current) return;
+    initialModalRef.current = true;
+    if (initialActiveModalId) {
+      handlePlayItem(initialActiveModalId);
+    }
+  }, []);
 
   const handleCloseModal = () => {
     setActiveModalId(null);
