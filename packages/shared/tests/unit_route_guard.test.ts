@@ -6,7 +6,10 @@
  * POSTs credentials and stores the returned bearer token in sessionStorage.
  */
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import {
   clearSessionToken,
@@ -14,7 +17,7 @@ import {
   hasSessionToken,
   setSessionToken,
 } from "../src/common/utility_auth_session";
-import { resolveRootComponent } from "../root_web_main_entry";
+import { resolveRootComponent } from "../../root_web_main_entry";
 
 // Route guard requires a real window.location.hash. jsdom gives us both.
 function setHash(hash: string): void {
@@ -33,7 +36,7 @@ describe("route guard in resolveRootComponent", () => {
   });
 
   it("renders HomeRoot for /queue when no session token", () => {
-    clearToken();
+    clearSessionToken();
     setHash("queue");
     const Component = resolveRootComponent();
     expect(Component.name).toBe("HomeRoot");
@@ -47,14 +50,14 @@ describe("route guard in resolveRootComponent", () => {
   });
 
   it("renders HomeRoot for /studio when no session token", () => {
-    clearToken();
+    clearSessionToken();
     setHash("studio");
     const Component = resolveRootComponent();
     expect(Component.name).toBe("HomeRoot");
   });
 
   it("renders HomeRoot for the home path regardless of token", () => {
-    clearToken();
+    clearSessionToken();
     setHash("");
     expect(resolveRootComponent().name).toBe("HomeRoot");
 
@@ -112,7 +115,7 @@ describe("login helper", () => {
     });
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    const { login } = await import("../root_web_container_entry");
+    const { login } = await import("../../root_web_container_entry");
     await login("admin", "s3cret");
 
     expect(fetchMock).toHaveBeenCalledWith(
@@ -135,10 +138,58 @@ describe("login helper", () => {
     });
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    const { login } = await import("../root_web_container_entry");
+    const { login } = await import("../../root_web_container_entry");
     await expect(login("admin", "wrong")).rejects.toThrow(
       /invalid username or password/i,
     );
     expect(getSessionToken()).toBeNull();
+  });
+});
+
+describe("route guard login prompt (redirect to Home opens LoginSurface)", () => {
+  afterEach(() => {
+    clearSessionToken();
+    window.location.hash = "";
+  });
+
+  it("opens the login prompt and resets the hash when a gated route is requested logged out", async () => {
+    clearSessionToken();
+    setHash("studio");
+
+    const Component = resolveRootComponent();
+    expect(Component.name).toBe("HomeRoot");
+    expect(window.location.hash).toBe("");
+
+    render(createElement(Component));
+    expect(await screen.findByTestId("login-form")).toBeInTheDocument();
+  });
+
+  it("returns the user to the originally requested route after a successful login", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ token: "new-token", token_type: "bearer" }),
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    clearSessionToken();
+    setHash("queue");
+
+    render(createElement(resolveRootComponent()));
+    expect(window.location.hash).toBe("");
+
+    await userEvent.type(screen.getByTestId("login-username"), "admin");
+    await userEvent.type(screen.getByTestId("login-password"), "s3cret");
+    await userEvent.click(screen.getByRole("button", { name: /log in|sign in/i }));
+
+    await waitFor(() => {
+      expect(getSessionToken()).toBe("new-token");
+      expect(window.location.hash).toBe("#queue");
+    });
+  });
+
+  it("does not hijack the hash for the home path", () => {
+    clearSessionToken();
+    setHash("");
+    expect(resolveRootComponent().name).toBe("HomeRoot");
+    expect(window.location.hash).toBe("");
   });
 });

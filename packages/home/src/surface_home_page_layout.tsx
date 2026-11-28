@@ -28,15 +28,22 @@ export function HomePageLayout({
   workflow,
   cta,
   footer,
+  children,
 }: HomePageLayoutProps) {
   return (
     <main className="pt-shell pt-main pt-homepage">
       {header}
-      {hero}
-      {workflow}
-      {features}
-      {showcase}
-      {cta}
+      {children !== undefined ? (
+        children
+      ) : (
+        <>
+          {hero}
+          {workflow}
+          {features}
+          {showcase}
+          {cta}
+        </>
+      )}
       {footer}
     </main>
   );

@@ -209,9 +209,11 @@ describe("QueueContainer — handleAddPsd dispatch (Item 2 PR 6)", () => {
     addPsdFile("b.psd");
     await waitFor(() => expect(loadQueuedRuns()).toHaveLength(1));
 
-    fireEvent.click(screen.getByRole("button", { name: "Cancel queued item b.psd" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Cancel queued item b.psd" }),
+    );
     await waitFor(() => expect(loadQueuedRuns()).toEqual([]), { timeout: 2000 });
-    expect(screen.queryByText("b.psd")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("b.psd")).not.toBeInTheDocument());
   });
 
   it("completed card view-in-gallery stores the run id and navigates to #gallery", async () => {
