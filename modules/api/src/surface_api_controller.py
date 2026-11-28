@@ -100,18 +100,22 @@ from modules.shared.src.system.taxonomy_system_vo import (
 _LOGGER = logging.getLogger(LOGGER_NAME)
 
 
-class StartRenderRequest(BaseModel):
-    """Local PSD render request accepted by the API surface."""
-
-    input_path: str = Field(..., description="Path to the input .psd file")
-    output_path: str | None = Field(None, description="Optional local MP4 output path")
-
-
 class LoginRequest(BaseModel):
     """Login credentials accepted by the ``/auth/login`` endpoint."""
 
     username: str = Field(..., description="Login username")
     password: str = Field(..., description="Plaintext password to verify")
+
+
+class LoginResponse(BaseModel):
+    ok: bool
+
+
+class StartRenderRequest(BaseModel):
+    """Local PSD render request accepted by the API surface."""
+
+    input_path: str = Field(..., description="Path to the input .psd file")
+    output_path: str | None = Field(None, description="Optional local MP4 output path")
 
 
 class ApiController:
