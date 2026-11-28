@@ -14,6 +14,7 @@
  */
 
 import {
+  Fragment,
   StrictMode,
   createElement,
   useState,
@@ -95,57 +96,46 @@ function HomeRoot() {
   );
 
   const loggedIn = hasSessionToken();
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loginLoading, setLoginLoading] = useState(false);
 
-  // When the login prompt is open and no session exists, render the login
-  // surface in place of the home hero so the user can authenticate before
-  // reaching a gated page.
-  if (state.loginOpen && !loggedIn) {
-    const header = createElement(HeaderMenu, {
-      brandName: "Timelapse Studio",
-      brandIcon: "motion_photos_on",
-      queueCount: state.queueCount,
-      activePage: "home",
-      navLinks: [
-        { id: "home", label: "Home", href: "#", active: true },
-        { id: "studio", label: "Studio", href: "#studio" },
-        { id: "queue", label: "Queue", href: "#queue" },
-        { id: "gallery", label: "Gallery", href: "#gallery" },
-      ],
-      isMobileMenuOpen: state.isMobileMenuOpen,
-      user: {
-        name: "Devin Atelier",
-        plan: "Pro License",
-        initials: "DA",
-      },
-      isLoggedIn: false,
-      onLogin: () => {},
-      onLogout: handleLogout,
-    });
+  const closeLoginPrompt = () => {
+    homeStore.setLoginOpen(false);
+    setLoginError(null);
+  };
 
-    return createElement(HomePageLayout, {
-      header,
-      hero: null,
-      features: null,
-      showcase: null,
-      workflow: null,
-      cta: null,
-      footer: null,
-      children: createElement(LoginSurface, {
-        onLogin: async (credentials) => {
-          try {
-            await login(credentials.username, credentials.password);
-            handleLogin();
-          } catch (err) {
-            homeStore.setLoginOpen(false);
-            throw err;
-          }
-        },
-        error: null,
-        loading: false,
-        onDismissError: () => homeStore.setLoginOpen(false),
-      }),
-    });
-  }
+  // Escape closes the login modal while it is open; Tab is trapped inside it
+  // so keyboard focus never escapes the dialog.
+  useEffect(() => {
+    if (!state.loginOpen || loggedIn) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        closeLoginPrompt();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const modal = document.querySelector<HTMLElement>(".pt-login-modal");
+      if (!modal) return;
+      const focusable = Array.from(
+        modal.querySelectorAll<HTMLElement>(
+          "button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex='-1'])",
+        ),
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !modal.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !modal.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [state.loginOpen, loggedIn]);
 
   const header = createElement(HeaderMenu, {
     brandName: "Timelapse Studio",
@@ -159,12 +149,17 @@ function HomeRoot() {
       { id: "gallery", label: "Gallery", href: "#gallery" },
     ],
     isMobileMenuOpen: state.isMobileMenuOpen,
-    user: {
-      name: "Devin Atelier",
-      plan: "Pro License",
-      initials: "DA",
-    },
-    isLoggedIn: hasSessionToken(),
+    // The placeholder profile chip only makes sense for a real session; when
+    // logged out the header shows its "Log in" action instead (per the
+    // HeaderMenu contract), which reopens the login modal.
+    user: loggedIn
+      ? {
+          name: "Devin Atelier",
+          plan: "Pro License",
+          initials: "DA",
+        }
+      : undefined,
+    isLoggedIn: loggedIn,
     onLogin: () => {
       homeStore.setLoginOpen(true);
     },
@@ -196,7 +191,7 @@ function HomeRoot() {
       canvasLabel: "STUDIO_CANVAS // HOODIE_01.psd",
     });
 
-  return createElement(HomePageLayout, {
+  const page = createElement(HomePageLayout, {
     header,
     hero,
     features: createElement(HomeFeatures, {
@@ -318,6 +313,73 @@ function HomeRoot() {
     }),
     footer: createElement(Footer, APP_FOOTER),
   });
+
+  // When the login prompt is open and no session exists, render the login
+  // modal over the normal home page so the user can authenticate before
+  // reaching a gated page. The server's error message (e.g. wrong password)
+  // is shown inline inside the modal via the surface's alert slot.
+  if (state.loginOpen && !loggedIn) {
+    return createElement(
+      Fragment,
+      null,
+      page,
+      createElement(
+        "div",
+        {
+          className: "pt-login-overlay",
+          role: "presentation",
+          onClick: (event) => {
+            if (event.target === event.currentTarget) closeLoginPrompt();
+          },
+        },
+        createElement(
+          "div",
+          {
+            className: "pt-login-modal",
+            role: "dialog",
+            "aria-modal": "true",
+            "aria-label": "Log in to continue",
+            "data-testid": "login-modal",
+          },
+          createElement(
+            "button",
+            {
+              type: "button",
+              className: "pt-login-close",
+              "aria-label": "Close login prompt",
+              "data-testid": "login-close",
+              onClick: closeLoginPrompt,
+            },
+            "\u00d7",
+          ),
+          createElement(LoginSurface, {
+            autoFocusUsername: true,
+            onLogin: async (credentials) => {
+              setLoginLoading(true);
+              setLoginError(null);
+              try {
+                await login(credentials.username, credentials.password);
+                setLoginLoading(false);
+                handleLogin();
+              } catch (err) {
+                setLoginLoading(false);
+                setLoginError(
+                  err instanceof Error && err.message
+                    ? err.message
+                    : "Could not log in. Check your username and password.",
+                );
+              }
+            },
+            error: loginError,
+            loading: loginLoading,
+            onDismissError: () => setLoginError(null),
+          }),
+        ),
+      ),
+    );
+  }
+
+  return page;
 }
 
 // ---------------------------------------------------------------------------

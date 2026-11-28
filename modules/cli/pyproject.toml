@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "psd-timelapse-cli"
-version = "1.4.1"
+version = "1.4.2"
 description = "CLI surface: command-line entry points and REPL"
 requires-python = ">=3.14"
 dependencies = [
