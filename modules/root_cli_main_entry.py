@@ -128,7 +128,8 @@ Commands:
   job <status|progress|cancel|result|retry|config> [run-id]
                                          Manage background render jobs and system config
   init [target-dir]                      Initialize .psdtimelapse direct symlink to XDG data
-  studio                                 Launch interactive terminal studio (TUI)
+  account <create|list|delete> [username]
+                                         Manage user accounts (backend-only)
 
 Flags:
   -o, --output <path>                    Output destination path
@@ -652,8 +653,51 @@ def run_studio() -> int:
 
 
 # =============================================================================
-# BACKWARD COMPATIBILITY / ALIAS ROUTING
+# ACCOUNT (backend-only user management)
 # =============================================================================
+
+
+def _cmd_account(args: list[str]) -> int:
+    """Manage PSD Timelapse user accounts (backend-operator only)."""
+    from modules.shared.src.common.utility_common_account import (
+        create_account,
+        delete_account,
+        list_usernames,
+    )
+
+    if not args:
+        raise CliUsageError("Usage: account <create|list|delete> [username]")
+    sub = args[0]
+    if sub == "list":
+        for name in list_usernames():
+            print(name)
+        return 0
+    if sub == "create":
+        if len(args) < 2:
+            raise CliUsageError("Usage: account create <username>")
+        username = args[1]
+        password = os.environ.get("PSD_ACCOUNT_PASSWORD")
+        if password is None:
+            import getpass
+
+            password = getpass.getpass("Password: ")
+        create_account(username, password)
+        print(f"Created account: {username}")
+        return 0
+    if sub == "delete":
+        if len(args) < 2:
+            raise CliUsageError("Usage: account delete <username>")
+        username = args[1]
+        if not delete_account(username):
+            raise CliUsageError(f"Account not found: {username}")
+        print(f"Deleted account: {username}")
+        return 0
+    raise UnknownCommandError(f"account {sub}")
+
+
+"""
+USAGE_PLACEHOLDER = None
+"""
 
 _JSON_FLAGS = frozenset({"-j", "--json"})
 
@@ -732,6 +776,7 @@ def _cli_handlers() -> dict[str, Callable[[list[str]], int]]:
         "job": _cmd_job,
         "init": _cmd_init,
         "studio": lambda _args: run_studio(),
+        "account": _cmd_account,
         # Backward compatibility aliases
         "system": _cmd_system_compat,
         "scripting": _cmd_scripting_compat,
