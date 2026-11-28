@@ -173,6 +173,7 @@ def main() -> int:
             port=port,
             timeout_graceful_shutdown=10,
             timeout_keep_alive=5,
+            access_log=False,
         )
     finally:
         reset_request_id(request_token)
