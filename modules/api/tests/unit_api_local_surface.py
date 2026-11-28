@@ -66,6 +66,7 @@ RUN_ID = "6f1f2b34-9c1a-4f2e-8a71-0d3b6a2f5c11"
 ALLOW_ANY_OUTPUT_ENV_VAR = "PSD_TL_ALLOW_ANY_OUTPUT"
 
 DOCUMENTED_ROUTES = {
+    ("/api/auth/login", "post"),
     ("/api/health", "get"),
     ("/api/config", "get"),
     ("/api/inspect", "post"),

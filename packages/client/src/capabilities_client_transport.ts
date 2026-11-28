@@ -19,12 +19,13 @@ import type {
   ClientRoutePathVO,
 } from "../../shared/src/client/taxonomy_client_vo.js";
 
+import { normalizeErrorEnvelope } from "../../shared/src/client/utility_client_parser.js";
+import { buildApiUrl } from "../../shared/src/client/utility_client_url.js";
+
 type RoutePath = ClientRoutePathVO | string;
 function resolvePath(path: RoutePath): string {
   return typeof path === "string" ? path : path.value;
 }
-import { normalizeErrorEnvelope } from "../../shared/src/client/utility_client_parser.js";
-import { buildApiUrl } from "../../shared/src/client/utility_client_url.js";
 
 // ─── Block 1: Module Declaration ───
 
@@ -45,6 +46,14 @@ function readEnv(name: string): string {
 }
 
 // ─── Block 2: Module Contract ───
+
+/** Read the bearer token stored by the login surface at request time.
+ * Returns "" when no token is in sessionStorage (logged out, or not supported).
+ */
+function sessionAuthToken(): string {
+  if (typeof sessionStorage === "undefined") return "";
+  return sessionStorage.getItem("pt_auth_token") ?? "";
+}
 
 export class ClientTransport implements IClientTransportProtocol {
   private readonly baseUrl: string;
@@ -91,7 +100,10 @@ export class ClientTransport implements IClientTransportProtocol {
       // Mutating backend calls carry a bearer token and CSRF token when the
       // operator configured them. Both are opt-in: with neither set (the
       // local loopback default) the header set is unchanged.
-      const authToken = readEnv(AUTHORIZATION_HEADER_ENV_VAR);
+      // Prefer a session token stored by the login surface at request time;
+      // fall back to the operator-configured env var when no session exists.
+      const authToken =
+        sessionAuthToken() || readEnv(AUTHORIZATION_HEADER_ENV_VAR);
       if (authToken) {
         headers.Authorization = `Bearer ${authToken}`;
       }

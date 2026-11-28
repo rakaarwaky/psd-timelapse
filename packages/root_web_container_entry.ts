@@ -121,6 +121,53 @@ export async function listCompletedRuns(
   return [...(out.completedRuns ?? [])];
 }
 
+/**
+ * POST credentials to ``/api/auth/login`` and store the bearer token in
+ * sessionStorage so mutating transport calls pick it up on the next request.
+ * Throws on 401 (bad credentials) or 400 (login not configured).
+ */
+class LoginFailedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "LoginFailedError";
+  }
+}
+
+export async function login(username: string, password: string): Promise<void> {
+  const response = await fetch("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password }),
+  });
+  if (!response.ok) {
+    let message = "Login failed";
+    try {
+      const body = await response.json();
+      if (body?.error?.message) message = body.error.message;
+    } catch {
+      /* keep default message */
+    }
+    throw new LoginFailedError(message);
+  }
+  const body = await response.json();
+  const token = body?.token;
+  if (!token || typeof token !== "string") {
+    throw new LoginFailedError("Login succeeded but server returned no token");
+  }
+  setSessionToken(token);
+}
+
+function setSessionToken(token: string): void {
+  if (typeof sessionStorage === "undefined") return;
+  sessionStorage.setItem("pt_auth_token", token);
+}
+
+/** Remove the bearer token from sessionStorage (logout). */
+export function clearSessionToken(): void {
+  if (typeof sessionStorage === "undefined") return;
+  sessionStorage.removeItem("pt_auth_token");
+}
+
 export async function startRender(
   client: IClientAggregate,
   inputPath: string,

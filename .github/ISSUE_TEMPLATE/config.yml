@@ -8,5 +8,5 @@ contact_links:
     url: https://github.com/rakaarwaky/psd-timelapse/blob/main/ARCHITECTURE.md
     about: Review the Agentic Engineering System (AES) architecture guidelines.
   - name: 📝 Contribution Guidelines
-    url: https://github.com/rakaarwaky/psd-timelapse/blob/main/AGENTS.md
+    url: https://github.com/rakaarwaky/psd-timelapse/blob/main/CONTRIBUTING.md
     about: Guidelines for execution commands, tests, linting, and workspace structure.

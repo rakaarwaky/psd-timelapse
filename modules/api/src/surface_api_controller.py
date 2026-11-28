@@ -8,6 +8,7 @@ envelope (FRD §FR-001).
 
 from __future__ import annotations
 
+import hmac
 import logging
 from collections.abc import Callable
 from pathlib import Path
@@ -57,6 +58,13 @@ from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.common.utility_common_auth import (
+    configured_auth_token,
+    configured_auth_username,
+    configured_password_hash,
+    login_configured,
+    verify_password,
+)
 from modules.shared.src.common.utility_common_network import (
     extra_cors_origins,
 )
@@ -97,6 +105,13 @@ class StartRenderRequest(BaseModel):
 
     input_path: str = Field(..., description="Path to the input .psd file")
     output_path: str | None = Field(None, description="Optional local MP4 output path")
+
+
+class LoginRequest(BaseModel):
+    """Login credentials accepted by the ``/auth/login`` endpoint."""
+
+    username: str = Field(..., description="Login username")
+    password: str = Field(..., description="Plaintext password to verify")
 
 
 class ApiController:
@@ -142,6 +157,12 @@ class ApiController:
             self.get_config,
             methods=["GET"],
             response_model=ConfigResponse,
+        )
+        self.router.add_api_route(
+            "/auth/login",
+            self.login,
+            methods=["POST"],
+            responses=error_responses(400, 401),
         )
         self.router.add_api_route(
             "/renders",
@@ -209,6 +230,39 @@ class ApiController:
             "state": state.value if state is not None else "idle",
         }
 
+    def login(self, request: LoginRequest) -> dict[str, str]:
+        """Validate username + password and return a bearer token.
+
+        Returns 401 when credentials are wrong. Returns 400 when login is
+        not configured (env vars missing). The token is the configured
+        ``PSD_API_AUTH_TOKEN`` — the same token the mutating-route guard
+        checks — so a successful login unlocks every mutating route.
+        Login itself is public (no bearer required).
+        """
+        if not login_configured():
+            raise ApiTransportError(
+                status_code=400,
+                code=ApiErrorCode.REQUEST_INVALID.value,
+                message="Login is not configured (PSD_AUTH_USERNAME / PSD_AUTH_PASSWORD_HASH)",
+                stage=None,
+            )
+        expected_user = configured_auth_username()
+        stored_hash = configured_password_hash()
+        # Always run verify to keep timing uniform whether or not username matches.
+        password_ok = verify_password(request.password, stored_hash)
+        username_ok = hmac.compare_digest(
+            expected_user.encode("utf-8"), request.username.encode("utf-8")
+        )
+        if not (username_ok and password_ok):
+            raise ApiTransportError(
+                status_code=401,
+                code=ApiErrorCode.REQUEST_INVALID.value,
+                message="Invalid credentials",
+                stage=None,
+            )
+        token = configured_auth_token()
+        return {"token": token, "token_type": "bearer"}  # nosec B105 — OAuth bearer type constant, not a password
+
     def get_config(self) -> dict[str, object]:
         """Return validated local System configuration."""
         response = self._orchestrator.execute(
@@ -221,7 +275,9 @@ class ApiController:
             )
         return config_payload(response.config)
 
-    def start_render(self, request: StartRenderRequest, http: Request) -> dict[str, object]:
+    def start_render(
+        self, request: StartRenderRequest, http: Request
+    ) -> dict[str, object]:
         """Start one render and return its handle."""
         authorize_mutating_request(http)
         try:
@@ -432,4 +488,4 @@ def _state_error(run_id: str, exc: RuntimeError) -> ApiTransportError:
     )
 
 
-__all__ = ["ApiController", "StartRenderRequest"]
+__all__ = ["ApiController", "LoginRequest", "StartRenderRequest"]

@@ -15,6 +15,7 @@ import {
 const initialState: HomeStoreState = {
   queueCount: 0,
   isMobileMenuOpen: false,
+  loginOpen: false,
 };
 
 function resetStore() {
@@ -87,6 +88,7 @@ describe("homeStore unit", () => {
     expect(homeStore.getState()).toEqual({
       queueCount: 5,
       isMobileMenuOpen: false,
+      loginOpen: false,
     });
   });
 
