@@ -1,6 +1,9 @@
 import type { JSX } from "react";
 
-import { StudioCanvas } from "./surface_studio_canvas_component";
+import {
+  StudioCanvas,
+  type StudioRenderInfo,
+} from "./surface_studio_canvas_component";
 import {
   StudioLayerPanel,
   type StudioLayerRow,
@@ -44,6 +47,20 @@ export interface StudioLandingProps {
    * Optional composite preview image URL for the PSD document.
    */
   readonly previewUrl?: string;
+  /**
+   * Object URL of the rendered MP4, set once a run completes and its
+   * output downloads successfully. Distinct from `previewUrl` (composite
+   * image) — this one feeds the preview modal's `<video>`.
+   */
+  readonly renderPreviewUrl?: string;
+  /** Set when the render output could not be downloaded; the modal shows an error placeholder. */
+  readonly renderError?: string | null;
+  /** Caption metadata for the completed render (run id, duration, size, codec). */
+  readonly renderInfo?: StudioRenderInfo | null;
+  /** Trigger a real browser download of the rendered MP4. */
+  readonly onDownloadRender?: () => void;
+  /** Invoked when the preview modal opens so a fresh object URL can be minted. */
+  readonly onPreviewOpen?: () => void;
 }
 
 // Re-export the shared surface types so the composition root can type the
@@ -70,6 +87,11 @@ export function StudioLanding({
   progress,
   status,
   previewUrl,
+  renderPreviewUrl,
+  renderError,
+  renderInfo,
+  onDownloadRender,
+  onPreviewOpen,
 }: StudioLandingProps): JSX.Element {
   return (
     <div
@@ -98,6 +120,11 @@ export function StudioLanding({
             // passing previewUrl as a prop (defect G2).
             hasDocument={status === "ready" && Boolean(previewUrl)}
             previewUrl={previewUrl}
+            renderPreviewUrl={renderPreviewUrl}
+            renderError={renderError}
+            renderInfo={renderInfo}
+            onDownloadRender={onDownloadRender}
+            onPreviewOpen={onPreviewOpen}
             fileMeta={fileMeta}
           />
         </main>

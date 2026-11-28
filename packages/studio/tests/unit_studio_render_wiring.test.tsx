@@ -12,7 +12,7 @@
  * AES103 prefix: unit_
  */
 
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import type { ReactElement } from "react";
 
@@ -328,5 +328,232 @@ describe("QueueContainer — persistence integration (PR-4)", () => {
   it("shows the idle state when no active run is stored", () => {
     renderWithClient(<QueueContainer />, createMockClient());
     expect(screen.getByText("No active render.")).toBeInTheDocument();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Completed-run preview path (merged plan Item 1, PR 3)
+// onComplete → downloadOutputAggregate → object URL → renderPreviewUrl,
+// sanitize guard, real caption, real download, revoke lifecycle.
+// ---------------------------------------------------------------------------
+
+type WatchInput = {
+  operation: string;
+  onComplete?: (meta: {
+    available: boolean;
+    video_path: string | null;
+    size_bytes: number | null;
+    state: string;
+  }) => void;
+};
+
+function createPreviewMockClient(options: {
+  watchCallbacks: WatchInput[];
+  downloadBlob?: Blob;
+  downloadFilename?: string;
+  downloadRejects?: boolean;
+}): IClientAggregate {
+  return {
+    execute: vi.fn(async (input: { operation: string }) => {
+      switch (input.operation) {
+        case "start_render":
+          return { handle: { runId: { value: "mock-run-id" } } };
+        case "watch_progress":
+          options.watchCallbacks.push(input as WatchInput);
+          return { unsubscribe: () => undefined };
+        case "list_completed_runs":
+          return { completedRuns: [] };
+        case "download_output":
+          if (options.downloadRejects) {
+            throw new Error("download failed");
+          }
+          return {
+            download: {
+              blob: options.downloadBlob ?? new Blob(["mp4-bytes"], { type: "video/mp4" }),
+              filename: options.downloadFilename ?? "hoodie.mp4",
+              sizeBytes: 9,
+            },
+          };
+        default:
+          return {};
+      }
+    }),
+  } as unknown as IClientAggregate;
+}
+
+describe("StudioContainer — completed-run preview path (Item 1 PR 3)", () => {
+  let createObjectURL: ReturnType<typeof vi.fn>;
+  let revokeObjectURL: ReturnType<typeof vi.fn>;
+  let clickSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    window.location.hash = "#studio";
+    createObjectURL = vi.fn(() => "blob:render-preview");
+    revokeObjectURL = vi.fn();
+    URL.createObjectURL = createObjectURL as unknown as typeof URL.createObjectURL;
+    URL.revokeObjectURL = revokeObjectURL as unknown as typeof URL.revokeObjectURL;
+    clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    window.localStorage.clear();
+    window.location.hash = "";
+    clickSpy.mockRestore();
+  });
+
+  it("wires onComplete → downloadOutputAggregate → blob: preview URL and keeps pt-active-run", async () => {
+    const watchCallbacks: WatchInput[] = [];
+    const client = createPreviewMockClient({ watchCallbacks });
+    persistActiveRun("r9", "/psd/hoodie.psd");
+    renderWithClient(<StudioContainer />, client);
+
+    // Mount-time reconciliation: non-terminal run → watchProgress re-subscribed.
+    await waitFor(() => expect(watchCallbacks.length).toBe(1));
+
+    watchCallbacks[0]!.onComplete?.({
+      available: true,
+      video_path: "/out/hoodie.mp4",
+      size_bytes: 9,
+      state: "completed",
+    });
+
+    await waitFor(() =>
+      expect(createObjectURL).toHaveBeenCalledTimes(1),
+    );
+    // pt-active-run survives completion so Studio can consume it on mount.
+    expect(loadActiveRun()?.runId).toBe("r9");
+  });
+
+  it("shows the real video, caption, and triggers a real download in the preview modal", async () => {
+    const watchCallbacks: WatchInput[] = [];
+    const client = createPreviewMockClient({
+      watchCallbacks,
+      downloadFilename: "hoodie.mp4",
+    });
+    persistActiveRun("r9", "/psd/hoodie.psd");
+    renderWithClient(<StudioContainer />, client);
+    await waitFor(() => expect(watchCallbacks.length).toBe(1));
+    watchCallbacks[0]!.onComplete?.({
+      available: true,
+      video_path: "/out/hoodie.mp4",
+      size_bytes: 9,
+      state: "completed",
+    });
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole("button", { name: /Preview rendered result/i }));
+    const video = await screen.findByTestId("studio-render-video");
+    expect(video).toHaveAttribute("src", "blob:render-preview");
+    expect(screen.getByTestId("studio-render-caption")).toHaveTextContent("hoodie.mp4");
+    expect(screen.getByTestId("studio-render-caption")).toHaveTextContent("H.264");
+
+    const downloadBtn = screen.getByTestId("studio-render-download");
+    expect(downloadBtn).toBeEnabled();
+    fireEvent.click(downloadBtn);
+    await waitFor(() => expect(clickSpy).toHaveBeenCalled());
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+  });
+
+  it("clears pt-active-run after consuming a terminal run on mount and still shows the preview", async () => {
+    const client = createPreviewMockClient({ watchCallbacks: [] });
+    persistActiveRun("r8", "/psd/hoodie.psd");
+    window.localStorage.setItem(
+      "pt-completed-runs",
+      JSON.stringify([{ id: "r8", outputPath: "/out/hoodie.mp4", sizeBytes: 9, durationSeconds: 5 }]),
+    );
+    renderWithClient(<StudioContainer />, client);
+
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1));
+    expect(client.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ operation: "download_output" }),
+    );
+    await waitFor(() => expect(loadActiveRun()).toBeNull());
+
+    fireEvent.click(screen.getByRole("button", { name: /Preview rendered result/i }));
+    expect(await screen.findByTestId("studio-render-video")).toHaveAttribute(
+      "src",
+      "blob:render-preview",
+    );
+  });
+
+  it("sets renderError and keeps download disabled when downloadOutputAggregate fails", async () => {
+    const watchCallbacks: WatchInput[] = [];
+    const client = createPreviewMockClient({ watchCallbacks, downloadRejects: true });
+    persistActiveRun("r9", "/psd/hoodie.psd");
+    renderWithClient(<StudioContainer />, client);
+    await waitFor(() => expect(watchCallbacks.length).toBe(1));
+    watchCallbacks[0]!.onComplete?.({
+      available: true,
+      video_path: "/out/hoodie.mp4",
+      size_bytes: 9,
+      state: "completed",
+    });
+
+    await waitFor(() =>
+      expect(client.execute).toHaveBeenCalledWith(
+        expect.objectContaining({ operation: "download_output" }),
+      ),
+    );
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: /Preview rendered result/i }));
+    expect(await screen.findByTestId("studio-render-error")).toBeInTheDocument();
+    expect(screen.getByTestId("studio-render-download")).toBeDisabled();
+    expect(screen.queryByTestId("studio-render-video")).not.toBeInTheDocument();
+  });
+});
+
+describe("StudioCanvas — preview modal guard and revoke lifecycle (Item 1 PR 3)", () => {
+  let revokeObjectURL: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    revokeObjectURL = vi.fn();
+    URL.createObjectURL = vi.fn(() => "blob:x") as unknown as typeof URL.createObjectURL;
+    URL.revokeObjectURL = revokeObjectURL as unknown as typeof URL.revokeObjectURL;
+  });
+
+  it("renders the real MP4 through the sanitize guard and revokes on modal close", () => {
+    render(
+      <StudioCanvas
+        renderPreviewUrl="blob:render-1"
+        renderInfo={{ runId: "r1", filename: "hoodie.mp4", sizeBytes: 9, codec: "H.264" }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Preview rendered result/i }));
+    expect(screen.getByTestId("studio-render-video")).toHaveAttribute("src", "blob:render-1");
+
+    fireEvent.click(screen.getByRole("button", { name: "Close preview modal" }));
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:render-1");
+  });
+
+  it("blocks a hostile renderPreviewUrl scheme (no video, no modal)", () => {
+    render(<StudioCanvas renderPreviewUrl="javascript:alert(1)" />);
+    fireEvent.click(screen.getByRole("button", { name: /Preview rendered result/i }));
+    expect(screen.queryByTestId("studio-render-video")).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("No render output yet");
+  });
+
+  it("delegates the modal download to onDownloadRender", () => {
+    const onDownloadRender = vi.fn();
+    render(
+      <StudioCanvas
+        renderPreviewUrl="blob:render-1"
+        renderInfo={{ runId: "r1", codec: "H.264" }}
+        onDownloadRender={onDownloadRender}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Preview rendered result/i }));
+    fireEvent.click(screen.getByTestId("studio-render-download"));
+    expect(onDownloadRender).toHaveBeenCalledTimes(1);
+  });
+
+  it("revokes the object URL on unmount", () => {
+    const { unmount } = render(
+      <StudioCanvas renderPreviewUrl="blob:render-2" />,
+    );
+    unmount();
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:render-2");
   });
 });

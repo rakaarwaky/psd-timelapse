@@ -41,6 +41,15 @@ export interface StudioCanvasProgress {
   readonly stage: string;
 }
 
+/** Caption metadata for the completed render shown in the preview modal. */
+export interface StudioRenderInfo {
+  readonly runId: string;
+  readonly filename?: string;
+  readonly durationSeconds?: number;
+  readonly sizeBytes?: number;
+  readonly codec: string;
+}
+
 /**
  * Main canvas panel (role: component). Matches the reference UI:
  * top zoom toolbar (with upload + re-inspect actions), large center
@@ -66,6 +75,19 @@ export interface StudioCanvasProps {
    * When present, the canvas renders it in place of the SVG placeholder.
    */
   readonly previewUrl?: string;
+  /**
+   * Object URL of the rendered MP4 for the preview modal. Distinct from
+   * `previewUrl` (composite image) — this one feeds the modal `<video>`.
+   */
+  readonly renderPreviewUrl?: string;
+  /** Set when the render output download failed; the modal shows an error placeholder. */
+  readonly renderError?: string | null;
+  /** Caption metadata for the completed render (run id, duration, size, codec). */
+  readonly renderInfo?: StudioRenderInfo | null;
+  /** Trigger a real browser download of the rendered MP4. */
+  readonly onDownloadRender?: () => void;
+  /** Invoked when the preview modal opens so a fresh object URL can be minted. */
+  readonly onPreviewOpen?: () => void;
 }
 
 export function StudioCanvas({
@@ -78,8 +100,14 @@ export function StudioCanvas({
   hasDocument = false,
   fileMeta,
   previewUrl: rawPreviewUrl,
+  renderPreviewUrl,
+  renderError,
+  renderInfo,
+  onDownloadRender,
+  onPreviewOpen,
 }: StudioCanvasProps): JSX.Element {
   const previewUrl = sanitizePreviewUrl(rawPreviewUrl);
+  const safeUrl = sanitizePreviewUrl(renderPreviewUrl);
   const [zoom, setZoom] = useState(78);
   const [quality, setQuality] = useState<QualityOption>(QUALITY_OPTIONS[2]);
   const [resolution, setResolution] = useState<ResolutionOption>("1080p");
@@ -170,13 +198,31 @@ export function StudioCanvas({
       setTimeout(() => setLocalNotification(null), 3000);
       return;
     }
-    if (!hasRendered && !(activeRun && (progress.percent >= 100 || progress.stage === "completed"))) {
+    if (!safeUrl && !renderError) {
       setLocalNotification("No render output yet. Click RENDER first to generate video.");
       setTimeout(() => setLocalNotification(null), 4000);
       return;
     }
+    onPreviewOpen?.();
     setIsPreviewModalOpen(true);
   };
+
+  const closePreviewModal = () => {
+    setIsPreviewModalOpen(false);
+    if (renderPreviewUrl) {
+      URL.revokeObjectURL(renderPreviewUrl);
+    }
+  };
+
+  // Revoke the render object URL on unmount (and whenever it is replaced,
+  // which also discards a stale preview before a new one is shown).
+  useEffect(() => {
+    return () => {
+      if (renderPreviewUrl) {
+        URL.revokeObjectURL(renderPreviewUrl);
+      }
+    };
+  }, [renderPreviewUrl]);
 
   // Mark the local "rendered" flag when the live pipeline reports completion.
   useEffect(() => {
@@ -189,12 +235,12 @@ export function StudioCanvas({
     if (!isPreviewModalOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setIsPreviewModalOpen(false);
+        closePreviewModal();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isPreviewModalOpen]);
+  }, [isPreviewModalOpen, renderPreviewUrl]);
 
   return (
     <section
@@ -559,7 +605,7 @@ export function StudioCanvas({
             backdropFilter: "blur(8px)",
             padding: "1rem",
           }}
-          onClick={() => setIsPreviewModalOpen(false)}
+          onClick={closePreviewModal}
         >
           <div
             style={{
@@ -605,7 +651,7 @@ export function StudioCanvas({
               </div>
               <button
                 type="button"
-                onClick={() => setIsPreviewModalOpen(false)}
+                onClick={closePreviewModal}
                 style={{
                   background: "none",
                   border: "none",
@@ -629,14 +675,52 @@ export function StudioCanvas({
                 justifyContent: "center",
               }}
             >
-              {/* TODO(pr-4): replace demo video with real render output playback */}
-              <video
-                src="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"
-                autoPlay
-                controls
-                loop
-                style={{ width: "100%", height: "100%", objectFit: "contain" }}
-              />
+              {safeUrl ? (
+                <video
+                  src={safeUrl}
+                  autoPlay
+                  controls
+                  data-testid="studio-render-video"
+                  style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                />
+              ) : renderError ? (
+                <div
+                  data-testid="studio-render-error"
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    gap: "8px",
+                    color: "#8b919d",
+                    fontSize: "13px",
+                  }}
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: "40px", color: "#ef4444" }}>
+                    error
+                  </span>
+                  {renderError}
+                </div>
+              ) : (
+                <div
+                  data-testid="studio-render-loading"
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    gap: "8px",
+                    color: "#8b919d",
+                    fontSize: "13px",
+                  }}
+                >
+                  <span
+                    className="material-symbols-outlined"
+                    style={{ fontSize: "40px", animation: "spin 1s linear infinite" }}
+                  >
+                    progress_activity
+                  </span>
+                  Preparing preview…
+                </div>
+              )}
             </div>
 
             <div
@@ -649,21 +733,33 @@ export function StudioCanvas({
               }}
             >
               <div
+                data-testid="studio-render-caption"
                 style={{
                   fontSize: "12px",
                   color: "#8b919d",
                   fontFamily: "var(--pt-font-mono, monospace)",
                 }}
               >
-                urban_utility_hoodie_timelapse.mp4 · 00:22 · H.264
+                {renderInfo
+                  ? `${renderInfo.filename ?? `render-${renderInfo.runId}.mp4`} · ${
+                      renderInfo.durationSeconds != null && renderInfo.durationSeconds > 0
+                        ? `${Math.floor(renderInfo.durationSeconds / 60)}:${String(
+                            Math.round(renderInfo.durationSeconds % 60),
+                          ).padStart(2, "0")}`
+                        : "—"
+                    } · ${
+                      renderInfo.sizeBytes != null && renderInfo.sizeBytes > 0
+                        ? `${(renderInfo.sizeBytes / (1024 * 1024)).toFixed(1)} MB`
+                        : "—"
+                    } · ${renderInfo.codec}`
+                  : "—"}
               </div>
               <div style={{ display: "flex", gap: "0.5rem" }}>
                 <button
                   type="button"
-                  onClick={() => {
-                    setLocalNotification("Downloading rendered MP4...");
-                    setTimeout(() => setLocalNotification(null), 3000);
-                  }}
+                  data-testid="studio-render-download"
+                  disabled={!safeUrl}
+                  onClick={onDownloadRender}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -674,7 +770,8 @@ export function StudioCanvas({
                     background: "rgba(255, 255, 255, 0.05)",
                     color: "#fff",
                     fontSize: "12px",
-                    cursor: "pointer",
+                    cursor: safeUrl ? "pointer" : "not-allowed",
+                    opacity: safeUrl ? 1 : 0.5,
                   }}
                 >
                   <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>
@@ -684,7 +781,7 @@ export function StudioCanvas({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setIsPreviewModalOpen(false)}
+                  onClick={closePreviewModal}
                   style={{
                     padding: "0.4rem 0.85rem",
                     borderRadius: "6px",
