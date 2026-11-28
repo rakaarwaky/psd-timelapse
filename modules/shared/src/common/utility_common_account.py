@@ -7,11 +7,8 @@ import json
 import os
 import secrets
 from pathlib import Path
-from typing import Any
 
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
-from modules.shared.src.common.utility_common_filesystem import BASE_DIR_MODE
-
 
 ACCOUNTS_FILE_MODE = 0o600
 ACCOUNTS_DIR_MODE = 0o700
@@ -26,13 +23,13 @@ def _hash_password(password: str) -> str:
         import bcrypt
 
         return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
-    except Exception:  # noqa: BLE001
+    except ImportError:
         pass
     try:
         from passlib.hash import bcrypt as passlib_bcrypt
 
         return passlib_bcrypt.hash(password)
-    except Exception:  # noqa: BLE001
+    except ImportError:
         pass
     salt = secrets.token_bytes(16)
     digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 200000)
@@ -45,12 +42,12 @@ def _verify_password(password: str, hashed: str) -> bool:
             import bcrypt
 
             return bcrypt.checkpw(password.encode("utf-8"), hashed.encode("utf-8"))
-        except Exception:  # noqa: BLE001
+        except ImportError:
             try:
                 from passlib.hash import bcrypt as passlib_bcrypt
 
                 return passlib_bcrypt.verify(password, hashed)
-            except Exception:  # noqa: BLE001
+            except ImportError:
                 return False
     if hashed.startswith("pbkdf2$"):
         parts = hashed.split("$")
@@ -76,7 +73,7 @@ def load_accounts() -> dict[str, str]:
         return {}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except Exception:  # noqa: BLE001
+    except (json.JSONDecodeError, OSError):
         return {}
     if not isinstance(data, dict):
         return {}
@@ -123,8 +120,8 @@ def verify_login(username: str, password: str) -> bool:
 
 
 __all__ = [
-    "ACCOUNTS_FILE_MODE",
     "ACCOUNTS_DIR_MODE",
+    "ACCOUNTS_FILE_MODE",
     "accounts_path",
     "create_account",
     "delete_account",

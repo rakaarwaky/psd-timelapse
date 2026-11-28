@@ -101,8 +101,10 @@ _LOGGER = logging.getLogger(LOGGER_NAME)
 
 
 class LoginRequest(BaseModel):
-    username: str
-    password: str
+    """Login credentials accepted by the ``/auth/login`` endpoint."""
+
+    username: str = Field(..., description="Login username")
+    password: str = Field(..., description="Plaintext password to verify")
 
 
 class LoginResponse(BaseModel):
@@ -114,13 +116,6 @@ class StartRenderRequest(BaseModel):
 
     input_path: str = Field(..., description="Path to the input .psd file")
     output_path: str | None = Field(None, description="Optional local MP4 output path")
-
-
-class LoginRequest(BaseModel):
-    """Login credentials accepted by the ``/auth/login`` endpoint."""
-
-    username: str = Field(..., description="Login username")
-    password: str = Field(..., description="Plaintext password to verify")
 
 
 class ApiController:
@@ -200,12 +195,6 @@ class ApiController:
             methods=["POST"],
             response_model=CancelResponse,
             responses=error_responses(400, 404),
-        )
-        self.router.add_api_route(
-            "/auth/login",
-            self.login,
-            methods=["POST"],
-            response_model=LoginResponse,
         )
         self.router.add_api_route(
             "/renders/{run_id}/retry",
@@ -315,18 +304,6 @@ class ApiController:
             return run_handle_payload(response.handle)
         except SystemControllerError as exc:
             raise transport_error(exc) from exc
-
-    def login(self, request: LoginRequest) -> dict[str, object]:
-        from modules.shared.src.common.utility_common_account import verify_login
-
-        if not verify_login(request.username, request.password):
-            raise ApiTransportError(
-                status_code=401,
-                code=ApiErrorCode.REQUEST_INVALID.value,
-                message="invalid credentials",
-                stage=None,
-            )
-        return {"ok": True}
 
     def _managed_output_dirs(self) -> tuple[Path, ...]:
         """Return the directories this transport is allowed to write into."""
