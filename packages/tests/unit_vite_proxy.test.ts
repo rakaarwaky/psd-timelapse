@@ -19,13 +19,8 @@ describe("Vite dev-server proxy", () => {
     const api = proxy!["/api"];
     expect(typeof api).toBe("object");
     expect(api).not.toBeNull();
-    const target = (api as { target?: string }).target;
-    const changeOrigin = (api as { changeOrigin?: boolean }).changeOrigin;
-    const rewrite = (api as { rewrite?: (p: string) => string }).rewrite;
-    const secure = (api as { secure?: boolean }).secure;
-    expect(target).toBe("http://127.0.0.1:8000");
-    expect(changeOrigin).toBe(true);
-    expect(rewrite).toBeUndefined();
-    expect(secure).not.toBe(true);
+    expect(api).toMatchObject({ target: "http://127.0.0.1:8000", changeOrigin: true });
+    expect(api).not.toHaveProperty("rewrite");
+    expect(api).not.toHaveProperty("secure", true);
   });
 });
