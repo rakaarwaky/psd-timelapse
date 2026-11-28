@@ -2,9 +2,9 @@
  * Shared header menu (AES surface layer).
  *
  * Reusable glass header used by all 4 pages (Home, Studio, Queue, Gallery).
- * Renders brand badge, capsule nav with active pill + queue badge, and user
- * profile. All data flows through props (passive, no business logic).
- * Consumes --pt-* tokens via shared styles.css.
+ * Renders brand badge, capsule nav with active pill + queue badge, and a
+ * glass login/logout action (no hardcoded profile chip). All data flows
+ * through props (passive, no business logic). Consumes --pt-* tokens.
  */
 
 export interface NavLink {
@@ -28,22 +28,21 @@ export interface HeaderMenuProps {
   isMobileMenuOpen: boolean;
   /** Parent-owned callback to toggle the mobile menu. Renders a toggle control when provided. */
   onMenuToggle?: () => void;
+  /** Retained for backward compatibility; profile chip is no longer rendered. */
   user?: UserProfile;
   /** Active page identifier — controls aria-current on nav links. */
   activePage?: string;
-  /** When true, renders a user profile chip + logout action; when false,
-   * renders a "Log in" action instead. */
+  /** When true, renders a glass "Log out" action; when false, a glass "Log in". */
   isLoggedIn?: boolean;
   /** Fires when the user chooses "Log in". */
   onLogin?: () => void;
-  /** Fires when the user chooses "Log out". Clears the session token and
-   * returns to Home. */
+  /** Fires when the user chooses "Log out". */
   onLogout?: () => void;
 }
 
 /**
  * Shared glass header component. Same visual style as home header:
- * fixed glass bar with brand badge, capsule nav, and user chip.
+ * fixed glass bar with brand badge, capsule nav, and a glass login/logout action.
  */
 export function HeaderMenu({
   brandName,
@@ -52,7 +51,6 @@ export function HeaderMenu({
   navLinks,
   isMobileMenuOpen,
   onMenuToggle,
-  user,
   activePage,
   isLoggedIn = false,
   onLogin,
@@ -113,42 +111,19 @@ export function HeaderMenu({
         </nav>
 
         <div className="pt-header-actions">
-          {isLoggedIn && user ? (
-            <div className="pt-header-user-group">
-              <div className="pt-header-user">
-                <div className="pt-header-user-text">
-                  <span className="pt-header-user-name">{user.name}</span>
-                  <span className="pt-header-user-plan">{user.plan}</span>
-                </div>
-                <span className="pt-avatar" aria-hidden="true">
-                  {user.initials}
-                </span>
-              </div>
-              <button
-                type="button"
-                className="pt-header-logout"
-                onClick={onLogout}
-                aria-label="Log out"
-              >
-                Log out
-              </button>
-            </div>
-          ) : user ? (
-            <div className="pt-header-user-group">
-              <div className="pt-header-user">
-                <div className="pt-header-user-text">
-                  <span className="pt-header-user-name">{user.name}</span>
-                  <span className="pt-header-user-plan">{user.plan}</span>
-                </div>
-                <span className="pt-avatar" aria-hidden="true">
-                  {user.initials}
-                </span>
-              </div>
-            </div>
+          {isLoggedIn ? (
+            <button
+              type="button"
+              className="pt-header-login pt-glass"
+              onClick={onLogout}
+              aria-label="Log out"
+            >
+              Log out
+            </button>
           ) : (
             <button
               type="button"
-              className="pt-header-login"
+              className="pt-header-login pt-glass"
               onClick={onLogin}
               aria-label="Log in"
             >

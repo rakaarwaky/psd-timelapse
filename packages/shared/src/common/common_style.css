@@ -688,3 +688,37 @@ input:focus-visible {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* ---------------------------------------------------------------------------
+ * Glass login/logout action (header). Combines `.pt-glass` glassmorphism
+ * (translucent gradient, backdrop blur, subtle border) with a pill control.
+ * ------------------------------------------------------------------------- */
+.pt-header-login {
+  appearance: none;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  color: var(--pt-on-surface, #fff);
+  padding: 0.5rem 1.1rem;
+  border-radius: 9999px;
+  /* `.pt-glass` supplies background + blur + border; do not override them. */
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.05s ease;
+}
+
+.pt-header-login:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+.pt-header-login:active {
+  transform: translateY(1px);
+}
+
+.pt-header-login:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.4);
+  outline-offset: 2px;
+}

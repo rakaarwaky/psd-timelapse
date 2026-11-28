@@ -70,7 +70,7 @@ describe("HeaderMenu passive surface", () => {
     expect(within(navigation).getByRole("link", { name: /Studio/ })).not.toHaveAttribute("aria-current");
   });
 
-  it("renders the user profile only when supplied", () => {
+  it("does not render a user profile chip even when `user` is supplied", () => {
     const { rerender } = renderHeader();
     expect(screen.queryByText("Ada Lovelace")).not.toBeInTheDocument();
 
@@ -84,9 +84,11 @@ describe("HeaderMenu passive surface", () => {
         user={{ name: "Ada Lovelace", plan: "Studio", initials: "AL" }}
       />,
     );
-    expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
-    expect(screen.getByText("Studio", { selector: ".pt-header-user-plan" })).toBeInTheDocument();
-    expect(screen.getByText("AL")).toBeInTheDocument();
+    // Profile chip removed; only the glass login/logout action is rendered.
+    expect(screen.queryByText("Ada Lovelace")).not.toBeInTheDocument();
+    expect(screen.queryByText("Studio", { selector: ".pt-header-user-plan" })).not.toBeInTheDocument();
+    expect(screen.queryByText("AL")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /log in/i })).toBeInTheDocument();
   });
 
   it("exposes mobile menu state and the mobile navigation when open", () => {
@@ -120,13 +122,19 @@ describe("HeaderMenu passive surface", () => {
     expect(screen.queryByRole("button", { name: /menu/i })).not.toBeInTheDocument();
   });
 
-  it("shows 'Log in' when logged out and user chip + 'Log out' when logged in", () => {
+  it("shows a glass 'Log in' when logged out and switches to 'Log out' when logged in (no profile chip)", () => {
     const { rerender } = renderHeader({ isLoggedIn: false });
-    expect(screen.getByRole("button", { name: /log in/i })).toBeInTheDocument();
+    const loginBtn = screen.getByRole("button", { name: /log in/i });
+    expect(loginBtn).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /log out/i })).not.toBeInTheDocument();
+    // Glass styling applied; hardcoded profile chip removed.
+    expect(loginBtn.className).toContain("pt-header-login");
+    expect(loginBtn.className).toContain("pt-glass");
     expect(screen.queryByText("Devin Atelier")).not.toBeInTheDocument();
+    expect(screen.queryByText("Pro License")).not.toBeInTheDocument();
+    expect(screen.queryByText("DA")).not.toBeInTheDocument();
 
-    // Logged in: user chip + Log out button, no Log in button.
+    // Logged in: glass "Log out" button, no "Log in", no profile chip.
     rerender(
       <HeaderMenu
         brandName="PSD Timelapse"
@@ -135,16 +143,14 @@ describe("HeaderMenu passive surface", () => {
         navLinks={links}
         isMobileMenuOpen={false}
         isLoggedIn={true}
-        user={{
-          name: "Devin Atelier",
-          plan: "Pro License",
-          initials: "DA",
-        }}
       />,
     );
-    expect(screen.getByText("Devin Atelier")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /log out/i })).toBeInTheDocument();
+    const logoutBtn = screen.getByRole("button", { name: /log out/i });
+    expect(logoutBtn).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /log in/i })).not.toBeInTheDocument();
+    expect(screen.queryByText("Devin Atelier")).not.toBeInTheDocument();
+    expect(logoutBtn.className).toContain("pt-header-login");
+    expect(logoutBtn.className).toContain("pt-glass");
 
     // Logout fires onLogout callback.
     const onLogout = vi.fn();
@@ -156,11 +162,6 @@ describe("HeaderMenu passive surface", () => {
         navLinks={links}
         isMobileMenuOpen={false}
         isLoggedIn={true}
-        user={{
-          name: "Devin Atelier",
-          plan: "Pro License",
-          initials: "DA",
-        }}
         onLogout={onLogout}
       />,
     );
