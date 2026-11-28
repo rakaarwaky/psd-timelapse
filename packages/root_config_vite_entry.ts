@@ -29,6 +29,12 @@ export default defineConfig({
   resolve: { alias: aliases },
   server: {
     port: 5173,
+    proxy: {
+      "/api": {
+        target: "http://127.0.0.1:8000",
+        changeOrigin: true,
+      },
+    },
   },
   test: {
     environment: "jsdom",
