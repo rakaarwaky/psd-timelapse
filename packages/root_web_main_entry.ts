@@ -77,6 +77,10 @@ export { Footer };
 // Home
 // ---------------------------------------------------------------------------
 
+/** Gated route the user requested while logged out; completed by handleLogin
+ * so authentication returns the user to the page they asked for. */
+let pendingGatedRoute: string | null = null;
+
 /**
  * Home route branch: renders HomePageLayout with all section surfaces
  * composed as ReactNode slots. Subscribes to homeStore via
@@ -365,6 +369,7 @@ function QueueRoot() {
         user: APP_USER,
         isLoggedIn: hasSessionToken(),
         onLogin: () => {
+          pendingGatedRoute = "queue";
           window.location.hash = "#";
           homeStore.setLoginOpen(true);
         },
@@ -390,6 +395,7 @@ function GalleryRoot() {
         user: APP_USER,
         isLoggedIn: hasSessionToken(),
         onLogin: () => {
+          pendingGatedRoute = "gallery";
           window.location.hash = "#";
           homeStore.setLoginOpen(true);
         },
@@ -415,6 +421,7 @@ function StudioRoot() {
         user: APP_USER,
         isLoggedIn: hasSessionToken(),
         onLogin: () => {
+          pendingGatedRoute = "studio";
           window.location.hash = "#";
           homeStore.setLoginOpen(true);
         },
@@ -429,15 +436,19 @@ function StudioRoot() {
 /** Clear the session token and return to Home. */
 function handleLogout(): void {
   clearSessionToken();
+  pendingGatedRoute = null;
   homeStore.setLoginOpen(false);
   window.location.hash = "#";
 }
 
-/** Login success handler: store the token (already stored by `login`), then
- * return to Home if the current page is gated. */
+/** Login success handler: store the token (already stored by `login`), close
+ * the prompt, and continue to the gated route the user originally requested
+ * (Home when the prompt was opened manually). */
 function handleLogin(): void {
   homeStore.setLoginOpen(false);
-  window.location.hash = "#";
+  const target = pendingGatedRoute;
+  pendingGatedRoute = null;
+  window.location.hash = target ? `#${target}` : "#";
 }
 
 // Route resolution: app routes win, then the home table, then the
@@ -448,9 +459,14 @@ export function resolveRootComponent(): ComponentType<{}> {
   const hash = rawHash ? `/${rawHash}` : window.location.pathname;
 
   // Route guard: Queue/Studio/Gallery require a session token. A logged-out
-  // user lands on Home instead, which shows a LoginSurface prompt.
+  // user is redirected to Home with the login prompt opened, and the intended
+  // route is remembered so handleLogin can return them after authenticating.
+  // The hash is reset so re-clicking the same nav link re-fires hashchange.
   const gatedRoutes = new Set(["/queue", "/gallery", "/studio"]);
   if (gatedRoutes.has(hash) && !hasSessionToken()) {
+    pendingGatedRoute = rawHash || null;
+    homeStore.setLoginOpen(true);
+    if (rawHash) window.location.hash = "#";
     return HomeRoot;
   }
   if (hash === "/queue") return QueueRoot;
