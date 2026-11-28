@@ -18,7 +18,6 @@ import {
   createElement,
   useState,
   useEffect,
-  useCallback,
   useSyncExternalStore,
 } from "react";
 import { createRoot } from "react-dom/client";
@@ -68,8 +67,8 @@ import {
   GalleryContainer,
 } from "./root_web_gallery_container.js";
 
-// Shared header + hero re-exported for AES506 surface-orphan compliance.
-export { HeaderMenu, HeaderMenuHero };
+// Shared header re-exported for AES506 surface-orphan compliance.
+export { HeaderMenu };
 
 // Shared footer re-exported for AES506 surface-orphan compliance.
 export { Footer };

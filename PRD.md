@@ -88,7 +88,7 @@ Layers are classified (`NONE`, `BRUSH`, `DRAG`) and assigned sequential timing c
 2. The system computes sequential timing for each layer.
 3. The timing data is passed to Animator for motion generation.
 
-### PR-PSD-003: cli
+### PR-PSD-003: auth
 
 #### User Stories
 
@@ -106,7 +106,7 @@ Renderer encodes H.264 MP4 at 1080x1920, 30fps, CRF 18 from Compositor's scene g
 2. Renderer encodes H.264 MP4 at 1080x1920, 30fps, CRF 18.
 3. The MP4 output is written to the configured output directory.
 
-### PR-PSD-004: client
+### PR-PSD-004: cli
 
 #### User Stories
 
@@ -124,7 +124,7 @@ Compositor assembles camera projections, canvas mapping, and frame composition f
 2. Compositor assembles scene graph frames.
 3. Frames are handed to Renderer for MP4 encoding.
 
-### PR-PSD-005: compositor
+### PR-PSD-005: client
 
 #### User Stories
 
@@ -142,7 +142,7 @@ Gallery surface lists completed renders with featured highlight, recent grid, an
 2. Featured render and recent grid are displayed.
 3. User downloads or plays a completed render.
 
-### PR-PSD-006: footer
+### PR-PSD-006: compositor
 
 #### User Stories
 
@@ -160,7 +160,7 @@ Homepage surface renders hero, features grid, showcase reel, workflow steps, CTA
 2. Marketing sections are rendered with shared design tokens.
 3. CTA links route to studio or queue pages.
 
-### PR-PSD-007: gallery
+### PR-PSD-007: footer
 
 #### User Stories
 
@@ -178,7 +178,7 @@ Queue surface shows active, queued, and completed jobs with pause and cancel con
 2. Active and completed jobs are displayed.
 3. User pauses or cancels a queued job.
 
-### PR-PSD-008: header
+### PR-PSD-008: gallery
 
 #### User Stories
 
@@ -196,7 +196,7 @@ Renderer encodes scene graph frames into H.264 MP4 at 1080x1920, 30fps, CRF 18.
 2. Frames are encoded to H.264 MP4.
 3. The MP4 is written to the output directory.
 
-### PR-PSD-009: home
+### PR-PSD-009: header
 
 #### User Stories
 
@@ -214,7 +214,7 @@ Scripting module reads the PSD file, classifies layers, computes sequential timi
 2. Layers are classified and timing is computed.
 3. The scripting manifest is written for Animator.
 
-### PR-PSD-010: psd
+### PR-PSD-010: home
 
 #### User Stories
 
@@ -232,7 +232,7 @@ Shared module provides taxonomy value objects, state constants, and common error
 2. Modules import shared types.
 3. No module duplicates shared definitions.
 
-### PR-PSD-011: queue
+### PR-PSD-011: psd
 
 #### User Stories
 
@@ -250,7 +250,7 @@ Scripting module reads the PSD file, classifies layers, computes sequential timi
 2. Layers are classified and timing is computed.
 3. The scripting manifest is written for Animator.
 
-### PR-PSD-012: renderer
+### PR-PSD-012: queue
 
 #### User Stories
 
@@ -268,7 +268,7 @@ Shell surface is a passive React layout (`ShellLayout`) that composes the shared
 2. `ShellLayout` renders the header, optional hero, content, and footer slots.
 3. The `pt-shell pt-app-page` wrapper activates the shared dark glassmorphism canvas.
 
-### PR-PSD-013: scripting
+### PR-PSD-013: renderer
 
 #### User Stories
 
@@ -286,7 +286,7 @@ Studio landing surface is a passive React surface that sells Timelapse Studio wi
 2. Studio landing page renders.
 3. CTA routes to the dashboard.
 
-### PR-PSD-014: shell
+### PR-PSD-014: scripting
 
 #### User Stories
 
@@ -304,7 +304,7 @@ Studio landing surface is a passive React surface that sells Timelapse Studio wi
 2. Studio landing page renders.
 3. CTA routes to the dashboard.
 
-### PR-PSD-015: studio
+### PR-PSD-015: shell
 
 #### User Stories
 
@@ -322,7 +322,25 @@ System module provides configuration, evidence, logging, progress, pipeline, and
 2. Pipeline progress is tracked.
 3. Evidence and logs are written.
 
-### PR-PSD-016: system
+### PR-PSD-016: studio
+
+#### User Stories
+
+| As a | I want | So that | Priority |
+|------|--------|---------|----------|
+| Operator | to have system configuration and logging | The pipeline runs with proper evidence and diagnostics | P0 |
+
+#### Proposed Solution
+
+System module provides configuration, evidence, logging, progress, pipeline, and workspace capabilities for the render pipeline.
+
+#### Main User Flow
+
+1. System configuration is loaded.
+2. Pipeline progress is tracked.
+3. Evidence and logs are written.
+
+### PR-PSD-017: system
 
 #### User Stories
 
