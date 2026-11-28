@@ -1,3 +1,5 @@
+// @vitest-environment node
+
 /**
  * Unit tests for the Vite dev-server /api proxy config.
  */
