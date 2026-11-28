@@ -24,6 +24,8 @@ export interface LoginSurfaceProps {
   loading?: boolean;
   /** Fires when the user wants to dismiss the shown error. */
   onDismissError?: () => void;
+  /** Focus the username field on mount (used when the form is a modal). */
+  autoFocusUsername?: boolean;
 }
 
 /**
@@ -36,6 +38,7 @@ export function LoginSurface({
   error = null,
   loading = false,
   onDismissError,
+  autoFocusUsername = false,
 }: LoginSurfaceProps) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -68,6 +71,13 @@ export function LoginSurface({
             role="alert"
             data-testid="login-error"
           >
+            <span
+              className="material-symbols-outlined pt-login-error-icon"
+              aria-hidden="true"
+            >
+              error
+            </span>
+            <span className="pt-login-error-text">{error}</span>
             <button
               type="button"
               className="pt-login-error-dismiss"
@@ -76,7 +86,6 @@ export function LoginSurface({
             >
               ×
             </button>
-            {error}
           </div>
         ) : null}
 
@@ -91,6 +100,7 @@ export function LoginSurface({
             autoCapitalize="none"
             autoComplete="username"
             required
+            autoFocus={autoFocusUsername}
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             disabled={loading}
