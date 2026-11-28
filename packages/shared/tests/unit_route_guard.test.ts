@@ -252,4 +252,72 @@ describe("route guard login prompt (redirect to Home opens LoginSurface)", () =>
     fireEvent.click(document.querySelector(".pt-login-overlay")!);
     expect(screen.queryByTestId("login-modal")).not.toBeInTheDocument();
   });
+
+  it("closes the login modal via the header close button", async () => {
+    clearSessionToken();
+    setHash("studio");
+
+    render(createElement(resolveRootComponent()));
+    expect(screen.getByTestId("login-modal")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByTestId("login-close"));
+    expect(screen.queryByTestId("login-modal")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Log in" })).toBeInTheDocument();
+  });
+
+  it("autofocuses the username field when the modal opens", async () => {
+    clearSessionToken();
+    setHash("studio");
+
+    render(createElement(resolveRootComponent()));
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByTestId("login-username"));
+    });
+  });
+
+  it("traps Tab focus inside the login modal", () => {
+    clearSessionToken();
+    setHash("queue");
+
+    render(createElement(resolveRootComponent()));
+
+    const modal = screen.getByTestId("login-modal");
+    const focusable = Array.from(
+      modal.querySelectorAll<HTMLElement>(
+        "button:not([disabled]), input:not([disabled])",
+      ),
+    );
+    expect(focusable.length).toBeGreaterThanOrEqual(2);
+
+    // Tab from the last focusable wraps to the first.
+    focusable[focusable.length - 1]!.focus();
+    fireEvent.keyDown(window, { key: "Tab" });
+    expect(document.activeElement).toBe(focusable[0]);
+
+    // Shift+Tab from the first wraps to the last.
+    fireEvent.keyDown(window, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(focusable[focusable.length - 1]);
+  });
+
+  it("shows the error alert with a warning icon", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({
+        error: { code: "AUTH_INVALID", message: "Invalid username or password" },
+      }),
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    clearSessionToken();
+    setHash("gallery");
+
+    render(createElement(resolveRootComponent()));
+
+    await userEvent.type(screen.getByTestId("login-username"), "admin");
+    await userEvent.type(screen.getByTestId("login-password"), "wrong");
+    await userEvent.click(screen.getByTestId("login-submit"));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.querySelector(".pt-login-error-icon")).toBeInTheDocument();
+  });
 });

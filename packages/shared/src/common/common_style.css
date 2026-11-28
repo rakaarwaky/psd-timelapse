@@ -546,12 +546,50 @@ input:focus-visible {
 }
 
 .pt-login-modal {
+  position: relative;
   width: min(24rem, 100%);
   background: rgba(17, 23, 33, 0.97);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: var(--pt-radius-xl);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
   padding: var(--pt-space-xl);
+  animation: pt-login-in var(--pt-duration-base) var(--pt-ease);
+}
+
+@keyframes pt-login-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.pt-login-close {
+  position: absolute;
+  top: var(--pt-space-md);
+  right: var(--pt-space-md);
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 400 1.25rem/1 var(--pt-font-sans);
+  color: var(--pt-muted);
+  background: none;
+  border: none;
+  border-radius: var(--pt-radius-md);
+  cursor: pointer;
+  transition: color var(--pt-duration-fast) var(--pt-ease),
+    background var(--pt-duration-fast) var(--pt-ease);
+}
+
+.pt-login-close:hover {
+  color: var(--pt-on-surface);
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .pt-login-form {
@@ -570,8 +608,10 @@ input:focus-visible {
 }
 
 .pt-login-error {
-  position: relative;
-  padding: var(--pt-space-md) var(--pt-space-xl) var(--pt-space-md) var(--pt-space-lg);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pt-space-sm);
+  padding: var(--pt-space-md);
   font: 400 0.8125rem/1.5 var(--pt-font-sans);
   color: var(--pt-error);
   background: rgba(147, 0, 10, 0.25);
@@ -579,18 +619,25 @@ input:focus-visible {
   border-radius: var(--pt-radius-md);
 }
 
+.pt-login-error-icon {
+  font-size: 1.125rem;
+  flex-shrink: 0;
+}
+
+.pt-login-error-text {
+  flex: 1;
+}
+
 .pt-login-error-dismiss {
-  position: absolute;
-  top: 50%;
-  right: var(--pt-space-sm);
-  transform: translateY(-50%);
   width: 1.5rem;
   height: 1.5rem;
   padding: 0;
+  flex-shrink: 0;
   font: 400 1rem/1 var(--pt-font-sans);
   color: var(--pt-error);
   background: none;
   border: none;
+  border-radius: var(--pt-radius-sm);
   cursor: pointer;
 }
 

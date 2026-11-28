@@ -104,11 +104,34 @@ function HomeRoot() {
     setLoginError(null);
   };
 
-  // Escape closes the login modal while it is open.
+  // Escape closes the login modal while it is open; Tab is trapped inside it
+  // so keyboard focus never escapes the dialog.
   useEffect(() => {
     if (!state.loginOpen || loggedIn) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeLoginPrompt();
+      if (event.key === "Escape") {
+        closeLoginPrompt();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const modal = document.querySelector<HTMLElement>(".pt-login-modal");
+      if (!modal) return;
+      const focusable = Array.from(
+        modal.querySelectorAll<HTMLElement>(
+          "button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex='-1'])",
+        ),
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !modal.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !modal.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -318,7 +341,19 @@ function HomeRoot() {
             "aria-label": "Log in to continue",
             "data-testid": "login-modal",
           },
+          createElement(
+            "button",
+            {
+              type: "button",
+              className: "pt-login-close",
+              "aria-label": "Close login prompt",
+              "data-testid": "login-close",
+              onClick: closeLoginPrompt,
+            },
+            "\u00d7",
+          ),
           createElement(LoginSurface, {
+            autoFocusUsername: true,
             onLogin: async (credentials) => {
               setLoginLoading(true);
               setLoginError(null);
