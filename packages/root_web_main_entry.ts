@@ -149,16 +149,8 @@ function HomeRoot() {
       { id: "gallery", label: "Gallery", href: "#gallery" },
     ],
     isMobileMenuOpen: state.isMobileMenuOpen,
-    // The placeholder profile chip only makes sense for a real session; when
-    // logged out the header shows its "Log in" action instead (per the
-    // HeaderMenu contract), which reopens the login modal.
-    user: loggedIn
-      ? {
-          name: "Devin Atelier",
-          plan: "Pro License",
-          initials: "DA",
-        }
-      : undefined,
+    // No profile chip: the header renders a glass login/logout action.
+    // "Log in" reopens the login modal; "Log out" clears the session.
     isLoggedIn: loggedIn,
     onLogin: () => {
       homeStore.setLoginOpen(true);
@@ -398,12 +390,6 @@ const APP_NAV_LINKS = [
   { id: "gallery", label: "Gallery", href: "#gallery" },
 ];
 
-const APP_USER = {
-  name: "Devin Atelier",
-  plan: "Pro License",
-  initials: "DA",
-};
-
 const APP_HEADER = {
   brandName: "Timelapse Studio",
   brandIcon: "motion_photos_on",
@@ -428,7 +414,6 @@ function QueueRoot() {
         activePage: "queue",
         navLinks: APP_NAV_LINKS,
         isMobileMenuOpen: false,
-        user: APP_USER,
         isLoggedIn: hasSessionToken(),
         onLogin: () => {
           pendingGatedRoute = "queue";
@@ -454,7 +439,6 @@ function GalleryRoot() {
         activePage: "gallery",
         navLinks: APP_NAV_LINKS,
         isMobileMenuOpen: false,
-        user: APP_USER,
         isLoggedIn: hasSessionToken(),
         onLogin: () => {
           pendingGatedRoute = "gallery";
@@ -480,7 +464,6 @@ function StudioRoot() {
         activePage: "studio",
         navLinks: APP_NAV_LINKS,
         isMobileMenuOpen: false,
-        user: APP_USER,
         isLoggedIn: hasSessionToken(),
         onLogin: () => {
           pendingGatedRoute = "studio";
