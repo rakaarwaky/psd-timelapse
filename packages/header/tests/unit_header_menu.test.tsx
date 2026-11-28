@@ -120,6 +120,54 @@ describe("HeaderMenu passive surface", () => {
     expect(screen.queryByRole("button", { name: /menu/i })).not.toBeInTheDocument();
   });
 
+  it("shows 'Log in' when logged out and user chip + 'Log out' when logged in", () => {
+    const { rerender } = renderHeader({ isLoggedIn: false });
+    expect(screen.getByRole("button", { name: /log in/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /log out/i })).not.toBeInTheDocument();
+    expect(screen.queryByText("Devin Atelier")).not.toBeInTheDocument();
+
+    // Logged in: user chip + Log out button, no Log in button.
+    rerender(
+      <HeaderMenu
+        brandName="PSD Timelapse"
+        brandIcon="motion_photos_on"
+        queueCount={0}
+        navLinks={links}
+        isMobileMenuOpen={false}
+        isLoggedIn={true}
+        user={{
+          name: "Devin Atelier",
+          plan: "Pro License",
+          initials: "DA",
+        }}
+      />,
+    );
+    expect(screen.getByText("Devin Atelier")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /log out/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /log in/i })).not.toBeInTheDocument();
+
+    // Logout fires onLogout callback.
+    const onLogout = vi.fn();
+    rerender(
+      <HeaderMenu
+        brandName="PSD Timelapse"
+        brandIcon="motion_photos_on"
+        queueCount={0}
+        navLinks={links}
+        isMobileMenuOpen={false}
+        isLoggedIn={true}
+        user={{
+          name: "Devin Atelier",
+          plan: "Pro License",
+          initials: "DA",
+        }}
+        onLogout={onLogout}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /log out/i }));
+    expect(onLogout).toHaveBeenCalledOnce();
+  });
+
   it("renders without error at representative prop states", () => {
     // The component is viewport-agnostic; the responsive grid lives in shared
     // styles.css (out of scope). This is a render-smoke test across open/closed states.

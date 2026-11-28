@@ -2,12 +2,15 @@ import type { ReactNode } from "react";
 
 export interface HomePageLayoutProps {
   header: ReactNode;
-  hero: ReactNode;
-  features: ReactNode;
-  showcase: ReactNode;
-  workflow: ReactNode;
-  cta: ReactNode;
-  footer: ReactNode;
+  hero?: ReactNode;
+  features?: ReactNode;
+  showcase?: ReactNode;
+  workflow?: ReactNode;
+  cta?: ReactNode;
+  footer?: ReactNode;
+  /** Optional overlay rendered in place of hero/features/showcase/workflow/cta
+   * (e.g. the login surface when the login prompt is open). */
+  children?: ReactNode;
 }
 
 /**

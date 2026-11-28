@@ -31,6 +31,14 @@ export interface HeaderMenuProps {
   user?: UserProfile;
   /** Active page identifier — controls aria-current on nav links. */
   activePage?: string;
+  /** When true, renders a user profile chip + logout action; when false,
+   * renders a "Log in" action instead. */
+  isLoggedIn?: boolean;
+  /** Fires when the user chooses "Log in". */
+  onLogin?: () => void;
+  /** Fires when the user chooses "Log out". Clears the session token and
+   * returns to Home. */
+  onLogout?: () => void;
 }
 
 /**
@@ -46,6 +54,9 @@ export function HeaderMenu({
   onMenuToggle,
   user,
   activePage,
+  isLoggedIn = false,
+  onLogin,
+  onLogout,
 }: HeaderMenuProps) {
   const queueLabel =
     queueCount === 1 ? "1 item in queue" : `${queueCount} items in queue`;
@@ -102,7 +113,27 @@ export function HeaderMenu({
         </nav>
 
         <div className="pt-header-actions">
-          {user ? (
+          {isLoggedIn && user ? (
+            <div className="pt-header-user-group">
+              <div className="pt-header-user">
+                <div className="pt-header-user-text">
+                  <span className="pt-header-user-name">{user.name}</span>
+                  <span className="pt-header-user-plan">{user.plan}</span>
+                </div>
+                <span className="pt-avatar" aria-hidden="true">
+                  {user.initials}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="pt-header-logout"
+                onClick={onLogout}
+                aria-label="Log out"
+              >
+                Log out
+              </button>
+            </div>
+          ) : user ? (
             <div className="pt-header-user-group">
               <div className="pt-header-user">
                 <div className="pt-header-user-text">
@@ -114,7 +145,16 @@ export function HeaderMenu({
                 </span>
               </div>
             </div>
-          ) : null}
+          ) : (
+            <button
+              type="button"
+              className="pt-header-login"
+              onClick={onLogin}
+              aria-label="Log in"
+            >
+              Log in
+            </button>
+          )}
         </div>
       </div>
 

@@ -18,6 +18,12 @@ AUTH_TOKEN_ENV_VAR: Final = "PSD_API_AUTH_TOKEN"
 #: Environment variable holding the CSRF token (optional second factor).
 CSRF_TOKEN_ENV_VAR: Final = "PSD_API_CSRF_TOKEN"
 
+#: Environment variable holding the login username (required for login).
+AUTH_USERNAME_ENV_VAR: Final = "PSD_AUTH_USERNAME"
+
+#: Environment variable holding the hashed login password (required for login).
+AUTH_PASSWORD_HASH_ENV_VAR: Final = "PSD_AUTH_PASSWORD_HASH"
+
 #: HTTP header carrying the bearer token.
 AUTHORIZATION_HEADER: Final = "Authorization"
 
@@ -35,7 +41,9 @@ class SystemAuthHelper:
 
 __all__ = [
     "AUTHORIZATION_HEADER",
+    "AUTH_PASSWORD_HASH_ENV_VAR",
     "AUTH_TOKEN_ENV_VAR",
+    "AUTH_USERNAME_ENV_VAR",
     "CSRF_HEADER",
     "CSRF_TOKEN_ENV_VAR",
     "SystemAuthHelper",

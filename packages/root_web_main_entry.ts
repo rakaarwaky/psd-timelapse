@@ -5,6 +5,12 @@
  * Queue (#queue), Gallery (#gallery). All pages share one reusable header
  * (HeaderMenu). The Home page additionally renders the shared hero
  * (HeaderMenuHero) from header/.
+ *
+ * Auth (added): a bearer token issued by ``POST /api/auth/login`` is stored
+ * in sessionStorage. Queue/Studio/Gallery are gated behind it — a logged-out
+ * user is redirected to Home, which shows a LoginSurface. Home stays open to
+ * all. The header shows "Log in" when logged out and a user profile chip +
+ * "Log out" when logged in. Logout clears the token and returns to Home.
  */
 
 import {
@@ -12,6 +18,7 @@ import {
   createElement,
   useState,
   useEffect,
+  useCallback,
   useSyncExternalStore,
 } from "react";
 import { createRoot } from "react-dom/client";
@@ -19,6 +26,13 @@ import type { ComponentType } from "react";
 
 import { createWebDependencies } from "./root_web_container.js";
 import { ClientProvider } from "./shell/src/surface_client_hook.js";
+import {
+  clearSessionToken,
+  hasSessionToken,
+} from "./auth/src/common/utility_auth_session.js";
+import {
+  login,
+} from "./root_web_container_entry.js";
 
 // Home surfaces
 import { HomeHero } from "./home/src/surface_home_hero_view";
@@ -39,6 +53,9 @@ import { Footer } from "./footer/src/index";
 
 // Shared shell layout (AES506 orphan compliance: shell surface imported by root)
 import { ShellLayout } from "./shell/src/surface_shell_layout";
+
+// Login surface
+import { LoginSurface } from "./auth/src/index";
 
 // Smart containers (extracted to keep this entry file under AES301).
 import {
@@ -71,8 +88,61 @@ function HomeRoot() {
   const state = useSyncExternalStore(
     homeStore.subscribe,
     homeStore.getState,
-    () => ({ queueCount: 0, isMobileMenuOpen: false }),
+    () => ({ queueCount: 0, isMobileMenuOpen: false, loginOpen: false }),
   );
+
+  const loggedIn = hasSessionToken();
+
+  // When the login prompt is open and no session exists, render the login
+  // surface in place of the home hero so the user can authenticate before
+  // reaching a gated page.
+  if (state.loginOpen && !loggedIn) {
+    const header = createElement(HeaderMenu, {
+      brandName: "Timelapse Studio",
+      brandIcon: "motion_photos_on",
+      queueCount: state.queueCount,
+      activePage: "home",
+      navLinks: [
+        { id: "home", label: "Home", href: "#", active: true },
+        { id: "studio", label: "Studio", href: "#studio" },
+        { id: "queue", label: "Queue", href: "#queue" },
+        { id: "gallery", label: "Gallery", href: "#gallery" },
+      ],
+      isMobileMenuOpen: state.isMobileMenuOpen,
+      user: {
+        name: "Devin Atelier",
+        plan: "Pro License",
+        initials: "DA",
+      },
+      isLoggedIn: false,
+      onLogin: () => {},
+      onLogout: handleLogout,
+    });
+
+    return createElement(HomePageLayout, {
+      header,
+      hero: null,
+      features: null,
+      showcase: null,
+      workflow: null,
+      cta: null,
+      footer: null,
+      children: createElement(LoginSurface, {
+        onLogin: async (credentials) => {
+          try {
+            await login(credentials.username, credentials.password);
+            handleLogin();
+          } catch (err) {
+            homeStore.setLoginOpen(false);
+            throw err;
+          }
+        },
+        error: null,
+        loading: false,
+        onDismissError: () => homeStore.setLoginOpen(false),
+      }),
+    });
+  }
 
   const header = createElement(HeaderMenu, {
     brandName: "Timelapse Studio",
@@ -91,6 +161,11 @@ function HomeRoot() {
       plan: "Pro License",
       initials: "DA",
     },
+    isLoggedIn: hasSessionToken(),
+    onLogin: () => {
+      homeStore.setLoginOpen(true);
+    },
+    onLogout: handleLogout,
   });
 
   const hero = createElement(HomeHero, {
@@ -289,6 +364,12 @@ function QueueRoot() {
         navLinks: APP_NAV_LINKS,
         isMobileMenuOpen: false,
         user: APP_USER,
+        isLoggedIn: hasSessionToken(),
+        onLogin: () => {
+          window.location.hash = "#";
+          homeStore.setLoginOpen(true);
+        },
+        onLogout: handleLogout,
       }),
       footer: createElement(Footer, APP_FOOTER),
     },
@@ -308,6 +389,12 @@ function GalleryRoot() {
         navLinks: APP_NAV_LINKS,
         isMobileMenuOpen: false,
         user: APP_USER,
+        isLoggedIn: hasSessionToken(),
+        onLogin: () => {
+          window.location.hash = "#";
+          homeStore.setLoginOpen(true);
+        },
+        onLogout: handleLogout,
       }),
       footer: createElement(Footer, APP_FOOTER),
     },
@@ -327,11 +414,31 @@ function StudioRoot() {
         navLinks: APP_NAV_LINKS,
         isMobileMenuOpen: false,
         user: APP_USER,
+        isLoggedIn: hasSessionToken(),
+        onLogin: () => {
+          window.location.hash = "#";
+          homeStore.setLoginOpen(true);
+        },
+        onLogout: handleLogout,
       }),
       footer: createElement(Footer, APP_FOOTER),
     },
     createElement(StudioContainer),
   );
+}
+
+/** Clear the session token and return to Home. */
+function handleLogout(): void {
+  clearSessionToken();
+  homeStore.setLoginOpen(false);
+  window.location.hash = "#";
+}
+
+/** Login success handler: store the token (already stored by `login`), then
+ * return to Home if the current page is gated. */
+function handleLogin(): void {
+  homeStore.setLoginOpen(false);
+  window.location.hash = "#";
 }
 
 // Route resolution: app routes win, then the home table, then the
@@ -340,6 +447,13 @@ function StudioRoot() {
 export function resolveRootComponent(): ComponentType<{}> {
   const rawHash = window.location.hash.slice(1);
   const hash = rawHash ? `/${rawHash}` : window.location.pathname;
+
+  // Route guard: Queue/Studio/Gallery require a session token. A logged-out
+  // user lands on Home instead, which shows a LoginSurface prompt.
+  const gatedRoutes = new Set(["/queue", "/gallery", "/studio"]);
+  if (gatedRoutes.has(hash) && !hasSessionToken()) {
+    return HomeRoot;
+  }
   if (hash === "/queue") return QueueRoot;
   if (hash === "/gallery") return GalleryRoot;
   if (hash === "/studio") return StudioRoot;
