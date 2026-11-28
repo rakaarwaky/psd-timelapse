@@ -13,7 +13,7 @@ import {
   getSessionToken,
   hasSessionToken,
   setSessionToken,
-} from "../auth/src/common/utility_auth_session";
+} from "../shared/src/common/utility_auth_session";
 import { resolveRootComponent } from "../root_web_main_entry";
 
 // Route guard requires a real window.location.hash. jsdom gives us both.

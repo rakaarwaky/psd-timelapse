@@ -28,7 +28,7 @@ import { ClientProvider } from "./shell/src/surface_client_hook.js";
 import {
   clearSessionToken,
   hasSessionToken,
-} from "./auth/src/common/utility_auth_session.js";
+} from "./shared/src/common/utility_auth_session.js";
 import {
   login,
 } from "./root_web_container_entry.js";
