@@ -29,6 +29,16 @@ export default defineConfig({
   resolve: { alias: aliases },
   server: {
     port: 5173,
+    proxy: {
+      // Forward every /api/* call from the Vite dev server to the local
+      // FastAPI psd-api backend so login (and all client API traffic) reach
+      // http://127.0.0.1:8000 while developing against a live backend.
+      "/api": {
+        target: "http://127.0.0.1:8000",
+        changeOrigin: true,
+        secure: false,
+      },
+    },
   },
   test: {
     environment: "jsdom",
