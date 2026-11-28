@@ -126,6 +126,13 @@ export async function listCompletedRuns(
  * sessionStorage so mutating transport calls pick it up on the next request.
  * Throws on 401 (bad credentials) or 400 (login not configured).
  */
+class LoginFailedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "LoginFailedError";
+  }
+}
+
 export async function login(username: string, password: string): Promise<void> {
   const response = await fetch("/api/auth/login", {
     method: "POST",
@@ -140,12 +147,12 @@ export async function login(username: string, password: string): Promise<void> {
     } catch {
       /* keep default message */
     }
-    throw new Error(message);
+    throw new LoginFailedError(message);
   }
   const body = await response.json();
   const token = body?.token;
   if (!token || typeof token !== "string") {
-    throw new Error("Login succeeded but server returned no token");
+    throw new LoginFailedError("Login succeeded but server returned no token");
   }
   setSessionToken(token);
 }

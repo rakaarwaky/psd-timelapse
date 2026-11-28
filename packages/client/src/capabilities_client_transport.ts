@@ -18,9 +18,7 @@ import type {
   CauseVO,
   ClientRoutePathVO,
 } from "../../shared/src/client/taxonomy_client_vo.js";
-import {
-  getSessionToken,
-} from "../../auth/src/common/utility_auth_session.js";
+
 import { normalizeErrorEnvelope } from "../../shared/src/client/utility_client_parser.js";
 import { buildApiUrl } from "../../shared/src/client/utility_client_url.js";
 

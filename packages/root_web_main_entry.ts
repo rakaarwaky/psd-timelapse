@@ -46,7 +46,7 @@ import { homeStore } from "./home/src/surface_home_store";
 
 // Shared header (single source of truth for all pages); the shared hero import
 // below is used only by the Home page (Queue, Gallery, and Studio are hero-less).
-import { HeaderMenu, HeaderMenuHero } from "./header/src/index";
+import { HeaderMenu } from "./header/src/index";
 
 // Shared footer (single source of truth for all pages)
 import { Footer } from "./footer/src/index";

@@ -127,14 +127,14 @@ def hash_password(password: str) -> str:
     can check without knowing which algorithm produced it.
     """
     try:
-        import bcrypt  # type: ignore[import-not-found]
+        import bcrypt
 
         return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
     except ImportError:
         pass
 
     try:
-        from passlib.hash import bcrypt as passlib_bcrypt  # type: ignore[import-not-found]
+        from passlib.hash import bcrypt as passlib_bcrypt
 
         return passlib_bcrypt.using(rounds=12).hash(password)
     except ImportError:
@@ -178,7 +178,7 @@ def verify_password(password: str, stored_hash: str) -> bool:
 
 def _verify_bcrypt(password: str, stored_hash: str) -> bool:
     try:
-        import bcrypt  # type: ignore[import-not-found]
+        import bcrypt
 
         return bcrypt.checkpw(password.encode("utf-8"), stored_hash.encode("utf-8"))
     except ImportError:
@@ -222,7 +222,7 @@ def _verify_pbkdf2(password: str, stored_hash: str) -> bool:
 
 def _verify_passlib(password: str, stored_hash: str) -> bool:
     try:
-        from passlib.hash import bcrypt as passlib_bcrypt  # type: ignore[import-not-found]
+        from passlib.hash import bcrypt as passlib_bcrypt
 
         return passlib_bcrypt.verify(password, stored_hash)
     except (ImportError, ValueError, TypeError):
