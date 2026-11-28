@@ -100,6 +100,15 @@ from modules.shared.src.system.taxonomy_system_vo import (
 _LOGGER = logging.getLogger(LOGGER_NAME)
 
 
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+class LoginResponse(BaseModel):
+    ok: bool
+
+
 class StartRenderRequest(BaseModel):
     """Local PSD render request accepted by the API surface."""
 
@@ -191,6 +200,12 @@ class ApiController:
             methods=["POST"],
             response_model=CancelResponse,
             responses=error_responses(400, 404),
+        )
+        self.router.add_api_route(
+            "/auth/login",
+            self.login,
+            methods=["POST"],
+            response_model=LoginResponse,
         )
         self.router.add_api_route(
             "/renders/{run_id}/retry",
@@ -300,6 +315,18 @@ class ApiController:
             return run_handle_payload(response.handle)
         except SystemControllerError as exc:
             raise transport_error(exc) from exc
+
+    def login(self, request: LoginRequest) -> dict[str, object]:
+        from modules.shared.src.common.utility_common_account import verify_login
+
+        if not verify_login(request.username, request.password):
+            raise ApiTransportError(
+                status_code=401,
+                code=ApiErrorCode.REQUEST_INVALID.value,
+                message="invalid credentials",
+                stage=None,
+            )
+        return {"ok": True}
 
     def _managed_output_dirs(self) -> tuple[Path, ...]:
         """Return the directories this transport is allowed to write into."""
