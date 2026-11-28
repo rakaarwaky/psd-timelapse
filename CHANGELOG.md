@@ -2,6 +2,11 @@
 
 This changelog shows the current release in full plus a summary of the previous release.
 Older releases are available as git tags.
+## [1.4.1] - 2026-11-28
+
+### Fixed
+
+- *(router)* Open login prompt on gated routes and restore intended route after login
 ## [1.4.0] - 2026-11-28
 
 ### New
