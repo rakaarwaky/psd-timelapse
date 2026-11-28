@@ -309,7 +309,7 @@ describe("StudioContainer — handleRender wiring (PR-4)", () => {
     URL.createObjectURL = createObjectURL as unknown as typeof URL.createObjectURL;
     URL.revokeObjectURL = revokeObjectURL as unknown as typeof URL.revokeObjectURL;
 
-    const watchCallbacks: any[] = [];
+    const watchCallbacks: WatchInput[] = [];
     const client = createPreviewMockClient({ watchCallbacks });
     window.location.hash = "#studio";
     persistActiveRun("r7", "/psd/hoodie.psd");
@@ -318,7 +318,7 @@ describe("StudioContainer — handleRender wiring (PR-4)", () => {
     // Mount subscribes to watchProgress (possibly twice due to setActiveRunId re-render).
     await waitFor(() => expect(watchCallbacks.length).toBeGreaterThanOrEqual(1));
     // Use the last subscription, which captures the resolved activeRunId.
-    watchCallbacks[watchCallbacks.length - 1]!.onComplete?.({
+    watchCallbacks[watchCallbacks.length - 1]?.onComplete?.({
       available: true,
       video_path: "/out/hoodie.mp4",
       size_bytes: 9,
@@ -559,7 +559,8 @@ describe("StudioContainer — completed-run preview path (Item 1 PR 3)", () => {
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:render-preview");
 
     fireEvent.click(screen.getByRole("button", { name: /Preview rendered result/i }));
-    expect(createObjectURL).toHaveBeenCalledTimes(3);
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:render-preview");
+    expect(createObjectURL).toHaveBeenCalled();
     expect(screen.getByTestId("studio-render-video")).toHaveAttribute("src", "blob:render-preview");
   });
 

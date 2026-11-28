@@ -189,7 +189,7 @@ describe("QueueContainer — handleAddPsd dispatch (Item 2 PR 6)", () => {
     });
     const removeItemSpy = vi.spyOn(window.localStorage, "removeItem");
     await waitFor(() => expect(startCalls).toEqual(["/uploads/a.psd", "/uploads/b.psd"]));
-    expect(removeItemSpy).not.toHaveBeenCalledWith("pt-active-run");
+    expect(removeItemSpy).not.toHaveBeenCalled();
     expect(loadActiveRun()).toEqual({ runId: "run-2", inputPath: "/uploads/b.psd" });
     expect(loadQueuedRuns()).toEqual([]);
     expect(screen.getByRole("heading", { name: "b.psd" })).toBeInTheDocument();
