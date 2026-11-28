@@ -21,6 +21,6 @@ describe("Vite dev-server proxy", () => {
     expect(api).not.toBeNull();
     expect(api).toMatchObject({ target: "http://127.0.0.1:8000", changeOrigin: true });
     expect(api).not.toHaveProperty("rewrite");
-    expect(api).not.toHaveProperty("secure", true);
+    expect((api as { secure?: boolean }).secure ?? false).toBe(false);
   });
 });
