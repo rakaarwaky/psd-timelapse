@@ -3,12 +3,18 @@
  * AES103 prefix: unit_
  */
 
-import { screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { CompletedItem, QueuedItem } from "../src/surface_queue_component";
-import { makeRun, makeProgress, makeCompletedItem, renderQueue } from "./unit_queue_test_helpers";
+import {
+  makeRun,
+  makeProgress,
+  makeCompletedItem,
+  makeQueuedItem,
+  renderQueue,
+} from "./unit_queue_test_helpers";
 
 describe("QueueSurface — banner heads", () => {
   it("renders banner <h2> headings Queued, Active, Completed", () => {
@@ -334,5 +340,95 @@ describe("QueueSurface — header", () => {
   it("shows Idle when no run is active", () => {
     renderQueue();
     expect(screen.getByText("Idle")).toBeInTheDocument();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Add PSD picker + queued-row remove contract (merged plan Item 2, PR 5)
+// ---------------------------------------------------------------------------
+
+describe("QueueSurface — Add PSD control (Item 2 PR 5)", () => {
+  it("emits the chosen File through onAddPsd and never navigates", async () => {
+    const user = userEvent.setup();
+    const onAddPsd = vi.fn();
+    renderQueue({ onAddPsd });
+
+    const control = screen.getByTestId("pt-queue-add");
+    expect(control.tagName).toBe("BUTTON");
+    await user.click(control);
+
+    const file = new File(["psd"], "hoodie.psd", { type: "image/vnd.adobe.photoshop" });
+    const input = screen.getByTestId("pt-queue-add-input") as HTMLInputElement;
+    expect(input.accept).toBe(".psd");
+    Object.defineProperty(input, "files", { value: [file] });
+    fireEvent.change(input);
+
+    expect(onAddPsd).toHaveBeenCalledTimes(1);
+    expect(onAddPsd).toHaveBeenCalledWith(file);
+  });
+
+  it("does not throw when onAddPsd is absent (optional no-op)", async () => {
+    const user = userEvent.setup();
+    renderQueue();
+    await user.click(screen.getByTestId("pt-queue-add"));
+    const input = screen.getByTestId("pt-queue-add-input") as HTMLInputElement;
+    Object.defineProperty(input, "files", {
+      value: [new File(["psd"], "hoodie.psd", { type: "image/vnd.adobe.photoshop" })],
+    });
+    expect(() => fireEvent.change(input)).not.toThrow();
+  });
+});
+
+describe("QueueSurface — queued-row remove contract (Item 2 PR 5)", () => {
+  it("calls onRemoveQueued (not onCancel) when removing a queued row", async () => {
+    vi.useFakeTimers();
+    try {
+      const onRemoveQueued = vi.fn();
+      const onCancel = vi.fn();
+      renderQueue({
+        queued: [makeQueuedItem()],
+        onRemoveQueued,
+        onCancel,
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "Cancel queued item pending.psd" }));
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(onRemoveQueued).toHaveBeenCalledWith("q1");
+      expect(onCancel).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("falls back to onCancel when onRemoveQueued is absent", async () => {
+    vi.useFakeTimers();
+    try {
+      const onCancel = vi.fn();
+      renderQueue({
+        queued: [makeQueuedItem()],
+        onCancel,
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Cancel queued item pending.psd" }));
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(onCancel).toHaveBeenCalledWith("q1");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("QueueSurface — completed-card gallery navigation (Item 3 PR 12)", () => {
+  it("invokes onViewInGallery with the completed item id", async () => {
+    const onViewInGallery = vi.fn();
+    renderQueue({
+      completed: [makeCompletedItem()],
+      onViewInGallery,
+    });
+    fireEvent.click(screen.getByTestId("pt-queue-done-view"));
+    expect(onViewInGallery).toHaveBeenCalledWith("c1");
   });
 });

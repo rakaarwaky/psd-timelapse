@@ -17,6 +17,9 @@ import {
   persistActiveRun,
   clearActiveRun,
   loadCompletedRuns,
+  loadQueuedRuns,
+  persistQueuedRuns,
+  clearQueuedRuns,
 } from "../../root_run_container";
 import {
   saveCompletedRuns,
@@ -179,5 +182,61 @@ describe("QueueContainer — loadCompletedRuns error resilience", () => {
     });
     expect(loadCompletedRuns()).toEqual([]);
     spy.mockRestore();
+  });
+});
+// ---------------------------------------------------------------------------
+// Queued-run persistence (merged plan Item 2, PR 5)
+// ---------------------------------------------------------------------------
+
+describe("QueueContainer — queued-run storage", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("round-trips queued records through persist/load", () => {
+    persistQueuedRuns([
+      { id: "q1", inputPath: "/uploads/a.psd", sizeBytes: 1024 },
+      { id: "q2", inputPath: "/uploads/b.psd", sizeBytes: null },
+    ]);
+    const loaded = loadQueuedRuns();
+    expect(loaded).toEqual([
+      { id: "q1", inputPath: "/uploads/a.psd", sizeBytes: 1024 },
+      { id: "q2", inputPath: "/uploads/b.psd", sizeBytes: null },
+    ]);
+  });
+
+  it("persists under the pt-queued-runs key", () => {
+    persistQueuedRuns([{ id: "q1", inputPath: "/uploads/a.psd" }]);
+    expect(JSON.parse(localStorage.getItem("pt-queued-runs")!)).toEqual([
+      { id: "q1", inputPath: "/uploads/a.psd" },
+    ]);
+  });
+
+  it("loadQueuedRuns returns [] when nothing is stored", () => {
+    expect(loadQueuedRuns()).toEqual([]);
+  });
+
+  it("loadQueuedRuns returns [] for corrupt JSON", () => {
+    localStorage.setItem("pt-queued-runs", "{not valid json");
+    expect(loadQueuedRuns()).toEqual([]);
+  });
+
+  it("clearQueuedRuns removes the persisted list", () => {
+    persistQueuedRuns([{ id: "q1", inputPath: "/uploads/a.psd" }]);
+    clearQueuedRuns();
+    expect(loadQueuedRuns()).toEqual([]);
+    expect(localStorage.getItem("pt-queued-runs")).toBeNull();
+  });
+
+  it("survives storage unavailability without throwing", () => {
+    const getItem = localStorage.getItem;
+    localStorage.getItem = () => {
+      throw new Error("storage unavailable");
+    };
+    try {
+      expect(loadQueuedRuns()).toEqual([]);
+    } finally {
+      localStorage.getItem = getItem;
+    }
   });
 });

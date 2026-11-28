@@ -5,14 +5,18 @@
  * AES103 prefix: acceptance_
  */
 
-import { screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi, beforeEach } from "vitest";
 import { createElement } from "react";
 
 import { QueueSurface } from "../src/surface_queue_component";
 import type { CompletedItem, QueuedItem } from "../src/surface_queue_component";
 import { executeMock, makeOnCancel, makeRun, makeProgress, noop, renderQueue } from "./unit_queue_test_helpers";
+import { ClientProvider } from "../../shell/src/surface_client_hook";
+import { QueueContainer } from "../../root_web_queue_container";
+import { loadActiveRun, loadQueuedRuns } from "../../root_run_container";
+import type { IClientAggregate } from "../../shared/src/client/contract_client_aggregate";
 
 describe("Queue acceptance — idle to active to completed progression", () => {
   it("progresses idle → active → completed through the full render lifecycle", () => {
@@ -217,5 +221,134 @@ describe("Queue acceptance — placeholder states when empty", () => {
     expect(screen.getByRole("region", { name: "Active processing" })).toHaveTextContent("No active render");
     expect(screen.getByRole("region", { name: "Queued renders" })).toHaveTextContent("pending.psd");
     expect(screen.getByText("01")).toBeInTheDocument();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Container-driven full flow (merged plan Item 2 PR 7): Add PSD drives the
+// real QueueContainer through idle → active → queued → promotion → completed.
+// ---------------------------------------------------------------------------
+
+type ExecuteInput = { operation: string; [key: string]: unknown };
+
+type OnComplete = (meta: {
+  available: boolean;
+  video_path: string | null;
+  size_bytes: number | null;
+  state: string;
+}) => void;
+
+function makeFlowClient(options: {
+  startCalls: string[];
+  watchCallbacks: Array<{ onComplete?: OnComplete }>;
+}): IClientAggregate {
+  return {
+    execute: vi.fn(async (input: ExecuteInput) => {
+      switch (input.operation) {
+        case "upload_file":
+          return { uploadPath: { value: `/uploads/${(input.file as File).name}` } };
+        case "start_render":
+          options.startCalls.push((input.inputPath as { value: string }).value);
+          return { handle: { runId: { value: `run-${options.startCalls.length}` } } };
+        case "watch_progress":
+          options.watchCallbacks.push(input as never);
+          return { unsubscribe: () => undefined };
+        case "list_completed_runs":
+          return { completedRuns: [] };
+        case "cancel":
+          return { cancelled: { value: true } };
+        default:
+          return {};
+      }
+    }),
+  } as unknown as IClientAggregate;
+}
+
+function addFile(name: string): void {
+  const input = screen.getByTestId("pt-queue-add-input") as HTMLInputElement;
+  Object.defineProperty(input, "files", {
+    value: [new File(["psd"], name, { type: "image/vnd.adobe.photoshop" })],
+    configurable: true,
+  });
+  fireEvent.change(input);
+}
+
+describe("Queue acceptance — container-driven Add PSD full flow (Item 2 PR 7)", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it("drives Add PSD → active row → queued card → promotion → completed card", async () => {
+    const startCalls: string[] = [];
+    const watchCallbacks: Array<{ onComplete?: OnComplete }> = [];
+    const client = makeFlowClient({ startCalls, watchCallbacks });
+
+    render(<ClientProvider client={client}><QueueContainer /></ClientProvider>);
+
+    // First add (idle): uploads and starts render 1, active row appears.
+    addFile("first.psd");
+    await waitFor(() => expect(startCalls).toEqual(["/uploads/first.psd"]));
+    expect(
+      await screen.findByRole("heading", { name: "first.psd" }),
+    ).toBeInTheDocument();
+    expect(loadQueuedRuns()).toEqual([]);
+
+    // Second add while busy: enqueued as a queued card, no second render.
+    addFile("second.psd");
+    await waitFor(() =>
+      expect(loadQueuedRuns().map((r) => r.inputPath)).toEqual(["/uploads/second.psd"]),
+    );
+    expect(await screen.findByText("second.psd")).toBeInTheDocument();
+    expect(startCalls).toEqual(["/uploads/first.psd"]);
+    expect(loadActiveRun()).toEqual({ runId: "run-1", inputPath: "/uploads/first.psd" });
+
+    // Run 1 completes: completed card commits, queued head is promoted.
+    act(() => {
+      watchCallbacks[0]!.onComplete?.({
+        available: true,
+        video_path: "/out/first.mp4",
+        size_bytes: 2048,
+        state: "completed",
+      });
+    });
+
+    await waitFor(() => expect(startCalls).toEqual(["/uploads/first.psd", "/uploads/second.psd"]));
+    expect(loadActiveRun()).toEqual({ runId: "run-2", inputPath: "/uploads/second.psd" });
+    expect(loadQueuedRuns()).toEqual([]);
+    expect(
+      await screen.findByRole("heading", { name: "second.psd" }),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      const stored = JSON.parse(localStorage.getItem("pt-completed-runs")!);
+      expect(
+        stored.some((c: { id: string; outputPath?: string }) => c.id === "run-1" && c.outputPath === "/out/first.mp4"),
+      ).toBe(true);
+    });
+
+    // Run 2 completes: queue drains fully, completed card remains.
+    act(() => {
+      watchCallbacks[1]!.onComplete?.({
+        available: true,
+        video_path: "/out/second.mp4",
+        size_bytes: 4096,
+        state: "completed",
+      });
+    });
+
+    await waitFor(() => expect(loadQueuedRuns()).toEqual([]));
+    // pt-active-run survives completion by design (Studio consumes it on mount);
+    // only the React active-run state clears.
+    expect(loadActiveRun()).toEqual({ runId: "run-2", inputPath: "/uploads/second.psd" });
+    expect(screen.getByText("No active render.")).toBeInTheDocument();
+    const completedSection = screen.getByRole("region", { name: "Completed renders" });
+    expect(completedSection).toHaveTextContent("first.psd");
+    expect(completedSection).toHaveTextContent("second.psd");
+    await waitFor(() => {
+      const stored = JSON.parse(localStorage.getItem("pt-completed-runs")!);
+      expect(
+        stored.some((c: { id: string; outputPath?: string }) => c.id === "run-2" && c.outputPath === "/out/second.mp4"),
+      ).toBe(true);
+    });
   });
 });

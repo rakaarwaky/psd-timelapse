@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { render } from "@testing-library/react";
 import { vi } from "vitest";
 
-import type { ProgressSnapshot, RunHandle, CompletedItem } from "../src/surface_queue_component";
+import type { ProgressSnapshot, QueuedItem, RunHandle, CompletedItem } from "../src/surface_queue_component";
 import { QueueSurface } from "../src/surface_queue_component";
 import type { QueueSurfaceProps } from "../src/surface_queue_component";
 
@@ -16,6 +16,10 @@ export function makeProgress(overrides: Partial<ProgressSnapshot> = {}): Progres
 
 export function makeCompletedItem(overrides: Partial<CompletedItem> = {}): CompletedItem {
   return { id: "c1", inputPath: "/data/input/ok.psd", durationSeconds: 60, outputPath: "/data/out/ok.mp4", ...overrides };
+}
+
+export function makeQueuedItem(overrides: Partial<QueuedItem> = {}): QueuedItem {
+  return { id: "q1", inputPath: "/data/input/pending.psd", sizeBytes: 2048, position: 1, ...overrides };
 }
 
 export function noop() {}

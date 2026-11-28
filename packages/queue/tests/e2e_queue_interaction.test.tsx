@@ -5,13 +5,17 @@
  * AES103 prefix: e2e_
  */
 
-import { screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi, beforeEach } from "vitest";
 import { createElement } from "react";
 
 import { QueueSurface } from "../src/surface_queue_component";
 import type { CompletedItem, QueuedItem } from "../src/surface_queue_component";
+import { ClientProvider } from "../../shell/src/surface_client_hook";
+import { QueueContainer } from "../../root_web_queue_container";
+import { loadActiveRun, loadQueuedRuns } from "../../root_run_container";
+import type { IClientAggregate } from "../../shared/src/client/contract_client_aggregate";
 import { executeMock, makeOnCancel, makeRun, makeProgress, noop, renderQueue } from "./unit_queue_test_helpers";
 
 describe("QueueSurface e2e — active to completed transition", () => {
@@ -210,5 +214,56 @@ describe("QueueSurface e2e — standalone mount", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Cancel render" }));
     expect(execute).not.toHaveBeenCalled();
+  });
+});
+// ---------------------------------------------------------------------------
+// Empty-path guard through the container (merged plan Item 2 PR 7): a missing
+// or non-.psd file returns early without any upload or render dispatch.
+// ---------------------------------------------------------------------------
+
+type ExecuteInput = { operation: string; [key: string]: unknown };
+
+describe("Queue e2e — Add PSD empty-path guard through the container", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("rejects a non-.psd file without uploadFile, startRender, or queue changes", async () => {
+    const execute = vi.fn(async (input: ExecuteInput) => {
+      if (input.operation === "list_completed_runs") return { completedRuns: [] };
+      if (input.operation === "upload_file") {
+        return { uploadPath: { value: `/uploads/${(input.file as File).name}` } };
+      }
+      if (input.operation === "start_render") {
+        return { handle: { runId: { value: "run-x" } } };
+      }
+      if (input.operation === "watch_progress") return { unsubscribe: () => undefined };
+      return {};
+    });
+
+    render(
+      <ClientProvider client={{ execute } as unknown as IClientAggregate}>
+        <QueueContainer />
+      </ClientProvider>,
+    );
+    await waitFor(() =>
+      expect(execute).toHaveBeenCalledWith(
+        expect.objectContaining({ operation: "list_completed_runs" }),
+      ),
+    );
+    execute.mockClear();
+
+    const input = screen.getByTestId("pt-queue-add-input") as HTMLInputElement;
+    Object.defineProperty(input, "files", {
+      value: [new File(["text"], "notes.txt", { type: "text/plain" })],
+      configurable: true,
+    });
+    fireEvent.change(input);
+    await act(async () => {});
+
+    expect(execute).not.toHaveBeenCalled();
+    expect(loadQueuedRuns()).toEqual([]);
+    expect(loadActiveRun()).toBeNull();
+    expect(screen.getByText("No active render.")).toBeInTheDocument();
   });
 });
