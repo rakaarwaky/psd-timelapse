@@ -273,3 +273,108 @@ describe("GalleryContainer", () => {
     expect(revokedUrls).toContain(createdUrls[0]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Queue → Gallery navigation contract (merged plan Item 3 PR 12): a seeded
+// sessionStorage.gallery:selectedRunId auto-opens the Play modal once and is
+// consumed (key removed) on mount.
+// ---------------------------------------------------------------------------
+
+describe("GalleryContainer — initialActiveModalId auto-open (Item 3 PR 12)", () => {
+  let mockClient: IClientAggregate;
+  let createdUrls: string[] = [];
+  let urlCounter = 0;
+
+  beforeEach(() => {
+    createdUrls = [];
+    urlCounter = 0;
+    sessionStorage.clear();
+
+    URL.createObjectURL = vi.fn(() => {
+      const u = `blob:http://localhost/auto-${++urlCounter}`;
+      createdUrls.push(u);
+      return u;
+    });
+    URL.revokeObjectURL = vi.fn(() => undefined);
+
+    mockClient = {
+      execute: vi.fn(async (input: { operation: string }) => {
+        if (input.operation === "list_completed_runs") {
+          return {
+            operation: "list_completed_runs",
+            completedRuns: [
+              makeCompletedRun({ runId: "run-9", inputPath: "/workspace/auto.psd" }),
+            ],
+          };
+        }
+        if (input.operation === "download_output") {
+          return {
+            operation: "download_output",
+            download: {
+              blob: new Blob(["video"], { type: "video/mp4" }),
+              filename: "auto.mp4",
+              sizeBytes: 5,
+            },
+          };
+        }
+        return { operation: input.operation };
+      }),
+    } as unknown as IClientAggregate;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("auto-opens the play modal for the seeded run id and clears the key", async () => {
+    sessionStorage.setItem("gallery:selectedRunId", "run-9");
+
+    render(
+      createElement(
+        ClientProvider,
+        { client: mockClient, children: createElement(GalleryContainer) },
+      ),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+    });
+
+    // The modal resolves the video for the seeded run without any click.
+    await waitFor(() => {
+      const video = screen.getByRole("dialog").querySelector("video");
+      expect(video).toBeInTheDocument();
+      expect(video?.getAttribute("src")).toBe(createdUrls[0]);
+    });
+
+    const downloadCalls = vi.mocked(mockClient.execute).mock.calls.filter(
+      (c) => c[0].operation === "download_output",
+    );
+    expect(downloadCalls).toHaveLength(1);
+    expect(downloadCalls[0][0]).toEqual(
+      expect.objectContaining({ operation: "download_output", runId: { value: "run-9" } }),
+    );
+
+    // Single-use: the key is consumed on mount.
+    expect(sessionStorage.getItem("gallery:selectedRunId")).toBeNull();
+  });
+
+  it("does not auto-open any modal when the key is absent", async () => {
+    render(
+      createElement(
+        ClientProvider,
+        { client: mockClient, children: createElement(GalleryContainer) },
+      ),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Play Video/i })).toBeInTheDocument();
+    });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(
+      vi.mocked(mockClient.execute).mock.calls.filter(
+        (c) => c[0].operation === "download_output",
+      ),
+    ).toHaveLength(0);
+  });
+});

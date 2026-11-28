@@ -9,10 +9,12 @@
  *   - `pt-active-run` — `{ runId, inputPath }` (falls back to legacy
  *     plain-string runId on parse failure).
  *   - `pt-completed-runs` — array of completed-run records.
+ *   - `pt-queued-runs` — array of queued-run records awaiting a render slot.
  */
 
 export const RUN_KEY = "pt-active-run";
 export const COMPLETED_KEY = "pt-completed-runs";
+export const QUEUED_KEY = "pt-queued-runs";
 
 export interface ActiveRunRecord {
   readonly runId: string;
@@ -24,6 +26,12 @@ export interface CompletedRunRecord {
   readonly outputPath?: string | null;
   readonly sizeBytes?: number | null;
   readonly durationSeconds?: number | null;
+}
+
+export interface QueuedRunRecord {
+  readonly id: string;
+  readonly inputPath: string;
+  readonly sizeBytes?: number | null;
 }
 
 function isBrowserStorageAvailable(): boolean {
@@ -86,5 +94,36 @@ export function loadCompletedRuns(): ReadonlyArray<CompletedRunRecord> {
     return raw ? (JSON.parse(raw) as ReadonlyArray<CompletedRunRecord>) : [];
   } catch {
     return [];
+  }
+}
+
+/** Load the queued-runs list (empty array when absent/unreadable). */
+export function loadQueuedRuns(): ReadonlyArray<QueuedRunRecord> {
+  try {
+    if (!isBrowserStorageAvailable()) return [];
+    const raw = window.localStorage.getItem(QUEUED_KEY);
+    return raw ? (JSON.parse(raw) as ReadonlyArray<QueuedRunRecord>) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Persist the queued-runs list. Surfaces failures via console.warn. */
+export function persistQueuedRuns(records: ReadonlyArray<QueuedRunRecord>): void {
+  try {
+    if (!isBrowserStorageAvailable()) return;
+    window.localStorage.setItem(QUEUED_KEY, JSON.stringify(records));
+  } catch (err) {
+    console.warn("persistQueuedRuns: failed to persist queued runs", err);
+  }
+}
+
+/** Clear the queued-runs list. Surfaces failures via console.warn. */
+export function clearQueuedRuns(): void {
+  try {
+    if (!isBrowserStorageAvailable()) return;
+    window.localStorage.removeItem(QUEUED_KEY);
+  } catch (err) {
+    console.warn("clearQueuedRuns: failed to clear queued runs", err);
   }
 }

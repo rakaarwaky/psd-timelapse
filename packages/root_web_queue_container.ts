@@ -14,6 +14,7 @@ import {
 import { useOptionalClient } from "./shell/src/surface_client_hook.js";
 import {
   type CompletedItem,
+  type QueuedItem,
   type RunHandle,
   type ProgressSnapshot,
   QueueSurface,
@@ -22,13 +23,24 @@ import {
   loadActiveRun,
   clearActiveRun,
   loadCompletedRuns,
+  loadQueuedRuns,
+  persistActiveRun,
+  persistQueuedRuns,
   COMPLETED_KEY,
 } from "./root_run_container.js";
 import type {
   ActiveRunRecord,
   CompletedRunRecord,
+  QueuedRunRecord,
 } from "./root_run_container.js";
-import { listCompletedRuns, cancelRun, downloadOutput, watchProgress } from "./root_web_container_entry.js";
+import {
+  listCompletedRuns,
+  cancelRun,
+  downloadOutput,
+  startRender,
+  uploadFile,
+  watchProgress,
+} from "./root_web_container_entry.js";
 
 // ---------------------------------------------------------------------------
 // Live state helpers — localStorage-backed run tracking
@@ -70,14 +82,37 @@ export function saveCompletedRuns(items: ReadonlyArray<CompletedItem>): void {
   }
 }
 
-/** Merge server-truth completed runs into the localStorage cache. */
+/**
+ * Merge server-truth completed runs into the localStorage cache.
+ *
+ * Server items win on duplicates, but only for fields the server actually
+ * provides: `listCompletedRuns` carries no `outputPath`/`sizeBytes`, so a
+ * server item must never clobber a real local `outputPath` with `undefined`.
+ */
 export function mergeCompletedRuns(
   prev: ReadonlyArray<CompletedItem>,
   serverItems: ReadonlyArray<CompletedItem>,
 ): CompletedItem[] {
   const byId = new Map<string, CompletedItem>();
   for (const item of prev) byId.set(item.id, item);
-  for (const item of serverItems) byId.set(item.id, item);
+  for (const item of serverItems) {
+    const existing = byId.get(item.id);
+    if (!existing) {
+      byId.set(item.id, item);
+      continue;
+    }
+    byId.set(item.id, {
+      ...existing,
+      inputPath: item.inputPath !== undefined ? item.inputPath : existing.inputPath,
+      durationSeconds:
+        item.durationSeconds !== undefined && item.durationSeconds !== 0
+          ? item.durationSeconds
+          : existing.durationSeconds,
+      outputPath: item.outputPath ?? existing.outputPath,
+      sizeBytes: item.sizeBytes ?? existing.sizeBytes,
+      imageSrc: item.imageSrc ?? existing.imageSrc,
+    });
+  }
   return [...byId.values()];
 }
 
@@ -93,6 +128,18 @@ export function triggerDownload(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
+/** Map persisted queued-run records into surface QueuedItems (position derived). */
+function queuedItemsFromRecords(
+  records: ReadonlyArray<QueuedRunRecord>,
+): QueuedItem[] {
+  return records.map((r, index) => ({
+    id: r.id,
+    inputPath: r.inputPath,
+    sizeBytes: r.sizeBytes ?? undefined,
+    position: index + 1,
+  }));
+}
+
 // ---------------------------------------------------------------------------
 // Smart container
 // ---------------------------------------------------------------------------
@@ -104,7 +151,17 @@ export function triggerDownload(blob: Blob, filename: string): void {
  */
 export function QueueContainer() {
   const client = useOptionalClient();
-  const [activeRun, setActiveRun] = useState<ActiveRunRecord | null>(() => loadActiveRun());
+  const [activeRun, setActiveRun] = useState<ActiveRunRecord | null>(() => {
+    const stored = loadActiveRun();
+    if (!stored) return null;
+    // A run already recorded as completed is terminal — Studio owns its
+    // mount-time consumption, so the queue must not resurrect it as active.
+    if (loadCompletedRuns().some((c) => c.id === stored.runId)) return null;
+    return stored;
+  });
+  const [queued, setQueued] = useState<ReadonlyArray<QueuedItem>>(() =>
+    queuedItemsFromRecords(loadQueuedRuns()),
+  );
   const [completed, setCompleted] = useState<ReadonlyArray<CompletedItem>>(() =>
     loadCompletedRuns().map(completedItemFromStorage),
   );
@@ -147,6 +204,41 @@ export function QueueContainer() {
     setCurrentPercent(0);
   }, []);
 
+  // on-complete variant: clears the React active-run state so the completed
+  // card commits and the active row clears, but leaves `pt-active-run` in
+  // localStorage intact so Studio can consume the finished run on mount.
+  const resetActiveRunState = useCallback(() => {
+    setActiveRun(null);
+    setCurrentStage(null);
+    setCurrentPercent(0);
+  }, []);
+
+  // Start the head of the persisted queue when the active slot frees up.
+  // Reads loadQueuedRuns() (never the `queued` state) so the closure captured
+  // by the watchProgress effect is never stale; recurses past failed heads so
+  // the queue cannot deadlock.
+  const promoteNextQueued = useCallback((): void => {
+    if (!client) return;
+    const records = loadQueuedRuns();
+    if (records.length === 0) return;
+    const [head, ...remaining] = records;
+    startRender(client, head.inputPath)
+      .then(({ runId }) => {
+        persistActiveRun(runId, head.inputPath);
+        setActiveRun({ runId, inputPath: head.inputPath });
+        setCurrentStage("planning");
+        setCurrentPercent(0);
+        persistQueuedRuns(remaining);
+        setQueued(queuedItemsFromRecords(remaining));
+      })
+      .catch((err: unknown) => {
+        console.error("promoteNextQueued: startRender failed", err);
+        persistQueuedRuns(remaining);
+        setQueued(queuedItemsFromRecords(remaining));
+        promoteNextQueued();
+      });
+  }, [client]);
+
   useEffect(() => {
     if (!client || !activeRunId) return;
     const unsub = watchProgress(client, activeRunId, {
@@ -157,10 +249,14 @@ export function QueueContainer() {
         setCurrentPercent(snapshot.percent);
       },
       onComplete: (meta) => {
+        // pt-active-run still holds this run's record at completion time
+        // (resetActiveRunState below clears only React state), so the input
+        // path is available for the completed card even before a server refetch.
+        const storedActive = loadActiveRun();
         const item: CompletedItem = {
           id: activeRunId,
-          inputPath: "",
-          outputPath: undefined,
+          inputPath: storedActive?.runId === activeRunId ? storedActive.inputPath : "",
+          outputPath: meta.video_path ?? undefined,
           sizeBytes: meta.size_bytes ?? undefined,
           durationSeconds: 0,
           imageSrc: undefined,
@@ -170,7 +266,8 @@ export function QueueContainer() {
           saveCompletedRuns(next);
           return next;
         });
-        resetActiveRun();
+        resetActiveRunState();
+        promoteNextQueued();
       },
       onError: () => {
         setCurrentStage(null);
@@ -178,7 +275,7 @@ export function QueueContainer() {
       },
     });
     return unsub;
-  }, [client, activeRunId, resetActiveRun]);
+  }, [client, activeRunId, resetActiveRunState, promoteNextQueued]);
 
   const activeRunHandle: RunHandle | null = activeRun
     ? {
@@ -198,6 +295,66 @@ export function QueueContainer() {
     });
   }
 
+  function handleAddPsd(file: File): void {
+    // Empty-path guard: reject a missing file or a non-.psd name before any
+    // upload, leaving `queued`/`activeRun` untouched.
+    if (!file || !file.name.endsWith(".psd")) return;
+    if (!client) return;
+    const busy = activeRun !== null;
+    if (busy) {
+      uploadFile(client, file)
+        .then(({ path }) => {
+          if (!path) {
+            console.error("handleAddPsd: empty upload path", file.name);
+            return;
+          }
+          const record: QueuedRunRecord = {
+            id: crypto.randomUUID(),
+            inputPath: path,
+            sizeBytes: file.size,
+          };
+          const next = [...loadQueuedRuns(), record];
+          persistQueuedRuns(next);
+          setQueued(queuedItemsFromRecords(next));
+        })
+        .catch((err: unknown) => {
+          console.error("handleAddPsd: upload failed", err);
+        });
+      return;
+    }
+    uploadFile(client, file)
+      .then(({ path }) => {
+        if (!path) {
+          console.error("handleAddPsd: empty upload path", file.name);
+          return;
+        }
+        return startRender(client, path).then(({ runId }) => {
+          persistActiveRun(runId, path);
+          setActiveRun({ runId, inputPath: path });
+          setCurrentStage("planning");
+          setCurrentPercent(0);
+        });
+      })
+      .catch((err: unknown) => {
+        console.error("handleAddPsd: upload/start failed", err);
+      });
+  }
+
+  function handleRemoveQueued(id: string): void {
+    const remaining = loadQueuedRuns().filter((r) => r.id !== id);
+    persistQueuedRuns(remaining);
+    setQueued(queuedItemsFromRecords(remaining));
+  }
+
+  function handleViewInGallery(itemId: string): void {
+    try {
+      sessionStorage.setItem("gallery:selectedRunId", itemId);
+    } catch (err) {
+      console.warn("handleViewInGallery: failed to persist selected run id", err);
+    }
+    window.location.hash = "#gallery";
+  }
+
   const handleDownload = useCallback((itemId: string) => {
     if (!client) return;
     downloadOutput(client, itemId).then(({ blob, filename }) => {
@@ -209,10 +366,13 @@ export function QueueContainer() {
 
   return createElement(QueueSurface, {
     active: { run: activeRunHandle, progress: activeProgress },
-    queued: [],
+    queued,
     completed,
     onPause: handleCancel,
     onCancel: handleCancel,
     onDownload: handleDownload,
+    onAddPsd: handleAddPsd,
+    onRemoveQueued: handleRemoveQueued,
+    onViewInGallery: handleViewInGallery,
   });
 }

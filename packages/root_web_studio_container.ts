@@ -25,12 +25,30 @@ import type {
   LayerVO,
 } from "./shared/src/psd/index.js";
 import { createPsdAggregate } from "./psd/src/root_psd_container.js";
-import { inspectFull, startRender, uploadFile, watchProgress } from "./root_web_container_entry.js";
+import {
+  downloadOutputAggregate,
+  inspectFull,
+  startRender,
+  triggerBrowserDownload,
+  uploadFile,
+  watchProgress,
+} from "./root_web_container_entry.js";
 import type { InspectFullVO } from "./shared/src/client/taxonomy_client_vo.js";
 import {
+  clearActiveRun,
   loadActiveRun,
+  loadCompletedRuns,
   persistActiveRun,
 } from "./root_run_container.js";
+
+/** Metadata describing the completed render, surfaced in the preview modal. */
+export interface StudioRenderInfo {
+  readonly runId: string;
+  readonly filename?: string;
+  readonly durationSeconds?: number;
+  readonly sizeBytes?: number;
+  readonly codec: string;
+}
 
 // ---------------------------------------------------------------------------
 // Studio smart container
@@ -74,6 +92,19 @@ export interface StudioContainerProps {
 }
 
 /**
+ * Authorization guard for layer edits: only a layer that belongs to the
+ * active document may be mutated. An unknown id is rejected here instead of
+ * silently reaching the aggregate, so a stale panel row cannot mutate
+ * server state. Exported so the rejection path can be unit-tested directly.
+ */
+export function isLayerInDocument(
+  doc: PsdDocumentVO | null,
+  layerId: string,
+): boolean {
+  return doc?.layers.some((layer) => layer.id === layerId) ?? false;
+}
+
+/**
  * StudioContainer (smart container):
  * Owns `selectedFile`, `psdDoc`, `inspectState`, `serverPath` (editable
  * text field, labelled "server path (optional, for manual inspect)").
@@ -113,6 +144,39 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [currentStage, setCurrentStage] = useState<string>("idle");
   const [currentPercent, setCurrentPercent] = useState<number>(0);
+  // Render output state: the MP4 object URL shown by the preview modal
+  // (distinct from the composite-image `previewUrl` above), the in-memory
+  // blob kept so the URL can be recreated after a modal-close revocation,
+  // caption metadata, and a download-failure flag.
+  const [renderPreviewUrl, setRenderPreviewUrl] = useState<string | undefined>(undefined);
+  const [renderBlob, setRenderBlob] = useState<Blob | null>(null);
+  const [renderInfo, setRenderInfo] = useState<StudioRenderInfo | null>(null);
+  const [renderError, setRenderError] = useState<string | null>(null);
+
+  /** Download the rendered MP4 for `runId` and wire the preview state. */
+  const fetchRenderOutput = useCallback(
+    async (runId: string, meta?: { size_bytes?: number | null }) => {
+      if (!client) return;
+      try {
+        const { blob, filename, sizeBytes } = await downloadOutputAggregate(client, runId);
+        setRenderBlob(blob);
+        setRenderPreviewUrl(URL.createObjectURL(blob));
+        setRenderError(null);
+        setRenderInfo({
+          runId,
+          filename: filename || `render-${runId}.mp4`,
+          sizeBytes: meta?.size_bytes ?? (sizeBytes > 0 ? sizeBytes : undefined),
+          durationSeconds:
+            loadCompletedRuns().find((r) => r.id === runId)?.durationSeconds ?? undefined,
+          codec: "H.264",
+        });
+      } catch (err: unknown) {
+        console.error(`downloadOutputAggregate failed for run ${runId}`, err);
+        setRenderError("Could not load the rendered preview.");
+      }
+    },
+    [client],
+  );
 
   useEffect(() => {
     if (!client || !activeRunId) return;
@@ -125,16 +189,35 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
         setCurrentStage(snapshot.stage);
         setCurrentPercent(snapshot.percent);
       },
-      onComplete: () => {
+      onComplete: (meta) => {
         setCurrentStage("completed");
         setCurrentPercent(100);
+        void fetchRenderOutput(activeRunId, meta);
       },
       onError: () => {
         setCurrentStage("failed");
       },
     });
     return unsub;
-  }, [client, activeRunId]);
+  }, [client, activeRunId, fetchRenderOutput]);
+
+  // Mount-time reconciliation: consume a persisted active run. A run already
+  // present in the completed cache is terminal — fetch its output directly
+  // and clear the record so it is not re-consumed. Otherwise re-subscribe to
+  // watchProgress so an in-flight run keeps streaming progress.
+  useEffect(() => {
+    if (!client) return;
+    const stored = loadActiveRun();
+    if (!stored) return;
+    const terminal = loadCompletedRuns().some((r) => r.id === stored.runId);
+    if (terminal) {
+      setCurrentStage("completed");
+      setCurrentPercent(100);
+      void fetchRenderOutput(stored.runId).then(() => clearActiveRun());
+      return;
+    }
+    setActiveRunId((prev) => prev ?? stored.runId);
+  }, [client, fetchRenderOutput]);
 
   function executeInspect(path: string) {
     if (!client) {
@@ -305,6 +388,15 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
     }
     try {
       const { runId } = await startRender(client, pathToRender);
+      // A new render invalidates the previous preview: revoke the stale
+      // object URL and reset the output state before the run begins.
+      if (renderPreviewUrl) {
+        URL.revokeObjectURL(renderPreviewUrl);
+      }
+      setRenderPreviewUrl(undefined);
+      setRenderBlob(null);
+      setRenderInfo(null);
+      setRenderError(null);
       persistActiveRun(runId, pathToRender);
       setActiveRunId(runId);
       setCurrentStage("planning");
@@ -402,10 +494,11 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
     async (layerId: string, visible: boolean) => {
       const currentDoc = resolveCurrentDoc();
       if (!currentDoc) return;
-      // Authorization: only a layer that belongs to the active document may be
-      // toggled. An unknown id is rejected here instead of silently reaching
-      // the aggregate, so a stale panel row cannot mutate server state.
-      if (!currentDoc.layers.some((layer) => layer.id === layerId)) {
+      // Authorization: only a layer that belongs to the active document may
+      // be toggled. An unknown id is rejected here instead of silently
+      // reaching the aggregate, so a stale panel row cannot mutate server
+      // state.
+      if (!isLayerInDocument(currentDoc, layerId)) {
         setInspectState({
           status: "error",
           error: new Error(`Layer ${layerId} is not part of the active document`),
@@ -431,6 +524,14 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
           status: "error",
           error: new Error(safeErrorMessage(err, "Could not toggle layer visibility")),
         });
+        // Revert the panel's optimistic visibility flip: re-issue the
+        // unchanged document so the panel re-syncs its local hidden set
+        // from props.
+        if (psdDoc) {
+          setPsdDoc((prev) => (prev ? { ...prev } : prev));
+        } else {
+          setEditedInspectDoc((prev) => (prev ? { ...prev } : prev));
+        }
       }
     },
     [psdDoc, psdAggregate, resolveCurrentDoc],
@@ -470,6 +571,9 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
     const currentDoc = resolveCurrentDoc();
     if (!currentDoc) return;
     try {
+      const activeMoved =
+        activeLayerId !== null &&
+        currentDoc.layers.findIndex((layer) => layer.id === activeLayerId) === fromIndex;
       const out = await psdAggregate.execute({
         operation: "rearrange_layers",
         document: currentDoc,
@@ -482,14 +586,17 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
         } else {
           setEditedInspectDoc(out.document);
         }
+        if (activeMoved) {
+          setActiveLayerId(out.document.layers[toIndex]?.id ?? activeLayerId);
+        }
       }
     } catch (err: unknown) {
       setInspectState({
         status: "error",
-        error: new Error(safeErrorMessage(err, "Could not remove the layer")),
+        error: new Error(safeErrorMessage(err, "Could not rearrange the layers")),
       });
     }
-  }, [resolveCurrentDoc, psdAggregate, psdDoc]);
+  }, [resolveCurrentDoc, psdAggregate, psdDoc, activeLayerId]);
 
   const fileMeta: StudioFileMeta | undefined = useMemo(() => {
     if (psdDoc) {
@@ -534,6 +641,25 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
     () => (activeRunId ? { percent: currentPercent, stage: currentStage } : null),
     [activeRunId, currentPercent, currentStage],
   );
+
+  // Recreate a fresh object URL from the retained blob each time the preview
+  // modal opens: the canvas revokes the URL on modal close and unmount, so
+  // a reopened modal must not reuse a revoked URL.
+  const handlePreviewOpen = useCallback(() => {
+    if (!renderBlob) return;
+    setRenderPreviewUrl(URL.createObjectURL(renderBlob));
+  }, [renderBlob]);
+
+  const handleDownloadRender = useCallback(() => {
+    if (!client || !renderInfo) return;
+    downloadOutputAggregate(client, renderInfo.runId)
+      .then(({ blob, filename }) => {
+        triggerBrowserDownload(blob, filename || renderInfo.filename || `render-${renderInfo.runId}.mp4`);
+      })
+      .catch((err: unknown) => {
+        console.error(`downloadOutput failed for run ${renderInfo.runId}`, err);
+      });
+  }, [client, renderInfo]);
 
   return createElement(
     "div",
@@ -683,6 +809,11 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
       fileMeta,
       status: inspectState.status,
       previewUrl,
+      renderPreviewUrl,
+      renderError,
+      renderInfo,
+      onDownloadRender: handleDownloadRender,
+      onPreviewOpen: handlePreviewOpen,
       runId: activeRunId,
       progress,
     }),

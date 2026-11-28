@@ -6,7 +6,7 @@
  * type dependencies.
  */
 
-import { useState, useEffect, type ReactNode } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 
 /** Surface-local run handle (replaces Taxonomy RunHandle). */
 export interface RunHandle {
@@ -53,6 +53,12 @@ export interface QueueSurfaceProps {
   readonly onCancel: (runId: string) => void;
   /** Optional download handler for completed renders; absent → inert action. */
   readonly onDownload?: (itemId: string) => void;
+  /** Optional handler invoked with the PSD chosen through the Add PSD picker. */
+  readonly onAddPsd?: (file: File) => void;
+  /** Optional handler that drops a queued record; absent → falls back to onCancel. */
+  readonly onRemoveQueued?: (id: string) => void;
+  /** Optional handler that navigates to the Gallery for a completed run. */
+  readonly onViewInGallery?: (itemId: string) => void;
   /** Artwork for the active card thumbnail; absent → monogram tile. */
   readonly activeImageSrc?: string;
   readonly ariaLabelActive?: string;
@@ -84,7 +90,23 @@ function formatDuration(seconds: number): string {
 }
 
 /** Page head: title, live status pill, and the primary Add PSD action. */
-function QueuePageHead({ activeCount }: { activeCount: number }) {
+function QueuePageHead({
+  activeCount,
+  onAddPsd,
+}: {
+  activeCount: number;
+  onAddPsd?: (file: File) => void;
+}) {
+  const addInputRef = useRef<HTMLInputElement>(null);
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      onAddPsd?.(file);
+    }
+    e.target.value = "";
+  };
+
   return (
     <div className="pt-queue-head">
       <div className="pt-queue-head-left">
@@ -103,12 +125,28 @@ function QueuePageHead({ activeCount }: { activeCount: number }) {
           {activeCount > 0 ? `${activeCount} Active` : "Idle"}
         </span>
       </div>
-      <a className="pt-queue-add" href="#studio">
+      <input
+        type="file"
+        ref={addInputRef}
+        style={{ display: "none" }}
+        accept=".psd"
+        onChange={handleInputChange}
+        aria-hidden="true"
+        data-testid="pt-queue-add-input"
+      />
+      <button
+        type="button"
+        className="pt-queue-add"
+        onClick={() => addInputRef.current?.click()}
+        aria-label="Add PSD to queue"
+        title="Add PSD to queue"
+        data-testid="pt-queue-add"
+      >
         <span className="material-symbols-outlined" aria-hidden="true">
           add
         </span>
         <span>Add PSD</span>
-      </a>
+      </button>
     </div>
   );
 }
@@ -302,9 +340,11 @@ function QueuedRow({
 function CompletedCard({
   item,
   onDownload,
+  onViewInGallery,
 }: {
   item: CompletedItem;
   onDownload: (itemId: string) => void;
+  onViewInGallery?: (itemId: string) => void;
 }) {
   const name = basename(item.inputPath);
   return (
@@ -317,7 +357,25 @@ function CompletedCard({
         </span>
       )}
       <div className="pt-queue-done-body">
-        <span className="pt-queue-done-name">{name}</span>
+        <button
+          type="button"
+          className="pt-queue-done-name"
+          onClick={() => onViewInGallery?.(item.id)}
+          aria-label={`View ${name} in gallery`}
+          title="View in Gallery"
+          data-testid="pt-queue-done-view"
+          style={{
+            background: "none",
+            border: "none",
+            padding: 0,
+            font: "inherit",
+            color: "inherit",
+            cursor: "pointer",
+            textAlign: "left",
+          }}
+        >
+          {name}
+        </button>
         <span className="pt-queue-done-meta">
           {formatDuration(item.durationSeconds)}
           {item.sizeBytes !== undefined
@@ -368,6 +426,9 @@ export function QueueSurface({
   onPause,
   onCancel,
   onDownload,
+  onAddPsd,
+  onRemoveQueued,
+  onViewInGallery,
   activeImageSrc,
   ariaLabelActive,
   ariaLabelQueued,
@@ -407,7 +468,11 @@ export function QueueSurface({
       // Also reindex positions
       return next.map((q, idx) => ({ ...q, position: idx + 1 }));
     });
-    onCancel(id);
+    if (onRemoveQueued) {
+      onRemoveQueued(id);
+    } else {
+      onCancel(id);
+    }
   };
 
   const handleClearCompleted = () => {
@@ -422,7 +487,7 @@ export function QueueSurface({
 
       <main className="pt-queue-main">
         <div className="pt-queue-body">
-          <QueuePageHead activeCount={activeCount} />
+          <QueuePageHead activeCount={activeCount} onAddPsd={onAddPsd} />
 
           <section
             className="pt-queue-banner"
@@ -504,6 +569,7 @@ export function QueueSurface({
                       key={item.id}
                       item={item}
                       onDownload={onDownload ?? (() => undefined)}
+                      onViewInGallery={onViewInGallery}
                     />
                   ))}
                 </div>

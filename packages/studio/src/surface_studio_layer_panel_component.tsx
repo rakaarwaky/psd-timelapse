@@ -118,9 +118,10 @@ export function StudioLayerPanel({
 
   const toggleVisibility = (id: string, e: ReactMouseEvent) => {
     e.stopPropagation();
-    // Is this layer currently hidden?
+    // Is this layer currently hidden? The new visibility is the inverse of
+    // the hidden state: hidden → visible, visible → hidden.
     const currentlyHidden = hiddenIds.has(id);
-    onToggleVisibility?.(id, !currentlyHidden);
+    onToggleVisibility?.(id, currentlyHidden);
     // Optimistically reflect locally; backend may revert on failure.
     setHiddenIds((prev) => {
       const next = new Set(prev);
