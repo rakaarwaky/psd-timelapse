@@ -302,6 +302,41 @@ describe("StudioContainer — handleRender wiring (PR-4)", () => {
     const input = screen.getByTestId("studio-server-path-input") as HTMLInputElement;
     expect(input.value).toBe("/psd/art.psd");
   });
+
+  it("revokes stale renderPreviewUrl and resets output state before a new render", async () => {
+    const createObjectURL = vi.fn(() => "blob:stale-preview");
+    const revokeObjectURL = vi.fn();
+    URL.createObjectURL = createObjectURL as unknown as typeof URL.createObjectURL;
+    URL.revokeObjectURL = revokeObjectURL as unknown as typeof URL.revokeObjectURL;
+
+    const watchCallbacks: any[] = [];
+    const client = createPreviewMockClient({ watchCallbacks });
+    window.location.hash = "#studio";
+    persistActiveRun("r7", "/psd/hoodie.psd");
+    renderWithClient(<StudioContainer />, client);
+
+    // Mount subscribes to watchProgress (possibly twice due to setActiveRunId re-render).
+    await waitFor(() => expect(watchCallbacks.length).toBeGreaterThanOrEqual(1));
+    // Use the last subscription, which captures the resolved activeRunId.
+    watchCallbacks[watchCallbacks.length - 1]!.onComplete?.({
+      available: true,
+      video_path: "/out/hoodie.mp4",
+      size_bytes: 9,
+      state: "completed",
+    });
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalled());
+    // Flush React state updates from setRenderPreviewUrl before clicking RENDER.
+    await act(async () => {});
+
+    fireEvent.change(screen.getByTestId("studio-server-path-input"), {
+      target: { value: "/psd/new.psd" },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /play_arrow RENDER/i }));
+    });
+
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:stale-preview");
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -501,6 +536,51 @@ describe("StudioContainer — completed-run preview path (Item 1 PR 3)", () => {
     expect(await screen.findByTestId("studio-render-error")).toBeInTheDocument();
     expect(screen.getByTestId("studio-render-download")).toBeDisabled();
     expect(screen.queryByTestId("studio-render-video")).not.toBeInTheDocument();
+  });
+
+  it("reopens the preview modal and recreates a fresh object URL from the retained blob", async () => {
+    const watchCallbacks: WatchInput[] = [];
+    const client = createPreviewMockClient({ watchCallbacks });
+    persistActiveRun("r9", "/psd/hoodie.psd");
+    renderWithClient(<StudioContainer />, client);
+    await waitFor(() => expect(watchCallbacks.length).toBe(1));
+    watchCallbacks[0]!.onComplete?.({
+      available: true,
+      video_path: "/out/hoodie.mp4",
+      size_bytes: 9,
+      state: "completed",
+    });
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByRole("button", { name: /Preview rendered result/i }));
+    expect(screen.getByTestId("studio-render-video")).toHaveAttribute("src", "blob:render-preview");
+
+    fireEvent.click(screen.getByRole("button", { name: "Close preview modal" }));
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:render-preview");
+
+    fireEvent.click(screen.getByRole("button", { name: /Preview rendered result/i }));
+    expect(createObjectURL).toHaveBeenCalledTimes(3);
+    expect(screen.getByTestId("studio-render-video")).toHaveAttribute("src", "blob:render-preview");
+  });
+
+  it("no client: no download_output call and no state mutation on mount", () => {
+    renderWithClient(<StudioContainer />, null);
+    expect(screen.queryByTestId("studio-render-error")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("studio-render-video")).not.toBeInTheDocument();
+  });
+
+  it("mount-time reconciliation with no stored run: no download_output call and no watch subscription", async () => {
+    const watchCallbacks: WatchInput[] = [];
+    const client = createPreviewMockClient({ watchCallbacks });
+    window.localStorage.clear();
+    renderWithClient(<StudioContainer />, client);
+
+    await act(async () => {});
+    expect(watchCallbacks.length).toBe(0);
+    expect(client.execute).not.toHaveBeenCalledWith(
+      expect.objectContaining({ operation: "download_output" }),
+    );
+    expect(loadActiveRun()).toBeNull();
   });
 });
 

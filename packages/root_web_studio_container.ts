@@ -153,10 +153,13 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
   const [renderInfo, setRenderInfo] = useState<StudioRenderInfo | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
 
-  /** Download the rendered MP4 for `runId` and wire the preview state. */
+  /** Download the rendered MP4 for `runId` and wire the preview state. Returns true on success. */
   const fetchRenderOutput = useCallback(
-    async (runId: string, meta?: { size_bytes?: number | null }) => {
-      if (!client) return;
+    async (runId: string, meta?: { size_bytes?: number | null }): Promise<boolean> => {
+      if (!client) {
+        setRenderError("Server client not available");
+        return false;
+      }
       try {
         const { blob, filename, sizeBytes } = await downloadOutputAggregate(client, runId);
         setRenderBlob(blob);
@@ -170,9 +173,11 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
             loadCompletedRuns().find((r) => r.id === runId)?.durationSeconds ?? undefined,
           codec: "H.264",
         });
+        return true;
       } catch (err: unknown) {
         console.error(`downloadOutputAggregate failed for run ${runId}`, err);
         setRenderError("Could not load the rendered preview.");
+        return false;
       }
     },
     [client],
@@ -213,7 +218,9 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
     if (terminal) {
       setCurrentStage("completed");
       setCurrentPercent(100);
-      void fetchRenderOutput(stored.runId).then(() => clearActiveRun());
+      void fetchRenderOutput(stored.runId).then((ok) => {
+        if (ok) clearActiveRun();
+      });
       return;
     }
     setActiveRunId((prev) => prev ?? stored.runId);
@@ -651,7 +658,17 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
   }, [renderBlob]);
 
   const handleDownloadRender = useCallback(() => {
-    if (!client || !renderInfo) return;
+    if (!renderInfo) return;
+    // Reuse the retained blob when present instead of re-downloading; fall
+    // back to the aggregate download only when no blob is retained.
+    if (renderBlob) {
+      triggerBrowserDownload(
+        renderBlob,
+        renderInfo.filename || `render-${renderInfo.runId}.mp4`,
+      );
+      return;
+    }
+    if (!client) return;
     downloadOutputAggregate(client, renderInfo.runId)
       .then(({ blob, filename }) => {
         triggerBrowserDownload(blob, filename || renderInfo.filename || `render-${renderInfo.runId}.mp4`);
@@ -659,7 +676,7 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
       .catch((err: unknown) => {
         console.error(`downloadOutput failed for run ${renderInfo.runId}`, err);
       });
-  }, [client, renderInfo]);
+  }, [client, renderInfo, renderBlob]);
 
   return createElement(
     "div",
