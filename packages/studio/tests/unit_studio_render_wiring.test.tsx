@@ -420,11 +420,15 @@ describe("StudioContainer — completed-run preview path (Item 1 PR 3)", () => {
   let createObjectURL: ReturnType<typeof vi.fn>;
   let revokeObjectURL: ReturnType<typeof vi.fn>;
   let clickSpy: ReturnType<typeof vi.spyOn>;
+  let originalCreateObjectURL: typeof URL.createObjectURL;
+  let originalRevokeObjectURL: typeof URL.revokeObjectURL;
 
   beforeEach(() => {
     window.localStorage.clear();
     window.sessionStorage.clear();
     window.location.hash = "#studio";
+    originalCreateObjectURL = URL.createObjectURL;
+    originalRevokeObjectURL = URL.revokeObjectURL;
     createObjectURL = vi.fn(() => "blob:render-preview");
     revokeObjectURL = vi.fn();
     URL.createObjectURL = createObjectURL as unknown as typeof URL.createObjectURL;
@@ -436,6 +440,9 @@ describe("StudioContainer — completed-run preview path (Item 1 PR 3)", () => {
     window.localStorage.clear();
     window.location.hash = "";
     clickSpy.mockRestore();
+    URL.createObjectURL = originalCreateObjectURL;
+    URL.revokeObjectURL = originalRevokeObjectURL;
+    vi.restoreAllMocks();
   });
 
   it("wires onComplete → downloadOutputAggregate → blob: preview URL and keeps pt-active-run", async () => {
@@ -513,6 +520,35 @@ describe("StudioContainer — completed-run preview path (Item 1 PR 3)", () => {
     );
   });
 
+  it("retains pt-active-run when terminal-run fetch fails on mount (reload can retry)", async () => {
+    const client = createPreviewMockClient({ watchCallbacks: [], downloadRejects: true });
+    persistActiveRun("r8", "/psd/hoodie.psd");
+    window.localStorage.setItem(
+      "pt-completed-runs",
+      JSON.stringify([{ id: "r8", outputPath: "/out/hoodie.mp4", sizeBytes: 9, durationSeconds: 5 }]),
+    );
+    const removeItemSpy = vi.spyOn(window.localStorage, "removeItem");
+    renderWithClient(<StudioContainer />, client);
+
+    // download_output rejects → fetchRenderOutput returns false → clearActiveRun NOT called.
+    await waitFor(() =>
+      expect(client.execute).toHaveBeenCalledWith(
+        expect.objectContaining({ operation: "download_output" }),
+      ),
+    );
+    await act(async () => {});
+    // pt-active-run must still be present so a reload can retry the fetch.
+    expect(loadActiveRun()?.runId).toBe("r8");
+    expect(removeItemSpy).not.toHaveBeenCalled();
+    // renderError is set from the catch branch — open the preview modal to see it.
+    fireEvent.click(screen.getByRole("button", { name: /Preview rendered result/i }));
+    expect(await screen.findByTestId("studio-render-error")).toHaveTextContent(
+      "Could not load the rendered preview.",
+    );
+    // No video element (URL was never created).
+    expect(screen.queryByTestId("studio-render-video")).not.toBeInTheDocument();
+  });
+
   it("sets renderError and keeps download disabled when downloadOutputAggregate fails", async () => {
     const watchCallbacks: WatchInput[] = [];
     const client = createPreviewMockClient({ watchCallbacks, downloadRejects: true });
@@ -533,9 +569,13 @@ describe("StudioContainer — completed-run preview path (Item 1 PR 3)", () => {
     );
     await act(async () => {});
     fireEvent.click(screen.getByRole("button", { name: /Preview rendered result/i }));
-    expect(await screen.findByTestId("studio-render-error")).toBeInTheDocument();
+    expect(await screen.findByTestId("studio-render-error")).toHaveTextContent(
+      "Could not load the rendered preview.",
+    );
     expect(screen.getByTestId("studio-render-download")).toBeDisabled();
     expect(screen.queryByTestId("studio-render-video")).not.toBeInTheDocument();
+    // createObjectURL was never called → renderPreviewUrl stayed undefined.
+    expect(createObjectURL).not.toHaveBeenCalled();
   });
 
   it("reopens the preview modal and recreates a fresh object URL from the retained blob", async () => {
@@ -560,12 +600,16 @@ describe("StudioContainer — completed-run preview path (Item 1 PR 3)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Preview rendered result/i }));
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:render-preview");
-    expect(createObjectURL).toHaveBeenCalled();
+    // A fresh object URL was created on reopen (call 3: mount-fetch + first open + reopen).
+    expect(createObjectURL).toHaveBeenCalledTimes(3);
     expect(screen.getByTestId("studio-render-video")).toHaveAttribute("src", "blob:render-preview");
   });
 
   it("no client: no download_output call and no state mutation on mount", () => {
-    renderWithClient(<StudioContainer />, null);
+    // Pass null explicitly — the container must bail before any fetch.
+    const client: IClientAggregate | null = null;
+    renderWithClient(<StudioContainer />, client);
+    expect(client).toBeNull();
     expect(screen.queryByTestId("studio-render-error")).not.toBeInTheDocument();
     expect(screen.queryByTestId("studio-render-video")).not.toBeInTheDocument();
   });
@@ -587,11 +631,20 @@ describe("StudioContainer — completed-run preview path (Item 1 PR 3)", () => {
 
 describe("StudioCanvas — preview modal guard and revoke lifecycle (Item 1 PR 3)", () => {
   let revokeObjectURL: ReturnType<typeof vi.fn>;
+  let originalCreateObjectURL: typeof URL.createObjectURL;
+  let originalRevokeObjectURL: typeof URL.revokeObjectURL;
 
   beforeEach(() => {
+    originalCreateObjectURL = URL.createObjectURL;
+    originalRevokeObjectURL = URL.revokeObjectURL;
     revokeObjectURL = vi.fn();
     URL.createObjectURL = vi.fn(() => "blob:x") as unknown as typeof URL.createObjectURL;
     URL.revokeObjectURL = revokeObjectURL as unknown as typeof URL.revokeObjectURL;
+  });
+
+  afterEach(() => {
+    URL.createObjectURL = originalCreateObjectURL;
+    URL.revokeObjectURL = originalRevokeObjectURL;
   });
 
   it("renders the real MP4 through the sanitize guard and revokes on modal close", () => {

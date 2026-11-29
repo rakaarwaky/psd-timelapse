@@ -84,6 +84,8 @@ export interface StudioCanvasProps {
   readonly renderError?: string | null;
   /** Caption metadata for the completed render (run id, duration, size, codec). */
   readonly renderInfo?: StudioRenderInfo | null;
+  /** True while the fallback aggregate download is in flight; disables the download button. */
+  readonly renderDownloading?: boolean;
   /** Trigger a real browser download of the rendered MP4. */
   readonly onDownloadRender?: () => void;
   /** Invoked when the preview modal opens so a fresh object URL can be minted. */
@@ -103,6 +105,7 @@ export function StudioCanvas({
   renderPreviewUrl,
   renderError,
   renderInfo,
+  renderDownloading,
   onDownloadRender,
   onPreviewOpen,
 }: StudioCanvasProps): JSX.Element {
@@ -776,7 +779,7 @@ export function StudioCanvas({
                 <button
                   type="button"
                   data-testid="studio-render-download"
-                  disabled={!safeUrl}
+                  disabled={!safeUrl || renderDownloading}
                   onClick={onDownloadRender}
                   style={{
                     display: "inline-flex",
@@ -788,8 +791,8 @@ export function StudioCanvas({
                     background: "rgba(255, 255, 255, 0.05)",
                     color: "#fff",
                     fontSize: "12px",
-                    cursor: safeUrl ? "pointer" : "not-allowed",
-                    opacity: safeUrl ? 1 : 0.5,
+                    cursor: safeUrl && !renderDownloading ? "pointer" : "not-allowed",
+                    opacity: safeUrl && !renderDownloading ? 1 : 0.5,
                   }}
                 >
                   <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>

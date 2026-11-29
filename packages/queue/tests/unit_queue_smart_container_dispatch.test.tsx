@@ -61,16 +61,19 @@ describe("QueueContainer — client aggregate dispatch", () => {
 
 type ExecuteInput = { operation: string; [key: string]: unknown };
 
+type WatchInput = {
+  operation: string;
+  onComplete?: (meta: {
+    available: boolean;
+    video_path: string | null;
+    size_bytes: number | null;
+    state: string;
+  }) => void;
+};
+
 function makeQueueClient(options: {
   startCalls?: string[];
-  watchCallbacks?: Array<{
-    onComplete?: (meta: {
-      available: boolean;
-      video_path: string | null;
-      size_bytes: number | null;
-      state: string;
-    }) => void;
-  }>;
+  watchCallbacks?: WatchInput[];
 }): IClientAggregate {
   return {
     execute: vi.fn(async (input: ExecuteInput) => {
@@ -83,7 +86,7 @@ function makeQueueClient(options: {
           options.startCalls?.push((input.inputPath as { value: string }).value);
           return { handle: { runId: { value: `run-${options.startCalls!.length}` } } };
         case "watch_progress":
-          options.watchCallbacks?.push(input as never);
+          options.watchCallbacks?.push(input as WatchInput);
           return { unsubscribe: () => undefined };
         case "list_completed_runs":
           return { completedRuns: [] };
@@ -108,6 +111,7 @@ function addPsdFile(name: string): void {
 describe("QueueContainer — handleAddPsd dispatch (Item 2 PR 6)", () => {
   beforeEach(() => {
     localStorage.clear();
+    vi.restoreAllMocks();
   });
 
   it("idle path: upload → startRender → persistActiveRun → active row renders immediately", async () => {
@@ -163,14 +167,7 @@ describe("QueueContainer — handleAddPsd dispatch (Item 2 PR 6)", () => {
 
   it("onComplete promotes the queued head: startRender → persistActiveRun → queued drains", async () => {
     const startCalls: string[] = [];
-    const watchCallbacks: Array<{
-      onComplete?: (meta: {
-        available: boolean;
-        video_path: string | null;
-        size_bytes: number | null;
-        state: string;
-      }) => void;
-    }> = [];
+    const watchCallbacks: WatchInput[] = [];
     const client = makeQueueClient({ startCalls, watchCallbacks });
     renderWithClient(<QueueContainer />, client);
 
@@ -179,6 +176,7 @@ describe("QueueContainer — handleAddPsd dispatch (Item 2 PR 6)", () => {
     addPsdFile("b.psd");
     await waitFor(() => expect(loadQueuedRuns()).toHaveLength(1));
 
+    const removeItemSpy = vi.spyOn(window.localStorage, "removeItem");
     act(() => {
       watchCallbacks[0]!.onComplete?.({
         available: true,
@@ -187,7 +185,6 @@ describe("QueueContainer — handleAddPsd dispatch (Item 2 PR 6)", () => {
         state: "completed",
       });
     });
-    const removeItemSpy = vi.spyOn(window.localStorage, "removeItem");
     await waitFor(() => expect(startCalls).toEqual(["/uploads/a.psd", "/uploads/b.psd"]));
     expect(removeItemSpy).not.toHaveBeenCalled();
     expect(loadActiveRun()).toEqual({ runId: "run-2", inputPath: "/uploads/b.psd" });
@@ -219,14 +216,7 @@ describe("QueueContainer — handleAddPsd dispatch (Item 2 PR 6)", () => {
 
   it("completed card view-in-gallery stores the run id and navigates to #gallery", async () => {
     const startCalls: string[] = [];
-    const watchCallbacks: Array<{
-      onComplete?: (meta: {
-        available: boolean;
-        video_path: string | null;
-        size_bytes: number | null;
-        state: string;
-      }) => void;
-    }> = [];
+    const watchCallbacks: WatchInput[] = [];
     const client = makeQueueClient({ startCalls, watchCallbacks });
     renderWithClient(<QueueContainer />, client);
 

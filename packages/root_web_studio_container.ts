@@ -153,6 +153,9 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
   const [renderBlob, setRenderBlob] = useState<Blob | null>(null);
   const [renderInfo, setRenderInfo] = useState<StudioRenderInfo | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
+  // True while the fallback downloadOutputAggregate call is in flight;
+  // disables the download button to prevent double-triggering.
+  const [renderDownloading, setRenderDownloading] = useState(false);
 
   /** Download the rendered MP4 for `runId` and wire the preview state. Returns true on success. */
   const fetchRenderOutput = useCallback(
@@ -215,6 +218,9 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
     if (!client) return;
     const stored = loadActiveRun();
     if (!stored) return;
+    // Guard: skip the terminal fetch if activeRunId already tracks this run
+    // (e.g. a re-render after the first pass already called fetchRenderOutput).
+    if (activeRunId === stored.runId) return;
     const terminal = loadCompletedRuns().some((r) => r.id === stored.runId);
     if (terminal) {
       setCurrentStage("completed");
@@ -405,6 +411,7 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
       setRenderBlob(null);
       setRenderInfo(null);
       setRenderError(null);
+      setRenderDownloading(false);
       persistActiveRun(runId, pathToRender);
       setActiveRunId(runId);
       setCurrentStage("planning");
@@ -670,6 +677,7 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
       return;
     }
     if (!client) return;
+    setRenderDownloading(true);
     downloadOutputAggregate(client, renderInfo.runId)
       .then(({ blob, filename }) => {
         triggerBrowserDownload(blob, filename || renderInfo.filename || `render-${renderInfo.runId}.mp4`);
@@ -677,6 +685,9 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
       .catch((err: unknown) => {
         console.error(`downloadOutput failed for run ${renderInfo.runId}`, err);
         setRenderError(safeErrorMessage(err, "Could not download the rendered output."));
+      })
+      .finally(() => {
+        setRenderDownloading(false);
       });
   }, [client, renderInfo, renderBlob]);
 
@@ -831,6 +842,7 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
       renderPreviewUrl,
       renderError,
       renderInfo,
+      renderDownloading,
       onDownloadRender: handleDownloadRender,
       onPreviewOpen: handlePreviewOpen,
       runId: activeRunId,

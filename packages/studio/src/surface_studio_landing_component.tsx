@@ -57,6 +57,8 @@ export interface StudioLandingProps {
   readonly renderError?: string | null;
   /** Caption metadata for the completed render (run id, duration, size, codec). */
   readonly renderInfo?: StudioRenderInfo | null;
+  /** True while the fallback aggregate download is in flight; disables the download button. */
+  readonly renderDownloading?: boolean;
   /** Trigger a real browser download of the rendered MP4. */
   readonly onDownloadRender?: () => void;
   /** Invoked when the preview modal opens so a fresh object URL can be minted. */
@@ -90,6 +92,7 @@ export function StudioLanding({
   renderPreviewUrl,
   renderError,
   renderInfo,
+  renderDownloading,
   onDownloadRender,
   onPreviewOpen,
 }: StudioLandingProps): JSX.Element {
@@ -123,6 +126,7 @@ export function StudioLanding({
             renderPreviewUrl={renderPreviewUrl}
             renderError={renderError}
             renderInfo={renderInfo}
+            renderDownloading={renderDownloading}
             onDownloadRender={onDownloadRender}
             onPreviewOpen={onPreviewOpen}
             fileMeta={fileMeta}
