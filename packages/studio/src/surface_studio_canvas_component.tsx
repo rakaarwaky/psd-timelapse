@@ -699,6 +699,24 @@ export function StudioCanvas({
                     error
                   </span>
                   {renderError}
+                  {onDownloadRender ? (
+                    <button
+                      type="button"
+                      data-testid="studio-render-retry"
+                      onClick={onDownloadRender}
+                      style={{
+                        padding: "0.4rem 0.85rem",
+                        borderRadius: "6px",
+                        border: "1px solid rgba(255, 255, 255, 0.15)",
+                        background: "rgba(255, 255, 255, 0.05)",
+                        color: "#fff",
+                        fontSize: "12px",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Retry
+                    </button>
+                  ) : null}
                 </div>
               ) : (
                 <div

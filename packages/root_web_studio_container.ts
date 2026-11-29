@@ -79,6 +79,7 @@ export function safeErrorMessage(err: unknown, fallback: string): string {
       "Request timed out",
       "Request cancelled by caller",
       "Server client not available",
+      "Could not connect to the render server. The preview will retry when you reload.",
       "Server client or PSD aggregate not available",
     ];
     if (safe.includes(err.message)) return err.message;
@@ -157,7 +158,7 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
   const fetchRenderOutput = useCallback(
     async (runId: string, meta?: { size_bytes?: number | null }): Promise<boolean> => {
       if (!client) {
-        setRenderError("Server client not available");
+        setRenderError("Could not connect to the render server. The preview will retry when you reload.");
         return false;
       }
       try {
@@ -357,7 +358,7 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
     if (!client) {
       setInspectState({
         status: "error",
-        error: new Error("Server client not available"),
+        error: new Error("Could not connect to the render server. The preview will retry when you reload."),
       });
       return;
     }
@@ -675,6 +676,7 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
       })
       .catch((err: unknown) => {
         console.error(`downloadOutput failed for run ${renderInfo.runId}`, err);
+        setRenderError(safeErrorMessage(err, "Could not download the rendered output."));
       });
   }, [client, renderInfo, renderBlob]);
 

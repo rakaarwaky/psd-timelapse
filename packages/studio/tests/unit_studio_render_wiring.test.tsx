@@ -238,7 +238,7 @@ describe("StudioContainer — handleRender wiring (PR-4)", () => {
     renderWithClient(<StudioContainer />, null);
     fireEvent.click(screen.getByRole("button", { name: /play_arrow RENDER/i }));
     expect(screen.getByTestId("studio-server-path-error")).toHaveTextContent(
-      "Server client not available",
+      "Could not connect to the render server. The preview will retry when you reload.",
     );
   });
 
