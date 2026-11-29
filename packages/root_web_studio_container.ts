@@ -666,7 +666,15 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
   }, [renderBlob]);
 
   const handleDownloadRender = useCallback(() => {
-    if (!renderInfo) return;
+    // On the fetch-failure path renderInfo is never populated, so Retry
+    // (which calls this handler) would otherwise be dead. Re-attempt the
+    // terminal fetch in that case; keep renderError cleared on success.
+    if (!renderInfo) {
+      if (activeRunId) {
+        void fetchRenderOutput(activeRunId);
+      }
+      return;
+    }
     // Reuse the retained blob when present instead of re-downloading; fall
     // back to the aggregate download only when no blob is retained.
     if (renderBlob) {
@@ -689,7 +697,7 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
       .finally(() => {
         setRenderDownloading(false);
       });
-  }, [client, renderInfo, renderBlob]);
+  }, [client, renderInfo, renderBlob, activeRunId, fetchRenderOutput]);
 
   return createElement(
     "div",
