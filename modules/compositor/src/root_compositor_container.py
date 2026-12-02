@@ -30,6 +30,9 @@ from modules.compositor.src.capabilities_debug_inspection import (
 from modules.compositor.src.capabilities_design_mockup import CapabilitiesDesignMockup
 from modules.compositor.src.capabilities_interaction_ui import CapabilitiesInteractionUI
 from modules.compositor.src.capabilities_photoshop_ui import CapabilitiesPhotoshopUI
+from modules.compositor.src.contract_compositor_debug_protocol import (
+    ICompositorDebugProtocol,
+)
 from modules.renderer.src.capabilities_rasterizer_adapter import (
     SoftwareRasterizerAdapter,
 )
@@ -51,9 +54,6 @@ from modules.shared.src.contract_compositor_aggregate import (
 )
 from modules.shared.src.contract_compositor_debug_aggregate import (
     CompositorDebugAggregate,
-)
-from modules.shared.src.contract_compositor_debug_protocol import (
-    ICompositorDebugProtocol,
 )
 from modules.shared.src.contract_compositor_frame_composition_protocol import (
     ICompositorFrameCompositionProtocol,

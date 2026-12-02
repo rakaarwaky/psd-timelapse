@@ -18,6 +18,9 @@ from typing import cast
 
 from PIL import Image
 
+from modules.compositor.src.contract_compositor_debug_protocol import (
+    ICompositorDebugProtocol,
+)
 from modules.shared.src.common.taxonomy_common_constant import DEFAULT_FPS
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_path_vo import (
@@ -30,9 +33,6 @@ from modules.shared.src.contract_animator_protocol import (
 )
 from modules.shared.src.contract_compositor_debug_aggregate import (
     CompositorDebugAggregate,
-)
-from modules.shared.src.contract_compositor_debug_protocol import (
-    ICompositorDebugProtocol,
 )
 from modules.shared.src.contract_design_mockup_protocol import (
     IDesignMockupProtocol,

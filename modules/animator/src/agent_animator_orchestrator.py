@@ -8,6 +8,13 @@
 from collections.abc import Callable
 from typing import cast
 
+from modules.animator.src.contract_animator_manifest_writer_protocol import (
+    IManifestWriterProtocol,
+)
+from modules.animator.src.utility_animator_clip_warning import warn_clip_clamped
+from modules.animator.src.utility_animator_timeline import (
+    compute_reveal_frame_range,
+)
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
 from modules.shared.src.contract_animate_brush_protocol import (
@@ -15,9 +22,6 @@ from modules.shared.src.contract_animate_brush_protocol import (
 )
 from modules.shared.src.contract_animator_aggregate import (
     AnimatorAggregate,
-)
-from modules.shared.src.contract_animator_manifest_writer_protocol import (
-    IManifestWriterProtocol,
 )
 from modules.shared.src.contract_animator_protocol import (
     AnimatorCapabilitySeamProtocol,
@@ -46,10 +50,6 @@ from modules.shared.src.taxonomy_animator_vo import (
     FrameRangeVO,
     MotionKeyframeVO,
     SourceDirectionVO,
-)
-from modules.shared.src.utility_animator_clip_warning import warn_clip_clamped
-from modules.shared.src.utility_animator_timeline import (
-    compute_reveal_frame_range,
 )
 from modules.shared.src.utility_motion_quality import motion_quality_issues
 

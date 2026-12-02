@@ -12,6 +12,16 @@ if TYPE_CHECKING:
     import numpy as np
     from psd_tools.api.layers import Layer
 
+from modules.scripting.src.utility_scripting_geometry import (
+    extract_bbox,
+    layer_alpha,
+    oriented_extent,
+    sanitize_name,
+    tight_content_bbox,
+)
+from modules.scripting.src.utility_scripting_psdtools_helpers import (
+    psd_tools_available,
+)
 from modules.shared.src.common.taxonomy_common_vo import Bounds, Opacity
 from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
@@ -26,16 +36,6 @@ from modules.shared.src.taxonomy_scripting_vo import (
     PsdInfoVO,
     PsdLayerDataVO,
     ZLayer,
-)
-from modules.shared.src.utility_scripting_geometry import (
-    extract_bbox,
-    layer_alpha,
-    oriented_extent,
-    sanitize_name,
-    tight_content_bbox,
-)
-from modules.shared.src.utility_scripting_psdtools_helpers import (
-    psd_tools_available,
 )
 
 

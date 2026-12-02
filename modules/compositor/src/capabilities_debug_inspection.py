@@ -10,10 +10,10 @@ from pathlib import Path
 
 from PIL import Image
 
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.contract_compositor_debug_protocol import (
+from modules.compositor.src.contract_compositor_debug_protocol import (
     ICompositorDebugProtocol,
 )
+from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.contract_rasterizer_protocol import (
     IRasterizerProtocol,
 )

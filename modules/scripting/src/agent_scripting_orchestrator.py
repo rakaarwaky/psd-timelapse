@@ -3,6 +3,13 @@
 from collections.abc import Callable, Mapping
 from typing import cast
 
+from modules.scripting.src.contract_scripting_manifest_writer_protocol import (
+    IManifestWriterProtocol,
+)
+from modules.scripting.src.utility_scripting_classification import (
+    any_animated,
+    count_animated,
+)
 from modules.shared.src.common.taxonomy_common_vo import FrameRate, Rect2D
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 from modules.shared.src.contract_layer_classifier_protocol import (
@@ -10,9 +17,6 @@ from modules.shared.src.contract_layer_classifier_protocol import (
 )
 from modules.shared.src.contract_psd_reader_protocol import IPsdInputProtocol
 from modules.shared.src.contract_scripting_aggregate import ScriptingAggregate
-from modules.shared.src.contract_scripting_manifest_writer_protocol import (
-    IManifestWriterProtocol,
-)
 from modules.shared.src.contract_scripting_protocol import (
     ScriptingCapabilitySeamProtocol,
 )
@@ -36,10 +40,6 @@ from modules.shared.src.taxonomy_scripting_vo import (
     ScriptingResponseVO,
     TimelineAction,
     TimelineConfigVO,
-)
-from modules.shared.src.utility_scripting_classification import (
-    any_animated,
-    count_animated,
 )
 
 _StageProgressCallback = Callable[[str], None]
