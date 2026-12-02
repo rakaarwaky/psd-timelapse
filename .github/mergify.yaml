@@ -1,0 +1,115 @@
+# yaml-language-server: $schema=https://docs.mergify.com/mergify-configuration-schema.json
+# Mergify merge queue, priority rules, and PR hygiene for this repository.
+#
+# Mergify reads this file from the repository default branch, `main`.
+#
+# Security: only PRs authored by `rakaarwaky` may enter the queue.
+
+defaults:
+  queue_rule:
+    # `merge` (merge commit) keeps PR boundaries visible in git log.
+    update_method: merge
+    merge_method: merge
+    # Size against cold-cache CI duration, not warm local runs.
+    checks_timeout: 15min
+    merge_conditions:
+      # One check-success per CI check that must pass before merge.
+      - check-success = lint
+      - check-success = test
+
+merge_queue:
+  max_parallel_checks: 1
+  status_comments: outcomes
+  queue_controls_comment: true
+
+merge_protections_settings:
+  auto_merge_conditions:
+    - base = main
+    - -draft
+    - -conflict
+    - author = rakaarwaky
+  post_comment: true
+  reporting_method: check-runs
+
+queue_rules:
+  - name: default
+    queue_conditions:
+      - base = main
+      - author = rakaarwaky
+
+priority_rules:
+  - name: hotfixes-first
+    conditions:
+      - label = hotfix
+    priority: high
+    allow_checks_interruption: true
+  - name: refactors-last
+    conditions:
+      - label = refactor
+    priority: low
+
+pull_request_rules:
+  - name: warn-on-conflicts
+    conditions:
+      - conflict
+      - -merged
+      - -closed
+    actions:
+      label:
+        add:
+          - conflict
+
+  - name: stale-cleanup
+    conditions:
+      - base = main
+      - -merged
+      - -closed
+      - -label = stale
+      - updated-at < 14 days ago
+      - created-at < 30 days ago
+    actions:
+      comment:
+        message: >
+          This PR has been open for 30 days with no commits for 14. If you're
+          still working on it, push a commit or leave a comment. Otherwise this
+          PR will auto-close in 7 days.
+      label:
+        add:
+          - stale
+
+  - name: close-abandoned-stale
+    conditions:
+      - base = main
+      - -merged
+      - -closed
+      - label = stale
+      - updated-at < 7 days ago
+    actions:
+      close:
+        message: 'Closed automatically — no activity for 7+ days after a stale warning.'
+      label:
+        remove:
+          - stale
+
+  # ── Auto-queue when CI passes ───────────────────────────────────────────
+  - name: auto-merge-queue
+    conditions:
+      - -draft
+      - -closed
+      - author = rakaarwaky
+    actions:
+      queue:
+        name: default
+
+  # ── Notify when a PR merges ─────────────────────────────────────────────
+  - name: merged-notification
+    conditions:
+      - merged
+      - base = main
+    actions:
+      comment:
+        message: Merged via the merge queue. Thanks for the contribution!
+
+scopes:
+  source:
+    files: {}
