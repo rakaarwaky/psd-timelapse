@@ -16,66 +16,100 @@ from __future__ import annotations
 import ctypes
 
 import numpy as np
-from OpenGL.GL import (
-    GL_ARRAY_BUFFER,
-    GL_BLEND,
-    GL_CLAMP_TO_EDGE,
-    GL_COLOR_ATTACHMENT0,
-    GL_COLOR_BUFFER_BIT,
-    GL_DEPTH_TEST,
-    GL_ELEMENT_ARRAY_BUFFER,
-    GL_FLOAT,
-    GL_FRAGMENT_SHADER,
-    GL_FRAMEBUFFER,
-    GL_LINEAR,
-    GL_RGBA,
-    GL_RGBA8,
-    GL_RGBA32F,
-    GL_STATIC_DRAW,
-    GL_TEXTURE0,
-    GL_TEXTURE1,
-    GL_TEXTURE_2D,
-    GL_TEXTURE_MAG_FILTER,
-    GL_TEXTURE_MIN_FILTER,
-    GL_TEXTURE_WRAP_S,
-    GL_TEXTURE_WRAP_T,
-    GL_TRIANGLES,
-    GL_UNSIGNED_BYTE,
-    GL_UNSIGNED_INT,
-    GL_VERTEX_SHADER,
-    glActiveTexture,
-    glAttachShader,
-    glBindBuffer,
-    glBindFramebuffer,
-    glBindTexture,
-    glBindVertexArray,
-    glBufferData,
-    glClear,
-    glClearColor,
-    glCreateProgram,
-    glDeleteShader,
-    glDetachShader,
-    glDisable,
-    glDrawElements,
-    glEnableVertexAttribArray,
-    glFinish,
-    glFramebufferTexture2D,
-    glGenBuffers,
-    glGenFramebuffers,
-    glGenTextures,
-    glGenVertexArrays,
-    glGetAttribLocation,
-    glGetUniformLocation,
-    glLinkProgram,
-    glReadPixels,
-    glTexImage2D,
-    glTexParameteri,
-    glUniform1f,
-    glUniform1i,
-    glUseProgram,
-    glViewport,
-    shaders,
-)
+
+# On headless CI runners (no GPU, no display) PyOpenGL's platform probe
+# raises AttributeError at import time.  Stub out every symbol so the
+# module degrades gracefully; the container layer already checks
+# _gpu_import_ok and falls back to the Pillow software rasterizer.
+try:
+    from OpenGL.GL import (
+        GL_ARRAY_BUFFER,
+        GL_BLEND,
+        GL_CLAMP_TO_EDGE,
+        GL_COLOR_ATTACHMENT0,
+        GL_COLOR_BUFFER_BIT,
+        GL_DEPTH_TEST,
+        GL_ELEMENT_ARRAY_BUFFER,
+        GL_FLOAT,
+        GL_FRAGMENT_SHADER,
+        GL_FRAMEBUFFER,
+        GL_LINEAR,
+        GL_RGBA,
+        GL_RGBA8,
+        GL_RGBA32F,
+        GL_STATIC_DRAW,
+        GL_TEXTURE0,
+        GL_TEXTURE1,
+        GL_TEXTURE_2D,
+        GL_TEXTURE_MAG_FILTER,
+        GL_TEXTURE_MIN_FILTER,
+        GL_TEXTURE_WRAP_S,
+        GL_TEXTURE_WRAP_T,
+        GL_TRIANGLES,
+        GL_UNSIGNED_BYTE,
+        GL_UNSIGNED_INT,
+        GL_VERTEX_SHADER,
+        glActiveTexture,
+        glAttachShader,
+        glBindBuffer,
+        glBindFramebuffer,
+        glBindTexture,
+        glBindVertexArray,
+        glBufferData,
+        glClear,
+        glClearColor,
+        glCreateProgram,
+        glDeleteShader,
+        glDetachShader,
+        glDisable,
+        glDrawElements,
+        glEnableVertexAttribArray,
+        glFinish,
+        glFramebufferTexture2D,
+        glGenBuffers,
+        glGenFramebuffers,
+        glGenTextures,
+        glGenVertexArrays,
+        glGetAttribLocation,
+        glGetUniformLocation,
+        glLinkProgram,
+        glReadPixels,
+        glTexImage2D,
+        glTexParameteri,
+        glUniform1f,
+        glUniform1i,
+        glUseProgram,
+        glViewport,
+        shaders,
+    )
+    _fbo_gl_import_ok = True
+except (ImportError, AttributeError):
+    _fbo_gl_import_ok = False
+    GL_ARRAY_BUFFER = GL_BLEND = GL_CLAMP_TO_EDGE = None
+    GL_COLOR_ATTACHMENT0 = GL_COLOR_BUFFER_BIT = None
+    GL_DEPTH_TEST = GL_ELEMENT_ARRAY_BUFFER = None
+    GL_FLOAT = GL_FRAGMENT_SHADER = GL_FRAMEBUFFER = None
+    GL_LINEAR = GL_RGBA = GL_RGBA8 = None
+    GL_RGBA32F = GL_STATIC_DRAW = GL_TEXTURE0 = None
+    GL_TEXTURE1 = GL_TEXTURE_2D = GL_TEXTURE_MAG_FILTER = None
+    GL_TEXTURE_MIN_FILTER = GL_TEXTURE_WRAP_S = None
+    GL_TEXTURE_WRAP_T = GL_TRIANGLES = GL_UNSIGNED_BYTE = None
+    GL_UNSIGNED_INT = GL_VERTEX_SHADER = None
+    glActiveTexture = glAttachShader = None
+    glBindBuffer = glBindFramebuffer = None
+    glBindTexture = glBindVertexArray = None
+    glBufferData = glClear = glClearColor = None
+    glCreateProgram = glDeleteShader = None
+    glDetachShader = glDisable = glDrawElements = None
+    glEnableVertexAttribArray = glFinish = None
+    glFramebufferTexture2D = glGenBuffers = None
+    glGenFramebuffers = glGenTextures = None
+    glGenVertexArrays = glGetAttribLocation = None
+    glGetUniformLocation = glLinkProgram = None
+    glReadPixels = glTexImage2D = glTexParameteri = None
+    glUniform1f = glUniform1i = glUseProgram = None
+    glViewport = None
+    shaders = None
 from PIL import Image
 
 ACCUM_VERTEX_SHADER = """
