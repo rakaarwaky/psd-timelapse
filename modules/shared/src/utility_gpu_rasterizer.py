@@ -24,60 +24,94 @@ from collections.abc import Sequence
 from typing import Any, Final
 
 import numpy as np
-from OpenGL.EGL import (
-    EGL_NO_CONTEXT,
-    EGL_NO_SURFACE,
-    EGLError,
-    eglDestroyContext,
-    eglDestroySurface,
-    eglMakeCurrent,
-)
-from OpenGL.error import Error as _GLError
-from OpenGL.GL import (
-    GL_BLEND,
-    GL_COLOR_BUFFER_BIT,
-    GL_DEPTH_BUFFER_BIT,
-    GL_DEPTH_TEST,
-    GL_FRAGMENT_SHADER,
-    GL_FRAMEBUFFER,
-    GL_LEQUAL,
-    GL_LINEAR,
-    GL_ONE_MINUS_SRC_ALPHA,
-    GL_RGBA,
-    GL_SRC_ALPHA,
-    GL_TEXTURE_2D,
-    GL_TEXTURE_MAG_FILTER,
-    GL_TEXTURE_MIN_FILTER,
-    GL_TRIANGLES,
-    GL_TRUE,
-    GL_UNSIGNED_BYTE,
-    GL_UNSIGNED_INT,
-    GL_VERTEX_SHADER,
-    glBindFramebuffer,
-    glBindTexture,
-    glBindVertexArray,
-    glBlendFunc,
-    glClear,
-    glClearColor,
-    glDeleteBuffers,
-    glDeleteFramebuffers,
-    glDeleteProgram,
-    glDeleteTextures,
-    glDeleteVertexArrays,
-    glDepthFunc,
-    glDrawElements,
-    glEnable,
-    glFinish,
-    glGenTextures,
-    glReadPixels,
-    glTexImage2D,
-    glTexParameteri,
-    glUniform1i,
-    glUniformMatrix4fv,
-    glUseProgram,
-    glViewport,
-    shaders,
-)
+
+# ── GPU import guard ────────────────────────────────────────────────────────
+# On headless CI runners (no GPU, no display) PyOpenGL's EGL platform probe
+# calls eglQueryString on a None display object, raising AttributeError at
+# import time. Wrap the OpenGL import so the module degrades to a CPU-only
+# stub when EGL/OpenGL is unavailable. The container layer already checks
+# for None callables and falls back to the Pillow software rasterizer.
+try:
+    from OpenGL.EGL import (
+        EGL_NO_CONTEXT,
+        EGL_NO_SURFACE,
+        EGLError,
+        eglDestroyContext,
+        eglDestroySurface,
+        eglMakeCurrent,
+    )
+    from OpenGL.error import Error as _GLError
+    from OpenGL.GL import (
+        GL_BLEND,
+        GL_COLOR_BUFFER_BIT,
+        GL_DEPTH_BUFFER_BIT,
+        GL_DEPTH_TEST,
+        GL_FRAGMENT_SHADER,
+        GL_FRAMEBUFFER,
+        GL_LEQUAL,
+        GL_LINEAR,
+        GL_ONE_MINUS_SRC_ALPHA,
+        GL_RGBA,
+        GL_SRC_ALPHA,
+        GL_TEXTURE_2D,
+        GL_TEXTURE_MAG_FILTER,
+        GL_TEXTURE_MIN_FILTER,
+        GL_TRIANGLES,
+        GL_TRUE,
+        GL_UNSIGNED_BYTE,
+        GL_UNSIGNED_INT,
+        GL_VERTEX_SHADER,
+        glBindFramebuffer,
+        glBindTexture,
+        glBindVertexArray,
+        glBlendFunc,
+        glClear,
+        glClearColor,
+        glDeleteBuffers,
+        glDeleteFramebuffers,
+        glDeleteProgram,
+        glDeleteTextures,
+        glDeleteVertexArrays,
+        glDepthFunc,
+        glDrawElements,
+        glEnable,
+        glFinish,
+        glGenTextures,
+        glReadPixels,
+        glTexImage2D,
+        glTexParameteri,
+        glUniform1i,
+        glUniformMatrix4fv,
+        glUseProgram,
+        glViewport,
+        shaders,
+    )
+    _gpu_import_ok = True
+except (ImportError, AttributeError):
+    _gpu_import_ok = False
+    # Stub out every symbol so downstream code can reference them without
+    # NameError; the container layer checks _gpu_import_ok / None callables
+    # and degrades to the CPU software rasterizer.
+    EGL_NO_CONTEXT = EGL_NO_SURFACE = None
+    EGLError = type("EGLError", (Exception,), {})
+    eglDestroyContext = eglDestroySurface = eglMakeCurrent = None
+    _GLError = type("_GLError", (Exception,), {})
+    GL_BLEND = GL_COLOR_BUFFER_BIT = GL_DEPTH_BUFFER_BIT = None
+    GL_DEPTH_TEST = GL_FRAGMENT_SHADER = GL_FRAMEBUFFER = None
+    GL_LEQUAL = GL_LINEAR = GL_ONE_MINUS_SRC_ALPHA = None
+    GL_RGBA = GL_SRC_ALPHA = GL_TEXTURE_2D = None
+    GL_TEXTURE_MAG_FILTER = GL_TEXTURE_MIN_FILTER = None
+    GL_TRIANGLES = GL_TRUE = GL_UNSIGNED_BYTE = None
+    GL_UNSIGNED_INT = GL_VERTEX_SHADER = None
+    glBindFramebuffer = glBindTexture = glBindVertexArray = None
+    glBlendFunc = glClear = glClearColor = None
+    glDeleteBuffers = glDeleteFramebuffers = glDeleteProgram = None
+    glDeleteTextures = glDeleteVertexArrays = None
+    glDepthFunc = glDrawElements = glEnable = None
+    glFinish = glGenTextures = glReadPixels = None
+    glTexImage2D = glTexParameteri = glUniform1i = None
+    glUniformMatrix4fv = glUseProgram = glViewport = None
+    shaders = None
 from PIL import Image
 
 from modules.shared.src.taxonomy_compositor_vo import (

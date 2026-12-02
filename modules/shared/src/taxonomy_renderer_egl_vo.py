@@ -25,35 +25,55 @@ from __future__ import annotations
 import ctypes
 import os
 
-from OpenGL.EGL import (
-    EGL_ALPHA_SIZE,
-    EGL_BLUE_SIZE,
-    EGL_DEFAULT_DISPLAY,
-    EGL_DEPTH_SIZE,
-    EGL_GREEN_SIZE,
-    EGL_HEIGHT,
-    EGL_NO_CONTEXT,
-    EGL_NO_SURFACE,
-    EGL_NONE,
-    EGL_OPENGL_API,
-    EGL_OPENGL_BIT,
-    EGL_PBUFFER_BIT,
-    EGL_RED_SIZE,
-    EGL_RENDERABLE_TYPE,
-    EGL_SURFACE_TYPE,
-    EGL_WIDTH,
-    EGLConfig,
-    EGLError,
-    EGLint,
-    eglBindAPI,
-    eglChooseConfig,
-    eglCreateContext,
-    eglCreatePbufferSurface,
-    eglGetDisplay,
-    eglGetError,
-    eglInitialize,
-    eglMakeCurrent,
-)
+try:
+    from OpenGL.EGL import (
+        EGL_ALPHA_SIZE,
+        EGL_BLUE_SIZE,
+        EGL_DEFAULT_DISPLAY,
+        EGL_DEPTH_SIZE,
+        EGL_GREEN_SIZE,
+        EGL_HEIGHT,
+        EGL_NO_CONTEXT,
+        EGL_NO_SURFACE,
+        EGL_NONE,
+        EGL_OPENGL_API,
+        EGL_OPENGL_BIT,
+        EGL_PBUFFER_BIT,
+        EGL_RED_SIZE,
+        EGL_RENDERABLE_TYPE,
+        EGL_SURFACE_TYPE,
+        EGL_WIDTH,
+        EGLConfig,
+        EGLError,
+        EGLint,
+        eglBindAPI,
+        eglChooseConfig,
+        eglCreateContext,
+        eglCreatePbufferSurface,
+        eglGetDisplay,
+        eglGetError,
+        eglInitialize,
+        eglMakeCurrent,
+    )
+    _egl_available = True
+except (ImportError, AttributeError):
+    # PyOpenGL's EGL platform probe calls eglQueryString on a None display
+    # when no GPU/EGL is available, raising AttributeError at import time.
+    # Stub out the symbols so downstream call sites degrade gracefully.
+    _egl_available = False
+    EGL_ALPHA_SIZE = EGL_BLUE_SIZE = EGL_DEFAULT_DISPLAY = None
+    EGL_DEPTH_SIZE = EGL_GREEN_SIZE = EGL_HEIGHT = None
+    EGL_NO_CONTEXT = EGL_NO_SURFACE = EGL_NONE = None
+    EGL_OPENGL_API = EGL_OPENGL_BIT = EGL_PBUFFER_BIT = None
+    EGL_RED_SIZE = EGL_RENDERABLE_TYPE = EGL_SURFACE_TYPE = None
+    EGL_WIDTH = None
+    EGLConfig = type("EGLConfig", (), {})
+    EGLError = type("EGLError", (Exception,), {})
+    EGLint = int
+    eglBindAPI = eglChooseConfig = eglCreateContext = None
+    eglCreatePbufferSurface = eglGetDisplay = eglGetError = None
+    eglInitialize = eglMakeCurrent = None
+
 from OpenGL.error import Error as _GLError
 
 # EGL constants not provided by PyOpenGL's high-level wrappers.
