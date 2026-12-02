@@ -15,10 +15,10 @@ from modules.compositor.src.capabilities_compositor_frame_composition import (
 )
 from modules.compositor.src.root_compositor_container import CompositorContainer
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
-from modules.shared.src.compositor.taxonomy_compositor_constant import (
+from modules.shared.src.taxonomy_compositor_constant import (
     DEFAULT_CAMERA_DISTANCE,
 )
-from modules.shared.src.compositor.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_vo import (
     CameraState,
     CanvasMapping,
     CanvasRect,
@@ -28,7 +28,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     ScreenSpaceTransform,
     Vector3,
 )
-from modules.shared.src.renderer.utility_software_rasterizer import (
+from modules.shared.src.utility_software_rasterizer import (
     render_scene_software,
 )
 
@@ -153,7 +153,7 @@ def test_orchestrator_locks_ui_and_interaction_planes_to_camera(
         canvas_plane = layer_map["document-canvas"]
         cursor_plane = layer_map["interaction-overlay"]
 
-        from modules.shared.src.compositor.taxonomy_compositor_constant import (
+        from modules.shared.src.taxonomy_compositor_constant import (
             UI_OVERSCAN_MARGIN,
         )
 

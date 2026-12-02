@@ -10,23 +10,23 @@ from modules.renderer.src.root_renderer_container import (
     RendererContainer,
     build_renderer_feature,
 )
-from modules.shared.src.renderer import utility_gpu_rasterizer
-from modules.shared.src.renderer.contract_frame_rasterizer_protocol import (
+from modules.shared.src import utility_gpu_rasterizer
+from modules.shared.src.contract_frame_rasterizer_protocol import (
     IFrameRasterizerProtocol,
 )
-from modules.shared.src.renderer.contract_render_context_protocol import (
+from modules.shared.src.contract_render_context_protocol import (
     IRenderContextProtocol,
 )
-from modules.shared.src.renderer.contract_renderer_aggregate import (
+from modules.shared.src.contract_renderer_aggregate import (
     RendererAggregate,
 )
-from modules.shared.src.renderer.contract_surface_manager_protocol import (
+from modules.shared.src.contract_surface_manager_protocol import (
     ISurfaceManagerProtocol,
 )
-from modules.shared.src.renderer.contract_video_encoder_protocol import (
+from modules.shared.src.contract_video_encoder_protocol import (
     IVideoEncoderProtocol,
 )
-from modules.shared.src.renderer.taxonomy_renderer_vo import (
+from modules.shared.src.taxonomy_renderer_vo import (
     RenderDeviceConfigVO,
 )
 

@@ -18,10 +18,10 @@ from modules.shared.src.common.taxonomy_common_vo import (
     FilePath,
     FrameRate,
 )
-from modules.shared.src.system.contract_system_aggregate import (
+from modules.shared.src.contract_system_aggregate import (
     ISystemAggregate,
 )
-from modules.shared.src.system.taxonomy_system_vo import (
+from modules.shared.src.taxonomy_system_vo import (
     CodecVO,
     CrfVO,
     PixelDimension,

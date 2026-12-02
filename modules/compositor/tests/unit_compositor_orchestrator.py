@@ -22,21 +22,21 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
 )
-from modules.shared.src.compositor.contract_compositor_aggregate import (
+from modules.shared.src.contract_compositor_aggregate import (
     CompositorAggregate,
 )
-from modules.shared.src.compositor.contract_compositor_run_planning_protocol import (
+from modules.shared.src.contract_compositor_run_planning_protocol import (
     ICompositorRunPlanningProtocol,
     ManifestPlannerVO,
 )
-from modules.shared.src.compositor.contract_compositor_scene_assembly_protocol import (
+from modules.shared.src.contract_compositor_scene_assembly_protocol import (
     ICompositorSceneAssemblyProtocol,
 )
-from modules.shared.src.compositor.taxonomy_compositor_error import (
+from modules.shared.src.taxonomy_compositor_error import (
     CompositorError,
     RunReservationError,
 )
-from modules.shared.src.compositor.taxonomy_compositor_preparation_vo import (
+from modules.shared.src.taxonomy_compositor_preparation_vo import (
     CompositorManifestsVO,
     CompositorRunPathsVO,
     CompositorTimingVO,

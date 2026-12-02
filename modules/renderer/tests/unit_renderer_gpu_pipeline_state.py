@@ -20,9 +20,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from modules.shared.src.renderer import utility_gpu_rasterizer
-from modules.shared.src.renderer.taxonomy_renderer_vo import EglPipelineState
-from modules.shared.src.renderer.utility_gpu_rasterizer import (
+from modules.shared.src import utility_gpu_rasterizer
+from modules.shared.src.taxonomy_renderer_vo import EglPipelineState
+from modules.shared.src.utility_gpu_rasterizer import (
     _PIPELINE,
     _bind_pipeline_current,
     init_pipeline,

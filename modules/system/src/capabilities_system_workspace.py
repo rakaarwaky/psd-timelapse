@@ -10,17 +10,17 @@ from modules.shared.src.common.taxonomy_xdg_paths_vo import (
     RUN_FOLDER_TIMESTAMP_FORMAT,
     XDGPaths,
 )
-from modules.shared.src.system.contract_system_protocol import (
+from modules.shared.src.contract_system_protocol import (
     ISystemWorkspaceProtocol,
 )
-from modules.shared.src.system.taxonomy_system_constant import WorkspaceInitResult
-from modules.shared.src.system.taxonomy_system_vo import (
+from modules.shared.src.taxonomy_system_constant import WorkspaceInitResult
+from modules.shared.src.taxonomy_system_vo import (
     RenderRequestVO,
     RunPathsVO,
     SystemConfigVO,
     ToggleVO,
 )
-from modules.shared.src.system.utility_orphan_cleanup import prune_orphan_runs
+from modules.shared.src.utility_orphan_cleanup import prune_orphan_runs
 
 
 # ─── Block 1: Module Declaration ────────────────────────────────────────────────────

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from modules.shared.src.renderer.utility_camera_relative_motion_blur import (
+from modules.shared.src.utility_camera_relative_motion_blur import (
     accumulate_linear_light,
 )
 

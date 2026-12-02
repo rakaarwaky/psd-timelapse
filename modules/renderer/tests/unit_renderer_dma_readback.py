@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import numpy as np
 
-from modules.shared.src.renderer.utility_camera_relative_motion_blur import (
+from modules.shared.src.utility_camera_relative_motion_blur import (
     accumulate_linear_light,
     accumulate_linear_light_np,
 )
-from modules.shared.src.renderer.utility_gpu_rasterizer import (
+from modules.shared.src.utility_gpu_rasterizer import (
     _read_frame_to_numpy,  # noqa: F401  (import check)
 )
 

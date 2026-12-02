@@ -7,7 +7,7 @@ and trailing-only exposure that shifted the perceived object position.
 
 import pytest
 
-from modules.shared.src.compositor.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_vo import (
     CameraState,
     SceneFrame,
     SceneLayer,
@@ -15,7 +15,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneTransform,
     Vector3,
 )
-from modules.shared.src.renderer.utility_camera_relative_motion_blur import (
+from modules.shared.src.utility_camera_relative_motion_blur import (
     centered_shutter_samples,
 )
 

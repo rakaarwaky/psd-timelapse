@@ -11,33 +11,33 @@ from collections.abc import Mapping, Sequence
 
 from PIL import Image
 
-from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
+from modules.shared.src.contract_photoshop_ui_protocol import (
     IPhotoshopUIProtocol,
 )
-from modules.shared.src.compositor.taxonomy_compositor_constant import (
+from modules.shared.src.taxonomy_compositor_constant import (
     DYNAMIC_SHELL_CACHE_LIMIT,
     DYNAMIC_SHELL_CACHE_MAX_BYTES,
     STATIC_SHELL_CACHE_LIMIT,
     STATIC_SHELL_CACHE_MAX_BYTES,
 )
-from modules.shared.src.compositor.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_vo import (
     CanvasRect,
     lru_lookup,
     lru_store_bounded,
     raster_bytes,
 )
-from modules.shared.src.compositor.utility_photoshop_assets import (
+from modules.shared.src.utility_photoshop_assets import (
     IconFallbackCache,
     header_logo,
     load_ui_icon,
     scaled_font,
 )
-from modules.shared.src.compositor.utility_photoshop_chrome import paint_static_shell
-from modules.shared.src.compositor.utility_photoshop_geometry import (
+from modules.shared.src.utility_photoshop_chrome import paint_static_shell
+from modules.shared.src.utility_photoshop_geometry import (
     PhotoshopShellLayout,
     shell_layout,
 )
-from modules.shared.src.compositor.utility_photoshop_layers import (
+from modules.shared.src.utility_photoshop_layers import (
     LayerThumbnailCache,
     active_layer_id,
     held_ui_manifest,

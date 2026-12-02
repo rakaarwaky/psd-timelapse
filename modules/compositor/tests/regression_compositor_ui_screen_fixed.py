@@ -23,7 +23,7 @@ from modules.compositor.src.capabilities_compositor_frame_composition import (
     CapabilitiesCompositorFrameComposition,
 )
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
-from modules.shared.src.compositor.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_vo import (
     CameraState,
     CanvasMapping,
     CanvasRect,
@@ -34,7 +34,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     ScreenSpaceTransform,
     Vector3,
 )
-from modules.shared.src.renderer.taxonomy_renderer_vo import (
+from modules.shared.src.taxonomy_renderer_vo import (
     layer_model_matrix,
     look_at,
     perspective,

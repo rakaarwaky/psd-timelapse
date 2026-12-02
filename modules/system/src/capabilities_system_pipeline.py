@@ -16,28 +16,28 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineStage,
     PsdToMp4Config,
 )
-from modules.shared.src.compositor.contract_compositor_aggregate import (
+from modules.shared.src.contract_compositor_aggregate import (
     CompositorAggregate,
 )
-from modules.shared.src.compositor.contract_compositor_protocol import (
+from modules.shared.src.contract_compositor_protocol import (
     CompositorCapabilitySeamProtocol,
 )
-from modules.shared.src.compositor.taxonomy_compositor_error import (
-    RunReservationError,
-)
-from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
-from modules.shared.src.renderer.contract_renderer_aggregate import RendererAggregate
-from modules.shared.src.renderer.contract_renderer_protocol import (
+from modules.shared.src.contract_renderer_aggregate import RendererAggregate
+from modules.shared.src.contract_renderer_protocol import (
     RendererCapabilitySeamProtocol,
 )
-from modules.shared.src.system.contract_system_protocol import (
+from modules.shared.src.contract_system_protocol import (
     ISystemPipelineProtocol,
 )
-from modules.shared.src.system.taxonomy_system_error import (
+from modules.shared.src.taxonomy_compositor_error import (
+    RunReservationError,
+)
+from modules.shared.src.taxonomy_compositor_vo import SceneFrame
+from modules.shared.src.taxonomy_system_error import (
     SystemControllerError,
     SystemErrorCode,
 )
-from modules.shared.src.system.taxonomy_system_vo import (
+from modules.shared.src.taxonomy_system_vo import (
     MessageVO,
     RenderRequestVO,
     SystemPipelineResultVO,

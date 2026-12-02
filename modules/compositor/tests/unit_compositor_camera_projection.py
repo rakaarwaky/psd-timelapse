@@ -5,14 +5,14 @@ import pytest
 from modules.compositor.src.capabilities_camera_projection import (
     CapabilitiesCameraProjection,
 )
-from modules.shared.src.animator.utility_animator_silk_easing import silk_ease
-from modules.shared.src.compositor.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_vo import (
     CameraKeyframe,
     CameraMotion,
     CameraState,
     Vector3,
 )
-from modules.shared.src.compositor.utility_camera_framing import (
+from modules.shared.src.utility_animator_silk_easing import silk_ease
+from modules.shared.src.utility_camera_framing import (
     camera_target_for_layer,
     compute_frame_camera_state,
 )
@@ -143,7 +143,7 @@ def test_world_anchor_maps_output_center_to_requested_plane() -> None:
 
 
 def test_scene_scale_matches_safe_zone_at_reference_plane_depth() -> None:
-    from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    from modules.shared.src.taxonomy_compositor_vo import (
         CanvasMapping,
         CanvasRect,
     )
@@ -207,7 +207,7 @@ def test_camera_motion_rejects_invalid_keyframes() -> None:
 def test_compute_frame_camera_state_amplifies_layer_pan_onto_screen() -> None:
     """FR-005 camera feel: layer-to-layer focus shifts must translate to a
     clearly visible on-screen pan (>= ~15% of the 1080px output width)."""
-    from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    from modules.shared.src.taxonomy_compositor_constant import (
         CAMERA_PAN_BOUND,
     )
 

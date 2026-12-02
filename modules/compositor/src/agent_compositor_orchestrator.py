@@ -7,13 +7,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from threading import Lock
 
-from modules.shared.src.animator.contract_animator_aggregate import (
-    AnimatorAggregate,
-)
-from modules.shared.src.animator.taxonomy_animator_vo import (
-    AnimatorOperationVO,
-    AnimatorRequestVO,
-)
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_pipeline_state_error import (
     PipelineCancelledError,
@@ -23,44 +16,51 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineStage,
     PsdToMp4Config,
 )
-from modules.shared.src.compositor.contract_compositor_aggregate import (
+from modules.shared.src.contract_animator_aggregate import (
+    AnimatorAggregate,
+)
+from modules.shared.src.contract_compositor_aggregate import (
     CompositorAggregate,
     CompositorDependencies,
 )
-from modules.shared.src.compositor.contract_compositor_frame_composition_protocol import (
+from modules.shared.src.contract_compositor_frame_composition_protocol import (
     ICompositorFrameCompositionProtocol,
 )
-from modules.shared.src.compositor.contract_compositor_protocol import (
+from modules.shared.src.contract_compositor_protocol import (
     CompositorCapabilitySeamProtocol,
 )
-from modules.shared.src.compositor.contract_compositor_run_planning_protocol import (
+from modules.shared.src.contract_compositor_run_planning_protocol import (
     ICompositorRunPlanningProtocol,
 )
-from modules.shared.src.compositor.contract_compositor_scene_assembly_protocol import (
+from modules.shared.src.contract_compositor_scene_assembly_protocol import (
     ICompositorSceneAssemblyProtocol,
 )
-from modules.shared.src.compositor.taxonomy_compositor_error import (
+from modules.shared.src.contract_scripting_aggregate import (
+    ScriptingAggregate,
+)
+from modules.shared.src.taxonomy_animator_vo import (
+    AnimatorOperationVO,
+    AnimatorRequestVO,
+)
+from modules.shared.src.taxonomy_compositor_error import (
     CompositorError,
     RunReservationError,
 )
-from modules.shared.src.compositor.taxonomy_compositor_preparation_vo import (
+from modules.shared.src.taxonomy_compositor_preparation_vo import (
     CompositorManifestsVO,
     CompositorRunPathsVO,
 )
-from modules.shared.src.compositor.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_vo import (
     CompositedSceneVO,
     CompositorOperationVO,
     CompositorRequestVO,
     CompositorResponseVO,
     SceneFrame,
 )
-from modules.shared.src.renderer.taxonomy_renderer_vo import (
+from modules.shared.src.taxonomy_renderer_vo import (
     invalidate_digest_cache,
 )
-from modules.shared.src.scripting.contract_scripting_aggregate import (
-    ScriptingAggregate,
-)
-from modules.shared.src.scripting.taxonomy_scripting_vo import (
+from modules.shared.src.taxonomy_scripting_vo import (
     ScriptingOperationVO,
     ScriptingRequestVO,
 )

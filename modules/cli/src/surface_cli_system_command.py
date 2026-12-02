@@ -4,13 +4,13 @@ import json
 from collections.abc import Callable
 from uuid import UUID
 
-from modules.shared.src.cli.taxonomy_cli_error import CliExecutionError
 from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
-from modules.shared.src.system.contract_system_aggregate import (
+from modules.shared.src.contract_system_aggregate import (
     ISystemAggregate,
 )
-from modules.shared.src.system.taxonomy_system_vo import (
+from modules.shared.src.taxonomy_cli_error import CliExecutionError
+from modules.shared.src.taxonomy_system_vo import (
     ProgressSnapshotVO,
     RenderRequestVO,
     RunResultVO,

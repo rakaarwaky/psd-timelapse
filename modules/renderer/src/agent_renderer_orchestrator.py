@@ -29,28 +29,28 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineStage,
     PsdToMp4Config,
 )
-from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
-from modules.shared.src.renderer.contract_renderer_aggregate import (
+from modules.shared.src.contract_renderer_aggregate import (
     RendererAggregate,
     RendererDependencies,
 )
-from modules.shared.src.renderer.contract_renderer_protocol import (
+from modules.shared.src.contract_renderer_protocol import (
     RendererCapabilitySeamProtocol,
 )
-from modules.shared.src.renderer.contract_video_encoder_protocol import (
+from modules.shared.src.contract_video_encoder_protocol import (
     IVideoEncoderProtocol,
 )
-from modules.shared.src.renderer.taxonomy_renderer_constant import (
+from modules.shared.src.taxonomy_compositor_vo import SceneFrame
+from modules.shared.src.taxonomy_renderer_constant import (
     PROGRESS_REPORT_INTERVAL,
 )
-from modules.shared.src.renderer.taxonomy_renderer_error import (
+from modules.shared.src.taxonomy_renderer_error import (
     RendererError,
     VideoEncodingError,
 )
-from modules.shared.src.renderer.taxonomy_renderer_fbo_vo import (
+from modules.shared.src.taxonomy_renderer_fbo_vo import (
     ACCUM_VERTEX_SHADER,
 )
-from modules.shared.src.renderer.taxonomy_renderer_vo import (
+from modules.shared.src.taxonomy_renderer_vo import (
     AspectRatio,
     RecordingParams,
     RenderBackendKind,
@@ -60,7 +60,7 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
     RendererResponseVO,
     RenderResultVO,
 )
-from modules.shared.src.renderer.utility_camera_relative_motion_blur import (
+from modules.shared.src.utility_camera_relative_motion_blur import (
     accumulate_linear_light,
     accumulate_linear_light_np,
     centered_shutter_samples,

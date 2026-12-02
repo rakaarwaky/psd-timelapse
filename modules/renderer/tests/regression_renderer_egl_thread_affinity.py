@@ -32,25 +32,25 @@ from modules.renderer.src.capabilities_render_context import (
     CapabilitiesRenderContext,
 )
 from modules.renderer.src.root_renderer_container import RendererContainer
-from modules.shared.src.compositor.taxonomy_compositor_vo import (
+from modules.shared.src.contract_system_protocol import (
+    ISystemPipelineProtocol,
+)
+from modules.shared.src.taxonomy_compositor_vo import (
     CameraState,
     SceneFrame,
     Vector3,
 )
-from modules.shared.src.renderer.taxonomy_renderer_vo import (
+from modules.shared.src.taxonomy_renderer_vo import (
     RenderBackendKind,
 )
-from modules.shared.src.renderer.utility_gpu_rasterizer import (
+from modules.shared.src.taxonomy_system_vo import ToggleVO
+from modules.shared.src.utility_gpu_rasterizer import (
     _PIPELINE,
     _bind_pipeline_current,
     _egl_make_current,
     init_pipeline,
     release,
 )
-from modules.shared.src.system.contract_system_protocol import (
-    ISystemPipelineProtocol,
-)
-from modules.shared.src.system.taxonomy_system_vo import ToggleVO
 from modules.system.src.agent_system_orchestrator import SystemOrchestrator
 
 
@@ -165,7 +165,7 @@ def test_egl_make_current_returns_false_on_bare_eglerror() -> None:
     ctx = MagicMock()
 
     with patch(
-        "modules.shared.src.renderer.utility_gpu_rasterizer.eglMakeCurrent",
+        "modules.shared.src.utility_gpu_rasterizer.eglMakeCurrent",
         side_effect=EGLError(
             err=0x305E,  # EGL_BAD_ACCESS
             baseOperation="eglMakeCurrent",
@@ -248,7 +248,7 @@ def test_orchestrator_catches_broad_exception_via_clean_failed() -> None:
         PipelineProgress,
         PipelineStage,
     )
-    from modules.shared.src.system.taxonomy_system_vo import (
+    from modules.shared.src.taxonomy_system_vo import (
         RenderRequestVO,
         SystemPipelineResultVO,
     )

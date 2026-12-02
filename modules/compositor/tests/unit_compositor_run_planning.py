@@ -11,7 +11,7 @@ import pytest
 from modules.compositor.src.capabilities_compositor_run_planning import (
     CapabilitiesCompositorRunPlanning,
 )
-from modules.shared.src.compositor.taxonomy_compositor_preparation_vo import (
+from modules.shared.src.taxonomy_compositor_preparation_vo import (
     SCENE_TEXTURE_DIR,
     CompositorManifestsVO,
     CompositorTimingVO,

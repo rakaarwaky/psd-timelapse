@@ -14,8 +14,8 @@ from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.common.taxonomy_common_vo import FilePath, Rect2D
 from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
-from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntity
-from modules.shared.src.scripting.taxonomy_scripting_vo import (
+from modules.shared.src.taxonomy_scripting_entity import TimelineEntity
+from modules.shared.src.taxonomy_scripting_vo import (
     LayerId,
     LayerVO,
     RevealStyleVO,

@@ -77,18 +77,18 @@ from modules.shared.src.common.utility_common_output_policy import (
 from modules.shared.src.common.utility_common_request_context import (
     current_request_id,
 )
-from modules.shared.src.scripting.contract_scripting_aggregate import (
+from modules.shared.src.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
-from modules.shared.src.system.contract_system_aggregate import (
+from modules.shared.src.contract_system_aggregate import (
     ISystemAggregate,
 )
-from modules.shared.src.system.taxonomy_system_error import SystemControllerError
-from modules.shared.src.system.taxonomy_system_utility_vo import (
+from modules.shared.src.taxonomy_system_error import SystemControllerError
+from modules.shared.src.taxonomy_system_utility_vo import (
     LOOPBACK_ORIGIN_REGEX,
     hosted_profile_enabled,
 )
-from modules.shared.src.system.taxonomy_system_vo import (
+from modules.shared.src.taxonomy_system_vo import (
     MessageVO,
     RenderRequestVO,
     SystemOperationVO,

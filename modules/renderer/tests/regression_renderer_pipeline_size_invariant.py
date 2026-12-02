@@ -25,7 +25,8 @@ from modules.renderer.src.capabilities_frame_rasterizer import (
 from modules.renderer.src.capabilities_surface_manager import (
     CapabilitiesSurfaceManager,
 )
-from modules.shared.src.compositor.taxonomy_compositor_vo import (
+from modules.shared.src import utility_software_rasterizer
+from modules.shared.src.taxonomy_compositor_vo import (
     CameraState,
     SceneFrame,
     SceneLayer,
@@ -33,8 +34,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneTransform,
     Vector3,
 )
-from modules.shared.src.renderer import utility_software_rasterizer
-from modules.shared.src.renderer.utility_software_rasterizer import (
+from modules.shared.src.utility_software_rasterizer import (
     render_scene_software,
 )
 
@@ -174,7 +174,7 @@ def test_repeated_warp_reuses_perspective_coefficients(
 @_gpu_only
 def test_render_frame_enforces_the_acquired_pipeline_size() -> None:
     """render_frame refuses instead of re-initializing the pipeline (P0-7)."""
-    from modules.shared.src.renderer.utility_gpu_rasterizer import (
+    from modules.shared.src.utility_gpu_rasterizer import (
         init_pipeline,
         release,
         render_frame,

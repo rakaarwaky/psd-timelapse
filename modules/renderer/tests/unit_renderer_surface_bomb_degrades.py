@@ -17,14 +17,14 @@ import pytest
 from modules.renderer.src.capabilities_surface_manager import (
     CapabilitiesSurfaceManager,
 )
-from modules.shared.src.compositor.taxonomy_compositor_vo import (
+from modules.shared.src import utility_gpu_rasterizer
+from modules.shared.src.taxonomy_compositor_vo import (
     SceneLayer,
     SceneLayerKind,
     SceneTransform,
 )
-from modules.shared.src.renderer import utility_gpu_rasterizer
-from modules.shared.src.renderer.taxonomy_renderer_vo import blank_texture
-from modules.shared.src.renderer.utility_gpu_rasterizer import _TEXTURE_CACHE
+from modules.shared.src.taxonomy_renderer_vo import blank_texture
+from modules.shared.src.utility_gpu_rasterizer import _TEXTURE_CACHE
 
 _LOGGER_NAME = "modules.renderer.src.capabilities_surface_manager"
 

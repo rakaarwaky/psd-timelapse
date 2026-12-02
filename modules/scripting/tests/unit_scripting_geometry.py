@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 
 from PIL import Image
 
-from modules.shared.src.scripting.utility_scripting_geometry import (
+from modules.shared.src.utility_scripting_geometry import (
     extract_bbox,
     layer_alpha,
     oriented_extent,

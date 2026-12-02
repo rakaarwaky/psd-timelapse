@@ -18,10 +18,6 @@ from typing import cast
 
 from PIL import Image
 
-from modules.shared.src.animator.contract_animator_protocol import (
-    AnimatorCapabilitySeamProtocol,
-)
-from modules.shared.src.animator.utility_animator_silk_easing import silk_ease
 from modules.shared.src.common.taxonomy_common_constant import DEFAULT_FPS
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_path_vo import (
@@ -29,25 +25,31 @@ from modules.shared.src.common.taxonomy_path_vo import (
     PsdFilePathVO,
 )
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
-from modules.shared.src.compositor.contract_compositor_debug_aggregate import (
+from modules.shared.src.contract_animator_protocol import (
+    AnimatorCapabilitySeamProtocol,
+)
+from modules.shared.src.contract_compositor_debug_aggregate import (
     CompositorDebugAggregate,
 )
-from modules.shared.src.compositor.contract_compositor_debug_protocol import (
+from modules.shared.src.contract_compositor_debug_protocol import (
     ICompositorDebugProtocol,
 )
-from modules.shared.src.compositor.contract_design_mockup_protocol import (
+from modules.shared.src.contract_design_mockup_protocol import (
     IDesignMockupProtocol,
 )
-from modules.shared.src.compositor.contract_interaction_ui_protocol import (
+from modules.shared.src.contract_interaction_ui_protocol import (
     IInteractionUIProtocol,
 )
-from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
+from modules.shared.src.contract_photoshop_ui_protocol import (
     IPhotoshopUIProtocol,
 )
-from modules.shared.src.compositor.taxonomy_compositor_constant import (
+from modules.shared.src.contract_scripting_protocol import (
+    ScriptingCapabilitySeamProtocol,
+)
+from modules.shared.src.taxonomy_compositor_constant import (
     DOCUMENT_SAFE_INSET_PX,
 )
-from modules.shared.src.compositor.taxonomy_compositor_debug_vo import (
+from modules.shared.src.taxonomy_compositor_debug_vo import (
     DEBUG_OUTPUT_SIZE,
     CompositorDebugRequestVO,
     CompositorDebugResponseVO,
@@ -56,7 +58,7 @@ from modules.shared.src.compositor.taxonomy_compositor_debug_vo import (
     DebugOperationVO,
     DebugSubdirVO,
 )
-from modules.shared.src.compositor.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_vo import (
     DEFAULT_CAMERA_DISTANCE,
     CanvasMapping,
     CanvasRect,
@@ -65,23 +67,21 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneLayer,
     ScreenSpaceTransform,
 )
-from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
+from modules.shared.src.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
-from modules.shared.src.compositor.utility_camera_framing import (
+from modules.shared.src.utility_animator_silk_easing import silk_ease
+from modules.shared.src.utility_camera_framing import (
     compute_frame_camera_state,
 )
-from modules.shared.src.compositor.utility_debug_visualizer import (
+from modules.shared.src.utility_debug_visualizer import (
     infer_scene_bounds,
     render_debug_contact_sheet,
 )
-from modules.shared.src.compositor.utility_photoshop_geometry import (
+from modules.shared.src.utility_photoshop_geometry import (
     photoshop_document_rect,
 )
-from modules.shared.src.compositor.utility_psd_loader import load_psd_root_layers
-from modules.shared.src.scripting.contract_scripting_protocol import (
-    ScriptingCapabilitySeamProtocol,
-)
+from modules.shared.src.utility_psd_loader import load_psd_root_layers
 
 
 @dataclass(frozen=True)

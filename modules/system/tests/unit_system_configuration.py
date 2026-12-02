@@ -9,7 +9,7 @@ import pytest
 
 from modules.shared.src.common.taxonomy_common_error import ConfigurationError
 from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.system.taxonomy_system_constant import (
+from modules.shared.src.taxonomy_system_constant import (
     CONFIG_SCHEMA_VERSION,
     LOCKED_CONFIG_FIELDS,
     OVERRIDABLE_CONFIG_FIELDS,

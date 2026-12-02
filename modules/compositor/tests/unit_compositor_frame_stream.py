@@ -13,7 +13,7 @@ from modules.compositor.src.capabilities_compositor_frame_composition import (
     CapabilitiesCompositorFrameComposition,
 )
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
-from modules.shared.src.compositor.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_vo import (
     CameraState,
     CanvasMapping,
     CanvasRect,

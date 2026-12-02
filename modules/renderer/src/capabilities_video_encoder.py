@@ -7,19 +7,19 @@ from collections.abc import Callable, Sequence
 from typing import Any, Final, cast
 
 from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameCount
-from modules.shared.src.renderer.contract_video_encoder_protocol import (
+from modules.shared.src.contract_video_encoder_protocol import (
     IVideoEncoderProtocol,
 )
-from modules.shared.src.renderer.taxonomy_renderer_constant import (
+from modules.shared.src.taxonomy_renderer_constant import (
     CANCEL_WAIT_TIMEOUT_SECONDS,
     ENCODING_TIMEOUT_SECONDS,
     FFMPEG_EVENT_LOOP_UNAVAILABLE,
     FFMPEG_TIMEOUT_MESSAGE,
     PROGRESS_REPORT_INTERVAL,
 )
-from modules.shared.src.renderer.taxonomy_renderer_error import VideoEncodingError
-from modules.shared.src.renderer.taxonomy_renderer_vo import RecordingParams
-from modules.shared.src.renderer.utility_video_encoder import (
+from modules.shared.src.taxonomy_renderer_error import VideoEncodingError
+from modules.shared.src.taxonomy_renderer_vo import RecordingParams
+from modules.shared.src.utility_video_encoder import (
     build_ffmpeg_command_args,
     image_to_raw_bytes,
     normalize_recording_size,

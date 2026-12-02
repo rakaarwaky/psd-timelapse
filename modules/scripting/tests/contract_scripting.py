@@ -15,15 +15,15 @@ from modules.scripting.src.capabilities_scripting_manifest_writer import (
 from modules.scripting.src.capabilities_timeline_calculator import (
     CapabilitiesTimelineCalculator,
 )
-from modules.shared.src.scripting.contract_layer_classifier_protocol import (
+from modules.shared.src.contract_layer_classifier_protocol import (
     ILayerClassifierProtocol,
 )
-from modules.shared.src.scripting.contract_manifest_writer_protocol import (
+from modules.shared.src.contract_psd_reader_protocol import IPsdInputProtocol
+from modules.shared.src.contract_scripting_aggregate import ScriptingAggregate
+from modules.shared.src.contract_scripting_manifest_writer_protocol import (
     IManifestWriterProtocol,
 )
-from modules.shared.src.scripting.contract_psd_reader_protocol import IPsdInputProtocol
-from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
-from modules.shared.src.scripting.contract_timeline_calculator_protocol import (
+from modules.shared.src.contract_timeline_calculator_protocol import (
     ITimelineCalculatorProtocol,
 )
 

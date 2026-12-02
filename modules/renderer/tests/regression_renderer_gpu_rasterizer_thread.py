@@ -11,11 +11,11 @@ import pytest
 from OpenGL.error import Error as _GLError
 
 from modules.renderer.src.root_renderer_container import RendererContainer
-from modules.shared.src.compositor.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_vo import (
     CameraState,
     SceneFrame,
 )
-from modules.shared.src.renderer.utility_gpu_rasterizer import init_pipeline, release
+from modules.shared.src.utility_gpu_rasterizer import init_pipeline, release
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("PSD_RASTER_BACKEND", "").strip().lower() == "cpu",

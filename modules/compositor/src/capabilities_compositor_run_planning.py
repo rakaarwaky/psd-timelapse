@@ -11,17 +11,17 @@ from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
 )
-from modules.shared.src.compositor.contract_compositor_run_planning_protocol import (
+from modules.shared.src.contract_compositor_run_planning_protocol import (
     ICompositorRunPlanningProtocol,
     ManifestPlannerVO,
 )
-from modules.shared.src.compositor.taxonomy_compositor_preparation_vo import (
+from modules.shared.src.taxonomy_compositor_preparation_vo import (
     SCENE_TEXTURE_DIR,
     CompositorManifestsVO,
     CompositorRunPathsVO,
     CompositorTimingVO,
 )
-from modules.shared.src.compositor.utility_manifest_archive import archive_run_manifests
+from modules.shared.src.utility_manifest_archive import archive_run_manifests
 
 
 # ─── Block 1: Module Declaration ───

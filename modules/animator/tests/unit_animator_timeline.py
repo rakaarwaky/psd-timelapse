@@ -11,10 +11,10 @@ import logging
 
 import pytest
 
-from modules.shared.src.animator.utility_animator_clip_warning import (
+from modules.shared.src.utility_animator_clip_warning import (
     warn_clip_clamped,
 )
-from modules.shared.src.animator.utility_animator_timeline import (
+from modules.shared.src.utility_animator_timeline import (
     compute_reveal_frame_range,
 )
 
@@ -22,7 +22,7 @@ from modules.shared.src.animator.utility_animator_timeline import (
 @pytest.fixture(autouse=True)
 def _reset_log_once_latch() -> object:
     """Give every test a fresh log-once latch in the clip-warning utility."""
-    import modules.shared.src.animator.utility_animator_clip_warning as clip_mod
+    import modules.shared.src.utility_animator_clip_warning as clip_mod
 
     clip_mod._CLIP_CLAMP_WARNED = False
     yield
@@ -59,7 +59,7 @@ def test_single_frame_window_collapses_without_a_negative_clip() -> None:
 def test_clamp_is_logged_once_per_process(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    import modules.shared.src.animator.utility_animator_clip_warning as clip_mod
+    import modules.shared.src.utility_animator_clip_warning as clip_mod
 
     with caplog.at_level(logging.WARNING, logger=clip_mod.__name__):
         warn_clip_clamped(0, 30, 1.0, 30.0)
@@ -72,7 +72,7 @@ def test_clamp_is_logged_once_per_process(
 def test_clamp_is_silent_when_no_clip_is_clamped(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    import modules.shared.src.animator.utility_animator_clip_warning as clip_mod
+    import modules.shared.src.utility_animator_clip_warning as clip_mod
 
     with caplog.at_level(logging.WARNING, logger=clip_mod.__name__):
         result = compute_reveal_frame_range(0, 100, 0.5, 30.0)

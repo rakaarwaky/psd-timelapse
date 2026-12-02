@@ -3,12 +3,12 @@
 from modules.animator.src.agent_animator_orchestrator import AnimatorOrchestrator
 from modules.animator.src.capabilities_brush_path import BrushPathAnimator
 from modules.animator.src.capabilities_drag_path import DragPathAnimator
-from modules.shared.src.animator.taxonomy_animator_constant import ANIMATION_TYPE_NONE
 from modules.shared.src.common.taxonomy_common_vo import Rect2D
 from modules.shared.src.common.taxonomy_manifest_vo import (
     LayerManifest,
     ScriptingManifest,
 )
+from modules.shared.src.taxonomy_animator_constant import ANIMATION_TYPE_NONE
 
 
 def _manifest() -> ScriptingManifest:

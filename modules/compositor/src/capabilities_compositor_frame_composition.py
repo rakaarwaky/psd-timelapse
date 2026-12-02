@@ -6,26 +6,26 @@ from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
-from modules.shared.src.compositor.contract_camera_projection_protocol import (
+from modules.shared.src.contract_camera_projection_protocol import (
     ICameraProjectionProtocol,
 )
-from modules.shared.src.compositor.contract_compositor_frame_composition_protocol import (
+from modules.shared.src.contract_compositor_frame_composition_protocol import (
     ICompositorFrameCompositionProtocol,
 )
-from modules.shared.src.compositor.contract_design_mockup_protocol import (
+from modules.shared.src.contract_design_mockup_protocol import (
     IDesignMockupProtocol,
 )
-from modules.shared.src.compositor.contract_interaction_ui_protocol import (
+from modules.shared.src.contract_interaction_ui_protocol import (
     IInteractionUIProtocol,
 )
-from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
+from modules.shared.src.contract_photoshop_ui_protocol import (
     IPhotoshopUIProtocol,
 )
-from modules.shared.src.compositor.taxonomy_compositor_constant import (
+from modules.shared.src.taxonomy_compositor_constant import (
     DEFAULT_FOCAL_LENGTH,
     UI_OVERSCAN_MARGIN,
 )
-from modules.shared.src.compositor.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_vo import (
     CameraState,
     CompositedSceneVO,
     InteractionFrameContext,
@@ -36,10 +36,10 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneTransform,
     Vector3,
 )
-from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
+from modules.shared.src.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
-from modules.shared.src.compositor.utility_texture_registry import (
+from modules.shared.src.utility_texture_registry import (
     peek_texture,
     with_inline_pixels,
 )

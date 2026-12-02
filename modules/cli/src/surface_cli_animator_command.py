@@ -4,25 +4,25 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from modules.shared.src.animator.contract_animator_aggregate import (
-    AnimatorAggregate,
-)
-from modules.shared.src.animator.taxonomy_animator_vo import (
-    AnimatorOperationVO,
-    AnimatorRequestVO,
-)
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
 )
-from modules.shared.src.scripting.contract_scripting_aggregate import (
+from modules.shared.src.contract_animator_aggregate import (
+    AnimatorAggregate,
+)
+from modules.shared.src.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
-from modules.shared.src.scripting.taxonomy_scripting_error import (
+from modules.shared.src.taxonomy_animator_vo import (
+    AnimatorOperationVO,
+    AnimatorRequestVO,
+)
+from modules.shared.src.taxonomy_scripting_error import (
     ScriptingError,
 )
-from modules.shared.src.scripting.taxonomy_scripting_vo import (
+from modules.shared.src.taxonomy_scripting_vo import (
     ScriptingOperationVO,
     ScriptingRequestVO,
     ScriptingResponseVO,

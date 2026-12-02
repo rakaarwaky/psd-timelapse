@@ -8,31 +8,33 @@
 from collections.abc import Callable
 from typing import cast
 
-from modules.shared.src.animator.contract_animate_brush_protocol import (
+from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
+from modules.shared.src.contract_animate_brush_protocol import (
     IAnimateBrushProtocol,
 )
-from modules.shared.src.animator.contract_animator_aggregate import (
+from modules.shared.src.contract_animator_aggregate import (
     AnimatorAggregate,
 )
-from modules.shared.src.animator.contract_animator_protocol import (
-    AnimatorCapabilitySeamProtocol,
-)
-from modules.shared.src.animator.contract_drag_path_protocol import (
-    IDragPathGeneratorProtocol,
-)
-from modules.shared.src.animator.contract_manifest_writer_protocol import (
+from modules.shared.src.contract_animator_manifest_writer_protocol import (
     IManifestWriterProtocol,
 )
-from modules.shared.src.animator.taxonomy_animator_constant import (
+from modules.shared.src.contract_animator_protocol import (
+    AnimatorCapabilitySeamProtocol,
+)
+from modules.shared.src.contract_drag_path_protocol import (
+    IDragPathGeneratorProtocol,
+)
+from modules.shared.src.taxonomy_animator_constant import (
     ANIMATION_TYPE_BRUSH,
     ANIMATION_TYPE_DRAG,
     ANIMATION_TYPE_NONE,
 )
-from modules.shared.src.animator.taxonomy_animator_error import (
+from modules.shared.src.taxonomy_animator_error import (
     AnimatorError,
     TrajectoryGenerationError,
 )
-from modules.shared.src.animator.taxonomy_animator_vo import (
+from modules.shared.src.taxonomy_animator_vo import (
     AnimatorLayerManifestVO,
     AnimatorManifestVO,
     AnimatorOperationVO,
@@ -45,13 +47,11 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
     MotionKeyframeVO,
     SourceDirectionVO,
 )
-from modules.shared.src.animator.utility_animator_clip_warning import warn_clip_clamped
-from modules.shared.src.animator.utility_animator_timeline import (
+from modules.shared.src.utility_animator_clip_warning import warn_clip_clamped
+from modules.shared.src.utility_animator_timeline import (
     compute_reveal_frame_range,
 )
-from modules.shared.src.animator.utility_motion_quality import motion_quality_issues
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
+from modules.shared.src.utility_motion_quality import motion_quality_issues
 
 _NOT_WIRED_MESSAGE = "AnimatorOrchestrator is not wired"
 

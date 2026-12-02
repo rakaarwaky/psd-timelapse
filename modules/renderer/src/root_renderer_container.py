@@ -21,27 +21,27 @@ from modules.renderer.src.capabilities_surface_manager import (
     CapabilitiesSurfaceManager,
 )
 from modules.renderer.src.capabilities_video_encoder import CapabilitiesVideoEncoder
-from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
-from modules.shared.src.renderer.contract_frame_rasterizer_protocol import (
+from modules.shared.src.contract_frame_rasterizer_protocol import (
     IFrameRasterizerProtocol,
 )
-from modules.shared.src.renderer.contract_render_context_protocol import (
+from modules.shared.src.contract_render_context_protocol import (
     IRenderContextProtocol,
 )
-from modules.shared.src.renderer.contract_renderer_aggregate import (
+from modules.shared.src.contract_renderer_aggregate import (
     RendererAggregate,
     RendererDependencies,
 )
-from modules.shared.src.renderer.contract_surface_manager_protocol import (
+from modules.shared.src.contract_surface_manager_protocol import (
     ISurfaceManagerProtocol,
 )
-from modules.shared.src.renderer.contract_video_encoder_protocol import (
+from modules.shared.src.contract_video_encoder_protocol import (
     IVideoEncoderProtocol,
 )
-from modules.shared.src.renderer.taxonomy_renderer_vo import (
+from modules.shared.src.taxonomy_compositor_vo import SceneFrame
+from modules.shared.src.taxonomy_renderer_vo import (
     RenderBackendKind,
 )
-from modules.shared.src.renderer.utility_software_rasterizer import (
+from modules.shared.src.utility_software_rasterizer import (
     render_scene_software,
 )
 
@@ -63,22 +63,22 @@ _gpu_render_batch_accumulated: (
 )  # render_batch_accumulated(frames, weights, surface_manager=...)
 
 try:
-    from modules.shared.src.renderer.utility_gpu_rasterizer import (
+    from modules.shared.src.utility_gpu_rasterizer import (
         release as _gpu_release,
     )
-    from modules.shared.src.renderer.utility_gpu_rasterizer import (
+    from modules.shared.src.utility_gpu_rasterizer import (
         render_batch as _gpu_render_batch,
     )
-    from modules.shared.src.renderer.utility_gpu_rasterizer import (
+    from modules.shared.src.utility_gpu_rasterizer import (
         render_batch_accumulated as _gpu_render_batch_accumulated,
     )
-    from modules.shared.src.renderer.utility_gpu_rasterizer import (
+    from modules.shared.src.utility_gpu_rasterizer import (
         render_batch_interp as _gpu_render_interp,
     )
-    from modules.shared.src.renderer.utility_gpu_rasterizer import (
+    from modules.shared.src.utility_gpu_rasterizer import (
         render_batch_np as _gpu_render_batch_np,
     )
-    from modules.shared.src.renderer.utility_gpu_rasterizer import (
+    from modules.shared.src.utility_gpu_rasterizer import (
         render_frame as _gpu_render_frame,
     )
 except (ImportError, AttributeError):

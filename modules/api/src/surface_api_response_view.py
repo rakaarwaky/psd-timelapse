@@ -13,16 +13,16 @@ from uuid import UUID
 
 from modules.shared.src.common.taxonomy_common_vo import Uuid
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
-from modules.shared.src.scripting.taxonomy_scripting_vo import (
+from modules.shared.src.taxonomy_scripting_vo import (
     LayerClassificationVO,
     LayerVO,
     PsdInfoVO,
 )
-from modules.shared.src.system.taxonomy_system_error import (
+from modules.shared.src.taxonomy_system_error import (
     SystemControllerError,
     SystemErrorCode,
 )
-from modules.shared.src.system.taxonomy_system_vo import (
+from modules.shared.src.taxonomy_system_vo import (
     ProgressSnapshotVO,
     RunHandleVO,
     RunResultVO,

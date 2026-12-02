@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import math
 
-from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
+from modules.shared.src.contract_canvas_mapping_protocol import (
     ICanvasMappingProtocol,
 )
-from modules.shared.src.compositor.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_vo import (
     CanvasMapping,
     CanvasRect,
     validate_positive_size,
