@@ -30,7 +30,7 @@ SHARED_SRC = Path(__file__).resolve().parents[1] / "src"
 #: Module-level functions Taxonomy still owns, per ARCHITECTURE.md § 12.
 KNOWN_TAXONOMY_HELPER_DEBT: dict[str, frozenset[str]] = {
     "common/taxonomy_xdg_paths_vo.py": frozenset({"_get_xdg_dir", "_get_xdg_dirs"}),
-    "compositor/taxonomy_compositor_vo.py": frozenset(
+    "taxonomy_compositor_vo.py": frozenset(
         {
             "validate_positive_size",
             "as_float",
@@ -45,10 +45,10 @@ KNOWN_TAXONOMY_HELPER_DEBT: dict[str, frozenset[str]] = {
             "lru_store_bounded",
         }
     ),
-    "renderer/taxonomy_renderer_egl_vo.py": frozenset(),
-    "renderer/taxonomy_renderer_gl_vo.py": frozenset(),
-    "renderer/taxonomy_renderer_fbo_vo.py": frozenset(),
-    "renderer/taxonomy_renderer_vo.py": frozenset(
+    "taxonomy_renderer_egl_vo.py": frozenset(),
+    "taxonomy_renderer_gl_vo.py": frozenset(),
+    "taxonomy_renderer_fbo_vo.py": frozenset(),
+    "taxonomy_renderer_vo.py": frozenset(
         {
             "normalize",
             "look_at",
@@ -66,7 +66,7 @@ KNOWN_TAXONOMY_HELPER_DEBT: dict[str, frozenset[str]] = {
             "surface_cache_key",
         }
     ),
-    "system/taxonomy_system_utility_vo.py": frozenset(),
+    "taxonomy_system_utility_vo.py": frozenset(),
 }
 
 

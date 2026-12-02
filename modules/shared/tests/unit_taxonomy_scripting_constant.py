@@ -2,7 +2,7 @@
 
 import unittest
 
-from modules.shared.src.scripting.taxonomy_scripting_constant import (
+from modules.shared.src.taxonomy_scripting_constant import (
     BRUSH_DURATION,
     DEFAULT_FPS,
     DRAG_DURATION,
