@@ -21,7 +21,7 @@ from modules.renderer.src.capabilities_surface_manager import (
     CapabilitiesSurfaceManager,
 )
 from modules.renderer.src.capabilities_video_encoder import CapabilitiesVideoEncoder
-from modules.shared.src.contract_frame_rasterizer_protocol import (
+from modules.renderer.src.contract_frame_rasterizer_protocol import (
     IFrameRasterizerProtocol,
 )
 from modules.shared.src.contract_render_context_protocol import (

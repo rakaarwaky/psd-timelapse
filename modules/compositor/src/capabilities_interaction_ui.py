@@ -21,7 +21,7 @@ from modules.shared.src.taxonomy_compositor_vo import (
     clean_layer_name,
     is_layer_active_at_frame,
 )
-from modules.shared.src.utility_brush_reveal import (
+from modules.compositor.src.utility_brush_reveal import (
     manifest_brush_progress,
 )
 from modules.shared.src.utility_camera_framing import (

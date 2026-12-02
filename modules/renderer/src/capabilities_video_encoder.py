@@ -19,7 +19,7 @@ from modules.shared.src.taxonomy_renderer_constant import (
 )
 from modules.shared.src.taxonomy_renderer_error import VideoEncodingError
 from modules.shared.src.taxonomy_renderer_vo import RecordingParams
-from modules.shared.src.utility_video_encoder import (
+from modules.renderer.src.utility_video_encoder import (
     build_ffmpeg_command_args,
     image_to_raw_bytes,
     normalize_recording_size,

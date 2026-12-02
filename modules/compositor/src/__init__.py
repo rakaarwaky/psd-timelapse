@@ -19,6 +19,7 @@ from .capabilities_interaction_ui import CapabilitiesInteractionUI
 from .capabilities_photoshop_ui import CapabilitiesPhotoshopUI
 from .contract_compositor_debug_protocol import ICompositorDebugProtocol
 from .root_compositor_container import CompositorContainer
+from .utility_brush_reveal import manifest_brush_progress, manifest_clip_progress
 
 __all__: list[str] = [
     "CapabilitiesCameraProjection",
@@ -34,4 +35,6 @@ __all__: list[str] = [
     "CompositorDebugAggregateImpl",
     "CompositorOrchestrator",
     "ICompositorDebugProtocol",
+    "manifest_brush_progress",
+    "manifest_clip_progress",
 ]

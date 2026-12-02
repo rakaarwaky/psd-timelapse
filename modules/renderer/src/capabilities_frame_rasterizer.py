@@ -5,7 +5,7 @@ from collections.abc import Callable, Sequence
 import numpy as np
 from PIL import Image
 
-from modules.shared.src.contract_frame_rasterizer_protocol import (
+from modules.renderer.src.contract_frame_rasterizer_protocol import (
     IFrameRasterizerProtocol,
 )
 from modules.shared.src.taxonomy_compositor_vo import SceneFrame

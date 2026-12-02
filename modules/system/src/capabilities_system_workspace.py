@@ -20,7 +20,7 @@ from modules.shared.src.taxonomy_system_vo import (
     SystemConfigVO,
     ToggleVO,
 )
-from modules.shared.src.utility_orphan_cleanup import prune_orphan_runs
+from modules.system.src.utility_orphan_cleanup import prune_orphan_runs
 
 
 # ─── Block 1: Module Declaration ────────────────────────────────────────────────────

@@ -10,7 +10,7 @@ own capability implementation.
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
-from modules.shared.src.contract_frame_rasterizer_protocol import (
+from modules.renderer.src.contract_frame_rasterizer_protocol import (
     IFrameRasterizerProtocol,
 )
 from modules.shared.src.contract_render_context_protocol import (

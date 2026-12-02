@@ -17,7 +17,7 @@ from modules.animator.src.utility_animator_timeline import (
 )
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
-from modules.shared.src.contract_animate_brush_protocol import (
+from modules.animator.src.contract_animate_brush_protocol import (
     IAnimateBrushProtocol,
 )
 from modules.shared.src.contract_animator_aggregate import (
@@ -26,7 +26,7 @@ from modules.shared.src.contract_animator_aggregate import (
 from modules.shared.src.contract_animator_protocol import (
     AnimatorCapabilitySeamProtocol,
 )
-from modules.shared.src.contract_drag_path_protocol import (
+from modules.animator.src.contract_drag_path_protocol import (
     IDragPathGeneratorProtocol,
 )
 from modules.shared.src.taxonomy_animator_constant import (
@@ -51,7 +51,7 @@ from modules.shared.src.taxonomy_animator_vo import (
     MotionKeyframeVO,
     SourceDirectionVO,
 )
-from modules.shared.src.utility_motion_quality import motion_quality_issues
+from modules.animator.src.utility_motion_quality import motion_quality_issues
 
 _NOT_WIRED_MESSAGE = "AnimatorOrchestrator is not wired"
 

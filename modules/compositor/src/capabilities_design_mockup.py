@@ -28,7 +28,7 @@ from modules.shared.src.taxonomy_compositor_vo import (
 from modules.shared.src.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
-from modules.shared.src.utility_brush_reveal import (
+from modules.compositor.src.utility_brush_reveal import (
     SilhouetteAlphaCache,
     apply_brush_reveal,
     clip_brush_to_silhouette,

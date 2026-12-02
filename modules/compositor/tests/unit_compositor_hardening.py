@@ -8,7 +8,7 @@ from PIL import Image
 from modules.compositor.src.capabilities_canvas_mapping import (
     CapabilitiesCanvasMapping,
 )
-from modules.shared.src.utility_brush_reveal import apply_brush_reveal
+from modules.compositor.src.utility_brush_reveal import apply_brush_reveal
 
 
 def _sample_image(width: int = 60, height: int = 40) -> Image.Image:

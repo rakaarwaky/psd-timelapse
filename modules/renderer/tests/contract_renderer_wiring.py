@@ -11,7 +11,7 @@ from modules.renderer.src.root_renderer_container import (
     build_renderer_feature,
 )
 from modules.shared.src import utility_gpu_rasterizer
-from modules.shared.src.contract_frame_rasterizer_protocol import (
+from modules.renderer.src.contract_frame_rasterizer_protocol import (
     IFrameRasterizerProtocol,
 )
 from modules.shared.src.contract_render_context_protocol import (

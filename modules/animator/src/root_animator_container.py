@@ -7,11 +7,11 @@ from modules.animator.src.capabilities_manifest_writer import ManifestWriter
 from modules.animator.src.contract_animator_manifest_writer_protocol import (
     IManifestWriterProtocol,
 )
-from modules.shared.src.contract_animate_brush_protocol import (
+from modules.animator.src.contract_animate_brush_protocol import (
     IAnimateBrushProtocol,
 )
 from modules.shared.src.contract_animator_aggregate import AnimatorAggregate
-from modules.shared.src.contract_drag_path_protocol import (
+from modules.animator.src.contract_drag_path_protocol import (
     IDragPathGeneratorProtocol,
 )
 
