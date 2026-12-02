@@ -3,7 +3,7 @@
 from abc import ABC, abstractmethod
 
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
-from modules.shared.src.taxonomy_compositor_preparation_vo import (
+from modules.compositor.src.taxonomy_compositor_preparation_vo import (
     CompositorManifestsVO,
     CompositorRunPathsVO,
     CompositorTimingVO,

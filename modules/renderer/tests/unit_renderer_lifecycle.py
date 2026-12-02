@@ -14,7 +14,7 @@ from modules.renderer.src.capabilities_frame_rasterizer import (
 )
 from modules.renderer.src.capabilities_render_context import CapabilitiesRenderContext
 from modules.renderer.src.capabilities_video_encoder import CapabilitiesVideoEncoder
-from modules.shared.src import utility_gpu_rasterizer
+from modules.renderer.src import utility_gpu_rasterizer
 from modules.shared.src.common.taxonomy_common_vo import FrameCount
 from modules.shared.src.common.taxonomy_pipeline_state_error import (
     PipelineCancelledError,

@@ -15,7 +15,7 @@ from modules.shared.src.taxonomy_compositor_constant import (
     DEFAULT_CAMERA_DISTANCE,
     DOCUMENT_SAFE_INSET_PX,
 )
-from modules.shared.src.taxonomy_compositor_preparation_vo import (
+from modules.compositor.src.taxonomy_compositor_preparation_vo import (
     CompositorManifestsVO,
     CompositorRunPathsVO,
     CompositorTimingVO,

@@ -1,7 +1,7 @@
 """Duration calculation capability for the active Scripting pipeline."""
 
 from modules.shared.src.common.taxonomy_common_vo import Duration
-from modules.shared.src.contract_timeline_calculator_protocol import (
+from modules.scripting.src.contract_timeline_calculator_protocol import (
     ITimelineCalculatorProtocol,
 )
 from modules.shared.src.taxonomy_scripting_constant import (

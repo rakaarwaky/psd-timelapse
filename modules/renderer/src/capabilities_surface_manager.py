@@ -6,7 +6,7 @@ from typing import Final
 
 from PIL import Image
 
-from modules.shared.src.contract_surface_manager_protocol import (
+from modules.renderer.src.contract_surface_manager_protocol import (
     ISurfaceManagerProtocol,
 )
 from modules.shared.src.taxonomy_compositor_constant import (

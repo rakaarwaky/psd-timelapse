@@ -29,7 +29,7 @@ from modules.shared.src.contract_animator_protocol import (
 from modules.animator.src.contract_drag_path_protocol import (
     IDragPathGeneratorProtocol,
 )
-from modules.shared.src.taxonomy_animator_constant import (
+from modules.animator.src.taxonomy_animator_constant import (
     ANIMATION_TYPE_BRUSH,
     ANIMATION_TYPE_DRAG,
     ANIMATION_TYPE_NONE,

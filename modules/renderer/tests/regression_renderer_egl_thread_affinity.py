@@ -44,7 +44,7 @@ from modules.shared.src.taxonomy_renderer_vo import (
     RenderBackendKind,
 )
 from modules.shared.src.taxonomy_system_vo import ToggleVO
-from modules.shared.src.utility_gpu_rasterizer import (
+from modules.renderer.src.utility_gpu_rasterizer import (
     _PIPELINE,
     _bind_pipeline_current,
     _egl_make_current,
@@ -165,7 +165,7 @@ def test_egl_make_current_returns_false_on_bare_eglerror() -> None:
     ctx = MagicMock()
 
     with patch(
-        "modules.shared.src.utility_gpu_rasterizer.eglMakeCurrent",
+        "modules.renderer.src.utility_gpu_rasterizer.eglMakeCurrent",
         side_effect=EGLError(
             err=0x305E,  # EGL_BAD_ACCESS
             baseOperation="eglMakeCurrent",

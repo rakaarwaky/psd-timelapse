@@ -16,7 +16,7 @@ from modules.shared.src.taxonomy_renderer_vo import (
     layer_model_matrix,
     lerp_model_matrix,
 )
-from modules.shared.src.utility_camera_relative_motion_blur import (
+from modules.renderer.src.utility_camera_relative_motion_blur import (
     shutter_sample_pairs,
 )
 

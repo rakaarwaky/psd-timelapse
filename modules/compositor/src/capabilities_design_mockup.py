@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from modules.shared.src.contract_design_mockup_protocol import (
+from modules.compositor.src.contract_design_mockup_protocol import (
     IDesignMockupProtocol,
 )
 from modules.shared.src.taxonomy_compositor_constant import (
@@ -35,7 +35,7 @@ from modules.compositor.src.utility_brush_reveal import (
     manifest_brush_progress,
     manifest_clip_progress,
 )
-from modules.shared.src.utility_camera_framing import (
+from modules.compositor.src.utility_camera_framing import (
     anchor_scene_layers,
     scale_scene_layers,
     world_anchor_for_output_point,
@@ -49,7 +49,7 @@ from modules.shared.src.utility_design_mockup_geometry import (
     union_layer_bounds,
     validate_document_viewport,
 )
-from modules.shared.src.utility_design_mockup_motion import (
+from modules.compositor.src.utility_design_mockup_motion import (
     is_visible_at,
     keyframe_at,
     keyframed_motion,
@@ -57,7 +57,7 @@ from modules.shared.src.utility_design_mockup_motion import (
     plane_destination,
     scene_layer_kind,
 )
-from modules.shared.src.utility_psd_loader import (
+from modules.compositor.src.utility_psd_loader import (
     find_silhouette_layer,
     load_psd_root_layers,
 )

@@ -16,7 +16,7 @@ from .root_animator_container import AnimatorContainer
 from .utility_animator_clip_warning import warn_clip_clamped
 from .utility_animator_easing import natural_arc
 from .utility_animator_timeline import compute_reveal_frame_range
-from .utility_motion_quality import motion_quality_score
+from .utility_motion_quality import motion_quality_issues
 
 __all__ = [
     "AnimatorContainer",
@@ -28,7 +28,7 @@ __all__ = [
     "IDragPathGeneratorProtocol",
     "ManifestWriter",
     "compute_reveal_frame_range",
-    "motion_quality_score",
+    "motion_quality_issues",
     "natural_arc",
     "warn_clip_clamped",
 ]

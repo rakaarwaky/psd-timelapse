@@ -10,7 +10,7 @@ from modules.renderer.src.contract_frame_rasterizer_protocol import (
 )
 from modules.shared.src.taxonomy_compositor_vo import SceneFrame
 from modules.shared.src.taxonomy_renderer_vo import FrameBufferBytesVO
-from modules.shared.src.utility_camera_relative_motion_blur import (
+from modules.renderer.src.utility_camera_relative_motion_blur import (
     accumulate_linear_light,
     interpolate_scene_frame,
 )

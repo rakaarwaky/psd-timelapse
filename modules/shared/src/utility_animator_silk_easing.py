@@ -3,18 +3,17 @@
 These functions compute a value from constants; they own no state and sit in
 the utility layer so Animator capabilities and Compositor utilities can share
 the exact same curve without importing taxonomy behavior (X-A1, D3 first cut).
-The curve parameters stay contract vocabulary in ``taxonomy_animator_constant``.
 """
 
 from __future__ import annotations
 
-from modules.shared.src.taxonomy_animator_constant import (
-    SILK_EASE_BISECTION_ITERATIONS,
-    SILK_EASE_HIGH_CONTROL,
-    SILK_EASE_LOW_CONTROL,
-    SILK_EASE_RETURN_HIGH_CONTROL,
-    SILK_EASE_RETURN_LOW_CONTROL,
-)
+# Tuning constants for the shared silk-ease curve. Owned here so the shared
+# utility layer stays dependency-free on any feature crate.
+SILK_EASE_BISECTION_ITERATIONS: int = 16
+SILK_EASE_LOW_CONTROL: float = 0.45
+SILK_EASE_HIGH_CONTROL: float = 0.15
+SILK_EASE_RETURN_LOW_CONTROL: float = 0.05
+SILK_EASE_RETURN_HIGH_CONTROL: float = 1.0
 
 
 def cubic_bezier_axis(t: float, p1: float, p2: float) -> float:

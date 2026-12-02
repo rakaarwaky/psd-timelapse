@@ -1,6 +1,6 @@
 """Layer classification capability for the active Scripting pipeline."""
 
-from modules.shared.src.contract_layer_classifier_protocol import (
+from modules.scripting.src.contract_layer_classifier_protocol import (
     ILayerClassifierProtocol,
 )
 from modules.shared.src.taxonomy_scripting_constant import (

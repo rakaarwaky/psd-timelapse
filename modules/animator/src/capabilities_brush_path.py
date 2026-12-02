@@ -6,7 +6,7 @@ from modules.shared.src.common.taxonomy_common_vo import Rect2D
 from modules.animator.src.contract_animate_brush_protocol import (
     IAnimateBrushProtocol,
 )
-from modules.shared.src.taxonomy_animator_constant import (
+from modules.animator.src.taxonomy_animator_constant import (
     BRUSH_SIZE_BASE,
     BRUSH_SIZE_PROGRESS_SCALE,
     BRUSH_SIZE_PULSE_RATIO,

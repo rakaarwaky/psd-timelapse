@@ -8,7 +8,7 @@ from modules.shared.src.common.taxonomy_manifest_vo import (
     LayerManifest,
     ScriptingManifest,
 )
-from modules.shared.src.taxonomy_animator_constant import ANIMATION_TYPE_NONE
+from modules.animator.src.taxonomy_animator_constant import ANIMATION_TYPE_NONE
 
 
 def _manifest() -> ScriptingManifest:

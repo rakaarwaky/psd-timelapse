@@ -42,10 +42,10 @@ from modules.shared.src.contract_animator_aggregate import AnimatorAggregate
 from modules.shared.src.contract_animator_protocol import (
     AnimatorCapabilitySeamProtocol,
 )
-from modules.shared.src.contract_camera_projection_protocol import (
+from modules.compositor.src.contract_camera_projection_protocol import (
     ICameraProjectionProtocol,
 )
-from modules.shared.src.contract_canvas_mapping_protocol import (
+from modules.compositor.src.contract_canvas_mapping_protocol import (
     ICanvasMappingProtocol,
 )
 from modules.shared.src.contract_compositor_aggregate import (
@@ -55,22 +55,22 @@ from modules.shared.src.contract_compositor_aggregate import (
 from modules.shared.src.contract_compositor_debug_aggregate import (
     CompositorDebugAggregate,
 )
-from modules.shared.src.contract_compositor_frame_composition_protocol import (
+from modules.compositor.src.contract_compositor_frame_composition_protocol import (
     ICompositorFrameCompositionProtocol,
 )
-from modules.shared.src.contract_compositor_run_planning_protocol import (
+from modules.compositor.src.contract_compositor_run_planning_protocol import (
     ICompositorRunPlanningProtocol,
 )
-from modules.shared.src.contract_compositor_scene_assembly_protocol import (
+from modules.compositor.src.contract_compositor_scene_assembly_protocol import (
     ICompositorSceneAssemblyProtocol,
 )
-from modules.shared.src.contract_design_mockup_protocol import (
+from modules.compositor.src.contract_design_mockup_protocol import (
     IDesignMockupProtocol,
 )
-from modules.shared.src.contract_interaction_ui_protocol import (
+from modules.compositor.src.contract_interaction_ui_protocol import (
     IInteractionUIProtocol,
 )
-from modules.shared.src.contract_photoshop_ui_protocol import (
+from modules.compositor.src.contract_photoshop_ui_protocol import (
     IPhotoshopUIProtocol,
 )
 from modules.shared.src.contract_scripting_aggregate import (

@@ -6,7 +6,7 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from modules.shared.src.contract_camera_projection_protocol import (
+from modules.compositor.src.contract_camera_projection_protocol import (
     ICameraProjectionProtocol,
 )
 from modules.shared.src.taxonomy_compositor_constant import (
@@ -22,10 +22,10 @@ from modules.shared.src.taxonomy_compositor_vo import (
     validate_positive_size,
 )
 from modules.shared.src.utility_animator_silk_easing import silk_ease
-from modules.shared.src.utility_camera_framing import (
+from modules.compositor.src.utility_camera_framing import (
     compute_frame_camera_state as _compute_cam,
 )
-from modules.shared.src.utility_camera_framing import (
+from modules.compositor.src.utility_camera_framing import (
     world_anchor_for_output_point as _world_anchor,
 )
 

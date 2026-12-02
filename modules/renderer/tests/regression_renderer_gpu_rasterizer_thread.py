@@ -15,7 +15,7 @@ from modules.shared.src.taxonomy_compositor_vo import (
     CameraState,
     SceneFrame,
 )
-from modules.shared.src.utility_gpu_rasterizer import init_pipeline, release
+from modules.renderer.src.utility_gpu_rasterizer import init_pipeline, release
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("PSD_RASTER_BACKEND", "").strip().lower() == "cpu",

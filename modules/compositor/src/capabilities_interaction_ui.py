@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from modules.shared.src.contract_interaction_ui_protocol import (
+from modules.compositor.src.contract_interaction_ui_protocol import (
     IInteractionUIProtocol,
 )
 from modules.shared.src.taxonomy_compositor_constant import (
@@ -24,11 +24,11 @@ from modules.shared.src.taxonomy_compositor_vo import (
 from modules.compositor.src.utility_brush_reveal import (
     manifest_brush_progress,
 )
-from modules.shared.src.utility_camera_framing import (
+from modules.compositor.src.utility_camera_framing import (
     manifest_motion_keyframe,
     world_to_output_point,
 )
-from modules.shared.src.utility_manifest_ui import (
+from modules.compositor.src.utility_manifest_ui import (
     brush_cursor_position,
     brush_cursor_radius,
     draw_brush_cursor_ui,

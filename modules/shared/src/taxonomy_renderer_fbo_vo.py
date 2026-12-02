@@ -4,7 +4,7 @@ The two shader-pass runners (accumulation and gamma resolve) are stateless:
 every GL handle is passed as a parameter and the functions issue commands
 against the context the caller already made current. The process-global FBO
 state (ids, active flag) and ``render_batch_accumulated`` stay in
-``modules.shared.src.utility_gpu_rasterizer``.
+``modules.renderer.src.utility_gpu_rasterizer``.
 
 The home is taxonomy for the same AES201 reason as the other GL helpers in
 ``taxonomy_renderer_gl_vo``: a utility may not import a sibling utility, so a

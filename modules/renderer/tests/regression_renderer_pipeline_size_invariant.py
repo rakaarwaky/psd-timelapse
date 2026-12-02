@@ -174,7 +174,7 @@ def test_repeated_warp_reuses_perspective_coefficients(
 @_gpu_only
 def test_render_frame_enforces_the_acquired_pipeline_size() -> None:
     """render_frame refuses instead of re-initializing the pipeline (P0-7)."""
-    from modules.shared.src.utility_gpu_rasterizer import (
+    from modules.renderer.src.utility_gpu_rasterizer import (
         init_pipeline,
         release,
         render_frame,

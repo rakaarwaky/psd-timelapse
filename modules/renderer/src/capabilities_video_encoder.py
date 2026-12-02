@@ -7,7 +7,7 @@ from collections.abc import Callable, Sequence
 from typing import Any, Final, cast
 
 from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameCount
-from modules.shared.src.contract_video_encoder_protocol import (
+from modules.renderer.src.contract_video_encoder_protocol import (
     IVideoEncoderProtocol,
 )
 from modules.shared.src.taxonomy_renderer_constant import (

@@ -36,7 +36,7 @@ from modules.shared.src.contract_renderer_aggregate import (
 from modules.shared.src.contract_renderer_protocol import (
     RendererCapabilitySeamProtocol,
 )
-from modules.shared.src.contract_video_encoder_protocol import (
+from modules.renderer.src.contract_video_encoder_protocol import (
     IVideoEncoderProtocol,
 )
 from modules.shared.src.taxonomy_compositor_vo import SceneFrame
@@ -60,7 +60,7 @@ from modules.shared.src.taxonomy_renderer_vo import (
     RendererResponseVO,
     RenderResultVO,
 )
-from modules.shared.src.utility_camera_relative_motion_blur import (
+from modules.renderer.src.utility_camera_relative_motion_blur import (
     accumulate_linear_light,
     accumulate_linear_light_np,
     centered_shutter_samples,

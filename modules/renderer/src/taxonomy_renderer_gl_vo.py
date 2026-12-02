@@ -10,7 +10,7 @@ The home is taxonomy for the same AES201 reason as the EGL acquisition
 helpers: a utility may not import a sibling utility, so a stateless helper the
 rasterizer calls has no legal utility home. The process-global ``_PIPELINE``,
 its lock and its texture cache stay in
-``modules.shared.src.utility_gpu_rasterizer``, which imports this module.
+``modules.renderer.src.utility_gpu_rasterizer``, which imports this module.
 """
 
 from __future__ import annotations

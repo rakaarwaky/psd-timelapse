@@ -7,7 +7,7 @@ from modules.shared.src.common.taxonomy_common_vo import Rect2D
 from modules.animator.src.contract_drag_path_protocol import (
     IDragPathGeneratorProtocol,
 )
-from modules.shared.src.taxonomy_animator_constant import (
+from modules.animator.src.taxonomy_animator_constant import (
     DRAG_ARC_DISTANCE_RATIO,
     DRAG_MIN_SANITIZED_DIMENSION,
     DRAG_OFFSCREEN_MIN_DISTANCE,

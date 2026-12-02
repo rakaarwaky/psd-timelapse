@@ -23,16 +23,16 @@ from modules.shared.src.contract_compositor_aggregate import (
     CompositorAggregate,
     CompositorDependencies,
 )
-from modules.shared.src.contract_compositor_frame_composition_protocol import (
+from modules.compositor.src.contract_compositor_frame_composition_protocol import (
     ICompositorFrameCompositionProtocol,
 )
 from modules.shared.src.contract_compositor_protocol import (
     CompositorCapabilitySeamProtocol,
 )
-from modules.shared.src.contract_compositor_run_planning_protocol import (
+from modules.compositor.src.contract_compositor_run_planning_protocol import (
     ICompositorRunPlanningProtocol,
 )
-from modules.shared.src.contract_compositor_scene_assembly_protocol import (
+from modules.compositor.src.contract_compositor_scene_assembly_protocol import (
     ICompositorSceneAssemblyProtocol,
 )
 from modules.shared.src.contract_scripting_aggregate import (
@@ -46,7 +46,7 @@ from modules.shared.src.taxonomy_compositor_error import (
     CompositorError,
     RunReservationError,
 )
-from modules.shared.src.taxonomy_compositor_preparation_vo import (
+from modules.compositor.src.taxonomy_compositor_preparation_vo import (
     CompositorManifestsVO,
     CompositorRunPathsVO,
 )

@@ -34,13 +34,13 @@ from modules.shared.src.contract_animator_protocol import (
 from modules.shared.src.contract_compositor_debug_aggregate import (
     CompositorDebugAggregate,
 )
-from modules.shared.src.contract_design_mockup_protocol import (
+from modules.compositor.src.contract_design_mockup_protocol import (
     IDesignMockupProtocol,
 )
-from modules.shared.src.contract_interaction_ui_protocol import (
+from modules.compositor.src.contract_interaction_ui_protocol import (
     IInteractionUIProtocol,
 )
-from modules.shared.src.contract_photoshop_ui_protocol import (
+from modules.compositor.src.contract_photoshop_ui_protocol import (
     IPhotoshopUIProtocol,
 )
 from modules.shared.src.contract_scripting_protocol import (
@@ -71,17 +71,17 @@ from modules.shared.src.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
 from modules.shared.src.utility_animator_silk_easing import silk_ease
-from modules.shared.src.utility_camera_framing import (
+from modules.compositor.src.utility_camera_framing import (
     compute_frame_camera_state,
 )
-from modules.shared.src.utility_debug_visualizer import (
+from modules.compositor.src.utility_debug_visualizer import (
     infer_scene_bounds,
     render_debug_contact_sheet,
 )
 from modules.shared.src.utility_photoshop_geometry import (
     photoshop_document_rect,
 )
-from modules.shared.src.utility_psd_loader import load_psd_root_layers
+from modules.compositor.src.utility_psd_loader import load_psd_root_layers
 
 
 @dataclass(frozen=True)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from modules.shared.src.contract_canvas_mapping_protocol import (
+from modules.compositor.src.contract_canvas_mapping_protocol import (
     ICanvasMappingProtocol,
 )
 from modules.shared.src.taxonomy_compositor_vo import (

@@ -3,7 +3,7 @@
 import logging
 from typing import Any, Final
 
-from modules.shared.src.contract_render_context_protocol import (
+from modules.renderer.src.contract_render_context_protocol import (
     IRenderContextProtocol,
 )
 from modules.shared.src.taxonomy_renderer_vo import (
@@ -89,7 +89,7 @@ class CapabilitiesRenderContext(IRenderContextProtocol):
         """
         resolved = config or self._device_config
         try:
-            from modules.shared.src.utility_gpu_rasterizer import (
+            from modules.renderer.src.utility_gpu_rasterizer import (
                 init_pipeline,
                 release,
             )

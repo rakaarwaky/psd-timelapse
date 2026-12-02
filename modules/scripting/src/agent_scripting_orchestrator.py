@@ -12,15 +12,15 @@ from modules.scripting.src.utility_scripting_classification import (
 )
 from modules.shared.src.common.taxonomy_common_vo import FrameRate, Rect2D
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
-from modules.shared.src.contract_layer_classifier_protocol import (
+from modules.scripting.src.contract_layer_classifier_protocol import (
     ILayerClassifierProtocol,
 )
-from modules.shared.src.contract_psd_reader_protocol import IPsdInputProtocol
+from modules.scripting.src.contract_psd_reader_protocol import IPsdInputProtocol
 from modules.shared.src.contract_scripting_aggregate import ScriptingAggregate
 from modules.shared.src.contract_scripting_protocol import (
     ScriptingCapabilitySeamProtocol,
 )
-from modules.shared.src.contract_timeline_calculator_protocol import (
+from modules.scripting.src.contract_timeline_calculator_protocol import (
     ITimelineCalculatorProtocol,
 )
 from modules.shared.src.taxonomy_scripting_constant import (

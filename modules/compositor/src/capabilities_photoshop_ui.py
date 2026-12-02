@@ -11,7 +11,7 @@ from collections.abc import Mapping, Sequence
 
 from PIL import Image
 
-from modules.shared.src.contract_photoshop_ui_protocol import (
+from modules.compositor.src.contract_photoshop_ui_protocol import (
     IPhotoshopUIProtocol,
 )
 from modules.shared.src.taxonomy_compositor_constant import (
@@ -26,18 +26,18 @@ from modules.shared.src.taxonomy_compositor_vo import (
     lru_store_bounded,
     raster_bytes,
 )
-from modules.shared.src.utility_photoshop_assets import (
+from modules.compositor.src.utility_photoshop_assets import (
     IconFallbackCache,
     header_logo,
     load_ui_icon,
     scaled_font,
 )
-from modules.shared.src.utility_photoshop_chrome import paint_static_shell
+from modules.compositor.src.utility_photoshop_chrome import paint_static_shell
 from modules.shared.src.utility_photoshop_geometry import (
     PhotoshopShellLayout,
     shell_layout,
 )
-from modules.shared.src.utility_photoshop_layers import (
+from modules.compositor.src.utility_photoshop_layers import (
     LayerThumbnailCache,
     active_layer_id,
     held_ui_manifest,

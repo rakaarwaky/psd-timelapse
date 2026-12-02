@@ -5,13 +5,13 @@ from __future__ import annotations
 import os
 from abc import ABC, abstractmethod
 
-from modules.shared.src.taxonomy_renderer_egl_vo import (
+from modules.renderer.src.taxonomy_renderer_egl_vo import (
     _bind_egl_context,
     _choose_egl_config,
     _create_egl_display,
     _create_egl_surface,
 )
-from modules.shared.src.taxonomy_renderer_gl_vo import (
+from modules.renderer.src.taxonomy_renderer_gl_vo import (
     _create_quad_buffers,
     _draw_scene_layer,
     shader_uniform_locations,

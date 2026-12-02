@@ -24,7 +24,7 @@ from modules.shared.src.taxonomy_compositor_debug_vo import (
 from modules.shared.src.taxonomy_compositor_vo import (
     SceneFrame,
 )
-from modules.shared.src.utility_debug_visualizer import (
+from modules.compositor.src.utility_debug_visualizer import (
     checkerboard,
     draw_safe_area_grid,
 )

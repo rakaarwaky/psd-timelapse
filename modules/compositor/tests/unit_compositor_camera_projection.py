@@ -12,7 +12,7 @@ from modules.shared.src.taxonomy_compositor_vo import (
     Vector3,
 )
 from modules.shared.src.utility_animator_silk_easing import silk_ease
-from modules.shared.src.utility_camera_framing import (
+from modules.compositor.src.utility_camera_framing import (
     camera_target_for_layer,
     compute_frame_camera_state,
 )

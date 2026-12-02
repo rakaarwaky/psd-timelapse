@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 from PIL import Image
 
-from modules.shared.src import utility_psd_loader
+from modules.compositor.src import utility_psd_loader
 from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
 
 # taxonomy_logging_constant attaches a NullHandler to the app logger and sets
