@@ -26,6 +26,7 @@ from pathlib import Path
 import pytest
 
 SHARED_SRC = Path(__file__).resolve().parents[1] / "src"
+REPO_ROOT = Path(__file__).resolve().parents[3]
 
 #: Module-level functions Taxonomy still owns, per ARCHITECTURE.md § 12.
 KNOWN_TAXONOMY_HELPER_DEBT: dict[str, frozenset[str]] = {
@@ -78,6 +79,19 @@ def _taxonomy_files(*suffixes: str) -> list[Path]:
     )
 
 
+def _debt_path(relative_path: str) -> Path:
+    """Resolve a debt-ledger entry: shared src first, then the renderer src.
+
+    ``taxonomy_renderer_egl_vo.py`` and ``taxonomy_renderer_gl_vo.py`` moved
+    into the renderer crate with the flat-AES purity sweep; the lock follows
+    them there instead of assuming every entry lives in shared.
+    """
+    shared = SHARED_SRC / relative_path
+    if shared.exists():
+        return shared
+    return REPO_ROOT / "modules" / "renderer" / "src" / relative_path
+
+
 def _module_level_shape(path: Path) -> tuple[set[str], set[str]]:
     """Return the module-level function names and class names of one file."""
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -128,7 +142,7 @@ def test_taxonomy_helper_debt_has_neither_grown_nor_been_paid_down(
     A new module-level ``def`` anywhere in a ``_vo`` file fails this lock, and so
     does deleting one: the list is a ratchet, not an exemption slip.
     """
-    functions, _ = _module_level_shape(SHARED_SRC / relative_path)
+    functions, _ = _module_level_shape(_debt_path(relative_path))
     assert functions == set(KNOWN_TAXONOMY_HELPER_DEBT[relative_path])
 
 
