@@ -18,7 +18,6 @@ const NAV_LINKS = [
   { id: "gallery", label: "Gallery", href: "#gallery" },
 ];
 
-const USER = { name: "Devin Atelier", plan: "Pro License", initials: "DA" };
 
 describe("ShellLayout integration — app page frame", () => {
   it("renders header, hero, content, footer in document order", () => {
@@ -31,7 +30,6 @@ describe("ShellLayout integration — app page frame", () => {
             queueCount={0}
             navLinks={NAV_LINKS}
             isMobileMenuOpen={false}
-            user={USER}
           />
         }
         hero={
@@ -90,7 +88,6 @@ describe("ShellLayout integration — app page frame", () => {
             queueCount={0}
             navLinks={NAV_LINKS}
             isMobileMenuOpen={false}
-            user={USER}
           />
         }
         footer={
