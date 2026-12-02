@@ -36,10 +36,10 @@ from modules.shared.src.common.utility_common_request_context import (
     bind_request_id,
     reset_request_id,
 )
-from modules.shared.src.system.contract_system_aggregate import (
+from modules.shared.src.contract_system_aggregate import (
     ISystemAggregate,
 )
-from modules.shared.src.system.taxonomy_system_utility_vo import (
+from modules.shared.src.taxonomy_system_utility_vo import (
     API_HOST_ENV_VAR,
     API_PORT_ENV_VAR,
     DEFAULT_API_HOST,
