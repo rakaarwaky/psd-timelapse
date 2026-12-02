@@ -55,6 +55,7 @@ try:
         eglInitialize,
         eglMakeCurrent,
     )
+    from OpenGL.error import Error as _GLError
     _egl_available = True
 except (ImportError, AttributeError):
     # PyOpenGL's EGL platform probe calls eglQueryString on a None display
@@ -74,7 +75,8 @@ except (ImportError, AttributeError):
     eglCreatePbufferSurface = eglGetDisplay = eglGetError = None
     eglInitialize = eglMakeCurrent = None
 
-from OpenGL.error import Error as _GLError
+    class _GLError(Exception):
+        """Stub for OpenGL.error.Error when the EGL import failed."""
 
 # EGL constants not provided by PyOpenGL's high-level wrappers.
 # EGL_PLATFORM_DEVICE_EXT selects the device platform for

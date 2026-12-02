@@ -19,26 +19,43 @@ import ctypes
 from typing import Any
 
 import numpy as np
-from OpenGL.GL import (
-    GL_ARRAY_BUFFER,
-    GL_ELEMENT_ARRAY_BUFFER,
-    GL_FALSE,
-    GL_FLOAT,
-    GL_STATIC_DRAW,
-    GL_TRIANGLES,
-    GL_TRUE,
-    GL_UNSIGNED_INT,
-    glBindBuffer,
-    glBindVertexArray,
-    glBufferData,
-    glDrawElements,
-    glEnableVertexAttribArray,
-    glGenBuffers,
-    glGenVertexArrays,
-    glGetAttribLocation,
-    glGetUniformLocation,
-    glUniformMatrix4fv,
-)
+
+# On headless CI runners (no GPU, no display) PyOpenGL's platform probe
+# raises AttributeError at import time.  Stub out every symbol so the
+# module degrades gracefully; the container layer already checks
+# _gl_import_ok and falls back to the Pillow software rasterizer.
+try:
+    from OpenGL.GL import (
+        GL_ARRAY_BUFFER,
+        GL_ELEMENT_ARRAY_BUFFER,
+        GL_FALSE,
+        GL_FLOAT,
+        GL_STATIC_DRAW,
+        GL_TRIANGLES,
+        GL_TRUE,
+        GL_UNSIGNED_INT,
+        glBindBuffer,
+        glBindVertexArray,
+        glBufferData,
+        glDrawElements,
+        glEnableVertexAttribArray,
+        glGenBuffers,
+        glGenVertexArrays,
+        glGetAttribLocation,
+        glGetUniformLocation,
+        glUniformMatrix4fv,
+    )
+    _gl_import_ok = True
+except (ImportError, AttributeError):
+    _gl_import_ok = False
+    GL_ARRAY_BUFFER = GL_ELEMENT_ARRAY_BUFFER = None
+    GL_FALSE = GL_FLOAT = GL_STATIC_DRAW = None
+    GL_TRIANGLES = GL_TRUE = GL_UNSIGNED_INT = None
+    glBindBuffer = glBindVertexArray = None
+    glBufferData = glDrawElements = None
+    glEnableVertexAttribArray = glGenBuffers = None
+    glGenVertexArrays = glGetAttribLocation = None
+    glGetUniformLocation = glUniformMatrix4fv = None
 
 from modules.shared.src.taxonomy_compositor_vo import SceneLayer
 from modules.shared.src.taxonomy_renderer_vo import layer_model_matrix
