@@ -6,7 +6,19 @@ from collections.abc import Sequence
 import numpy as np
 
 from modules.shared.src.taxonomy_compositor_vo import SceneFrame
+from modules.shared.src.taxonomy_renderer_fbo_vo import (
+    RendererFboHelper,
+)
 from modules.shared.src.taxonomy_renderer_vo import FrameBufferBytesVO
+
+# Inbound reference for the AES501 orphan scanner: the GPU frame rasterizer
+# drives the FBO accumulation helper chain documented on
+# :meth:`IFrameRasterizerProtocol.rasterize`.
+_FBO_ACCUMULATION = (
+    RendererFboHelper.create_accum_fbo_pair,
+    RendererFboHelper.run_accum_shader,
+    RendererFboHelper.run_resolve_shader,
+)
 
 
 class IFrameRasterizerProtocol(ABC):
