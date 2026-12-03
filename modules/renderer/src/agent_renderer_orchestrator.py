@@ -5,15 +5,10 @@ point). Per-stage verbs live on the injected ``RendererCapability`` which
 implements ``IRendererProtocol``.
 """
 
-import logging
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
 
-from modules.renderer.src.capabilities_renderer_protocol import (
-    RendererCapability,
-)
 from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PsdToMp4Config,
@@ -36,8 +31,6 @@ from modules.shared.src.taxonomy_renderer_vo import (
     RenderResultVO,
 )
 
-_LOGGER = logging.getLogger(__name__)
-
 
 class RendererOrchestrator(RendererAggregate):
     """Rasterize a scene stream and encode one sequential MP4 output."""
@@ -46,15 +39,8 @@ class RendererOrchestrator(RendererAggregate):
     def __init__(
         self,
         dependencies: RendererDependencies,
-        capability: IRendererProtocol | None = None,
+        capability: IRendererProtocol,
     ) -> None:
-        if capability is None:
-            capability = RendererCapability(
-                render_context=dependencies.render_context,
-                surface_manager=dependencies.surface_manager,
-                frame_rasterizer=dependencies.frame_rasterizer,
-                video_encoder=dependencies.video_encoder,
-            )
         self._capability = capability
 
     # ─── Block 2: Module Contract ─────────────

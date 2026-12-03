@@ -23,6 +23,7 @@ from modules.renderer.src.agent_renderer_orchestrator import RendererOrchestrato
 from modules.renderer.src.capabilities_frame_rasterizer import (
     CapabilitiesFrameRasterizer,
 )
+from modules.renderer.src.capabilities_renderer_runner import RendererCapability
 from modules.renderer.src.capabilities_video_encoder import CapabilitiesVideoEncoder
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.contract_renderer_aggregate import (
@@ -89,14 +90,19 @@ def _solid_frame(_scene_frame: SceneFrame) -> Image.Image:
 
 
 def _orchestrator() -> RendererOrchestrator:
-    return RendererOrchestrator(
-        RendererDependencies(
-            render_context=_StubRenderContext(),
-            surface_manager=_StubSurfaceManager(),
-            frame_rasterizer=CapabilitiesFrameRasterizer(render_fn=_solid_frame),
-            video_encoder=CapabilitiesVideoEncoder(),
-        )
+    deps = RendererDependencies(
+        render_context=_StubRenderContext(),
+        surface_manager=_StubSurfaceManager(),
+        frame_rasterizer=CapabilitiesFrameRasterizer(render_fn=_solid_frame),
+        video_encoder=CapabilitiesVideoEncoder(),
     )
+    capability = RendererCapability(
+        render_context=deps.render_context,
+        surface_manager=deps.surface_manager,
+        frame_rasterizer=deps.frame_rasterizer,
+        video_encoder=deps.video_encoder,
+    )
+    return RendererOrchestrator(deps, capability)
 
 
 def _peak_resident_kb() -> int:

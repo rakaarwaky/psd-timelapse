@@ -17,7 +17,7 @@ from modules.renderer.src.capabilities_frame_rasterizer import (
 from modules.renderer.src.capabilities_render_context import (
     CapabilitiesRenderContext,
 )
-from modules.renderer.src.capabilities_renderer_protocol import RendererCapability
+from modules.renderer.src.capabilities_renderer_runner import RendererCapability
 from modules.renderer.src.capabilities_surface_manager import (
     CapabilitiesSurfaceManager,
 )

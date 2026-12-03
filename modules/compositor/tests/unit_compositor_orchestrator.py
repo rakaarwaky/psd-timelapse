@@ -10,6 +10,9 @@ from modules.compositor.src.agent_compositor_orchestrator import (
     CompositorDependencies,
     CompositorOrchestrator,
 )
+from modules.compositor.src.capabilities_compositor_runner import (
+    CompositorCapability,
+)
 from modules.compositor.src.contract_compositor_run_planning_protocol import (
     ICompositorRunPlanningProtocol,
     ManifestPlannerVO,
@@ -46,17 +49,24 @@ from modules.shared.src.taxonomy_compositor_error import (
 
 def _orchestrator() -> CompositorOrchestrator:
     """Build an agent with protocol-shaped test doubles."""
-    return CompositorOrchestrator(
-        CompositorDependencies(
-            scripting=MagicMock(),
-            animator=MagicMock(),
-            canvas_mapping=MagicMock(),
-            interaction_ui=MagicMock(),
-            photoshop_ui=MagicMock(),
-            design_mockup=MagicMock(),
-            camera_projection=MagicMock(),
-        )
+    dependencies = CompositorDependencies(
+        scripting=MagicMock(),
+        animator=MagicMock(),
+        canvas_mapping=MagicMock(),
+        interaction_ui=MagicMock(),
+        photoshop_ui=MagicMock(),
+        design_mockup=MagicMock(),
+        camera_projection=MagicMock(),
     )
+    capability = CompositorCapability(
+        scripting=dependencies.scripting,
+        animator=dependencies.animator,
+        run_planning=dependencies.run_planning,
+        scene_assembly=dependencies.scene_assembly,
+        frame_composition=dependencies.frame_composition,
+        config=dependencies.config,
+    )
+    return CompositorOrchestrator(dependencies, capability)
 
 
 def _capability(orchestrator: CompositorOrchestrator) -> object:
@@ -374,19 +384,26 @@ def _prepared_orchestrator(
     scripting.execute.side_effect = lambda *_a, **_k: order.append("scripting")
     animator = MagicMock()
     animator.execute.side_effect = lambda *_a, **_k: order.append("animator")
-    orchestrator = CompositorOrchestrator(
-        CompositorDependencies(
-            scripting=scripting,
-            animator=animator,
-            canvas_mapping=MagicMock(),
-            interaction_ui=MagicMock(),
-            photoshop_ui=MagicMock(),
-            design_mockup=MagicMock(),
-            camera_projection=MagicMock(),
-            run_planning=_RecordingRunPlanning(order, paths),
-            scene_assembly=_RecordingSceneAssembly(order, paths),
-        )
+    dependencies = CompositorDependencies(
+        scripting=scripting,
+        animator=animator,
+        canvas_mapping=MagicMock(),
+        interaction_ui=MagicMock(),
+        photoshop_ui=MagicMock(),
+        design_mockup=MagicMock(),
+        camera_projection=MagicMock(),
+        run_planning=_RecordingRunPlanning(order, paths),
+        scene_assembly=_RecordingSceneAssembly(order, paths),
     )
+    capability = CompositorCapability(
+        scripting=dependencies.scripting,
+        animator=dependencies.animator,
+        run_planning=dependencies.run_planning,
+        scene_assembly=dependencies.scene_assembly,
+        frame_composition=dependencies.frame_composition,
+        config=dependencies.config,
+    )
+    orchestrator = CompositorOrchestrator(dependencies, capability)
     return orchestrator, paths
 
 

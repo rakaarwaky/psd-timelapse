@@ -8,19 +8,6 @@ implements ``IScriptingProtocol``.
 from collections.abc import Callable, Mapping
 from typing import cast
 
-from modules.scripting.src.capabilities_scripting_protocol import (
-    ScriptingCapability,
-)
-from modules.scripting.src.contract_layer_classifier_protocol import (
-    ILayerClassifierProtocol,
-)
-from modules.scripting.src.contract_psd_reader_protocol import IPsdInputProtocol
-from modules.scripting.src.contract_scripting_manifest_writer_protocol import (
-    IManifestWriterProtocol,
-)
-from modules.scripting.src.contract_timeline_calculator_protocol import (
-    ITimelineCalculatorProtocol,
-)
 from modules.shared.src.common.taxonomy_common_vo import Rect2D
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 from modules.shared.src.contract_scripting_aggregate import ScriptingAggregate
@@ -47,19 +34,8 @@ class ScriptingOrchestrator(ScriptingAggregate):
     # ─── Block 1: Module Declaration ──────────────
     def __init__(
         self,
-        psd_adapter: IPsdInputProtocol,
-        layer_classifier: ILayerClassifierProtocol,
-        timeline_calculator: ITimelineCalculatorProtocol,
-        manifest_writer: IManifestWriterProtocol,
-        capability: IScriptingProtocol | None = None,
+        capability: IScriptingProtocol,
     ) -> None:
-        if capability is None:
-            capability = ScriptingCapability(
-                psd_adapter=psd_adapter,
-                layer_classifier=layer_classifier,
-                timeline_calculator=timeline_calculator,
-                manifest_writer=manifest_writer,
-            )
         self._capability = capability
 
     # ─── Block 2: Module Contract ─────────────

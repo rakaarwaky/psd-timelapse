@@ -7,7 +7,6 @@ single-entry-point) and injects this capability's protocol.
 """
 
 from collections.abc import Callable, Mapping
-from typing import cast
 
 from modules.scripting.src.contract_layer_classifier_protocol import (
     ILayerClassifierProtocol,
@@ -47,6 +46,7 @@ from modules.shared.src.taxonomy_scripting_vo import (
 _StageProgressCallback = Callable[[str], None]
 
 
+# ─── Block 1: Module Declaration ───
 class ScriptingCapability(IScriptingProtocol):
     """Per-stage Scripting verbs: parse, classify, sequence, manifest."""
 
@@ -62,7 +62,7 @@ class ScriptingCapability(IScriptingProtocol):
         self._timeline_calculator = timeline_calculator
         self._manifest_writer = manifest_writer
 
-    # ─── IScriptingProtocol ─────────────────────────
+    # ─── Block 2: Module Contract ───
 
     def parse_psd(
         self, file_path: PsdFilePathVO, options: TimelineConfigVO | None = None
@@ -278,6 +278,7 @@ class ScriptingCapability(IScriptingProtocol):
             layer_visibility=layer_visibility,
         )
 
+    # ─── Block 3: Module Helpers ───
     def __repr__(self) -> str:
         return "ScriptingCapability()"
 

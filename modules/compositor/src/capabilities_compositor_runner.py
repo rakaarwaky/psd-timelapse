@@ -56,6 +56,9 @@ from modules.shared.src.taxonomy_compositor_vo import (
     CompositedSceneVO,
     SceneFrame,
 )
+from modules.shared.src.taxonomy_renderer_constant import (
+    PROGRESS_REPORT_INTERVAL,
+)
 from modules.shared.src.taxonomy_renderer_vo import (
     invalidate_digest_cache,
 )
@@ -63,8 +66,6 @@ from modules.shared.src.taxonomy_scripting_vo import (
     ScriptingOperationVO,
     ScriptingRequestVO,
 )
-
-_PROGRESS_REPORT_INTERVAL = 10
 
 
 @dataclass
@@ -90,6 +91,7 @@ class CompositorRunState:
     run_lock: Lock = field(default_factory=Lock)
 
 
+# ─── Block 1: Module Declaration ───
 class CompositorCapability(ICompositorProtocol):
     """Per-stage Compositor verbs: prepare, iter, cancel, progress."""
 
@@ -110,7 +112,7 @@ class CompositorCapability(ICompositorProtocol):
         self._config = config or PsdToMp4Config()
         self._state = CompositorRunState()
 
-    # ─── ICompositorProtocol ─────────────────────────
+    # ─── Block 2: Module Contract ───
 
     @property
     def active(self) -> bool:
@@ -152,7 +154,7 @@ class CompositorCapability(ICompositorProtocol):
                 self._ensure_not_cancelled()
                 invalidate_digest_cache()
                 yield self._build_scene_frame(scene, frame_index)
-                if (frame_index + 1) % _PROGRESS_REPORT_INTERVAL == 0:
+                if (frame_index + 1) % PROGRESS_REPORT_INTERVAL == 0:
                     self._emit_progress(
                         PipelineStage.COMPOSITING,
                         frame_index + 1,
@@ -162,8 +164,7 @@ class CompositorCapability(ICompositorProtocol):
         finally:
             self._release_run()
 
-    # ─── Internal helpers ──────────────────────────
-
+    # ─── Block 3: Module Helpers ───
     def _acquire_run(self) -> None:
         st = self._state
         with st.run_lock:

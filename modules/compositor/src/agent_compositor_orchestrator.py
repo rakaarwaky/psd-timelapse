@@ -8,29 +8,11 @@ implements ``ICompositorProtocol``.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
 from pathlib import Path
-from threading import Lock
 
-from modules.compositor.src.capabilities_compositor_protocol import (
-    CompositorCapability,
-)
-from modules.compositor.src.contract_compositor_frame_composition_protocol import (
-    ICompositorFrameCompositionProtocol,
-)
-from modules.compositor.src.contract_compositor_run_planning_protocol import (
-    ICompositorRunPlanningProtocol,
-)
-from modules.compositor.src.contract_compositor_scene_assembly_protocol import (
-    ICompositorSceneAssemblyProtocol,
-)
 from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
-    PsdToMp4Config,
-)
-from modules.shared.src.contract_animator_aggregate import (
-    AnimatorAggregate,
 )
 from modules.shared.src.contract_compositor_aggregate import (
     CompositorAggregate,
@@ -38,9 +20,6 @@ from modules.shared.src.contract_compositor_aggregate import (
 )
 from modules.shared.src.contract_compositor_protocol import (
     ICompositorProtocol,
-)
-from modules.shared.src.contract_scripting_aggregate import (
-    ScriptingAggregate,
 )
 from modules.shared.src.taxonomy_compositor_error import (
     CompositorError,
@@ -68,17 +47,8 @@ class CompositorOrchestrator(CompositorAggregate):
     def __init__(
         self,
         dependencies: CompositorDependencies,
-        capability: ICompositorProtocol | None = None,
+        capability: ICompositorProtocol,
     ) -> None:
-        if capability is None:
-            capability = CompositorCapability(
-                scripting=dependencies.scripting,
-                animator=dependencies.animator,
-                run_planning=dependencies.run_planning,
-                scene_assembly=dependencies.scene_assembly,
-                frame_composition=dependencies.frame_composition,
-                config=dependencies.config,
-            )
         self._capability = capability
 
     # ─── Block 2: Module Contract ─────────────

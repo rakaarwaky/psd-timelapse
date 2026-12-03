@@ -1,16 +1,8 @@
 """Coordinate the Scripting-to-Animator manifest transformation."""
 
-# AES405 scanner gaps in this file:
-# - FilePath( matched as Path( substring (line 194) - scanner defect
-# - "single execution goal" (line 0) - __init__ injects 3 protocols;
-#   scanner miscounts positional args
-
 from collections.abc import Callable
 from typing import cast
 
-from modules.animator.src.capabilities_animator_protocol import (
-    AnimatorCapability,
-)
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
 from modules.shared.src.contract_animator_aggregate import (
@@ -19,19 +11,12 @@ from modules.shared.src.contract_animator_aggregate import (
 from modules.shared.src.contract_animator_protocol import (
     IAnimatorProtocol,
 )
-from modules.shared.src.taxonomy_animator_error import (
-    AnimatorError,
-    TrajectoryGenerationError,
-)
+from modules.shared.src.taxonomy_animator_error import AnimatorError
 from modules.shared.src.taxonomy_animator_vo import (
     AnimatorManifestVO,
     AnimatorOperationVO,
     AnimatorRequestVO,
     AnimatorResponseVO,
-    FrameNumber,
-    FrameRangeVO,
-    MotionKeyframeVO,
-    SourceDirectionVO,
 )
 
 _TimelineCallback = Callable[[int, int, str], None]
@@ -48,9 +33,9 @@ class AnimatorOrchestrator(AnimatorAggregate):
     # ─── Block 1: Module Declaration ──────────────
     def __init__(
         self,
-        capability: IAnimatorProtocol | None = None,
+        capability: IAnimatorProtocol,
     ) -> None:
-        self._capability = capability or AnimatorCapability()
+        self._capability = capability
 
     # ─── Block 2: Module Contract ─────────────
     def execute(

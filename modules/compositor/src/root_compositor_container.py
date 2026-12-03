@@ -21,6 +21,9 @@ from modules.compositor.src.capabilities_compositor_frame_composition import (
 from modules.compositor.src.capabilities_compositor_run_planning import (
     CapabilitiesCompositorRunPlanning,
 )
+from modules.compositor.src.capabilities_compositor_runner import (
+    CompositorCapability,
+)
 from modules.compositor.src.capabilities_compositor_scene_assembly import (
     CapabilitiesCompositorSceneAssembly,
 )
@@ -225,7 +228,15 @@ class CompositorContainer:
         dependencies: CompositorDependencies,
     ) -> CompositorOrchestrator:
         """Assemble the Compositor aggregate from wired dependencies."""
-        return CompositorOrchestrator(dependencies)
+        capability = CompositorCapability(
+            scripting=dependencies.scripting,
+            animator=dependencies.animator,
+            run_planning=dependencies.run_planning,
+            scene_assembly=dependencies.scene_assembly,
+            frame_composition=dependencies.frame_composition,
+            config=dependencies.config,
+        )
+        return CompositorOrchestrator(dependencies, capability)
 
     @property
     def scripting(self) -> ScriptingAggregate:

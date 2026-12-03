@@ -12,7 +12,7 @@ from modules.scripting.src.capabilities_psdtools_adapter import (
 from modules.scripting.src.capabilities_scripting_manifest_writer import (
     CapabilitiesScriptingManifestWriter,
 )
-from modules.scripting.src.capabilities_scripting_protocol import ScriptingCapability
+from modules.scripting.src.capabilities_scripting_runner import ScriptingCapability
 from modules.scripting.src.capabilities_timeline_calculator import (
     CapabilitiesTimelineCalculator,
 )
@@ -41,13 +41,7 @@ def build_scripting_orchestrator(
         timeline_calculator=timeline_calculator,
         manifest_writer=manifest_writer,
     )
-    return ScriptingOrchestrator(
-        psd_adapter=psd_adapter,
-        layer_classifier=layer_classifier,
-        timeline_calculator=timeline_calculator,
-        manifest_writer=manifest_writer,
-        capability=capability,
-    )
+    return ScriptingOrchestrator(capability=capability)
 
 
 class ScriptingContainer:

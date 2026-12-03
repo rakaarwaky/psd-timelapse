@@ -13,6 +13,9 @@ from modules.compositor.src.agent_compositor_orchestrator import (
 from modules.compositor.src.capabilities_compositor_frame_composition import (
     CapabilitiesCompositorFrameComposition,
 )
+from modules.compositor.src.capabilities_compositor_runner import (
+    CompositorCapability,
+)
 from modules.compositor.src.root_compositor_container import CompositorContainer
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.taxonomy_compositor_constant import (
@@ -125,24 +128,31 @@ def test_orchestrator_locks_ui_and_interaction_planes_to_camera(
     interaction_ui = MagicMock()
     interaction_ui.generate_interaction_ui.return_value = tmp_path / "cur.png"
 
-    orchestrator = CompositorOrchestrator(
-        CompositorDependencies(
-            scripting=MagicMock(),
-            animator=MagicMock(),
-            canvas_mapping=MagicMock(),
+    dependencies = CompositorDependencies(
+        scripting=MagicMock(),
+        animator=MagicMock(),
+        canvas_mapping=MagicMock(),
+        interaction_ui=interaction_ui,
+        photoshop_ui=photoshop_ui,
+        design_mockup=design_mockup,
+        camera_projection=camera_projection,
+        config=PsdToMp4Config(width=1080, height=1920),
+        frame_composition=CapabilitiesCompositorFrameComposition(
             interaction_ui=interaction_ui,
             photoshop_ui=photoshop_ui,
             design_mockup=design_mockup,
             camera_projection=camera_projection,
-            config=PsdToMp4Config(width=1080, height=1920),
-            frame_composition=CapabilitiesCompositorFrameComposition(
-                interaction_ui=interaction_ui,
-                photoshop_ui=photoshop_ui,
-                design_mockup=design_mockup,
-                camera_projection=camera_projection,
-            ),
-        )
+        ),
     )
+    capability = CompositorCapability(
+        scripting=dependencies.scripting,
+        animator=dependencies.animator,
+        run_planning=dependencies.run_planning,
+        scene_assembly=dependencies.scene_assembly,
+        frame_composition=dependencies.frame_composition,
+        config=dependencies.config,
+    )
+    orchestrator = CompositorOrchestrator(dependencies, capability)
 
     frames = list(orchestrator.iter_frames(scene))
     assert len(frames) == 3

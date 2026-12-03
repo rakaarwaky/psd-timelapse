@@ -7,6 +7,7 @@ from modules.scripting.src.agent_scripting_orchestrator import ScriptingOrchestr
 from modules.scripting.src.capabilities_layer_classifier import (
     CapabilitiesLayerClassifier,
 )
+from modules.scripting.src.capabilities_scripting_runner import ScriptingCapability
 from modules.scripting.src.capabilities_timeline_calculator import (
     CapabilitiesTimelineCalculator,
 )
@@ -37,12 +38,13 @@ class TestDeterministicDirections(unittest.TestCase):
     """Verify the only active Scripting direction rules."""
 
     def setUp(self) -> None:
-        self.agent = ScriptingOrchestrator(
-            MagicMock(),
-            CapabilitiesLayerClassifier(),
-            CapabilitiesTimelineCalculator(),
-            MagicMock(),
+        capability = ScriptingCapability(
+            psd_adapter=MagicMock(),
+            layer_classifier=CapabilitiesLayerClassifier(),
+            timeline_calculator=CapabilitiesTimelineCalculator(),
+            manifest_writer=MagicMock(),
         )
+        self.agent = ScriptingOrchestrator(capability)
 
     def test_background_is_static_and_semantic_directions_are_stable(self):
         layers = [

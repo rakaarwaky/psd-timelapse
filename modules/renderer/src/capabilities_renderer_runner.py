@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from threading import Event, Lock
+from typing import Final
 
 from modules.renderer.src.contract_video_encoder_protocol import (
     IVideoEncoderProtocol,
@@ -41,9 +42,6 @@ from modules.shared.src.taxonomy_renderer_error import (
     RendererError,
     VideoEncodingError,
 )
-from modules.shared.src.taxonomy_renderer_fbo_vo import (
-    ACCUM_VERTEX_SHADER,
-)
 from modules.shared.src.taxonomy_renderer_vo import (
     AspectRatio,
     RecordingParams,
@@ -52,7 +50,7 @@ from modules.shared.src.taxonomy_renderer_vo import (
     RenderResultVO,
 )
 
-_LOGGER = logging.getLogger(__name__)
+_LOGGER: Final = logging.getLogger(__name__)
 
 
 @dataclass
@@ -74,6 +72,7 @@ class RendererRunState:
     run_lock: Lock = field(default_factory=Lock)
 
 
+# ─── Block 1: Module Declaration ───
 class RendererCapability(IRendererProtocol):
     """Per-stage Renderer verbs: render, cancel, progress."""
 
@@ -90,7 +89,7 @@ class RendererCapability(IRendererProtocol):
         self._encoder = video_encoder
         self._state = RendererRunState()
 
-    # ─── IRendererProtocol ─────────────────────────
+    # ─── Block 2: Module Contract ───
 
     @property
     def active(self) -> bool:
@@ -127,8 +126,7 @@ class RendererCapability(IRendererProtocol):
         finally:
             self._release_run()
 
-    # ─── Internal helpers ──────────────────────────
-
+    # ─── Block 3: Module Helpers ───
     def _acquire_run(self) -> None:
         st = self._state
         with st.run_lock:

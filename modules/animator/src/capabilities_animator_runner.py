@@ -6,7 +6,7 @@ dispatch arm delegates to. The agent keeps only the aggregate surface
 """
 
 from collections.abc import Callable
-from typing import cast
+from typing import Final
 
 from modules.animator.src.contract_animate_brush_protocol import (
     IAnimateBrushProtocol,
@@ -39,9 +39,6 @@ from modules.shared.src.taxonomy_animator_error import (
 from modules.shared.src.taxonomy_animator_vo import (
     AnimatorLayerManifestVO,
     AnimatorManifestVO,
-    AnimatorOperationVO,
-    AnimatorRequestVO,
-    AnimatorResponseVO,
     BrushKeyframeVO,
     DragKeyframeVO,
     FrameNumber,
@@ -50,11 +47,12 @@ from modules.shared.src.taxonomy_animator_vo import (
     SourceDirectionVO,
 )
 
-_NOT_WIRED_MESSAGE = "AnimatorCapability is not wired"
+_NOT_WIRED_MESSAGE: Final = "AnimatorCapability is not wired"
 
 _TimelineCallback = Callable[[int, int, str], None]
 
 
+# ─── Block 1: Module Declaration ───
 class AnimatorCapability(IAnimatorProtocol):
     """Per-stage Animator verbs: read, calculate, write, orchestrate."""
 
@@ -68,6 +66,7 @@ class AnimatorCapability(IAnimatorProtocol):
         self._drag_animator = drag_animator
         self._brush_animator = brush_animator
 
+    # ─── Block 2: Module Contract ───
     def read_manifest(self, file_path: FilePath) -> ScriptingManifest:
         """Read one typed, bounds-bearing Scripting manifest."""
         if self._manifest_writer is None:
@@ -206,6 +205,7 @@ class AnimatorCapability(IAnimatorProtocol):
             psd_path=resolved_psd_path,
         )
 
+    # ─── Block 3: Module Helpers ───
     def __repr__(self) -> str:
         return "AnimatorCapability()"
 

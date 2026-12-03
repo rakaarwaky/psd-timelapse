@@ -12,6 +12,9 @@ from modules.compositor.src.agent_compositor_orchestrator import (
 from modules.compositor.src.capabilities_compositor_frame_composition import (
     CapabilitiesCompositorFrameComposition,
 )
+from modules.compositor.src.capabilities_compositor_runner import (
+    CompositorCapability,
+)
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.taxonomy_compositor_vo import (
     CameraState,
@@ -97,24 +100,31 @@ def _orchestrator(tmp_path: Path) -> CompositorOrchestrator:
     )
     photoshop_ui = MagicMock()
     photoshop_ui.generate_photoshop_ui.return_value = None
-    return CompositorOrchestrator(
-        CompositorDependencies(
-            scripting=MagicMock(),
-            animator=MagicMock(),
-            canvas_mapping=MagicMock(),
+    dependencies = CompositorDependencies(
+        scripting=MagicMock(),
+        animator=MagicMock(),
+        canvas_mapping=MagicMock(),
+        interaction_ui=MagicMock(),
+        photoshop_ui=photoshop_ui,
+        design_mockup=design_mockup,
+        camera_projection=camera_projection,
+        config=PsdToMp4Config(width=1080, height=1920),
+        frame_composition=CapabilitiesCompositorFrameComposition(
             interaction_ui=MagicMock(),
             photoshop_ui=photoshop_ui,
             design_mockup=design_mockup,
             camera_projection=camera_projection,
-            config=PsdToMp4Config(width=1080, height=1920),
-            frame_composition=CapabilitiesCompositorFrameComposition(
-                interaction_ui=MagicMock(),
-                photoshop_ui=photoshop_ui,
-                design_mockup=design_mockup,
-                camera_projection=camera_projection,
-            ),
-        )
+        ),
     )
+    capability = CompositorCapability(
+        scripting=dependencies.scripting,
+        animator=dependencies.animator,
+        run_planning=dependencies.run_planning,
+        scene_assembly=dependencies.scene_assembly,
+        frame_composition=dependencies.frame_composition,
+        config=dependencies.config,
+    )
+    return CompositorOrchestrator(dependencies, capability)
 
 
 def test_iter_frames_yields_monotonic_scene_frames(tmp_path: Path) -> None:

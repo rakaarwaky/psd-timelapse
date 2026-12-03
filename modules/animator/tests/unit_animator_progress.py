@@ -1,6 +1,6 @@
 """Unit tests for AnimatorOrchestrator per-layer progress callback."""
 
-from modules.animator.src.capabilities_animator_protocol import AnimatorCapability
+from modules.animator.src.capabilities_animator_runner import AnimatorCapability
 from modules.animator.src.capabilities_brush_path import BrushPathAnimator
 from modules.animator.src.capabilities_drag_path import DragPathAnimator
 from modules.animator.src.taxonomy_animator_constant import ANIMATION_TYPE_NONE

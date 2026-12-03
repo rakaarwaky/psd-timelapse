@@ -1,9 +1,7 @@
 """Composition root for the Animator feature."""
 
 from modules.animator.src.agent_animator_orchestrator import AnimatorOrchestrator
-from modules.animator.src.capabilities_animator_protocol import (
-    AnimatorCapability,
-)
+from modules.animator.src.capabilities_animator_runner import AnimatorCapability
 from modules.animator.src.capabilities_brush_path import BrushPathAnimator
 from modules.animator.src.capabilities_drag_path import DragPathAnimator
 from modules.animator.src.capabilities_manifest_writer import ManifestWriter

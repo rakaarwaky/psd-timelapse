@@ -14,6 +14,7 @@ from modules.renderer.src.capabilities_frame_rasterizer import (
     CapabilitiesFrameRasterizer,
 )
 from modules.renderer.src.capabilities_render_context import CapabilitiesRenderContext
+from modules.renderer.src.capabilities_renderer_runner import RendererCapability
 from modules.renderer.src.capabilities_video_encoder import CapabilitiesVideoEncoder
 from modules.shared.src.common.taxonomy_common_vo import FrameCount
 from modules.shared.src.common.taxonomy_pipeline_state_error import (
@@ -231,14 +232,19 @@ def _orchestrator(
     surface_manager: _FakeSurfaceManager | None = None,
     render_context: _FakeRenderContext | None = None,
 ) -> RendererOrchestrator:
-    return RendererOrchestrator(
-        RendererDependencies(
-            render_context=render_context or _FakeRenderContext(),
-            surface_manager=surface_manager or _FakeSurfaceManager(),
-            frame_rasterizer=rasterizer or _FakeRasterizer(),
-            video_encoder=encoder,
-        )
+    deps = RendererDependencies(
+        render_context=render_context or _FakeRenderContext(),
+        surface_manager=surface_manager or _FakeSurfaceManager(),
+        frame_rasterizer=rasterizer or _FakeRasterizer(),
+        video_encoder=encoder,
     )
+    capability = RendererCapability(
+        render_context=deps.render_context,
+        surface_manager=deps.surface_manager,
+        frame_rasterizer=deps.frame_rasterizer,
+        video_encoder=deps.video_encoder,
+    )
+    return RendererOrchestrator(deps, capability)
 
 
 def test_cancel_before_run_is_cleared_when_next_run_is_acquired() -> None:

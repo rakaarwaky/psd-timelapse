@@ -60,7 +60,7 @@ class TestPsdExtensionRejection:
     """PRD P0.1 / BF-1: only .psd enters the compositor pipeline."""
 
     def test_psb_extension_rejected(self, tmp_path: Path):
-        from modules.compositor.src.capabilities_compositor_protocol import (
+        from modules.compositor.src.capabilities_compositor_runner import (
             CompositorCapability,
         )
 
