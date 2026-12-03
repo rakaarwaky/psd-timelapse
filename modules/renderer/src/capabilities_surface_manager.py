@@ -6,22 +6,22 @@ from typing import Final
 
 from PIL import Image
 
-from modules.shared.src.compositor.taxonomy_compositor_constant import (
+from modules.renderer.src.contract_surface_manager_protocol import (
+    ISurfaceManagerProtocol,
+)
+from modules.shared.src.taxonomy_compositor_constant import (
     TEXTURE_STORE_LIMIT,
     TEXTURE_STORE_MAX_BYTES,
 )
-from modules.shared.src.compositor.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_vo import (
     SceneLayer,
     lru_store_bounded,
     raster_bytes,
 )
-from modules.shared.src.renderer.contract_surface_manager_protocol import (
-    ISurfaceManagerProtocol,
-)
-from modules.shared.src.renderer.taxonomy_renderer_constant import (
+from modules.shared.src.taxonomy_renderer_constant import (
     MAX_TEXTURE_PIXELS,
 )
-from modules.shared.src.renderer.taxonomy_renderer_vo import (
+from modules.shared.src.taxonomy_renderer_vo import (
     SurfaceHandleVO,
     blank_texture,
     lru_lookup,

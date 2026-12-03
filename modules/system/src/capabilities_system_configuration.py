@@ -15,10 +15,10 @@ from modules.shared.src.common.taxonomy_common_vo import (
     FrameRate,
 )
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
-from modules.shared.src.system.contract_system_protocol import (
+from modules.shared.src.contract_system_protocol import (
     ISystemConfigurationProtocol,
 )
-from modules.shared.src.system.taxonomy_system_constant import (
+from modules.shared.src.taxonomy_system_constant import (
     CONFIG_ENV_VAR,
     CONFIG_FILE_NAME,
     CONFIG_SCHEMA_KEY,
@@ -32,7 +32,7 @@ from modules.shared.src.system.taxonomy_system_constant import (
     OVERRIDABLE_CONFIG_FIELDS,
     WORKSPACE_DIR_NAME,
 )
-from modules.shared.src.system.taxonomy_system_vo import (
+from modules.shared.src.taxonomy_system_vo import (
     CodecVO,
     CrfVO,
     PixelDimension,

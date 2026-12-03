@@ -21,6 +21,9 @@ from modules.compositor.src.capabilities_compositor_frame_composition import (
 from modules.compositor.src.capabilities_compositor_run_planning import (
     CapabilitiesCompositorRunPlanning,
 )
+from modules.compositor.src.capabilities_compositor_runner import (
+    CompositorCapability,
+)
 from modules.compositor.src.capabilities_compositor_scene_assembly import (
     CapabilitiesCompositorSceneAssembly,
 )
@@ -30,54 +33,54 @@ from modules.compositor.src.capabilities_debug_inspection import (
 from modules.compositor.src.capabilities_design_mockup import CapabilitiesDesignMockup
 from modules.compositor.src.capabilities_interaction_ui import CapabilitiesInteractionUI
 from modules.compositor.src.capabilities_photoshop_ui import CapabilitiesPhotoshopUI
+from modules.compositor.src.contract_camera_projection_protocol import (
+    ICameraProjectionProtocol,
+)
+from modules.compositor.src.contract_canvas_mapping_protocol import (
+    ICanvasMappingProtocol,
+)
+from modules.compositor.src.contract_compositor_debug_protocol import (
+    ICompositorDebugProtocol,
+)
+from modules.compositor.src.contract_compositor_frame_composition_protocol import (
+    ICompositorFrameCompositionProtocol,
+)
+from modules.compositor.src.contract_compositor_run_planning_protocol import (
+    ICompositorRunPlanningProtocol,
+)
+from modules.compositor.src.contract_compositor_scene_assembly_protocol import (
+    ICompositorSceneAssemblyProtocol,
+)
+from modules.compositor.src.contract_design_mockup_protocol import (
+    IDesignMockupProtocol,
+)
+from modules.compositor.src.contract_interaction_ui_protocol import (
+    IInteractionUIProtocol,
+)
+from modules.compositor.src.contract_photoshop_ui_protocol import (
+    IPhotoshopUIProtocol,
+)
 from modules.renderer.src.capabilities_rasterizer_adapter import (
     SoftwareRasterizerAdapter,
 )
 from modules.scripting.src.root_scripting_container import ScriptingContainer
-from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
-from modules.shared.src.animator.contract_animator_protocol import (
-    AnimatorCapabilitySeamProtocol,
-)
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
-from modules.shared.src.compositor.contract_camera_projection_protocol import (
-    ICameraProjectionProtocol,
+from modules.shared.src.contract_animator_aggregate import AnimatorAggregate
+from modules.shared.src.contract_animator_protocol import (
+    IAnimatorProtocol,
 )
-from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
-    ICanvasMappingProtocol,
-)
-from modules.shared.src.compositor.contract_compositor_aggregate import (
+from modules.shared.src.contract_compositor_aggregate import (
     CompositorAggregate,
     CompositorDependencies,
 )
-from modules.shared.src.compositor.contract_compositor_debug_aggregate import (
+from modules.shared.src.contract_compositor_debug_aggregate import (
     CompositorDebugAggregate,
 )
-from modules.shared.src.compositor.contract_compositor_debug_protocol import (
-    ICompositorDebugProtocol,
-)
-from modules.shared.src.compositor.contract_compositor_frame_composition_protocol import (
-    ICompositorFrameCompositionProtocol,
-)
-from modules.shared.src.compositor.contract_compositor_run_planning_protocol import (
-    ICompositorRunPlanningProtocol,
-)
-from modules.shared.src.compositor.contract_compositor_scene_assembly_protocol import (
-    ICompositorSceneAssemblyProtocol,
-)
-from modules.shared.src.compositor.contract_design_mockup_protocol import (
-    IDesignMockupProtocol,
-)
-from modules.shared.src.compositor.contract_interaction_ui_protocol import (
-    IInteractionUIProtocol,
-)
-from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
-    IPhotoshopUIProtocol,
-)
-from modules.shared.src.scripting.contract_scripting_aggregate import (
+from modules.shared.src.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
-from modules.shared.src.scripting.contract_scripting_protocol import (
-    ScriptingCapabilitySeamProtocol,
+from modules.shared.src.contract_scripting_protocol import (
+    IScriptingProtocol,
 )
 
 
@@ -140,8 +143,8 @@ class CompositorContainer:
             frame_composition=frame_composition,
         )
         debug_aggregate: CompositorDebugAggregate = CompositorDebugAggregateImpl(
-            scripting=cast(ScriptingCapabilitySeamProtocol, scripting_aggregate),
-            animator=cast(AnimatorCapabilitySeamProtocol, animator_aggregate),
+            scripting=cast(IScriptingProtocol, scripting_aggregate),
+            animator=cast(IAnimatorProtocol, animator_aggregate),
             design_mockup=design_mockup,
             photoshop_ui=photoshop_ui,
             interaction_ui=interaction_ui,
@@ -225,7 +228,15 @@ class CompositorContainer:
         dependencies: CompositorDependencies,
     ) -> CompositorOrchestrator:
         """Assemble the Compositor aggregate from wired dependencies."""
-        return CompositorOrchestrator(dependencies)
+        capability = CompositorCapability(
+            scripting=dependencies.scripting,
+            animator=dependencies.animator,
+            run_planning=dependencies.run_planning,
+            scene_assembly=dependencies.scene_assembly,
+            frame_composition=dependencies.frame_composition,
+            config=dependencies.config,
+        )
+        return CompositorOrchestrator(dependencies, capability)
 
     @property
     def scripting(self) -> ScriptingAggregate:

@@ -1,7 +1,7 @@
 """Unit coverage for automatic motion-quality evaluation."""
 
-from modules.shared.src.animator.taxonomy_animator_vo import MotionKeyframeVO
-from modules.shared.src.animator.utility_motion_quality import motion_quality_issues
+from modules.animator.src.utility_motion_quality import motion_quality_issues
+from modules.shared.src.taxonomy_animator_vo import MotionKeyframeVO
 
 
 def _keyframe(frame: int, x: float, y: float = 0.0) -> MotionKeyframeVO:

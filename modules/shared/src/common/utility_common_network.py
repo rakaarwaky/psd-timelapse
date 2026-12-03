@@ -6,7 +6,8 @@ read from the environment and return domain values, so they belong in Utility
 (AES101/AES102) and may be imported by any layer that imports Taxonomy.
 
 They are not shared with other modules, so they live here rather than in the
-feature-specific ``shared/src/system`` namespace; the constants they read stay
+feature-specific flat ``shared/src`` system modules; the constants they read
+stay
 in Taxonomy because that is the layer that owns the import matrix, and the
 utility file imports them directly.
 
@@ -23,7 +24,7 @@ from collections.abc import Mapping
 
 # Utility may import only Taxonomy (AES201). These constants are the shared
 # vocabulary; the helpers are the behaviour.
-from modules.shared.src.system.taxonomy_system_utility_vo import (
+from modules.shared.src.taxonomy_system_utility_vo import (
     _TRUTHY_VALUES,
     API_CORS_ORIGINS_ENV_VAR,
     HOSTED_PROFILE_ENV_VAR,

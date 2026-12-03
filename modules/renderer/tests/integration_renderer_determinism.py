@@ -20,7 +20,7 @@ from modules.renderer.src.root_renderer_container import RendererContainer
 from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
-from modules.shared.src.system.taxonomy_system_vo import RenderRequestVO
+from modules.shared.src.taxonomy_system_vo import RenderRequestVO
 from modules.system.src.capabilities_system_pipeline import CapabilitiesSystemPipeline
 
 _FIXTURE_PSD = Path(__file__).resolve().parents[3] / "fixtures" / "sycan-pants.psd"

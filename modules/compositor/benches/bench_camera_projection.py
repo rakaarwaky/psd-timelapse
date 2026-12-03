@@ -6,7 +6,7 @@ from modules.compositor.src.capabilities_camera_projection import (
 from modules.compositor.src.capabilities_canvas_mapping import (
     CapabilitiesCanvasMapping,
 )
-from modules.shared.src.compositor.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_vo import (
     CameraState,
     CanvasRect,
     Vector3,

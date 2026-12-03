@@ -2,10 +2,10 @@
 
 import math
 
-from modules.shared.src.animator.contract_animate_brush_protocol import (
+from modules.animator.src.contract_animate_brush_protocol import (
     IAnimateBrushProtocol,
 )
-from modules.shared.src.animator.taxonomy_animator_constant import (
+from modules.animator.src.taxonomy_animator_constant import (
     BRUSH_SIZE_BASE,
     BRUSH_SIZE_PROGRESS_SCALE,
     BRUSH_SIZE_PULSE_RATIO,
@@ -13,14 +13,14 @@ from modules.shared.src.animator.taxonomy_animator_constant import (
     MIN_REVEAL_FRAME_SPAN,
     OPACITY_FULL,
 )
-from modules.shared.src.animator.taxonomy_animator_error import BrushPathError
-from modules.shared.src.animator.taxonomy_animator_vo import (
+from modules.shared.src.common.taxonomy_common_vo import Rect2D
+from modules.shared.src.taxonomy_animator_error import BrushPathError
+from modules.shared.src.taxonomy_animator_vo import (
     BrushKeyframeVO,
     FrameRangeVO,
     MotionKeyframeVO,
 )
-from modules.shared.src.animator.utility_animator_silk_easing import silk_ease
-from modules.shared.src.common.taxonomy_common_vo import Rect2D
+from modules.shared.src.utility_animator_silk_easing import silk_ease
 
 
 # ─── Block 1: Module Declaration ───

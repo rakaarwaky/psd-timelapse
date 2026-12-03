@@ -8,10 +8,6 @@ from unittest.mock import Mock
 from modules.cli.src.surface_cli_animator_command import AnimatorCommand
 from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 from modules.cli.src.surface_cli_system_command import SystemCommand
-from modules.shared.src.animator.taxonomy_animator_vo import (
-    AnimatorOperationVO,
-    AnimatorResponseVO,
-)
 from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
 from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
@@ -21,12 +17,16 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
 )
-from modules.shared.src.scripting.taxonomy_scripting_vo import (
+from modules.shared.src.taxonomy_animator_vo import (
+    AnimatorOperationVO,
+    AnimatorResponseVO,
+)
+from modules.shared.src.taxonomy_scripting_vo import (
     LayerClassificationVO,
     ScriptingOperationVO,
     ScriptingResponseVO,
 )
-from modules.shared.src.system.taxonomy_system_vo import (
+from modules.shared.src.taxonomy_system_vo import (
     ProgressSnapshotVO,
     SystemConfigVO,
     SystemOperationVO,

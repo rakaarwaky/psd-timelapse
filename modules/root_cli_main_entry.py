@@ -34,14 +34,6 @@ from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 from modules.cli.src.surface_cli_system_command import SystemCommand
 from modules.compositor.src.root_compositor_container import CompositorContainer
 from modules.scripting.src.root_scripting_container import ScriptingContainer
-from modules.shared.src.animator.taxonomy_animator_error import AnimatorError
-from modules.shared.src.cli.taxonomy_cli_error import (
-    CliError,
-    CliExecutionError,
-    CliMissingFileError,
-    CliUsageError,
-    UnknownCommandError,
-)
 from modules.shared.src.common.taxonomy_common_error import (
     CommonDomainError,
     ConfigurationError,
@@ -55,9 +47,17 @@ from modules.shared.src.common.utility_common_request_context import (
     bind_request_id,
     reset_request_id,
 )
-from modules.shared.src.compositor.taxonomy_compositor_error import CompositorError
-from modules.shared.src.renderer.taxonomy_renderer_error import RendererError
-from modules.shared.src.scripting.taxonomy_scripting_error import PsdValidationError
+from modules.shared.src.taxonomy_animator_error import AnimatorError
+from modules.shared.src.taxonomy_cli_error import (
+    CliError,
+    CliExecutionError,
+    CliMissingFileError,
+    CliUsageError,
+    UnknownCommandError,
+)
+from modules.shared.src.taxonomy_compositor_error import CompositorError
+from modules.shared.src.taxonomy_renderer_error import RendererError
+from modules.shared.src.taxonomy_scripting_error import PsdValidationError
 from modules.system.src.capabilities_system_logging import app_logger
 from modules.system.src.root_system_container import SystemContainer
 

@@ -15,17 +15,17 @@ from fastapi.testclient import TestClient
 
 from modules.api.src.surface_api_controller import ApiController
 from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
-from modules.shared.src.scripting.contract_scripting_aggregate import (
+from modules.shared.src.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
-from modules.shared.src.system.contract_system_protocol import (
+from modules.shared.src.contract_system_protocol import (
     ISystemConfigurationProtocol,
     ISystemEvidenceProtocol,
     ISystemPipelineProtocol,
     ISystemWorkspaceProtocol,
 )
-from modules.shared.src.system.taxonomy_system_constant import WorkspaceInitResult
-from modules.shared.src.system.taxonomy_system_vo import (
+from modules.shared.src.taxonomy_system_constant import WorkspaceInitResult
+from modules.shared.src.taxonomy_system_vo import (
     MessageVO,
     ProgressSnapshotVO,
     RenderRequestVO,

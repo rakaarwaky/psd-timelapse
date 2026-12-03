@@ -9,15 +9,15 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PsdToMp4Config,
 )
-from modules.shared.src.system.contract_system_aggregate import ISystemAggregate
-from modules.shared.src.system.contract_system_protocol import (
+from modules.shared.src.contract_system_aggregate import ISystemAggregate
+from modules.shared.src.contract_system_protocol import (
     ISystemConfigurationProtocol,
     ISystemEvidenceProtocol,
     ISystemPipelineProtocol,
     ISystemProgressProtocol,
     ISystemWorkspaceProtocol,
 )
-from modules.shared.src.system.taxonomy_system_vo import (
+from modules.shared.src.taxonomy_system_vo import (
     RenderRequestVO,
     SystemPipelineResultVO,
     ToggleVO,

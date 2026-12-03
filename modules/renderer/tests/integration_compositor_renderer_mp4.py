@@ -22,10 +22,10 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineStage,
     PsdToMp4Config,
 )
-from modules.shared.src.scripting.taxonomy_scripting_constant import (
+from modules.shared.src.taxonomy_scripting_constant import (
     INTRO_DURATION,
 )
-from modules.shared.src.system.taxonomy_system_vo import RenderRequestVO
+from modules.shared.src.taxonomy_system_vo import RenderRequestVO
 from modules.system.src.capabilities_system_pipeline import CapabilitiesSystemPipeline
 
 _FIXTURE_PSD = Path(__file__).resolve().parents[3] / "fixtures" / "sycan-pants.psd"

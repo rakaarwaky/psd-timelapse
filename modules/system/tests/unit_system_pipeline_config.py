@@ -18,12 +18,12 @@ from modules.shared.src.common.taxonomy_common_error import ConfigurationError
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
-from modules.shared.src.renderer.taxonomy_renderer_vo import RenderResultVO
-from modules.shared.src.system.taxonomy_system_constant import (
+from modules.shared.src.taxonomy_renderer_vo import RenderResultVO
+from modules.shared.src.taxonomy_system_constant import (
     DEFAULT_CODEC,
     DEFAULT_CRF,
 )
-from modules.shared.src.system.taxonomy_system_vo import RenderRequestVO
+from modules.shared.src.taxonomy_system_vo import RenderRequestVO
 from modules.system.src.capabilities_system_configuration import (
     CapabilitiesSystemConfiguration,
 )

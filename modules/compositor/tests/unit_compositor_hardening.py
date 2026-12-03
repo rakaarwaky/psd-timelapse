@@ -8,7 +8,7 @@ from PIL import Image
 from modules.compositor.src.capabilities_canvas_mapping import (
     CapabilitiesCanvasMapping,
 )
-from modules.shared.src.compositor.utility_brush_reveal import apply_brush_reveal
+from modules.compositor.src.utility_brush_reveal import apply_brush_reveal
 
 
 def _sample_image(width: int = 60, height: int = 40) -> Image.Image:
@@ -60,12 +60,12 @@ class TestPsdExtensionRejection:
     """PRD P0.1 / BF-1: only .psd enters the compositor pipeline."""
 
     def test_psb_extension_rejected(self, tmp_path: Path):
-        from modules.compositor.src.agent_compositor_orchestrator import (
-            CompositorOrchestrator,
+        from modules.compositor.src.capabilities_compositor_runner import (
+            CompositorCapability,
         )
 
-        agent = object.__new__(CompositorOrchestrator)
+        capability = object.__new__(CompositorCapability)
         psb = tmp_path / "artwork.psb"
         psb.write_bytes(b"fake")
         with pytest.raises(ValueError, match=r"\.psb and \.pdd"):
-            agent._validate_psd_source(psb)
+            capability._validate_psd_source(psb)

@@ -34,22 +34,22 @@ from modules.shared.src.common.utility_common_request_context import (
     REQUEST_ID_HEADER,
     current_request_id,
 )
-from modules.shared.src.scripting.contract_scripting_aggregate import (
+from modules.shared.src.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
-from modules.shared.src.system.contract_system_aggregate import (
+from modules.shared.src.contract_system_aggregate import (
     ISystemAggregate,
 )
-from modules.shared.src.system.taxonomy_system_error import (
+from modules.shared.src.taxonomy_system_error import (
     SystemControllerError,
     SystemErrorCode,
 )
-from modules.shared.src.system.taxonomy_system_utility_vo import (
+from modules.shared.src.taxonomy_system_utility_vo import (
     API_CORS_ORIGINS_ENV_VAR,
     HOSTED_PROFILE_ENV_VAR,
     LOOPBACK_ORIGIN_REGEX,
 )
-from modules.shared.src.system.taxonomy_system_vo import (
+from modules.shared.src.taxonomy_system_vo import (
     MessageVO,
     ProgressSnapshotVO,
     RenderRequestVO,

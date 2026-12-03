@@ -16,8 +16,8 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
 )
-from modules.shared.src.system.taxonomy_system_error import SystemErrorCode
-from modules.shared.src.system.taxonomy_system_vo import (
+from modules.shared.src.taxonomy_system_error import SystemErrorCode
+from modules.shared.src.taxonomy_system_vo import (
     MessageVO,
     ProgressSnapshotVO,
     RunErrorVO,

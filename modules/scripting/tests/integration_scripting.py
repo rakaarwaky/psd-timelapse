@@ -11,7 +11,7 @@ from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
 )
-from modules.shared.src.scripting.taxonomy_scripting_constant import (
+from modules.shared.src.taxonomy_scripting_constant import (
     HOLD_AFTER_REVEAL_SECONDS,
 )
 

@@ -6,16 +6,40 @@ from pathlib import Path
 
 from PIL import Image
 
-from modules.shared.src.compositor.contract_design_mockup_protocol import (
+from modules.compositor.src.contract_design_mockup_protocol import (
     IDesignMockupProtocol,
 )
-from modules.shared.src.compositor.taxonomy_compositor_constant import (
+from modules.compositor.src.utility_brush_reveal import (
+    SilhouetteAlphaCache,
+    apply_brush_reveal,
+    clip_brush_to_silhouette,
+    manifest_brush_progress,
+    manifest_clip_progress,
+)
+from modules.compositor.src.utility_camera_framing import (
+    anchor_scene_layers,
+    scale_scene_layers,
+    world_anchor_for_output_point,
+)
+from modules.compositor.src.utility_design_mockup_motion import (
+    is_visible_at,
+    keyframe_at,
+    keyframed_motion,
+    manifest_visible_range,
+    plane_destination,
+    scene_layer_kind,
+)
+from modules.compositor.src.utility_psd_loader import (
+    find_silhouette_layer,
+    load_psd_root_layers,
+)
+from modules.shared.src.taxonomy_compositor_constant import (
     ANIMATED_TEXTURE_TYPES,
     REVEAL_CACHE_LIMIT,
     REVEAL_CACHE_MAX_BYTES,
     SAFE_ZONE_FIT_FACTOR,
 )
-from modules.shared.src.compositor.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_vo import (
     SceneLayer,
     SceneTransform,
     ScreenSpaceTransform,
@@ -25,22 +49,10 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     lru_store_bounded,
     raster_bytes,
 )
-from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
+from modules.shared.src.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
-from modules.shared.src.compositor.utility_brush_reveal import (
-    SilhouetteAlphaCache,
-    apply_brush_reveal,
-    clip_brush_to_silhouette,
-    manifest_brush_progress,
-    manifest_clip_progress,
-)
-from modules.shared.src.compositor.utility_camera_framing import (
-    anchor_scene_layers,
-    scale_scene_layers,
-    world_anchor_for_output_point,
-)
-from modules.shared.src.compositor.utility_design_mockup_geometry import (
+from modules.shared.src.utility_design_mockup_geometry import (
     design_scene_scale,
     inset_safe_rect,
     mockup_source_bounds,
@@ -49,19 +61,7 @@ from modules.shared.src.compositor.utility_design_mockup_geometry import (
     union_layer_bounds,
     validate_document_viewport,
 )
-from modules.shared.src.compositor.utility_design_mockup_motion import (
-    is_visible_at,
-    keyframe_at,
-    keyframed_motion,
-    manifest_visible_range,
-    plane_destination,
-    scene_layer_kind,
-)
-from modules.shared.src.compositor.utility_psd_loader import (
-    find_silhouette_layer,
-    load_psd_root_layers,
-)
-from modules.shared.src.compositor.utility_texture_registry import (
+from modules.shared.src.utility_texture_registry import (
     peek_texture,
     store_texture,
 )

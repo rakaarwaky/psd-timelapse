@@ -31,11 +31,17 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
 )
-from modules.shared.src.scripting.contract_scripting_aggregate import (
+from modules.shared.src.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
-from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntity
-from modules.shared.src.scripting.taxonomy_scripting_vo import (
+from modules.shared.src.contract_system_protocol import (
+    ISystemConfigurationProtocol,
+    ISystemEvidenceProtocol,
+    ISystemPipelineProtocol,
+    ISystemWorkspaceProtocol,
+)
+from modules.shared.src.taxonomy_scripting_entity import TimelineEntity
+from modules.shared.src.taxonomy_scripting_vo import (
     LayerClassificationVO,
     LayerId,
     LayerVO,
@@ -46,14 +52,8 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
     ScriptingResponseVO,
     TimelineConfigVO,
 )
-from modules.shared.src.system.contract_system_protocol import (
-    ISystemConfigurationProtocol,
-    ISystemEvidenceProtocol,
-    ISystemPipelineProtocol,
-    ISystemWorkspaceProtocol,
-)
-from modules.shared.src.system.taxonomy_system_constant import WorkspaceInitResult
-from modules.shared.src.system.taxonomy_system_vo import (
+from modules.shared.src.taxonomy_system_constant import WorkspaceInitResult
+from modules.shared.src.taxonomy_system_vo import (
     MessageVO,
     ProgressSnapshotVO,
     RenderRequestVO,

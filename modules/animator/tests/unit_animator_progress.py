@@ -1,9 +1,9 @@
 """Unit tests for AnimatorOrchestrator per-layer progress callback."""
 
-from modules.animator.src.agent_animator_orchestrator import AnimatorOrchestrator
+from modules.animator.src.capabilities_animator_runner import AnimatorCapability
 from modules.animator.src.capabilities_brush_path import BrushPathAnimator
 from modules.animator.src.capabilities_drag_path import DragPathAnimator
-from modules.shared.src.animator.taxonomy_animator_constant import ANIMATION_TYPE_NONE
+from modules.animator.src.taxonomy_animator_constant import ANIMATION_TYPE_NONE
 from modules.shared.src.common.taxonomy_common_vo import Rect2D
 from modules.shared.src.common.taxonomy_manifest_vo import (
     LayerManifest,
@@ -32,8 +32,8 @@ def _manifest() -> ScriptingManifest:
     )
 
 
-def _orchestrator() -> AnimatorOrchestrator:
-    return AnimatorOrchestrator(
+def _capability() -> AnimatorCapability:
+    return AnimatorCapability(
         drag_animator=DragPathAnimator,
         brush_animator=BrushPathAnimator,
     )
@@ -46,7 +46,7 @@ def test_progress_callback_fires_per_layer() -> None:
     def callback(current: int, total: int, layer_id: str) -> None:
         calls.append((current, total, layer_id))
 
-    _orchestrator().calculate_timeline(_manifest(), progress_callback=callback)
+    _capability().calculate_timeline(_manifest(), progress_callback=callback)
 
     assert calls == [
         (1, 3, "layer-0"),
@@ -57,6 +57,6 @@ def test_progress_callback_fires_per_layer() -> None:
 
 def test_progress_callback_is_optional() -> None:
     """calculate_timeline works with no progress_callback (None default)."""
-    result = _orchestrator().calculate_timeline(_manifest())
+    result = _capability().calculate_timeline(_manifest())
 
     assert len(result.layers) == 3

@@ -5,13 +5,13 @@ from collections.abc import Callable
 import pytest
 
 from modules.shared.src.common.taxonomy_common_vo import Bounds, Opacity, Rect2D
-from modules.shared.src.scripting.taxonomy_scripting_constant import (
+from modules.shared.src.taxonomy_scripting_constant import (
     BRUSH_DURATION,
     CLIP_MASK_DURATION_SECONDS,
     DRAG_DURATION,
 )
-from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntity
-from modules.shared.src.scripting.taxonomy_scripting_vo import (
+from modules.shared.src.taxonomy_scripting_entity import TimelineEntity
+from modules.shared.src.taxonomy_scripting_vo import (
     LayerId,
     LayerVO,
     RevealStyleVO,

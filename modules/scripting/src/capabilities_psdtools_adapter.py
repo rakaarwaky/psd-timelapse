@@ -12,30 +12,30 @@ if TYPE_CHECKING:
     import numpy as np
     from psd_tools.api.layers import Layer
 
-from modules.shared.src.common.taxonomy_common_vo import Bounds, Opacity
-from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
-from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
-from modules.shared.src.scripting.contract_psd_reader_protocol import IPsdInputProtocol
-from modules.shared.src.scripting.taxonomy_scripting_error import (
-    PsdParseError,
-    PsdValidationError,
-)
-from modules.shared.src.scripting.taxonomy_scripting_vo import (
-    LayerId,
-    LayerVO,
-    PsdInfoVO,
-    PsdLayerDataVO,
-    ZLayer,
-)
-from modules.shared.src.scripting.utility_scripting_geometry import (
+from modules.scripting.src.contract_psd_reader_protocol import IPsdInputProtocol
+from modules.scripting.src.utility_scripting_geometry import (
     extract_bbox,
     layer_alpha,
     oriented_extent,
     sanitize_name,
     tight_content_bbox,
 )
-from modules.shared.src.scripting.utility_scripting_psdtools_helpers import (
+from modules.scripting.src.utility_scripting_psdtools_helpers import (
     psd_tools_available,
+)
+from modules.shared.src.common.taxonomy_common_vo import Bounds, Opacity
+from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
+from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.taxonomy_scripting_error import (
+    PsdParseError,
+    PsdValidationError,
+)
+from modules.shared.src.taxonomy_scripting_vo import (
+    LayerId,
+    LayerVO,
+    PsdInfoVO,
+    PsdLayerDataVO,
+    ZLayer,
 )
 
 
