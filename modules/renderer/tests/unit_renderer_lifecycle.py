@@ -243,16 +243,17 @@ def _orchestrator(
 
 def test_cancel_before_run_is_cleared_when_next_run_is_acquired() -> None:
     orchestrator = _orchestrator(_SpyEncoder())
+    cap = orchestrator._capability
 
     orchestrator.cancel()
 
-    assert orchestrator._state.cancel_event.is_set() is True
-    orchestrator._acquire_run()
+    assert cap._state.cancel_event.is_set() is True
+    cap._acquire_run()
     try:
-        assert orchestrator._state.cancel_event.is_set() is False
+        assert cap._state.cancel_event.is_set() is False
         assert orchestrator.active is True
     finally:
-        orchestrator._release_run()
+        cap._release_run()
 
 
 def test_cancel_during_run_is_not_swallowed_by_reservation_reset(

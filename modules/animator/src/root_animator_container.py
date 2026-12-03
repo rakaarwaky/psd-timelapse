@@ -1,6 +1,9 @@
 """Composition root for the Animator feature."""
 
 from modules.animator.src.agent_animator_orchestrator import AnimatorOrchestrator
+from modules.animator.src.capabilities_animator_protocol import (
+    AnimatorCapability,
+)
 from modules.animator.src.capabilities_brush_path import BrushPathAnimator
 from modules.animator.src.capabilities_drag_path import DragPathAnimator
 from modules.animator.src.capabilities_manifest_writer import ManifestWriter
@@ -22,11 +25,12 @@ def build_animator_orchestrator(
     brush_animator: IAnimateBrushProtocol | None = None,
 ) -> AnimatorOrchestrator:
     """Build and validate the Animator dependency graph."""
-    orchestrator = AnimatorOrchestrator(
+    capability = AnimatorCapability(
         manifest_writer=manifest_writer or ManifestWriter(),
         drag_animator=drag_animator or DragPathAnimator(),
         brush_animator=brush_animator or BrushPathAnimator(),
     )
+    orchestrator = AnimatorOrchestrator(capability=capability)
     if not isinstance(orchestrator, AnimatorAggregate):
         raise TypeError("AnimatorOrchestrator must implement AnimatorAggregate")
     return orchestrator

@@ -5,5 +5,6 @@ avoid importing optional GPU capabilities when the CPU fallback is selected.
 """
 
 from .contract_frame_rasterizer_protocol import IFrameRasterizerProtocol
+from .capabilities_renderer_protocol import RendererCapability
 
-__all__: list[str] = ["IFrameRasterizerProtocol"]
+__all__: list[str] = ["IFrameRasterizerProtocol", "RendererCapability"]

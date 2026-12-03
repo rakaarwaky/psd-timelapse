@@ -17,6 +17,7 @@ from modules.renderer.src.capabilities_frame_rasterizer import (
 from modules.renderer.src.capabilities_render_context import (
     CapabilitiesRenderContext,
 )
+from modules.renderer.src.capabilities_renderer_protocol import RendererCapability
 from modules.renderer.src.capabilities_surface_manager import (
     CapabilitiesSurfaceManager,
 )
@@ -221,7 +222,13 @@ class RendererContainer:
             frame_rasterizer=self._frame_rasterizer,
             video_encoder=self._video_encoder,
         )
-        self._orchestrator = RendererOrchestrator(dependencies)
+        self._capability = RendererCapability(
+            render_context=self._render_context,
+            surface_manager=self._surface_manager,
+            frame_rasterizer=self._frame_rasterizer,
+            video_encoder=self._video_encoder,
+        )
+        self._orchestrator = RendererOrchestrator(dependencies, self._capability)
 
     @property
     def render_context(self) -> IRenderContextProtocol:

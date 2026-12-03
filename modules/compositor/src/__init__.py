@@ -11,6 +11,7 @@ from .capabilities_compositor_debug import CompositorDebugAggregateImpl
 from .capabilities_compositor_frame_composition import (
     CapabilitiesCompositorFrameComposition,
 )
+from .capabilities_compositor_protocol import CompositorCapability
 from .capabilities_compositor_run_planning import CapabilitiesCompositorRunPlanning
 from .capabilities_compositor_scene_assembly import CapabilitiesCompositorSceneAssembly
 from .capabilities_debug_inspection import CapabilitiesDebugInspection
@@ -31,6 +32,7 @@ __all__: list[str] = [
     "CapabilitiesDesignMockup",
     "CapabilitiesInteractionUI",
     "CapabilitiesPhotoshopUI",
+    "CompositorCapability",
     "CompositorContainer",
     "CompositorDebugAggregateImpl",
     "CompositorOrchestrator",

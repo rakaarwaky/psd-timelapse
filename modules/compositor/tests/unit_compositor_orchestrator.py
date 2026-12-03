@@ -59,6 +59,11 @@ def _orchestrator() -> CompositorOrchestrator:
     )
 
 
+def _capability(orchestrator: CompositorOrchestrator) -> object:
+    """Return the injected capability that now owns the private internals."""
+    return orchestrator._capability
+
+
 def test_orchestrator_implements_compositor_aggregate() -> None:
     orchestrator = _orchestrator()
 
@@ -77,7 +82,7 @@ def test_prepare_scene_reserves_and_releases_single_run(
         assert orchestrator.active is True
         return expected
 
-    monkeypatch.setattr(orchestrator, "_execute_preparation", execute)
+    monkeypatch.setattr(_capability(orchestrator), "_execute_preparation", execute)
 
     result = orchestrator.prepare_scene(
         tmp_path / "input.psd",
@@ -101,7 +106,9 @@ def test_orchestrator_rejects_second_video_while_first_is_active(
         release.wait(timeout=5.0)
         return object()
 
-    monkeypatch.setattr(orchestrator, "_execute_preparation", blocking_execute)
+    monkeypatch.setattr(
+        _capability(orchestrator), "_execute_preparation", blocking_execute
+    )
 
     def run_first() -> None:
         try:
@@ -143,7 +150,9 @@ def test_iter_frames_holds_the_reservation_for_the_whole_stream(
     """
     orchestrator = _orchestrator()
     scene = MagicMock(total_frames=3)
-    monkeypatch.setattr(orchestrator, "_build_scene_frame", lambda _scene, index: index)
+    monkeypatch.setattr(
+        _capability(orchestrator), "_build_scene_frame", lambda _scene, index: index
+    )
 
     stream = orchestrator.iter_frames(scene)
     assert next(stream) == 0
@@ -161,13 +170,17 @@ def test_abandoned_frame_stream_releases_the_reservation(
     """Closing the generator mid-run must free the agent, not wedge it."""
     orchestrator = _orchestrator()
     scene = MagicMock(total_frames=5)
-    monkeypatch.setattr(orchestrator, "_build_scene_frame", lambda _scene, index: index)
+    monkeypatch.setattr(
+        _capability(orchestrator), "_build_scene_frame", lambda _scene, index: index
+    )
     stream = orchestrator.iter_frames(scene)
     next(stream)
     stream.close()
     assert orchestrator.active is False
     expected = object()
-    monkeypatch.setattr(orchestrator, "_execute_preparation", lambda *_a: expected)
+    monkeypatch.setattr(
+        _capability(orchestrator), "_execute_preparation", lambda *_a: expected
+    )
     assert (
         orchestrator.prepare_scene(tmp_path / "next.psd", tmp_path / "next-work")
         is expected
@@ -192,11 +205,14 @@ def test_completed_video_leaves_no_stage_to_reject_the_next_one(
     prepared = iter(results)
 
     def prepare(_psd_path: Path, _work_dir: Path) -> object:
-        orchestrator._guard_idle_stage()
-        orchestrator._emit_progress(PipelineStage.PLANNING, message="Planning layers")
+        cap = _capability(orchestrator)
+        cap._guard_idle_stage()
+        cap._emit_progress(PipelineStage.PLANNING, message="Planning layers")
         return next(prepared)
 
-    monkeypatch.setattr(orchestrator, "_execute_preparation", prepare)
+    monkeypatch.setattr(
+        _capability(orchestrator), "_execute_preparation", prepare
+    )
 
     first = orchestrator.prepare_scene(tmp_path / "first.psd", tmp_path / "first-work")
     assert orchestrator.stage is PipelineStage.IDLE
@@ -216,11 +232,14 @@ def test_failed_video_leaves_no_stage_to_reject_the_next_one(
     orchestrator = _orchestrator()
 
     def fail_halfway(_psd_path: Path, _work_dir: Path) -> object:
-        orchestrator._guard_idle_stage()
-        orchestrator._emit_progress(PipelineStage.ANIMATING, message="Animating")
+        cap = _capability(orchestrator)
+        cap._guard_idle_stage()
+        cap._emit_progress(PipelineStage.ANIMATING, message="Animating")
         raise PipelineCancelledError("mocked mid-run failure")
 
-    monkeypatch.setattr(orchestrator, "_execute_preparation", fail_halfway)
+    monkeypatch.setattr(
+        _capability(orchestrator), "_execute_preparation", fail_halfway
+    )
     with pytest.raises(PipelineCancelledError):
         orchestrator.prepare_scene(tmp_path / "broken.psd", tmp_path / "broken-work")
     assert orchestrator.stage is PipelineStage.IDLE
@@ -228,10 +247,11 @@ def test_failed_video_leaves_no_stage_to_reject_the_next_one(
     expected = object()
 
     def prepare(_psd_path: Path, _work_dir: Path) -> object:
-        orchestrator._guard_idle_stage()
+        cap = _capability(orchestrator)
+        cap._guard_idle_stage()
         return expected
 
-    monkeypatch.setattr(orchestrator, "_execute_preparation", prepare)
+    monkeypatch.setattr(_capability(orchestrator), "_execute_preparation", prepare)
     assert (
         orchestrator.prepare_scene(tmp_path / "next.psd", tmp_path / "next-work")
         is expected
@@ -241,14 +261,15 @@ def test_failed_video_leaves_no_stage_to_reject_the_next_one(
 def test_guard_still_refuses_reentrant_preparation_during_a_run() -> None:
     """Retiring the stage on release must not disarm the re-entrancy guard."""
     orchestrator = _orchestrator()
-    orchestrator._acquire_run()
-    orchestrator._emit_progress(PipelineStage.COMPOSITING, message="Compositing")
+    cap = _capability(orchestrator)
+    cap._acquire_run()
+    cap._emit_progress(PipelineStage.COMPOSITING, message="Compositing")
 
     with pytest.raises(RuntimeError, match="already running"):
-        orchestrator._guard_idle_stage()
+        cap._guard_idle_stage()
 
-    orchestrator._release_run()
-    orchestrator._guard_idle_stage()
+    cap._release_run()
+    cap._guard_idle_stage()
 
 
 class _RecordingRunPlanning(ICompositorRunPlanningProtocol):
@@ -402,8 +423,9 @@ def test_preparation_hands_the_reserved_paths_to_both_manifest_planners(
 
     orchestrator.prepare_scene(paths.source_path, paths.work_dir)
 
-    scripting_call = orchestrator._scripting.execute.call_args
-    animator_call = orchestrator._animator.execute.call_args
+    cap = _capability(orchestrator)
+    scripting_call = cap._scripting.execute.call_args
+    animator_call = cap._animator.execute.call_args
     assert scripting_call.args[0].psd_path.value == str(paths.source_path)
     assert scripting_call.args[0].output_path.value == str(
         paths.scripting_manifest_path
@@ -454,7 +476,9 @@ def test_frame_stream_reports_progress_every_tenth_frame(
 ) -> None:
     """Frame streaming reports the throttled compositing progress it always did."""
     orchestrator = _orchestrator()
-    monkeypatch.setattr(orchestrator, "_build_scene_frame", lambda _scene, index: index)
+    monkeypatch.setattr(
+        _capability(orchestrator), "_build_scene_frame", lambda _scene, index: index
+    )
     reports: list[PipelineProgress] = []
     orchestrator.set_progress_callback(reports.append)
 

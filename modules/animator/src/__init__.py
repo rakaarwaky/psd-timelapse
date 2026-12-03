@@ -6,6 +6,7 @@ Exports public API from capabilities, contracts, and infrastructure.
 """
 
 from .agent_animator_orchestrator import AnimatorOrchestrator
+from .capabilities_animator_protocol import AnimatorCapability
 from .capabilities_brush_path import BrushPathAnimator
 from .capabilities_drag_path import DragPathAnimator
 from .capabilities_manifest_writer import ManifestWriter
@@ -19,6 +20,7 @@ from .utility_animator_timeline import compute_reveal_frame_range
 from .utility_motion_quality import motion_quality_issues
 
 __all__ = [
+    "AnimatorCapability",
     "AnimatorContainer",
     "AnimatorOrchestrator",
     "BrushPathAnimator",
