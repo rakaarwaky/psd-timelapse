@@ -43,7 +43,7 @@ The Agentic Engineering System is a layered, AI-native architecture pattern. It 
 | AES608 | Doc       | DATA Document         | HIGH            |
 | AES609 | Doc       | FRD Document          | HIGH            |
 | AES610 | Doc       | DESIGN Document       | HIGH            |
-| AES701 | Structure | Shared Folder Purity  | MEDIUM          |
+| AES701 | Structure | Shared-Crate Purity   | MEDIUM          |
 | AES702 | Structure | Feature Folder Health | MEDIUM          |
 | AES703 | Structure | Surface Folder Purity | MEDIUM          |
 | AES704 | Structure | Test Suite Coverage   | MEDIUM          |
@@ -505,9 +505,9 @@ project-root/
 
 | Member Type | Example Path | Carries | Belongs in | Documents |
 | ----------- | ------------ | ------- | ---------- | --------- |
-| Features | `crates|packages|modules/<name-features>/` | `agent_*`, `capabilities_*`, `contract_*`, `taxonomy_*`, `utility_*`, `root_*` + `lib.rs`, all co-located in one flat `src/` | a feature folder | `FRD.md` + `BACKLOG.md` |
-| Surface | `crates|packages|modules/<name-surfaces>/` | `surface_*` + `contract_*`/`taxonomy_*`/`utility_*` co-located in one flat `src/` | a surface folder | `DESIGN.md` + `BACKLOG.md` |
-| Shared | `crates|packages|modules/shared/` | one flat shared crate/package/module holding only cross-feature `taxonomy_*` + `utility_*` files and (optionally) shared macro definitions, all in one flat `src/`; no per-feature sub-crates | the shared folder | `DATA.md` + `BACKLOG.md` |
+| Features | `crates/<name-features>/` | `capabilities_*` + `agent_*_orchestrator` | a feature folder | `FRD.md` + `BACKLOG.md` |
+| Surface | `crates/<name-surfaces>/` | `surface_*` | a surface folder | `DESIGN.md` + `BACKLOG.md` |
+| Shared | `crates/shared/` | `contract_*` + `taxonomy_*` + `utility_*` | the shared crate | `DATA.md` + `BACKLOG.md` |
 
 ### Crate Level Map (flat)
 
@@ -522,14 +522,14 @@ Each member appears exactly once at its level; a member's level is the highest l
 
 > `root_*` composition files appear in members that act as composition roots (typically L2/L3 members and the shared folder); L1 rule members do not carry `root_*` files. Surface members carry `DESIGN.md` + `BACKLOG.md` rather than `FRD.md` + `BACKLOG.md`.
 
-### AES701 — Shared Folder Purity
+### AES701 — Shared-Crate Purity
 
-| Field      | Value                                                                                                                                                                                        |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Severity   | MEDIUM (report)                                                                                                                                                                              |
-| Fires when | The `shared` folder's `src/` holds a `capabilities_*`, `agent_*`, or `surface_*` file (`shared_has_forbidden_files`), or lacks its DATA.md + BACKLOG.md doc pair (`shared_missing_doc_pair`) |
-| Scope      | The single flat `shared` folder's `src/`                                                                                                                                                     |
-| Fix        | Move misplaced layer files to the feature member that owns them; add DATA.md and BACKLOG.md                                                                                                  |
+| Field | Value |
+| ----- | ----- |
+| Severity | MEDIUM (report) |
+| Fires when | The single flat `shared` crate (`<member>/shared/`) holds a `capabilities_*`, `agent_*`, or `surface_*` file (`shared_has_forbidden_files`), or lacks its DATA.md + BACKLOG.md doc pair (`shared_missing_doc_pair`) |
+| Scope | The single `shared/` folder under each member dir |
+| Fix | Move misplaced layer files to a feature or surface folder; add DATA.md and BACKLOG.md |
 
 ### AES702 — Feature Folder Health
 
