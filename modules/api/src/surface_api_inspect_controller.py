@@ -26,17 +26,17 @@ from modules.api.src.surface_api_schema_view import (
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.common.utility_common_auth import has_parent_traversal
-from modules.shared.src.scripting.contract_scripting_aggregate import (
+from modules.shared.src.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
-from modules.shared.src.scripting.taxonomy_scripting_vo import (
+from modules.shared.src.taxonomy_scripting_vo import (
     LayerClassificationVO,
     LayerVO,
     PsdInfoVO,
     ScriptingOperationVO,
     ScriptingRequestVO,
 )
-from modules.shared.src.system.taxonomy_system_error import SystemErrorCode
+from modules.shared.src.taxonomy_system_error import SystemErrorCode
 
 
 class InspectRequest(BaseModel):

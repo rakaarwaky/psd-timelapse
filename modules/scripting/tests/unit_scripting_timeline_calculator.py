@@ -3,7 +3,7 @@
 from modules.scripting.src.capabilities_timeline_calculator import (
     CapabilitiesTimelineCalculator,
 )
-from modules.shared.src.scripting.taxonomy_scripting_vo import RevealStyleVO
+from modules.shared.src.taxonomy_scripting_vo import RevealStyleVO
 
 
 def test_timeline_calculator_calculates_brush_duration():

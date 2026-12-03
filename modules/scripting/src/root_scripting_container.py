@@ -12,17 +12,18 @@ from modules.scripting.src.capabilities_psdtools_adapter import (
 from modules.scripting.src.capabilities_scripting_manifest_writer import (
     CapabilitiesScriptingManifestWriter,
 )
+from modules.scripting.src.capabilities_scripting_runner import ScriptingCapability
 from modules.scripting.src.capabilities_timeline_calculator import (
     CapabilitiesTimelineCalculator,
 )
-from modules.shared.src.scripting.contract_layer_classifier_protocol import (
+from modules.scripting.src.contract_layer_classifier_protocol import (
     ILayerClassifierProtocol,
 )
-from modules.shared.src.scripting.contract_manifest_writer_protocol import (
+from modules.scripting.src.contract_psd_reader_protocol import IPsdInputProtocol
+from modules.scripting.src.contract_scripting_manifest_writer_protocol import (
     IManifestWriterProtocol,
 )
-from modules.shared.src.scripting.contract_psd_reader_protocol import IPsdInputProtocol
-from modules.shared.src.scripting.contract_timeline_calculator_protocol import (
+from modules.scripting.src.contract_timeline_calculator_protocol import (
     ITimelineCalculatorProtocol,
 )
 
@@ -34,12 +35,13 @@ def build_scripting_orchestrator(
     manifest_writer: IManifestWriterProtocol,
 ) -> ScriptingOrchestrator:
     """Build the only production Scripting agent orchestrator."""
-    return ScriptingOrchestrator(
+    capability = ScriptingCapability(
         psd_adapter=psd_adapter,
         layer_classifier=layer_classifier,
         timeline_calculator=timeline_calculator,
         manifest_writer=manifest_writer,
     )
+    return ScriptingOrchestrator(capability=capability)
 
 
 class ScriptingContainer:

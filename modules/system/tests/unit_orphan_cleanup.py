@@ -16,16 +16,16 @@ import pytest
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
-from modules.shared.src.system.taxonomy_system_vo import (
+from modules.shared.src.taxonomy_system_vo import (
     RenderRequestVO,
     SystemConfigVO,
 )
-from modules.shared.src.system.utility_orphan_cleanup import (
-    is_orphan_run_dir,
-    prune_orphan_runs,
-)
 from modules.system.src.capabilities_system_workspace import (
     CapabilitiesSystemWorkspace,
+)
+from modules.system.src.utility_orphan_cleanup import (
+    is_orphan_run_dir,
+    prune_orphan_runs,
 )
 
 RUN_TS = "2026-08-29_10h51m06s"

@@ -11,7 +11,7 @@ import pytest
 
 from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
-from modules.shared.src.system.taxonomy_system_vo import (
+from modules.shared.src.taxonomy_system_vo import (
     RenderRequestVO,
     SystemConfigVO,
 )

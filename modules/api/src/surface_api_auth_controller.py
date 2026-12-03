@@ -32,12 +32,12 @@ from modules.shared.src.common.utility_common_auth import (
 from modules.shared.src.common.utility_common_request_context import (
     current_request_id,
 )
-from modules.shared.src.system.taxonomy_system_auth_vo import (
+from modules.shared.src.taxonomy_system_auth_vo import (
     AUTHORIZATION_HEADER,
     CSRF_HEADER,
 )
-from modules.shared.src.system.taxonomy_system_error import SystemErrorCode
-from modules.shared.src.system.taxonomy_system_utility_vo import (
+from modules.shared.src.taxonomy_system_error import SystemErrorCode
+from modules.shared.src.taxonomy_system_utility_vo import (
     LOOPBACK_ORIGIN_REGEX,
     hosted_profile_enabled,
 )

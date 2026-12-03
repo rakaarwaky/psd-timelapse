@@ -1,14 +1,14 @@
 """Layer classification capability for the active Scripting pipeline."""
 
-from modules.shared.src.scripting.contract_layer_classifier_protocol import (
+from modules.scripting.src.contract_layer_classifier_protocol import (
     ILayerClassifierProtocol,
 )
-from modules.shared.src.scripting.taxonomy_scripting_constant import (
+from modules.shared.src.taxonomy_scripting_constant import (
     DIAGONAL_ANGLE_TOLERANCE,
     HORIZONTAL_ASPECT_RATIO_THRESHOLD,
     VERTICAL_ASPECT_RATIO_THRESHOLD,
 )
-from modules.shared.src.scripting.taxonomy_scripting_vo import (
+from modules.shared.src.taxonomy_scripting_vo import (
     ClassificationResult,
     LayerVO,
     RevealStyleVO,

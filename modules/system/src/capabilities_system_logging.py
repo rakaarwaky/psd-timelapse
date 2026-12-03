@@ -39,7 +39,7 @@ from modules.shared.src.common.taxonomy_logging_constant import (
     VALID_LOG_LEVELS,
 )
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
-from modules.shared.src.system.contract_system_protocol import ISystemLoggingProtocol
+from modules.shared.src.contract_system_protocol import ISystemLoggingProtocol
 
 
 # ─── Block 1: Module Declaration ────────────────────────────────────────────────────

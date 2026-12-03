@@ -1,15 +1,15 @@
 """Duration calculation capability for the active Scripting pipeline."""
 
-from modules.shared.src.common.taxonomy_common_vo import Duration
-from modules.shared.src.scripting.contract_timeline_calculator_protocol import (
+from modules.scripting.src.contract_timeline_calculator_protocol import (
     ITimelineCalculatorProtocol,
 )
-from modules.shared.src.scripting.taxonomy_scripting_constant import (
+from modules.shared.src.common.taxonomy_common_vo import Duration
+from modules.shared.src.taxonomy_scripting_constant import (
     BRUSH_DURATION,
     CLIP_MASK_DURATION_SECONDS,
     DRAG_DURATION,
 )
-from modules.shared.src.scripting.taxonomy_scripting_vo import RevealStyleVO
+from modules.shared.src.taxonomy_scripting_vo import RevealStyleVO
 
 
 # ─── Block 1: Module Declaration ───

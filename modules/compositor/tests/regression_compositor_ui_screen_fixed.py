@@ -22,8 +22,11 @@ from modules.compositor.src.agent_compositor_orchestrator import (
 from modules.compositor.src.capabilities_compositor_frame_composition import (
     CapabilitiesCompositorFrameComposition,
 )
+from modules.compositor.src.capabilities_compositor_runner import (
+    CompositorCapability,
+)
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
-from modules.shared.src.compositor.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_vo import (
     CameraState,
     CanvasMapping,
     CanvasRect,
@@ -34,7 +37,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     ScreenSpaceTransform,
     Vector3,
 )
-from modules.shared.src.renderer.taxonomy_renderer_vo import (
+from modules.shared.src.taxonomy_renderer_vo import (
     layer_model_matrix,
     look_at,
     perspective,
@@ -126,24 +129,31 @@ def _orchestrator(cameras: list[CameraState]) -> CompositorOrchestrator:
     photoshop_ui.generate_photoshop_ui.return_value = None
     interaction_ui = MagicMock()
     interaction_ui.generate_interaction_ui.return_value = Path("cur.png")
-    return CompositorOrchestrator(
-        CompositorDependencies(
-            scripting=MagicMock(),
-            animator=MagicMock(),
-            canvas_mapping=MagicMock(),
+    dependencies = CompositorDependencies(
+        scripting=MagicMock(),
+        animator=MagicMock(),
+        canvas_mapping=MagicMock(),
+        interaction_ui=interaction_ui,
+        photoshop_ui=photoshop_ui,
+        design_mockup=design_mockup,
+        camera_projection=camera_projection,
+        config=PsdToMp4Config(width=OUTPUT_SIZE[0], height=OUTPUT_SIZE[1]),
+        frame_composition=CapabilitiesCompositorFrameComposition(
             interaction_ui=interaction_ui,
             photoshop_ui=photoshop_ui,
             design_mockup=design_mockup,
             camera_projection=camera_projection,
-            config=PsdToMp4Config(width=OUTPUT_SIZE[0], height=OUTPUT_SIZE[1]),
-            frame_composition=CapabilitiesCompositorFrameComposition(
-                interaction_ui=interaction_ui,
-                photoshop_ui=photoshop_ui,
-                design_mockup=design_mockup,
-                camera_projection=camera_projection,
-            ),
-        )
+        ),
     )
+    capability = CompositorCapability(
+        scripting=dependencies.scripting,
+        animator=dependencies.animator,
+        run_planning=dependencies.run_planning,
+        scene_assembly=dependencies.scene_assembly,
+        frame_composition=dependencies.frame_composition,
+        config=dependencies.config,
+    )
+    return CompositorOrchestrator(dependencies, capability)
 
 
 def _projected_screen_corners(layer: SceneLayer, frame: SceneFrame):

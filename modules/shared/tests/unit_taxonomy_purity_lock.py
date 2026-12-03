@@ -26,11 +26,12 @@ from pathlib import Path
 import pytest
 
 SHARED_SRC = Path(__file__).resolve().parents[1] / "src"
+REPO_ROOT = Path(__file__).resolve().parents[3]
 
 #: Module-level functions Taxonomy still owns, per ARCHITECTURE.md § 12.
 KNOWN_TAXONOMY_HELPER_DEBT: dict[str, frozenset[str]] = {
     "common/taxonomy_xdg_paths_vo.py": frozenset({"_get_xdg_dir", "_get_xdg_dirs"}),
-    "compositor/taxonomy_compositor_vo.py": frozenset(
+    "taxonomy_compositor_vo.py": frozenset(
         {
             "validate_positive_size",
             "as_float",
@@ -45,10 +46,10 @@ KNOWN_TAXONOMY_HELPER_DEBT: dict[str, frozenset[str]] = {
             "lru_store_bounded",
         }
     ),
-    "renderer/taxonomy_renderer_egl_vo.py": frozenset(),
-    "renderer/taxonomy_renderer_gl_vo.py": frozenset(),
-    "renderer/taxonomy_renderer_fbo_vo.py": frozenset(),
-    "renderer/taxonomy_renderer_vo.py": frozenset(
+    "taxonomy_renderer_egl_vo.py": frozenset(),
+    "taxonomy_renderer_gl_vo.py": frozenset(),
+    "taxonomy_renderer_fbo_vo.py": frozenset(),
+    "taxonomy_renderer_vo.py": frozenset(
         {
             "normalize",
             "look_at",
@@ -66,7 +67,7 @@ KNOWN_TAXONOMY_HELPER_DEBT: dict[str, frozenset[str]] = {
             "surface_cache_key",
         }
     ),
-    "system/taxonomy_system_utility_vo.py": frozenset(),
+    "taxonomy_system_utility_vo.py": frozenset(),
 }
 
 
@@ -76,6 +77,19 @@ def _taxonomy_files(*suffixes: str) -> list[Path]:
         for path in SHARED_SRC.rglob("taxonomy_*.py")
         if path.name.endswith(suffixes)
     )
+
+
+def _debt_path(relative_path: str) -> Path:
+    """Resolve a debt-ledger entry: shared src first, then the renderer src.
+
+    ``taxonomy_renderer_egl_vo.py`` and ``taxonomy_renderer_gl_vo.py`` moved
+    into the renderer crate with the flat-AES purity sweep; the lock follows
+    them there instead of assuming every entry lives in shared.
+    """
+    shared = SHARED_SRC / relative_path
+    if shared.exists():
+        return shared
+    return REPO_ROOT / "modules" / "renderer" / "src" / relative_path
 
 
 def _module_level_shape(path: Path) -> tuple[set[str], set[str]]:
@@ -128,7 +142,7 @@ def test_taxonomy_helper_debt_has_neither_grown_nor_been_paid_down(
     A new module-level ``def`` anywhere in a ``_vo`` file fails this lock, and so
     does deleting one: the list is a ratchet, not an exemption slip.
     """
-    functions, _ = _module_level_shape(SHARED_SRC / relative_path)
+    functions, _ = _module_level_shape(_debt_path(relative_path))
     assert functions == set(KNOWN_TAXONOMY_HELPER_DEBT[relative_path])
 
 

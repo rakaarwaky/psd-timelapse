@@ -33,7 +33,7 @@ from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
 )
-from modules.shared.src.scripting.taxonomy_scripting_vo import (
+from modules.shared.src.taxonomy_scripting_vo import (
     LayerId,
     LayerVO,
     PsdLayerDataVO,

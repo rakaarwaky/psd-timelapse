@@ -5,15 +5,15 @@ from collections.abc import Callable, Sequence
 import numpy as np
 from PIL import Image
 
-from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
-from modules.shared.src.renderer.contract_frame_rasterizer_protocol import (
+from modules.renderer.src.contract_frame_rasterizer_protocol import (
     IFrameRasterizerProtocol,
 )
-from modules.shared.src.renderer.taxonomy_renderer_vo import FrameBufferBytesVO
-from modules.shared.src.renderer.utility_camera_relative_motion_blur import (
+from modules.renderer.src.utility_camera_relative_motion_blur import (
     accumulate_linear_light,
     interpolate_scene_frame,
 )
+from modules.shared.src.taxonomy_compositor_vo import SceneFrame
+from modules.shared.src.taxonomy_renderer_vo import FrameBufferBytesVO
 
 
 # ─── Block 1: Module Declaration ─

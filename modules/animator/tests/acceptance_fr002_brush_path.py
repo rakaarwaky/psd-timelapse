@@ -9,12 +9,12 @@ invalid paths fall back along the object's longest axis.
 import unittest
 
 from modules.animator.src.capabilities_brush_path import BrushPathAnimator
-from modules.shared.src.animator.taxonomy_animator_constant import OPACITY_FULL
-from modules.shared.src.animator.taxonomy_animator_vo import (
+from modules.animator.src.taxonomy_animator_constant import OPACITY_FULL
+from modules.shared.src.common.taxonomy_common_vo import Rect2D
+from modules.shared.src.taxonomy_animator_vo import (
     FrameNumber,
     FrameRangeVO,
 )
-from modules.shared.src.common.taxonomy_common_vo import Rect2D
 
 
 class TestAcceptanceFR002BrushPathAnimator(unittest.TestCase):

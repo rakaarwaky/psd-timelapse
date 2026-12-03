@@ -8,11 +8,13 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
+from modules.renderer.src import utility_gpu_rasterizer
 from modules.renderer.src.agent_renderer_orchestrator import RendererOrchestrator
 from modules.renderer.src.capabilities_frame_rasterizer import (
     CapabilitiesFrameRasterizer,
 )
 from modules.renderer.src.capabilities_render_context import CapabilitiesRenderContext
+from modules.renderer.src.capabilities_renderer_runner import RendererCapability
 from modules.renderer.src.capabilities_video_encoder import CapabilitiesVideoEncoder
 from modules.shared.src.common.taxonomy_common_vo import FrameCount
 from modules.shared.src.common.taxonomy_pipeline_state_error import (
@@ -22,17 +24,16 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
 )
-from modules.shared.src.compositor.taxonomy_compositor_vo import (
+from modules.shared.src.contract_renderer_aggregate import (
+    RendererDependencies,
+)
+from modules.shared.src.taxonomy_compositor_vo import (
     CameraState,
     SceneFrame,
     Vector3,
 )
-from modules.shared.src.renderer import utility_gpu_rasterizer
-from modules.shared.src.renderer.contract_renderer_aggregate import (
-    RendererDependencies,
-)
-from modules.shared.src.renderer.taxonomy_renderer_error import RendererError
-from modules.shared.src.renderer.taxonomy_renderer_vo import (
+from modules.shared.src.taxonomy_renderer_error import RendererError
+from modules.shared.src.taxonomy_renderer_vo import (
     FrameBufferBytesVO,
     RenderBackendKind,
     RenderContextVO,
@@ -231,28 +232,34 @@ def _orchestrator(
     surface_manager: _FakeSurfaceManager | None = None,
     render_context: _FakeRenderContext | None = None,
 ) -> RendererOrchestrator:
-    return RendererOrchestrator(
-        RendererDependencies(
-            render_context=render_context or _FakeRenderContext(),
-            surface_manager=surface_manager or _FakeSurfaceManager(),
-            frame_rasterizer=rasterizer or _FakeRasterizer(),
-            video_encoder=encoder,
-        )
+    deps = RendererDependencies(
+        render_context=render_context or _FakeRenderContext(),
+        surface_manager=surface_manager or _FakeSurfaceManager(),
+        frame_rasterizer=rasterizer or _FakeRasterizer(),
+        video_encoder=encoder,
     )
+    capability = RendererCapability(
+        render_context=deps.render_context,
+        surface_manager=deps.surface_manager,
+        frame_rasterizer=deps.frame_rasterizer,
+        video_encoder=deps.video_encoder,
+    )
+    return RendererOrchestrator(deps, capability)
 
 
 def test_cancel_before_run_is_cleared_when_next_run_is_acquired() -> None:
     orchestrator = _orchestrator(_SpyEncoder())
+    cap = orchestrator._capability
 
     orchestrator.cancel()
 
-    assert orchestrator._state.cancel_event.is_set() is True
-    orchestrator._acquire_run()
+    assert cap._state.cancel_event.is_set() is True
+    cap._acquire_run()
     try:
-        assert orchestrator._state.cancel_event.is_set() is False
+        assert cap._state.cancel_event.is_set() is False
         assert orchestrator.active is True
     finally:
-        orchestrator._release_run()
+        cap._release_run()
 
 
 def test_cancel_during_run_is_not_swallowed_by_reservation_reset(

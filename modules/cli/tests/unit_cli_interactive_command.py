@@ -29,9 +29,11 @@ from modules.root_cli_main_entry import (
 def _strip_ansi(text: str) -> str:
     """Remove ANSI escape codes so assertions match the plain message."""
     return re.sub(r"\x1b\[[0-9;]*m", "", text)
-from modules.shared.src.cli.taxonomy_cli_error import CliExecutionError
+
+
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
-from modules.shared.src.scripting.taxonomy_scripting_error import PsdValidationError
+from modules.shared.src.taxonomy_cli_error import CliExecutionError
+from modules.shared.src.taxonomy_scripting_error import PsdValidationError
 
 
 def _studio() -> InteractiveStudio:

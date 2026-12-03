@@ -14,8 +14,8 @@ from PIL import Image
 from modules.renderer.src import capabilities_video_encoder as encoder_module
 from modules.renderer.src.capabilities_video_encoder import CapabilitiesVideoEncoder
 from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.renderer.taxonomy_renderer_error import VideoEncodingError
-from modules.shared.src.renderer.taxonomy_renderer_vo import RecordingParams
+from modules.shared.src.taxonomy_renderer_error import VideoEncodingError
+from modules.shared.src.taxonomy_renderer_vo import RecordingParams
 
 PIPE_BUFFER_BYTES = 65_536
 _WIDTH, _HEIGHT = 320, 240
@@ -322,7 +322,7 @@ def test_prepare_output_file_refuses_symlink(tmp_path: Path) -> None:
     link = tmp_path / "link.mp4"
     link.symlink_to(target)
 
-    from modules.shared.src.renderer.utility_video_encoder import prepare_output_file
+    from modules.renderer.src.utility_video_encoder import prepare_output_file
 
     with pytest.raises(FileNotFoundError, match="symlink"):
         prepare_output_file(str(link))

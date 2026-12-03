@@ -18,18 +18,18 @@ from typing import Final
 import pytest
 from PIL import Image
 
-from modules.shared.src.compositor import utility_texture_registry as registry
-from modules.shared.src.compositor.taxonomy_compositor_constant import (
+from modules.shared.src import utility_texture_registry as registry
+from modules.shared.src.taxonomy_compositor_constant import (
     TEXTURE_STORE_LIMIT,
     TEXTURE_STORE_MAX_BYTES,
 )
-from modules.shared.src.compositor.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_vo import (
     SceneLayer,
     SceneLayerKind,
     SceneTransform,
     raster_bytes,
 )
-from modules.shared.src.compositor.utility_texture_registry import (
+from modules.shared.src.utility_texture_registry import (
     _entry_bytes,
     peek_texture,
     store_texture,

@@ -41,23 +41,23 @@ from modules.shared.src.common.utility_common_request_context import (
     current_request_id,
     reset_request_id,
 )
-from modules.shared.src.system.contract_system_aggregate import ISystemAggregate
-from modules.shared.src.system.contract_system_protocol import (
+from modules.shared.src.contract_system_aggregate import ISystemAggregate
+from modules.shared.src.contract_system_protocol import (
     ISystemConfigurationProtocol,
     ISystemEvidenceProtocol,
     ISystemPipelineProtocol,
     ISystemProgressProtocol,
     ISystemWorkspaceProtocol,
 )
-from modules.shared.src.system.taxonomy_system_constant import (
+from modules.shared.src.taxonomy_system_constant import (
     TERMINAL_STAGE_VALUES,
     WorkspaceInitResult,
 )
-from modules.shared.src.system.taxonomy_system_error import (
+from modules.shared.src.taxonomy_system_error import (
     SystemControllerError,
     SystemErrorCode,
 )
-from modules.shared.src.system.taxonomy_system_vo import (
+from modules.shared.src.taxonomy_system_vo import (
     ListRunsItemVO,
     MessageVO,
     ProgressSnapshotVO,
@@ -189,9 +189,7 @@ class SystemOrchestrator(ISystemAggregate):
                 operation=op, workspace_init=self.init_workspace(request.target_dir)
             )
         if op is SystemOperationVO.LIST_RUNS:
-            return SystemResponseVO(
-                operation=op, runs_list=self.list_runs()
-            )
+            return SystemResponseVO(operation=op, runs_list=self.list_runs())
         raise SystemControllerError(
             SystemErrorCode.VALIDATION_FAILED,
             MessageVO(value=f"Unknown System operation: {op}"),

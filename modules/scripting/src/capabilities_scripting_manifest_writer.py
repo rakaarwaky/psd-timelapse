@@ -6,6 +6,9 @@ import os
 from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 
+from modules.scripting.src.contract_scripting_manifest_writer_protocol import (
+    IManifestWriterProtocol,
+)
 from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameRate, Rect2D
 from modules.shared.src.common.taxonomy_manifest_vo import (
     LayerManifest,
@@ -16,14 +19,11 @@ from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.common.utility_common_filesystem import (
     manifest_timestamp,
 )
-from modules.shared.src.scripting.contract_manifest_writer_protocol import (
-    IManifestWriterProtocol,
-)
-from modules.shared.src.scripting.taxonomy_scripting_constant import (
+from modules.shared.src.taxonomy_scripting_constant import (
     DEFAULT_FPS,
 )
-from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntity
-from modules.shared.src.scripting.taxonomy_scripting_vo import (
+from modules.shared.src.taxonomy_scripting_entity import TimelineEntity
+from modules.shared.src.taxonomy_scripting_vo import (
     LayerNameMapVO,
     ManifestContextVO,
     TimelineAction,

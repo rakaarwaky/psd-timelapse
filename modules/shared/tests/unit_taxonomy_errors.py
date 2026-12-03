@@ -2,20 +2,6 @@
 
 import unittest
 
-from modules.shared.src.animator.taxonomy_animator_error import (
-    AnimatorError,
-    AnimatorManifestError,
-    BrushPathError,
-    DragPathError,
-    KeyframeInterpolationError,
-    TrajectoryGenerationError,
-)
-from modules.shared.src.cli.taxonomy_cli_error import (
-    CliError,
-    CliExecutionError,
-    CliUsageError,
-    UnknownCommandError,
-)
 from modules.shared.src.common.taxonomy_common_error import (
     CommonDomainError,
     ConfigurationError,
@@ -28,7 +14,21 @@ from modules.shared.src.common.taxonomy_pipeline_state_error import (
     PipelineCancelledError,
     PipelineStateError,
 )
-from modules.shared.src.compositor.taxonomy_compositor_error import (
+from modules.shared.src.taxonomy_animator_error import (
+    AnimatorError,
+    AnimatorManifestError,
+    BrushPathError,
+    DragPathError,
+    KeyframeInterpolationError,
+    TrajectoryGenerationError,
+)
+from modules.shared.src.taxonomy_cli_error import (
+    CliError,
+    CliExecutionError,
+    CliUsageError,
+    UnknownCommandError,
+)
+from modules.shared.src.taxonomy_compositor_error import (
     CameraProjectionError,
     CompositorError,
     FrameCompositionError,
@@ -36,7 +36,7 @@ from modules.shared.src.compositor.taxonomy_compositor_error import (
     PhotoshopUiAssetError,
     SceneAssemblyError,
 )
-from modules.shared.src.renderer.taxonomy_renderer_error import (
+from modules.shared.src.taxonomy_renderer_error import (
     CodecSelectionError,
     GpuContextBindError,
     GpuInitializationError,
@@ -45,7 +45,7 @@ from modules.shared.src.renderer.taxonomy_renderer_error import (
     SurfaceManagementError,
     VideoEncodingError,
 )
-from modules.shared.src.scripting.taxonomy_scripting_error import (
+from modules.shared.src.taxonomy_scripting_error import (
     LayerClassificationError,
     PsdParseError,
     PsdValidationError,
@@ -53,7 +53,7 @@ from modules.shared.src.scripting.taxonomy_scripting_error import (
     ScriptingManifestError,
     TimelineCalculationError,
 )
-from modules.shared.src.system.taxonomy_system_error import (
+from modules.shared.src.taxonomy_system_error import (
     JobConflictError,
     JobNotFoundError,
     SystemConfigError,

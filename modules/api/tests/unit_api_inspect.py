@@ -18,10 +18,13 @@ from unit_api_support_envelope import envelope as _envelope
 from modules.api.src.surface_api_controller import ApiController
 from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
-from modules.shared.src.scripting.contract_scripting_aggregate import (
+from modules.shared.src.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
-from modules.shared.src.scripting.taxonomy_scripting_vo import (
+from modules.shared.src.contract_system_aggregate import (
+    ISystemAggregate,
+)
+from modules.shared.src.taxonomy_scripting_vo import (
     LayerClassificationVO,
     LayerId,
     LayerVO,
@@ -31,10 +34,7 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
     ScriptingRequestVO,
     ScriptingResponseVO,
 )
-from modules.shared.src.system.contract_system_aggregate import (
-    ISystemAggregate,
-)
-from modules.shared.src.system.taxonomy_system_vo import (
+from modules.shared.src.taxonomy_system_vo import (
     SystemOperationVO,
     SystemRequestVO,
     SystemResponseVO,
@@ -108,9 +108,7 @@ def test_inspect_does_not_start_a_render(
         operation=SystemOperationVO.GET_STATE, state=PipelineStage.IDLE
     )
     client = _client(production_scripting, orchestrator)
-    orchestrator.execute(
-        SystemRequestVO(operation=SystemOperationVO.GET_STATE)
-    )
+    orchestrator.execute(SystemRequestVO(operation=SystemOperationVO.GET_STATE))
     assert (
         client.post("/api/inspect", json={"input_path": str(FIXTURE)}).status_code
         == 200

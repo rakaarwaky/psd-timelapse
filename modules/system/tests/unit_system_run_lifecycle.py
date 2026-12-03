@@ -37,33 +37,33 @@ from modules.shared.src.common.utility_common_request_context import (
     bind_request_id,
     reset_request_id,
 )
-from modules.shared.src.compositor.contract_compositor_aggregate import (
+from modules.shared.src.contract_compositor_aggregate import (
     CompositorAggregate,
 )
-from modules.shared.src.compositor.contract_compositor_protocol import (
-    CompositorCapabilitySeamProtocol,
+from modules.shared.src.contract_compositor_protocol import (
+    ICompositorProtocol,
 )
-from modules.shared.src.compositor.taxonomy_compositor_error import (
-    RunReservationError,
+from modules.shared.src.contract_renderer_aggregate import RendererAggregate
+from modules.shared.src.contract_renderer_protocol import (
+    IRendererProtocol,
 )
-from modules.shared.src.renderer.contract_renderer_aggregate import RendererAggregate
-from modules.shared.src.renderer.contract_renderer_protocol import (
-    RendererCapabilitySeamProtocol,
-)
-from modules.shared.src.system.contract_system_aggregate import ISystemAggregate
-from modules.shared.src.system.contract_system_protocol import (
+from modules.shared.src.contract_system_aggregate import ISystemAggregate
+from modules.shared.src.contract_system_protocol import (
     ISystemConfigurationProtocol,
     ISystemEvidenceProtocol,
     ISystemLoggingProtocol,
     ISystemPipelineProtocol,
     ISystemWorkspaceProtocol,
 )
-from modules.shared.src.system.taxonomy_system_constant import WorkspaceInitResult
-from modules.shared.src.system.taxonomy_system_error import (
+from modules.shared.src.taxonomy_compositor_error import (
+    RunReservationError,
+)
+from modules.shared.src.taxonomy_system_constant import WorkspaceInitResult
+from modules.shared.src.taxonomy_system_error import (
     SystemControllerError,
     SystemErrorCode,
 )
-from modules.shared.src.system.taxonomy_system_vo import (
+from modules.shared.src.taxonomy_system_vo import (
     MessageVO,
     ProgressSnapshotVO,
     RenderRequestVO,
@@ -747,7 +747,7 @@ def test_failure_keeps_a_structured_controller_code(tmp_path: Path) -> None:
 def test_reservation_loss_surfaces_as_a_controller_conflict() -> None:
     """The compositor's one-video rule maps onto ACTIVE_JOB_CONFLICT (2.6)."""
 
-    class ReservedCompositor(CompositorAggregate, CompositorCapabilitySeamProtocol):
+    class ReservedCompositor(CompositorAggregate, ICompositorProtocol):
         """Refuse the scene because another video already holds the run."""
 
         def execute(self, request):
@@ -778,7 +778,7 @@ def test_reservation_loss_surfaces_as_a_controller_conflict() -> None:
         def cancel(self) -> None:
             return None
 
-    class UnreachedRenderer(RendererAggregate, RendererCapabilitySeamProtocol):
+    class UnreachedRenderer(RendererAggregate, IRendererProtocol):
         """Prove the mapping happens before the renderer is touched."""
 
         def execute(self, request):
