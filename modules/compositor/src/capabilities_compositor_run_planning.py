@@ -6,11 +6,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_path_vo import (
-    ManifestPathVO,
-    PsdFilePathVO,
-)
 from modules.compositor.src.contract_compositor_run_planning_protocol import (
     ICompositorRunPlanningProtocol,
     ManifestPlannerVO,
@@ -22,6 +17,11 @@ from modules.compositor.src.taxonomy_compositor_preparation_vo import (
     CompositorTimingVO,
 )
 from modules.compositor.src.utility_manifest_archive import archive_run_manifests
+from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.common.taxonomy_path_vo import (
+    ManifestPathVO,
+    PsdFilePathVO,
+)
 
 
 # ─── Block 1: Module Declaration ───

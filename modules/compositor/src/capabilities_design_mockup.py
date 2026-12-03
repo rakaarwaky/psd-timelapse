@@ -9,6 +9,30 @@ from PIL import Image
 from modules.compositor.src.contract_design_mockup_protocol import (
     IDesignMockupProtocol,
 )
+from modules.compositor.src.utility_brush_reveal import (
+    SilhouetteAlphaCache,
+    apply_brush_reveal,
+    clip_brush_to_silhouette,
+    manifest_brush_progress,
+    manifest_clip_progress,
+)
+from modules.compositor.src.utility_camera_framing import (
+    anchor_scene_layers,
+    scale_scene_layers,
+    world_anchor_for_output_point,
+)
+from modules.compositor.src.utility_design_mockup_motion import (
+    is_visible_at,
+    keyframe_at,
+    keyframed_motion,
+    manifest_visible_range,
+    plane_destination,
+    scene_layer_kind,
+)
+from modules.compositor.src.utility_psd_loader import (
+    find_silhouette_layer,
+    load_psd_root_layers,
+)
 from modules.shared.src.taxonomy_compositor_constant import (
     ANIMATED_TEXTURE_TYPES,
     REVEAL_CACHE_LIMIT,
@@ -28,18 +52,6 @@ from modules.shared.src.taxonomy_compositor_vo import (
 from modules.shared.src.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
-from modules.compositor.src.utility_brush_reveal import (
-    SilhouetteAlphaCache,
-    apply_brush_reveal,
-    clip_brush_to_silhouette,
-    manifest_brush_progress,
-    manifest_clip_progress,
-)
-from modules.compositor.src.utility_camera_framing import (
-    anchor_scene_layers,
-    scale_scene_layers,
-    world_anchor_for_output_point,
-)
 from modules.shared.src.utility_design_mockup_geometry import (
     design_scene_scale,
     inset_safe_rect,
@@ -48,18 +60,6 @@ from modules.shared.src.utility_design_mockup_geometry import (
     scene_position_for_bounds,
     union_layer_bounds,
     validate_document_viewport,
-)
-from modules.compositor.src.utility_design_mockup_motion import (
-    is_visible_at,
-    keyframe_at,
-    keyframed_motion,
-    manifest_visible_range,
-    plane_destination,
-    scene_layer_kind,
-)
-from modules.compositor.src.utility_psd_loader import (
-    find_silhouette_layer,
-    load_psd_root_layers,
 )
 from modules.shared.src.utility_texture_registry import (
     peek_texture,

@@ -8,13 +8,13 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
+from modules.renderer.src import utility_gpu_rasterizer
 from modules.renderer.src.agent_renderer_orchestrator import RendererOrchestrator
 from modules.renderer.src.capabilities_frame_rasterizer import (
     CapabilitiesFrameRasterizer,
 )
 from modules.renderer.src.capabilities_render_context import CapabilitiesRenderContext
 from modules.renderer.src.capabilities_video_encoder import CapabilitiesVideoEncoder
-from modules.renderer.src import utility_gpu_rasterizer
 from modules.shared.src.common.taxonomy_common_vo import FrameCount
 from modules.shared.src.common.taxonomy_pipeline_state_error import (
     PipelineCancelledError,

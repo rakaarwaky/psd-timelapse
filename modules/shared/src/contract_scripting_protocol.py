@@ -25,7 +25,7 @@ from modules.shared.src.taxonomy_scripting_vo import (
 )
 
 
-class ScriptingCapabilitySeamProtocol(ABC):
+class IScriptingProtocol(ABC):
     """Per-stage verbs the Scripting aggregate dispatches onto."""
 
     @abstractmethod
@@ -77,4 +77,4 @@ class ScriptingCapabilitySeamProtocol(ABC):
         ...
 
 
-__all__ = ["ScriptingCapabilitySeamProtocol"]
+__all__ = ["IScriptingProtocol"]

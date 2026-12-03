@@ -16,7 +16,7 @@ from modules.shared.src.taxonomy_animator_vo import (
 )
 
 
-class AnimatorCapabilitySeamProtocol(ABC):
+class IAnimatorProtocol(ABC):
     """Per-stage verbs the Animator aggregate dispatches onto."""
 
     @abstractmethod
@@ -55,4 +55,4 @@ class AnimatorCapabilitySeamProtocol(ABC):
         ...
 
 
-__all__ = ["AnimatorCapabilitySeamProtocol"]
+__all__ = ["IAnimatorProtocol"]

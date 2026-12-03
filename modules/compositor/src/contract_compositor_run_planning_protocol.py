@@ -4,15 +4,15 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
 
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_path_vo import (
-    ManifestPathVO,
-    PsdFilePathVO,
-)
 from modules.compositor.src.taxonomy_compositor_preparation_vo import (
     CompositorManifestsVO,
     CompositorRunPathsVO,
     CompositorTimingVO,
+)
+from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.common.taxonomy_path_vo import (
+    ManifestPathVO,
+    PsdFilePathVO,
 )
 
 

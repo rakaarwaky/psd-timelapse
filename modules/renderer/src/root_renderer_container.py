@@ -27,15 +27,15 @@ from modules.renderer.src.contract_frame_rasterizer_protocol import (
 from modules.renderer.src.contract_render_context_protocol import (
     IRenderContextProtocol,
 )
-from modules.shared.src.contract_renderer_aggregate import (
-    RendererAggregate,
-    RendererDependencies,
-)
 from modules.renderer.src.contract_surface_manager_protocol import (
     ISurfaceManagerProtocol,
 )
 from modules.renderer.src.contract_video_encoder_protocol import (
     IVideoEncoderProtocol,
+)
+from modules.shared.src.contract_renderer_aggregate import (
+    RendererAggregate,
+    RendererDependencies,
 )
 from modules.shared.src.taxonomy_compositor_vo import SceneFrame
 from modules.shared.src.taxonomy_renderer_vo import (

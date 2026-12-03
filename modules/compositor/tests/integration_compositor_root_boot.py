@@ -1,13 +1,8 @@
-from modules.compositor.src.root_compositor_container import CompositorContainer
-from modules.shared.src.contract_animator_aggregate import AnimatorAggregate
 from modules.compositor.src.contract_camera_projection_protocol import (
     ICameraProjectionProtocol,
 )
 from modules.compositor.src.contract_canvas_mapping_protocol import (
     ICanvasMappingProtocol,
-)
-from modules.shared.src.contract_compositor_aggregate import (
-    CompositorAggregate,
 )
 from modules.compositor.src.contract_design_mockup_protocol import (
     IDesignMockupProtocol,
@@ -17,6 +12,11 @@ from modules.compositor.src.contract_interaction_ui_protocol import (
 )
 from modules.compositor.src.contract_photoshop_ui_protocol import (
     IPhotoshopUIProtocol,
+)
+from modules.compositor.src.root_compositor_container import CompositorContainer
+from modules.shared.src.contract_animator_aggregate import AnimatorAggregate
+from modules.shared.src.contract_compositor_aggregate import (
+    CompositorAggregate,
 )
 from modules.shared.src.contract_scripting_aggregate import (
     ScriptingAggregate,

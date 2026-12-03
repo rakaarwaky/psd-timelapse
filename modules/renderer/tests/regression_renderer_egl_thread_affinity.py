@@ -32,6 +32,13 @@ from modules.renderer.src.capabilities_render_context import (
     CapabilitiesRenderContext,
 )
 from modules.renderer.src.root_renderer_container import RendererContainer
+from modules.renderer.src.utility_gpu_rasterizer import (
+    _PIPELINE,
+    _bind_pipeline_current,
+    _egl_make_current,
+    init_pipeline,
+    release,
+)
 from modules.shared.src.contract_system_protocol import (
     ISystemPipelineProtocol,
 )
@@ -44,13 +51,6 @@ from modules.shared.src.taxonomy_renderer_vo import (
     RenderBackendKind,
 )
 from modules.shared.src.taxonomy_system_vo import ToggleVO
-from modules.renderer.src.utility_gpu_rasterizer import (
-    _PIPELINE,
-    _bind_pipeline_current,
-    _egl_make_current,
-    init_pipeline,
-    release,
-)
 from modules.system.src.agent_system_orchestrator import SystemOrchestrator
 
 

@@ -18,7 +18,7 @@ from modules.shared.src.taxonomy_compositor_vo import SceneFrame
 from modules.shared.src.taxonomy_renderer_vo import RenderResultVO
 
 
-class RendererCapabilitySeamProtocol(ABC):
+class IRendererProtocol(ABC):
     """Per-stage verbs the Renderer aggregate dispatches onto."""
 
     @property
@@ -53,4 +53,4 @@ class RendererCapabilitySeamProtocol(ABC):
         ...
 
 
-__all__ = ["RendererCapabilitySeamProtocol"]
+__all__ = ["IRendererProtocol"]

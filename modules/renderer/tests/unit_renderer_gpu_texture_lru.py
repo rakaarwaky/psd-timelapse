@@ -15,6 +15,11 @@ import pytest
 from PIL import Image
 
 from modules.renderer.src import utility_gpu_rasterizer
+from modules.renderer.src.utility_gpu_rasterizer import (
+    _TEXTURE_CACHE,
+    _bind_layer_texture,
+    _release_texture_cache,
+)
 from modules.shared.src.taxonomy_compositor_vo import (
     SceneLayer,
     SceneLayerKind,
@@ -23,11 +28,6 @@ from modules.shared.src.taxonomy_compositor_vo import (
 from modules.shared.src.taxonomy_renderer_vo import (
     BLANK_TEXTURE,
     surface_cache_key,
-)
-from modules.renderer.src.utility_gpu_rasterizer import (
-    _TEXTURE_CACHE,
-    _bind_layer_texture,
-    _release_texture_cache,
 )
 
 _GL_NAMES = (

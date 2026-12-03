@@ -27,8 +27,8 @@ from PIL import Image, ImageDraw
 from modules.compositor.src import capabilities_photoshop_ui
 from modules.compositor.src import utility_debug_visualizer as visualizer
 from modules.compositor.src import utility_photoshop_assets as assets
-from modules.shared.src import utility_photoshop_geometry as geometry
 from modules.compositor.src import utility_photoshop_layers as layers
+from modules.shared.src import utility_photoshop_geometry as geometry
 from modules.shared.src.taxonomy_compositor_constant import (
     ACCENT_COLOR,
     BORDER_COLOR,

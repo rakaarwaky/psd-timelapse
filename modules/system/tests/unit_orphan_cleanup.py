@@ -20,12 +20,12 @@ from modules.shared.src.taxonomy_system_vo import (
     RenderRequestVO,
     SystemConfigVO,
 )
+from modules.system.src.capabilities_system_workspace import (
+    CapabilitiesSystemWorkspace,
+)
 from modules.system.src.utility_orphan_cleanup import (
     is_orphan_run_dir,
     prune_orphan_runs,
-)
-from modules.system.src.capabilities_system_workspace import (
-    CapabilitiesSystemWorkspace,
 )
 
 RUN_TS = "2026-08-29_10h51m06s"

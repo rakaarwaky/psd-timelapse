@@ -13,6 +13,10 @@ from PIL import Image
 from modules.compositor.src.contract_compositor_debug_protocol import (
     ICompositorDebugProtocol,
 )
+from modules.compositor.src.utility_debug_visualizer import (
+    checkerboard,
+    draw_safe_area_grid,
+)
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.contract_rasterizer_protocol import (
     IRasterizerProtocol,
@@ -23,10 +27,6 @@ from modules.shared.src.taxonomy_compositor_debug_vo import (
 )
 from modules.shared.src.taxonomy_compositor_vo import (
     SceneFrame,
-)
-from modules.compositor.src.utility_debug_visualizer import (
-    checkerboard,
-    draw_safe_area_grid,
 )
 from modules.shared.src.utility_photoshop_geometry import (
     photoshop_safe_area_geometry,

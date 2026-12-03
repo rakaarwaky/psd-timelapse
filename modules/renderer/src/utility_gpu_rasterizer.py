@@ -114,6 +114,17 @@ except (ImportError, AttributeError):
     shaders = None
 from PIL import Image
 
+from modules.renderer.src.taxonomy_renderer_egl_vo import (
+    _bind_egl_context,
+    _choose_egl_config,
+    _create_egl_display,
+    _create_egl_surface,
+)
+from modules.renderer.src.taxonomy_renderer_gl_vo import (
+    _create_quad_buffers,
+    _draw_scene_layer,
+    shader_uniform_locations,
+)
 from modules.shared.src.taxonomy_compositor_vo import (
     SceneFrame,
     SceneLayer,
@@ -123,21 +134,10 @@ from modules.shared.src.taxonomy_renderer_constant import (
     GPU_TEXTURE_CACHE_LIMIT,
     VERTEX_SHADER,
 )
-from modules.renderer.src.taxonomy_renderer_egl_vo import (
-    _bind_egl_context,
-    _choose_egl_config,
-    _create_egl_display,
-    _create_egl_surface,
-)
 from modules.shared.src.taxonomy_renderer_fbo_vo import (
     create_accum_fbo_pair,
     run_accum_shader,
     run_resolve_shader,
-)
-from modules.renderer.src.taxonomy_renderer_gl_vo import (
-    _create_quad_buffers,
-    _draw_scene_layer,
-    shader_uniform_locations,
 )
 from modules.shared.src.taxonomy_renderer_vo import (
     BLANK_TEXTURE,

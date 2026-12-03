@@ -5,6 +5,10 @@ import pytest
 from modules.compositor.src.capabilities_camera_projection import (
     CapabilitiesCameraProjection,
 )
+from modules.compositor.src.utility_camera_framing import (
+    camera_target_for_layer,
+    compute_frame_camera_state,
+)
 from modules.shared.src.taxonomy_compositor_vo import (
     CameraKeyframe,
     CameraMotion,
@@ -12,10 +16,6 @@ from modules.shared.src.taxonomy_compositor_vo import (
     Vector3,
 )
 from modules.shared.src.utility_animator_silk_easing import silk_ease
-from modules.compositor.src.utility_camera_framing import (
-    camera_target_for_layer,
-    compute_frame_camera_state,
-)
 
 
 def test_outro_camera_has_fallback_offset_then_settles() -> None:

@@ -1,7 +1,7 @@
 """Public aggregate contract for the Animator pipeline.
 
 AES402: exactly one public ``execute`` entry point over the feature. The
-per-stage verbs live on the ``AnimatorCapabilitySeamProtocol`` seam
+per-stage verbs live on the ``IAnimatorProtocol`` seam
 (``contract_animator_protocol.py``); the concrete orchestrator's
 ``execute`` dispatches on the request operation enum and delegates to
 its own capability implementation.

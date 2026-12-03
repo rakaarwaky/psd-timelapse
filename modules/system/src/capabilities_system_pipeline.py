@@ -20,11 +20,11 @@ from modules.shared.src.contract_compositor_aggregate import (
     CompositorAggregate,
 )
 from modules.shared.src.contract_compositor_protocol import (
-    CompositorCapabilitySeamProtocol,
+    ICompositorProtocol,
 )
 from modules.shared.src.contract_renderer_aggregate import RendererAggregate
 from modules.shared.src.contract_renderer_protocol import (
-    RendererCapabilitySeamProtocol,
+    IRendererProtocol,
 )
 from modules.shared.src.contract_system_protocol import (
     ISystemPipelineProtocol,
@@ -57,11 +57,11 @@ class CapabilitiesSystemPipeline(ISystemPipelineProtocol):
     ) -> None:
         self._compositor = compositor
         self._renderer = renderer
-        self._compositor_seam: CompositorCapabilitySeamProtocol = cast(
-            CompositorCapabilitySeamProtocol, compositor
+        self._compositor_seam: ICompositorProtocol = cast(
+            ICompositorProtocol, compositor
         )
-        self._renderer_seam: RendererCapabilitySeamProtocol = cast(
-            RendererCapabilitySeamProtocol, renderer
+        self._renderer_seam: IRendererProtocol = cast(
+            IRendererProtocol, renderer
         )
         self._render_config = render_config or PsdToMp4Config()
 

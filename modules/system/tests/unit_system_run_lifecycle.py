@@ -41,11 +41,11 @@ from modules.shared.src.contract_compositor_aggregate import (
     CompositorAggregate,
 )
 from modules.shared.src.contract_compositor_protocol import (
-    CompositorCapabilitySeamProtocol,
+    ICompositorProtocol,
 )
 from modules.shared.src.contract_renderer_aggregate import RendererAggregate
 from modules.shared.src.contract_renderer_protocol import (
-    RendererCapabilitySeamProtocol,
+    IRendererProtocol,
 )
 from modules.shared.src.contract_system_aggregate import ISystemAggregate
 from modules.shared.src.contract_system_protocol import (
@@ -747,7 +747,7 @@ def test_failure_keeps_a_structured_controller_code(tmp_path: Path) -> None:
 def test_reservation_loss_surfaces_as_a_controller_conflict() -> None:
     """The compositor's one-video rule maps onto ACTIVE_JOB_CONFLICT (2.6)."""
 
-    class ReservedCompositor(CompositorAggregate, CompositorCapabilitySeamProtocol):
+    class ReservedCompositor(CompositorAggregate, ICompositorProtocol):
         """Refuse the scene because another video already holds the run."""
 
         def execute(self, request):
@@ -778,7 +778,7 @@ def test_reservation_loss_surfaces_as_a_controller_conflict() -> None:
         def cancel(self) -> None:
             return None
 
-    class UnreachedRenderer(RendererAggregate, RendererCapabilitySeamProtocol):
+    class UnreachedRenderer(RendererAggregate, IRendererProtocol):
         """Prove the mapping happens before the renderer is touched."""
 
         def execute(self, request):

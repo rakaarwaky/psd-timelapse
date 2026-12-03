@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.compositor.src.contract_canvas_mapping_protocol import (
     ICanvasMappingProtocol,
 )
@@ -15,16 +14,21 @@ from modules.compositor.src.contract_compositor_scene_assembly_protocol import (
 from modules.compositor.src.contract_design_mockup_protocol import (
     IDesignMockupProtocol,
 )
-from modules.shared.src.taxonomy_compositor_constant import (
-    DEFAULT_CAMERA_DISTANCE,
-    DOCUMENT_CANVAS_PLANE_Z,
-    DOCUMENT_SAFE_INSET_PX,
-)
 from modules.compositor.src.taxonomy_compositor_preparation_vo import (
     CompositorManifestsVO,
     CompositorRunPathsVO,
     CompositorTimingVO,
     SceneLayoutVO,
+)
+from modules.compositor.src.utility_scene_planes import (
+    build_document_canvas_plane,
+    build_workspace_background_plane,
+)
+from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
+from modules.shared.src.taxonomy_compositor_constant import (
+    DEFAULT_CAMERA_DISTANCE,
+    DOCUMENT_CANVAS_PLANE_Z,
+    DOCUMENT_SAFE_INSET_PX,
 )
 from modules.shared.src.taxonomy_compositor_vo import (
     CanvasRect,
@@ -34,10 +38,6 @@ from modules.shared.src.taxonomy_compositor_vo import (
 )
 from modules.shared.src.utility_photoshop_geometry import (
     photoshop_document_rect,
-)
-from modules.compositor.src.utility_scene_planes import (
-    build_document_canvas_plane,
-    build_workspace_background_plane,
 )
 from modules.shared.src.utility_texture_registry import store_texture
 

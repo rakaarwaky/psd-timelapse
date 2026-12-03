@@ -8,19 +8,6 @@ from PIL import Image
 from modules.compositor.src.contract_interaction_ui_protocol import (
     IInteractionUIProtocol,
 )
-from modules.shared.src.taxonomy_compositor_constant import (
-    CURSOR_FOLLOW_THROUGH_FRAMES,
-    CURSOR_FOLLOW_THROUGH_STRENGTH,
-    MOUSE_POINTER_HOTSPOT,
-    MOUSE_POINTER_SIZE,
-)
-from modules.shared.src.taxonomy_compositor_vo import (
-    InteractionFrameContext,
-    SceneLayer,
-    as_float,
-    clean_layer_name,
-    is_layer_active_at_frame,
-)
 from modules.compositor.src.utility_brush_reveal import (
     manifest_brush_progress,
 )
@@ -34,6 +21,19 @@ from modules.compositor.src.utility_manifest_ui import (
     draw_brush_cursor_ui,
     draw_mouse_pointer_ui,
     manifest_brush_size,
+)
+from modules.shared.src.taxonomy_compositor_constant import (
+    CURSOR_FOLLOW_THROUGH_FRAMES,
+    CURSOR_FOLLOW_THROUGH_STRENGTH,
+    MOUSE_POINTER_HOTSPOT,
+    MOUSE_POINTER_SIZE,
+)
+from modules.shared.src.taxonomy_compositor_vo import (
+    InteractionFrameContext,
+    SceneLayer,
+    as_float,
+    clean_layer_name,
+    is_layer_active_at_frame,
 )
 from modules.shared.src.utility_texture_registry import (
     peek_texture,

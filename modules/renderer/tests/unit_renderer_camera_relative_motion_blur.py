@@ -2,6 +2,11 @@
 
 import numpy as np
 
+from modules.renderer.src.utility_camera_relative_motion_blur import (
+    accumulate_linear_light,
+    centered_shutter_samples,
+    interpolate_scene_frame,
+)
 from modules.shared.src.taxonomy_compositor_vo import (
     CameraState,
     SceneFrame,
@@ -9,11 +14,6 @@ from modules.shared.src.taxonomy_compositor_vo import (
     SceneLayerKind,
     SceneTransform,
     Vector3,
-)
-from modules.renderer.src.utility_camera_relative_motion_blur import (
-    accumulate_linear_light,
-    centered_shutter_samples,
-    interpolate_scene_frame,
 )
 
 

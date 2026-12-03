@@ -20,7 +20,7 @@ from modules.shared.src.taxonomy_compositor_vo import (
 )
 
 
-class CompositorCapabilitySeamProtocol(ABC):
+class ICompositorProtocol(ABC):
     """Per-stage verbs the Compositor aggregate dispatches onto."""
 
     @property
@@ -69,4 +69,4 @@ class CompositorCapabilitySeamProtocol(ABC):
         ...
 
 
-__all__ = ["CompositorCapabilitySeamProtocol"]
+__all__ = ["ICompositorProtocol"]

@@ -14,6 +14,21 @@ from PIL import Image
 from modules.compositor.src.contract_photoshop_ui_protocol import (
     IPhotoshopUIProtocol,
 )
+from modules.compositor.src.utility_photoshop_assets import (
+    IconFallbackCache,
+    header_logo,
+    load_ui_icon,
+    scaled_font,
+)
+from modules.compositor.src.utility_photoshop_chrome import paint_static_shell
+from modules.compositor.src.utility_photoshop_layers import (
+    LayerThumbnailCache,
+    active_layer_id,
+    held_ui_manifest,
+    panel_content_stamp,
+    render_layers_rows,
+    visibility_states,
+)
 from modules.shared.src.taxonomy_compositor_constant import (
     DYNAMIC_SHELL_CACHE_LIMIT,
     DYNAMIC_SHELL_CACHE_MAX_BYTES,
@@ -26,24 +41,9 @@ from modules.shared.src.taxonomy_compositor_vo import (
     lru_store_bounded,
     raster_bytes,
 )
-from modules.compositor.src.utility_photoshop_assets import (
-    IconFallbackCache,
-    header_logo,
-    load_ui_icon,
-    scaled_font,
-)
-from modules.compositor.src.utility_photoshop_chrome import paint_static_shell
 from modules.shared.src.utility_photoshop_geometry import (
     PhotoshopShellLayout,
     shell_layout,
-)
-from modules.compositor.src.utility_photoshop_layers import (
-    LayerThumbnailCache,
-    active_layer_id,
-    held_ui_manifest,
-    panel_content_stamp,
-    render_layers_rows,
-    visibility_states,
 )
 
 # One fully painted shell per output size; the value is a whole RGBA frame.

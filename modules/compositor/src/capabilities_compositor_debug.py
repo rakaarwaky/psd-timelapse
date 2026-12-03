@@ -21,19 +21,6 @@ from PIL import Image
 from modules.compositor.src.contract_compositor_debug_protocol import (
     ICompositorDebugProtocol,
 )
-from modules.shared.src.common.taxonomy_common_constant import DEFAULT_FPS
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_path_vo import (
-    ManifestPathVO,
-    PsdFilePathVO,
-)
-from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
-from modules.shared.src.contract_animator_protocol import (
-    AnimatorCapabilitySeamProtocol,
-)
-from modules.shared.src.contract_compositor_debug_aggregate import (
-    CompositorDebugAggregate,
-)
 from modules.compositor.src.contract_design_mockup_protocol import (
     IDesignMockupProtocol,
 )
@@ -43,8 +30,29 @@ from modules.compositor.src.contract_interaction_ui_protocol import (
 from modules.compositor.src.contract_photoshop_ui_protocol import (
     IPhotoshopUIProtocol,
 )
+from modules.compositor.src.utility_camera_framing import (
+    compute_frame_camera_state,
+)
+from modules.compositor.src.utility_debug_visualizer import (
+    infer_scene_bounds,
+    render_debug_contact_sheet,
+)
+from modules.compositor.src.utility_psd_loader import load_psd_root_layers
+from modules.shared.src.common.taxonomy_common_constant import DEFAULT_FPS
+from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.common.taxonomy_path_vo import (
+    ManifestPathVO,
+    PsdFilePathVO,
+)
+from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.contract_animator_protocol import (
+    IAnimatorProtocol,
+)
+from modules.shared.src.contract_compositor_debug_aggregate import (
+    CompositorDebugAggregate,
+)
 from modules.shared.src.contract_scripting_protocol import (
-    ScriptingCapabilitySeamProtocol,
+    IScriptingProtocol,
 )
 from modules.shared.src.taxonomy_compositor_constant import (
     DOCUMENT_SAFE_INSET_PX,
@@ -71,17 +79,9 @@ from modules.shared.src.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
 from modules.shared.src.utility_animator_silk_easing import silk_ease
-from modules.compositor.src.utility_camera_framing import (
-    compute_frame_camera_state,
-)
-from modules.compositor.src.utility_debug_visualizer import (
-    infer_scene_bounds,
-    render_debug_contact_sheet,
-)
 from modules.shared.src.utility_photoshop_geometry import (
     photoshop_document_rect,
 )
-from modules.compositor.src.utility_psd_loader import load_psd_root_layers
 
 
 @dataclass(frozen=True)
@@ -121,8 +121,8 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
 
     def __init__(
         self,
-        scripting: ScriptingCapabilitySeamProtocol,
-        animator: AnimatorCapabilitySeamProtocol,
+        scripting: IScriptingProtocol,
+        animator: IAnimatorProtocol,
         design_mockup: IDesignMockupProtocol,
         photoshop_ui: IPhotoshopUIProtocol,
         interaction_ui: IInteractionUIProtocol,
