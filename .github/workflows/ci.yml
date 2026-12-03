@@ -23,8 +23,12 @@ jobs:
         run: |
           lint-arwaky-cli scan --format json | tee lint-arwaky-report.json
           scan_status=${PIPESTATUS[0]}
-          if [ $scan_status -ne 0 ]; then
-            echo "::error::lint-arwaky scan exited with code $scan_status — see output above"
+          # The scanner exits non-zero when ANY finding exists, including the
+          # gate-tolerated LOW findings (e.g. AES405 AGENT_ROLE_SUBSYSTEM_COUNT
+          # on single-subsystem features). Only hard-fail here when the scan
+          # produced no report at all (a real scan error, not just LOWs).
+          if [ ! -s lint-arwaky-report.json ]; then
+            echo "::error::lint-arwaky scan exited with code $scan_status and produced no report — see output above"
             exit 1
           fi
           echo ""
