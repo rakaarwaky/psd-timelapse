@@ -7,7 +7,7 @@ description: "PSD Timelapse operational guide."
 
 ## Agent Overview
 
-PSD Timelapse converts PSD layer trees into MP4 renders: a human author's Photoshop document is read, animated through controller orchestration, rasterized by the compositor, encoded by the renderer, and written to MP4 output. PRD.md wins on ambiguity; the CLI gate matches scripts/ci.sh exactly. CI is fully local: never create or modify GitHub Actions workflow files (ci.yml, labeler.yml, nightly.yml); run bash scripts/ci.sh before every push. GitHub hosts the repository and releases (release.yml on tag push) and Mergify manages PR merges; it runs no CI.
+PSD Timelapse converts PSD layer trees into MP4 renders: a human author's Photoshop document is read, animated through controller orchestration, rasterized by the compositor, encoded by the renderer, and written to MP4 output. PRD.md wins on ambiguity; the CLI gate matches scripts/ci.sh exactly. Run `bash scripts/ci.sh` before every push; GitHub Actions (`.github/workflows/ci.yml`) runs `lint-arwaky-cli` and `pytest` on push/PR to `main`, `release.yml` handles tag releases, and Mergify manages PR merges.
 
 ## Runtime
 
@@ -41,10 +41,16 @@ PSD Timelapse converts PSD layer trees into MP4 renders: a human author's Photos
 │   ├── shared/                   # Cross-member VOs, errors, utilities, contracts
 │   └── system/                   # Controller, config, pipeline, workspace
 ├── packages/                 # TypeScript web members
-│   ├── shared/                   # Shared styles and tokens
+│   ├── auth/                     # Login surface and auth exports
+│   ├── client/                   # Typed HTTP and SSE client capabilities
+│   ├── footer/                   # Shared footer surface
 │   ├── gallery/                  # Render gallery surface
+│   ├── header/                   # Shared header and hero surface
 │   ├── home/                     # Public landing surface
+│   ├── psd/                      # Client-side PSD parser and layer utilities
 │   ├── queue/                    # Run queue surface
+│   ├── shared/                   # Shared styles, tokens, and session utilities
+│   ├── shell/                    # Shared page shell layout
 │   └── studio/                   # Interactive studio surface
 ├── scripts/                  # CI and fixture helper scripts
 ├── fixtures/                 # Sample PSDs and manifests for tests
@@ -55,12 +61,13 @@ PSD Timelapse converts PSD layer trees into MP4 renders: a human author's Photos
 
 | Category | Command | Scope | CI Gate |
 |----------|---------|-------|---------|
-| Test (all) | `npm test -- --run` | All | ci.sh: web-ui |
-| Test (unit) | `uv run pytest modules/` | One unit | ci.sh: pytest |
+| Test (all) | `uv run pytest modules/ -q` | All Python members | ci.sh: pytest |
+| Test (unit) | `uv run pytest modules/<member>/tests/ -q` | One member | ci.sh: pytest |
 | Test (file) | `uv run pytest modules/<member>/tests/<file>.py` | One file | ci.sh: pytest |
+| Web Test | `npm test -- --run` | All packages | .github: web-ui |
 | Lint | `uv run ruff check modules/` | All | ci.sh: ruff |
-| Lint | `uv run ruff format --check modules/` | All | ci.sh: ruff |
-| Type Check | `uv run mypy` | All | ci.sh: mypy |
+| Type Check | `uv run mypy --explicit-package-bases --ignore-missing-imports modules/scripting/src modules/shared/src` | All | ci.sh: mypy |
+| Security | `uv run bandit -r modules -x "*/tests/*"` | All | ci.sh: bandit |
 | Arch Scan | `lint-arwaky-cli scan .` | All | ci.sh: self-lint |
 
 ## Reference

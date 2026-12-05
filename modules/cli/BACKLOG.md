@@ -3,11 +3,11 @@
 DESIGN: [DESIGN.md](DESIGN.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
-Last Updated: 2026-11-24
+Last Updated: 2026-12-06
 
 ## Progress Overview
 
-State: Done — The CLI is a passive surface over the System, Animator, Compositor, Renderer, and Scripting aggregates. All six design-requirement IDs declared in DESIGN.md (DS-CLI-001 through DS-CLI-006) are implemented and verified. Current gate: `uv run --python 3.14 python -m pytest modules/cli/tests -q` → 125 passed (2026-11-25). Nothing open in this module.
+State: Done — The CLI is a passive surface over the System, Animator, Compositor, Renderer, and Scripting aggregates, plus local account management (`account create|list|delete`). All six design-requirement IDs declared in DESIGN.md (DS-CLI-001 through DS-CLI-006) are implemented and verified. Nothing open in this module.
 
 ## Backlog Status
 

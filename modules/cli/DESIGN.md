@@ -10,7 +10,7 @@ The CLI surface is the local operator boundary for PSD Timelapse. A human or a s
 
 | Variant | Use case | Token | Value |
 |---------|----------|-------|-------|
-| Default command | Classic path (`render`, `inspect`, `manifest`, `debug`, `job`, `init`, `studio`) | `entry.command` | One positional command plus flags; each dispatch handler owns its argument list |
+| Default command | Classic path (`render`, `inspect`, `manifest`, `debug`, `job`, `init`, `studio`, `account`) | `entry.command` | One positional command plus flags; each dispatch handler owns its argument list |
 | Unknown command | Unrecognized first positional | `entry.unknown` | `CliErrorCode.UNKNOWN_COMMAND` envelope, exit `2` |
 | Compatibility aliases | `system <sub>`, `scripting <sub>`, `animator <file>`, `compositor compose <file>` map onto the classic handlers | `entry.alias` | Alias validation precedes dispatch; missing or extra positionals emit the classic usage string for the mapped handler |
 | Help flag | `-h` or `--help` at top level | `entry.help` | Print the full `USAGE` block listing commands and flags, exit `0` |

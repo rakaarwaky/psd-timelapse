@@ -2,7 +2,7 @@
 
 ## Design Overview
 
-The auth surface is a passive React surface (`surface_login_component.tsx`) under `packages/auth/src/`. It renders a username/password login form (`LoginSurface`) that POSTs credentials via a caller-supplied callback — no network or storage is owned by the surface itself (AES406 passive). Token storage lives in `utility_auth_session.ts` (`setSessionToken` / `getSessionToken` / `clearSessionToken` / `hasSessionToken` over `sessionStorage`). Queue, Studio, and Gallery routes are gated behind a stored bearer token; a logged-out user lands on Home, which shows `LoginSurface`.
+The auth surface is a passive React surface (`LoginSurface`) under `packages/auth`. It renders a username/password login form inside a themed glass modal dialog over the normal home page, submitting credentials via a caller-supplied callback with no network or storage owned by the surface itself (AES406 passive). Token storage lives in the shared auth session utility (`setSessionToken` / `getSessionToken` / `clearSessionToken` / `hasSessionToken` over `sessionStorage`). Queue, Studio, and Gallery routes are gated behind a stored bearer token; navigating to a gated route while logged out opens the login modal over Home, remembers the intended route, and restores it after login.
 
 ## Design Requirements
 
@@ -21,17 +21,18 @@ Canonical storage scheme: `sessionStorage` key `pt_auth_token`. `hasSessionToken
 
 | Variant      | Use case                                   | Token                  | Value                              |
 | ------------ | ------------------------------------------ | ---------------------- | ---------------------------------- |
-| LoginSurface | Username/password form, POSTs via callback | `pt-login-form`        | `LoginCredentials` props + local form state |
-| pt-login-card| Login card container                       | `.pt-login-card`       | glass card layout (shared tokens)  |
-| pt-login-error| Server error display with dismiss button   | `.pt-login-error`      | `role="alert"`, dismiss × button   |
+| LoginSurface | Username/password form, POSTs via callback | `pt-login-form`        | `LoginCredentials` props, `autoFocusUsername`, local form state |
+| pt-login-backdrop | Modal overlay over the home page      | `.pt-login-backdrop`   | `role="dialog"`, `aria-modal="true"`, Escape and backdrop close, Tab focus trap |
+| pt-login-card| Glass login card container with close button | `.pt-login-card`     | glass card layout (shared tokens), dedicated close button |
+| pt-login-error| Inline server error alert with warning icon | `.pt-login-error`   | `role="alert"`, warning icon, dismiss button |
 | pt-login-submit| Submit button, disabled while loading     | `.pt-login-submit`     | disabled when loading or empty     |
 
 ### DS-AUTH-003: Route guard for gated pages
 
 | Variant        | Use case                                  | Token | Value                                                                 |
 | -------------- | ----------------------------------------- | ----- | --------------------------------------------------------------------- |
-| resolveRootComponent | Route resolution for Queue/Studio/Gallery | `/queue`, `/gallery`, `/studio` | redirect to Home (with `LoginSurface`) when no session token |
-| HomeRoot       | Ungated home page showing login prompt    | `/`   | shows `LoginSurface` when login requested and not logged in           |
+| resolveRootComponent | Route resolution for Queue/Studio/Gallery | `#queue`, `#gallery`, `#studio` | opens login modal over Home, remembers requested route, restores it on login |
+| HomeRoot       | Ungated home page with login modal trigger | `#home` / `/` | shows `LoginSurface` modal when opened via header Log in or gated route |
 
 ## Reference
 

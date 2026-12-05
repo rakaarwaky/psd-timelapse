@@ -11,11 +11,11 @@ The header surface is a passive React surface (`surface_header_menu_component.ts
 | Variant      | Use case                                         | Token                        | Value                                      |
 | ------------ | ------------------------------------------------ | ---------------------------- | ------------------------------------------ |
 | Root section | Header page outer frame, `aria-label="Site header"` | `.pt-glass pt-header`       | `--pt-background`, `--pt-on-surface`       |
-| Header inner | Top bar with brand badge, nav, user              | `.pt-header-inner`          | `--pt-surface-dim`, `--pt-outline-variant` |
+| Header inner | Top bar with brand badge, nav, auth action | `.pt-header-inner`          | `--pt-surface-dim`, `--pt-outline-variant` |
 | Brand badge  | Brand icon + brand name                          | `.pt-brand` / `.pt-brand-badge` | `--pt-font-headline`, `--pt-brand`     |
 | Nav link     | Capsule nav item with active pill                | `.pt-nav-item`              | `--pt-surface-lowest`, hover lift          |
 | Queue badge  | Item count overlay on nav link                   | `.queue-badge`              | `--pt-brand-container`, `--pt-on-brand`    |
-| User chip    | User name, plan, initials                        | `.pt-header-user`           | `--pt-font-body`, `--pt-text-body`         |
+| Login action | Glass Log in / Log out pill button               | `.pt-header-login`          | `--pt-font-body`, `--pt-text-body`         |
 
 ### DS-HEADER-002: Hero section
 
@@ -38,8 +38,10 @@ The header surface is a passive React surface (`surface_header_menu_component.ts
 | queueCount      | Number of items in queue         | `HeaderMenuProps.queueCount`          | `number`, default 0                 |
 | navLinks        | Navigation link list             | `HeaderMenuProps.navLinks`            | `NavLink[]`, required               |
 | isMobileMenuOpen | Mobile menu open flag           | `HeaderMenuProps.isMobileMenuOpen`    | `boolean`, required (parent-owned)  |
-| user            | Optional user profile            | `HeaderMenuProps.user`                | `UserProfile or null`               |
+| user            | Deprecated backward-compat prop  | `HeaderMenuProps.user`                | `UserProfile or null` (unused in render) |
 | activePage      | Active page identifier           | `HeaderMenuProps.activePage`          | `string or undefined`               |
+| isLoggedIn      | Auth state for Log in / Log out  | `HeaderMenuProps.isLoggedIn`          | `boolean or undefined`              |
+| onAuthAction    | Auth pill click callback         | `HeaderMenuProps.onAuthAction`        | `() => void or undefined`           |
 
 The parent owns `isMobileMenuOpen`; the component renders a toggle control (with `aria-expanded`) when `onMenuToggle` is supplied.
 
@@ -74,7 +76,7 @@ The parent owns `isMobileMenuOpen`; the component renders a toggle control (with
 
 | Variant   | Use case                              | Token                               | Value                             |
 | --------- | ------------------------------------- | ----------------------------------- | --------------------------------- |
-| User      | Show user name/plan/initials          | `HeaderMenuProps.user`              | `UserProfile`                     |
+| Auth pill | Glass Log in / Log out action         | `HeaderMenuProps.isLoggedIn` / `onAuthAction` | `.pt-header-login` pill button |
 | Mobile    | Toggle mobile menu                    | `HeaderMenuProps.isMobileMenuOpen`  | `boolean`                         |
 
 ### DS-HEADER-008: Token map
