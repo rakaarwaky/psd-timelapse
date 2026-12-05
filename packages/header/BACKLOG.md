@@ -3,11 +3,11 @@
 FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
-Last Updated: 2026-11-25
+Last Updated: 2026-12-06
 
 ## Progress Overview
 
-State: Done — HeaderMenu + HeaderMenuHero are shared across all pages and covered by direct component tests. Package tests green: `npx vitest run --config root_config_vite_entry.ts header --reporter=junit --outputFile=header-junit.xml` → 25 passed (2026-11-26). Quality: 25/25 pass, 0 flaky; release recommendation Ready with changes.
+State: Done — HeaderMenu + HeaderMenuHero are shared across all pages and covered by direct component tests. The header profile chip was replaced with the `.pt-header-login` glass Log in / Log out pill (`user` prop retained for backward compatibility only). Package tests green.
 Blocked: None.
 
 ## Backlog Status
@@ -52,7 +52,7 @@ Blocked: None.
 
 | ID             | DESIGN Ref | Work Item                                                                  | Priority | State | Actual Condition                                                                              | Owner | Dependencies   | Updated    |
 | -------------- | ---------- | -------------------------------------------------------------------------- | -------- | ----- | --------------------------------------------------------------------------------------------- | ----- | ---------------- | ---------- |
-| DS-HEADER-007  | DESIGN.md  | Header menu actions: user profile, mobile menu toggle                       | P1       | Done  | `HeaderMenuProps.user` present; optional `onMenuToggle` renders toggle with `aria-expanded` | @raka | DS-HEADER-001    | 2026-11-26 |
+| DS-HEADER-007  | DESIGN.md  | Header menu actions: glass Log in / Log out pill, mobile menu toggle       | P1       | Done  | `.pt-header-login` glass pill renders Log in / Log out via `isLoggedIn`/`onAuthAction`; `user` prop retained unused for compatibility; optional `onMenuToggle` renders toggle with `aria-expanded` | @raka | DS-HEADER-001    | 2026-12-06 |
 
 ### DS-HEADER-008
 

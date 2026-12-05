@@ -3,11 +3,11 @@
 FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
-Last Updated: 2026-11-24
+Last Updated: 2026-12-06
 
 ## Progress Overview
 
-State: Done — DS-API-001..DS-API-009 (local profile) shipped and green. Current gate: `uv run --python 3.14 python -m pytest modules/api/tests -q` → 101 passed (2026-11-25). The hosted-profile half of DS-API-008 (auth, tenancy, queue) is unbuilt and deferred as API-04.
+State: Done — DS-API-001..DS-API-009 (local profile) shipped and green; the `POST /auth/login` route and shared account utility (bcrypt-hashed credential storage under XDG config plus `authorize_mutating_request` bearer/CSRF guard for mutating routes) landed 2026-11-28. The hosted-profile half of DS-API-008 (auth, tenancy, queue) remains unbuilt and deferred as API-04.
 
 ## Backlog Status
 
@@ -100,6 +100,16 @@ State: Done — DS-API-001..DS-API-009 (local profile) shipped and green. Curren
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-11-24 |
+
+### DS-API-010: Auth login and account guard
+
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | `POST /auth/login` validates credentials against stored bcrypt-hashed accounts (`utility_common_account.py`) and returns a bearer token; `authorize_mutating_request` enforces bearer/CSRF + loopback origin checks on mutating routes when auth is configured. |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-12-06 |
 
 ## Reference
 
