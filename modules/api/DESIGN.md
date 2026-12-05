@@ -89,7 +89,15 @@ The Web API Transport surface is the local HTTP boundary for PSD Timelapse. It e
 | Published document | Machine-readable promise | `openapi.endpoint` | `GET /openapi.json` serves the typed FastAPI document; title `PSD Timelapse API` |
 | Typed responses | No untyped 200 | `openapi.typed` | Every JSON success route declares a `response_model`; download routes declare `video/mp4`, events declare `text/event-stream` |
 | Failure statuses | Documented per route | `openapi.failures` | `error_responses(400, 404, 409, 500)` maps each status to the `ErrorResponse` schema |
-| Snapshot lock | Route set is pinned | `openapi.routes` | `unit_api_local_surface.DOCUMENTED_ROUTES` enumerates the 12 documented `(path, method)` pairs; drift fails CI |
+| Snapshot lock | Route set is pinned | `openapi.routes` | `unit_api_local_surface.DOCUMENTED_ROUTES` enumerates the documented `(path, method)` pairs; drift fails CI |
+
+### DS-API-010: Auth login and account guard
+
+| Variant | Use case | Token | Value |
+|---------|----------|-------|-------|
+| `POST /auth/login` | Validate local credentials and mint a bearer token | `route.auth.login` | Body `{username: str, password: str}`; returns 401 when credentials are wrong, 400 when login is unconfigured |
+| Account storage | Credential records under XDG config | `auth.account-store` | bcrypt-hashed credentials managed via the `account create\|list\|delete` CLI command |
+| Mutating guard | Bearer/CSRF + loopback origin check | `auth.authorize` | `authorize_mutating_request` rejects mutating routes without a valid token; cross-origin callers are refused even with a token |
 
 ## Reference
 

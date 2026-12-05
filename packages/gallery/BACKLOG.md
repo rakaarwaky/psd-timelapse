@@ -6,9 +6,13 @@ Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 
 AES rules: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 
-State: Done (surface, container wiring, and tests are implemented; package tests green — `npx vitest run --config root_config_vite_entry.ts gallery` → 3 files, 41 passed, coverage lines 95% / branches 83% / funcs 92% (thresholds 80/80/75), 2026-11-26)
+State: Done (surface, container wiring, and tests are implemented; package tests green, 2026-12-06)
 
-Last Updated: 2026-11-26
+Last Updated: 2026-12-06
+
+## Progress Overview
+
+State: Done — Gallery surface supports inline video playback via the modal player, loading state, and auto-open of the queue from the home surface. Package tests green.
 
 ## Progress Overview
 

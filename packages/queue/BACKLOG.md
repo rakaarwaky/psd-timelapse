@@ -3,11 +3,11 @@
 FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
-Last Updated: 2026-11-25
+Last Updated: 2026-12-06
 
 ## Progress Overview
 
-State: Done — FR-QUEUE-001 through FR-QUEUE-004 are implemented across the queue surface, container wiring, shared tokens, and import boundaries; package tests are green. Current gate: `npx vitest run --config root_config_vite_entry.ts queue` → 8 files, 98 passed (2026-11-25).
+State: Done — Queue surface supports real Add PSD upload, serial enqueue with auto-promotion, active/queued/completed sections, cancel/retry controls, and download for completed runs. Package tests green.
 Blocked: None.
 
 ## Backlog Status
