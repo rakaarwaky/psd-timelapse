@@ -277,6 +277,58 @@ def test_compute_frame_camera_state_amplifies_layer_pan_onto_screen() -> None:
     assert abs(state_right.target.x) <= CAMERA_PAN_BOUND
 
 
+def test_outro_recenter_shares_pullback_clock_diagonal() -> None:
+    """Outro must retreat diagonally: lateral recenter runs WHILE the zoom
+    pulls back, not as a straight dolly that only slides to center once the
+    zoom has nearly settled (the detik 16->17 straight-back-then-slide bug)."""
+    from modules.shared.src.taxonomy_compositor_constant import (
+        OUTRO_CAMERA_LEAD_FRAMES,
+        OUTRO_CAMERA_SETTLE_FRAMES,
+    )
+
+    scene_size = (1500, 1500)
+    scene_origin = (0, 0)
+    scene_scale = 0.6324082934609251
+    camera_distance = 1800.0
+    final_end = 120
+    outro_start = final_end - OUTRO_CAMERA_LEAD_FRAMES
+
+    layer = {
+        "id": "hero",
+        "name": "hero",
+        "animation_type": "drag",
+        "visible_range": [30, final_end],
+    }
+    images = {"hero": ((400, 300, 600, 500), None)}
+    manifest = [layer]
+
+    def pos_x(frame: int) -> float:
+        return compute_frame_camera_state(
+            manifest,
+            images,
+            {},
+            frame,
+            scene_size,
+            scene_origin,
+            scene_scale,
+            camera_distance,
+            ease=silk_ease,
+        ).position.x
+
+    start_x = abs(pos_x(outro_start))
+    # A third of the way through the settle the lateral move must already be
+    # well underway. On the old zoom-gated pan this frame still read ~1.0x the
+    # start offset (the zoom had not yet dropped near 1.0); a diagonal pull-back
+    # has ~1/3 of it gone by now.
+    third_x = abs(pos_x(outro_start + OUTRO_CAMERA_SETTLE_FRAMES // 3))
+    assert third_x < start_x * 0.95
+    assert third_x >= start_x * 0.2
+    # And it must fully settle to the exact center by the end of the settle.
+    assert abs(pos_x(outro_start + OUTRO_CAMERA_SETTLE_FRAMES + 2)) == pytest.approx(
+        0.0, abs=1e-6
+    )
+
+
 def test_compute_frame_camera_state_zooms_in_for_small_action_layers() -> None:
     """Action close-up: a small brush/drag target must pull the camera
     meaningfully closer (distance drops well below the nominal distance)."""

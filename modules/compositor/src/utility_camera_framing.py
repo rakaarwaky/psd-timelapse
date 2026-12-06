@@ -331,6 +331,10 @@ def compute_frame_camera_state(
     # Only the last animated layer closes the video with a zoom-out; earlier
     # shots hold their framing through the shot-transition hold.
     final_end_frame = max(end for _, _, end in animated) if animated else None
+    final_layer_idx = next(
+        (idx for idx, _, end in animated if end == final_end_frame),
+        animated[-1][0] if animated else 0,
+    )
     total_focus_x = 0.0
     total_focus_y = 0.0
     total_zoom = 0.0
@@ -369,9 +373,34 @@ def compute_frame_camera_state(
         layer_world_y - (output_size[1] / 2.0 - target_center[1]) * cz / focal_px
     )
 
-    zoom_t = min(1.0, max(0.0, (limited_zoom - 1.0) / 0.5))
-    pan_x = target_cx * zoom_t
-    pan_y = target_cy * zoom_t
+    # The outro recenter shares the pull-back's clock: the lateral move to the
+    # scene center runs on the SAME progress that eases the zoom out, so the
+    # camera retreats diagonally from the first outro frame instead of dollying
+    # straight back and only sliding sideways once the zoom has nearly settled.
+    # Mid-timeline shots keep the zoom-gated pan (no lateral drift on a hold).
+    outro_progress: float | None = None
+    if final_end_frame is not None:
+        raw_vr = manifest_layers[final_layer_idx].get("visible_range")
+        if (
+            isinstance(raw_vr, (list, tuple))
+            and len(raw_vr) == 2
+            and int(raw_vr[1]) >= final_end_frame
+        ):
+            outro_start = final_end_frame - OUTRO_CAMERA_LEAD_FRAMES
+            if frame_index > outro_start:
+                outro_progress = min(
+                    1.0,
+                    max(
+                        0.0,
+                        (frame_index - outro_start) / OUTRO_CAMERA_SETTLE_FRAMES,
+                    ),
+                )
+    if outro_progress is not None:
+        pan_scale = 1.0 - outro_progress
+    else:
+        pan_scale = min(1.0, max(0.0, (limited_zoom - 1.0) / 0.5))
+    pan_x = target_cx * pan_scale
+    pan_y = target_cy * pan_scale
 
     target = Vector3(pan_x, pan_y, 0.0)
     return CameraState(
