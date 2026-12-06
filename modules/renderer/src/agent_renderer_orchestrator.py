@@ -9,13 +9,24 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import cast
 
+from modules.renderer.src.contract_frame_rasterizer_protocol import (
+    IFrameRasterizerProtocol,
+)
+from modules.renderer.src.contract_render_context_protocol import (
+    IRenderContextProtocol,
+)
+from modules.renderer.src.contract_surface_manager_protocol import (
+    ISurfaceManagerProtocol,
+)
+from modules.renderer.src.contract_video_encoder_protocol import (
+    IVideoEncoderProtocol,
+)
 from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PsdToMp4Config,
 )
 from modules.shared.src.contract_renderer_aggregate import (
     RendererAggregate,
-    RendererDependencies,
 )
 from modules.shared.src.contract_renderer_protocol import (
     IRendererProtocol,
@@ -33,15 +44,29 @@ from modules.shared.src.taxonomy_renderer_vo import (
 
 
 class RendererOrchestrator(RendererAggregate):
-    """Rasterize a scene stream and encode one sequential MP4 output."""
+    """Rasterize a scene stream and encode one sequential MP4 output.
+
+    AES405-11: injects 4 protocol subsystems:
+    - IRenderContextProtocol (compute context lifecycle)
+    - ISurfaceManagerProtocol (surface cache)
+    - IFrameRasterizerProtocol (frame rasterization)
+    - IVideoEncoderProtocol (FFmpeg encoding)
+    """
 
     # ─── Block 1: Module Declaration ──────────────
     def __init__(
         self,
-        dependencies: RendererDependencies,
         capability: IRendererProtocol,
+        render_context: IRenderContextProtocol,
+        surface_manager: ISurfaceManagerProtocol,
+        frame_rasterizer: IFrameRasterizerProtocol,
+        video_encoder: IVideoEncoderProtocol,
     ) -> None:
         self._capability = capability
+        self._render_context = render_context
+        self._surface_manager = surface_manager
+        self._frame_rasterizer = frame_rasterizer
+        self._video_encoder = video_encoder
 
     # ─── Block 2: Module Contract ─────────────
     def execute(

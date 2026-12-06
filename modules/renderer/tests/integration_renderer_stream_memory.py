@@ -102,7 +102,13 @@ def _orchestrator() -> RendererOrchestrator:
         frame_rasterizer=deps.frame_rasterizer,
         video_encoder=deps.video_encoder,
     )
-    return RendererOrchestrator(deps, capability)
+    return RendererOrchestrator(
+        capability=capability,
+        render_context=deps.render_context,
+        surface_manager=deps.surface_manager,
+        frame_rasterizer=deps.frame_rasterizer,
+        video_encoder=deps.video_encoder,
+    )
 
 
 def _peak_resident_kb() -> int:

@@ -7,7 +7,6 @@ from unittest.mock import MagicMock
 import pytest
 
 from modules.compositor.src.agent_compositor_orchestrator import (
-    CompositorDependencies,
     CompositorOrchestrator,
 )
 from modules.compositor.src.capabilities_compositor_runner import (
@@ -40,6 +39,7 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
 )
 from modules.shared.src.contract_compositor_aggregate import (
     CompositorAggregate,
+    CompositorDependencies,
 )
 from modules.shared.src.taxonomy_compositor_error import (
     CompositorError,
@@ -66,7 +66,22 @@ def _orchestrator() -> CompositorOrchestrator:
         frame_composition=dependencies.frame_composition,
         config=dependencies.config,
     )
-    return CompositorOrchestrator(dependencies, capability)
+    return _orchestrator_from_dependencies(dependencies, capability)
+
+
+def _orchestrator_from_dependencies(
+    dependencies: CompositorDependencies,
+    capability: CompositorCapability,
+) -> CompositorOrchestrator:
+    return CompositorOrchestrator(
+        capability=capability,
+        run_planning=dependencies.run_planning,
+        scene_assembly=dependencies.scene_assembly,
+        frame_composition=dependencies.frame_composition,
+        camera_projection=dependencies.camera_projection,
+        design_mockup=dependencies.design_mockup,
+        canvas_mapping=dependencies.canvas_mapping,
+    )
 
 
 def _capability(orchestrator: CompositorOrchestrator) -> object:
@@ -403,7 +418,7 @@ def _prepared_orchestrator(
         frame_composition=dependencies.frame_composition,
         config=dependencies.config,
     )
-    orchestrator = CompositorOrchestrator(dependencies, capability)
+    orchestrator = _orchestrator_from_dependencies(dependencies, capability)
     return orchestrator, paths
 
 

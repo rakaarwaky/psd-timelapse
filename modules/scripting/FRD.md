@@ -38,7 +38,7 @@ PSD file → ScriptingOrchestrator.orchestrate()
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `IPsdToolsAdapterProtocol` |
+| Protocol | `IPsdInputProtocol` |
 | Method | `load_psd_for_input` |
 | Input | `.psd` file path. |
 | Output | Document dimensions, layer count, layer names, visibility, bounds, and top-level ordering. |
@@ -158,7 +158,7 @@ PSD file → ScriptingOrchestrator.orchestrate()
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `IScriptingManifestWriterProtocol` |
+| Protocol | `IManifestWriterProtocol` |
 | Method | `create_scripting_manifest` |
 | Input | PSD path, canvas dimensions, frame rate, total frames, layer metadata, animation type, source direction, visible range, and timing. |
 | Output | JSON manifest file. |

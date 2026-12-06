@@ -244,7 +244,13 @@ def _orchestrator(
         frame_rasterizer=deps.frame_rasterizer,
         video_encoder=deps.video_encoder,
     )
-    return RendererOrchestrator(deps, capability)
+    return RendererOrchestrator(
+        capability=capability,
+        render_context=deps.render_context,
+        surface_manager=deps.surface_manager,
+        frame_rasterizer=deps.frame_rasterizer,
+        video_encoder=deps.video_encoder,
+    )
 
 
 def test_cancel_before_run_is_cleared_when_next_run_is_acquired() -> None:

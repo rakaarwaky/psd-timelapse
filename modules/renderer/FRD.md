@@ -29,8 +29,8 @@ The renderer is compute-agnostic: it runs on a headless surfaceless EGL/PyOpenGL
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `IRendererProtocol` |
-| Method | `execute` |
+| Protocol | `IRenderContextProtocol` |
+| Method | `probe_backend` |
 | Input | Render device config |
 | Output | Bound compute context (GPU or CPU backend kind) |
 | Error | Context creation failure → CPU fallback |
@@ -67,8 +67,8 @@ The renderer is compute-agnostic: it runs on a headless surfaceless EGL/PyOpenGL
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `IRendererProtocol` |
-| Method | `execute` |
+| Protocol | `ISurfaceManagerProtocol` |
+| Method | `resolve_surface` |
 | Input | SceneLayer |
 | Output | Resolved RGBA image / `SurfaceHandleVO` |
 | Error | Decompression bomb → blank, not cached |
@@ -105,8 +105,8 @@ The renderer is compute-agnostic: it runs on a headless surfaceless EGL/PyOpenGL
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `IRendererProtocol` |
-| Method | `execute` |
+| Protocol | `IFrameRasterizerProtocol` |
+| Method | `rasterize` |
 | Input | SceneFrame |
 | Output | Raw RGBA bytes |
 | Error | Render failure → backend released, original error kept |
@@ -144,8 +144,8 @@ The renderer is compute-agnostic: it runs on a headless surfaceless EGL/PyOpenGL
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `IRendererProtocol` |
-| Method | `execute` |
+| Protocol | `IVideoEncoderProtocol` |
+| Method | `encode` |
 | Input | Encoding request + raw RGBA frame bytes |
 | Output | `EncodedFrameVO` / finalized MP4 |
 | Error | FFmpeg not on PATH → fail fast at recording start |
@@ -182,8 +182,8 @@ The renderer is compute-agnostic: it runs on a headless surfaceless EGL/PyOpenGL
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `IRendererProtocol` |
-| Method | `execute` |
+| Protocol | `IFrameRasterizerProtocol` |
+| Method | `rasterize` |
 | Input | SceneFrame (clip bounds removed) |
 | Output | Raw RGBA bytes with design planes pre-masked |
 | Error | None |
