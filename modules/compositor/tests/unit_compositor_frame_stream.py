@@ -6,7 +6,6 @@ from unittest.mock import MagicMock
 import pytest
 
 from modules.compositor.src.agent_compositor_orchestrator import (
-    CompositorDependencies,
     CompositorOrchestrator,
 )
 from modules.compositor.src.capabilities_compositor_frame_composition import (
@@ -16,6 +15,7 @@ from modules.compositor.src.capabilities_compositor_runner import (
     CompositorCapability,
 )
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
+from modules.shared.src.contract_compositor_aggregate import CompositorDependencies
 from modules.shared.src.taxonomy_compositor_vo import (
     CameraState,
     CanvasMapping,
@@ -124,7 +124,15 @@ def _orchestrator(tmp_path: Path) -> CompositorOrchestrator:
         frame_composition=dependencies.frame_composition,
         config=dependencies.config,
     )
-    return CompositorOrchestrator(dependencies, capability)
+    return CompositorOrchestrator(
+        capability=capability,
+        run_planning=dependencies.run_planning,
+        scene_assembly=dependencies.scene_assembly,
+        frame_composition=dependencies.frame_composition,
+        camera_projection=dependencies.camera_projection,
+        design_mockup=dependencies.design_mockup,
+        canvas_mapping=dependencies.canvas_mapping,
+    )
 
 
 def test_iter_frames_yields_monotonic_scene_frames(tmp_path: Path) -> None:

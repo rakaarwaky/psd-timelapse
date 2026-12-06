@@ -10,13 +10,30 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
+from modules.compositor.src.contract_camera_projection_protocol import (
+    ICameraProjectionProtocol,
+)
+from modules.compositor.src.contract_canvas_mapping_protocol import (
+    ICanvasMappingProtocol,
+)
+from modules.compositor.src.contract_compositor_frame_composition_protocol import (
+    ICompositorFrameCompositionProtocol,
+)
+from modules.compositor.src.contract_compositor_run_planning_protocol import (
+    ICompositorRunPlanningProtocol,
+)
+from modules.compositor.src.contract_compositor_scene_assembly_protocol import (
+    ICompositorSceneAssemblyProtocol,
+)
+from modules.compositor.src.contract_design_mockup_protocol import (
+    IDesignMockupProtocol,
+)
 from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
 )
 from modules.shared.src.contract_compositor_aggregate import (
     CompositorAggregate,
-    CompositorDependencies,
 )
 from modules.shared.src.contract_compositor_protocol import (
     ICompositorProtocol,
@@ -38,18 +55,37 @@ class CompositorOrchestrator(CompositorAggregate):
 
     The agent owns the sequence and the one-video reservation; planning the
     manifests, assembling the scene, and composing each frame sit behind
-    ``CompositorDependencies``. AES402: the aggregate exposes one ``execute``
-    entry point; the per-stage verbs live on the capability-seam protocol
-    implemented by ``CompositorCapability``.
+    the injected protocol seams. AES402: the aggregate exposes one
+    ``execute`` entry point; the per-stage verbs live on the capability-seam
+    protocol implemented by ``CompositorCapability``.
+
+    AES405-11: injects 6 protocol subsystems:
+    - ICompositorRunPlanningProtocol (run reservation and manifest archiving)
+    - ICompositorSceneAssemblyProtocol (static scene graph)
+    - ICompositorFrameCompositionProtocol (per-frame scene composition)
+    - ICameraProjectionProtocol (perspective 3D camera)
+    - IDesignMockupProtocol (2.5D design planes)
+    - ICanvasMappingProtocol (shared coordinate mapping)
     """
 
     # ─── Block 1: Module Declaration ──────────────
     def __init__(
         self,
-        dependencies: CompositorDependencies,
         capability: ICompositorProtocol,
+        run_planning: ICompositorRunPlanningProtocol,
+        scene_assembly: ICompositorSceneAssemblyProtocol,
+        frame_composition: ICompositorFrameCompositionProtocol,
+        camera_projection: ICameraProjectionProtocol,
+        design_mockup: IDesignMockupProtocol,
+        canvas_mapping: ICanvasMappingProtocol,
     ) -> None:
         self._capability = capability
+        self._run_planning = run_planning
+        self._scene_assembly = scene_assembly
+        self._frame_composition = frame_composition
+        self._camera_projection = camera_projection
+        self._design_mockup = design_mockup
+        self._canvas_mapping = canvas_mapping
 
     # ─── Block 2: Module Contract ─────────────
     def execute(

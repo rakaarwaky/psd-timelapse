@@ -31,8 +31,8 @@ Scripting manifest → Animator manifest → Compositor
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `IAnimatorProtocol` |
-| Method | `execute` |
+| Protocol | `IDragPathGeneratorProtocol` |
+| Method | `generate_drag_path` |
 | Input | Scripting manifest layer coordinates, source direction, frame timing |
 | Output | `motion_keyframes` with explicit per-frame positions in Base Canvas Coordinates |
 | Error | Invalid bounds fall back to sanitized linear path |
@@ -67,8 +67,8 @@ Scripting manifest → Animator manifest → Compositor
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `IAnimatorProtocol` |
-| Method | `execute` |
+| Protocol | `IAnimateBrushProtocol` |
+| Method | `generate_brush_path` |
 | Input | Brush progress, frame timing |
 | Output | Reveal frame range per frame |
 | Error | None |
@@ -103,8 +103,8 @@ Scripting manifest → Animator manifest → Compositor
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `IAnimatorProtocol` |
-| Method | `execute` |
+| Protocol | `IManifestWriterProtocol` |
+| Method | `create_animator_manifest` |
 | Input | Animation data (motion keyframes, brush data) |
 | Output | Animator manifest file |
 | Error | None |

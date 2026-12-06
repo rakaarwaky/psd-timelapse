@@ -60,7 +60,7 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `IInteractionUICapability` |
+| Protocol | `IInteractionUIProtocol` |
 | Method | `generate_interaction_ui` |
 | Input | Canvas Mapping, animator motion and brush data, layer bounds, action type (`DRAG` or `BRUSH`), frame index, output size, and interaction assets. |
 | Output | A transparent per-frame interaction plane containing the cursor or brush UI, mapped position, tool size, action state, and visibility state. |
@@ -176,7 +176,7 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `IPhotoshopUICapability` |
+| Protocol | `IPhotoshopUIProtocol` |
 | Method | `generate_photoshop_ui` |
 | Input | Canvas Mapping, Photoshop UI assets, output size, extracted layer metadata, manifest layer order, active layer identity, and frame index. |
 | Output | A transparent Photoshop shell plane and document viewport geometry at the configured 9:16 resolution. |
@@ -219,7 +219,7 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `IDesignMockupCapability` |
+| Protocol | `IDesignMockupProtocol` |
 | Method | `generate_design_mockup` |
 | Input | Extracted PSD layer pixels, native layer bounds, Canvas Mapping, scripting manifest, animator manifest, frame index, texture workspace, and the manifest-declared layer order. |
 | Output | Ordered independent scene planes following the manifest order, including native placement, motion transform, visibility, alpha, brush reveal mask, and clipping mask state. |
@@ -259,7 +259,7 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `ICanvasMappingCapability` |
+| Protocol | `ICanvasMappingProtocol` |
 | Method | `build_canvas_mapping` |
 | Input | Output dimensions, extracted scene bounds, extracted scene origin, UI asset geometry, and the configured 9:16 output ratio. |
 | Output | An immutable Canvas Mapping contract containing output size, scene size, scene origin, adaptive document viewport, UI scale, scene fit scale, scene-to-output conversion, output-to-scene conversion, animator keyframe delta conversion (Base Canvas pixels to scene delta), scene-to-world conversion, and design clip bounds. |
@@ -376,7 +376,7 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `ICameraProjectionCapability` |
+| Protocol | `ICameraProjectionProtocol` |
 | Method | `project_camera` |
 | Input | Canvas Mapping, Interaction UI output, Photoshop UI output, Design Mockup output, frame index, action focus state, camera transition parameters, and output size. |
 | Output | An immutable `SceneFrame` (produced by `CapabilitiesCompositorFrameComposition.build_scene_frame`) containing every visible plane, one CameraState, transforms, z-depth, output dimensions, and frame index. `SceneFrame` no longer carries `clip_bounds` (removed in X-T3; no production consumer). |

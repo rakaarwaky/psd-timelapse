@@ -36,7 +36,6 @@ from modules.renderer.src.contract_video_encoder_protocol import (
 )
 from modules.shared.src.contract_renderer_aggregate import (
     RendererAggregate,
-    RendererDependencies,
 )
 from modules.shared.src.taxonomy_compositor_vo import SceneFrame
 from modules.shared.src.taxonomy_renderer_vo import (
@@ -216,19 +215,19 @@ class RendererContainer:
             "frame_rasterizer": self._frame_rasterizer,
             "video_encoder": self._video_encoder,
         }
-        dependencies = RendererDependencies(
-            render_context=self._render_context,
-            surface_manager=self._surface_manager,
-            frame_rasterizer=self._frame_rasterizer,
-            video_encoder=self._video_encoder,
-        )
         self._capability = RendererCapability(
             render_context=self._render_context,
             surface_manager=self._surface_manager,
             frame_rasterizer=self._frame_rasterizer,
             video_encoder=self._video_encoder,
         )
-        self._orchestrator = RendererOrchestrator(dependencies, self._capability)
+        self._orchestrator = RendererOrchestrator(
+            capability=self._capability,
+            render_context=self._render_context,
+            surface_manager=self._surface_manager,
+            frame_rasterizer=self._frame_rasterizer,
+            video_encoder=self._video_encoder,
+        )
 
     @property
     def render_context(self) -> IRenderContextProtocol:
