@@ -120,7 +120,7 @@ def camera_target_for_layer(
     rel_size = diag / max(scene_diag, 1.0)
 
     # Active action layers (brush or drag) maintain dynamic tracking zoom
-    zoom = 1.6 + max(0.0, min(0.7, (0.5 - rel_size) * 2.0))
+    zoom = 2.5 + max(0.0, min(0.7, (0.5 - rel_size) * 2.0))
 
     raw_vr = manifest_layer.get("visible_range")
     if (
