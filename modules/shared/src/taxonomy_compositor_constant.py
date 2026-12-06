@@ -76,7 +76,7 @@ CAMERA_DAMPING_FACTOR: Final = 0.85
 CAMERA_PAN_ATTENUATION: Final = 1.0
 CAMERA_PAN_BOUND: Final = 600.0
 CAMERA_ZOOM_MIN: Final = 1.0
-CAMERA_ZOOM_MAX: Final = 2.5
+CAMERA_ZOOM_MAX: Final = 3.2
 # Automatic outro direction: begin the pull-back before the final action ends,
 # retain a little camera energy, then settle exactly on the overview.
 OUTRO_CAMERA_LEAD_FRAMES: Final = 18
