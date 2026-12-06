@@ -48,7 +48,7 @@ def _brush_local_position(
     normalized_progress = min(max(progress, 0.0), 1.0)
     local_x = width * normalized_progress
     local_y = height / 2.0
-    if direction == "left":
+    if direction == "right":
         local_x = width * (1.0 - normalized_progress)
     elif direction == "top":
         local_x = width / 2.0

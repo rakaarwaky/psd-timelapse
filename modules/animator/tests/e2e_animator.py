@@ -39,13 +39,13 @@ class TestAnimatorCliEndToEnd(unittest.TestCase):
         written.unlink(missing_ok=True)
 
         # every scripting layer carries forward (incl. static background)
-        self.assertEqual(len(payload["layers"]), 4)
+        self.assertEqual(len(payload["layers"]), 5)
         animated = {
             layer_id: layer
             for layer_id, layer in payload["layers"].items()
             if layer["animation_type"] in {"brush", "drag"}
         }
-        self.assertEqual(len(animated), 3)
+        self.assertEqual(len(animated), 4)
         self.assertTrue(
             all(
                 layer["motion_keyframes"]

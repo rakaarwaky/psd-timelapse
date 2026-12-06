@@ -20,6 +20,9 @@ from modules.shared.src.common.taxonomy_path_vo import (
     PsdFilePathVO,
 )
 from modules.shared.src.taxonomy_scripting_constant import (
+    BRUSH_DURATION,
+    CLIP_MASK_DURATION_SECONDS,
+    DRAG_DURATION,
     HOLD_AFTER_REVEAL_SECONDS,
     INTRO_DURATION,
     INTRO_ZOOM_DURATION,
@@ -47,17 +50,19 @@ class TestAcceptanceFR003SequentialTiming(unittest.TestCase):
     def test_fr003_p0_durations_and_clip_hold_per_layer(self):
         # Animated layers honor P0 durations + clip hold; the static
         # background spans the full window (no reveal, no hold).
-        total = (
-            INTRO_DURATION
-            + INTRO_ZOOM_DURATION
-            + 2 * (2.5 + 0.5 + HOLD_AFTER_REVEAL_SECONDS)
-        )
-        total += 3.0 + 0.5 + OUTRO_DURATION
+        # Timeline: intro (0.2+1.0) + 3 animated layers with hold + 1 final animated layer (no hold) + outro
+        intro = INTRO_DURATION + INTRO_ZOOM_DURATION
+        layer1 = BRUSH_DURATION + CLIP_MASK_DURATION_SECONDS + HOLD_AFTER_REVEAL_SECONDS  # design left
+        layer2 = BRUSH_DURATION + CLIP_MASK_DURATION_SECONDS + HOLD_AFTER_REVEAL_SECONDS  # design right
+        layer3 = DRAG_DURATION + CLIP_MASK_DURATION_SECONDS + HOLD_AFTER_REVEAL_SECONDS  # design center
+        layer4 = BRUSH_DURATION + CLIP_MASK_DURATION_SECONDS  # rhinestone (final, no hold)
+        total = intro + layer1 + layer2 + layer3 + layer4 + OUTRO_DURATION
         expected = {
             "mockup only hoodie": (round(total, 3), 0.0),
             "design left": (2.5, 0.5),
             "design right": (2.5, 0.5),
             "design center": (3.0, 0.5),
+            "rhinestone": (2.5, 0.5),
         }
         actual = {
             layer["name"]: (layer["duration"], layer["clip_duration"])
@@ -101,8 +106,8 @@ class TestAcceptanceFR003SequentialTiming(unittest.TestCase):
         self.assertEqual(
             self.payload["total_frames"], last_end + round(OUTRO_DURATION * fps)
         )
-        self.assertEqual(self.payload["duration_seconds"], 14.7)
-        self.assertEqual(self.payload["total_frames"], 441)
+        self.assertEqual(self.payload["duration_seconds"], 18.7)
+        self.assertEqual(self.payload["total_frames"], 561)
 
 
 class TestAcceptanceFR003BackgroundOnlyTimeline(unittest.TestCase):
