@@ -17,7 +17,7 @@ SINGLE_LAYER_FIXTURE = (
     Path(__file__).resolve().parents[3] / "fixtures" / "sycan-pants.psd"
 )
 
-EXPECTED_STYLES = ("none", "brush", "brush", "drag")
+EXPECTED_STYLES = ("none", "brush", "brush", "drag", "brush")
 
 
 class TestAcceptanceFR002ClassifyLayers(unittest.TestCase):

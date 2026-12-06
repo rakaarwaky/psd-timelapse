@@ -25,13 +25,19 @@ class TestAcceptanceFR001ReadAndValidatePsd(unittest.TestCase):
     def test_fr001_accepts_valid_psd_and_exposes_document_facts(self):
         info = self.orchestrator.validate_psd(PsdFilePathVO(value=str(FIXTURE)))
         self.assertEqual((info.width, info.height), (1500, 1500))
-        self.assertEqual(info.layer_count, 4)
+        self.assertEqual(info.layer_count, 5)
         self.assertTrue(info.has_layers)
 
         layers = self.orchestrator.parse_psd(PsdFilePathVO(value=str(FIXTURE)))
         self.assertEqual(
             [layer.display_name for layer in layers],
-            ["mockup only hoodie", "design left", "design right", "design center"],
+            [
+                "mockup only hoodie",
+                "design left",
+                "design right",
+                "design center",
+                "rhinestone",
+            ],
         )
         self.assertTrue(all(layer.is_visible for layer in layers))
         self.assertTrue(all(layer.bounds.width > 0 for layer in layers))
