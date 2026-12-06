@@ -153,7 +153,15 @@ def _orchestrator(cameras: list[CameraState]) -> CompositorOrchestrator:
         frame_composition=dependencies.frame_composition,
         config=dependencies.config,
     )
-    return CompositorOrchestrator(dependencies, capability)
+    return CompositorOrchestrator(
+        capability=capability,
+        run_planning=dependencies.run_planning,
+        scene_assembly=dependencies.scene_assembly,
+        frame_composition=dependencies.frame_composition,
+        camera_projection=dependencies.camera_projection,
+        design_mockup=dependencies.design_mockup,
+        canvas_mapping=dependencies.canvas_mapping,
+    )
 
 
 def _projected_screen_corners(layer: SceneLayer, frame: SceneFrame):

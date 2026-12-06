@@ -23,12 +23,20 @@ def build_animator_orchestrator(
     brush_animator: IAnimateBrushProtocol | None = None,
 ) -> AnimatorOrchestrator:
     """Build and validate the Animator dependency graph."""
+    resolved_writer = manifest_writer or ManifestWriter()
+    resolved_drag = drag_animator or DragPathAnimator()
+    resolved_brush = brush_animator or BrushPathAnimator()
     capability = AnimatorCapability(
-        manifest_writer=manifest_writer or ManifestWriter(),
-        drag_animator=drag_animator or DragPathAnimator(),
-        brush_animator=brush_animator or BrushPathAnimator(),
+        manifest_writer=resolved_writer,
+        drag_animator=resolved_drag,
+        brush_animator=resolved_brush,
     )
-    orchestrator = AnimatorOrchestrator(capability=capability)
+    orchestrator = AnimatorOrchestrator(
+        capability=capability,
+        manifest_writer=resolved_writer,
+        drag_animator=resolved_drag,
+        brush_animator=resolved_brush,
+    )
     if not isinstance(orchestrator, AnimatorAggregate):
         raise TypeError("AnimatorOrchestrator must implement AnimatorAggregate")
     return orchestrator

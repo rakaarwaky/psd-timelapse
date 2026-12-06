@@ -8,14 +8,26 @@ implements ``IScriptingProtocol``.
 from collections.abc import Callable, Mapping
 from typing import cast
 
-from modules.shared.src.common.taxonomy_common_vo import Rect2D
+from modules.scripting.src.contract_layer_classifier_protocol import (
+    ILayerClassifierProtocol,
+)
+from modules.scripting.src.contract_psd_reader_protocol import IPsdInputProtocol
+from modules.scripting.src.contract_scripting_manifest_writer_protocol import (
+    IManifestWriterProtocol,
+)
+from modules.scripting.src.contract_timeline_calculator_protocol import (
+    ITimelineCalculatorProtocol,
+)
+from modules.shared.src.common.taxonomy_common_vo import FrameRate, Rect2D
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 from modules.shared.src.contract_scripting_aggregate import ScriptingAggregate
 from modules.shared.src.contract_scripting_protocol import (
     IScriptingProtocol,
 )
 from modules.shared.src.taxonomy_scripting_entity import TimelineEntity
+from modules.shared.src.taxonomy_scripting_error import PsdValidationError
 from modules.shared.src.taxonomy_scripting_vo import (
+    ClassificationResult,
     LayerClassificationVO,
     LayerVO,
     PsdInfoVO,
@@ -29,14 +41,29 @@ _StageProgressCallback = Callable[[str], None]
 
 
 class ScriptingOrchestrator(ScriptingAggregate):
-    """Coordinate the only supported PSD-to-manifest Scripting pipeline."""
+    """Coordinate the only supported PSD-to-manifest Scripting pipeline.
+
+    AES405-11: injects 4 protocol subsystems:
+    - IPsdInputProtocol (PSD read/validate seam)
+    - ILayerClassifierProtocol (layer classification)
+    - ITimelineCalculatorProtocol (sequential timing)
+    - IManifestWriterProtocol (manifest persistence)
+    """
 
     # ─── Block 1: Module Declaration ──────────────
     def __init__(
         self,
         capability: IScriptingProtocol,
+        psd_adapter: IPsdInputProtocol,
+        layer_classifier: ILayerClassifierProtocol,
+        timeline_calculator: ITimelineCalculatorProtocol,
+        manifest_writer: IManifestWriterProtocol,
     ) -> None:
         self._capability = capability
+        self._psd_adapter = psd_adapter
+        self._layer_classifier = layer_classifier
+        self._timeline_calculator = timeline_calculator
+        self._manifest_writer = manifest_writer
 
     # ─── Block 2: Module Contract ─────────────
     def execute(self, request: ScriptingRequestVO) -> ScriptingResponseVO:
@@ -81,15 +108,59 @@ class ScriptingOrchestrator(ScriptingAggregate):
         self, file_path: PsdFilePathVO, options: TimelineConfigVO | None = None
     ) -> list[LayerVO]:
         """Read the ordered top-level layers from one PSD."""
-        return self._capability.parse_psd(file_path, options)
+        del options
+        return list(self._psd_adapter.load_psd_for_input(file_path))
 
     def validate_psd(self, file_path: PsdFilePathVO) -> PsdInfoVO:
         """Validate the input path and return PSD metadata before planning."""
-        return self._capability.validate_psd(file_path)
+        self._psd_adapter.validate_psd(file_path)
+        info = self._psd_adapter.get_psd_info(file_path)
+        if not info.has_layers:
+            raise PsdValidationError(f"PSD contains no usable layers: {file_path.value}")
+        return info
 
     def classify_layers(self, layers: list[LayerVO]) -> list[LayerClassificationVO]:
         """Classify ordered layers and attach deterministic semantic directions."""
-        return self._capability.classify_layers(layers)
+        last_source: dict[str, str] = {}
+        results: list[LayerClassificationVO] = []
+        for layer in layers:
+            classification = self._layer_classifier.classify_layer(layer)
+            if classification.reveal_style.value == "none":
+                results.append(self._empty_direction_result(classification))
+                continue
+            motion = classification.motion or "vertical"
+            axis = motion if motion in {"horizontal", "vertical", "diagonal"} else "vertical"
+            previous = last_source.get(axis)
+            source_direction = (
+                classification.source_direction
+                or self._layer_classifier.resolve_source_direction(
+                    layer, axis, previous
+                )
+            )
+            last_source[axis] = source_direction
+            results.append(
+                LayerClassificationVO(
+                    category=classification.category,
+                    reveal_style=classification.reveal_style,
+                    reason=classification.reason,
+                    motion=motion,
+                    source_direction=source_direction,
+                )
+            )
+        return results
+
+    @staticmethod
+    def _empty_direction_result(
+        classification: ClassificationResult,
+    ) -> LayerClassificationVO:
+        """Build a classification result without any directional metadata."""
+        return LayerClassificationVO(
+            category=classification.category,
+            reveal_style=classification.reveal_style,
+            reason=classification.reason,
+            motion="",
+            source_direction="",
+        )
 
     def generate_timeline(
         self, layers: list[LayerVO], config: TimelineConfigVO | None = None
@@ -107,13 +178,21 @@ class ScriptingOrchestrator(ScriptingAggregate):
         layer_visibility: Mapping[str, bool] | None = None,
     ) -> ManifestPathVO:
         """Serialize one timeline manifest for Animator."""
-        return self._capability.generate_manifest(
+        resolved_psd_path = psd_path.value if psd_path is not None else None
+        manifest = self._manifest_writer.generate_manifest(
             timeline,
             layer_bounds=layer_bounds,
-            output_path=output_path,
-            psd_path=psd_path,
+            fps=FrameRate(fps=timeline.frame_rate),
             layer_names=layer_names,
             layer_visibility=layer_visibility,
+            psd_path=resolved_psd_path,
+        )
+        return ManifestPathVO(
+            value=self._manifest_writer.create_scripting_manifest(
+                manifest,
+                output_path,
+                psd_path=resolved_psd_path,
+            ).value
         )
 
     def orchestrate(

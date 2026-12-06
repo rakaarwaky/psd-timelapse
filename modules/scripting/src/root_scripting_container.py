@@ -41,7 +41,13 @@ def build_scripting_orchestrator(
         timeline_calculator=timeline_calculator,
         manifest_writer=manifest_writer,
     )
-    return ScriptingOrchestrator(capability=capability)
+    return ScriptingOrchestrator(
+        capability=capability,
+        psd_adapter=psd_adapter,
+        layer_classifier=layer_classifier,
+        timeline_calculator=timeline_calculator,
+        manifest_writer=manifest_writer,
+    )
 
 
 class ScriptingContainer:

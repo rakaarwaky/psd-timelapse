@@ -38,13 +38,21 @@ class TestDeterministicDirections(unittest.TestCase):
     """Verify the only active Scripting direction rules."""
 
     def setUp(self) -> None:
+        layer_classifier = CapabilitiesLayerClassifier()
+        timeline_calculator = CapabilitiesTimelineCalculator()
         capability = ScriptingCapability(
             psd_adapter=MagicMock(),
-            layer_classifier=CapabilitiesLayerClassifier(),
-            timeline_calculator=CapabilitiesTimelineCalculator(),
+            layer_classifier=layer_classifier,
+            timeline_calculator=timeline_calculator,
             manifest_writer=MagicMock(),
         )
-        self.agent = ScriptingOrchestrator(capability)
+        self.agent = ScriptingOrchestrator(
+            capability=capability,
+            psd_adapter=capability._psd_adapter,
+            layer_classifier=layer_classifier,
+            timeline_calculator=timeline_calculator,
+            manifest_writer=capability._manifest_writer,
+        )
 
     def test_background_is_static_and_semantic_directions_are_stable(self):
         layers = [

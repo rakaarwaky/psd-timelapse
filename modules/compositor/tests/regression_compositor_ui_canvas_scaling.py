@@ -152,7 +152,15 @@ def test_orchestrator_locks_ui_and_interaction_planes_to_camera(
         frame_composition=dependencies.frame_composition,
         config=dependencies.config,
     )
-    orchestrator = CompositorOrchestrator(dependencies, capability)
+    orchestrator = CompositorOrchestrator(
+        capability=capability,
+        run_planning=dependencies.run_planning,
+        scene_assembly=dependencies.scene_assembly,
+        frame_composition=dependencies.frame_composition,
+        camera_projection=dependencies.camera_projection,
+        design_mockup=dependencies.design_mockup,
+        canvas_mapping=dependencies.canvas_mapping,
+    )
 
     frames = list(orchestrator.iter_frames(scene))
     assert len(frames) == 3

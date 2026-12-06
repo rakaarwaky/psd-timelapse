@@ -236,7 +236,15 @@ class CompositorContainer:
             frame_composition=dependencies.frame_composition,
             config=dependencies.config,
         )
-        return CompositorOrchestrator(dependencies, capability)
+        return CompositorOrchestrator(
+            capability=capability,
+            run_planning=cast(ICompositorRunPlanningProtocol, dependencies.run_planning),
+            scene_assembly=cast(ICompositorSceneAssemblyProtocol, dependencies.scene_assembly),
+            frame_composition=cast(ICompositorFrameCompositionProtocol, dependencies.frame_composition),
+            camera_projection=dependencies.camera_projection,
+            design_mockup=dependencies.design_mockup,
+            canvas_mapping=dependencies.canvas_mapping,
+        )
 
     @property
     def scripting(self) -> ScriptingAggregate:
