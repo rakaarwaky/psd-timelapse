@@ -9,6 +9,7 @@ from modules.compositor.src.capabilities_canvas_mapping import (
     CapabilitiesCanvasMapping,
 )
 from modules.compositor.src.utility_brush_reveal import apply_brush_reveal
+from modules.compositor.src.utility_manifest_ui import brush_cursor_position
 
 
 def _sample_image(width: int = 60, height: int = 40) -> Image.Image:
@@ -36,6 +37,35 @@ class TestSoftEdgeBrushReveal:
             apply_brush_reveal(_sample_image(), 1.0, "vertical", "top", 4.0)
             == _sample_image()
         )
+
+
+class TestBrushCursorSweepAlignment:
+    """Regression: the brush ring must sweep in the same direction as the reveal."""
+
+    def test_left_source_sweeps_left_to_right(self):
+        start = brush_cursor_position((0, 0), (585, 119), 0.0, "left", "horizontal")
+        end = brush_cursor_position((0, 0), (585, 119), 1.0, "left", "horizontal")
+        assert start[0] == pytest.approx(0.0)
+        assert end[0] == pytest.approx(585.0)
+
+    def test_right_source_sweeps_right_to_left(self):
+        start = brush_cursor_position((0, 0), (585, 119), 0.0, "right", "horizontal")
+        end = brush_cursor_position((0, 0), (585, 119), 1.0, "right", "horizontal")
+        assert start[0] == pytest.approx(585.0)
+        assert end[0] == pytest.approx(0.0)
+
+    def test_left_cursor_matches_reveal_frontier(self):
+        image = _sample_image(585, 119)
+        progress = 0.5
+        revealed = apply_brush_reveal(image, progress, "horizontal", "left", 8.0)
+        cursor_x, _ = brush_cursor_position(
+            (0, 0), image.size, progress, "left", "horizontal"
+        )
+        revealed_columns = [
+            x for x in range(image.width) if revealed.getpixel((x, 10))[3] > 0
+        ]
+        assert revealed_columns[0] == pytest.approx(0)
+        assert cursor_x == pytest.approx(max(revealed_columns), abs=8.0)
 
 
 class TestCanvasMappingValidation:

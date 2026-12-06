@@ -31,7 +31,7 @@ class TestScriptingCliEndToEnd(unittest.TestCase):
         code, out = _run_cli("scripting", "validate", str(FIXTURE))
         self.assertEqual(code, 0)
         self.assertIn("1500 x 1500 px", out)
-        self.assertIn("4 top-level (4 total", out)
+        self.assertIn("5 top-level (5 total", out)
 
     def test_e2e_classify_prints_styles_and_reasons(self):
         code, out = _run_cli("scripting", "classify", str(FIXTURE))
@@ -50,7 +50,7 @@ class TestScriptingCliEndToEnd(unittest.TestCase):
             if line.startswith(marker)
         )
         payload = json.loads(Path(written_path).read_text(encoding="utf-8"))
-        self.assertEqual(len(payload["layers"]), 4)
+        self.assertEqual(len(payload["layers"]), 5)
         Path(written_path).unlink(missing_ok=True)
 
     def test_e2e_unknown_subcommand_fails_with_usage(self):

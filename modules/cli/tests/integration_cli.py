@@ -32,7 +32,7 @@ def test_scripting_validate_dispatches_against_real_fixture() -> None:
     completed = _run_cli("scripting", "validate", str(FIXTURE))
     assert completed.returncode == 0
     assert "1500 x 1500 px" in completed.stdout
-    assert "4 top-level" in completed.stdout
+    assert "5 top-level" in completed.stdout
 
 
 def test_scripting_parse_prints_ordered_layer_names() -> None:
