@@ -53,10 +53,21 @@ _BLEND_KEY_TO_SHARED: dict[str, str] = {
 def _blend_mode_key(bm: object) -> str:
     """Return the shared ``BlendMode.value`` for a psd-tools ``BlendMode``.
 
-    psd-tools exposes the 4-byte PSD tag as ``.key``; unknown or missing
-    modes fall back to ``"normal"``.
+    psd-tools models the 4-byte PSD tag as the *value* of its bytes-backed
+    ``BlendMode`` enum (e.g. ``BlendMode.NORMAL.value == b"norm"``); there is
+    no ``.key`` attribute. Unknown or missing modes fall back to ``"normal"``.
     """
-    return _BLEND_KEY_TO_SHARED.get(getattr(bm, "key", "norm"), "normal")
+    raw = getattr(bm, "value", None)
+    if isinstance(raw, (bytes, bytearray)):
+        raw = raw.decode("latin-1")
+    if isinstance(raw, str):
+        # The table keys are the canonical 4-byte PSD tags (e.g. "mul " keeps
+        # its trailing space). Try the tag as-is first, then a stripped form
+        # to tolerate extra padding.
+        key = raw if raw in _BLEND_KEY_TO_SHARED else raw.strip()
+    else:
+        key = ""
+    return _BLEND_KEY_TO_SHARED.get(key, "normal")
 
 
 # ─── Block 1: Module Declaration ───
