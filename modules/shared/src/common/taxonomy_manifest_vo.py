@@ -22,6 +22,9 @@ class LayerManifest:
     visible_range: tuple[int, int] = (0, 0)
     duration: float = 0.0
     clip_duration: float = 0.0
+    # str at the serialization boundary: LayerManifest is a frozen JSON-boundary
+    # dataclass, so blend_mode serializes as its enum value string rather than
+    # the BlendMode enum used by LayerVO (taxonomy_scripting_vo.py).
     blend_mode: str = "normal"
     mask_texture_path: str | None = None
 

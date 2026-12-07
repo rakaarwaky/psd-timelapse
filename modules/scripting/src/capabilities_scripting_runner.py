@@ -216,7 +216,7 @@ class ScriptingCapability(IScriptingProtocol):
         layer_names: Mapping[str, str] | None = None,
         layer_visibility: Mapping[str, bool] | None = None,
         layer_blend_modes: Mapping[str, str] | None = None,
-        layer_mask_paths: Mapping[str, str | None] | None = None,
+        layer_mask_paths: Mapping[str, str] | None = None,
     ) -> ManifestPathVO:
         """Serialize one timeline manifest for Animator."""
         resolved_psd_path = psd_path.value if psd_path is not None else None
@@ -279,6 +279,7 @@ class ScriptingCapability(IScriptingProtocol):
         layer_mask_paths = {
             self._canonical_layer_id(layer): layer.mask_texture_path
             for layer in layers
+            if layer.mask_texture_path is not None
         }
         return self.generate_manifest(
             timeline,

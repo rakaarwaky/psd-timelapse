@@ -23,7 +23,7 @@ class IManifestWriterProtocol(ABC):
         psd_path: str | None = None,
         layer_visibility: Mapping[str, bool] | None = None,
         layer_blend_modes: Mapping[str, str] | None = None,
-        layer_mask_paths: Mapping[str, str | None] | None = None,
+        layer_mask_paths: Mapping[str, str] | None = None,
     ) -> ScriptingManifest:
         """Build a scripting manifest from a timeline."""
         ...

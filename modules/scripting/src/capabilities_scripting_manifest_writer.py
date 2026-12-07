@@ -48,7 +48,7 @@ class CapabilitiesScriptingManifestWriter(IManifestWriterProtocol):
         psd_path: str | None = None,
         layer_visibility: Mapping[str, bool] | None = None,
         layer_blend_modes: Mapping[str, str] | None = None,
-        layer_mask_paths: Mapping[str, str | None] | None = None,
+        layer_mask_paths: Mapping[str, str] | None = None,
     ) -> ScriptingManifest:
         """Build a scripting manifest from a timeline."""
         fps_val = float(fps.fps) if fps is not None else float(DEFAULT_FPS)
@@ -160,12 +160,14 @@ class CapabilitiesScriptingManifestWriter(IManifestWriterProtocol):
             duration=round(layer_duration, 3),
             clip_duration=round(clip_duration, 3),
             blend_mode=(
-                str(context.blend_modes.get(layer_id, "normal"))
-                if context.blend_modes
+                context.blend_modes.get(layer_id, "normal")
+                if context.blend_modes is not None
                 else "normal"
             ),
             mask_texture_path=(
-                context.mask_paths.get(layer_id) if context.mask_paths else None
+                context.mask_paths.get(layer_id)
+                if context.mask_paths is not None
+                else None
             ),
         )
 

@@ -21,6 +21,7 @@ from modules.scripting.src.utility_scripting_geometry import (
     tight_content_bbox,
 )
 from modules.scripting.src.utility_scripting_psdtools_helpers import (
+    _blend_mode_key,
     psd_tools_available,
 )
 from modules.shared.src.common.taxonomy_common_vo import BlendMode, Bounds, Opacity
@@ -38,36 +39,6 @@ from modules.shared.src.taxonomy_scripting_vo import (
     PsdLayerDataVO,
     ZLayer,
 )
-
-# psd-tools 4-byte PSD blend-mode tag -> shared BlendMode.value (lowercase).
-# The PSD spec pads 4-byte keys with a trailing space ("mul " not "mul").
-_BLEND_KEY_TO_SHARED: dict[str, str] = {
-    "norm": "normal",
-    "mul ": "multiply",
-    "idiv": "color_burn",
-    "scrn": "screen",
-    "over": "overlay",
-}
-
-
-def _blend_mode_key(bm: object) -> str:
-    """Return the shared ``BlendMode.value`` for a psd-tools ``BlendMode``.
-
-    psd-tools models the 4-byte PSD tag as the *value* of its bytes-backed
-    ``BlendMode`` enum (e.g. ``BlendMode.NORMAL.value == b"norm"``); there is
-    no ``.key`` attribute. Unknown or missing modes fall back to ``"normal"``.
-    """
-    raw = getattr(bm, "value", None)
-    if isinstance(raw, (bytes, bytearray)):
-        raw = raw.decode("latin-1")
-    if isinstance(raw, str):
-        # The table keys are the canonical 4-byte PSD tags (e.g. "mul " keeps
-        # its trailing space). Try the tag as-is first, then a stripped form
-        # to tolerate extra padding.
-        key = raw if raw in _BLEND_KEY_TO_SHARED else raw.strip()
-    else:
-        key = ""
-    return _BLEND_KEY_TO_SHARED.get(key, "normal")
 
 
 # ─── Block 1: Module Declaration ───
@@ -122,26 +93,37 @@ class CapabilitiesPsdToolsAdapter(IPsdInputProtocol):
         dtos = self._load_psd(self._resolve_path_str(file_path))
         top_level = [dto for dto in dtos if dto.parent_id is None]
         return [
-            LayerVO(
-                layer_id=LayerId(dto.layer_id),
-                name=dto.name,
-                z_layer=self._z_layer_for_index(index, len(top_level)),
-                bounds=Bounds(
-                    x=float(dto.content_left),
-                    y=float(dto.content_top),
-                    width=float(dto.content_width),
-                    height=float(dto.content_height),
-                    angle_degrees=float(dto.oriented_angle),
-                ),
-                opacity=Opacity(dto.opacity / 255.0),
-                is_visible=dto.is_visible,
-                blend_mode=BlendMode(dto.blend_mode_key),
-                mask_texture_path=dto.mask_texture_path,
-            )
+            self._layer_vo_for_dto(dto, index, len(top_level))
             for index, dto in enumerate(top_level)
         ]
 
     # ─── Block 3: Module Helpers ───
+    def _layer_vo_for_dto(
+        self, dto: PsdLayerDataVO, index: int, num_layers: int
+    ) -> LayerVO:
+        """Assemble one LayerVO from a parsed DTO, degrading bad blend keys."""
+        try:
+            blend_mode = BlendMode(dto.blend_mode_key)
+        except ValueError:
+            # A future table typo must degrade at load time, not raise.
+            blend_mode = BlendMode.NORMAL
+        return LayerVO(
+            layer_id=LayerId(dto.layer_id),
+            name=dto.name,
+            z_layer=self._z_layer_for_index(index, num_layers),
+            bounds=Bounds(
+                x=float(dto.content_left),
+                y=float(dto.content_top),
+                width=float(dto.content_width),
+                height=float(dto.content_height),
+                angle_degrees=float(dto.oriented_angle),
+            ),
+            opacity=Opacity(dto.opacity / 255.0),
+            is_visible=dto.is_visible,
+            blend_mode=blend_mode,
+            mask_texture_path=dto.mask_texture_path,
+        )
+
     def _cached_open_psd(self, file_path: str) -> Any:
         """Open one PSD at most once per (path, mtime) for this adapter.
 
@@ -282,13 +264,18 @@ class CapabilitiesPsdToolsAdapter(IPsdInputProtocol):
         mask = getattr(layer, "mask", None)
         if mask is None:
             return None
-        # psd-tools Mask.has_real is a method (Mask.has_real() -> bool), not a
-        # property; call it. Guard the call so a stand-in without the method
-        # degrades to "no mask".
+        # psd-tools Mask.has_real is a method (Mask.has_real() -> bool); a
+        # stand-in modeling the mirror slip exposes it as a property. Read it
+        # as a bool either way; missing or a property resolving to False both
+        # mean "no real mask".
         has_real = getattr(mask, "has_real", None)
-        if callable(has_real) and not has_real():
+        if has_real is None:
             return None
-        if getattr(mask, "disabled", False):
+        if callable(has_real):
+            has_real = has_real()
+        if not has_real:
+            return None
+        if mask.disabled:
             return None
         return f"{layer_id}-mask.png"
 
@@ -327,4 +314,4 @@ class CapabilitiesPsdToolsAdapter(IPsdInputProtocol):
         return oriented_extent(layer, alpha=alpha)
 
 
-__all__ = ["CapabilitiesPsdToolsAdapter", "_blend_mode_key"]
+__all__ = ["CapabilitiesPsdToolsAdapter"]
