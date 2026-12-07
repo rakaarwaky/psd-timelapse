@@ -23,9 +23,10 @@ from modules.scripting.src.utility_scripting_geometry import (
 from modules.scripting.src.utility_scripting_psdtools_helpers import (
     psd_tools_available,
 )
-from modules.shared.src.common.taxonomy_common_vo import Bounds, Opacity
+from modules.shared.src.common.taxonomy_common_vo import BlendMode, Bounds, Opacity
 from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.common.utility_common_layer_name import is_fx_layer
 from modules.shared.src.taxonomy_scripting_error import (
     PsdParseError,
     PsdValidationError,
@@ -37,6 +38,25 @@ from modules.shared.src.taxonomy_scripting_vo import (
     PsdLayerDataVO,
     ZLayer,
 )
+
+# psd-tools 4-byte PSD blend-mode tag -> shared BlendMode.value (lowercase).
+# The PSD spec pads 4-byte keys with a trailing space ("mul " not "mul").
+_BLEND_KEY_TO_SHARED: dict[str, str] = {
+    "norm": "normal",
+    "mul ": "multiply",
+    "idiv": "color_burn",
+    "scrn": "screen",
+    "over": "overlay",
+}
+
+
+def _blend_mode_key(bm: object) -> str:
+    """Return the shared ``BlendMode.value`` for a psd-tools ``BlendMode``.
+
+    psd-tools exposes the 4-byte PSD tag as ``.key``; unknown or missing
+    modes fall back to ``"normal"``.
+    """
+    return _BLEND_KEY_TO_SHARED.get(getattr(bm, "key", "norm"), "normal")
 
 
 # ─── Block 1: Module Declaration ───
@@ -104,6 +124,8 @@ class CapabilitiesPsdToolsAdapter(IPsdInputProtocol):
                 ),
                 opacity=Opacity(dto.opacity / 255.0),
                 is_visible=dto.is_visible,
+                blend_mode=BlendMode(dto.blend_mode_key),
+                mask_texture_path=dto.mask_texture_path,
             )
             for index, dto in enumerate(top_level)
         ]
@@ -225,14 +247,33 @@ class CapabilitiesPsdToolsAdapter(IPsdInputProtocol):
                 oriented_minor=oriented_minor,
                 oriented_angle=oriented_angle,
                 opacity=int(layer.opacity),
-                blend_mode_key="norm",
+                blend_mode_key=_blend_mode_key(getattr(layer, "blend_mode", None)),
                 parent_id=parent_id,
                 is_group=bool(layer.is_group()),
                 metadata={"depth": depth},
+                mask_texture_path=self._mask_texture_path(layer, layer_id),
             )
             dtos.append(dto)
             # The active pipeline consumes top-level layers only; descending
             # into groups rasterized geometry that load_psd_for_input discards.
+
+    @staticmethod
+    def _mask_texture_path(layer: Layer, layer_id: str) -> str | None:
+        """Return the sidecar mask filename when an FX layer carries a real mask.
+
+        Plan §10.3 gates mask reads to FX layers only; the actual PNG write
+        belongs to the texture-rasterization step that owns ``texture_dir``
+        (PR3 resolves the marker against ``scene_tex_dir``).
+        """
+        name = sanitize_name(getattr(layer, "name", "")) or ""
+        if not is_fx_layer(name or f"Layer_{layer_id}"):
+            return None
+        mask = getattr(layer, "mask", None)
+        if mask is None or not getattr(mask, "has_real", False):
+            return None
+        if getattr(mask, "disabled", False):
+            return None
+        return f"{layer_id}-mask.png"
 
     @staticmethod
     def _generate_layer_id(layer: object, index: int, depth: int) -> str:
@@ -269,4 +310,4 @@ class CapabilitiesPsdToolsAdapter(IPsdInputProtocol):
         return oriented_extent(layer, alpha=alpha)
 
 
-__all__ = ["CapabilitiesPsdToolsAdapter"]
+__all__ = ["CapabilitiesPsdToolsAdapter", "_blend_mode_key"]

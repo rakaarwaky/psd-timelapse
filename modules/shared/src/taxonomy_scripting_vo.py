@@ -77,6 +77,7 @@ class PsdLayerDataVO:
     oriented_major: float = 0.0
     oriented_minor: float = 0.0
     oriented_angle: float = 0.0
+    mask_texture_path: str | None = None
 
     def __repr__(self) -> str:
         """Return human-readable representation of PSD layer metadata."""
@@ -173,6 +174,7 @@ class LayerVO:
     z_layer: ZLayer = ZLayer.MIDDLE
     blend_mode: BlendMode = BlendMode.NORMAL
     is_visible: bool = True
+    mask_texture_path: str | None = None
 
     @property
     def display_name(self) -> str:
@@ -210,6 +212,8 @@ class ManifestContextVO:
     names: Mapping[str, str] | None = None
     visibility: Mapping[str, bool] | None = None
     layer_bounds: Mapping[str, Rect2D] = field(default_factory=dict)
+    blend_modes: Mapping[str, str] | None = None
+    mask_paths: Mapping[str, str | None] | None = None
 
 
 @dataclass(frozen=True)

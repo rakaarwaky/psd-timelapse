@@ -142,6 +142,8 @@ class ManifestWriter(IManifestWriterProtocol):
                     ),
                 )
             ),
+            blend_mode=str(payload.get("blend_mode", "normal")),
+            mask_texture_path=cast("str | None", payload.get("mask_texture_path")),
         )
 
     @staticmethod

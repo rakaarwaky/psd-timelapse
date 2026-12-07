@@ -176,6 +176,8 @@ class ScriptingOrchestrator(ScriptingAggregate):
         psd_path: PsdFilePathVO | None = None,
         layer_names: Mapping[str, str] | None = None,
         layer_visibility: Mapping[str, bool] | None = None,
+        layer_blend_modes: Mapping[str, str] | None = None,
+        layer_mask_paths: Mapping[str, str | None] | None = None,
     ) -> ManifestPathVO:
         """Serialize one timeline manifest for Animator."""
         resolved_psd_path = psd_path.value if psd_path is not None else None
@@ -185,6 +187,8 @@ class ScriptingOrchestrator(ScriptingAggregate):
             fps=FrameRate(fps=timeline.frame_rate),
             layer_names=layer_names,
             layer_visibility=layer_visibility,
+            layer_blend_modes=layer_blend_modes,
+            layer_mask_paths=layer_mask_paths,
             psd_path=resolved_psd_path,
         )
         return ManifestPathVO(

@@ -22,6 +22,8 @@ class LayerManifest:
     visible_range: tuple[int, int] = (0, 0)
     duration: float = 0.0
     clip_duration: float = 0.0
+    blend_mode: str = "normal"
+    mask_texture_path: str | None = None
 
 
 @dataclass(frozen=True)

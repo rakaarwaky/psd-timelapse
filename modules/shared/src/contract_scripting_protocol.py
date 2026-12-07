@@ -61,6 +61,8 @@ class IScriptingProtocol(ABC):
         psd_path: PsdFilePathVO | None = None,
         layer_names: Mapping[str, str] | None = None,
         layer_visibility: Mapping[str, bool] | None = None,
+        layer_blend_modes: Mapping[str, str] | None = None,
+        layer_mask_paths: Mapping[str, str | None] | None = None,
     ) -> ManifestPathVO:
         """Serialize one timeline manifest."""
         ...

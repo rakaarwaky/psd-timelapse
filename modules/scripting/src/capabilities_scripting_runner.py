@@ -215,6 +215,8 @@ class ScriptingCapability(IScriptingProtocol):
         psd_path: PsdFilePathVO | None = None,
         layer_names: Mapping[str, str] | None = None,
         layer_visibility: Mapping[str, bool] | None = None,
+        layer_blend_modes: Mapping[str, str] | None = None,
+        layer_mask_paths: Mapping[str, str | None] | None = None,
     ) -> ManifestPathVO:
         """Serialize one timeline manifest for Animator."""
         resolved_psd_path = psd_path.value if psd_path is not None else None
@@ -224,6 +226,8 @@ class ScriptingCapability(IScriptingProtocol):
             fps=FrameRate(fps=timeline.frame_rate),
             layer_names=layer_names,
             layer_visibility=layer_visibility,
+            layer_blend_modes=layer_blend_modes,
+            layer_mask_paths=layer_mask_paths,
             psd_path=resolved_psd_path,
         )
         return ManifestPathVO(
@@ -269,6 +273,13 @@ class ScriptingCapability(IScriptingProtocol):
         layer_visibility = {
             self._canonical_layer_id(layer): layer.is_visible for layer in layers
         }
+        layer_blend_modes = {
+            self._canonical_layer_id(layer): layer.blend_mode.value for layer in layers
+        }
+        layer_mask_paths = {
+            self._canonical_layer_id(layer): layer.mask_texture_path
+            for layer in layers
+        }
         return self.generate_manifest(
             timeline,
             layer_bounds=layer_bounds,
@@ -276,6 +287,8 @@ class ScriptingCapability(IScriptingProtocol):
             psd_path=file_path,
             layer_names=layer_names,
             layer_visibility=layer_visibility,
+            layer_blend_modes=layer_blend_modes,
+            layer_mask_paths=layer_mask_paths,
         )
 
     # ─── Block 3: Module Helpers ───

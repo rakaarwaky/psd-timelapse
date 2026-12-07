@@ -116,6 +116,53 @@ class TestManifestNameIsCanonical(unittest.TestCase):
         self.assertEqual(layer.display_name, long_name)
 
 
+class TestManifestBlendsAndMasks(unittest.TestCase):
+    """LayerManifest carries blend_mode + mask_texture_path from context mappings."""
+
+    def setUp(self):
+        self.writer = CapabilitiesScriptingManifestWriter()
+
+    def _one_action_timeline(self) -> TimelineEntity:
+        return TimelineEntity(
+            actions=[
+                TimelineAction(
+                    layer_id="l1",
+                    start_time=0.0,
+                    duration=2.0,
+                    reveal_style=RevealStyleVO.BRUSH,
+                )
+            ]
+        )
+
+    def test_manifest_defaults_when_mappings_absent(self):
+        manifest = self.writer.generate_manifest(
+            self._one_action_timeline(),
+            layer_bounds={"l1": Rect2D(x=0.0, y=0.0, width=10.0, height=10.0)},
+        )
+        self.assertEqual(manifest.layers[0].blend_mode, "normal")
+        self.assertIsNone(manifest.layers[0].mask_texture_path)
+
+    def test_manifest_carries_mappings_when_supplied(self):
+        manifest = self.writer.generate_manifest(
+            self._one_action_timeline(),
+            layer_bounds={"l1": Rect2D(x=0.0, y=0.0, width=10.0, height=10.0)},
+            layer_blend_modes={"l1": "multiply"},
+            layer_mask_paths={"l1": "l1-mask.png"},
+        )
+        self.assertEqual(manifest.layers[0].blend_mode, "multiply")
+        self.assertEqual(manifest.layers[0].mask_texture_path, "l1-mask.png")
+
+    def test_missing_mapping_key_uses_defaults(self):
+        manifest = self.writer.generate_manifest(
+            self._one_action_timeline(),
+            layer_bounds={"l1": Rect2D(x=0.0, y=0.0, width=10.0, height=10.0)},
+            layer_blend_modes={"l2": "screen"},
+            layer_mask_paths={"l2": "l2-mask.png"},
+        )
+        self.assertEqual(manifest.layers[0].blend_mode, "normal")
+        self.assertIsNone(manifest.layers[0].mask_texture_path)
+
+
 class TestManifestWriteFailure(unittest.TestCase):
     """An unwritable output path raises through orchestrate with no partial manifest."""
 
