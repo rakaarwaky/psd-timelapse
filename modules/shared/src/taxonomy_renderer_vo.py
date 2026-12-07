@@ -371,6 +371,36 @@ def blank_texture() -> Image.Image:
     return BLANK_TEXTURE
 
 
+# Mask-degradation warning dedup. A broken sidecar (missing or corrupt) is
+# re-resolved by both rasterizers on every frame, so without dedup a 300-frame
+# render would emit 300 identical WARNING lines for one root cause. Each
+# distinct (kind, path) pair logs exactly once for the process lifetime: the
+# set only ever grows, so a second call for the same broken sidecar adds no
+# information and is suppressed — once a path has been reported, the render
+# keeps degrading to "no mask" in silence, which is the intended behavior.
+# A missing and a corrupt sidecar are keyed separately so a corrupt file is
+# not silently swallowed by a missing-file entry (or vice versa).
+_MASK_DEGRADATION_WARNED: set[str] = set()
+
+
+def _warn_mask_degradation(kind: str, mask_path: Path, layer_id: str) -> None:
+    """Emit one deduped graceful-degradation warning for a broken mask sidecar.
+
+    ``kind`` is ``"missing"`` or ``"corrupt"``; the warning fires only the
+    first time a given ``(kind, path)`` pair is seen, so repeated per-frame
+    calls for the same broken sidecar do not flood the log.
+    """
+    key = f"{kind}|{mask_path}"
+    if key in _MASK_DEGRADATION_WARNED:
+        return
+    _MASK_DEGRADATION_WARNED.add(key)
+    if kind == "missing":
+        message = "Mask texture %s missing for layer %s; rendering without mask"
+    else:
+        message = "Mask texture %s unreadable for layer %s; rendering without mask"
+    logging.getLogger(LOGGER_NAME).warning(message, mask_path, layer_id)
+
+
 def apply_mask_and_opacity(image: Image.Image, layer: SceneLayer) -> Image.Image:
     """Composite the layer mask into alpha, then scale alpha by opacity."""
     if layer.mask_texture_path:
@@ -379,18 +409,26 @@ def apply_mask_and_opacity(image: Image.Image, layer: SceneLayer) -> Image.Image
             # A dangling marker must degrade to "no mask" rather than crash the
             # frame: the sidecar may be missing when the manifest predates the
             # rasterizer that writes it, or the run directory was pruned.
-            logging.getLogger(LOGGER_NAME).warning(
-                "Mask texture %s missing for layer %s; rendering without mask",
-                layer.mask_texture_path,
-                layer.layer_id,
-            )
+            _warn_mask_degradation("missing", mask_path, layer.layer_id)
         else:
-            mask = Image.open(mask_path).convert("L")
-            if mask.size != image.size:
-                mask = mask.resize(image.size, Image.Resampling.LANCZOS)
-            alpha = image.getchannel("A")
-            merged = np.minimum(np.asarray(alpha), np.asarray(mask)).astype(np.uint8)
-            image.putalpha(Image.fromarray(merged))
+            try:
+                mask = Image.open(mask_path).convert("L")
+            except OSError:
+                # A sidecar that passes is_file() but fails to decode (truncated,
+                # zero-byte, or non-image bytes) must degrade to "no mask" just
+                # like the missing-file case. PIL raises UnidentifiedImageError
+                # (a subclass of OSError) for unrecognizable bytes and a plain
+                # OSError for a signature that parses but truncates mid-stream,
+                # so catching OSError covers both.
+                _warn_mask_degradation("corrupt", mask_path, layer.layer_id)
+            else:
+                if mask.size != image.size:
+                    mask = mask.resize(image.size, Image.Resampling.LANCZOS)
+                alpha = image.getchannel("A")
+                merged = np.minimum(np.asarray(alpha), np.asarray(mask)).astype(
+                    np.uint8
+                )
+                image.putalpha(Image.fromarray(merged))
     if layer.opacity < 1.0:
         alpha_lut = [round(i * layer.opacity) for i in range(256)]
         image.putalpha(image.getchannel("A").point(alpha_lut))

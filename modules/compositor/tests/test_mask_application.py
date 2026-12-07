@@ -94,6 +94,34 @@ def test_apply_mask_and_opacity_composites_min_alpha(tmp_path: Path) -> None:
     assert result.getpixel((0, 0))[:3] == (255, 0, 0)
 
 
+def test_apply_mask_and_opacity_mask_clamps_before_opacity(tmp_path: Path) -> None:
+    """The spec order is min(layer_alpha, mask) * opacity, not (layer*opacity) min mask.
+
+    layer alpha=200, mask=100, opacity=0.5:
+      correct  -> min(200, 100) * 0.5 = 50
+      wrong    -> min(round(200*0.5), 100) = min(100, 100) = 100
+    The test is red-capable against the wrong order (50 != 100). The opacity
+    LUT is applied to the alpha channel only, so the RGB channels are
+    preserved and the assertion isolates the min()-then-opacity ordering.
+    """
+    image = Image.new("RGBA", (4, 4), (255, 0, 0, 200))
+    mask = Image.new("L", (4, 4), 100)
+    mask_path = tmp_path / "mask-order.png"
+    mask.save(mask_path)
+
+    result = apply_mask_and_opacity(
+        image.copy(), _layer(image, opacity=0.5, mask_texture_path=str(mask_path))
+    )
+
+    pixel = result.getpixel((0, 0))
+    # min(200,100)=100, then opacity LUT round(100*0.5)=50 on alpha.
+    assert pixel[3] == 50
+    # RGB channels are untouched by the mask composite or the opacity LUT.
+    assert pixel[0] == 255
+    assert pixel[1] == 0
+    assert pixel[2] == 0
+
+
 def test_apply_mask_and_opacity_degrades_on_missing_mask(
     tmp_path: Path,
 ) -> None:
@@ -114,3 +142,27 @@ def test_apply_mask_and_opacity_none_mask_leaves_alpha_untouched() -> None:
     result = apply_mask_and_opacity(image.copy(), _layer(image))
 
     assert result.getpixel((0, 0)) == (255, 0, 0, 128)
+
+
+def test_map_layers_explicit_null_blend_mode_falls_back_to_normal(
+    tmp_path: Path,
+) -> None:
+    """An explicit null blend_mode in the manifest yields 'normal', not 'None'."""
+    image = Image.new("RGBA", (4, 4), (255, 0, 0, 255))
+    layers = {"plaque": ((0, 0, 4, 4), image)}
+    manifest = [
+        {
+            "id": "layer_0_0",
+            "name": "plaque",
+            "animation_type": "none",
+            "blend_mode": None,
+        },
+    ]
+
+    design_mockup_layers = CapabilitiesDesignMockup().map_layers(
+        layers, manifest, (4, 4), tmp_path, (0, 0)
+    )
+
+    by_id = {layer.layer_id: layer for layer in design_mockup_layers}
+    assert by_id["layer_0_0"].blend_mode == "normal"
+    assert by_id["layer_0_0"].blend_mode != "None"

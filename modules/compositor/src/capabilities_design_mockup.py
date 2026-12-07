@@ -223,7 +223,7 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
                     layer_data[0], z_index, canvas_size, scene_origin
                 )
             ),
-            blend_mode=str(manifest_layer.get("blend_mode", "normal")),
+            blend_mode=str(manifest_layer.get("blend_mode") or "normal"),
             mask_texture_path=_resolve_mask_texture_path(
                 manifest_layer, texture_dir
             ),
