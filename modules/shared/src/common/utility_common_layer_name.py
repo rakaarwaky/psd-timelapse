@@ -1,12 +1,10 @@
-"""Layer-name inspection helpers (utility layer).
-
-A PSD document can carry layers that mark post-production effects; such a
-layer name always starts with an ``[FX]`` marker. This utility owns the single
-question — *is this a cleaned FX name?* — so no consumer re-derives the marker
-rule on its own.
-"""
+"""Layer-name inspection helpers (utility layer)."""
 
 from __future__ import annotations
+
+__all__ = [
+    "is_fx_layer",
+]
 
 
 def is_fx_layer(name: str) -> bool:
@@ -14,10 +12,9 @@ def is_fx_layer(name: str) -> bool:
 
     ``[FX]1``…``[FX]6``, lowercase ``[fx]1``, and a bare ``[FX]`` (no digit)
     all count as FX markers; a plain ``fx`` or an unrelated name does not.
+    The marker applies to the layer's own name only and never propagates to
+    the children of a group — every member must carry its own ``[FX]``
+    marker to be classified static. Safe to call with either a raw or an
+    already-cleaned name.
     """
     return name.strip().lower().startswith("[fx]")
-
-
-__all__ = [
-    "is_fx_layer",
-]

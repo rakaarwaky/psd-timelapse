@@ -25,14 +25,9 @@ class CapabilitiesLayerClassifier(ILayerClassifierProtocol):
     @staticmethod
     def classify_layer(layer: LayerVO) -> ClassificationResult:
         """Return the deterministic animation contract for one layer."""
+        # FX layers are static regardless of z-order; checked before BOTTOM.
         if is_fx_layer(layer.display_name):
-            return ClassificationResult(
-                category="FX",
-                reveal_style=RevealStyleVO.NONE,
-                reason="FX layer (always-on, no motion)",
-                motion="",
-                source_direction="",
-            )
+            return CapabilitiesLayerClassifier._fx_result()
         if layer.z_layer == ZLayer.BOTTOM:
             return CapabilitiesLayerClassifier._background_result()
 
@@ -77,6 +72,16 @@ class CapabilitiesLayerClassifier(ILayerClassifierProtocol):
         return "bottom-right" if previous == "bottom-left" else "bottom-left"
 
     # ─── Block 3: Module Helpers ───
+    @staticmethod
+    def _fx_result() -> ClassificationResult:
+        return ClassificationResult(
+            category="FX",
+            reveal_style=RevealStyleVO.NONE,
+            reason="FX layer (always-on, no motion)",
+            motion="",
+            source_direction="",
+        )
+
     @staticmethod
     def _background_result() -> ClassificationResult:
         return ClassificationResult(
