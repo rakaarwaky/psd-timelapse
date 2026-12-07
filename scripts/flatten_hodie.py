@@ -24,9 +24,9 @@ from pathlib import Path
 
 warnings.filterwarnings("ignore")
 
-from PIL import Image  # noqa: E402
-from psd_tools import PSDImage  # noqa: E402
-from psd_tools.api.layers import PixelLayer  # noqa: E402
+from PIL import Image
+from psd_tools import PSDImage
+from psd_tools.api.layers import PixelLayer
 
 SRC = Path("/home/raka/Downloads/Hodie1.psd")
 DST = Path("/home/raka/Downloads/Hodie1_flat.psd")

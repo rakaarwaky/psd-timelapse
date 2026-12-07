@@ -2,6 +2,24 @@
 
 This changelog shows the current release in full plus a summary of the previous release.
 Older releases are available as git tags.
+## [1.4.5] - 2026-12-07
+
+### Fixed
+
+- *(aes)* Align FRD protocol counts and orchestrator subsystem counts (#494)
+- *(compositor)* Align brush cursor sweep with reveal direction for horizontal layers (#496)
+- *(compositor)* Increase active-layer zoom base from 1.6 to 2.5 (#498)
+- *(compositor)* Make outro retreat diagonally instead of straight-back-then-slide (#500)
+
+### Other
+
+- Update sycan-front-shirt PSD fixture and add PNG
+- Add script to flatten Hodie1.psd into flat-layer PSD
+
+- Flattens three design panels into eight pixel-only top-level layers
+- Bakes effects, masks, and blend modes into pixels so the pipeline
+  can consume them without group support
+- Writes a new file, leaving the original PSD untouched
 ## [1.4.4] - 2026-12-06
 
 ### Fixed
@@ -39,17 +57,3 @@ Replace header profile chip with glass login/logout action
 - Update header unit tests to assert the chip no longer renders and the
   glass action has the expected classes in both logged-in and logged-out
   states
-## [1.4.3] - 2026-11-28
-
-### Fixed
-
-- Run Vite proxy test in node environment
-- Tautological secure assertion in Vite proxy regression test
-
-### Other
-
-- Disable uvicorn access logging in API server
-
-Reduce log noise from per-request access lines, keeping API server output cleaner during local operation.
-- Add Vite dev-server proxy for /api to psd-api :8000
-- Simplify Vite proxy regression test casts
