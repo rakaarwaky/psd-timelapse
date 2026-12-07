@@ -2,10 +2,6 @@
 
 from __future__ import annotations
 
-__all__ = [
-    "is_fx_layer",
-]
-
 
 def is_fx_layer(name: str) -> bool:
     """Return True when a cleaned layer name begins with ``[FX]``.
@@ -18,3 +14,8 @@ def is_fx_layer(name: str) -> bool:
     already-cleaned name.
     """
     return name.strip().lower().startswith("[fx]")
+
+
+__all__ = [
+    "is_fx_layer",
+]
