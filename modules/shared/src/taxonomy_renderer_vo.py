@@ -1,6 +1,7 @@
 """Consolidated taxonomy value objects for the renderer domain."""
 
 import hashlib
+import logging
 import os
 import weakref
 from collections import OrderedDict
@@ -14,6 +15,7 @@ import numpy as np
 from PIL import Image
 
 from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.taxonomy_compositor_constant import (
     TEXTURE_STORE_MAX_BYTES,
 )
@@ -371,13 +373,24 @@ def blank_texture() -> Image.Image:
 
 def apply_mask_and_opacity(image: Image.Image, layer: SceneLayer) -> Image.Image:
     """Composite the layer mask into alpha, then scale alpha by opacity."""
-    if layer.mask_texture_path is not None:
-        mask = Image.open(Path(layer.mask_texture_path)).convert("L")
-        if mask.size != image.size:
-            mask = mask.resize(image.size, Image.Resampling.LANCZOS)
-        alpha = image.getchannel("A")
-        merged = np.minimum(np.asarray(alpha), np.asarray(mask)).astype(np.uint8)
-        image.putalpha(Image.fromarray(merged))
+    if layer.mask_texture_path:
+        mask_path = Path(layer.mask_texture_path)
+        if not mask_path.is_file():
+            # A dangling marker must degrade to "no mask" rather than crash the
+            # frame: the sidecar may be missing when the manifest predates the
+            # rasterizer that writes it, or the run directory was pruned.
+            logging.getLogger(LOGGER_NAME).warning(
+                "Mask texture %s missing for layer %s; rendering without mask",
+                layer.mask_texture_path,
+                layer.layer_id,
+            )
+        else:
+            mask = Image.open(mask_path).convert("L")
+            if mask.size != image.size:
+                mask = mask.resize(image.size, Image.Resampling.LANCZOS)
+            alpha = image.getchannel("A")
+            merged = np.minimum(np.asarray(alpha), np.asarray(mask)).astype(np.uint8)
+            image.putalpha(Image.fromarray(merged))
     if layer.opacity < 1.0:
         alpha_lut = [round(i * layer.opacity) for i in range(256)]
         image.putalpha(image.getchannel("A").point(alpha_lut))

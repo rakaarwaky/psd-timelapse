@@ -70,6 +70,16 @@ from modules.shared.src.utility_texture_registry import (
 RevealCache = OrderedDict[tuple[str, float, float, tuple[int, int]], Image.Image]
 
 
+def _resolve_mask_texture_path(
+    manifest_layer: Mapping[str, object], texture_dir: Path
+) -> str | None:
+    """Resolve a manifest-relative mask marker against the scene texture dir."""
+    marker = manifest_layer.get("mask_texture_path")
+    if not marker:
+        return None
+    return str(texture_dir / str(marker))
+
+
 # ─── Block 1: Module Declaration ───
 class CapabilitiesDesignMockup(IDesignMockupProtocol):
     """Create renderer-ready design mockup planes from the canonical scripting manifest."""
@@ -212,6 +222,10 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
                 position=scene_position_for_bounds(
                     layer_data[0], z_index, canvas_size, scene_origin
                 )
+            ),
+            blend_mode=str(manifest_layer.get("blend_mode", "normal")),
+            mask_texture_path=_resolve_mask_texture_path(
+                manifest_layer, texture_dir
             ),
             visible=True,
         )
