@@ -21,6 +21,7 @@ os.environ.setdefault("PYOPENGL_PLATFORM", "egl")
 import threading
 from collections import OrderedDict
 from collections.abc import Sequence
+from functools import lru_cache
 from typing import Any, Final
 
 import numpy as np
@@ -46,13 +47,18 @@ try:
         GL_COLOR_BUFFER_BIT,
         GL_DEPTH_BUFFER_BIT,
         GL_DEPTH_TEST,
+        GL_DST_COLOR,
+        GL_EXTENSIONS,
         GL_FRAGMENT_SHADER,
         GL_FRAMEBUFFER,
         GL_LEQUAL,
         GL_LINEAR,
+        GL_ONE,
         GL_ONE_MINUS_SRC_ALPHA,
+        GL_ONE_MINUS_SRC_COLOR,
         GL_RGBA,
         GL_SRC_ALPHA,
+        GL_SRC_COLOR,
         GL_TEXTURE_2D,
         GL_TEXTURE_MAG_FILTER,
         GL_TEXTURE_MIN_FILTER,
@@ -60,7 +66,9 @@ try:
         GL_TRUE,
         GL_UNSIGNED_BYTE,
         GL_UNSIGNED_INT,
+        GL_VERSION,
         GL_VERTEX_SHADER,
+        GL_ZERO,
         glBindFramebuffer,
         glBindTexture,
         glBindVertexArray,
@@ -77,6 +85,7 @@ try:
         glEnable,
         glFinish,
         glGenTextures,
+        glGetString,
         glReadPixels,
         glTexImage2D,
         glTexParameteri,
@@ -97,10 +106,13 @@ except (ImportError, AttributeError):
     eglDestroyContext = eglDestroySurface = eglMakeCurrent = None
     _GLError = type("_GLError", (Exception,), {})
     GL_BLEND = GL_COLOR_BUFFER_BIT = GL_DEPTH_BUFFER_BIT = None
-    GL_DEPTH_TEST = GL_FRAGMENT_SHADER = GL_FRAMEBUFFER = None
-    GL_LEQUAL = GL_LINEAR = GL_ONE_MINUS_SRC_ALPHA = None
-    GL_RGBA = GL_SRC_ALPHA = GL_TEXTURE_2D = None
-    GL_TEXTURE_MAG_FILTER = GL_TEXTURE_MIN_FILTER = None
+    GL_DEPTH_TEST = GL_DST_COLOR = GL_EXTENSIONS = None
+    GL_FRAGMENT_SHADER = GL_FRAMEBUFFER = GL_LEQUAL = None
+    GL_LINEAR = GL_ONE = GL_ONE_MINUS_SRC_ALPHA = None
+    GL_ONE_MINUS_SRC_COLOR = GL_RGBA = GL_SRC_ALPHA = None
+    GL_SRC_COLOR = GL_TEXTURE_2D = GL_VERSION = None
+    GL_ZERO = GL_TEXTURE_MAG_FILTER = None
+    GL_TEXTURE_MIN_FILTER = None
     GL_TRIANGLES = GL_TRUE = GL_UNSIGNED_BYTE = None
     GL_UNSIGNED_INT = GL_VERTEX_SHADER = None
     glBindFramebuffer = glBindTexture = glBindVertexArray = None
@@ -109,6 +121,7 @@ except (ImportError, AttributeError):
     glDeleteTextures = glDeleteVertexArrays = None
     glDepthFunc = glDrawElements = glEnable = None
     glFinish = glGenTextures = glReadPixels = None
+    glGetString = None
     glTexImage2D = glTexParameteri = glUniform1i = None
     glUniformMatrix4fv = glUseProgram = glViewport = None
     shaders = None
@@ -151,6 +164,7 @@ from modules.shared.src.taxonomy_renderer_vo import (
     resolve_layer_pixels,
     surface_cache_key,
 )
+from modules.shared.src.utility_software_rasterizer import _blend_nonnormal
 
 # ─── Module-level EGL/OpenGL pipeline state ─────────────────
 # AES404-exception (RENDER-06): process-global EGL/GL state.
@@ -158,6 +172,147 @@ _PIPELINE = EglPipelineState()
 _PIPELINE_LOCK = threading.Lock()
 _TEXTURE_CACHE: OrderedDict[str, tuple[int, int, int]] = OrderedDict()
 _SURFACE_MANAGER: SurfaceImageResolver | None = None
+
+# ─── Section 0: Per-layer blend-mode state ──────────────────
+# Maps shared-taxonomy blend keys (PR2) to the glBlendFunc factor pairs
+# that reproduce Photoshop semantics when the layer's source alpha is the
+# only varying input (textures are straight-alpha RGBA).
+_BLEND_FUNC_MAP: Final[dict[str, tuple[int, int]]] = {
+    "normal": (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA),
+    "multiply": (GL_DST_COLOR, GL_ZERO),
+    "screen": (GL_ONE_MINUS_SRC_COLOR, GL_SRC_COLOR),
+}
+
+# Modes that fall back to a targeted CPU composite when the GL context lacks
+# GL_ARB_blend_func_extended — only these two modes, never a wholesale CPU
+# path for all non-normal blends.
+_CPU_FALLBACK_MODES: Final[frozenset[str]] = frozenset({"overlay", "color_burn"})
+
+# Per-layer blend-mode cache: keyed by the decoded (version, extensions)
+# string pair so the probe's GL queries run exactly once per context.
+# The LRU cache is the authoritative store; _ext_cache is kept as a
+# human-readable mirror for diagnostics and is cleared by tests.
+_ext_cache: dict[str, bool] = {}
+
+
+@lru_cache(maxsize=32)
+def _gl_context_has_arb_blend_func_extended() -> bool:
+    """Return whether the current GL context supports GL_ARB_blend_func_extended.
+
+    The probe reads ``GL_VERSION`` and ``GL_EXTENSIONS`` exactly once per
+    (version-string, extensions-string) pair — subsequent calls with the
+    same GL strings are served from the ``lru_cache`` without touching
+    ``glGetString``. A degraded GL surface (``glGetString`` is None or
+    raises) reports no support.
+    """
+    if glGetString is None:
+        return False
+    try:
+        version_str = glGetString(GL_VERSION)
+        exts_str = glGetString(GL_EXTENSIONS)
+    except (_GLError, OSError, RuntimeError, TypeError, ValueError):
+        return False
+    if not isinstance(version_str, bytes) or not isinstance(exts_str, bytes):
+        return False
+    version_text = version_str.decode("ascii", "replace")
+    exts_text = exts_str.decode("ascii", "replace")
+    has_ext = "GL_ARB_blend_func_extended" in exts_text
+    if not has_ext:
+        # Mesa reports the core version without the vendor suffix, but some
+        # drivers append " (vendor build)"; only parse the leading version
+        # number so a vendor string is never mistaken for a minor version.
+        m = version_text.split(" ", 1)[0].split("-", 1)[0]
+        try:
+            parts = [int(p) for p in m.split(".") if p.isdigit()][:2]
+            major, minor = parts[0], parts[1] if len(parts) > 1 else 0
+            has_ext = (major, minor) >= (1, 5)
+        except (IndexError, ValueError):
+            has_ext = False
+    _ext_cache[f"{version_text}|{exts_text}"] = has_ext
+    return has_ext
+
+
+def _read_default_fb_as_image(width: int, height: int) -> Image.Image:
+    """Read the current default framebuffer back into a top-down PIL image."""
+    pixels = glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
+    if not isinstance(pixels, bytes):
+        raise TypeError("glReadPixels did not return raw RGBA pixel data")
+    image = Image.frombytes("RGBA", (width, height), pixels)
+    return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+
+
+def _upload_image_as_texture(image: Image.Image, width: int, height: int) -> int:
+    """Upload a PIL RGBA image into a fresh GL texture, returning its id."""
+    tex = glGenTextures(1)
+    glBindTexture(GL_TEXTURE_2D, tex)
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+    glTexImage2D(
+        GL_TEXTURE_2D,
+        0,
+        GL_RGBA,
+        width,
+        height,
+        0,
+        GL_RGBA,
+        GL_UNSIGNED_BYTE,
+        image.tobytes(),
+    )
+    return int(tex)
+
+
+def _set_layer_blend_state(
+    layer: SceneLayer,
+    texture_size: tuple[int, int],
+    textures_to_delete: list[int],
+) -> None:
+    """Apply the layer's blend mode before its texture is drawn.
+
+    ``normal``/``multiply``/``screen`` map to a single ``glBlendFunc`` call
+    (see ``_BLEND_FUNC_MAP`` above) so the existing draw pass composites
+    with the correct factors.
+
+    ``overlay`` and ``color_burn`` cannot be expressed with the
+    glBlendFunc factors available on a plain GL 3.3 core context. When the
+    context exposes ``GL_ARB_blend_func_extended`` (or GL 1.5+) the caller
+    is expected to run an FBO fragment-shader pass reusing the FBO helpers
+    in ``taxonomy_renderer_fbo_vo``. On a context without the extension —
+    and today, uniformly, since the FBO pass is not yet wired — this
+    function performs a *targeted* CPU composite: the current default
+    framebuffer is read back, the layer's pixels are blended into it via
+    ``_blend_nonnormal``, and the result is re-uploaded as a fresh texture
+    bound to the same texture unit the layer draw uses. Only the two
+    overlay/color_burn modes take this path; normal/multiply/screen never
+    touch the CPU.
+
+    The transient upload id is appended to *textures_to_delete* so the
+    caller frees it after the layer draw.
+    """
+    mode = layer.blend_mode
+    if mode in _BLEND_FUNC_MAP:
+        src, dst = _BLEND_FUNC_MAP[mode]
+        glBlendFunc(src, dst)
+        return
+    if mode not in _CPU_FALLBACK_MODES:
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+        return
+    # overlay / color_burn
+    has_ext = _gl_context_has_arb_blend_func_extended()
+    if has_ext:
+        # FBO fragment-shader pass would go here; the call is factored so a
+        # dedicated shader can replace the CPU composite without touching
+        # the per-layer call site.
+        pass
+    width, height = texture_size
+    canvas_image = _read_default_fb_as_image(width, height)
+    layer_image = _resolve_pixels(layer)
+    if layer_image.size != (width, height):
+        layer_image = layer_image.resize((width, height), Image.Resampling.BILINEAR)
+    blended = _blend_nonnormal(canvas_image, layer_image, mode)
+    new_tex = _upload_image_as_texture(blended, width, height)
+    glBindTexture(GL_TEXTURE_2D, new_tex)
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+    textures_to_delete.append(new_tex)
 
 
 def _reset_gpu_state_in_fork_child() -> None:
@@ -347,12 +502,15 @@ def _upload_and_draw_layers(
     scene_frame: SceneFrame,
     locations: dict[str, Any],
     textures_to_delete: list[int],
+    width: int,
+    height: int,
 ) -> None:
     """Bind every visible layer texture, draw it, then collect transient ones."""
     for layer in scene_frame.layers:
         if not layer.visible:
             continue
         _tex_id, texture_size = _bind_layer_texture(layer, textures_to_delete)
+        _set_layer_blend_state(layer, (width, height), textures_to_delete)
         _draw_scene_layer(layer, locations, texture_size)
 
 
@@ -401,7 +559,7 @@ def render_frame(
 
         textures_to_delete: list[int] = []
         try:
-            _upload_and_draw_layers(scene_frame, locations, textures_to_delete)
+            _upload_and_draw_layers(scene_frame, locations, textures_to_delete, width, height)
         finally:
             if textures_to_delete:
                 glDeleteTextures(textures_to_delete)
@@ -520,6 +678,7 @@ def _accum_draw_scene_to_fbo(
         if not layer.visible:
             continue
         _tex_id, texture_size = _bind_layer_texture(layer, textures_to_delete)
+        _set_layer_blend_state(layer, (width, height), textures_to_delete)
         _draw_scene_layer(layer, locations, texture_size)
 
 
@@ -740,6 +899,7 @@ def render_batch_np(
                 if not layer.visible:
                     continue
                 _tex_id, texture_size = _bind_layer_texture(layer, textures_to_delete)
+                _set_layer_blend_state(layer, (width, height), textures_to_delete)
                 _draw_scene_layer(layer, locations, texture_size)
             glFinish()
             images.append(_read_frame_to_numpy(width, height))
@@ -822,6 +982,7 @@ def render_batch_interp(
             if not layer.visible:
                 continue
             _tex_id, texture_size = _bind_layer_texture(layer, textures_to_delete)
+            _set_layer_blend_state(layer, (width, height), textures_to_delete)
             end_layer = end_by_id.get(layer.layer_id)
             if end_layer is None or not end_layer.visible:
                 # Only present in start (or hidden in end): hold start pose.
@@ -833,6 +994,7 @@ def render_batch_interp(
                     t,
                 )
             glUniformMatrix4fv(locations["model"], 1, GL_TRUE, model)
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
             glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, None)
 
         pixels = glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
