@@ -3,6 +3,7 @@
 from modules.scripting.src.contract_layer_classifier_protocol import (
     ILayerClassifierProtocol,
 )
+from modules.shared.src.common.utility_common_layer_name import is_fx_layer
 from modules.shared.src.taxonomy_scripting_constant import (
     DIAGONAL_ANGLE_TOLERANCE,
     HORIZONTAL_ASPECT_RATIO_THRESHOLD,
@@ -24,6 +25,14 @@ class CapabilitiesLayerClassifier(ILayerClassifierProtocol):
     @staticmethod
     def classify_layer(layer: LayerVO) -> ClassificationResult:
         """Return the deterministic animation contract for one layer."""
+        if is_fx_layer(layer.display_name):
+            return ClassificationResult(
+                category="FX",
+                reveal_style=RevealStyleVO.NONE,
+                reason="FX layer (always-on, no motion)",
+                motion="",
+                source_direction="",
+            )
         if layer.z_layer == ZLayer.BOTTOM:
             return CapabilitiesLayerClassifier._background_result()
 
