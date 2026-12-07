@@ -47,5 +47,80 @@ class TestBlendModeKeyMapping(unittest.TestCase):
         self.assertEqual(_blend_mode_key(None), "normal")
 
 
+class _StandInMask:
+    """Minimal stand-in for a psd-tools Mask (has_real is a method)."""
+
+    def __init__(self, has_real: bool, disabled: bool = False) -> None:
+        self._has_real = has_real
+        self.disabled = disabled
+
+    def has_real(self) -> bool:
+        return self._has_real
+
+
+class _StandInLayer:
+    """Minimal stand-in carrying only the attributes _mask_texture_path reads."""
+
+    def __init__(self, name: str, mask: _StandInMask | None) -> None:
+        self.name = name
+        self.mask = mask
+
+
+class TestMaskTexturePath(unittest.TestCase):
+    """Pin the FX-only mask gate and the has_real() method call (regression
+    guard for the method-vs-property slip)."""
+
+    def test_fx_layer_with_real_enabled_mask_gets_marker(self):
+        layer = _StandInLayer("[FX]6", _StandInMask(has_real=True))
+        from modules.scripting.src.capabilities_psdtools_adapter import (
+            CapabilitiesPsdToolsAdapter,
+        )
+
+        self.assertEqual(
+            CapabilitiesPsdToolsAdapter._mask_texture_path(layer, "layer_3"),
+            "layer_3-mask.png",
+        )
+
+    def test_fx_layer_with_non_real_mask_gets_none(self):
+        layer = _StandInLayer("[FX]6", _StandInMask(has_real=False))
+        from modules.scripting.src.capabilities_psdtools_adapter import (
+            CapabilitiesPsdToolsAdapter,
+        )
+
+        self.assertIsNone(
+            CapabilitiesPsdToolsAdapter._mask_texture_path(layer, "layer_3")
+        )
+
+    def test_fx_layer_with_disabled_mask_gets_none(self):
+        layer = _StandInLayer("[FX]6", _StandInMask(has_real=True, disabled=True))
+        from modules.scripting.src.capabilities_psdtools_adapter import (
+            CapabilitiesPsdToolsAdapter,
+        )
+
+        self.assertIsNone(
+            CapabilitiesPsdToolsAdapter._mask_texture_path(layer, "layer_3")
+        )
+
+    def test_non_fx_layer_ignores_mask(self):
+        layer = _StandInLayer("sycan-front-shirt", _StandInMask(has_real=True))
+        from modules.scripting.src.capabilities_psdtools_adapter import (
+            CapabilitiesPsdToolsAdapter,
+        )
+
+        self.assertIsNone(
+            CapabilitiesPsdToolsAdapter._mask_texture_path(layer, "layer_1")
+        )
+
+    def test_fx_layer_without_mask_gets_none(self):
+        layer = _StandInLayer("[FX]2", None)
+        from modules.scripting.src.capabilities_psdtools_adapter import (
+            CapabilitiesPsdToolsAdapter,
+        )
+
+        self.assertIsNone(
+            CapabilitiesPsdToolsAdapter._mask_texture_path(layer, "layer_2")
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

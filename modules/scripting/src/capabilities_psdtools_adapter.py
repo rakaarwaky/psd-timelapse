@@ -276,11 +276,17 @@ class CapabilitiesPsdToolsAdapter(IPsdInputProtocol):
         belongs to the texture-rasterization step that owns ``texture_dir``
         (PR3 resolves the marker against ``scene_tex_dir``).
         """
-        name = sanitize_name(getattr(layer, "name", "")) or ""
+        name = sanitize_name(getattr(layer, "name", ""))
         if not is_fx_layer(name or f"Layer_{layer_id}"):
             return None
         mask = getattr(layer, "mask", None)
-        if mask is None or not getattr(mask, "has_real", False):
+        if mask is None:
+            return None
+        # psd-tools Mask.has_real is a method (Mask.has_real() -> bool), not a
+        # property; call it. Guard the call so a stand-in without the method
+        # degrades to "no mask".
+        has_real = getattr(mask, "has_real", None)
+        if callable(has_real) and not has_real():
             return None
         if getattr(mask, "disabled", False):
             return None
