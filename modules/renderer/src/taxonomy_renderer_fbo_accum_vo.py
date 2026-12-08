@@ -421,15 +421,14 @@ accum_fbo_release = RendererFboAccumHelper.accum_fbo_release
 accum_draw_scene_to_fbo = RendererFboAccumHelper.accum_draw_scene_to_fbo
 read_sample_fbo_to_image = RendererFboAccumHelper.read_sample_fbo_to_image
 render_batch_accumulated = RendererFboAccumHelper.render_batch_accumulated
-_gl_import_ok = _gl_import_ok
 
 __all__ = [
     "FboAccumState",
     "RendererFboAccumHelper",
+    "_gl_import_ok",
     "accum_draw_scene_to_fbo",
     "accum_fbo_init",
     "accum_fbo_release",
     "read_sample_fbo_to_image",
     "render_batch_accumulated",
-    "_gl_import_ok",
 ]
