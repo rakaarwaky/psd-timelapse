@@ -27,15 +27,26 @@ composite blends against the wrong buffer.
 
 from __future__ import annotations
 
+import os
 from typing import Any, Final
 
 import numpy as np
 
-# On headless CI runners (no GPU, no display) PyOpenGL's platform probe
-# raises AttributeError at import time. Stub out every symbol so the module
-# degrades gracefully; the container layer already checks the GPU import
-# status and falls back to the Pillow software rasterizer, so the GL
-# constants/functions are only ever used when the GPU path is live.
+# Headless EGL platform selection — must happen before importing OpenGL.*
+# EGL_PLATFORM=surfaceless lets eglGetDisplay(EGL_DEFAULT_DISPLAY) succeed
+# on systems without DISPLAY/Wayland. setdefault preserves user choice.
+os.environ.setdefault("EGL_PLATFORM", "surfaceless")
+# PYOPENGL_PLATFORM=egl selects the EGL platform plugin, whose
+# GetCurrentContext calls eglGetCurrentContext(), so PyOpenGL's
+# contextdata sees the native EGL context and GL wrappers resolve.
+os.environ.setdefault("PYOPENGL_PLATFORM", "egl")
+
+# ── GPU import guard ────────────────────────────────────────────────────────
+# On headless CI runners (no GPU, no display) PyOpenGL's EGL platform probe
+# calls eglGetCurrentContext on a None display object, raising AttributeError
+# at import time. Wrap the OpenGL import so the module degrades to a CPU-only
+# stub when EGL/OpenGL is unavailable; the container layer already checks for
+# None callables and falls back to the Pillow software rasterizer.
 try:
     from OpenGL.error import Error as _GLError
     from OpenGL.GL import (
@@ -64,37 +75,29 @@ try:
         glTexImage2D,
         glTexParameteri,
     )
-    _gl_import_ok = True
+    _blend_gl_import_ok = True
 except (ImportError, AttributeError):
-    _GLError = Exception
-    (
-        GL_DST_COLOR,
-        GL_EXTENSIONS,
-        GL_FRAMEBUFFER,
-        GL_LINEAR,
-        GL_ONE_MINUS_SRC_ALPHA,
-        GL_ONE_MINUS_SRC_COLOR,
-        GL_RGBA,
-        GL_SRC_ALPHA,
-        GL_SRC_COLOR,
-        GL_TEXTURE_2D,
-        GL_TEXTURE_MAG_FILTER,
-        GL_TEXTURE_MIN_FILTER,
-        GL_UNSIGNED_BYTE,
-        GL_VERSION,
-        GL_ZERO,
-        glBindFramebuffer,
-        glBindTexture,
-        glBlendFunc,
-        glDeleteTextures,
-        glGenTextures,
-        glGetString,
-        glReadPixels,
-        glTexImage2D,
-        glTexParameteri,
-    ) = (None,) * 24
-    _gl_import_ok = False
-
+    _blend_gl_import_ok = False
+    # Stub out every symbol so downstream code can reference them without
+    # NameError; the container layer checks _blend_gl_import_ok / None
+    # callables and degrades to the CPU software rasterizer.
+    _GLError = type("_GLError", (Exception,), {})
+    GL_DST_COLOR = GL_EXTENSIONS = None
+    GL_FRAMEBUFFER = None
+    GL_LINEAR = None
+    GL_ONE_MINUS_SRC_ALPHA = None
+    GL_ONE_MINUS_SRC_COLOR = None
+    GL_RGBA = None
+    GL_SRC_ALPHA = GL_SRC_COLOR = None
+    GL_TEXTURE_2D = None
+    GL_TEXTURE_MAG_FILTER = GL_TEXTURE_MIN_FILTER = None
+    GL_UNSIGNED_BYTE = None
+    GL_VERSION = GL_ZERO = None
+    glBindFramebuffer = glBindTexture = None
+    glBlendFunc = glDeleteTextures = None
+    glGenTextures = glGetString = None
+    glReadPixels = glTexImage2D = None
+    glTexParameteri = None
 from PIL import Image
 
 from modules.shared.src.taxonomy_compositor_blend_vo import blend_nonnormal
@@ -134,7 +137,7 @@ class RendererBlendHelper:
         on the no-arg signature, so the first context's answer was returned
         forever — a latent cross-context staleness bug this keyed store fixes.
         """
-        if not _gl_import_ok or glGetString is None:
+        if glGetString is None:
             return False
         try:
             version_str = glGetString(GL_VERSION)
@@ -144,11 +147,11 @@ class RendererBlendHelper:
         if not isinstance(version_str, bytes) or not isinstance(exts_str, bytes):
             return False
         version_text = version_str.decode("ascii", "replace")
-        ext_text = exts_str.decode("ascii", "replace")
-        cache_key = f"{version_text}|{ext_text}"
+        exts_text = exts_str.decode("ascii", "replace")
+        cache_key = f"{version_text}|{exts_text}"
         if cache_key in _ext_cache:
             return _ext_cache[cache_key]
-        has_ext = "GL_ARB_blend_func_extended" in ext_text
+        has_ext = "GL_ARB_blend_func_extended" in exts_text
         if not has_ext:
             # Mesa reports the core version without the vendor suffix, but some
             # drivers append " (vendor build)"; only parse the leading version
@@ -162,6 +165,7 @@ class RendererBlendHelper:
                 has_ext = False
         _ext_cache[cache_key] = has_ext
         return has_ext
+
 
     @staticmethod
     def _read_bound_fb_as_image(width: int, height: int, fbo_id: int) -> Image.Image:
@@ -178,6 +182,7 @@ class RendererBlendHelper:
             raise TypeError("glReadPixels did not return raw RGBA pixel data")
         image = Image.frombytes("RGBA", (width, height), pixels)
         return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+
 
     @staticmethod
     def _upload_image_as_texture(image: Image.Image, width: int, height: int) -> int:
@@ -199,15 +204,17 @@ class RendererBlendHelper:
         )
         return int(tex)
 
+
     @staticmethod
     def _delete_textures(ids: list[int]) -> None:
         """Delete a batch of GL texture ids, tolerating a degraded GL surface."""
-        if not ids or glDeleteTextures is None:
+        if not ids:
             return
         try:
             glDeleteTextures(ids)
         except (RuntimeError, OSError, TypeError, ValueError, _GLError):
             pass
+
 
     @staticmethod
     def _warp_layer_into_canvas(
@@ -244,6 +251,7 @@ class RendererBlendHelper:
             return True
         except (np.linalg.LinAlgError, OSError, TypeError, ValueError, ZeroDivisionError):
             return False
+
 
     @staticmethod
     def _cpu_composite_region(
@@ -286,6 +294,7 @@ class RendererBlendHelper:
             layer_image = layer_image.resize((width, height), Image.Resampling.BILINEAR)
         return blend_nonnormal(base_image, layer_image, mode)
 
+
     @staticmethod
     def _resolve_layer_image_for_cpu(
         layer: SceneLayer,
@@ -304,6 +313,7 @@ class RendererBlendHelper:
         from modules.shared.src.taxonomy_renderer_vo import resolve_layer_pixels
 
         return resolve_layer_pixels(layer)
+
 
     @staticmethod
     def _set_layer_blend_state(
@@ -330,7 +340,7 @@ class RendererBlendHelper:
         performs a *targeted* CPU composite: the currently-bound framebuffer's
         color attachment (``fbo_id``: 0 for the default, ``_sample_fbo_id`` for
         the motion-blur site) is read back, the layer's pixels are warped into it
-        using the same model-matrix math the GL draw uses (via
+        using the same model-matrix math the GL draw path uses (via
         ``_project_layer_corners`` when ``scene_frame`` is provided), blended
         with the shared ``blend_nonnormal`` taxonomy VO, and re-uploaded as a
         fresh texture bound to the same texture unit the layer draw uses. Only
@@ -341,8 +351,6 @@ class RendererBlendHelper:
         caller frees it after the layer draw.
         """
         mode = layer.blend_mode
-        if not _gl_import_ok or glBlendFunc is None:
-            return
         if mode in _BLEND_FUNC_MAP:
             src, dst = _BLEND_FUNC_MAP[mode]
             glBlendFunc(src, dst)
@@ -368,6 +376,7 @@ class RendererBlendHelper:
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
         textures_to_delete.append(new_tex)
 
+
     # ── Blend factor pairs ──
     # Maps shared-taxonomy blend keys to the glBlendFunc factor pairs that
     # reproduce Photoshop semantics when the layer's source alpha is the only
@@ -391,6 +400,7 @@ class RendererBlendHelper:
     _CPU_FALLBACK_MODES: Final[frozenset[str]] = frozenset({"overlay", "color_burn"})
 
 
+
 # Module-level aliases so existing call sites keep working unchanged.
 _gl_context_has_arb_blend_func_extended = RendererBlendHelper._gl_context_has_arb_blend_func_extended
 _read_bound_fb_as_image = RendererBlendHelper._read_bound_fb_as_image
@@ -407,7 +417,6 @@ __all__ = [
     "_delete_textures",
     "_ext_cache",
     "_gl_context_has_arb_blend_func_extended",
-    "_gl_import_ok",
     "_read_bound_fb_as_image",
     "_set_layer_blend_state",
     "_upload_image_as_texture",

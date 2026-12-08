@@ -56,6 +56,7 @@ def _mock_gl(
     monkeypatch.setattr(g, "glReadPixels", read_pixels)
     monkeypatch.setattr(g, "glTexImage2D", tex_image)
     monkeypatch.setattr(g, "glGenTextures", gen_tex)
+    monkeypatch.setattr(g, "glBindFramebuffer", MagicMock(name="glBindFramebuffer"))
     monkeypatch.setattr(g, "glBindTexture", MagicMock(name="glBindTexture"))
     monkeypatch.setattr(g, "glTexParameteri", MagicMock(name="glTexParameteri"))
     monkeypatch.setattr(g, "glDeleteTextures", MagicMock(name="glDeleteTextures"))
@@ -276,10 +277,20 @@ def test_probe_caches_the_extension_decision(
     """
     get_string = MagicMock(name="glGetString")
 
+    # Use distinct sentinels so the mock's _side_effect can key on the
+    # ``which`` argument regardless of whether the real GL constants are
+    # usable ints or None (headless stub state).
+    version_sentinel = object()
+    exts_sentinel = object()
+    monkeypatch.setattr(g, "GL_VERSION", version_sentinel)
+    monkeypatch.setattr(g, "GL_EXTENSIONS", exts_sentinel)
+
     def _side_effect(which: Any) -> bytes:
-        if which == g.GL_VERSION:
+        if which is version_sentinel:
             return b"3.3.0"
-        return b"GL_ARB_blend_func_extended GL_ARB_texture_float"
+        if which is exts_sentinel:
+            return b"GL_ARB_blend_func_extended GL_ARB_texture_float"
+        return b""
 
     get_string.side_effect = _side_effect
     # The autouse fixture already cleared the cache; reset call count.

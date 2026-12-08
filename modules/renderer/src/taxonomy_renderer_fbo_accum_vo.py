@@ -18,14 +18,25 @@ renderer-side state class and the per-frame draw loop.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Sequence
 from typing import Any, Final
 
-# On headless CI runners (no GPU, no display) PyOpenGL's platform probe
-# raises AttributeError at import time. Stub out every symbol so the module
-# degrades gracefully; the container layer already checks the GPU import
-# status and falls back to the Pillow software rasterizer, so the GL
-# constants/functions are only ever used when the GPU path is live.
+# Headless EGL platform selection — must happen before importing OpenGL.*
+# EGL_PLATFORM=surfaceless lets eglGetDisplay(EGL_DEFAULT_DISPLAY) succeed
+# on systems without DISPLAY/Wayland. setdefault preserves user choice.
+os.environ.setdefault("EGL_PLATFORM", "surfaceless")
+# PYOPENGL_PLATFORM=egl selects the EGL platform plugin, whose
+# GetCurrentContext calls eglGetCurrentContext(), so PyOpenGL's
+# contextdata sees the native EGL context and GL wrappers resolve.
+os.environ.setdefault("PYOPENGL_PLATFORM", "egl")
+
+# ── GPU import guard ────────────────────────────────────────────────────────
+# On headless CI runners (no GPU, no display) PyOpenGL's EGL platform probe
+# calls eglGetCurrentContext on a None display object, raising AttributeError
+# at import time. Wrap the OpenGL import so the module degrades to a CPU-only
+# stub when EGL/OpenGL is unavailable; the container layer already checks for
+# None callables and falls back to the Pillow software rasterizer.
 try:
     from OpenGL.error import Error as _GLError
     from OpenGL.GL import (
@@ -58,41 +69,29 @@ try:
         glUseProgram,
         glViewport,
     )
-    _gl_import_ok = True
+    _fbo_accum_gl_import_ok = True
 except (ImportError, AttributeError):
-    _GLError = Exception
-    (
-        GL_BLEND,
-        GL_COLOR_BUFFER_BIT,
-        GL_DEPTH_TEST,
-        GL_FRAMEBUFFER,
-        GL_LEQUAL,
-        GL_ONE_MINUS_SRC_ALPHA,
-        GL_RGBA,
-        GL_SRC_ALPHA,
-        GL_TRUE,
-        GL_UNSIGNED_BYTE,
-        glBindFramebuffer,
-        glBindVertexArray,
-        glBlendFunc,
-        glClear,
-        glClearColor,
-        glDeleteBuffers,
-        glDeleteFramebuffers,
-        glDeleteProgram,
-        glDeleteTextures,
-        glDeleteVertexArrays,
-        glDepthFunc,
-        glEnable,
-        glFinish,
-        glReadPixels,
-        glUniform1i,
-        glUniformMatrix4fv,
-        glUseProgram,
-        glViewport,
-    ) = (None,) * 31
-    _gl_import_ok = False
-
+    _fbo_accum_gl_import_ok = False
+    # Stub out every symbol so downstream code can reference them without
+    # NameError; the container layer checks _fbo_accum_gl_import_ok / None
+    # callables and degrades to the CPU software rasterizer.
+    _GLError = type("_GLError", (Exception,), {})
+    GL_BLEND = GL_COLOR_BUFFER_BIT = None
+    GL_DEPTH_TEST = None
+    GL_FRAMEBUFFER = None
+    GL_LEQUAL = None
+    GL_ONE_MINUS_SRC_ALPHA = None
+    GL_RGBA = GL_SRC_ALPHA = None
+    GL_TRUE = GL_UNSIGNED_BYTE = None
+    glBindFramebuffer = glBindVertexArray = None
+    glBlendFunc = glClear = None
+    glClearColor = glDeleteBuffers = None
+    glDeleteFramebuffers = glDeleteProgram = None
+    glDeleteTextures = glDeleteVertexArrays = None
+    glDepthFunc = glEnable = None
+    glFinish = glReadPixels = None
+    glUniform1i = glUniformMatrix4fv = None
+    glUseProgram = glViewport = None
 from PIL import Image
 
 from modules.renderer.src.taxonomy_renderer_blend_vo import (
@@ -138,6 +137,7 @@ class RendererFboAccumHelper:
         "active",
     )
 
+
     @staticmethod
     def _new_fbo_accum_state() -> dict[str, Any]:
         """Return a fresh FBO accumulation state dict."""
@@ -154,10 +154,10 @@ class RendererFboAccumHelper:
             "active": False,
         }
 
+
     # Backwards-compatible alias: existing code references ``FboAccumState()``
     # as a constructor. This callable returns the dict-shaped state.
     FboAccumState = _new_fbo_accum_state
-
     @staticmethod
     def _delete_gl_resource(handle: int | None, deleter: Any) -> None:
         """Safely call a GL deleter with the correct signature.
@@ -166,8 +166,6 @@ class RendererFboAccumHelper:
         in ``utility_gpu_blend``); all other handles use their own deleter.
         """
         if handle is None:
-            return
-        if deleter is None:
             return
         if deleter is glDeleteTextures:
             _delete_textures([handle])
@@ -179,6 +177,7 @@ class RendererFboAccumHelper:
                 deleter(1, [handle])
         except (RuntimeError, OSError, TypeError, ValueError, _GLError):
             pass
+
 
     @staticmethod
     def accum_fbo_init(state: dict[str, Any], width: int, height: int) -> None:
@@ -197,6 +196,7 @@ class RendererFboAccumHelper:
             state["ebo"],
         ) = create_accum_fbo_pair(width, height)
         state["active"] = True
+
 
     @staticmethod
     def accum_fbo_release(state: dict[str, Any]) -> None:
@@ -218,10 +218,13 @@ class RendererFboAccumHelper:
         state["tex_ids"] = []
         state["sample_fbo_id"] = 0
         state["sample_tex_id"] = 0
+        state["accum_program"] = 0
+        state["resolve_program"] = 0
         state["vao"] = 0
         state["vbo"] = 0
         state["ebo"] = 0
         state["active"] = False
+
 
     @staticmethod
     def accum_draw_scene_to_fbo(
@@ -260,6 +263,7 @@ class RendererFboAccumHelper:
             )
             _draw_scene_layer(layer, locations, texture_size)
 
+
     @staticmethod
     def read_sample_fbo_to_image(
         state: dict[str, Any], width: int, height: int
@@ -272,6 +276,7 @@ class RendererFboAccumHelper:
             raise TypeError("glReadPixels did not return raw RGBA pixel data")
         image = Image.frombytes("RGBA", (width, height), pixels)
         return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+
 
     @staticmethod
     def render_batch_accumulated(
@@ -326,7 +331,7 @@ class RendererFboAccumHelper:
                         "render_batch_accumulated: all frames must share the pipeline size"
                     )
 
-            RendererFboAccumHelper.accum_fbo_init(state, width, height)
+            accum_fbo_init(state, width, height)
 
             program = pipeline.program
             locations = shader_uniform_locations(program)
@@ -350,7 +355,7 @@ class RendererFboAccumHelper:
             n = len(scene_frames)
 
             if n == 1:
-                RendererFboAccumHelper.accum_draw_scene_to_fbo(
+                accum_draw_scene_to_fbo(
                     state,
                     scene_frames[0],
                     locations,
@@ -362,16 +367,14 @@ class RendererFboAccumHelper:
                     resolve_fn,
                 )
                 glBindFramebuffer(GL_FRAMEBUFFER, state["sample_fbo_id"])
-                result = RendererFboAccumHelper.read_sample_fbo_to_image(
-                    state, width, height
-                )
+                result = read_sample_fbo_to_image(state, width, height)
             else:
                 for fbo in state["fbo_ids"]:
                     glBindFramebuffer(GL_FRAMEBUFFER, fbo)
                     glClearColor(0.0, 0.0, 0.0, 0.0)
                     glClear(GL_COLOR_BUFFER_BIT)
                 for i, sf in enumerate(scene_frames):
-                    RendererFboAccumHelper.accum_draw_scene_to_fbo(
+                    accum_draw_scene_to_fbo(
                         state,
                         sf,
                         locations,
@@ -412,6 +415,7 @@ class RendererFboAccumHelper:
                 bind_surface_manager(None)
 
 
+
 # Module-level aliases so existing call sites keep working unchanged.
 _new_fbo_accum_state = RendererFboAccumHelper._new_fbo_accum_state
 _ACCUM_FBO_SIZE = RendererFboAccumHelper._ACCUM_FBO_SIZE
@@ -425,7 +429,6 @@ render_batch_accumulated = RendererFboAccumHelper.render_batch_accumulated
 __all__ = [
     "FboAccumState",
     "RendererFboAccumHelper",
-    "_gl_import_ok",
     "accum_draw_scene_to_fbo",
     "accum_fbo_init",
     "accum_fbo_release",
