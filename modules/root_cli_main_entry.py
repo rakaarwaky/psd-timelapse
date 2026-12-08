@@ -32,7 +32,6 @@ from modules.cli.src.surface_cli_diagnostics_command import DiagnosticsCommand
 from modules.cli.src.surface_cli_interactive_command import InteractiveStudio
 from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 from modules.cli.src.surface_cli_system_command import SystemCommand
-from modules.compositor.src.root_compositor_container import CompositorContainer
 from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.common.taxonomy_common_error import (
     CommonDomainError,
@@ -453,6 +452,9 @@ def _cmd_manifest(args: list[str]) -> int:
 def build_debug_command() -> DebugCommand:
     """Compose the debug command from the compositor debug aggregate."""
     from modules.cli.src.surface_cli_debug_command import DebugCommand
+    from modules.compositor.src.root_compositor_container import (
+        CompositorContainer,
+    )
 
     compositor = CompositorContainer()
     return DebugCommand(compositor.debug_aggregate)
