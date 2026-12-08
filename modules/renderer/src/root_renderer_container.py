@@ -10,13 +10,13 @@ from collections.abc import Callable, Sequence
 import numpy as np
 from PIL import Image
 
-from modules.renderer.src.agent_renderer_orchestrator import RendererOrchestrator
 from modules.renderer.src.capabilities_frame_rasterizer import (
     CapabilitiesFrameRasterizer,
 )
 from modules.renderer.src.capabilities_render_context import (
     CapabilitiesRenderContext,
 )
+from modules.renderer.src.agent_renderer_orchestrator import RendererOrchestrator
 from modules.renderer.src.capabilities_renderer_runner import RendererCapability
 from modules.renderer.src.capabilities_surface_manager import (
     CapabilitiesSurfaceManager,

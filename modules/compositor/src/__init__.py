@@ -1,42 +1,16 @@
 """Compositor bounded context package.
 
-Concrete adapters and capabilities are imported from their defining modules to
-avoid importing optional UI capabilities when the video encoder is used.
+The package ``__init__`` stays deliberately empty: a non-empty one runs
+``agent_compositor_orchestrator`` -> ``contract_compositor_aggregate`` ->
+``modules.compositor.src.<contract>*`` -> ``agent_compositor_orchestrator``
+at import time, a cycle that raises ``ImportError`` (``CompositorAggregate``
+is not yet defined) and aborts every module in this package (and thus the
+whole CLI import chain) at load. The renderer package ``__init__`` is
+kept deliberately minimal for a separate reason: it re-exports the GPU
+value objects, which pull in OpenGL at import time and crash headless
+hosts. Both stay empty so any module in this package can be imported
+directly without triggering a cross-cycle at package load; consumers
+that need a concrete class import it from its defining module directly,
+which is what the rest of the codebase already does for the renderer
+package.
 """
-
-from .agent_compositor_orchestrator import CompositorOrchestrator
-from .capabilities_camera_projection import CapabilitiesCameraProjection
-from .capabilities_canvas_mapping import CapabilitiesCanvasMapping
-from .capabilities_compositor_debug import CompositorDebugAggregateImpl
-from .capabilities_compositor_frame_composition import (
-    CapabilitiesCompositorFrameComposition,
-)
-from .capabilities_compositor_run_planning import CapabilitiesCompositorRunPlanning
-from .capabilities_compositor_runner import CompositorCapability
-from .capabilities_compositor_scene_assembly import CapabilitiesCompositorSceneAssembly
-from .capabilities_debug_inspection import CapabilitiesDebugInspection
-from .capabilities_design_mockup import CapabilitiesDesignMockup
-from .capabilities_interaction_ui import CapabilitiesInteractionUI
-from .capabilities_photoshop_ui import CapabilitiesPhotoshopUI
-from .contract_compositor_debug_protocol import ICompositorDebugProtocol
-from .root_compositor_container import CompositorContainer
-from .utility_brush_reveal import manifest_brush_progress, manifest_clip_progress
-
-__all__: list[str] = [
-    "CapabilitiesCameraProjection",
-    "CapabilitiesCanvasMapping",
-    "CapabilitiesCompositorFrameComposition",
-    "CapabilitiesCompositorRunPlanning",
-    "CapabilitiesCompositorSceneAssembly",
-    "CapabilitiesDebugInspection",
-    "CapabilitiesDesignMockup",
-    "CapabilitiesInteractionUI",
-    "CapabilitiesPhotoshopUI",
-    "CompositorCapability",
-    "CompositorContainer",
-    "CompositorDebugAggregateImpl",
-    "CompositorOrchestrator",
-    "ICompositorDebugProtocol",
-    "manifest_brush_progress",
-    "manifest_clip_progress",
-]

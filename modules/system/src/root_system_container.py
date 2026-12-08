@@ -2,8 +2,6 @@
 
 from collections.abc import Callable
 
-from modules.compositor.src.root_compositor_container import CompositorContainer
-from modules.renderer.src.root_renderer_container import RendererContainer
 from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
 from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
@@ -31,6 +29,12 @@ from modules.system.src.capabilities_system_logging import CapabilitiesSystemLog
 from modules.system.src.capabilities_system_pipeline import CapabilitiesSystemPipeline
 from modules.system.src.capabilities_system_progress import CapabilitiesSystemProgress
 from modules.system.src.capabilities_system_workspace import CapabilitiesSystemWorkspace
+
+# Loaded lazily (see _build_default_pipeline) so constructing the container for
+# a state-only command never pulls in the Compositor/Renderer import chains,
+# which touch the renderer package __init__ and OpenGL at import time.
+CompositorContainer: type | None = None
+RendererContainer: type | None = None
 
 
 class _DeferredPipeline(ISystemPipelineProtocol):
@@ -108,7 +112,26 @@ class SystemContainer:
         _ = ISystemAggregate
 
     def _build_default_pipeline(self) -> ISystemPipelineProtocol:
-        """Compose the Compositor and Renderer containers for one real render."""
+        """Compose the Compositor and Renderer containers for one real render.
+
+        Compositor and Renderer are imported inside the method: their import
+        chains pull in the renderer package ``__init__`` (which loads the GPU
+        blend/FBO value objects) and OpenGL, so a headless host crashes at
+        import time. Deferring the import means state-only commands
+        (``job status``, ``system status``, ``--help``) never pay for it.
+        """
+        global CompositorContainer, RendererContainer
+        if CompositorContainer is None:
+            from modules.compositor.src.root_compositor_container import (
+                CompositorContainer as _CompositorContainer,
+            )
+            CompositorContainer = _CompositorContainer
+        if RendererContainer is None:
+            from modules.renderer.src.root_renderer_container import (
+                RendererContainer as _RendererContainer,
+            )
+            RendererContainer = _RendererContainer
+
         config = self._configuration.load()
         render_config = PsdToMp4Config(
             width=config.output_size.width,
