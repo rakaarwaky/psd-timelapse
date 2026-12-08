@@ -79,6 +79,7 @@ _ext_cache: dict[str, bool] = {}
 class RendererBlendHelper:
     """Namespace class for the per-layer blend-mode state and CPU composite."""
 
+    @staticmethod
     def _gl_context_has_arb_blend_func_extended() -> bool:
         """Return whether the current GL context supports GL_ARB_blend_func_extended.
 
@@ -125,6 +126,7 @@ class RendererBlendHelper:
         return has_ext
 
 
+    @staticmethod
     def _read_bound_fb_as_image(width: int, height: int, fbo_id: int) -> Image.Image:
         """Read the color attachment of the currently-bound FBO into a top-down image.
 
@@ -141,6 +143,7 @@ class RendererBlendHelper:
         return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
 
 
+    @staticmethod
     def _upload_image_as_texture(image: Image.Image, width: int, height: int) -> int:
         """Upload a PIL RGBA image into a fresh GL texture, returning its id."""
         tex = glGenTextures(1)
@@ -161,6 +164,7 @@ class RendererBlendHelper:
         return int(tex)
 
 
+    @staticmethod
     def _delete_textures(ids: list[int]) -> None:
         """Delete a batch of GL texture ids, tolerating a degraded GL surface."""
         if not ids:
@@ -171,6 +175,7 @@ class RendererBlendHelper:
             pass
 
 
+    @staticmethod
     def _warp_layer_into_canvas(
         canvas: Image.Image,
         layer_image: Image.Image,
@@ -207,6 +212,7 @@ class RendererBlendHelper:
             return False
 
 
+    @staticmethod
     def _cpu_composite_region(
         layer: SceneLayer,
         fbo_id: int,
@@ -248,6 +254,7 @@ class RendererBlendHelper:
         return blend_nonnormal(base_image, layer_image, mode)
 
 
+    @staticmethod
     def _resolve_layer_image_for_cpu(
         layer: SceneLayer,
         texture_size: tuple[int, int],
@@ -267,6 +274,7 @@ class RendererBlendHelper:
         return resolve_layer_pixels(layer)
 
 
+    @staticmethod
     def _set_layer_blend_state(
         layer: SceneLayer,
         texture_size: tuple[int, int],

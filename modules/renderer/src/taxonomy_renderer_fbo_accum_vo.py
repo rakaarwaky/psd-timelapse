@@ -98,6 +98,7 @@ class RendererFboAccumHelper:
     )
 
 
+    @staticmethod
     def _new_fbo_accum_state() -> dict[str, Any]:
         """Return a fresh FBO accumulation state dict."""
         return {
@@ -117,7 +118,8 @@ class RendererFboAccumHelper:
     # Backwards-compatible alias: existing code references ``FboAccumState()``
     # as a constructor. This callable returns the dict-shaped state.
     FboAccumState = _new_fbo_accum_state
-    def _delete_gl_resource(handle: object | None, deleter: Any) -> None:
+    @staticmethod
+    def _delete_gl_resource(handle: int | None, deleter: Any) -> None:
         """Safely call a GL deleter with the correct signature.
 
         Texture ids are batched through ``_delete_textures`` (the shared helper
@@ -126,7 +128,7 @@ class RendererFboAccumHelper:
         if handle is None:
             return
         if deleter is glDeleteTextures:
-            _delete_textures([int(handle)])
+            _delete_textures([handle])
             return
         try:
             if deleter is glDeleteProgram:
@@ -137,6 +139,7 @@ class RendererFboAccumHelper:
             pass
 
 
+    @staticmethod
     def accum_fbo_init(state: dict[str, Any], width: int, height: int) -> None:
         """Create float32 accum FBOs, uint8 sample FBO, and both shader programs."""
         if state["active"]:
@@ -155,6 +158,7 @@ class RendererFboAccumHelper:
         state["active"] = True
 
 
+    @staticmethod
     def accum_fbo_release(state: dict[str, Any]) -> None:
         """Destroy all FBO accumulation resources."""
         if not state["active"]:
@@ -182,6 +186,7 @@ class RendererFboAccumHelper:
         state["active"] = False
 
 
+    @staticmethod
     def accum_draw_scene_to_fbo(
         state: dict[str, Any],
         scene_frame: SceneFrame,
@@ -219,6 +224,7 @@ class RendererFboAccumHelper:
             _draw_scene_layer(layer, locations, texture_size)
 
 
+    @staticmethod
     def read_sample_fbo_to_image(
         state: dict[str, Any], width: int, height: int
     ) -> Image.Image:
@@ -232,6 +238,7 @@ class RendererFboAccumHelper:
         return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
 
 
+    @staticmethod
     def render_batch_accumulated(
         state: dict[str, Any],
         scene_frames: Sequence[SceneFrame],
