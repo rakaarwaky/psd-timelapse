@@ -5,7 +5,7 @@ Covers the two branches of ``_set_layer_blend_state``:
 * the pure-GL branch — ``normal`` / ``multiply`` / ``screen`` resolve to a
   single ``glBlendFunc`` call with the correct factor pair;
 * the targeted CPU fallback — ``overlay`` / ``color_burn`` read the current
-  default framebuffer back, run the shared ``_blend_nonnormal`` CPU composite,
+  default framebuffer back, run the shared ``blend_nonnormal`` CPU composite,
   and re-upload the result as a fresh texture bound for the layer draw.
 
 The GL bindings and the ARB extension probe are mocked so the tests run on a
@@ -20,7 +20,7 @@ from unittest.mock import MagicMock
 import pytest
 from PIL import Image
 
-from modules.renderer.src import utility_gpu_rasterizer as g
+from modules.renderer.src import taxonomy_renderer_blend_vo as g
 from modules.shared.src.taxonomy_compositor_vo import (
     SceneLayer,
     SceneLayerKind,
@@ -40,8 +40,6 @@ def _layer(mode: str) -> SceneLayer:
 @pytest.fixture(autouse=True)
 def _clear_ext_cache(monkeypatch: pytest.MonkeyPatch) -> None:
     g._ext_cache.clear()
-    if hasattr(g, "_gl_context_has_arb_blend_func_extended"):
-        g._gl_context_has_arb_blend_func_extended.cache_clear()
 
 
 def _mock_gl(
@@ -78,10 +76,18 @@ def _patch_pixels(
     monkeypatch: pytest.MonkeyPatch,
     width: int,
     height: int,
-) -> None:
-    """Force _resolve_pixels to return a known half-transparent layer."""
+) -> Any:
+    """Force the rasterizer's ``_resolve_pixels`` to a known half-transparent layer.
+
+    Returns the patched ``_resolve_pixels`` callable so callers can pass it
+    as ``resolve_fn`` to ``_set_layer_blend_state``.
+    """
+    from modules.renderer.src import utility_gpu_rasterizer as g_raster
+
     layer_image = Image.new("RGBA", (width, height), (128, 64, 32, 200))
-    monkeypatch.setattr(g, "_resolve_pixels", lambda _l: layer_image)
+    fn = lambda _l: layer_image
+    monkeypatch.setattr(g_raster, "_resolve_pixels", fn)
+    return fn
 
 
 # ─── Pure-GL branch ────────────────────────────────────────────────────────
@@ -137,13 +143,13 @@ def test_overlay_without_extension_invokes_cpu_composite(
 
     The mocked glReadPixels yields one opaque white frame; the layer resolves
     to a half-transparent pixel. The CPU composite runs
-    ``_blend_nonnormal(canvas, layer, "overlay")`` and the result is re-uploaded
+    ``blend_nonnormal(canvas, layer, "overlay")`` and the result is re-uploaded
     as a fresh texture that the layer draw binds.
     """
     blend_func, read_pixels, _ = _mock_gl(monkeypatch, ext_available=False)
     width, height = 4, 4
     layer = _layer("overlay")
-    _patch_pixels(monkeypatch, width, height)
+    resolve_fn = _patch_pixels(monkeypatch, width, height)
     read_pixels.return_value = _make_fake_readback(width, height)
 
     calls: list[tuple[str, tuple[int, int]]] = []
@@ -154,16 +160,18 @@ def test_overlay_without_extension_invokes_cpu_composite(
         calls.append((mode, over.size))
         return Image.new("RGBA", over.size, (10, 20, 30, 255))
 
-    monkeypatch.setattr(g, "_blend_nonnormal", _fake_blend)
+    monkeypatch.setattr(g, "blend_nonnormal", _fake_blend)
     uploaded: list[int] = []
     monkeypatch.setattr(
-        g,
+        g.RendererBlendHelper,
         "_upload_image_as_texture",
         lambda img, w, h: (uploaded.append(0x1234) or 0x1234),
     )
 
     textures_to_delete: list[int] = []
-    g._set_layer_blend_state(layer, (width, height), textures_to_delete)
+    g._set_layer_blend_state(
+        layer, (width, height), textures_to_delete, resolve_fn=resolve_fn
+    )
 
     assert calls == [("overlay", (width, height))]
     assert uploaded == [0x1234]
@@ -184,7 +192,7 @@ def test_color_burn_with_extension_still_runs_targeted_cpu_composite(
     blend_func, read_pixels, _ = _mock_gl(monkeypatch, ext_available=True)
     width, height = 2, 2
     layer = _layer("color_burn")
-    _patch_pixels(monkeypatch, width, height)
+    resolve_fn = _patch_pixels(monkeypatch, width, height)
     read_pixels.return_value = _make_fake_readback(width, height)
 
     calls: list[str] = []
@@ -195,11 +203,17 @@ def test_color_burn_with_extension_still_runs_targeted_cpu_composite(
         calls.append(mode)
         return Image.new("RGBA", over.size, (0, 0, 0, 255))
 
-    monkeypatch.setattr(g, "_blend_nonnormal", _fake_blend)
-    monkeypatch.setattr(g, "_upload_image_as_texture", lambda img, w, h: 0x55)
+    monkeypatch.setattr(g, "blend_nonnormal", _fake_blend)
+    monkeypatch.setattr(
+        g.RendererBlendHelper,
+        "_upload_image_as_texture",
+        lambda img, w, h: 0x55,
+    )
 
     textures_to_delete: list[int] = []
-    g._set_layer_blend_state(layer, (width, height), textures_to_delete)
+    g._set_layer_blend_state(
+        layer, (width, height), textures_to_delete, resolve_fn=resolve_fn
+    )
 
     assert calls == ["color_burn"]
     assert textures_to_delete == [0x55]
@@ -217,7 +231,7 @@ def test_cpu_fallback_never_runs_for_gl_modes(
     calls: list[str] = []
     monkeypatch.setattr(
         g,
-        "_blend_nonnormal",
+        "blend_nonnormal",
         lambda b, o, m: calls.append(m) or Image.new("RGBA", o.size, (0, 0, 0, 255)),
     )
 
@@ -250,11 +264,15 @@ def test_probe_returns_false_when_gl_getstring_is_unavailable(
 def test_probe_caches_the_extension_decision(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The probe is cached by (version, extensions) so cost is one lookup.
+    """The probe deduplicates its compute on the (version, extensions) key.
 
-    The ``lru_cache`` decorator on the probe means the second call with
-    the same GL strings is served from the cache without re-querying
-    ``glGetString``. The autouse fixture clears the cache before each test.
+    ``_ext_cache`` is keyed on the GL version + extensions strings, so a
+    second call with the same strings reuses the stored boolean instead of
+    recomputing the ARB/GL-1.5 check. (The GL-string reads still happen —
+    they are what build the key — so this is a compute-dedupe, not a
+    read-dedupe; the pre-PR4 ``@lru_cache`` on the no-arg signature was a
+    process-global staleness bug that this keyed store replaces.) The
+    autouse fixture clears the cache before each test.
     """
     get_string = MagicMock(name="glGetString")
 
@@ -269,12 +287,10 @@ def test_probe_caches_the_extension_decision(
     monkeypatch.setattr(g, "glGetString", get_string)
 
     assert g._gl_context_has_arb_blend_func_extended() is True
-    # The first call queried GL_VERSION and GL_EXTENSIONS (2 calls).
-    assert get_string.call_count == 2
-    # The second call is served from _ext_cache: no new GL queries.
+    # The first call populated the keyed store.
+    assert "3.3.0|GL_ARB_blend_func_extended GL_ARB_texture_float" in g._ext_cache
+    # A third call with the same strings is served from the stored boolean.
     assert g._gl_context_has_arb_blend_func_extended() is True
-    assert get_string.call_count == 2
-    # The cache key is stable.
     assert "3.3.0|GL_ARB_blend_func_extended GL_ARB_texture_float" in g._ext_cache
 
 

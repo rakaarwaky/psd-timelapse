@@ -1,8 +1,10 @@
 """Unit tests for the CPU non-normal blend-mode composite.
 
-Covers ``_blend_nonnormal`` in ``modules/shared/src/utility_software_rasterizer.py``
-for all four non-normal modes with hand-crafted 2-pixel RGBA images, asserting
-exact expected RGB values:
+Covers the shared ``blend_nonnormal`` math (the formula home is
+``modules.shared.src.taxonomy_compositor_blend_vo``; the CPU software
+rasterizer's ``_blend_nonnormal`` delegates to it) for all four non-normal
+modes with hand-crafted 2-pixel RGBA images, asserting exact expected RGB
+values:
 
 * multiply / screen — via PIL.ImageChops semantics;
 * overlay / color_burn — via the hand-rolled Photoshop formulas

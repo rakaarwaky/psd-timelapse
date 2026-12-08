@@ -1,0 +1,390 @@
+"""GPU FBO motion-blur accumulation state and lifecycle (RENDER-13 option 1).
+
+Phase 1: each shutter sample is drawn into a uint8 sample FBO, then
+gamma-decoded into a float32 ping-pong accumulator with its normalized
+shutter weight. Phase 2: a resolve shader gamma-encodes back to sRGB.
+One ``glReadPixels`` replaces N CPU readbacks.
+
+Extracted from ``utility_gpu_rasterizer`` to keep that file under the
+AES301 line-count ratchet. The process-global FBO state (ids, active flag)
+lives in a plain dict (``FboAccumState`` alias) owned by the rasterizer;
+this module provides the pure functions that operate on that state.
+
+The FBO shader programs and the ``run_accum_shader`` /
+``run_resolve_shader`` runners stay in
+``modules.shared.src.taxonomy_renderer_fbo_vo``; this module owns only the
+renderer-side state class and the per-frame draw loop.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Any, Final
+
+from OpenGL.error import Error as _GLError
+from OpenGL.GL import (
+    GL_BLEND,
+    GL_COLOR_BUFFER_BIT,
+    GL_DEPTH_TEST,
+    GL_FRAMEBUFFER,
+    GL_LEQUAL,
+    GL_ONE_MINUS_SRC_ALPHA,
+    GL_RGBA,
+    GL_SRC_ALPHA,
+    GL_TRUE,
+    GL_UNSIGNED_BYTE,
+    glBindFramebuffer,
+    glBindVertexArray,
+    glBlendFunc,
+    glClear,
+    glClearColor,
+    glDeleteBuffers,
+    glDeleteFramebuffers,
+    glDeleteProgram,
+    glDeleteTextures,
+    glDeleteVertexArrays,
+    glDepthFunc,
+    glEnable,
+    glFinish,
+    glReadPixels,
+    glUniform1i,
+    glUniformMatrix4fv,
+    glUseProgram,
+    glViewport,
+)
+from PIL import Image
+
+from modules.renderer.src.taxonomy_renderer_blend_vo import (
+    _delete_textures,
+    _set_layer_blend_state,
+)
+from modules.renderer.src.taxonomy_renderer_gl_vo import (
+    _draw_scene_layer,
+    shader_uniform_locations,
+)
+from modules.shared.src.taxonomy_compositor_vo import SceneFrame
+from modules.shared.src.taxonomy_renderer_fbo_vo import (
+    create_accum_fbo_pair,
+    run_accum_shader,
+    run_resolve_shader,
+)
+from modules.shared.src.taxonomy_renderer_vo import (
+    SurfaceImageResolver,
+    look_at,
+    perspective,
+)
+
+
+class RendererFboAccumHelper:
+    """Namespace class for the FBO motion-blur accumulation state and lifecycle."""
+
+    # ── Process-global FBO accumulation state ─────────────────────
+    # AES404-exception (RENDER-06): process-global EGL/GL state.
+    # The state is a plain dict (not a dataclass) so the utility file stays
+    # class-free; the rasterizer owns the instance and passes it by reference.
+    _ACCUM_FBO_SIZE: Final = 2
+
+    _FBO_STATE_KEYS: Final = (
+        "fbo_ids",
+        "tex_ids",
+        "sample_fbo_id",
+        "sample_tex_id",
+        "accum_program",
+        "resolve_program",
+        "vao",
+        "vbo",
+        "ebo",
+        "active",
+    )
+
+
+    def _new_fbo_accum_state() -> dict[str, Any]:
+        """Return a fresh FBO accumulation state dict."""
+        return {
+            "fbo_ids": [],
+            "tex_ids": [],
+            "sample_fbo_id": 0,
+            "sample_tex_id": 0,
+            "accum_program": 0,
+            "resolve_program": 0,
+            "vao": 0,
+            "vbo": 0,
+            "ebo": 0,
+            "active": False,
+        }
+
+
+    # Backwards-compatible alias: existing code references ``FboAccumState()``
+    # as a constructor. This callable returns the dict-shaped state.
+    FboAccumState = _new_fbo_accum_state
+    def _delete_gl_resource(handle: object | None, deleter: Any) -> None:
+        """Safely call a GL deleter with the correct signature.
+
+        Texture ids are batched through ``_delete_textures`` (the shared helper
+        in ``utility_gpu_blend``); all other handles use their own deleter.
+        """
+        if handle is None:
+            return
+        if deleter is glDeleteTextures:
+            _delete_textures([int(handle)])
+            return
+        try:
+            if deleter is glDeleteProgram:
+                deleter(handle)
+            else:
+                deleter(1, [handle])
+        except (RuntimeError, OSError, TypeError, ValueError, _GLError):
+            pass
+
+
+    def accum_fbo_init(state: dict[str, Any], width: int, height: int) -> None:
+        """Create float32 accum FBOs, uint8 sample FBO, and both shader programs."""
+        if state["active"]:
+            return
+        (
+            state["fbo_ids"],
+            state["tex_ids"],
+            state["sample_fbo_id"],
+            state["sample_tex_id"],
+            state["accum_program"],
+            state["resolve_program"],
+            state["vao"],
+            state["vbo"],
+            state["ebo"],
+        ) = create_accum_fbo_pair(width, height)
+        state["active"] = True
+
+
+    def accum_fbo_release(state: dict[str, Any]) -> None:
+        """Destroy all FBO accumulation resources."""
+        if not state["active"]:
+            return
+        for fbo in state["fbo_ids"]:
+            RendererFboAccumHelper._delete_gl_resource(fbo, glDeleteFramebuffers)
+        for tex in state["tex_ids"]:
+            RendererFboAccumHelper._delete_gl_resource(tex, glDeleteTextures)
+        RendererFboAccumHelper._delete_gl_resource(state["sample_fbo_id"], glDeleteFramebuffers)
+        RendererFboAccumHelper._delete_gl_resource(state["sample_tex_id"], glDeleteTextures)
+        RendererFboAccumHelper._delete_gl_resource(state["vao"], glDeleteVertexArrays)
+        RendererFboAccumHelper._delete_gl_resource(state["vbo"], glDeleteBuffers)
+        RendererFboAccumHelper._delete_gl_resource(state["ebo"], glDeleteBuffers)
+        RendererFboAccumHelper._delete_gl_resource(state["accum_program"], glDeleteProgram)
+        RendererFboAccumHelper._delete_gl_resource(state["resolve_program"], glDeleteProgram)
+        state["fbo_ids"] = []
+        state["tex_ids"] = []
+        state["sample_fbo_id"] = 0
+        state["sample_tex_id"] = 0
+        state["accum_program"] = 0
+        state["resolve_program"] = 0
+        state["vao"] = 0
+        state["vbo"] = 0
+        state["ebo"] = 0
+        state["active"] = False
+
+
+    def accum_draw_scene_to_fbo(
+        state: dict[str, Any],
+        scene_frame: SceneFrame,
+        locations: dict[str, Any],
+        textures_to_delete: list[int],
+        width: int,
+        height: int,
+        pipeline: Any,
+        bind_layer_texture: Any,
+        resolve_fn: Any = None,
+    ) -> None:
+        """Render one SceneFrame into the uint8 sample FBO."""
+        glBindFramebuffer(GL_FRAMEBUFFER, state["sample_fbo_id"])
+        glViewport(0, 0, width, height)
+        glClearColor(0.0, 0.0, 0.0, 0.0)
+        glClear(GL_COLOR_BUFFER_BIT)
+        glEnable(GL_BLEND)
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+        glEnable(GL_DEPTH_TEST)
+        glDepthFunc(GL_LEQUAL)
+        glUseProgram(pipeline.program)
+        glBindVertexArray(pipeline.vao)
+        for layer in scene_frame.layers:
+            if not layer.visible:
+                continue
+            _tex_id, texture_size = bind_layer_texture(layer, textures_to_delete)
+            _set_layer_blend_state(
+                layer,
+                (width, height),
+                textures_to_delete,
+                fbo_id=state["sample_fbo_id"],
+                scene_frame=scene_frame,
+                resolve_fn=resolve_fn,
+            )
+            _draw_scene_layer(layer, locations, texture_size)
+
+
+    def read_sample_fbo_to_image(
+        state: dict[str, Any], width: int, height: int
+    ) -> Image.Image:
+        """Read back a uint8 sample FBO as a top-to-bottom RGBA image."""
+        glFinish()
+        glBindFramebuffer(GL_FRAMEBUFFER, state["sample_fbo_id"])
+        pixels = glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
+        if not isinstance(pixels, bytes):
+            raise TypeError("glReadPixels did not return raw RGBA pixel data")
+        image = Image.frombytes("RGBA", (width, height), pixels)
+        return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+
+
+    def render_batch_accumulated(
+        state: dict[str, Any],
+        scene_frames: Sequence[SceneFrame],
+        weights: Sequence[float],
+        surface_manager: SurfaceImageResolver | None = None,
+        pipeline: Any = None,
+        bind_layer_texture: Any = None,
+        bind_surface_manager: Any = None,
+        resolve_fn: Any = None,
+    ) -> Image.Image:
+        """Draw N shutter samples and accumulate them in a single GPU FBO pass.
+
+        ``pipeline``, ``bind_layer_texture``, ``bind_surface_manager`` and
+        ``resolve_fn`` are injected by the rasterizer so the FBO state and the
+        pipeline state stay in their respective modules.
+        """
+        if not scene_frames:
+            raise ValueError(
+                "render_batch_accumulated requires at least one scene frame"
+            )
+        if len(scene_frames) != len(weights):
+            raise ValueError(
+                f"render_batch_accumulated: {len(scene_frames)} frames, "
+                f"{len(weights)} weights — lengths must match"
+            )
+        total_weight = float(sum(weights))
+        if total_weight <= 0.0:
+            raise ValueError(
+                "render_batch_accumulated: weights must sum to a positive value"
+            )
+
+        width, height = scene_frames[0].output_size
+        inv_total = 1.0 / total_weight
+
+        if bind_surface_manager is not None:
+            bind_surface_manager(surface_manager)
+        try:
+            if pipeline is None or not pipeline.initialized:
+                raise RuntimeError(
+                    "GPU pipeline not initialized; acquire a render session first"
+                )
+            if pipeline.size != (width, height):
+                raise RuntimeError(
+                    f"GPU pipeline size {pipeline.size} does not match frame size "
+                    f"{(width, height)}"
+                )
+            for sf in scene_frames:
+                if sf.output_size != (width, height):
+                    raise RuntimeError(
+                        "render_batch_accumulated: all frames must share the pipeline size"
+                    )
+
+            accum_fbo_init(state, width, height)
+
+            program = pipeline.program
+            locations = shader_uniform_locations(program)
+
+            glEnable(GL_DEPTH_TEST)
+            glDepthFunc(GL_LEQUAL)
+            glUseProgram(program)
+            glBindVertexArray(pipeline.vao)
+            glUniform1i(locations["source_texture"], 0)
+            glUniformMatrix4fv(
+                locations["view"], 1, GL_TRUE, look_at(scene_frames[0].camera)
+            )
+            glUniformMatrix4fv(
+                locations["projection"],
+                1,
+                GL_TRUE,
+                perspective(scene_frames[0].camera, (width, height)),
+            )
+
+            textures_to_delete: list[int] = []
+            n = len(scene_frames)
+
+            if n == 1:
+                accum_draw_scene_to_fbo(
+                    state,
+                    scene_frames[0],
+                    locations,
+                    textures_to_delete,
+                    width,
+                    height,
+                    pipeline,
+                    bind_layer_texture,
+                    resolve_fn,
+                )
+                glBindFramebuffer(GL_FRAMEBUFFER, state["sample_fbo_id"])
+                result = read_sample_fbo_to_image(state, width, height)
+            else:
+                for fbo in state["fbo_ids"]:
+                    glBindFramebuffer(GL_FRAMEBUFFER, fbo)
+                    glClearColor(0.0, 0.0, 0.0, 0.0)
+                    glClear(GL_COLOR_BUFFER_BIT)
+                for i, sf in enumerate(scene_frames):
+                    accum_draw_scene_to_fbo(
+                        state,
+                        sf,
+                        locations,
+                        textures_to_delete,
+                        width,
+                        height,
+                        pipeline,
+                        bind_layer_texture,
+                        resolve_fn,
+                    )
+                    run_accum_shader(
+                        state["accum_program"],
+                        state["fbo_ids"],
+                        state["tex_ids"],
+                        state["vao"],
+                        i % _ACCUM_FBO_SIZE,
+                        (i + 1) % _ACCUM_FBO_SIZE,
+                        state["sample_tex_id"],
+                        float(weights[i]) * inv_total,
+                        width,
+                        height,
+                    )
+                result = run_resolve_shader(
+                    state["resolve_program"],
+                    state["tex_ids"],
+                    state["vao"],
+                    n % _ACCUM_FBO_SIZE,
+                    state["sample_fbo_id"],
+                    width,
+                    height,
+                )
+
+            if textures_to_delete:
+                glDeleteTextures(textures_to_delete)
+            return result
+        finally:
+            if bind_surface_manager is not None:
+                bind_surface_manager(None)
+
+
+
+# Module-level aliases so existing call sites keep working unchanged.
+_new_fbo_accum_state = RendererFboAccumHelper._new_fbo_accum_state
+_ACCUM_FBO_SIZE = RendererFboAccumHelper._ACCUM_FBO_SIZE
+FboAccumState = RendererFboAccumHelper._new_fbo_accum_state
+accum_fbo_init = RendererFboAccumHelper.accum_fbo_init
+accum_fbo_release = RendererFboAccumHelper.accum_fbo_release
+accum_draw_scene_to_fbo = RendererFboAccumHelper.accum_draw_scene_to_fbo
+read_sample_fbo_to_image = RendererFboAccumHelper.read_sample_fbo_to_image
+render_batch_accumulated = RendererFboAccumHelper.render_batch_accumulated
+
+__all__ = [
+    "FboAccumState",
+    "RendererFboAccumHelper",
+    "accum_draw_scene_to_fbo",
+    "accum_fbo_init",
+    "accum_fbo_release",
+    "read_sample_fbo_to_image",
+    "render_batch_accumulated",
+]

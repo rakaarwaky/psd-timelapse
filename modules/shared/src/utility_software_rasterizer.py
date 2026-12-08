@@ -1,16 +1,12 @@
 """CPU software rasterizer for 2.5D scene frames."""
 
-import functools
-
 import numpy as np
-from PIL import Image, ImageChops
+from PIL import Image
 
+from modules.shared.src.taxonomy_compositor_blend_vo import blend_nonnormal
 from modules.shared.src.taxonomy_compositor_vo import (
     SceneFrame,
     SceneLayer,
-)
-from modules.shared.src.taxonomy_renderer_constant import (
-    PERSPECTIVE_COEFF_CACHE_LIMIT,
 )
 from modules.shared.src.taxonomy_renderer_vo import (
     SurfaceImageResolver,
@@ -19,76 +15,22 @@ from modules.shared.src.taxonomy_renderer_vo import (
     perspective,
     resolve_layer_pixels,
 )
+from modules.shared.src.taxonomy_renderer_warp_vo import (
+    _cached_perspective_coeffs,
+    _project_layer_corners,
+)
 
-
-def find_perspective_coeffs(
-    src_points: list[tuple[float, float]],
-    dst_points: list[tuple[float, float]],
-) -> tuple[float, ...]:
-    """Solve the eight coefficients mapping src points onto dst points."""
-    matrix = []
-    for (src_x, src_y), (dst_x, dst_y) in zip(src_points, dst_points, strict=False):
-        matrix.append([dst_x, dst_y, 1, 0, 0, 0, -src_x * dst_x, -src_x * dst_y])
-        matrix.append([0, 0, 0, dst_x, dst_y, 1, -src_y * dst_x, -src_y * dst_y])
-    a_mat = np.array(matrix, dtype=np.float64)
-    b_vec = np.array([coord for pt in src_points for coord in pt], dtype=np.float64)
-    res = np.linalg.lstsq(a_mat, b_vec, rcond=None)[0]
-    return tuple(float(x) for x in res)
-
-
-@functools.lru_cache(maxsize=PERSPECTIVE_COEFF_CACHE_LIMIT)
-def _cached_perspective_coeffs(
-    src_points: tuple[tuple[float, float], ...],
-    dst_points: tuple[tuple[float, float], ...],
-) -> tuple[float, ...]:
-    """Return the perspective coefficients for one point pair, memoized.
-
-    Only successful solves are cached: ``find_perspective_coeffs`` raises
-    ``LinAlgError`` on a degenerate quad, and the exception propagates to the
-    caller exactly as it does without the cache.
-    """
-    return find_perspective_coeffs(list(src_points), list(dst_points))
-
-
-def _layer_bounding_box(
-    dst_points: list[tuple[float, float]],
-    width: int,
-    height: int,
-) -> tuple[int, int, int, int] | None:
-    """Clip projected corners to the canvas, or None when fully outside."""
-    xs = [p[0] for p in dst_points]
-    ys = [p[1] for p in dst_points]
-    min_x = max(0, int(np.floor(min(xs))))
-    min_y = max(0, int(np.floor(min(ys))))
-    max_x = min(width, int(np.ceil(max(xs))))
-    max_y = min(height, int(np.ceil(max(ys))))
-    if min_x >= max_x or min_y >= max_y:
-        return None
-    return min_x, min_y, max_x, max_y
-
-
-def _project_layer_corners(
-    mvp: np.ndarray,
-    width: int,
-    height: int,
-) -> tuple[list[tuple[float, float]], tuple[int, int, int, int] | None]:
-    """Project unit quad corners through mvp into screen points and bbox."""
-    corners_local = [
-        np.array([-0.5, 0.5, 0.0, 1.0], dtype=np.float32),
-        np.array([-0.5, -0.5, 0.0, 1.0], dtype=np.float32),
-        np.array([0.5, -0.5, 0.0, 1.0], dtype=np.float32),
-        np.array([0.5, 0.5, 0.0, 1.0], dtype=np.float32),
-    ]
-    dst_points = []
-    for corner in corners_local:
-        clip_p = mvp @ corner
-        w_clip = clip_p[3] if abs(clip_p[3]) > 1e-6 else 1e-6
-        ndc_x = clip_p[0] / w_clip
-        ndc_y = clip_p[1] / w_clip
-        screen_x = (ndc_x + 1.0) * 0.5 * width
-        screen_y = (1.0 - ndc_y) * 0.5 * height
-        dst_points.append((float(screen_x), float(screen_y)))
-    return dst_points, _layer_bounding_box(dst_points, width, height)
+# The perspective-warp math now lives in the shared taxonomy VO
+# ``taxonomy_renderer_warp_vo`` (a utility may not import a sibling utility);
+# the names are re-exported here so existing call sites and the regression
+# test's monkeypatch target keep working unchanged.
+__all__ = [
+    "_blend_nonnormal",
+    "_cached_perspective_coeffs",
+    "_project_layer_corners",
+    "_warp_layer_onto_canvas",
+    "render_scene_software",
+]
 
 
 def _warp_layer_onto_canvas(
@@ -122,40 +64,12 @@ def _warp_layer_onto_canvas(
 def _blend_nonnormal(base_img: Image.Image, overlay_img: Image.Image, mode: str) -> Image.Image:
     """Blend *overlay_img* over *base_img* with a non-normal Photoshop blend mode.
 
-    Both images must be RGBA and the same size. "multiply" and "screen" use
-    PIL.ImageChops semantics (per-channel multiply / 1-(1-a)(1-b)); "overlay"
-    and "color_burn" use the standard Photoshop per-channel formulas. The
-    result is the source-over composite of the blended RGB over the base:
-    ``out_rgb = base_rgb*(1-src_a) + blended*src_a`` so the caller can paste
-    it directly. Alpha is ``base_a + src_a*(1-base_a)``.
+    Delegates to the shared taxonomy VO so the CPU software rasterizer and the
+    GPU rasterizer's CPU-composite fallback compute identical per-channel
+    values (the math home is ``taxonomy_compositor_blend_vo``; see its module
+    docstring for the AES201 rationale).
     """
-    if mode in ("multiply", "screen"):
-        blended = (
-            ImageChops.multiply(base_img, overlay_img)
-            if mode == "multiply"
-            else ImageChops.screen(base_img, overlay_img)
-        )
-        return blended
-    base_arr = np.asarray(base_img, dtype=np.float32) / 255.0
-    ovl_arr = np.asarray(overlay_img, dtype=np.float32) / 255.0
-    src_a = ovl_arr[..., 3:4]
-    if mode == "overlay":
-        base_rgb = base_arr[..., :3]
-        ovl_rgb = ovl_arr[..., :3]
-        blended = np.where(
-            base_rgb < 0.5,
-            2.0 * base_rgb * ovl_rgb,
-            1.0 - 2.0 * (1.0 - base_rgb) * (1.0 - ovl_rgb),
-        )
-    else:  # color_burn
-        base_rgb = base_arr[..., :3]
-        ovl_rgb = ovl_arr[..., :3]
-        eps = 1e-5
-        blended = np.clip(base_rgb / (1.0 - ovl_rgb + eps), 0.0, 1.0)
-    out_rgb = base_arr[..., :3] * (1.0 - src_a) + blended * src_a
-    out_a = base_arr[..., 3:4] + src_a * (1.0 - base_arr[..., 3:4])
-    out = np.concatenate([out_rgb, out_a], axis=-1)
-    return Image.fromarray((out * 255.0).round().astype(np.uint8), mode="RGBA")
+    return blend_nonnormal(base_img, overlay_img, mode)
 
 
 def _rasterize_visible_layer(
