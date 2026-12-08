@@ -3,7 +3,7 @@
 import numpy as np
 from PIL import Image
 
-from modules.shared.src.taxonomy_compositor_blend_vo import BlendMode, blend_nonnormal
+from modules.shared.src.taxonomy_compositor_blend_vo import blend_nonnormal
 from modules.shared.src.taxonomy_compositor_vo import (
     SceneFrame,
     SceneLayer,
@@ -71,7 +71,7 @@ def _blend_nonnormal(
     values (the math home is ``taxonomy_compositor_blend_vo``; see its module
     docstring for the AES201 rationale).
     """
-    return blend_nonnormal(base_img, overlay_img, mode)  # type: ignore[arg-type]
+    return blend_nonnormal(base_img, overlay_img, mode)
 
 
 def _rasterize_visible_layer(
@@ -115,7 +115,7 @@ def _rasterize_visible_layer(
             )
         except (np.linalg.LinAlgError, OSError, TypeError, ValueError, ZeroDivisionError):
             warped = image.resize((max_x - min_x, max_y - min_y), Image.Resampling.BILINEAR)
-        blended = _blend_nonnormal(region, warped, layer.blend_mode)  # type: ignore[arg-type]
+        blended = _blend_nonnormal(region, warped, layer.blend_mode)
         # ``blended`` already carries the correct source-over alpha from
         # ``blend_nonnormal``; use ``alpha_composite`` (which honours that
         # alpha) rather than ``paste(mask=blended)`` which would double-

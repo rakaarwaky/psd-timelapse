@@ -21,12 +21,8 @@ The four blend keys the compositor emits are exactly ``multiply``, ``screen``,
 
 from __future__ import annotations
 
-from typing import Literal
-
 import numpy as np
 from PIL import Image
-
-BlendMode = Literal["multiply", "screen", "overlay", "color_burn"]
 
 # The four blend keys the compositor emits. Any other string raises
 # ValueError at dispatch — a typo like "Overlay" or "colour_burn" would
@@ -42,7 +38,7 @@ class CompositorBlendHelper:
 
     @staticmethod
     def blend_nonnormal(
-        base_img: Image.Image, overlay_img: Image.Image, mode: BlendMode
+        base_img: Image.Image, overlay_img: Image.Image, mode: str
     ) -> Image.Image:
         """Blend *overlay_img* over *base_img* with a non-normal Photoshop mode.
 
@@ -106,13 +102,6 @@ class CompositorBlendHelper:
                 f"Unknown blend mode {mode!r}; "
                 f"expected one of: {sorted(_VALID_MODES)}"
             )
-        # ``blend_nonnormal`` takes a ``BlendMode`` Literal but call sites
-        # (e.g. ``_blend_nonnormal`` in the software rasterizer, and the
-        # GPU-path CPU composite fallback) still pass ``str`` from
-        # ``SceneLayer.blend_mode`` (typed ``str = "normal"``). The runtime
-        # check above is the enforcement point; this cast narrows the type
-        # for the signature without widening the public data model.
-        mode = mode  # type: ignore[assignment]
 
         base_arr = np.asarray(base_img, dtype=np.float32) / 255.0
         ovl_arr = np.asarray(overlay_img, dtype=np.float32) / 255.0
@@ -186,7 +175,6 @@ class CompositorBlendHelper:
 blend_nonnormal = CompositorBlendHelper.blend_nonnormal
 
 __all__ = [
-    "BlendMode",
     "CompositorBlendHelper",
     "blend_nonnormal",
 ]
