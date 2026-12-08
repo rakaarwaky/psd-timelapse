@@ -37,6 +37,7 @@ class DebugFrameRequestVO:
     frame_index: int = 0
     fps: float = 30.0
     output_size: tuple[int, int] = field(default=DEBUG_OUTPUT_SIZE)
+    background: tuple[int, int, int, int] = (0, 0, 0, 255)
 
 
 @dataclass(frozen=True)

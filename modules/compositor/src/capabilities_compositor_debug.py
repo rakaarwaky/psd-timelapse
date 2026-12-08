@@ -648,6 +648,7 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
                     layers=tuple(mockup_layers),
                     frame_index=idx,
                     fps=assets.fps,
+                    background=(255, 255, 255, 255),
                 )
             )
             rendered_frames.append((idx, Image.open(frame_out).convert("RGBA")))

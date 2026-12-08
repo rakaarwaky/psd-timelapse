@@ -50,7 +50,7 @@ class CapabilitiesDebugInspection(ICompositorDebugProtocol):
             camera=request.camera,
             output_size=request.output_size,
         )
-        output = checkerboard(request.output_size)
+        output = Image.new("RGBA", request.output_size, request.background)
         output.alpha_composite(self._rasterizer.rasterize(scene_frame))
         regions = photoshop_safe_area_geometry(request.output_size)
         draw_safe_area_grid(
