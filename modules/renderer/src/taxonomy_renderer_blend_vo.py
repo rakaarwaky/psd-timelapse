@@ -27,36 +27,77 @@ composite blends against the wrong buffer.
 
 from __future__ import annotations
 
+import os
 from typing import Any, Final
 
 import numpy as np
-from OpenGL.error import Error as _GLError
-from OpenGL.GL import (
-    GL_DST_COLOR,
-    GL_EXTENSIONS,
-    GL_FRAMEBUFFER,
-    GL_LINEAR,
-    GL_ONE_MINUS_SRC_ALPHA,
-    GL_ONE_MINUS_SRC_COLOR,
-    GL_RGBA,
-    GL_SRC_ALPHA,
-    GL_SRC_COLOR,
-    GL_TEXTURE_2D,
-    GL_TEXTURE_MAG_FILTER,
-    GL_TEXTURE_MIN_FILTER,
-    GL_UNSIGNED_BYTE,
-    GL_VERSION,
-    GL_ZERO,
-    glBindFramebuffer,
-    glBindTexture,
-    glBlendFunc,
-    glDeleteTextures,
-    glGenTextures,
-    glGetString,
-    glReadPixels,
-    glTexImage2D,
-    glTexParameteri,
-)
+
+# Headless EGL platform selection — must happen before importing OpenGL.*
+# EGL_PLATFORM=surfaceless lets eglGetDisplay(EGL_DEFAULT_DISPLAY) succeed
+# on systems without DISPLAY/Wayland. setdefault preserves user choice.
+os.environ.setdefault("EGL_PLATFORM", "surfaceless")
+# PYOPENGL_PLATFORM=egl selects the EGL platform plugin, whose
+# GetCurrentContext calls eglGetCurrentContext(), so PyOpenGL's
+# contextdata sees the native EGL context and GL wrappers resolve.
+os.environ.setdefault("PYOPENGL_PLATFORM", "egl")
+
+# ── GPU import guard ────────────────────────────────────────────────────────
+# On headless CI runners (no GPU, no display) PyOpenGL's EGL platform probe
+# calls eglGetCurrentContext on a None display object, raising AttributeError
+# at import time. Wrap the OpenGL import so the module degrades to a CPU-only
+# stub when EGL/OpenGL is unavailable; the container layer already checks for
+# None callables and falls back to the Pillow software rasterizer.
+try:
+    from OpenGL.error import Error as _GLError
+    from OpenGL.GL import (
+        GL_DST_COLOR,
+        GL_EXTENSIONS,
+        GL_FRAMEBUFFER,
+        GL_LINEAR,
+        GL_ONE_MINUS_SRC_ALPHA,
+        GL_ONE_MINUS_SRC_COLOR,
+        GL_RGBA,
+        GL_SRC_ALPHA,
+        GL_SRC_COLOR,
+        GL_TEXTURE_2D,
+        GL_TEXTURE_MAG_FILTER,
+        GL_TEXTURE_MIN_FILTER,
+        GL_UNSIGNED_BYTE,
+        GL_VERSION,
+        GL_ZERO,
+        glBindFramebuffer,
+        glBindTexture,
+        glBlendFunc,
+        glDeleteTextures,
+        glGenTextures,
+        glGetString,
+        glReadPixels,
+        glTexImage2D,
+        glTexParameteri,
+    )
+    _blend_gl_import_ok = True
+except (ImportError, AttributeError):
+    _blend_gl_import_ok = False
+    # Stub out every symbol so downstream code can reference them without
+    # NameError; the container layer checks _blend_gl_import_ok / None
+    # callables and degrades to the CPU software rasterizer.
+    _GLError = type("_GLError", (Exception,), {})
+    GL_DST_COLOR = GL_EXTENSIONS = None
+    GL_FRAMEBUFFER = None
+    GL_LINEAR = None
+    GL_ONE_MINUS_SRC_ALPHA = None
+    GL_ONE_MINUS_SRC_COLOR = None
+    GL_RGBA = None
+    GL_SRC_ALPHA = GL_SRC_COLOR = None
+    GL_TEXTURE_2D = None
+    GL_TEXTURE_MAG_FILTER = GL_TEXTURE_MIN_FILTER = None
+    GL_UNSIGNED_BYTE = None
+    GL_VERSION = GL_ZERO = None
+    glBindFramebuffer = glBindTexture = None
+    glBlendFunc = glDeleteTextures = None
+    glGenTextures = glGetString = None
+    glReadPixels = glTexImage2D = None
+    glTexParameteri = None
 from PIL import Image
 
 from modules.shared.src.taxonomy_compositor_blend_vo import blend_nonnormal

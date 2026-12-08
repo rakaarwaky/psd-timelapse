@@ -18,40 +18,80 @@ renderer-side state class and the per-frame draw loop.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Sequence
 from typing import Any, Final
 
-from OpenGL.error import Error as _GLError
-from OpenGL.GL import (
-    GL_BLEND,
-    GL_COLOR_BUFFER_BIT,
-    GL_DEPTH_TEST,
-    GL_FRAMEBUFFER,
-    GL_LEQUAL,
-    GL_ONE_MINUS_SRC_ALPHA,
-    GL_RGBA,
-    GL_SRC_ALPHA,
-    GL_TRUE,
-    GL_UNSIGNED_BYTE,
-    glBindFramebuffer,
-    glBindVertexArray,
-    glBlendFunc,
-    glClear,
-    glClearColor,
-    glDeleteBuffers,
-    glDeleteFramebuffers,
-    glDeleteProgram,
-    glDeleteTextures,
-    glDeleteVertexArrays,
-    glDepthFunc,
-    glEnable,
-    glFinish,
-    glReadPixels,
-    glUniform1i,
-    glUniformMatrix4fv,
-    glUseProgram,
-    glViewport,
-)
+# Headless EGL platform selection — must happen before importing OpenGL.*
+# EGL_PLATFORM=surfaceless lets eglGetDisplay(EGL_DEFAULT_DISPLAY) succeed
+# on systems without DISPLAY/Wayland. setdefault preserves user choice.
+os.environ.setdefault("EGL_PLATFORM", "surfaceless")
+# PYOPENGL_PLATFORM=egl selects the EGL platform plugin, whose
+# GetCurrentContext calls eglGetCurrentContext(), so PyOpenGL's
+# contextdata sees the native EGL context and GL wrappers resolve.
+os.environ.setdefault("PYOPENGL_PLATFORM", "egl")
+
+# ── GPU import guard ────────────────────────────────────────────────────────
+# On headless CI runners (no GPU, no display) PyOpenGL's EGL platform probe
+# calls eglGetCurrentContext on a None display object, raising AttributeError
+# at import time. Wrap the OpenGL import so the module degrades to a CPU-only
+# stub when EGL/OpenGL is unavailable; the container layer already checks for
+# None callables and falls back to the Pillow software rasterizer.
+try:
+    from OpenGL.error import Error as _GLError
+    from OpenGL.GL import (
+        GL_BLEND,
+        GL_COLOR_BUFFER_BIT,
+        GL_DEPTH_TEST,
+        GL_FRAMEBUFFER,
+        GL_LEQUAL,
+        GL_ONE_MINUS_SRC_ALPHA,
+        GL_RGBA,
+        GL_SRC_ALPHA,
+        GL_TRUE,
+        GL_UNSIGNED_BYTE,
+        glBindFramebuffer,
+        glBindVertexArray,
+        glBlendFunc,
+        glClear,
+        glClearColor,
+        glDeleteBuffers,
+        glDeleteFramebuffers,
+        glDeleteProgram,
+        glDeleteTextures,
+        glDeleteVertexArrays,
+        glDepthFunc,
+        glEnable,
+        glFinish,
+        glReadPixels,
+        glUniform1i,
+        glUniformMatrix4fv,
+        glUseProgram,
+        glViewport,
+    )
+    _fbo_accum_gl_import_ok = True
+except (ImportError, AttributeError):
+    _fbo_accum_gl_import_ok = False
+    # Stub out every symbol so downstream code can reference them without
+    # NameError; the container layer checks _fbo_accum_gl_import_ok / None
+    # callables and degrades to the CPU software rasterizer.
+    _GLError = type("_GLError", (Exception,), {})
+    GL_BLEND = GL_COLOR_BUFFER_BIT = None
+    GL_DEPTH_TEST = None
+    GL_FRAMEBUFFER = None
+    GL_LEQUAL = None
+    GL_ONE_MINUS_SRC_ALPHA = None
+    GL_RGBA = GL_SRC_ALPHA = None
+    GL_TRUE = GL_UNSIGNED_BYTE = None
+    glBindFramebuffer = glBindVertexArray = None
+    glBlendFunc = glClear = None
+    glClearColor = glDeleteBuffers = None
+    glDeleteFramebuffers = glDeleteProgram = None
+    glDeleteTextures = glDeleteVertexArrays = None
+    glDepthFunc = glEnable = None
+    glFinish = glReadPixels = None
+    glUniform1i = glUniformMatrix4fv = None
+    glUseProgram = glViewport = None
 from PIL import Image
 
 from modules.renderer.src.taxonomy_renderer_blend_vo import (
