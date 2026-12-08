@@ -441,6 +441,7 @@ def scale_scene_layers(
             blend_mode=layer.blend_mode,
             mask_texture_path=layer.mask_texture_path,
             visible=layer.visible,
+            image_data=layer.image_data,
         )
         for layer in layers
     )
@@ -475,6 +476,7 @@ def anchor_scene_layers(
                 layer.blend_mode,
                 layer.mask_texture_path,
                 layer.visible,
+                layer.image_data,
             )
         )
     return tuple(anchored)
