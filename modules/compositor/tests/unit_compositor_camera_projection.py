@@ -142,6 +142,36 @@ def test_world_anchor_maps_output_center_to_requested_plane() -> None:
     assert anchor.z == pytest.approx(0.0)
 
 
+def test_transform_helpers_carry_inline_image_data() -> None:
+    """Scale/anchor must keep the layer's inline pixels; the registry is the
+    only other carrier, and the renderer falls back to a texture_path that was
+    never written to disk when both are lost (layer_*.png decode failures)."""
+    from PIL import Image
+
+    from modules.compositor.src.utility_camera_framing import (
+        anchor_scene_layers,
+        scale_scene_layers,
+    )
+    from modules.shared.src.taxonomy_compositor_vo import (
+        SceneLayer,
+        SceneLayerKind,
+    )
+
+    pixels = Image.new("RGBA", (4, 4), (1, 2, 3, 255))
+    layer = SceneLayer(
+        layer_id="layer_1",
+        name="layer one",
+        kind=SceneLayerKind.MOCKUP,
+        texture_path="/does/not/exist/scene-textures/layer_1.png",
+        image_data=pixels,
+    )
+    anchored = anchor_scene_layers(scale_scene_layers((layer,), 0.5), {0.0: Vector3()})
+
+    assert len(anchored) == 1
+    assert anchored[0].image_data is pixels
+    assert anchored[0].texture_path == layer.texture_path
+
+
 def test_scene_scale_matches_safe_zone_at_reference_plane_depth() -> None:
     from modules.shared.src.taxonomy_compositor_vo import (
         CanvasMapping,
