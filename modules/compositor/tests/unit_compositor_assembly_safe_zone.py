@@ -20,26 +20,30 @@ def load_fixture_layers() -> dict[str, tuple[tuple[int, int, int, int], object]]
     """Load PSD layers as test input without importing a debug runner."""
     psd = PSDImage.open(FIXTURE_PSD)
     layers: dict[str, tuple[tuple[int, int, int, int], object]] = {}
-    for layer in psd:
+    for index, layer in enumerate(psd):
         image = layer.composite()
         if image is None or layer.bbox is None:
             continue
-        name = str(layer.name).split("\x00", 1)[0]
+        layer_id = (
+            str(layer.layer_id)
+            if isinstance(layer.layer_id, int) and layer.layer_id >= 0
+            else f"layer_0_{index}"
+        )
         bbox = (
             int(layer.bbox[0]),
             int(layer.bbox[1]),
             int(layer.bbox[2]),
             int(layer.bbox[3]),
         )
-        layers[name] = (bbox, image.convert("RGBA"))
+        layers[layer_id] = (bbox, image.convert("RGBA"))
     return layers
 
 
 def test_adaptive_safe_zone_contains_design_mockup_silhouette() -> None:
     layer_images = load_fixture_layers()
     assert layer_images
-    first_layer_name = next(iter(layer_images))
-    manifest = [{"id": "layer-0", "name": first_layer_name, "animation_type": "none"}]
+    first_layer_id = next(iter(layer_images))
+    manifest = [{"id": first_layer_id, "name": "fixture", "animation_type": "none"}]
     output_size = (1080, 1920)
     document_rect = photoshop_document_rect(output_size)
     geometry = photoshop_safe_area_geometry(output_size)

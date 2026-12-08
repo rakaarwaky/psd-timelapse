@@ -47,7 +47,7 @@ def store_texture(path_str: str, image: object) -> None:
     if isinstance(image, Image.Image):
         lru_store_bounded(
             _texture_store,
-            path_str,
+            str(path_str),
             image,
             TEXTURE_STORE_LIMIT,
             TEXTURE_STORE_MAX_BYTES,
@@ -57,7 +57,7 @@ def store_texture(path_str: str, image: object) -> None:
 
 def peek_texture(path_str: str) -> Image.Image | None:
     """Return a stored texture copy, or None when absent."""
-    image = lru_lookup(_texture_store, path_str)
+    image = lru_lookup(_texture_store, str(path_str))
     if image is not None:
         return image.copy()
     return None

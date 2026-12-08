@@ -15,6 +15,7 @@ from modules.shared.src.taxonomy_compositor_constant import (
     SILHOUETTE_CACHE_MAX_BYTES,
 )
 from modules.shared.src.taxonomy_compositor_vo import (
+    RootLayerRecord,
     as_float,
     lru_lookup,
     lru_store_bounded,
@@ -257,6 +258,17 @@ def _blend_alpha_with_wipe(
     )
 
 
+def _unwrap_silhouette_payload(payload: object) -> object:
+    """Return the Pillow image behind a silhouette payload, unwrapping records.
+
+    An extracted silhouette arrives as a :class:`RootLayerRecord`; every other
+    payload (a bare image from a test) is handed through untouched.
+    """
+    if isinstance(payload, RootLayerRecord):
+        return payload.image
+    return payload
+
+
 def _get_cached_silhouette_alpha(
     cache: SilhouetteAlphaCache, silhouette_image: Image.Image
 ) -> Image.Image:
@@ -319,6 +331,9 @@ def clip_brush_to_silhouette(
     if clip_progress <= 0.0 or silhouette_layer is None:
         return image
     silhouette_bbox, silhouette_image = silhouette_layer
+    # An extracted silhouette arrives wrapped in a RootLayerRecord; unwrap it
+    # before the isinstance gate so the clip still applies (review/3 BE-004).
+    silhouette_image = _unwrap_silhouette_payload(silhouette_image)
     if not isinstance(silhouette_image, Image.Image):
         return image
     width, height = image.size

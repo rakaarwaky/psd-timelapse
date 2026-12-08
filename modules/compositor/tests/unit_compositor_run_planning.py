@@ -29,13 +29,16 @@ def _planning() -> CapabilitiesCompositorRunPlanning:
 
 
 def test_reserve_run_paths_creates_the_work_layout(tmp_path: Path) -> None:
-    """The run reserves its work folder and its texture subfolder."""
+    """The run reserves an exclusive uuid-stamped folder and its texture folder."""
     work_dir = tmp_path / "runs" / "one"
 
     paths = _planning().reserve_run_paths(Path("sycan.psd"), work_dir)
 
-    assert paths.work_dir == work_dir
-    assert paths.scene_tex_dir == work_dir / SCENE_TEXTURE_DIR
+    # BE-007: each run owns a unique subdirectory under the work dir so two
+    # processes never overwrite each other's manifests or textures.
+    assert paths.work_dir.parent == work_dir
+    assert paths.work_dir.name.startswith("sycan-")
+    assert paths.scene_tex_dir == paths.work_dir / SCENE_TEXTURE_DIR
     assert work_dir.is_dir()
     assert paths.scene_tex_dir.is_dir()
 
@@ -163,7 +166,7 @@ def test_read_generated_manifests_rejects_missing_animator_key(
 def test_archive_generated_manifests_copies_both_into_the_run_folder(
     tmp_path: Path,
 ) -> None:
-    """Both manifests land in the work directory's manifest folder for the run."""
+    """Both manifests land in the run's own manifest folder, not the parent."""
     paths = _planning().reserve_run_paths(Path("sycan.psd"), tmp_path)
     _write_manifest(paths.scripting_manifest_path, {"layers": []})
     _write_manifest(
@@ -173,7 +176,7 @@ def test_archive_generated_manifests_copies_both_into_the_run_folder(
 
     _planning().archive_generated_manifests(paths)
 
-    archived = tmp_path / "manifest"
+    archived = paths.work_dir / "manifest"
     assert sorted(path.name for path in archived.iterdir()) == sorted(
         [paths.scripting_manifest_path.name, paths.animator_manifest_path.name]
     )

@@ -228,6 +228,11 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
             scripting_data, "total_frames"
         )
 
+        if frame_index < 0 or frame_index >= total_frames:
+            raise ValueError(
+                f"Frame {frame_index} is outside the manifest range "
+                f"0..{total_frames - 1}"
+            )
         layer_images = load_psd_root_layers(psd_path)
         doc_rect = photoshop_document_rect(DEBUG_OUTPUT_SIZE)
         ui_image = self._photoshop_ui.generate_photoshop_ui(
@@ -396,6 +401,11 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
     def _target_frame_indices(frame_index: int | None, total_frames: int) -> list[int]:
         """Resolve requested indices, sampling five spread frames by default."""
         if frame_index is not None:
+            if frame_index < 0 or frame_index >= total_frames:
+                raise ValueError(
+                    f"Frame {frame_index} is outside the manifest range "
+                    f"0..{total_frames - 1}"
+                )
             return [frame_index]
         return [
             0,
