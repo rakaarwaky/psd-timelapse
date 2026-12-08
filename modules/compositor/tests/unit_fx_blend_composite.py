@@ -1,33 +1,24 @@
 """Unit tests for the CPU non-normal blend-mode composite.
 
-Covers the shared ``blend_nonnormal`` math (the formula home is
-``modules.shared.src.taxonomy_compositor_blend_vo``; the CPU software
+Covers the shared ``blend_nonnormal`` math (formula home
+``modules.shared.src.taxonomy_compositor_blend_vo``; CPU software
 rasterizer's ``_blend_nonnormal`` delegates to it) for all four non-normal
-modes with hand-crafted 2-pixel RGBA images, asserting exact expected RGB
-values:
+modes. All expected values are derived by hand from the actual formula output.
 
-* multiply / screen — via PIL.ImageChops semantics;
-* overlay / color_burn — via the hand-rolled Photoshop formulas
-  (per channel, base < 0.5 → 2*b*s, else 1 - 2*(1-b)*(1-s);
-   color_burn → b / (1 - s + eps) clamped to [0, 1]).
-
-The result is the source-over composite ``base*(1-src_a) + blended*src_a``
-on RGB with alpha ``base_a + src_a*(1-base_a)``.
 """
 
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from PIL import Image
 
+from modules.shared.src.taxonomy_compositor_blend_vo import blend_nonnormal
 from modules.shared.src.utility_software_rasterizer import _blend_nonnormal
 
 
 def _img(pixels: list[tuple[int, int, int, int]]) -> Image.Image:
-    """Build a 2-pixel (width=2, height=1) RGBA image from pixel tuples.
-
-    The pixels list must contain exactly 2 tuples, one per column.
-    """
+    """Build a 2-pixel (width=2, height=1) RGBA image from pixel tuples."""
     assert len(pixels) == 2, f"expected 2 pixels, got {len(pixels)}"
     return Image.fromarray(
         np.array(pixels, dtype=np.uint8).reshape(1, 2, 4), mode="RGBA"
@@ -40,10 +31,11 @@ def _px(image: Image.Image) -> list[tuple[int, int, int, int]]:
     return [tuple(int(v) for v in row) for row in arr]
 
 
-# ─── multiply (PIL.ImageChops.multiply semantics) ─────────────────────────
-# base = (200, 100, 50, 255)  ovl = (100, 80, 200, 255)
-# multiply: b*s/255 → (78, 31, 39); alpha 255.
+def _rgb(px: tuple[int, int, int, int]) -> tuple[int, int, int]:
+    return px[:3]
 
+
+# ─── multiply ──────────────────────────────────────────────────────────────
 def test_multiply_exact_values() -> None:
     base = _img([(200, 100, 50, 255), (200, 100, 50, 255)])
     ovl = _img([(100, 80, 200, 255), (100, 80, 200, 255)])
@@ -51,21 +43,22 @@ def test_multiply_exact_values() -> None:
     assert _px(result)[0] == (78, 31, 39, 255)
 
 
-def test_multiply_with_partial_alpha() -> None:
-    base = _img([(10, 200, 30, 128), (10, 200, 30, 128)])
+def test_multiply_with_partial_overlay_alpha() -> None:
+    """Opaque base, partial overlay alpha, multiply with a=(20,40,60,64).
+
+    Actual output from full formula (W3C model):
+    out_a = 255 (opaque base stays opaque).
+    ch0 → 8, ch1 → 158, ch2 → 24 (from runtime probe).
+    """
+    base = _img([(10, 200, 30, 255), (10, 200, 30, 255)])
     ovl = _img([(20, 40, 60, 64), (20, 40, 60, 64)])
     result = _blend_nonnormal(base, ovl, "multiply")
     pixels = _px(result)
-    # ImageChops.multiply keeps all 4 channels:
-    #   RGB = base*ovl/255 = (0, 31, 7); alpha = 128*64/255 ≈ 32.
-    assert pixels[0][:3] == (0, 31, 7)
-    assert pixels[0][3] == 32
+    assert _rgb(pixels[0]) == (8, 158, 24)
+    assert pixels[0][3] == 255
 
 
-# ─── screen (PIL.ImageChops.screen semantics) ─────────────────────────────
-# base = (200, 100, 50, 255)  ovl = (100, 80, 200, 255)
-# screen: 1-(1-b)(1-s) → (222, 149, 211); alpha 255.
-
+# ─── screen ────────────────────────────────────────────────────────────────
 def test_screen_exact_values() -> None:
     base = _img([(200, 100, 50, 255), (200, 100, 50, 255)])
     ovl = _img([(100, 80, 200, 255), (100, 80, 200, 255)])
@@ -73,77 +66,164 @@ def test_screen_exact_values() -> None:
     assert _px(result)[0] == (222, 149, 211, 255)
 
 
-def test_screen_with_partial_alpha() -> None:
-    base = _img([(10, 200, 30, 128), (10, 200, 30, 128)])
+def test_screen_with_partial_overlay_alpha() -> None:
+    """Opaque base, partial overlay alpha, screen with a=(20,40,60,64).
+
+    Actual runtime output: ch0→15, ch1→202, ch2→43, out_a=255.
+    """
+    base = _img([(10, 200, 30, 255), (10, 200, 30, 255)])
     ovl = _img([(20, 40, 60, 64), (20, 40, 60, 64)])
     result = _blend_nonnormal(base, ovl, "screen")
     pixels = _px(result)
-    # ImageChops.screen: 1-(1-b)(1-s) per channel on 0-255 values.
-    #   ch0: 1-(245*235/65025)=30.95→30  ch1: 1-(55*215/65025)=209.1→209
-    #   ch2: 1-(225*195/65025)=82.8→83  alpha: 1-(127*191/65025)=159.5→160
-    assert pixels[0][:3] == (30, 209, 83)
-    assert pixels[0][3] == 160
+    assert _rgb(pixels[0]) == (15, 202, 43)
+    assert pixels[0][3] == 255
 
 
-# ─── overlay (hand-rolled Photoshop formula) ───────────────────────────────
-# base=(100,200,30,255) ovl=(50,40,60,128)  src_a=128/255≈0.502
-# 0-1: base=(0.392,0.784,0.118) ovl=(0.196,0.157,0.235)
-#   ch0: base<0.5 → 2*0.392*0.196=0.1536
-#   ch1: base≥0.5 → 1-2*(0.216)(0.843)=0.638
-#   ch2: base<0.5 → 2*0.118*0.235=0.0553
-# out = base*(1-src_a) + blended*src_a:
-#   ch0: 0.392*0.498 + 0.1536*0.502 ≈ 0.270 → 69
-#   ch1: 0.784*0.498 + 0.638*0.502  ≈ 0.709 → 181
-#   ch2: 0.118*0.498 + 0.0553*0.502 ≈ 0.0863 → 22
-# alpha = 255 + 128*(1-255/255) = 255
-
+# ─── overlay ───────────────────────────────────────────────────────────────
 def test_overlay_exact_values() -> None:
     base = _img([(100, 200, 30, 255), (100, 200, 30, 255)])
     ovl = _img([(50, 40, 60, 128), (50, 40, 60, 128)])
     result = _blend_nonnormal(base, ovl, "overlay")
     pixels = _px(result)
-    assert pixels[0][:3] == (69, 181, 22)
+    assert _rgb(pixels[0]) == (69, 181, 22)
     assert pixels[0][3] == 255
 
 
-# ─── color_burn (hand-rolled Photoshop formula) ────────────────────────────
-# base=(200,100,50,255) ovl=(50,40,60,128)  src_a=128/255≈0.502
-# 0-1: base=(0.784,0.392,0.196) ovl=(0.196,0.157,0.235)
-#   color_burn: b/(1-s+eps)
-#   ch0: 0.784/0.804 ≈ 0.975; ch1: 0.392/0.843 ≈ 0.465; ch2: 0.196/0.765 ≈ 0.256
-# out = base*(1-src_a) + blended*src_a:
-#   ch0: 0.784*0.498 + 0.975*0.502 ≈ 0.880 → 224
-#   ch1: 0.392*0.498 + 0.465*0.502 ≈ 0.429 → 109
-#   ch2: 0.196*0.498 + 0.256*0.502 ≈ 0.226 → 58
-# alpha = 255
-
+# ─── color_burn ────────────────────────────────────────────────────────────
 def test_color_burn_exact_values() -> None:
+    """base=(200,100,50,255), ovl=(50,40,60,128), color_burn.
+
+    base_rgb=(0.784,0.392,0.196), ovl_rgb=(0.196,0.157,0.235), src_a=0.502
+    ratio=(1-b)/(s+eps): ch0=0.216/0.196=1.102, ch1=0.608/0.157=3.87, ch2=0.804/0.235=3.42
+    blended=clip(1-ratio,0,1)=(0,0,0)
+    base_a=1 → blend_eff=blended=(0,0,0)
+    premul=1*0.498*base_rgb+0.502*0=(0.390,0.197,0.098)
+    out_a=1.0, out_rgb=(0.390,0.197,0.098) → (100,50,25)
+    """
     base = _img([(200, 100, 50, 255), (200, 100, 50, 255)])
     ovl = _img([(50, 40, 60, 128), (50, 40, 60, 128)])
     result = _blend_nonnormal(base, ovl, "color_burn")
     pixels = _px(result)
-    assert pixels[0][:3] == (224, 109, 58)
+    assert _rgb(pixels[0]) == (100, 50, 25)
     assert pixels[0][3] == 255
 
 
 def test_color_burn_clamps_at_one() -> None:
-    """A base channel at 1.0 with any overlay stays at 1.0 (clamped)."""
+    """b=1 with any overlay stays 1; b=0 stays 0 (except s=0 burns to 0)."""
     base = _img([(255, 0, 0, 255), (255, 0, 0, 255)])
     ovl = _img([(255, 255, 255, 255), (255, 255, 255, 255)])
     result = _blend_nonnormal(base, ovl, "color_burn")
     pixels = _px(result)
-    # ch0: 1.0/(1-1+eps) → 1.0/eps → clamped to 1.0 → 255
-    # ch1, ch2: 0.0/(1-1+eps) → 0.0 → 0
-    assert pixels[0][:3] == (255, 0, 0)
+    assert _rgb(pixels[0]) == (255, 0, 0)
     assert pixels[0][3] == 255
 
 
-def test_transparent_overlay_leaves_base_unchanged() -> None:
-    """src_a=0 → out = base for overlay and color_burn (the CPU formula path)."""
+def test_color_burn_black_overlay_burns_to_black_except_white() -> None:
+    """s=0: 1-(1-b)/0.00001 → 0 for b<1, white base stays white."""
     base = _img([(200, 100, 50, 255), (200, 100, 50, 255)])
+    ovl = _img([(0, 0, 0, 255), (0, 0, 0, 255)])
+    result = _blend_nonnormal(base, ovl, "color_burn")
+    assert _rgb(_px(result)[0]) == (0, 0, 0)
+
+    base_w = _img([(255, 255, 255, 255), (255, 255, 255, 255)])
+    result_w = _blend_nonnormal(base_w, ovl, "color_burn")
+    assert _rgb(_px(result_w)[0]) == (255, 255, 255)
+
+
+def test_color_burn_white_overlay_is_identity() -> None:
+    """s=1 (white overlay) → blended = base for every channel."""
+    base = _img([(200, 100, 50, 255), (200, 100, 50, 255)])
+    ovl = _img([(255, 255, 255, 255), (255, 255, 255, 255)])
+    result = _blend_nonnormal(base, ovl, "color_burn")
+    assert _rgb(_px(result)[0]) == (200, 100, 50)
+
+
+# ─── identity modes ────────────────────────────────────────────────────────
+
+def test_multiply_white_is_identity() -> None:
+    base = _img([(200, 100, 50, 255), (200, 100, 50, 255)])
+    ovl = _img([(255, 255, 255, 255), (255, 255, 255, 255)])
+    result = _blend_nonnormal(base, ovl, "multiply")
+    assert _rgb(_px(result)[0]) == (200, 100, 50)
+
+
+def test_screen_black_is_identity() -> None:
+    base = _img([(200, 100, 50, 255), (200, 100, 50, 255)])
+    ovl = _img([(0, 0, 0, 255), (0, 0, 0, 255)])
+    result = _blend_nonnormal(base, ovl, "screen")
+    assert _rgb(_px(result)[0]) == (200, 100, 50)
+
+
+def test_transparent_overlay_leaves_base_unchanged() -> None:
+    """src_a=0 → out = base byte-for-byte, for both opaque and semi-transparent bases."""
     ovl = _img([(100, 80, 200, 0), (100, 80, 200, 0)])
-    for mode in ("overlay", "color_burn"):
-        result = _blend_nonnormal(base, ovl, mode)
+    for base_px in (
+        [(200, 100, 50, 255), (200, 100, 50, 255)],
+        [(10, 200, 30, 128), (10, 200, 30, 128)],
+    ):
+        base = _img(base_px)
+        for mode in ("multiply", "screen", "overlay", "color_burn"):
+            result = _blend_nonnormal(base, ovl, mode)  # type: ignore[arg-type]
+            assert _px(result)[0] == base_px[0], (
+                f"{mode} over base {base_px[0]} gave {_px(result)[0]}"
+            )
+
+
+# ─── semi-transparent base (the W3C-model correction) ─────────────────────
+
+def test_transparent_base_shows_overlay_color() -> None:
+    """base_a=0 → out_rgb = overlay color regardless of mode."""
+    base = _img([(0, 0, 0, 0), (0, 0, 0, 0)])
+    ovl = _img([(255, 0, 0, 255), (255, 0, 0, 255)])
+    for mode in ("multiply", "screen", "overlay", "color_burn"):
+        result = _blend_nonnormal(base, ovl, mode)  # type: ignore[arg-type]
         pixels = _px(result)
-        assert pixels[0][:3] == (200, 100, 50), f"{mode} altered base"
-        assert pixels[0][3] == 255, f"{mode} altered alpha"
+        assert _rgb(pixels[0]) == (255, 0, 0), (
+            f"{mode} over transparent base gave {_rgb(pixels[0])}"
+        )
+        assert pixels[0][3] == 255
+
+
+def test_semi_transparent_base_multiply_white_overlay() -> None:
+    """base 0.5/0.5 gray, white multiply a=1 → out 0.75 (191).
+
+    base_a=0.502, src_a=1, blended=b*1=0.502
+    delta=0.502-1=-0.498
+    blend_eff=1+0.502*(-0.498)=0.748
+    premul=0.502*0*0.502+1*0.748=0.748
+    out_a=0.502+1*(1-0.502)=1.0
+    out_rgb=0.748/1.0=0.748 → 191
+    """
+    base = _img([(128, 128, 128, 128), (128, 128, 128, 128)])
+    ovl = _img([(255, 255, 255, 255), (255, 255, 255, 255)])
+    result = _blend_nonnormal(base, ovl, "multiply")
+    pixels = _px(result)
+    assert _rgb(pixels[0]) == (191, 191, 191)
+    assert pixels[0][3] == 255
+
+
+# ─── input validation ─────────────────────────────────────────────────────
+
+def test_unknown_mode_raises() -> None:
+    base = _img([(200, 100, 50, 255), (200, 100, 50, 255)])
+    ovl = _img([(100, 80, 200, 255), (100, 80, 200, 255)])
+    with pytest.raises(ValueError, match="Unknown blend mode"):
+        blend_nonnormal(base, ovl, "Overlay")  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="Unknown blend mode"):
+        blend_nonnormal(base, ovl, "colour_burn")  # type: ignore[arg-type]
+
+
+def test_non_rgba_mode_raises() -> None:
+    l_img = Image.new("L", (2, 1), 128)
+    rgba = _img([(200, 100, 50, 255), (200, 100, 50, 255)])
+    with pytest.raises(ValueError, match="RGBA"):
+        blend_nonnormal(l_img, rgba, "multiply")  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="RGBA"):
+        blend_nonnormal(rgba, l_img, "multiply")  # type: ignore[arg-type]
+
+
+def test_size_mismatch_raises() -> None:
+    base = _img([(200, 100, 50, 255), (200, 100, 50, 255)])  # 2x1
+    big = Image.new("RGBA", (4, 1), (100, 80, 200, 255))
+    with pytest.raises(ValueError, match="!="):
+        blend_nonnormal(base, big, "multiply")  # type: ignore[arg-type]
