@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -35,22 +36,30 @@ class CapabilitiesCompositorRunPlanning(ICompositorRunPlanningProtocol):
     def reserve_run_paths(
         self, source_path: Path, work_dir: Path
     ) -> CompositorRunPathsVO:
-        """Create the run's work folders and name both manifests after the PSD."""
+        """Create the run's exclusive work folder and name both manifests.
+
+        Each run owns a uuid-stamped subdirectory under ``work_dir`` so two
+        independent processes given the same work directory and PSD stem no
+        longer overwrite each other's manifests and scene textures (review/3
+        BE-007); the in-process run lock only serializes one container.
+        """
         # Step 1: Resolve the work directory and make it exist.
         resolved_work_dir = work_dir.expanduser().resolve()
         resolved_work_dir.mkdir(parents=True, exist_ok=True)
-        # Step 2: Create the folder every generated scene texture lands in.
-        scene_tex_dir = resolved_work_dir / SCENE_TEXTURE_DIR
+        # Step 2: Claim an exclusive run subdirectory, then its texture folder.
+        run_id = f"{source_path.stem}-{uuid.uuid4().hex[:12]}"
+        run_dir = resolved_work_dir / run_id
+        run_dir.mkdir(parents=False, exist_ok=False)
+        scene_tex_dir = run_dir / SCENE_TEXTURE_DIR
         scene_tex_dir.mkdir(parents=True, exist_ok=True)
         # Step 3: Name both planned manifests from the source stem.
         stem = source_path.stem
         return CompositorRunPathsVO(
             source_path=source_path,
-            work_dir=resolved_work_dir,
+            work_dir=run_dir,
             scene_tex_dir=scene_tex_dir,
-            scripting_manifest_path=resolved_work_dir
-            / f"scripting-manifest-{stem}.json",
-            animator_manifest_path=resolved_work_dir / f"animator-manifest-{stem}.json",
+            scripting_manifest_path=run_dir / f"scripting-manifest-{stem}.json",
+            animator_manifest_path=run_dir / f"animator-manifest-{stem}.json",
         )
 
     def manifest_planner_vo(self, paths: CompositorRunPathsVO) -> ManifestPlannerVO:

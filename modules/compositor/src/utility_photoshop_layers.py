@@ -139,20 +139,25 @@ def _fit_layer_name(
     return display + (LAYER_NAME_ELLIPSIS if truncated else "")
 
 
+def _unwrap_thumbnail_image(payload: object) -> object:
+    """Return the Pillow image behind a thumbnail payload, unwrapping records."""
+    return payload.image if hasattr(payload, "image") else payload
+
+
 def _paste_row_thumbnail(
     shell: Image.Image,
     cache: LayerThumbnailCache,
-    layer_name: str,
+    layer_id: str,
     thumb_x: int,
     thumb_y: int,
     thumb_size: int,
     layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
 ) -> None:
     """Paste the layer thumbnail centered inside its white slot."""
-    layer_data = layer_images.get(layer_name)
+    layer_data = layer_images.get(layer_id)
     if layer_data is None:
         return
-    raw_image = layer_data[1]
+    raw_image = _unwrap_thumbnail_image(layer_data[1])
     if isinstance(raw_image, Image.Image):
         thumb_target = max(1, thumb_size - 4)
         thumbnail = _get_layer_thumbnail(cache, raw_image, thumb_target, thumb_target)
@@ -169,6 +174,7 @@ def _draw_layer_row(
     shell: Image.Image,
     draw: ImageDraw.ImageDraw,
     cache: LayerThumbnailCache,
+    layer_id: str,
     layer_name: str,
     row_rect: tuple[int, int, int, int],
     is_visible: bool,
@@ -201,7 +207,7 @@ def _draw_layer_row(
         fill=PALETTE.thumbnail_backdrop,
     )
     _paste_row_thumbnail(
-        shell, cache, layer_name, thumb_x, thumb_y, thumb_size, layer_images
+        shell, cache, layer_id, thumb_x, thumb_y, thumb_size, layer_images
     )
     text_x = thumb_x + thumb_size + 24
     draw.text(
@@ -251,6 +257,7 @@ def render_layers_rows(
             strip,
             draw,
             cache,
+            str(layer.get("id", "")),
             clean_layer_name(layer.get("name", "Layer")),
             (panel_left, panel_right, row_top - region_top, row_height),
             vis_states[len(layers) - 1 - index],
@@ -309,17 +316,34 @@ def active_layer_id(
 
 def panel_content_stamp(
     layers: Sequence[Mapping[str, object]],
-) -> tuple[tuple[str, str], ...]:
+    layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]] | None = None,
+) -> tuple[tuple[str, str] | int, ...]:
     """Identify the panel's content so another PSD cannot reuse a cached strip.
 
-    A visibility tuple alone is not enough to key a cached row strip: two renders
-    can share one visibility pattern. Layer id plus display name is what the rows
-    are drawn from, so that is what the key carries.
+    A visibility tuple alone is not enough to key a cached row strip: two
+    renders can share one visibility pattern. Each row carries the layer id
+    plus display name, and — when the source images are available — the
+    thumbnail identity the rows actually composite, so two documents that
+    share ids, names and visibility but differ in artwork key separately
+    (review/3 BE-006).
     """
-    return tuple(
-        (str(layer.get("id", "")), clean_layer_name(layer.get("name", "Layer")))
-        for layer in layers
-    )
+    stamp: list[tuple[str, str] | int] = []
+    for layer in layers:
+        layer_id = str(layer.get("id", ""))
+        name = clean_layer_name(layer.get("name", "Layer"))
+        if layer_images is not None:
+            record = layer_images.get(layer_id)
+            if record is not None:
+                payload = record[1]
+                image = payload.image if hasattr(payload, "image") else payload
+                if isinstance(image, Image.Image):
+                    # id() is the same source pin the thumbnail cache already
+                    # uses: a different source document yields a different
+                    # thumbnail object and therefore a different key.
+                    stamp.append(id(image))
+                    continue
+        stamp.append((layer_id, name))
+    return tuple(stamp)
 
 
 __all__ = [

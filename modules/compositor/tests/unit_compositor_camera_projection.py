@@ -261,8 +261,8 @@ def test_compute_frame_camera_state_amplifies_layer_pan_onto_screen() -> None:
     }
     # bounds centered far to the left / right of the scene center (750, 750).
     layer_images = {
-        "design left": ((0, 300, 200, 500), None),
-        "design right": ((1300, 300, 1500, 500), None),
+        "L": ((0, 300, 200, 500), None),
+        "R": ((1300, 300, 1500, 500), None),
     }
     # Frame 0 -> left active; frame 200 -> right active (no blend weight).
     manifest = [left, right]
@@ -374,7 +374,7 @@ def test_compute_frame_camera_state_zooms_in_for_small_action_layers() -> None:
         "visible_range": [0, 284],
     }
     # A tiny layer (40x40) -> small relative size -> large zoom -> close-up.
-    layer_images = {"brush small": ((730, 730, 770, 770), None)}
+    layer_images = {"S": ((730, 730, 770, 770), None)}
     animator = {"S": {"motion_keyframes": [{"frame": 0, "x": 750, "y": 750}]}}
 
     state = compute_frame_camera_state(

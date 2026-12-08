@@ -687,6 +687,22 @@ class CameraMotion:
 
 
 @dataclass(frozen=True)
+class RootLayerRecord:
+    """One extracted root layer: stable id, pixels, visibility, and display name.
+
+    The extraction map values a raw image alongside its stable ``layer_id`` and
+    visibility flag so consumers can resolve by the Scripting manifest id and
+    skip hidden layers instead of failing (review/3 BE-003/BE-004).
+    """
+
+    layer_id: str
+    bbox: tuple[int, int, int, int]
+    image: object
+    is_visible: bool
+    display_name: str
+
+
+@dataclass(frozen=True)
 class LayerName:
     """Human-readable layer name value object."""
 
@@ -945,6 +961,7 @@ __all__ = [
     "OverlayType",
     "RasterLike",
     "RenderPass",
+    "RootLayerRecord",
     "Rotation3",
     "Scale3",
     "SceneFrame",

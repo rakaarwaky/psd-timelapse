@@ -49,11 +49,14 @@ from modules.shared.src.utility_photoshop_geometry import (
 # One fully painted shell per output size; the value is a whole RGBA frame.
 StaticShellCache = OrderedDict[tuple[int, int], Image.Image]
 # One Layers rows strip per panel state, keyed by everything the rows read.
+# The panel content stamp mixes (id, name) pairs with the source-image
+# identities the rows composite, so a second document that shares the first's
+# ids, names and visibility still keys separately (review/3 BE-006).
 LayerRowsKey = tuple[
     tuple[int, int],
     str | None,
     tuple[bool, ...],
-    tuple[tuple[str, str], ...],
+    tuple[tuple[str, str] | int, ...],
 ]
 LayerRowsCache = OrderedDict[LayerRowsKey, Image.Image]
 
@@ -150,7 +153,7 @@ class CapabilitiesPhotoshopUI(IPhotoshopUIProtocol):
             output_size,
             active_id,
             vis_states,
-            panel_content_stamp(layers),
+            panel_content_stamp(layers, layer_images),
         )
         rows = lru_lookup(self._layer_rows_cache, cache_key)
         if rows is None:
