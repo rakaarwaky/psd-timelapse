@@ -119,6 +119,10 @@ USAGE = """Usage: psd-timelapse <command> [args] [--flags]
 Commands:
   render <file.psd> [-o path]
                                           Render a PSD to timelapse MP4
+                                          (overlay/color_burn layers use a
+                                          per-frame CPU composite on the GPU
+                                          path; set PSD_RASTER_BACKEND=cpu for
+                                          a pure-CPU rasterizer)
   inspect <file.psd> [-l] [-c] [-g] [-j]
                                          Inspect PSD layers, classification, and geometry
   manifest <file.psd> [-s stage] [-o path]

@@ -87,6 +87,10 @@ class ScriptingOrchestrator(ScriptingAggregate):
             )
             return ScriptingResponseVO(operation=op, timeline=timeline)
         if op is ScriptingOperationVO.GENERATE_MANIFEST:
+            # AES402 protocol note: the single-entry-point execute arm does not
+            # accept the optional layer_blend_modes / layer_mask_paths mappings
+            # (ScriptingRequestVO carries no fields for them); use orchestrate
+            # or the direct generate_manifest method to thread them through.
             manifest_path = cap.generate_manifest(
                 cast(TimelineEntity, request.timeline),
                 cast(Mapping[str, Rect2D], request.layer_bounds),
@@ -176,6 +180,8 @@ class ScriptingOrchestrator(ScriptingAggregate):
         psd_path: PsdFilePathVO | None = None,
         layer_names: Mapping[str, str] | None = None,
         layer_visibility: Mapping[str, bool] | None = None,
+        layer_blend_modes: Mapping[str, str] | None = None,
+        layer_mask_paths: Mapping[str, str] | None = None,
     ) -> ManifestPathVO:
         """Serialize one timeline manifest for Animator."""
         resolved_psd_path = psd_path.value if psd_path is not None else None
@@ -185,6 +191,8 @@ class ScriptingOrchestrator(ScriptingAggregate):
             fps=FrameRate(fps=timeline.frame_rate),
             layer_names=layer_names,
             layer_visibility=layer_visibility,
+            layer_blend_modes=layer_blend_modes,
+            layer_mask_paths=layer_mask_paths,
             psd_path=resolved_psd_path,
         )
         return ManifestPathVO(

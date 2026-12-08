@@ -175,6 +175,15 @@ class RendererCapability(IRendererProtocol):
             PipelineStage.ENCODING,
             message=f"Render context ready ({backend_label})",
         )
+        if session.context.backend is RenderBackendKind.GPU:
+            self._emit_progress(
+                PipelineStage.ENCODING,
+                message=(
+                    "overlay/color_burn layers composite on the CPU path in "
+                    "this build (per-frame GPU readback); set "
+                    "PSD_RASTER_BACKEND=cpu for a pure-CPU rasterizer"
+                ),
+            )
         try:
             return self._run_encoding_loop(
                 frames, total_frames, fps, resolved_output, render_config

@@ -116,6 +116,97 @@ class TestManifestNameIsCanonical(unittest.TestCase):
         self.assertEqual(layer.display_name, long_name)
 
 
+class TestManifestBlendsAndMasks(unittest.TestCase):
+    """LayerManifest carries blend_mode + mask_texture_path from context mappings."""
+
+    def setUp(self):
+        self.writer = CapabilitiesScriptingManifestWriter()
+
+    def _one_action_timeline(self) -> TimelineEntity:
+        return TimelineEntity(
+            actions=[
+                TimelineAction(
+                    layer_id="l1",
+                    start_time=0.0,
+                    duration=2.0,
+                    reveal_style=RevealStyleVO.BRUSH,
+                )
+            ]
+        )
+
+    def test_manifest_defaults_when_mappings_absent(self):
+        manifest = self.writer.generate_manifest(
+            self._one_action_timeline(),
+            layer_bounds={"l1": Rect2D(x=0.0, y=0.0, width=10.0, height=10.0)},
+        )
+        self.assertEqual(manifest.layers[0].blend_mode, "normal")
+        self.assertIsNone(manifest.layers[0].mask_texture_path)
+
+    def test_manifest_carries_mappings_when_supplied(self):
+        manifest = self.writer.generate_manifest(
+            self._one_action_timeline(),
+            layer_bounds={"l1": Rect2D(x=0.0, y=0.0, width=10.0, height=10.0)},
+            layer_blend_modes={"l1": "multiply"},
+            layer_mask_paths={"l1": "l1-mask.png"},
+        )
+        self.assertEqual(manifest.layers[0].blend_mode, "multiply")
+        self.assertEqual(manifest.layers[0].mask_texture_path, "l1-mask.png")
+        # Round-trip through the JSON boundary: both fields must survive
+        # to_json() / json.loads so the animator deserializer can read them.
+        payload = json.loads(manifest.to_json())
+        self.assertEqual(payload["layers"][0]["blend_mode"], "multiply")
+        self.assertEqual(payload["layers"][0]["mask_texture_path"], "l1-mask.png")
+
+    def test_missing_mapping_key_uses_defaults(self):
+        manifest = self.writer.generate_manifest(
+            self._one_action_timeline(),
+            layer_bounds={"l1": Rect2D(x=0.0, y=0.0, width=10.0, height=10.0)},
+            layer_blend_modes={"l2": "screen"},
+            layer_mask_paths={"l2": "l2-mask.png"},
+        )
+        self.assertEqual(manifest.layers[0].blend_mode, "normal")
+        self.assertIsNone(manifest.layers[0].mask_texture_path)
+        # The absent-mapping layer still serializes its defaults.
+        payload = json.loads(manifest.to_json())
+        self.assertEqual(payload["layers"][0]["blend_mode"], "normal")
+        self.assertIsNone(payload["layers"][0].get("mask_texture_path"))
+
+    def test_multi_layer_blend_and_mask_are_orthogonal(self):
+        # Two layers with different blend/mask values must each resolve
+        # independently: a present value for one layer must not leak into
+        # another, and the two mappings stay orthogonal per layer.
+        timeline = TimelineEntity(
+            actions=[
+                TimelineAction(
+                    layer_id="l1",
+                    start_time=0.0,
+                    duration=2.0,
+                    reveal_style=RevealStyleVO.BRUSH,
+                ),
+                TimelineAction(
+                    layer_id="l2",
+                    start_time=2.0,
+                    duration=2.0,
+                    reveal_style=RevealStyleVO.BRUSH,
+                ),
+            ]
+        )
+        manifest = self.writer.generate_manifest(
+            timeline,
+            layer_bounds={
+                "l1": Rect2D(x=0.0, y=0.0, width=10.0, height=10.0),
+                "l2": Rect2D(x=0.0, y=0.0, width=10.0, height=10.0),
+            },
+            layer_blend_modes={"l1": "multiply"},
+            layer_mask_paths={"l2": "l2-mask.png"},
+        )
+        by_id = {layer.id: layer for layer in manifest.layers}
+        self.assertEqual(by_id["l1"].blend_mode, "multiply")
+        self.assertIsNone(by_id["l1"].mask_texture_path)
+        self.assertEqual(by_id["l2"].blend_mode, "normal")
+        self.assertEqual(by_id["l2"].mask_texture_path, "l2-mask.png")
+
+
 class TestManifestWriteFailure(unittest.TestCase):
     """An unwritable output path raises through orchestrate with no partial manifest."""
 

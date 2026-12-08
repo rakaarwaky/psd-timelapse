@@ -25,7 +25,6 @@ from modules.renderer.src.capabilities_frame_rasterizer import (
 from modules.renderer.src.capabilities_surface_manager import (
     CapabilitiesSurfaceManager,
 )
-from modules.shared.src import utility_software_rasterizer
 from modules.shared.src.taxonomy_compositor_vo import (
     CameraState,
     SceneFrame,
@@ -141,7 +140,11 @@ def test_repeated_warp_reuses_perspective_coefficients(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """E1: the solver runs once per distinct point pair, not once per warp."""
-    solver = utility_software_rasterizer.find_perspective_coeffs
+    from modules.shared.src.taxonomy_renderer_warp_vo import (
+        RendererWarpHelper,
+    )
+
+    solver = RendererWarpHelper.find_perspective_coeffs
     calls: list[int] = []
 
     def _counting_solver(
@@ -152,17 +155,17 @@ def test_repeated_warp_reuses_perspective_coefficients(
         return solver(src_points, dst_points)
 
     monkeypatch.setattr(
-        utility_software_rasterizer, "find_perspective_coeffs", _counting_solver
+        RendererWarpHelper, "find_perspective_coeffs", _counting_solver
     )
     scene = _scene(tmp_path)
     rasterizer = CapabilitiesFrameRasterizer(render_fn=render_scene_software)
 
-    utility_software_rasterizer._cached_perspective_coeffs.cache_clear()
+    RendererWarpHelper._cached_perspective_coeffs.cache_clear()
     try:
         first = rasterizer.rasterize(scene)
         second = rasterizer.rasterize(scene)
     finally:
-        utility_software_rasterizer._cached_perspective_coeffs.cache_clear()
+        RendererWarpHelper._cached_perspective_coeffs.cache_clear()
 
     assert len(scene.layers) == 2
     assert len(calls) == len(scene.layers), (

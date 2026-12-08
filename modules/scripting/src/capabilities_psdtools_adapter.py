@@ -21,11 +21,13 @@ from modules.scripting.src.utility_scripting_geometry import (
     tight_content_bbox,
 )
 from modules.scripting.src.utility_scripting_psdtools_helpers import (
+    _blend_mode_key,
     psd_tools_available,
 )
-from modules.shared.src.common.taxonomy_common_vo import Bounds, Opacity
+from modules.shared.src.common.taxonomy_common_vo import BlendMode, Bounds, Opacity
 from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.common.utility_common_layer_name import is_fx_layer
 from modules.shared.src.taxonomy_scripting_error import (
     PsdParseError,
     PsdValidationError,
@@ -91,24 +93,37 @@ class CapabilitiesPsdToolsAdapter(IPsdInputProtocol):
         dtos = self._load_psd(self._resolve_path_str(file_path))
         top_level = [dto for dto in dtos if dto.parent_id is None]
         return [
-            LayerVO(
-                layer_id=LayerId(dto.layer_id),
-                name=dto.name,
-                z_layer=self._z_layer_for_index(index, len(top_level)),
-                bounds=Bounds(
-                    x=float(dto.content_left),
-                    y=float(dto.content_top),
-                    width=float(dto.content_width),
-                    height=float(dto.content_height),
-                    angle_degrees=float(dto.oriented_angle),
-                ),
-                opacity=Opacity(dto.opacity / 255.0),
-                is_visible=dto.is_visible,
-            )
+            self._layer_vo_for_dto(dto, index, len(top_level))
             for index, dto in enumerate(top_level)
         ]
 
     # ─── Block 3: Module Helpers ───
+    def _layer_vo_for_dto(
+        self, dto: PsdLayerDataVO, index: int, num_layers: int
+    ) -> LayerVO:
+        """Assemble one LayerVO from a parsed DTO, degrading bad blend keys."""
+        try:
+            blend_mode = BlendMode(dto.blend_mode_key)
+        except ValueError:
+            # A future table typo must degrade at load time, not raise.
+            blend_mode = BlendMode.NORMAL
+        return LayerVO(
+            layer_id=LayerId(dto.layer_id),
+            name=dto.name,
+            z_layer=self._z_layer_for_index(index, num_layers),
+            bounds=Bounds(
+                x=float(dto.content_left),
+                y=float(dto.content_top),
+                width=float(dto.content_width),
+                height=float(dto.content_height),
+                angle_degrees=float(dto.oriented_angle),
+            ),
+            opacity=Opacity(dto.opacity / 255.0),
+            is_visible=dto.is_visible,
+            blend_mode=blend_mode,
+            mask_texture_path=dto.mask_texture_path,
+        )
+
     def _cached_open_psd(self, file_path: str) -> Any:
         """Open one PSD at most once per (path, mtime) for this adapter.
 
@@ -225,14 +240,44 @@ class CapabilitiesPsdToolsAdapter(IPsdInputProtocol):
                 oriented_minor=oriented_minor,
                 oriented_angle=oriented_angle,
                 opacity=int(layer.opacity),
-                blend_mode_key="norm",
+                blend_mode_key=_blend_mode_key(getattr(layer, "blend_mode", None)),
                 parent_id=parent_id,
                 is_group=bool(layer.is_group()),
                 metadata={"depth": depth},
+                mask_texture_path=self._mask_texture_path(layer, layer_id),
             )
             dtos.append(dto)
             # The active pipeline consumes top-level layers only; descending
             # into groups rasterized geometry that load_psd_for_input discards.
+
+    @staticmethod
+    def _mask_texture_path(layer: Layer, layer_id: str) -> str | None:
+        """Return the sidecar mask filename when an FX layer carries a real mask.
+
+        Plan §10.3 gates mask reads to FX layers only; the actual PNG write
+        belongs to the texture-rasterization step that owns ``texture_dir``
+        (PR3 resolves the marker against ``scene_tex_dir``).
+        """
+        name = sanitize_name(getattr(layer, "name", ""))
+        if not is_fx_layer(name or f"Layer_{layer_id}"):
+            return None
+        mask = getattr(layer, "mask", None)
+        if mask is None:
+            return None
+        # psd-tools Mask.has_real is a method (Mask.has_real() -> bool); a
+        # stand-in modeling the mirror slip exposes it as a property. Read it
+        # as a bool either way; missing or a property resolving to False both
+        # mean "no real mask".
+        has_real = getattr(mask, "has_real", None)
+        if has_real is None:
+            return None
+        if callable(has_real):
+            has_real = has_real()
+        if not has_real:
+            return None
+        if mask.disabled:
+            return None
+        return f"{layer_id}-mask.png"
 
     @staticmethod
     def _generate_layer_id(layer: object, index: int, depth: int) -> str:
