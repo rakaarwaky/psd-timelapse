@@ -68,6 +68,7 @@ from modules.shared.src.taxonomy_compositor_debug_vo import (
 )
 from modules.shared.src.taxonomy_compositor_vo import (
     DEFAULT_CAMERA_DISTANCE,
+    CameraTimeline,
     CanvasMapping,
     CanvasRect,
     CompositedSceneVO,
@@ -304,9 +305,10 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
             f"cursor-{psd_path.stem}",
             output_dir.value if output_dir else None,
         )
-        assets = self._build_cursor_assets(
-            self._build_assets(psd_path, out_dir, file_path)
-        )
+        # Cursor frames draw no design planes, so skip the base-layer mapping
+        # outright instead of mapping every plane and then discarding it
+        # (each mapping writes a base texture PNG the cursor path never reads).
+        assets = self._build_assets(psd_path, out_dir, file_path, map_base_layers=False)
 
         target_indices = self._target_frame_indices(frame_index, assets.total_frames)
         self._render_cursor_frames(assets, target_indices, out_dir)
@@ -506,12 +508,17 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
         psd_path: Path,
         out_dir: Path,
         file_path: PsdFilePathVO,
+        *,
+        map_base_layers: bool = True,
     ) -> DebugAssetBundle:
         """Run Scripting + Animator and precompute the mapping, transforms, and layers.
 
         This replaces the duplicated ``_build_mockup_assets`` /
-        ``_build_cursor_assets`` body with one shared preparation path; the
-        cursor variant skips the mockup-specific base-layer mapping.
+        ``_build_cursor_assets`` body with one shared preparation path.
+        ``map_base_layers=False`` skips the mockup-specific base-plane mapping
+        for callers that never draw design planes (the cursor debug path):
+        mapping builds — and writes to disk — a base texture PNG per manifest
+        layer, work a cursor overlay frame discards immediately.
         """
         tex_dir = out_dir / "textures"
         tex_dir.mkdir(parents=True, exist_ok=True)
@@ -532,8 +539,12 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
         screen_transform = self._safe_zone_screen_transform(
             layer_images, manifest_layers, doc_rect
         )
-        base_layers = self._design_mockup.map_layers(
-            layer_images, manifest_layers, scene_size, tex_dir, scene_origin
+        base_layers = (
+            self._design_mockup.map_layers(
+                layer_images, manifest_layers, scene_size, tex_dir, scene_origin
+            )
+            if map_base_layers
+            else None
         )
         return DebugAssetBundle(
             psd_path=psd_path,
@@ -611,6 +622,9 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
         out_dir: Path,
     ) -> list[tuple[int, Image.Image]]:
         """Render each requested frame with camera state and safe-area overlays."""
+        # One validated timeline for the whole debug command: the animated
+        # ranges cannot change between the sampled frames.
+        timeline = CameraTimeline.from_manifest_layers(assets.manifest_layers)
         rendered_frames: list[tuple[int, Image.Image]] = []
         for idx in target_indices:
             cam = compute_frame_camera_state(
@@ -623,6 +637,7 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
                 assets.mapping.scene_fit_scale,
                 DEFAULT_CAMERA_DISTANCE,
                 ease=silk_ease,
+                timeline=timeline,
             )
             mockup_layers = self._design_mockup.generate_design_mockup(
                 DesignMockupFrameRequest(

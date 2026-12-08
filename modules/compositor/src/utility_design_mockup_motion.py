@@ -6,7 +6,11 @@ own the per-instance caches, and AES201 forbids a utility from importing
 another utility.
 """
 
+from bisect import bisect_right
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from itertools import pairwise
+from typing import Final
 
 from modules.shared.src.taxonomy_compositor_vo import (
     CanvasMapping,
@@ -14,6 +18,7 @@ from modules.shared.src.taxonomy_compositor_vo import (
     SceneLayerKind,
     Vector3,
     animation_type_of,
+    as_float,
     select_keyframe_at_frame,
     validate_visible_range,
 )
@@ -54,15 +59,80 @@ def validated_motion_keyframes(
     return raw_keyframes
 
 
-def keyframe_at(
-    animator_layer: Mapping[str, object], frame_index: int
-) -> Mapping[str, object] | None:
-    """Select the latest animator keyframe at or before a frame."""
+@dataclass(frozen=True)
+class MotionKeyframeIndex:
+    """One layer's validated motion keyframes with pre-extracted frame numbers.
+
+    The capability validates each immutable sequence once per scene instead of
+    re-validating and re-scanning it for every layer and every frame (the
+    movement path and the reveal path each used to walk it again). ``frames``
+    mirrors ``select_keyframe_at_frame``'s ``int(as_float(frame))`` reading so
+    selection semantics — including non-numeric frames counting as 0 — are
+    identical to the legacy scan; ``ordered`` records whether those frame
+    numbers are non-decreasing.
+    """
+
+    keyframes: tuple[Mapping[str, object], ...] = ()
+    frames: tuple[int, ...] = ()
+    ordered: bool = True
+
+
+EMPTY_KEYFRAME_INDEX: Final = MotionKeyframeIndex()
+
+
+def validated_motion_keyframe_index(
+    animator_layer: Mapping[str, object],
+) -> MotionKeyframeIndex:
+    """Validate one animator layer's motion keyframes once, eagerly.
+
+    Raises the same ``TypeError`` the per-frame path raised — a non-sequence
+    ``motion_keyframes`` or a non-mapping keyframe — but at scene preparation
+    instead of on the first frame that samples it.
+    """
     raw_keyframes = validated_motion_keyframes(animator_layer)
+    keyframes: list[Mapping[str, object]] = []
+    frames: list[int] = []
     for raw_keyframe in raw_keyframes:
         if not isinstance(raw_keyframe, Mapping):
             raise TypeError("Animator keyframe must be a mapping")
-    return select_keyframe_at_frame(raw_keyframes, frame_index)
+        keyframes.append(raw_keyframe)
+        frames.append(int(as_float(raw_keyframe.get("frame"), 0.0)))
+    ordered = all(earlier <= later for earlier, later in pairwise(frames))
+    return MotionKeyframeIndex(tuple(keyframes), tuple(frames), ordered)
+
+
+def keyframe_from_index(
+    index: MotionKeyframeIndex, frame_index: int
+) -> Mapping[str, object] | None:
+    """Select the latest indexed keyframe at or before a frame.
+
+    Ordered sequences (everything the Animator emits) select by bisect in
+    O(log K). A malformed, unsorted sequence keeps the legacy
+    ``select_keyframe_at_frame`` prefix-scan semantics — behaviour for
+    malformed data may not move with this optimisation.
+    """
+    if not index.keyframes:
+        return None
+    if not index.ordered:
+        return select_keyframe_at_frame(index.keyframes, frame_index)
+    position = bisect_right(index.frames, frame_index)
+    if position == 0:
+        return None
+    return index.keyframes[position - 1]
+
+
+def keyframe_at(
+    animator_layer: Mapping[str, object], frame_index: int
+) -> Mapping[str, object] | None:
+    """Select the latest animator keyframe at or before a frame.
+
+    Convenience wrapper that validates on every call; frame composition goes
+    through :func:`validated_motion_keyframe_index` plus
+    :func:`keyframe_from_index` so a scene pays the validation once.
+    """
+    return keyframe_from_index(
+        validated_motion_keyframe_index(animator_layer), frame_index
+    )
 
 
 def animator_delta(
@@ -128,12 +198,16 @@ def scene_layer_kind(
 
 
 __all__ = [
+    "EMPTY_KEYFRAME_INDEX",
+    "MotionKeyframeIndex",
     "animator_delta",
     "is_visible_at",
     "keyframe_at",
+    "keyframe_from_index",
     "keyframed_motion",
     "manifest_visible_range",
     "plane_destination",
     "scene_layer_kind",
+    "validated_motion_keyframe_index",
     "validated_motion_keyframes",
 ]

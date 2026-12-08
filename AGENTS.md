@@ -7,7 +7,7 @@ description: "PSD Timelapse operational guide."
 
 ## Agent Overview
 
-PSD Timelapse converts PSD layer trees into MP4 renders: a human author's Photoshop document is read, animated through controller orchestration, rasterized by the compositor, encoded by the renderer, and written to MP4 output. PRD.md wins on ambiguity; the CLI gate matches scripts/ci.sh exactly. Run `bash scripts/ci.sh` before every push; GitHub Actions (`.github/workflows/ci.yml`) runs `lint-arwaky-cli` and `pytest` on push/PR to `main`, `release.yml` handles tag releases, and Mergify manages PR merges.
+PSD Timelapse converts PSD layer trees into MP4 renders: a human author's Photoshop document is read, animated through controller orchestration, rasterized by the compositor, encoded by the renderer, and written to MP4 output. PRD.md wins on ambiguity; the CLI gate matches scripts/ci.sh exactly. Run `bash scripts/ci.sh` before every push; GitHub Actions (`.github/workflows/ci.yml`) runs `lint-arwaky-cli` and `pytest` on push/PR to `main`, `.github/workflows/perf-gate.yml` runs the separately scheduled, report-only performance gate defined in `scripts/perf_gate.py`, `release.yml` handles tag releases, and Mergify manages PR merges.
 
 ## Runtime
 
@@ -69,6 +69,7 @@ PSD Timelapse converts PSD layer trees into MP4 renders: a human author's Photos
 | Type Check | `uv run mypy --explicit-package-bases --ignore-missing-imports modules/scripting/src modules/shared/src` | All | ci.sh: mypy |
 | Security | `uv run bandit -r modules -x "*/tests/*"` | All | ci.sh: bandit |
 | Arch Scan | `lint-arwaky-cli scan .` | All | ci.sh: self-lint |
+| Perf Gate | `uv run python scripts/perf_gate.py --runs 25 --warmup 3` | Compositor hot paths | .github: perf-gate (nightly, report-only until a baseline is agreed) |
 
 ## Reference
 

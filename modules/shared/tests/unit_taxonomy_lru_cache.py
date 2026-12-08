@@ -104,3 +104,72 @@ def test_a_value_larger_than_the_budget_is_not_retained() -> None:
     )
 
     assert cache == OrderedDict()
+
+
+def test_running_total_stays_equal_to_a_fresh_scan() -> None:
+    """Inserts, replacements and evictions keep the cached total exact.
+
+    The helper no longer re-sums the whole cache per insert; it adjusts a
+    running total instead. If a replacement or an eviction were mis-accounted,
+    the tracked total would drift from ``sum(sizeof(item))`` and every later
+    budget decision would run on wrong numbers.
+    """
+    cache: OrderedDict[str, int] = OrderedDict()
+
+    for index in range(6):
+        lru_store_bounded(
+            cache,
+            f"k{index}",
+            3,
+            limit=10,
+            max_bytes=12,
+            sizeof=lambda value: value,
+        )
+    # Replace an RESIDENT entry so the old size is subtracted, not
+    # double-counted (k5 survived the byte-budget evictions above).
+    lru_store_bounded(
+        cache,
+        "k5",
+        3,
+        limit=10,
+        max_bytes=12,
+        sizeof=lambda value: value,
+    )
+
+    assert cache, "the budget should still retain something"
+    assert cache._lru_tracked_bytes == sum(cache.values())
+    assert cache._lru_tracked_count == len(cache)
+
+
+def test_external_mutation_resyncs_the_running_total() -> None:
+    """A cache seeded or cleared from outside rebuilds its total before trusting it.
+
+    The registry fixture (and any legacy caller) mutates the mapping directly;
+    a stale running total would over- or under-evict against a budget the
+    entries no longer match, so a ``len`` mismatch forces a full rescan.
+    """
+    cache: OrderedDict[str, int] = OrderedDict()
+    lru_store_bounded(
+        cache,
+        "seed",
+        4,
+        limit=10,
+        max_bytes=6,
+        sizeof=lambda value: value,
+    )
+
+    cache.clear()  # external mutation: tracked (4, 1) no longer matches (0, 0)
+
+    lru_store_bounded(
+        cache,
+        "fresh",
+        4,
+        limit=10,
+        max_bytes=6,
+        sizeof=lambda value: value,
+    )
+
+    # With a stale total of 4 the new 4-byte entry would push the "total" to 8
+    # and be evicted despite fitting a 6-byte budget on its own.
+    assert list(cache) == ["fresh"]
+    assert cache._lru_tracked_bytes == 4
