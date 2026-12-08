@@ -233,6 +233,10 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
             raise TypeError(f"Layer {name!r} is not a Pillow image")
         image = raw_image.convert("RGBA")
         texture_path = texture_dir / f"{layer_id}.png"
+        # The PNG is the durable owner of this layer's pixels: the texture
+        # store is an LRU cache that evicts under memory pressure, and the
+        # renderer's path fallback re-reads this file when evicted.
+        image.save(texture_path)
         store_texture(str(texture_path), image)
         return image, texture_path
 
@@ -369,6 +373,7 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
             blend_mode=layer.blend_mode,
             mask_texture_path=layer.mask_texture_path,
             visible=visible and layer.visible,
+            image_data=layer.image_data,
         )
 
     def _brush_progress(

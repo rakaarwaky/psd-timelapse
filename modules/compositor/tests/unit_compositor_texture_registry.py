@@ -250,3 +250,47 @@ def test_with_inline_pixels_still_resolves_a_registered_plane(
     assert inline.size == (6, 4)
     assert inline is not isolated_store[_path(0)]
     assert resolved[1] is unresolved
+
+
+def test_with_inline_pixels_falls_back_to_the_disk_png(
+    tmp_path,
+    isolated_store: Store,
+) -> None:
+    """An evicted layer with a durable PNG on disk is re-read instead of blank.
+
+    ``with_inline_pixels`` first asks the LRU store; a store miss (eviction
+    under TEXTURE_STORE_MAX_BYTES on a long render) must fall back to
+    ``texture_path`` on disk, or the renderer degrades to a blank frame.
+    """
+    png_path = tmp_path / "layer_1.png"
+    Image.new("RGBA", (6, 4), (9, 9, 9, 255)).save(png_path)
+    layer = SceneLayer(
+        layer_id="L1",
+        name="Plane",
+        kind=SceneLayerKind.DESIGN,
+        texture_path=str(png_path),
+        transform=SceneTransform(),
+    )
+
+    resolved = with_inline_pixels([layer])
+
+    inline = resolved[0].image_data
+    assert isinstance(inline, Image.Image)
+    assert inline.size == (6, 4)
+    assert inline.getpixel((0, 0)) == (9, 9, 9, 255)
+
+
+def test_with_inline_pixels_missing_file_stays_blank(tmp_path, isolated_store: Store):
+    """A store miss with no file on disk leaves the layer with no inline pixels."""
+    missing = tmp_path / "never_written.png"
+    layer = SceneLayer(
+        layer_id="L1",
+        name="Plane",
+        kind=SceneLayerKind.DESIGN,
+        texture_path=str(missing),
+        transform=SceneTransform(),
+    )
+
+    resolved = with_inline_pixels([layer])
+
+    assert resolved[0].image_data is None

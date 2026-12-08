@@ -55,6 +55,33 @@ def test_mapper_preserves_manifest_order_and_native_centers(tmp_path: Path) -> N
     assert design_mockup_layers[1].image_data is not None
 
 
+def test_mapper_writes_base_texture_png_to_disk(tmp_path: Path) -> None:
+    """A base layer's texture is owned on disk, not only in the LRU store.
+
+    The texture store evicts under memory pressure (TEXTURE_STORE_LIMIT /
+    TEXTURE_STORE_MAX_BYTES), and the renderer's path fallback re-reads the
+    PNG when a layer is evicted; an evicted layer with no file on disk
+    degrades to a blank frame (the layer_*.png decode failures).
+    """
+    source = Image.new("RGBA", (40, 20), (255, 0, 0, 255))
+    layers = {"design center": ((80, 100, 120, 140), source)}
+    manifest = [{"id": "layer_0_3", "name": "design center", "animation_type": "drag"}]
+
+    design_mockup_layers = _builder().map_layers(
+        layers,
+        manifest,
+        (200, 300),
+        tmp_path,
+        (0, 0),
+    )
+
+    assert Path(design_mockup_layers[0].texture_path).is_file()
+    assert Path(design_mockup_layers[0].texture_path).parent == tmp_path
+    reloaded = Image.open(design_mockup_layers[0].texture_path)
+    assert reloaded.size == (40, 20)
+    assert reloaded.getpixel((0, 0)) == (255, 0, 0, 255)
+
+
 def test_infer_scene_space_uses_native_bounds() -> None:
     builder = _builder()
     layers = {
