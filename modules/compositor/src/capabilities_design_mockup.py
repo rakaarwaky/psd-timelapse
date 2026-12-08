@@ -311,6 +311,11 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
             )
         else:
             texture_path = Path(layer.texture_path)
+        inline = peek_texture(str(texture_path))
+        if inline is None:
+            # The texture was evicted from the LRU cache; use the in-memory
+            # raw image from PSD extraction to keep the layer self-contained.
+            inline = raw_image.convert("RGBA")
         return SceneLayer(
             layer.layer_id,
             layer.name,
@@ -321,7 +326,7 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
             layer.blend_mode,
             layer.mask_texture_path,
             layer.visible,
-            image_data=peek_texture(str(texture_path)),
+            image_data=inline,
         )
 
     def _validated_raw_image(self, name: str, raw_image: object) -> Image.Image:
