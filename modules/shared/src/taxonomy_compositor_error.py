@@ -31,12 +31,22 @@ class FrameCompositionError(CompositorError, RuntimeError):
     """Raised when alpha compositing, PIL rendering, or layer blending fails."""
 
 
+class PsdExtractionBudgetError(CompositorError, MemoryError):
+    """Raised when decoded PSD root layers would exceed the scene byte budget.
+
+    Scene preparation decodes and retains every visible root raster at once,
+    so an over-budget document must fail fast with an actionable message
+    instead of driving the process into memory pressure mid-extraction.
+    """
+
+
 __all__ = [
     "CameraProjectionError",
     "CompositorError",
     "FrameCompositionError",
     "MockupLayerError",
     "PhotoshopUiAssetError",
+    "PsdExtractionBudgetError",
     "RunReservationError",
     "SceneAssemblyError",
 ]

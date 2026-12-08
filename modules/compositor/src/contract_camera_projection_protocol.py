@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 from modules.shared.src.taxonomy_compositor_vo import (
     CameraMotion,
     CameraState,
+    CameraTimeline,
     Vector3,
 )
 
@@ -54,8 +55,15 @@ class ICameraProjectionProtocol(ABC):
         scene_origin: tuple[int, int],
         scene_scale: float,
         camera_distance: float,
+        *,
+        timeline: CameraTimeline | None = None,
     ) -> CameraState:
-        """Compute the dynamic tracking camera state for a frame."""
+        """Compute the dynamic tracking camera state for a frame.
+
+        ``timeline`` is the scene-scoped animated-layer timeline built once
+        per scene and reused across frame samples; omitting it builds the
+        timeline for the single call (one-shot/debug callers).
+        """
 
 
 __all__ = ["ICameraProjectionProtocol"]

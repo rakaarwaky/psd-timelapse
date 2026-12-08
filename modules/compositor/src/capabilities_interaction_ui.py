@@ -36,7 +36,7 @@ from modules.shared.src.taxonomy_compositor_vo import (
     is_layer_active_at_frame,
 )
 from modules.shared.src.utility_texture_registry import (
-    peek_texture,
+    peek_texture_shared,
     store_texture,
 )
 
@@ -94,11 +94,15 @@ class CapabilitiesInteractionUI(IInteractionUIProtocol):
 
     @staticmethod
     def _plane_texture_size(plane: SceneLayer) -> tuple[int, int]:
-        """Resolve the plane texture dimensions without re-decoding eagerly."""
+        """Resolve the plane texture dimensions without re-decoding eagerly.
+
+        The registry lookup is the shared read-only one: only ``size`` is read,
+        so copying the whole decoded plane here would be pure waste.
+        """
         image = plane.image_data
         if isinstance(image, Image.Image):
             return image.size
-        texture = peek_texture(plane.texture_path)
+        texture = peek_texture_shared(plane.texture_path)
         return texture.size if texture is not None else (1, 1)
 
     def _animator_layer_for(

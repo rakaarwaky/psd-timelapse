@@ -24,6 +24,7 @@ from modules.shared.src.taxonomy_compositor_vo import (
     DEFAULT_PLANE_CENTER,
     CameraMotion,
     CameraState,
+    CameraTimeline,
     Vector3,
     validate_positive_size,
 )
@@ -49,8 +50,14 @@ class CapabilitiesCameraProjection(ICameraProjectionProtocol):
         scene_origin: tuple[int, int],
         scene_scale: float,
         camera_distance: float,
+        *,
+        timeline: CameraTimeline | None = None,
     ) -> CameraState:
-        """Compute the dynamic tracking camera state for a frame."""
+        """Compute the dynamic tracking camera state for a frame.
+
+        Forwards the scene-scoped ``timeline`` so per-frame sampling reuses
+        the one validated parse of the manifest instead of rebuilding it.
+        """
         return _compute_cam(
             manifest_layers,
             layer_images,
@@ -61,6 +68,7 @@ class CapabilitiesCameraProjection(ICameraProjectionProtocol):
             scene_scale,
             camera_distance,
             ease=silk_ease,
+            timeline=timeline,
         )
 
     def camera_state_from_motion(
