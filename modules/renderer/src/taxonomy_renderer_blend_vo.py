@@ -286,13 +286,13 @@ class RendererBlendHelper:
             if bbox is not None:
                 warped_canvas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
                 if RendererBlendHelper._warp_layer_into_canvas(warped_canvas, layer_image, dst_points, bbox):
-                    return blend_nonnormal(base_image, warped_canvas, mode)
+                    return blend_nonnormal(base_image, warped_canvas, mode)  # type: ignore[arg-type]
         # Fallback: no model-matrix context, or the warp failed (degenerate
         # quad / fully offscreen layer). Blend the whole layer over the
         # readback, resizing to canvas size if needed.
         if layer_image.size != (width, height):
             layer_image = layer_image.resize((width, height), Image.Resampling.BILINEAR)
-        return blend_nonnormal(base_image, layer_image, mode)
+        return blend_nonnormal(base_image, layer_image, mode)  # type: ignore[arg-type]
 
 
     @staticmethod
