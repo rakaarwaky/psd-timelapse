@@ -49,8 +49,8 @@ def test_map_layers_resolves_mask_marker_and_carries_blend_mode(
     image = Image.new("RGBA", (4, 4), (255, 0, 0, 255))
     fx_image = Image.new("RGBA", (4, 4), (0, 255, 0, 255))
     layers = {
-        "mockup only hoodie": ((0, 0, 4, 4), image),
-        "hoodie fx": ((0, 0, 4, 4), fx_image),
+        "layer_0_0": ((0, 0, 4, 4), image),
+        "layer_0_1": ((0, 0, 4, 4), fx_image),
     }
     manifest = [
         {
@@ -76,9 +76,7 @@ def test_map_layers_resolves_mask_marker_and_carries_blend_mode(
     assert by_id["layer_0_0"].blend_mode == "multiply"
     assert by_id["layer_0_0"].mask_texture_path is None
     assert by_id["layer_0_1"].blend_mode == "screen"
-    assert by_id["layer_0_1"].mask_texture_path == str(
-        tmp_path / "layer_0_1-mask.png"
-    )
+    assert by_id["layer_0_1"].mask_texture_path == str(tmp_path / "layer_0_1-mask.png")
 
 
 def test_apply_mask_and_opacity_composites_min_alpha(tmp_path: Path) -> None:
@@ -88,7 +86,9 @@ def test_apply_mask_and_opacity_composites_min_alpha(tmp_path: Path) -> None:
     mask_path = tmp_path / "mask.png"
     mask.save(mask_path)
 
-    result = apply_mask_and_opacity(image.copy(), _layer(image, mask_texture_path=str(mask_path)))
+    result = apply_mask_and_opacity(
+        image.copy(), _layer(image, mask_texture_path=str(mask_path))
+    )
 
     assert result.getpixel((0, 0))[3] == 0
     assert result.getpixel((0, 0))[:3] == (255, 0, 0)
@@ -149,7 +149,7 @@ def test_map_layers_explicit_null_blend_mode_falls_back_to_normal(
 ) -> None:
     """An explicit null blend_mode in the manifest yields 'normal', not 'None'."""
     image = Image.new("RGBA", (4, 4), (255, 0, 0, 255))
-    layers = {"plaque": ((0, 0, 4, 4), image)}
+    layers = {"layer_0_0": ((0, 0, 4, 4), image)}
     manifest = [
         {
             "id": "layer_0_0",

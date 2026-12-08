@@ -31,7 +31,10 @@ from modules.shared.src.taxonomy_compositor_vo import (
 from modules.shared.src.utility_photoshop_geometry import (
     photoshop_safe_area_geometry,
 )
-from modules.shared.src.utility_texture_registry import with_inline_pixels
+from modules.shared.src.utility_texture_registry import (
+    peek_texture,
+    with_inline_pixels,
+)
 
 
 # ─── Block 1: Module Declaration ───
@@ -64,9 +67,15 @@ class CapabilitiesDebugInspection(ICompositorDebugProtocol):
         output = checkerboard(request.output_size)
         if request.cursor_path is not None:
             overlay_path = Path(request.cursor_path.value)
-            if overlay_path.is_file():
+            # The interaction overlay is normally held in the in-memory texture
+            # registry, not on disk (review/3 BE-001): resolve it from the
+            # registry first, fall back to the file, then fail loudly.
+            overlay = peek_texture(str(overlay_path))
+            if overlay is None and overlay_path.is_file():
                 overlay = Image.open(overlay_path).convert("RGBA")
-                output.alpha_composite(overlay)
+            if overlay is None:
+                raise ValueError(f"Cursor overlay not resolvable at {overlay_path}")
+            output.alpha_composite(overlay)
         output.save(request.output_path.value)
         return request.output_path
 

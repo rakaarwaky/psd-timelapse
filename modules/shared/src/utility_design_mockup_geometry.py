@@ -21,7 +21,6 @@ from modules.shared.src.taxonomy_compositor_vo import (
     CameraState,
     Vector3,
     animation_type_of,
-    clean_layer_name,
 )
 from modules.shared.src.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
@@ -87,13 +86,16 @@ def mockup_source_bounds(
         (item for item in manifest_layers if animation_type_of(item) == "none"),
         manifest_layers[0],
     )
-    mockup_name = clean_layer_name(manifest_layer.get("name", ""))
-    layer_data = layer_images.get(mockup_name)
-    if layer_data is None:
-        raise ValueError(f"Mockup layer {mockup_name!r} is missing from PSD")
-    native_bounds, raw_image = layer_data
+    layer_id = str(manifest_layer.get("id", ""))
+    layer_data = layer_images.get(layer_id)
+    if layer_data is None or manifest_layer.get("visible", True) is False:
+        # A missing or hidden mockup layer has no pixels to bound; the safe
+        # zone fits the remaining extracted artwork instead of failing.
+        raise ValueError(f"Mockup layer {layer_id!r} is missing from PSD")
+    native_bounds, payload = layer_data
+    raw_image = payload.image if hasattr(payload, "image") else payload
     alpha_left, alpha_top, alpha_right, alpha_bottom = visible_alpha_bbox(
-        mockup_name, raw_image
+        layer_id, raw_image
     )
     return (
         float(native_bounds[0] + alpha_left),

@@ -122,8 +122,8 @@ def test_design_only_clipping_never_clips_non_design_planes(tmp_path: Path) -> N
     artwork = Image.new("RGBA", canvas_size, (200, 30, 30, 255))
 
     layer_images = {
-        "mockup only hoodie": ((0, 0, 320, 480), silhouette),
-        "design center": ((0, 0, 320, 480), artwork),
+        "layer_0_0": ((0, 0, 320, 480), silhouette),
+        "layer_0_3": ((0, 0, 320, 480), artwork),
     }
     manifest_layers: list[Mapping[str, object]] = [
         {"id": "layer_0_0", "name": "mockup only hoodie", "animation_type": "none"},

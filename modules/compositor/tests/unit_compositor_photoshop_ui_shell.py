@@ -96,7 +96,7 @@ def _manifest(count: int, prefix: str = "layer") -> list[dict[str, object]]:
 def _images(
     manifest: Sequence[Mapping[str, object]],
 ) -> dict[str, tuple[tuple[int, int, int, int], Image.Image]]:
-    """Give every manifest layer a flat image, keyed by name only.
+    """Give every manifest layer a flat image, keyed by stable layer id.
 
     The colour derives from the name so two manifests that share layer names
     render identical rows, which is what the overflow-badge comparison needs.
@@ -108,7 +108,7 @@ def _images(
         (220, 220, 40, 255),
     )
     return {
-        str(layer["name"]): (
+        str(layer["id"]): (
             (0, 0, 64, 64),
             Image.new(
                 "RGBA",
@@ -275,7 +275,9 @@ def test_rows_cache_hit_skips_the_manifest_rebuild(
 ) -> None:
     """A repeated cache key must not copy the manifest again (TECHLEAD P4)."""
     manifest = _manifest(3)
-    _render(manifest, 0)
+    images = _images(manifest)
+    _SHELL._layer_rows_cache.clear()
+    _render_with_images(manifest, images, 0)
     builds: list[int] = []
     original = capabilities_photoshop_ui.held_ui_manifest
 
@@ -286,10 +288,86 @@ def test_rows_cache_hit_skips_the_manifest_rebuild(
         return original(layers, total_frames)
 
     monkeypatch.setattr(capabilities_photoshop_ui, "held_ui_manifest", _counting)
-    _render(manifest, 0)
+    # Re-render against the very same manifest and the very same image
+    # objects: the panel content stamp keys on id(image), so identical inputs
+    # must hit the rows cache and skip the manifest rebuild.
+    _render_with_images(manifest, images, 0)
     assert builds == []
-    _render(_manifest(3, "other"), 0)
+    # A second manifest with different ids must miss the rows cache even
+    # though the source-image objects are shared: the stamp carries the
+    # (id, name) pairs, so only the manifest identity keeps the key stable.
+    builds.clear()
+    _render_with_images(_manifest(3, "other"), _images(_manifest(3, "other")), 0)
     assert builds == [3]
+
+
+def _render_with_images(
+    manifest: Sequence[Mapping[str, object]],
+    images: Mapping[str, tuple[tuple[int, int, int, int], Image.Image]],
+    frame_index: int,
+    size: tuple[int, int] = CERTIFIED_SIZE,
+) -> Image.Image:
+    """Render one shell frame against an explicit image mapping."""
+    return _SHELL.generate_photoshop_ui(
+        manifest,
+        images,
+        frame_index,
+        size,
+        CanvasRect(*geometry.photoshop_document_rect(size)),
+        TOTAL_FRAMES,
+    )
+
+
+def test_sequential_documents_do_not_serve_stale_rows() -> None:
+    """BE-006/BE-010: one instance, two PSDs with colliding ids and names.
+
+    Both documents share the same layer ids, names and visibility, but the
+    second's ``layer_images`` carries different pixel data. The rows band
+    must rebuild from the second document's artwork instead of serving the
+    first document's cached strip (review/3 BE-006, BE-010).
+    """
+    manifest = _manifest(2)
+    document_a = _images(manifest)
+    # Same manifest, different artwork: fresh Image objects under the same ids.
+    red = (255, 0, 0, 255)
+    blue = (0, 0, 255, 255)
+    document_b = {
+        "layer-0": (
+            (0, 0, 64, 64),
+            Image.new("RGBA", (64, 64), red),
+        ),
+        "layer-1": (
+            (0, 0, 64, 64),
+            Image.new("RGBA", (64, 64), blue),
+        ),
+    }
+    _SHELL._layer_rows_cache.clear()
+    # Scene A: warm the rows cache with document A's pixels.
+    _SHELL.generate_photoshop_ui(
+        manifest,
+        document_a,
+        0,
+        CERTIFIED_SIZE,
+        CanvasRect(*geometry.photoshop_document_rect(CERTIFIED_SIZE)),
+        TOTAL_FRAMES,
+    )
+    assert len(_SHELL._layer_rows_cache) == 1
+    # Scene B: same manifest shape, colliding ids/names, different pixels.
+    frame_b = _SHELL.generate_photoshop_ui(
+        manifest,
+        document_b,
+        0,
+        CERTIFIED_SIZE,
+        CanvasRect(*geometry.photoshop_document_rect(CERTIFIED_SIZE)),
+        TOTAL_FRAMES,
+    )
+    assert isinstance(frame_b, Image.Image)
+    assert len(_SHELL._layer_rows_cache) == 2
+    # The second key must distinguish itself by source-image identity, so the
+    # stamp tuple carries int (id(image)) entries, not just (id, name) pairs.
+    second_key = next(iter(reversed(list(_SHELL._layer_rows_cache))))
+    stamp = second_key[3]
+    assert any(isinstance(entry, int) for entry in stamp)
 
 
 def test_viewport_position_is_not_part_of_the_shell_key() -> None:

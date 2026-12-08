@@ -12,7 +12,7 @@ from modules.compositor.src.utility_brush_reveal import (
     SilhouetteAlphaCache,
     clip_brush_to_silhouette,
 )
-from modules.shared.src.taxonomy_compositor_vo import SceneLayerKind
+from modules.shared.src.taxonomy_compositor_vo import RootLayerRecord, SceneLayerKind
 
 
 def _builder() -> CapabilitiesDesignMockup:
@@ -24,8 +24,8 @@ def test_mapper_preserves_manifest_order_and_native_centers(tmp_path: Path) -> N
     source = Image.new("RGBA", (40, 20), (255, 0, 0, 255))
     mockup = Image.new("RGBA", (200, 300), (80, 80, 80, 255))
     layers = {
-        "mockup only hoodie": ((0, 0, 200, 300), mockup),
-        "design center": ((80, 100, 120, 140), source),
+        "layer_0_0": ((0, 0, 200, 300), mockup),
+        "layer_0_3": ((80, 100, 120, 140), source),
     }
     manifest = [
         {"id": "layer_0_0", "name": "mockup only hoodie", "animation_type": "none"},
@@ -64,7 +64,7 @@ def test_mapper_writes_base_texture_png_to_disk(tmp_path: Path) -> None:
     degrades to a blank frame (the layer_*.png decode failures).
     """
     source = Image.new("RGBA", (40, 20), (255, 0, 0, 255))
-    layers = {"design center": ((80, 100, 120, 140), source)}
+    layers = {"layer_0_3": ((80, 100, 120, 140), source)}
     manifest = [{"id": "layer_0_3", "name": "design center", "animation_type": "drag"}]
 
     design_mockup_layers = _builder().map_layers(
@@ -135,3 +135,94 @@ def test_silhouette_alpha_cache_pins_its_source_image() -> None:
 
     clip_brush_to_silhouette(artwork, (0, 0), layer, 1.0, "vertical", "top", cache)
     assert cache[id(silhouette)][1] is alpha
+
+
+def test_map_layers_resolves_each_colliding_name_to_its_own_pixels(
+    tmp_path: Path,
+) -> None:
+    """BE-003: a colliding display name must not alias one set of pixels."""
+    red = Image.new("RGBA", (8, 8), (255, 0, 0, 255))
+    green = Image.new("RGBA", (8, 8), (0, 255, 0, 255))
+    layers = {
+        "layer_0_1": ((0, 0, 8, 8), red),
+        "layer_0_2": ((8, 8, 16, 16), green),
+    }
+    manifest = [
+        {"id": "layer_0_1", "name": "artwork", "animation_type": "none"},
+        {"id": "layer_0_2", "name": "artwork", "animation_type": "none"},
+    ]
+    planes = _builder().map_layers(layers, manifest, (16, 16), tmp_path, (0, 0))
+    by_id = {plane.layer_id: plane for plane in planes}
+    assert by_id["layer_0_1"].image_data is not None
+    assert by_id["layer_0_1"].image_data.getpixel((0, 0)) == (255, 0, 0, 255)
+    assert by_id["layer_0_2"].image_data.getpixel((0, 0)) == (0, 255, 0, 255)
+
+
+def test_hidden_manifest_layer_becomes_an_invisible_plane(tmp_path: Path) -> None:
+    """BE-004: a ``visible: false`` layer skips, not raises, scene preparation."""
+    image = Image.new("RGBA", (8, 8), (255, 0, 0, 255))
+    record = RootLayerRecord(
+        layer_id="layer_0_2",
+        bbox=(0, 0, 8, 8),
+        image=image,
+        is_visible=False,
+        display_name="hidden",
+    )
+    layers = {"layer_0_2": ((0, 0, 8, 8), record)}
+    manifest = [
+        {
+            "id": "layer_0_2",
+            "name": "hidden",
+            "animation_type": "none",
+            "visible": False,
+        }
+    ]
+    planes = _builder().map_layers(layers, manifest, (8, 8), tmp_path, (0, 0))
+    assert len(planes) == 1
+    assert planes[0].layer_id == "layer_0_2"
+    assert planes[0].visible is False
+
+
+def test_sequential_scenes_do_not_serve_stale_reveal(tmp_path: Path) -> None:
+    """BE-005/BE-010: one instance, two PSDs with colliding ids and pixels.
+
+    Scene A warms the reveal cache with red pixels; scene B reuses the same
+    layer id but with green pixels and must recompute its reveal, never
+    serve scene A's cached tile.
+    """
+    cap = _builder()
+    manifest_a = [
+        {
+            "id": "layer_1",
+            "name": "A",
+            "animation_type": "brush",
+            "visible_range": [0, 100],
+        }
+    ]
+    manifest_b = [
+        {
+            "id": "layer_1",
+            "name": "B",
+            "animation_type": "brush",
+            "visible_range": [0, 100],
+        }
+    ]
+    red = Image.new("RGBA", (16, 16), (255, 0, 0, 255))
+    green = Image.new("RGBA", (16, 16), (0, 255, 0, 255))
+    layers_a = {"layer_1": ((0, 0, 16, 16), red)}
+    layers_b = {"layer_1": ((0, 0, 16, 16), green)}
+
+    # Warm scene A's reveal cache directly with one synthetic tile.
+    scene_a_id = cap._scene_identity(manifest_a, layers_a)
+    cap._active_scene_id = scene_a_id
+    cap._reveal_cache[("layer_1", 0.5, 0.5, (0, 0))] = Image.new(
+        "RGBA", (16, 16), (255, 0, 0, 255)
+    )
+
+    # Scene B shares the layer id but differs in pixels.
+    scene_b_id = cap._scene_identity(manifest_b, layers_b)
+    assert scene_b_id != scene_a_id
+    cap.map_layers(layers_b, manifest_b, (16, 16), tmp_path, (0, 0))
+
+    # The scene B call must have cleared scene A's cached tiles.
+    assert ("layer_1", 0.5, 0.5, (0, 0)) not in cap._reveal_cache
