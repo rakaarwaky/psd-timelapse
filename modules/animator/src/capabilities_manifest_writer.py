@@ -101,6 +101,22 @@ class ManifestWriter(IManifestWriterProtocol):
         for frame in visible_range:
             ManifestWriter._require_typed({"frame": frame}, "frame", int)
 
+        # FR-003 gate for the two new optional fields: absent values keep
+        # their defaults, but a *present* malformed value fails fast here
+        # instead of reaching the renderer's Path()/Image.open().
+        blend_mode = payload.get("blend_mode", "normal")
+        if not isinstance(blend_mode, str):
+            raise AnimatorManifestError(
+                "Manifest layer field 'blend_mode' must be str, "
+                f"got {type(blend_mode).__name__}"
+            )
+        mask_texture_path = payload.get("mask_texture_path")
+        if mask_texture_path is not None and not isinstance(mask_texture_path, str):
+            raise AnimatorManifestError(
+                "Manifest layer field 'mask_texture_path' must be str or None, "
+                f"got {type(mask_texture_path).__name__}"
+            )
+
         return LayerManifest(
             id=cast(str, ManifestWriter._require_typed(payload, "id", str)),
             name=cast(str, ManifestWriter._require_typed(payload, "name", str)),
@@ -142,6 +158,8 @@ class ManifestWriter(IManifestWriterProtocol):
                     ),
                 )
             ),
+            blend_mode=blend_mode,
+            mask_texture_path=mask_texture_path,
         )
 
     @staticmethod

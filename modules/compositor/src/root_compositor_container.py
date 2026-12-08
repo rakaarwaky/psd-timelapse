@@ -60,9 +60,6 @@ from modules.compositor.src.contract_interaction_ui_protocol import (
 from modules.compositor.src.contract_photoshop_ui_protocol import (
     IPhotoshopUIProtocol,
 )
-from modules.renderer.src.capabilities_rasterizer_adapter import (
-    SoftwareRasterizerAdapter,
-)
 from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.contract_animator_aggregate import AnimatorAggregate
@@ -171,6 +168,16 @@ class CompositorContainer:
         interaction_ui = CapabilitiesInteractionUI()
         photoshop_ui = CapabilitiesPhotoshopUI()
         design_mockup = CapabilitiesDesignMockup()
+        # Deferred import: the module chain this pulls in (the renderer
+        # package __init__ over the GPU blend/FBO value objects) touches the
+        # OpenGL platform layer at import time, which crashes on headless
+        # environments with no EGL/GL context. CapabilitiesDebugInspection
+        # does not need the adapter at construction time, so load it inside
+        # the method where the instance is actually wired up.
+        from modules.renderer.src.capabilities_rasterizer_adapter import (
+            SoftwareRasterizerAdapter,
+        )
+
         debug_inspection = CapabilitiesDebugInspection(
             rasterizer=SoftwareRasterizerAdapter()
         )
