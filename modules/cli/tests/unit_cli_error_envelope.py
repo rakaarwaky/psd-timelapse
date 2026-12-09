@@ -20,10 +20,6 @@ import pytest
 import modules.root_cli_main_entry as entrypoint
 from modules.cli.src.surface_cli_diagnostics_command import DiagnosticsCommand
 from modules.cli.src.surface_cli_system_command import SystemCommand
-from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameCount, Uuid
-from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
-from modules.shared.src.common.taxonomy_pipeline_state_error import PipelineStateError
-from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.taxonomy_cli_error import (
     CliExecutionError,
     CliMissingFileError,
@@ -31,6 +27,10 @@ from modules.shared.src.taxonomy_cli_error import (
     UnknownCommandError,
 )
 from modules.shared.src.taxonomy_cli_vo import CliErrorCode
+from modules.shared.src.taxonomy_common_vo import FilePath, FrameCount, Uuid
+from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.taxonomy_pipeline_state_error import PipelineStateError
+from modules.shared.src.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.taxonomy_system_error import (
     SystemControllerError,
     SystemErrorCode,

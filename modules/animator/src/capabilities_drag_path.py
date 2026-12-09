@@ -17,13 +17,13 @@ from modules.animator.src.taxonomy_animator_constant import (
     PATH_MARGIN,
 )
 from modules.animator.src.utility_animator_easing import natural_arc
-from modules.shared.src.common.taxonomy_common_vo import Rect2D
 from modules.shared.src.taxonomy_animator_vo import (
     DragKeyframeVO,
     FrameRangeVO,
     MotionKeyframeVO,
     SourceDirectionVO,
 )
+from modules.shared.src.taxonomy_common_vo import Rect2D
 
 
 # ─── Block 1: Module Declaration ───

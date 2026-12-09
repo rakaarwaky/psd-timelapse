@@ -19,7 +19,7 @@ import os
 from datetime import UTC, datetime
 from pathlib import Path
 
-from modules.shared.src.common.taxonomy_common_constant import APP_NAME
+from modules.shared.src.taxonomy_common_constant import APP_NAME
 
 # Run-folder timestamp format (ISO-like readable): 2026-08-29_10h51m06s
 RUN_FOLDER_TIMESTAMP_FORMAT = "%Y-%m-%d_%Hh%Mm%Ss"

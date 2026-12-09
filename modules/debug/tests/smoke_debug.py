@@ -11,7 +11,7 @@ from modules.debug.src.taxonomy_debug_vo import (
     DebugRequestVO,
     DebugSubdirVO,
 )
-from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
 
 
 def test_debug_container_boots_and_resolves_output_dir(

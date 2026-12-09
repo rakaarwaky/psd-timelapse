@@ -10,26 +10,26 @@ from time import sleep
 
 import pytest
 
-from modules.shared.src.common.taxonomy_common_vo import (
-    FilePath,
-    FrameCount,
-    FrameRate,
-    Uuid,
-)
-from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
-from modules.shared.src.common.taxonomy_pipeline_state_error import (
-    PipelineCancelledError,
-)
-from modules.shared.src.common.taxonomy_pipeline_state_vo import (
-    PipelineProgress,
-    PipelineStage,
-)
 from modules.shared.src.contract_system_aggregate import ISystemAggregate
 from modules.shared.src.contract_system_protocol import (
     ISystemConfigurationProtocol,
     ISystemEvidenceProtocol,
     ISystemPipelineProtocol,
     ISystemWorkspaceProtocol,
+)
+from modules.shared.src.taxonomy_common_vo import (
+    FilePath,
+    FrameCount,
+    FrameRate,
+    Uuid,
+)
+from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.taxonomy_pipeline_state_error import (
+    PipelineCancelledError,
+)
+from modules.shared.src.taxonomy_pipeline_state_vo import (
+    PipelineProgress,
+    PipelineStage,
 )
 from modules.shared.src.taxonomy_system_constant import WorkspaceInitResult
 from modules.shared.src.taxonomy_system_error import (

@@ -10,14 +10,14 @@ import pytest
 
 from modules.compositor.src.root_compositor_container import CompositorContainer
 from modules.renderer.src.root_renderer_container import RendererContainer
-from modules.shared.src.common.taxonomy_common_vo import (
+from modules.shared.src.taxonomy_common_vo import (
     FilePath,
     FrameCount,
     FrameRate,
     Uuid,
 )
-from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
-from modules.shared.src.common.taxonomy_pipeline_state_vo import (
+from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
     PsdToMp4Config,

@@ -10,8 +10,8 @@ from unittest.mock import patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
-from modules.shared.src.common.utility_common_filesystem import (
+from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.utility_common_filesystem import (
     ensure_base_dirs,
     ensure_runtime_dir,
     manifest_timestamp,
@@ -110,7 +110,7 @@ class TestNoNonSpecEnvReads(unittest.TestCase):
 
     def test_source_never_reads_a_videos_env_var(self):
         """No os.environ lookup for a VIDEOS variable exists in the module."""
-        import modules.shared.src.common.taxonomy_xdg_paths_vo as xdg_module
+        import modules.shared.src.taxonomy_xdg_paths_vo as xdg_module
 
         source = Path(xdg_module.__file__).read_text(encoding="utf-8")
         for line in source.splitlines():
@@ -170,7 +170,7 @@ class TestEnsureDirsScope(unittest.TestCase):
 
     def test_taxonomy_path_module_writes_nothing(self) -> None:
         """XDG resolution stays side-effect free: provisioning left taxonomy."""
-        import modules.shared.src.common.taxonomy_xdg_paths_vo as xdg_module
+        import modules.shared.src.taxonomy_xdg_paths_vo as xdg_module
 
         source = Path(xdg_module.__file__).read_text(encoding="utf-8")
         for line in source.splitlines():

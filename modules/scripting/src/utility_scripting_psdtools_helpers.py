@@ -3,7 +3,7 @@
 import importlib.util
 import logging
 
-from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
+from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME
 
 
 def psd_tools_available() -> bool:

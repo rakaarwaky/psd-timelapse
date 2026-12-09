@@ -8,7 +8,7 @@ import pytest
 from PIL import Image
 
 from modules.root_cli_main_entry import main
-from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
 
 _FIXTURE = Path(__file__).resolve().parents[3] / "fixtures" / "sycan-front-shirt.psd"
 

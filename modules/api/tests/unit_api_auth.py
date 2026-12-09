@@ -16,10 +16,10 @@ from fastapi.testclient import TestClient
 
 from modules.api.src.surface_api_controller import ApiController
 from modules.scripting.src.root_scripting_container import ScriptingContainer
-from modules.shared.src.common.utility_common_auth import hash_password
 from modules.shared.src.contract_system_aggregate import (
     ISystemAggregate,
 )
+from modules.shared.src.utility_common_auth import hash_password
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 PSD_FIXTURE = REPO_ROOT / "fixtures" / "sycan-pants.psd"

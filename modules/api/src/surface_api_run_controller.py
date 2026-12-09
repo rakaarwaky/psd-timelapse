@@ -22,10 +22,10 @@ from modules.api.src.surface_api_schema_view import (
     RunViewResponse,
     error_responses,
 )
-from modules.shared.src.common.taxonomy_common_vo import Uuid
 from modules.shared.src.contract_system_aggregate import (
     ISystemAggregate,
 )
+from modules.shared.src.taxonomy_common_vo import Uuid
 from modules.shared.src.taxonomy_system_vo import (
     ListRunsItemVO,
     ProgressSnapshotVO,

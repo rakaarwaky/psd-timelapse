@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 
-from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameCount
+from modules.shared.src.taxonomy_common_vo import FilePath, FrameCount
 from modules.shared.src.taxonomy_renderer_vo import RecordingParams
 
 

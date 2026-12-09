@@ -19,7 +19,7 @@ from modules.scripting.src.capabilities_psdtools_adapter import (
     CapabilitiesPsdToolsAdapter,
 )
 from modules.scripting.src.utility_scripting_psdtools_helpers import _blend_mode_key
-from modules.shared.src.common.taxonomy_common_vo import BlendMode
+from modules.shared.src.taxonomy_common_vo import BlendMode
 from modules.shared.src.taxonomy_scripting_vo import (
     LayerId,
     PsdLayerDataVO,

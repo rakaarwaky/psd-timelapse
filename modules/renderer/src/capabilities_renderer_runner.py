@@ -31,20 +31,20 @@ from modules.renderer.src.utility_camera_relative_motion_blur import (
     centered_shutter_samples,
     shutter_sample_pairs,
 )
-from modules.shared.src.common.taxonomy_common_vo import FilePath as _FilePathVO
-from modules.shared.src.common.taxonomy_pipeline_state_error import (
-    PipelineCancelledError,
-)
-from modules.shared.src.common.taxonomy_pipeline_state_vo import (
-    PipelineProgress,
-    PipelineStage,
-    PsdToMp4Config,
-)
 from modules.shared.src.contract_renderer_protocol import (
     IRendererProtocol,
 )
+from modules.shared.src.taxonomy_common_vo import FilePath as _FilePathVO
 from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneFrame,
+)
+from modules.shared.src.taxonomy_pipeline_state_error import (
+    PipelineCancelledError,
+)
+from modules.shared.src.taxonomy_pipeline_state_vo import (
+    PipelineProgress,
+    PipelineStage,
+    PsdToMp4Config,
 )
 from modules.shared.src.taxonomy_renderer_constant import (
     PROGRESS_REPORT_INTERVAL,

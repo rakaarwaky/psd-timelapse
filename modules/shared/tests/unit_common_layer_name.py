@@ -2,9 +2,9 @@
 
 import unittest
 
-from modules.shared.src.common.utility_common_layer_name import is_fx_layer
 from modules.shared.src.taxonomy_compositor_constant import ANIMATED_TEXTURE_TYPES
 from modules.shared.src.taxonomy_scripting_vo import RevealStyleVO
+from modules.shared.src.utility_common_layer_name import is_fx_layer
 
 
 class TestIsFxLayer(unittest.TestCase):

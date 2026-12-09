@@ -2,8 +2,8 @@
 
 from collections.abc import Iterable
 
-from modules.shared.src.common.taxonomy_common_constant import DEFAULT_FPS
-from modules.shared.src.common.taxonomy_common_vo import Duration, FrameRate
+from modules.shared.src.taxonomy_common_constant import DEFAULT_FPS
+from modules.shared.src.taxonomy_common_vo import Duration, FrameRate
 from modules.shared.src.taxonomy_scripting_vo import (
     TimelineAction,
     TimelineActionsVO,

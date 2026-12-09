@@ -17,28 +17,21 @@ import pytest
 from fastapi.testclient import TestClient
 
 from modules.api.src.surface_api_controller import ApiController
-from modules.shared.src.common.taxonomy_common_vo import (
-    FilePath,
-    FrameCount,
-    Uuid,
-)
-from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
-from modules.shared.src.common.taxonomy_pipeline_state_vo import (
-    PipelineProgress,
-    PipelineStage,
-)
-from modules.shared.src.common.utility_common_output_policy import (
-    resolve_for_write,
-)
-from modules.shared.src.common.utility_common_request_context import (
-    REQUEST_ID_HEADER,
-    current_request_id,
-)
 from modules.shared.src.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
 from modules.shared.src.contract_system_aggregate import (
     ISystemAggregate,
+)
+from modules.shared.src.taxonomy_common_vo import (
+    FilePath,
+    FrameCount,
+    Uuid,
+)
+from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.taxonomy_pipeline_state_vo import (
+    PipelineProgress,
+    PipelineStage,
 )
 from modules.shared.src.taxonomy_system_error import (
     SystemControllerError,
@@ -60,6 +53,13 @@ from modules.shared.src.taxonomy_system_vo import (
     SystemOperationVO,
     SystemRequestVO,
     SystemResponseVO,
+)
+from modules.shared.src.utility_common_output_policy import (
+    resolve_for_write,
+)
+from modules.shared.src.utility_common_request_context import (
+    REQUEST_ID_HEADER,
+    current_request_id,
 )
 
 RUN_ID = "6f1f2b34-9c1a-4f2e-8a71-0d3b6a2f5c11"
@@ -372,7 +372,7 @@ def test_confinement_lift_and_hosted_refusal_write_audit_lines(
             lines.append(message % args)
 
     monkeypatch.setattr(
-        "modules.shared.src.common.utility_common_output_policy._LOGGER",
+        "modules.shared.src.utility_common_output_policy._LOGGER",
         _RecordingLogger(),
     )
     monkeypatch.setenv(ALLOW_ANY_OUTPUT_ENV_VAR, "1")

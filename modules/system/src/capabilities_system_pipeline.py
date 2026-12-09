@@ -5,17 +5,6 @@ from dataclasses import replace
 from pathlib import Path
 from typing import cast
 
-from modules.shared.src.common.taxonomy_common_vo import (
-    FilePath,
-    FrameCount,
-    FrameRate,
-    Uuid,
-)
-from modules.shared.src.common.taxonomy_pipeline_state_vo import (
-    PipelineProgress,
-    PipelineStage,
-    PsdToMp4Config,
-)
 from modules.shared.src.contract_compositor_aggregate import (
     CompositorAggregate,
 )
@@ -29,11 +18,22 @@ from modules.shared.src.contract_renderer_protocol import (
 from modules.shared.src.contract_system_protocol import (
     ISystemPipelineProtocol,
 )
+from modules.shared.src.taxonomy_common_vo import (
+    FilePath,
+    FrameCount,
+    FrameRate,
+    Uuid,
+)
 from modules.shared.src.taxonomy_compositor_error import (
     RunReservationError,
 )
 from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneFrame,
+)
+from modules.shared.src.taxonomy_pipeline_state_vo import (
+    PipelineProgress,
+    PipelineStage,
+    PsdToMp4Config,
 )
 from modules.shared.src.taxonomy_system_error import (
     SystemControllerError,

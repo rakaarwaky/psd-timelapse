@@ -21,11 +21,11 @@ from modules.debug.src.taxonomy_debug_vo import (
     DebugRequestVO,
     DebugSubdirVO,
 )
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.taxonomy_common_vo import FilePath
 from modules.shared.src.taxonomy_compositor_vo import (
     CompositedSceneVO,
 )
+from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
 
 
 class DebugCommand:

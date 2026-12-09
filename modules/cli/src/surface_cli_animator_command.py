@@ -4,11 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_path_vo import (
-    ManifestPathVO,
-    PsdFilePathVO,
-)
 from modules.shared.src.contract_animator_aggregate import (
     AnimatorAggregate,
 )
@@ -18,6 +13,11 @@ from modules.shared.src.contract_scripting_aggregate import (
 from modules.shared.src.taxonomy_animator_vo import (
     AnimatorOperationVO,
     AnimatorRequestVO,
+)
+from modules.shared.src.taxonomy_common_vo import FilePath
+from modules.shared.src.taxonomy_path_vo import (
+    ManifestPathVO,
+    PsdFilePathVO,
 )
 from modules.shared.src.taxonomy_scripting_error import (
     ScriptingError,

@@ -25,25 +25,25 @@ from modules.compositor.src.taxonomy_compositor_preparation_vo import (
     CompositorTimingVO,
     SceneLayoutVO,
 )
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_path_vo import (
-    ManifestPathVO,
-    PsdFilePathVO,
-)
-from modules.shared.src.common.taxonomy_pipeline_state_error import (
-    PipelineCancelledError,
-)
-from modules.shared.src.common.taxonomy_pipeline_state_vo import (
-    PipelineProgress,
-    PipelineStage,
-)
 from modules.shared.src.contract_compositor_aggregate import (
     CompositorAggregate,
     CompositorDependencies,
 )
+from modules.shared.src.taxonomy_common_vo import FilePath
 from modules.shared.src.taxonomy_compositor_error import (
     CompositorError,
     RunReservationError,
+)
+from modules.shared.src.taxonomy_path_vo import (
+    ManifestPathVO,
+    PsdFilePathVO,
+)
+from modules.shared.src.taxonomy_pipeline_state_error import (
+    PipelineCancelledError,
+)
+from modules.shared.src.taxonomy_pipeline_state_vo import (
+    PipelineProgress,
+    PipelineStage,
 )
 
 

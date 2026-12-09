@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-from modules.shared.src.common.taxonomy_common_vo import Duration
+from modules.shared.src.taxonomy_common_vo import Duration
 from modules.shared.src.taxonomy_scripting_vo import RevealStyleVO
 
 

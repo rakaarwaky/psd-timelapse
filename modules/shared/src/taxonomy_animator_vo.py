@@ -6,7 +6,7 @@ import json
 from dataclasses import asdict, dataclass, field
 from enum import Enum
 
-from modules.shared.src.common.taxonomy_common_vo import FilePath, Rect2D
+from modules.shared.src.taxonomy_common_vo import FilePath, Rect2D
 
 
 @dataclass(frozen=True)

@@ -23,12 +23,11 @@ from modules.api.src.surface_api_schema_view import (
     InspectResponse,
     error_responses,
 )
-from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
-from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
-from modules.shared.src.common.utility_common_auth import has_parent_traversal
 from modules.shared.src.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
+from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.taxonomy_scripting_vo import (
     LayerClassificationVO,
     LayerVO,
@@ -37,6 +36,7 @@ from modules.shared.src.taxonomy_scripting_vo import (
     ScriptingRequestVO,
 )
 from modules.shared.src.taxonomy_system_error import SystemErrorCode
+from modules.shared.src.utility_common_auth import has_parent_traversal
 
 
 class InspectRequest(BaseModel):

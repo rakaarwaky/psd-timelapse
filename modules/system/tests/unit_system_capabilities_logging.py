@@ -17,7 +17,7 @@ from unittest.mock import patch
 
 import pytest
 
-from modules.shared.src.common.taxonomy_logging_constant import (
+from modules.shared.src.taxonomy_logging_constant import (
     LOG_FILE_BACKUP_COUNT,
     LOG_FILE_MAX_BYTES,
     LOGGER_NAME,

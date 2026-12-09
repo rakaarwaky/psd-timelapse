@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from modules.shared.src.common.taxonomy_common_error import CommonDomainError
-from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
+from modules.shared.src.taxonomy_common_error import CommonDomainError
+from modules.shared.src.taxonomy_pipeline_state_vo import PipelineStage
 
 
 class PipelineStateError(CommonDomainError, RuntimeError):

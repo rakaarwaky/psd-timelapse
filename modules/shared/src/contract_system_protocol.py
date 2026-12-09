@@ -3,12 +3,12 @@
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 
-from modules.shared.src.common.taxonomy_common_vo import (
+from modules.shared.src.taxonomy_common_vo import (
     FilePath,
     Uuid,
 )
-from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
-from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineProgress
+from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME
+from modules.shared.src.taxonomy_pipeline_state_vo import PipelineProgress
 from modules.shared.src.taxonomy_system_constant import (
     DEFAULT_OUTPUT_WIDTH,
     WorkspaceInitResult,

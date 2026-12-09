@@ -14,12 +14,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from modules.api.src.surface_api_controller import ApiController
-from modules.shared.src.common.taxonomy_common_vo import (
-    FilePath,
-    FrameRate,
-)
 from modules.shared.src.contract_system_aggregate import (
     ISystemAggregate,
+)
+from modules.shared.src.taxonomy_common_vo import (
+    FilePath,
+    FrameRate,
 )
 from modules.shared.src.taxonomy_system_vo import (
     CodecVO,

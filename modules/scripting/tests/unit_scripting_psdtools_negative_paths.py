@@ -31,7 +31,7 @@ from modules.scripting.src.capabilities_psdtools_adapter import (
     PsdParseError,
 )
 from modules.scripting.src.root_scripting_container import ScriptingContainer
-from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
+from modules.shared.src.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 
 _FIXTURES_DIR = Path(__file__).resolve().parents[3] / "fixtures"
 _FIXTURE = _FIXTURES_DIR / "sycan-front-shirt.psd"

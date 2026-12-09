@@ -9,8 +9,8 @@ interface instead of one method per verb.
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 
-from modules.shared.src.common.taxonomy_common_vo import Rect2D
-from modules.shared.src.common.taxonomy_path_vo import (
+from modules.shared.src.taxonomy_common_vo import Rect2D
+from modules.shared.src.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
 )

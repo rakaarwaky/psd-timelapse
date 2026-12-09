@@ -33,19 +33,6 @@ from modules.cli.src.surface_cli_interactive_command import InteractiveStudio
 from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 from modules.cli.src.surface_cli_system_command import SystemCommand
 from modules.scripting.src.root_scripting_container import ScriptingContainer
-from modules.shared.src.common.taxonomy_common_error import (
-    CommonDomainError,
-    ConfigurationError,
-)
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
-from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
-from modules.shared.src.common.taxonomy_pipeline_state_error import PipelineStateError
-from modules.shared.src.common.utility_common_request_context import (
-    REQUEST_ID_ENV_VAR,
-    bind_request_id,
-    reset_request_id,
-)
 from modules.shared.src.taxonomy_animator_error import AnimatorError
 from modules.shared.src.taxonomy_cli_error import (
     CliError,
@@ -54,9 +41,22 @@ from modules.shared.src.taxonomy_cli_error import (
     CliUsageError,
     UnknownCommandError,
 )
+from modules.shared.src.taxonomy_common_error import (
+    CommonDomainError,
+    ConfigurationError,
+)
+from modules.shared.src.taxonomy_common_vo import FilePath
 from modules.shared.src.taxonomy_compositor_error import CompositorError
+from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME
+from modules.shared.src.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
+from modules.shared.src.taxonomy_pipeline_state_error import PipelineStateError
 from modules.shared.src.taxonomy_renderer_error import RendererError
 from modules.shared.src.taxonomy_scripting_error import PsdValidationError
+from modules.shared.src.utility_common_request_context import (
+    REQUEST_ID_ENV_VAR,
+    bind_request_id,
+    reset_request_id,
+)
 from modules.system.src.capabilities_system_logging import app_logger
 from modules.system.src.root_system_container import SystemContainer
 
@@ -663,7 +663,7 @@ def run_studio() -> int:
 
 def _cmd_account(args: list[str]) -> int:
     """Manage PSD Timelapse user accounts (backend-operator only)."""
-    from modules.shared.src.common.utility_common_account import (
+    from modules.shared.src.utility_common_account import (
         create_account,
         delete_account,
         list_usernames,

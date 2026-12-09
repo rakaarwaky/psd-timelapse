@@ -14,7 +14,7 @@ from collections.abc import Awaitable, Callable
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from modules.shared.src.common.utility_common_request_context import (
+from modules.shared.src.utility_common_request_context import (
     REQUEST_ID_HEADER,
     bind_request_id,
     current_request_id,

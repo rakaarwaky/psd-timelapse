@@ -3,19 +3,19 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Final
 
-from modules.shared.src.common.taxonomy_common_constant import (
+from modules.shared.src.taxonomy_common_constant import (
     CANVAS_CENTER_X as _CANVAS_CENTER_X,
 )
-from modules.shared.src.common.taxonomy_common_constant import (
+from modules.shared.src.taxonomy_common_constant import (
     CANVAS_CENTER_Y as _CANVAS_CENTER_Y,
 )
-from modules.shared.src.common.taxonomy_common_constant import (
+from modules.shared.src.taxonomy_common_constant import (
     DEFAULT_FPS as _DEFAULT_FPS,
 )
-from modules.shared.src.common.taxonomy_common_constant import (
+from modules.shared.src.taxonomy_common_constant import (
     DEFAULT_HEIGHT as _DEFAULT_HEIGHT,
 )
-from modules.shared.src.common.taxonomy_common_constant import (
+from modules.shared.src.taxonomy_common_constant import (
     DEFAULT_WIDTH as _DEFAULT_WIDTH,
 )
 

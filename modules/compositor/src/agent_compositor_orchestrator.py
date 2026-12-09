@@ -28,10 +28,6 @@ from modules.compositor.src.contract_compositor_scene_assembly_protocol import (
 from modules.compositor.src.contract_design_mockup_protocol import (
     IDesignMockupProtocol,
 )
-from modules.shared.src.common.taxonomy_pipeline_state_vo import (
-    PipelineProgress,
-    PipelineStage,
-)
 from modules.shared.src.contract_compositor_aggregate import (
     CompositorAggregate,
 )
@@ -49,6 +45,10 @@ from modules.shared.src.taxonomy_compositor_vo import (
     CompositorOperationVO,
     CompositorRequestVO,
     CompositorResponseVO,
+)
+from modules.shared.src.taxonomy_pipeline_state_vo import (
+    PipelineProgress,
+    PipelineStage,
 )
 
 

@@ -22,11 +22,11 @@ from modules.scripting.src.utility_scripting_classification import (
     any_animated,
     count_animated,
 )
-from modules.shared.src.common.taxonomy_common_vo import FrameRate, Rect2D
-from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 from modules.shared.src.contract_scripting_protocol import (
     IScriptingProtocol,
 )
+from modules.shared.src.taxonomy_common_vo import FrameRate, Rect2D
+from modules.shared.src.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 from modules.shared.src.taxonomy_scripting_constant import (
     INTRO_DURATION,
     INTRO_ZOOM_DURATION,
