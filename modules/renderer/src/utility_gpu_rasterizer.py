@@ -24,6 +24,7 @@ from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
+import numpy.ctypeslib
 
 # ── GPU import guard ────────────────────────────────────────────────────────
 # On headless CI runners (no GPU, no display) PyOpenGL's EGL platform probe
@@ -42,15 +43,19 @@ try:
     )
     from OpenGL.error import Error as _GLError
     from OpenGL.GL import (
+        GL_ARRAY_BUFFER,
         GL_BLEND,
         GL_COLOR_BUFFER_BIT,
         GL_DEPTH_BUFFER_BIT,
         GL_DEPTH_TEST,
+        GL_DYNAMIC_COPY,
         GL_FRAGMENT_SHADER,
         GL_FRAMEBUFFER,
         GL_LEQUAL,
         GL_LINEAR,
+        GL_MAP_READ_BIT,
         GL_ONE_MINUS_SRC_ALPHA,
+        GL_PIXEL_PACK_BUFFER,
         GL_RGBA,
         GL_SRC_ALPHA,
         GL_TEXTURE0,
@@ -63,10 +68,12 @@ try:
         GL_UNSIGNED_INT,
         GL_VERTEX_SHADER,
         glActiveTexture,
+        glBindBuffer,
         glBindFramebuffer,
         glBindTexture,
         glBindVertexArray,
         glBlendFunc,
+        glBufferData,
         glClear,
         glClearColor,
         glDeleteBuffers,
@@ -78,12 +85,15 @@ try:
         glDrawElements,
         glEnable,
         glFinish,
+        glGenBuffers,
         glGenTextures,
+        glMapBufferRange,
         glReadPixels,
         glTexImage2D,
         glTexParameteri,
         glUniform1i,
         glUniformMatrix4fv,
+        glUnmapBuffer,
         glUseProgram,
         glViewport,
         shaders,
@@ -98,10 +108,12 @@ except (ImportError, AttributeError):
     EGLError = type("EGLError", (Exception,), {})
     eglDestroyContext = eglDestroySurface = eglMakeCurrent = None
     _GLError = type("_GLError", (Exception,), {})
-    GL_BLEND = GL_COLOR_BUFFER_BIT = GL_DEPTH_BUFFER_BIT = None
+    GL_ARRAY_BUFFER = GL_BLEND = GL_COLOR_BUFFER_BIT = GL_DEPTH_BUFFER_BIT = None
     GL_DEPTH_TEST = None
-    GL_FRAGMENT_SHADER = GL_FRAMEBUFFER = GL_LEQUAL = None
-    GL_LINEAR = GL_ONE_MINUS_SRC_ALPHA = None
+    GL_DYNAMIC_COPY = GL_FRAGMENT_SHADER = GL_FRAMEBUFFER = GL_LEQUAL = None
+    GL_LINEAR = GL_MAP_READ_BIT = None
+    GL_ONE_MINUS_SRC_ALPHA = None
+    GL_PIXEL_PACK_BUFFER = None
     GL_RGBA = GL_SRC_ALPHA = None
     GL_TEXTURE_2D = None
     GL_TEXTURE_MAG_FILTER = None
@@ -110,14 +122,19 @@ except (ImportError, AttributeError):
     GL_TRIANGLES = GL_TRUE = GL_UNSIGNED_BYTE = None
     GL_UNSIGNED_INT = GL_VERTEX_SHADER = None
     glActiveTexture = None
-    glBindFramebuffer = glBindTexture = glBindVertexArray = None
+    glBindBuffer = glBindFramebuffer = glBindTexture = glBindVertexArray = None
     glBlendFunc = glClear = glClearColor = None
+    glBufferData = None
     glDeleteBuffers = glDeleteFramebuffers = glDeleteProgram = None
     glDeleteTextures = glDeleteVertexArrays = None
     glDepthFunc = glDrawElements = glEnable = None
-    glFinish = glGenTextures = glReadPixels = None
+    glFinish = glGenBuffers = glGenTextures = None
+    glMapBufferRange = None
+    glReadPixels = None
     glTexImage2D = glTexParameteri = glUniform1i = None
-    glUniformMatrix4fv = glUseProgram = glViewport = None
+    glUniformMatrix4fv = None
+    glUnmapBuffer = None
+    glUseProgram = glViewport = None
     shaders = None
 from PIL import Image
 
@@ -173,6 +190,125 @@ _PIPELINE = EglPipelineState()
 _PIPELINE_LOCK = threading.Lock()
 _TEXTURE_CACHE: OrderedDict[str, tuple[int, int, int]] = OrderedDict()
 _SURFACE_MANAGER: SurfaceImageResolver | None = None
+
+# ─── PBO readback ring ──────────────────────────────────────
+# Triple-buffered pixel-pack PBO ring.  Each buffer is sized to one full
+# frame (width * height * 4 bytes).  ``read_frame`` maps the next ring slot,
+# issues ``glReadPixels`` into it (asynchronous DMA, no ``glFinish``), and
+# maps the slot two steps back to copy the previous frame's data out while
+# the GPU is still writing the current one.  When the PBO path returns
+# all-zero (the known EGL driver bug that motivated the original removal),
+# the ring self-disables and the caller falls back to a direct
+# ``glReadPixels`` into a Python bytes buffer.
+_PBO_RING: list[dict[str, object]] = []
+_PBO_INDEX = 0
+_PBO_DISABLED = False
+
+
+def _pbo_ring_available() -> bool:
+    """Return True when the PBO ring is enabled and initialised."""
+    if _PBO_DISABLED:
+        return False
+    if glMapBufferRange is None or glBindBuffer is None:
+        return False
+    return bool(_PBO_RING)
+
+
+def _init_pbo_ring(width: int, height: int) -> None:
+    """Allocate the triple-buffer PBO ring for one (width, height) pipeline."""
+    global _PBO_RING, _PBO_INDEX
+    _pbo_ring_release()
+    byte_count = width * height * 4
+    buffers = []
+    for _ in range(3):
+        buf = glGenBuffers(1)
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, buf)
+        glBufferData(GL_PIXEL_PACK_BUFFER, byte_count, None, GL_DYNAMIC_COPY)
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
+        buffers.append({"id": int(buf), "bytes": byte_count})
+    _PBO_RING = buffers
+    _PBO_INDEX = 0
+
+
+def _pbo_ring_release() -> None:
+    """Destroy every PBO in the ring and reset the state flags."""
+    global _PBO_RING, _PBO_DISABLED
+    for entry in _PBO_RING:
+        try:
+            glDeleteBuffers(1, [entry["id"]])
+        except (RuntimeError, OSError, TypeError, ValueError, _GLError):
+            pass
+    _PBO_RING = []
+    _PBO_DISABLED = False
+
+
+def _pbo_read_frame(width: int, height: int) -> np.ndarray | None:
+    """Read the current default framebuffer through the PBO ring.
+
+    Returns a top-to-bottom RGBA uint8 numpy array on success, or ``None``
+    when the PBO path is unavailable, disabled, or returned all-zero (the
+    caller then falls back to the direct ``glReadPixels`` path).
+
+    Triple-buffer pattern:
+      * slot ``i``   — the slot the GPU is *writing* right now
+      * slot ``i-1`` — the previous frame, now fully resident; map and copy
+      * slot ``i-2`` — two frames back, already consumed by the caller
+
+    ``glMapBufferRange(GL_MAP_READ_BIT)`` performs an asynchronous DMA
+    without a ``glFinish`` stall, and the data is valid until
+    ``glUnmapBuffer``.  When the driver returns null or the mapped region
+    is all-zero (the known EGL bug), the ring self-disables and the caller
+    takes the fallback path.
+
+    GL state is restored to a clean state (PBO unbound, default FBO bound)
+    before any ``None`` return so the caller's fallback ``glReadPixels``
+    is safe.
+    """
+    global _PBO_INDEX, _PBO_DISABLED
+    if not _pbo_ring_available():
+        return None
+    if _PBO_INDEX >= len(_PBO_RING):
+        _init_pbo_ring(width, height)
+        if not _pbo_ring_available():
+            return None
+    write_slot = _PBO_RING[_PBO_INDEX % 3]
+    read_slot = _PBO_RING[(_PBO_INDEX - 1) % 3]
+    # Issue the DMA write into the current slot (async).
+    try:
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, write_slot["id"])
+        glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
+    except _GLError:
+        # The PBO is not compatible with the current FBO (size mismatch
+        # after a re-init, or a driver quirk).  Drop to the fallback path.
+        _PBO_DISABLED = True
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
+        return None
+    _PBO_INDEX += 1
+    # Map the previous slot to copy the fully-resident frame out.
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, read_slot["id"])
+    ptr = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, read_slot["bytes"], GL_MAP_READ_BIT)
+    if not ptr:
+        # Driver returned null (all-zero PBO bug): disable and restore
+        # clean GL state so the caller's glReadPixels fallback is safe.
+        _PBO_DISABLED = True
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
+        return None
+    try:
+        arr = np.ctypeslib.as_array(ptr, shape=(height, width, 4))
+    finally:
+        glUnmapBuffer(GL_PIXEL_PACK_BUFFER)
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
+    # The PBO maps bottom-up; flip to top-to-bottom.
+    flipped = arr[::-1].copy()
+    # Detect the all-zero driver bug: a legitimate render always has at
+    # least one non-zero pixel (the background plane covers the full
+    # canvas).  When the PBO returns all-zero, disable the ring so the
+    # caller's glReadPixels fallback produces correct output.
+    if not flipped.any():
+        _PBO_DISABLED = True
+        return None
+    return flipped.astype(np.uint8)
 
 # ─── GPU-native blend FBO state (overlay / color_burn) ─────
 # Lazily initialised on the first FX layer; destroyed by release().
@@ -522,11 +658,9 @@ def render_frame(
                 glDeleteTextures(textures_to_delete)
 
         glFinish()
-        pixels = glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
-        if not isinstance(pixels, bytes):
-            raise TypeError("glReadPixels did not return raw RGBA pixel data")
-        image = Image.frombytes("RGBA", (width, height), pixels)
-        return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+        image_array = _read_frame_to_numpy(width, height)
+        image = Image.fromarray(image_array)
+        return image
     finally:
         bind_surface_manager(None)
 
@@ -551,10 +685,13 @@ _FBO_STATE = FboAccumState()
 def _read_frame_to_numpy(width: int, height: int) -> np.ndarray:
     """Read the current default framebuffer into a top-to-bottom numpy array.
 
-    Uses direct ``glReadPixels`` (no PBO) because PBO readback returns
-    all-zero data on this EGL driver.  ``render_frame`` already uses this
-    approach successfully.
+    Uses the PBO ring first; when it is unavailable, disabled, or returned
+    all-zero, falls back to a direct ``glReadPixels`` into a Python bytes
+    buffer.  Either path returns a top-to-bottom ``uint8`` array.
     """
+    pbo_result = _pbo_read_frame(width, height)
+    if pbo_result is not None:
+        return pbo_result
     pixels = glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
     if not isinstance(pixels, bytes):
         raise TypeError("glReadPixels did not return raw RGBA pixel data")
@@ -858,14 +995,12 @@ def render_batch_interp(
             glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, None)
 
         glFinish()
-        pixels = glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
-        if not isinstance(pixels, bytes):
-            raise TypeError("glReadPixels did not return raw RGBA pixel data")
-        image = Image.frombytes("RGBA", (width, height), pixels)
+        image_array = _read_frame_to_numpy(width, height)
+        image = Image.fromarray(image_array)
 
         if textures_to_delete:
             glDeleteTextures(textures_to_delete)
-        return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+        return image
     finally:
         bind_surface_manager(None)
 
@@ -880,8 +1015,14 @@ def init_pipeline(width: int, height: int) -> bool:
     EGL/GL is thread-affine and must not be performed while holding it.
     """
     with _PIPELINE_LOCK:
-        if _PIPELINE.initialized and _PIPELINE.size == (width, height):
-            return True
+        already_at_size = _PIPELINE.initialized and _PIPELINE.size == (width, height)
+    if already_at_size:
+        # The EGL context and shader pipeline are already built; only the
+        # PBO ring may be stale (a previous release() or size change
+        # dropped it).  Re-allocate it for the current size so the
+        # readback path is ready.
+        _init_pbo_ring(width, height)
+        return True
     release()
 
     if not _setup_egl_context(width, height):
@@ -905,6 +1046,10 @@ def init_pipeline(width: int, height: int) -> bool:
         _PIPELINE.size = (width, height)
         _PIPELINE.bound_pid = os.getpid()
         _PIPELINE.initialized = True
+    # Allocate the PBO ring for this pipeline size so the readback path is
+    # ready before the first frame is rasterized.  If GL symbols are
+    # unavailable the ring stays empty and the fallback path is used.
+    _init_pbo_ring(width, height)
     _release_current_thread_binding()
     return True
 
@@ -915,6 +1060,7 @@ def release() -> None:
     _release_texture_cache()
     _release_quad_buffers()
     _release_blend_fbo()
+    _pbo_ring_release()
     accum_fbo_release(_FBO_STATE)
     _release_egl_context()
 
