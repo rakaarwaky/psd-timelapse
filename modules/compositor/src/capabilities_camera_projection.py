@@ -26,10 +26,6 @@ from modules.shared.src.taxonomy_compositor_scene_vo import (
     Vector3,
 )
 from modules.shared.src.taxonomy_compositor_vo import (
-    CameraTimeline,
-)
-
-from modules.shared.src.taxonomy_compositor_vo import (
     CameraMotion,
     CameraTimeline,
     validate_positive_size,

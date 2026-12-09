@@ -39,12 +39,6 @@ from modules.shared.src.taxonomy_compositor_vo import (
     CompositedSceneVO,
     InteractionFrameContext,
 )
-
-from modules.shared.src.taxonomy_compositor_vo import (
-    CameraTimeline,
-    CompositedSceneVO,
-    InteractionFrameContext,
-)
 from modules.shared.src.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )

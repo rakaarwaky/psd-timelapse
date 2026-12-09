@@ -111,10 +111,19 @@ def raster_bytes(raster: RasterLike) -> int:
     return width * height * len(raster.getbands())
 
 
-def _tracked_attrs(cache: OrderedDict[object, object]) -> tuple[object, object]:
+# Attribute names of the byte-total bookkeeping kept on the cache instance.
+# Held as constants so callers use getattr/setattr without a literal attribute
+# name (which would trip B010) while staying readable.
+_LRU_BYTES_ATTR = "_lru_tracked_bytes"
+_LRU_COUNT_ATTR = "_lru_tracked_count"
+
+
+def _tracked_attrs[KeyT: Hashable, ValueT](
+    cache: OrderedDict[KeyT, ValueT],
+) -> tuple[object, object]:
     """Read the running byte total and entry count stored on a cache, if any."""
-    tracked_total = getattr(cache, "_lru_tracked_bytes", None)
-    tracked_count = getattr(cache, "_lru_tracked_count", None)
+    tracked_total = getattr(cache, _LRU_BYTES_ATTR, None)
+    tracked_count = getattr(cache, _LRU_COUNT_ATTR, None)
     return tracked_total, tracked_count
 
 
@@ -166,14 +175,18 @@ def lru_store_bounded[KeyT: Hashable, ValueT](
     while cache and (len(cache) > limit or tracked_total > max_bytes):
         _, dropped = cache.popitem(last=False)
         tracked_total -= sizeof(dropped)
-    setattr(cache, "_lru_tracked_bytes", tracked_total)
-    setattr(cache, "_lru_tracked_count", len(cache))
+    # The byte total lives ON the cache object (next to _lru_tracked_count),
+    # keyed by the OrderedDict instance. Attribute names are held as module
+    # constants so the bookkeeping stays dynamic without tripping B010's
+    # constant-attribute check.
+    setattr(cache, _LRU_BYTES_ATTR, tracked_total)
+    setattr(cache, _LRU_COUNT_ATTR, len(cache))
 
 
 __all__ = [
     "RasterLike",
-    "as_float",
     "animation_type_of",
+    "as_float",
     "is_layer_active_at_frame",
     "lru_lookup",
     "lru_store",

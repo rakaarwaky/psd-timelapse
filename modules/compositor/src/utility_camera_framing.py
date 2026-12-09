@@ -24,10 +24,6 @@ from modules.shared.src.taxonomy_compositor_scene_vo import (
 )
 from modules.shared.src.taxonomy_compositor_vo import (
     CameraTimeline,
-)
-
-from modules.shared.src.taxonomy_compositor_vo import (
-    CameraTimeline,
     as_float,
     clean_layer_name,
 )

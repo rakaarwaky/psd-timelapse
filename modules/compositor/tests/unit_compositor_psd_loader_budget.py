@@ -18,7 +18,6 @@ from PIL import Image
 
 from modules.compositor.src import utility_psd_loader
 from modules.compositor.src.utility_psd_loader import (
-    _generate_layer_id,
     load_psd_root_layers,
 )
 from modules.shared.src.taxonomy_compositor_error import PsdExtractionBudgetError
