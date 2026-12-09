@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Final
 
-from modules.shared.src.taxonomy_compositor_constant import (
+from modules.compositor.src.taxonomy_compositor_constant import (
     DEFAULT_CAMERA_DISTANCE,
     DEFAULT_FOCAL_LENGTH,
 )

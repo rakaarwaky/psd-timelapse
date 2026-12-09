@@ -13,14 +13,14 @@ from modules.animator.src.taxonomy_animator_constant import (
     MIN_REVEAL_FRAME_SPAN,
     OPACITY_FULL,
 )
-from modules.shared.src.taxonomy_animator_error import BrushPathError
-from modules.shared.src.taxonomy_animator_vo import (
+from modules.animator.src.taxonomy_animator_error import BrushPathError
+from modules.animator.src.taxonomy_animator_vo import (
     BrushKeyframeVO,
     FrameRangeVO,
     MotionKeyframeVO,
 )
+from modules.animator.src.utility_animator_silk_easing import silk_ease
 from modules.shared.src.taxonomy_common_vo import Rect2D
-from modules.shared.src.utility_animator_silk_easing import silk_ease
 
 
 # ─── Block 1: Module Declaration ───

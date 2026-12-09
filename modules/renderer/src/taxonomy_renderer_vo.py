@@ -14,23 +14,23 @@ from typing import Any, Final, Protocol, runtime_checkable
 import numpy as np
 from PIL import Image
 
-from modules.shared.src.taxonomy_common_vo import FilePath
-from modules.shared.src.taxonomy_compositor_cache_vo import (
+from modules.compositor.src.taxonomy_compositor_cache_vo import (
     lru_lookup,
     lru_store_bounded,
     raster_bytes,
 )
-from modules.shared.src.taxonomy_compositor_constant import (
+from modules.compositor.src.taxonomy_compositor_constant import (
     TEXTURE_STORE_MAX_BYTES,
 )
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     CameraState,
     SceneLayer,
 )
-from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME
-from modules.shared.src.taxonomy_renderer_constant import (
+from modules.renderer.src.taxonomy_renderer_constant import (
     RENDER_TEXTURE_CACHE_LIMIT,
 )
+from modules.shared.src.taxonomy_common_vo import FilePath
+from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME
 
 
 class RenderBackendKind(StrEnum):

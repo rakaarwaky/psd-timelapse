@@ -11,12 +11,12 @@ import pytest
 
 from modules.shared.src.taxonomy_common_vo import FilePath, Uuid
 from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
-from modules.shared.src.taxonomy_system_vo import (
-    RenderRequestVO,
-    SystemConfigVO,
-)
 from modules.system.src.capabilities_system_workspace import (
     CapabilitiesSystemWorkspace,
+)
+from modules.system.src.taxonomy_system_vo import (
+    RenderRequestVO,
+    SystemConfigVO,
 )
 
 _RUN_DIR_RE = re.compile(r"sycan-pants-\d{4}-\d{2}-\d{2}_\d{2}h\d{2}m\d{2}s")

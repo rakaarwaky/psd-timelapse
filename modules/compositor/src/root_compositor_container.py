@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import cast
 
+from modules.animator.src.contract_animator_aggregate import AnimatorAggregate
 from modules.animator.src.root_animator_container import AnimatorContainer
 from modules.compositor.src.agent_compositor_orchestrator import (
     CompositorOrchestrator,
@@ -33,6 +34,10 @@ from modules.compositor.src.contract_camera_projection_protocol import (
 from modules.compositor.src.contract_canvas_mapping_protocol import (
     ICanvasMappingProtocol,
 )
+from modules.compositor.src.contract_compositor_aggregate import (
+    CompositorAggregate,
+    CompositorDependencies,
+)
 from modules.compositor.src.contract_compositor_frame_composition_protocol import (
     ICompositorFrameCompositionProtocol,
 )
@@ -51,15 +56,10 @@ from modules.compositor.src.contract_interaction_ui_protocol import (
 from modules.compositor.src.contract_photoshop_ui_protocol import (
     IPhotoshopUIProtocol,
 )
-from modules.scripting.src.root_scripting_container import ScriptingContainer
-from modules.shared.src.contract_animator_aggregate import AnimatorAggregate
-from modules.shared.src.contract_compositor_aggregate import (
-    CompositorAggregate,
-    CompositorDependencies,
-)
-from modules.shared.src.contract_scripting_aggregate import (
+from modules.scripting.src.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
+from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.taxonomy_pipeline_state_vo import PsdToMp4Config
 
 

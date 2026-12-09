@@ -11,12 +11,12 @@ from modules.scripting.src.capabilities_scripting_runner import ScriptingCapabil
 from modules.scripting.src.capabilities_timeline_calculator import (
     CapabilitiesTimelineCalculator,
 )
-from modules.shared.src.taxonomy_common_vo import Bounds, Opacity
-from modules.shared.src.taxonomy_scripting_vo import (
+from modules.scripting.src.taxonomy_scripting_vo import (
     LayerId,
     LayerVO,
     ZLayer,
 )
+from modules.shared.src.taxonomy_common_vo import Bounds, Opacity
 
 
 def _make(

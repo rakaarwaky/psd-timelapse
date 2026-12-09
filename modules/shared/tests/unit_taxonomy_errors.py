@@ -2,7 +2,7 @@
 
 import unittest
 
-from modules.shared.src.taxonomy_animator_error import (
+from modules.animator.src.taxonomy_animator_error import (
     AnimatorError,
     AnimatorManifestError,
     BrushPathError,
@@ -10,11 +10,36 @@ from modules.shared.src.taxonomy_animator_error import (
     KeyframeInterpolationError,
     TrajectoryGenerationError,
 )
-from modules.shared.src.taxonomy_cli_error import (
+from modules.cli.src.taxonomy_cli_error import (
     CliError,
     CliExecutionError,
     CliUsageError,
     UnknownCommandError,
+)
+from modules.compositor.src.taxonomy_compositor_error import (
+    CameraProjectionError,
+    CompositorError,
+    FrameCompositionError,
+    MockupLayerError,
+    PhotoshopUiAssetError,
+    SceneAssemblyError,
+)
+from modules.renderer.src.taxonomy_renderer_error import (
+    CodecSelectionError,
+    GpuContextBindError,
+    GpuInitializationError,
+    RasterizationError,
+    RendererError,
+    SurfaceManagementError,
+    VideoEncodingError,
+)
+from modules.scripting.src.taxonomy_scripting_error import (
+    LayerClassificationError,
+    PsdParseError,
+    PsdValidationError,
+    ScriptingError,
+    ScriptingManifestError,
+    TimelineCalculationError,
 )
 from modules.shared.src.taxonomy_common_error import (
     CommonDomainError,
@@ -24,36 +49,11 @@ from modules.shared.src.taxonomy_common_error import (
     ResourceConflictError,
     ResourceNotFoundError,
 )
-from modules.shared.src.taxonomy_compositor_error import (
-    CameraProjectionError,
-    CompositorError,
-    FrameCompositionError,
-    MockupLayerError,
-    PhotoshopUiAssetError,
-    SceneAssemblyError,
-)
 from modules.shared.src.taxonomy_pipeline_state_error import (
     PipelineCancelledError,
     PipelineStateError,
 )
-from modules.shared.src.taxonomy_renderer_error import (
-    CodecSelectionError,
-    GpuContextBindError,
-    GpuInitializationError,
-    RasterizationError,
-    RendererError,
-    SurfaceManagementError,
-    VideoEncodingError,
-)
-from modules.shared.src.taxonomy_scripting_error import (
-    LayerClassificationError,
-    PsdParseError,
-    PsdValidationError,
-    ScriptingError,
-    ScriptingManifestError,
-    TimelineCalculationError,
-)
-from modules.shared.src.taxonomy_system_error import (
+from modules.system.src.taxonomy_system_error import (
     JobConflictError,
     JobNotFoundError,
     SystemConfigError,

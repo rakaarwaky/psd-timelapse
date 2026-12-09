@@ -17,23 +17,18 @@ from time import monotonic, sleep
 
 import pytest
 
-from modules.shared.src.contract_compositor_aggregate import (
+from modules.compositor.src.contract_compositor_aggregate import (
     CompositorAggregate,
 )
-from modules.shared.src.contract_compositor_protocol import (
+from modules.compositor.src.contract_compositor_protocol import (
     ICompositorProtocol,
 )
-from modules.shared.src.contract_renderer_aggregate import RendererAggregate
-from modules.shared.src.contract_renderer_protocol import (
-    IRendererProtocol,
+from modules.compositor.src.taxonomy_compositor_error import (
+    RunReservationError,
 )
-from modules.shared.src.contract_system_aggregate import ISystemAggregate
-from modules.shared.src.contract_system_protocol import (
-    ISystemConfigurationProtocol,
-    ISystemEvidenceProtocol,
-    ISystemLoggingProtocol,
-    ISystemPipelineProtocol,
-    ISystemWorkspaceProtocol,
+from modules.renderer.src.contract_renderer_aggregate import RendererAggregate
+from modules.renderer.src.contract_renderer_protocol import (
+    IRendererProtocol,
 )
 from modules.shared.src.taxonomy_common_error import PipelineTimeoutError
 from modules.shared.src.taxonomy_common_vo import (
@@ -43,9 +38,6 @@ from modules.shared.src.taxonomy_common_vo import (
     FrameRate,
     Uuid,
 )
-from modules.shared.src.taxonomy_compositor_error import (
-    RunReservationError,
-)
 from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.taxonomy_pipeline_state_error import (
     PipelineCancelledError,
@@ -53,22 +45,6 @@ from modules.shared.src.taxonomy_pipeline_state_error import (
 from modules.shared.src.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
-)
-from modules.shared.src.taxonomy_system_constant import WorkspaceInitResult
-from modules.shared.src.taxonomy_system_error import (
-    SystemControllerError,
-    SystemErrorCode,
-)
-from modules.shared.src.taxonomy_system_vo import (
-    MessageVO,
-    ProgressSnapshotVO,
-    RenderRequestVO,
-    RunPathsVO,
-    RunResultVO,
-    SystemConfigVO,
-    SystemPipelineResultVO,
-    SystemStageTimeouts,
-    ToggleVO,
 )
 from modules.shared.src.utility_common_request_context import (
     bind_request_id,
@@ -81,6 +57,30 @@ from modules.system.src.capabilities_system_evidence import (
 )
 from modules.system.src.capabilities_system_pipeline import CapabilitiesSystemPipeline
 from modules.system.src.capabilities_system_progress import CapabilitiesSystemProgress
+from modules.system.src.contract_system_aggregate import ISystemAggregate
+from modules.system.src.contract_system_protocol import (
+    ISystemConfigurationProtocol,
+    ISystemEvidenceProtocol,
+    ISystemLoggingProtocol,
+    ISystemPipelineProtocol,
+    ISystemWorkspaceProtocol,
+)
+from modules.system.src.taxonomy_system_constant import WorkspaceInitResult
+from modules.system.src.taxonomy_system_error import (
+    SystemControllerError,
+    SystemErrorCode,
+)
+from modules.system.src.taxonomy_system_vo import (
+    MessageVO,
+    ProgressSnapshotVO,
+    RenderRequestVO,
+    RunPathsVO,
+    RunResultVO,
+    SystemConfigVO,
+    SystemPipelineResultVO,
+    SystemStageTimeouts,
+    ToggleVO,
+)
 
 _TERMINAL_STAGES = {
     PipelineStage.COMPLETED,

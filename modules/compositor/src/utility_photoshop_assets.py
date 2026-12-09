@@ -12,22 +12,22 @@ from pathlib import Path
 
 from PIL import Image, ImageFont
 
-from modules.shared.src.taxonomy_compositor_cache_vo import (
+from modules.compositor.src.taxonomy_compositor_cache_vo import (
     lru_lookup,
     lru_store_bounded,
     raster_bytes,
 )
-from modules.shared.src.taxonomy_compositor_constant import (
+from modules.compositor.src.taxonomy_compositor_constant import (
     ICON_FALLBACK_CACHE_LIMIT,
     ICON_FALLBACK_CACHE_MAX_BYTES,
     REFERENCE_SIZE,
     TYPE_SCALE,
     VIEWPORT_TRANSPARENT,
 )
-from modules.shared.src.taxonomy_compositor_constant import (
+from modules.compositor.src.taxonomy_compositor_constant import (
     PHOTOSHOP_UI_PALETTE as PALETTE,
 )
-from modules.shared.src.taxonomy_compositor_error import (
+from modules.compositor.src.taxonomy_compositor_error import (
     PhotoshopUiAssetError,
 )
 from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME

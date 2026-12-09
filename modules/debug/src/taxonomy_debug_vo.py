@@ -14,15 +14,15 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Final
 
-from modules.shared.src.taxonomy_common_constant import DEFAULT_OUTPUT_SIZE
-from modules.shared.src.taxonomy_common_vo import FilePath
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     CameraState,
     SceneLayer,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.compositor.src.taxonomy_compositor_vo import (
     CompositedSceneVO,
 )
+from modules.shared.src.taxonomy_common_constant import DEFAULT_OUTPUT_SIZE
+from modules.shared.src.taxonomy_common_vo import FilePath
 from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
 
 # Diagnostic renders are certified against the locked portrait output spec.

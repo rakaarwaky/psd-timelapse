@@ -5,23 +5,23 @@ from collections.abc import Sequence
 
 import numpy as np
 
+from modules.compositor.src.taxonomy_compositor_blend_vo import (
+    CompositorBlendHelper,
+)
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
+    SceneFrame,
+)
 from modules.renderer.src.taxonomy_renderer_blend_vo import (
     RendererBlendHelper,
 )
 from modules.renderer.src.taxonomy_renderer_fbo_accum_vo import (
     RendererFboAccumHelper,
 )
-from modules.shared.src.taxonomy_compositor_blend_vo import (
-    CompositorBlendHelper,
-)
-from modules.shared.src.taxonomy_compositor_scene_vo import (
-    SceneFrame,
-)
-from modules.shared.src.taxonomy_renderer_fbo_vo import (
+from modules.renderer.src.taxonomy_renderer_fbo_vo import (
     RendererFboHelper,
 )
-from modules.shared.src.taxonomy_renderer_vo import FrameBufferBytesVO
-from modules.shared.src.taxonomy_renderer_warp_vo import (
+from modules.renderer.src.taxonomy_renderer_vo import FrameBufferBytesVO
+from modules.renderer.src.taxonomy_renderer_warp_vo import (
     RendererWarpHelper,
 )
 

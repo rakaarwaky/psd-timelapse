@@ -4,10 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from modules.renderer.src.utility_camera_relative_motion_blur import (
-    shutter_sample_pairs,
-)
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     CameraState,
     SceneFrame,
     SceneLayer,
@@ -15,9 +12,12 @@ from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneTransform,
     Vector3,
 )
-from modules.shared.src.taxonomy_renderer_vo import (
+from modules.renderer.src.taxonomy_renderer_vo import (
     layer_model_matrix,
     lerp_model_matrix,
+)
+from modules.renderer.src.utility_camera_relative_motion_blur import (
+    shutter_sample_pairs,
 )
 
 

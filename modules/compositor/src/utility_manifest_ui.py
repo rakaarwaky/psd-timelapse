@@ -6,15 +6,15 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from modules.shared.src.taxonomy_compositor_cache_vo import (
+from modules.compositor.src.taxonomy_compositor_cache_vo import (
     select_keyframe_at_frame,
 )
-from modules.shared.src.taxonomy_compositor_constant import (
+from modules.compositor.src.taxonomy_compositor_constant import (
     BRUSH_MIN_RADIUS,
     BRUSH_OBJECT_RADIUS_SCALE,
     MOUSE_POINTER_SIZE,
 )
-from modules.shared.src.taxonomy_compositor_error import CompositorError
+from modules.compositor.src.taxonomy_compositor_error import CompositorError
 
 
 def manifest_brush_size(

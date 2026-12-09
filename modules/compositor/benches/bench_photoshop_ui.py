@@ -5,7 +5,7 @@ from PIL import Image
 from modules.compositor.src.capabilities_photoshop_ui import (
     CapabilitiesPhotoshopUI,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.compositor.src.taxonomy_compositor_vo import (
     CanvasRect,
 )
 

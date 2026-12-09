@@ -10,13 +10,6 @@ from time import sleep
 
 import pytest
 
-from modules.shared.src.contract_system_aggregate import ISystemAggregate
-from modules.shared.src.contract_system_protocol import (
-    ISystemConfigurationProtocol,
-    ISystemEvidenceProtocol,
-    ISystemPipelineProtocol,
-    ISystemWorkspaceProtocol,
-)
 from modules.shared.src.taxonomy_common_vo import (
     FilePath,
     FrameCount,
@@ -31,20 +24,6 @@ from modules.shared.src.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
 )
-from modules.shared.src.taxonomy_system_constant import WorkspaceInitResult
-from modules.shared.src.taxonomy_system_error import (
-    SystemControllerError,
-    SystemErrorCode,
-)
-from modules.shared.src.taxonomy_system_vo import (
-    MessageVO,
-    ProgressSnapshotVO,
-    RenderRequestVO,
-    RunPathsVO,
-    SystemConfigVO,
-    SystemPipelineResultVO,
-    ToggleVO,
-)
 from modules.system.src.agent_system_orchestrator import SystemOrchestrator
 from modules.system.src.capabilities_system_configuration import (
     CapabilitiesSystemConfiguration,
@@ -53,7 +32,28 @@ from modules.system.src.capabilities_system_progress import CapabilitiesSystemPr
 from modules.system.src.capabilities_system_workspace import (
     CapabilitiesSystemWorkspace,
 )
+from modules.system.src.contract_system_aggregate import ISystemAggregate
+from modules.system.src.contract_system_protocol import (
+    ISystemConfigurationProtocol,
+    ISystemEvidenceProtocol,
+    ISystemPipelineProtocol,
+    ISystemWorkspaceProtocol,
+)
 from modules.system.src.root_system_container import SystemContainer
+from modules.system.src.taxonomy_system_constant import WorkspaceInitResult
+from modules.system.src.taxonomy_system_error import (
+    SystemControllerError,
+    SystemErrorCode,
+)
+from modules.system.src.taxonomy_system_vo import (
+    MessageVO,
+    ProgressSnapshotVO,
+    RenderRequestVO,
+    RunPathsVO,
+    SystemConfigVO,
+    SystemPipelineResultVO,
+    ToggleVO,
+)
 
 
 def _placeholder_path(name: str) -> FilePath:

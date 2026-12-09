@@ -10,6 +10,19 @@ from pathlib import Path
 
 from PIL import Image
 
+from modules.compositor.src.contract_rasterizer_protocol import (
+    IRasterizerProtocol,
+)
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
+    SceneFrame,
+)
+from modules.compositor.src.utility_photoshop_geometry import (
+    photoshop_safe_area_geometry,
+)
+from modules.compositor.src.utility_texture_registry import (
+    peek_texture,
+    with_inline_pixels,
+)
 from modules.debug.src.contract_debug_protocol import (
     IDebugInspectionProtocol,
 )
@@ -21,20 +34,7 @@ from modules.debug.src.utility_debug_visualizer import (
     checkerboard,
     draw_safe_area_grid,
 )
-from modules.shared.src.contract_rasterizer_protocol import (
-    IRasterizerProtocol,
-)
 from modules.shared.src.taxonomy_common_vo import FilePath
-from modules.shared.src.taxonomy_compositor_scene_vo import (
-    SceneFrame,
-)
-from modules.shared.src.utility_photoshop_geometry import (
-    photoshop_safe_area_geometry,
-)
-from modules.shared.src.utility_texture_registry import (
-    peek_texture,
-    with_inline_pixels,
-)
 
 
 # ─── Block 1: Module Declaration ───

@@ -2,9 +2,9 @@
 
 from abc import ABC, abstractmethod
 
-from modules.shared.src.taxonomy_animator_vo import AnimatorManifestVO
+from modules.animator.src.taxonomy_animator_vo import AnimatorManifestVO
+from modules.scripting.src.taxonomy_manifest_vo import ScriptingManifest
 from modules.shared.src.taxonomy_common_vo import FilePath
-from modules.shared.src.taxonomy_manifest_vo import ScriptingManifest
 
 
 class IManifestWriterProtocol(ABC):

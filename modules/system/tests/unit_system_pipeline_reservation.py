@@ -16,12 +16,12 @@ from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
 
+from modules.compositor.src.taxonomy_compositor_error import RunReservationError
+from modules.renderer.src.taxonomy_renderer_vo import RenderResultVO
 from modules.shared.src.taxonomy_common_vo import FilePath
-from modules.shared.src.taxonomy_compositor_error import RunReservationError
 from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
-from modules.shared.src.taxonomy_renderer_vo import RenderResultVO
-from modules.shared.src.taxonomy_system_vo import RenderRequestVO
 from modules.system.src.capabilities_system_pipeline import CapabilitiesSystemPipeline
+from modules.system.src.taxonomy_system_vo import RenderRequestVO
 
 _TOTAL_FRAMES = 6
 _PULLS_BEFORE_FAILURE = 2

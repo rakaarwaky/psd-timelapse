@@ -3,8 +3,10 @@ Module: shared.src
 
 Purpose:
     Shared source tree for the psd-timelapse shared member.
-    Contains cross-cutting VOs, entities, errors, contracts, and utilities
-    used by ALL feature modules.
+    Holds only genuinely cross-concept VOs, constants, errors, and utilities
+    used by more than one feature module. Feature-specific vocabulary
+    (animator, scripting, compositor, renderer, system, api, cli) lives in the
+    owning feature's modules/<feature>/src/ tree.
 """
 
 from .taxonomy_common_constant import (
@@ -32,7 +34,6 @@ from .taxonomy_common_vo import (
     Rect2D,
     Uuid,
 )
-from .taxonomy_manifest_vo import LayerManifest, ScriptingManifest
 from .taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 from .taxonomy_pipeline_state_error import (
     PipelineCancelledError,
@@ -59,7 +60,6 @@ __all__ = [
     "FilePath",
     "FrameCount",
     "FrameRate",
-    "LayerManifest",
     "ManifestPathVO",
     "Opacity",
     "PipelineCancelledError",
@@ -72,7 +72,6 @@ __all__ = [
     "Rect2D",
     "ResourceConflictError",
     "ResourceNotFoundError",
-    "ScriptingManifest",
     "Uuid",
     "XDGPaths",
 ]

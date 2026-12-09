@@ -13,11 +13,17 @@ from pathlib import Path
 from threading import Event, Lock
 from typing import Final
 
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
+    SceneFrame,
+)
 from modules.renderer.src.contract_frame_rasterizer_protocol import (
     IFrameRasterizerProtocol,
 )
 from modules.renderer.src.contract_render_context_protocol import (
     IRenderContextProtocol,
+)
+from modules.renderer.src.contract_renderer_protocol import (
+    IRendererProtocol,
 )
 from modules.renderer.src.contract_surface_manager_protocol import (
     ISurfaceManagerProtocol,
@@ -25,19 +31,27 @@ from modules.renderer.src.contract_surface_manager_protocol import (
 from modules.renderer.src.contract_video_encoder_protocol import (
     IVideoEncoderProtocol,
 )
+from modules.renderer.src.taxonomy_renderer_constant import (
+    PROGRESS_REPORT_INTERVAL,
+)
+from modules.renderer.src.taxonomy_renderer_error import (
+    RendererError,
+    VideoEncodingError,
+)
+from modules.renderer.src.taxonomy_renderer_vo import (
+    AspectRatio,
+    RecordingParams,
+    RenderBackendKind,
+    RenderDeviceConfigVO,
+    RenderResultVO,
+)
 from modules.renderer.src.utility_camera_relative_motion_blur import (
     accumulate_linear_light,
     accumulate_linear_light_np,
     centered_shutter_samples,
     shutter_sample_pairs,
 )
-from modules.shared.src.contract_renderer_protocol import (
-    IRendererProtocol,
-)
 from modules.shared.src.taxonomy_common_vo import FilePath as _FilePathVO
-from modules.shared.src.taxonomy_compositor_scene_vo import (
-    SceneFrame,
-)
 from modules.shared.src.taxonomy_pipeline_state_error import (
     PipelineCancelledError,
 )
@@ -45,20 +59,6 @@ from modules.shared.src.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
     PsdToMp4Config,
-)
-from modules.shared.src.taxonomy_renderer_constant import (
-    PROGRESS_REPORT_INTERVAL,
-)
-from modules.shared.src.taxonomy_renderer_error import (
-    RendererError,
-    VideoEncodingError,
-)
-from modules.shared.src.taxonomy_renderer_vo import (
-    AspectRatio,
-    RecordingParams,
-    RenderBackendKind,
-    RenderDeviceConfigVO,
-    RenderResultVO,
 )
 
 _LOGGER: Final = logging.getLogger(__name__)

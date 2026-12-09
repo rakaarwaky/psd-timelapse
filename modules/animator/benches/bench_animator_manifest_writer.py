@@ -6,14 +6,14 @@ import pytest
 
 from modules.animator.src.capabilities_manifest_writer import ManifestWriter
 from modules.animator.src.root_animator_container import AnimatorContainer
-from modules.shared.src.taxonomy_animator_vo import (
+from modules.animator.src.taxonomy_animator_vo import (
     AnimatorManifestVO,
 )
-from modules.shared.src.taxonomy_common_vo import FilePath, Rect2D
-from modules.shared.src.taxonomy_manifest_vo import (
+from modules.scripting.src.taxonomy_manifest_vo import (
     LayerManifest,
     ScriptingManifest,
 )
+from modules.shared.src.taxonomy_common_vo import FilePath, Rect2D
 
 _LAYER = LayerManifest(
     id="layer_1",

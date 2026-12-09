@@ -5,12 +5,17 @@ from __future__ import annotations
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+from modules.animator.src.taxonomy_animator_vo import (
+    AnimatorOperationVO,
+    AnimatorResponseVO,
+)
 from modules.cli.src.surface_cli_animator_command import AnimatorCommand
 from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 from modules.cli.src.surface_cli_system_command import SystemCommand
-from modules.shared.src.taxonomy_animator_vo import (
-    AnimatorOperationVO,
-    AnimatorResponseVO,
+from modules.scripting.src.taxonomy_scripting_vo import (
+    LayerClassificationVO,
+    ScriptingOperationVO,
+    ScriptingResponseVO,
 )
 from modules.shared.src.taxonomy_common_vo import FilePath, Uuid
 from modules.shared.src.taxonomy_path_vo import (
@@ -21,12 +26,7 @@ from modules.shared.src.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
 )
-from modules.shared.src.taxonomy_scripting_vo import (
-    LayerClassificationVO,
-    ScriptingOperationVO,
-    ScriptingResponseVO,
-)
-from modules.shared.src.taxonomy_system_vo import (
+from modules.system.src.taxonomy_system_vo import (
     ProgressSnapshotVO,
     SystemConfigVO,
     SystemOperationVO,

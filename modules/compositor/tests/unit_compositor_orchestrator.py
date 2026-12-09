@@ -12,6 +12,10 @@ from modules.compositor.src.agent_compositor_orchestrator import (
 from modules.compositor.src.capabilities_compositor_runner import (
     CompositorCapability,
 )
+from modules.compositor.src.contract_compositor_aggregate import (
+    CompositorAggregate,
+    CompositorDependencies,
+)
 from modules.compositor.src.contract_compositor_run_planning_protocol import (
     ICompositorRunPlanningProtocol,
     ManifestPlannerVO,
@@ -19,21 +23,17 @@ from modules.compositor.src.contract_compositor_run_planning_protocol import (
 from modules.compositor.src.contract_compositor_scene_assembly_protocol import (
     ICompositorSceneAssemblyProtocol,
 )
+from modules.compositor.src.taxonomy_compositor_error import (
+    CompositorError,
+    RunReservationError,
+)
 from modules.compositor.src.taxonomy_compositor_preparation_vo import (
     CompositorManifestsVO,
     CompositorRunPathsVO,
     CompositorTimingVO,
     SceneLayoutVO,
 )
-from modules.shared.src.contract_compositor_aggregate import (
-    CompositorAggregate,
-    CompositorDependencies,
-)
 from modules.shared.src.taxonomy_common_vo import FilePath
-from modules.shared.src.taxonomy_compositor_error import (
-    CompositorError,
-    RunReservationError,
-)
 from modules.shared.src.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,

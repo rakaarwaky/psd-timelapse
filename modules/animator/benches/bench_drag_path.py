@@ -3,7 +3,7 @@
 import pytest
 
 from modules.animator.src.capabilities_drag_path import DragPathAnimator
-from modules.shared.src.taxonomy_animator_vo import (
+from modules.animator.src.taxonomy_animator_vo import (
     FrameNumber,
     FrameRangeVO,
     SourceDirectionVO,

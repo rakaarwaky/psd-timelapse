@@ -4,7 +4,7 @@ from collections.abc import Sequence
 
 import numpy as np
 
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     CameraState,
     Rotation3,
     Scale3,
@@ -13,13 +13,13 @@ from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneTransform,
     Vector3,
 )
-from modules.shared.src.taxonomy_renderer_constant import (
+from modules.renderer.src.taxonomy_renderer_constant import (
     MOTION_BLUR_CHUNK_ROWS,
     MOTION_BLUR_GAMMA,
     MOTION_BLUR_HIGH_VELOCITY_PX,
     MOTION_BLUR_LOW_VELOCITY_PX,
 )
-from modules.shared.src.taxonomy_renderer_vo import look_at, perspective
+from modules.renderer.src.taxonomy_renderer_vo import look_at, perspective
 
 _LINEAR_LUT = (np.arange(256, dtype=np.float32) / 255.0) ** MOTION_BLUR_GAMMA
 

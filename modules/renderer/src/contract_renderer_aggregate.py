@@ -22,7 +22,7 @@ from modules.renderer.src.contract_surface_manager_protocol import (
 from modules.renderer.src.contract_video_encoder_protocol import (
     IVideoEncoderProtocol,
 )
-from modules.shared.src.taxonomy_renderer_vo import (
+from modules.renderer.src.taxonomy_renderer_vo import (
     RendererRequestVO,
     RendererResponseVO,
 )

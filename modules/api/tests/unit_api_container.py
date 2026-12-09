@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 
 from modules.api.src.root_api_container import ApiContainer, build_api_feature
 from modules.api.src.surface_api_controller import ApiController
-from modules.shared.src.contract_scripting_aggregate import (
+from modules.scripting.src.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
 

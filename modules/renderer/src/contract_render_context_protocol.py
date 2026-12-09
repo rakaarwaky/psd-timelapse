@@ -16,7 +16,7 @@ from modules.renderer.src.taxonomy_renderer_gl_vo import (
     _draw_scene_layer,
     shader_uniform_locations,
 )
-from modules.shared.src.taxonomy_renderer_vo import (
+from modules.renderer.src.taxonomy_renderer_vo import (
     RenderBackendKind,
     RenderDeviceConfigVO,
     RenderSessionVO,

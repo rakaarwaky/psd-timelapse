@@ -17,12 +17,12 @@ import pytest
 from PIL import Image
 
 from modules.compositor.src import utility_psd_loader
+from modules.compositor.src.taxonomy_compositor_error import PsdExtractionBudgetError
+from modules.compositor.src.taxonomy_compositor_vo import (
+    RootLayerRecord,
+)
 from modules.compositor.src.utility_psd_loader import (
     load_psd_root_layers,
-)
-from modules.shared.src.taxonomy_compositor_error import PsdExtractionBudgetError
-from modules.shared.src.taxonomy_compositor_vo import (
-    RootLayerRecord,
 )
 
 
@@ -134,7 +134,7 @@ def test_invisible_layers_cost_nothing_toward_the_budget(
 
 
 def test_default_budget_is_the_run_memory_limit() -> None:
-    from modules.shared.src.taxonomy_compositor_constant import (
+    from modules.compositor.src.taxonomy_compositor_constant import (
         DEFAULT_MEMORY_LIMIT_MB,
         PSD_EXTRACTION_MAX_BYTES,
     )
@@ -143,7 +143,7 @@ def test_default_budget_is_the_run_memory_limit() -> None:
 
 
 def test_error_is_a_compositor_domain_error() -> None:
-    from modules.shared.src.taxonomy_compositor_error import CompositorError
+    from modules.compositor.src.taxonomy_compositor_error import CompositorError
 
     assert issubclass(PsdExtractionBudgetError, CompositorError)
     assert issubclass(PsdExtractionBudgetError, MemoryError)
@@ -163,7 +163,7 @@ def test_repository_fixture_fits_the_default_budget() -> None:
         for _, record in extracted.values()
         if isinstance(record, RootLayerRecord) and record.is_visible
     )
-    from modules.shared.src.taxonomy_compositor_constant import (
+    from modules.compositor.src.taxonomy_compositor_constant import (
         PSD_EXTRACTION_MAX_BYTES,
     )
 

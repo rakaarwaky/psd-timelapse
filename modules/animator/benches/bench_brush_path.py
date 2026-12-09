@@ -1,7 +1,7 @@
 """Benchmark the brush path generator."""
 
 from modules.animator.src.capabilities_brush_path import BrushPathAnimator
-from modules.shared.src.taxonomy_animator_vo import (
+from modules.animator.src.taxonomy_animator_vo import (
     FrameNumber,
     FrameRangeVO,
 )

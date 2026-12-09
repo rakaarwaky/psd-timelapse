@@ -1,7 +1,7 @@
 """Unit tests for the CPU non-normal blend-mode composite.
 
 Covers the shared ``blend_nonnormal`` math (formula home
-``modules.shared.src.taxonomy_compositor_blend_vo``; CPU software
+``modules.compositor.src.taxonomy_compositor_blend_vo``; CPU software
 rasterizer's ``_blend_nonnormal`` delegates to it) for all four non-normal
 modes. All expected values are derived by hand from the actual formula output.
 
@@ -13,8 +13,8 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from modules.shared.src.taxonomy_compositor_blend_vo import blend_nonnormal
-from modules.shared.src.utility_software_rasterizer import _blend_nonnormal
+from modules.compositor.src.taxonomy_compositor_blend_vo import blend_nonnormal
+from modules.compositor.src.utility_software_rasterizer import _blend_nonnormal
 
 
 def _img(pixels: list[tuple[int, int, int, int]]) -> Image.Image:

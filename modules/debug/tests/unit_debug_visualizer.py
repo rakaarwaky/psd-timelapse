@@ -8,9 +8,8 @@ Photoshop UI palette constants that the compositor still owns.
 
 from __future__ import annotations
 
-from modules.debug.src import utility_debug_visualizer as visualizer
-from modules.shared.src import utility_photoshop_geometry as geometry
-from modules.shared.src.taxonomy_compositor_constant import (
+from modules.compositor.src import utility_photoshop_geometry as geometry
+from modules.compositor.src.taxonomy_compositor_constant import (
     DEBUG_CENTER_CROSS,
     DEBUG_CHECKER_DARK,
     DEBUG_CHECKER_LIGHT,
@@ -20,6 +19,7 @@ from modules.shared.src.taxonomy_compositor_constant import (
     PHOTOSHOP_UI_PALETTE,
     TILE_SIZE,
 )
+from modules.debug.src import utility_debug_visualizer as visualizer
 
 
 def test_debug_visualizer_neutral_tokens_come_from_the_palette() -> None:

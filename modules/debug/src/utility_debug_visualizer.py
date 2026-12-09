@@ -7,7 +7,7 @@ from typing import Any, Final
 
 from PIL import Image, ImageDraw
 
-from modules.shared.src.taxonomy_compositor_constant import (
+from modules.compositor.src.taxonomy_compositor_constant import (
     DEBUG_CENTER_CROSS,
     DEBUG_CHECKER_DARK,
     DEBUG_CHECKER_LIGHT,

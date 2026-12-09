@@ -19,6 +19,10 @@ from typing import cast
 
 from PIL import Image
 
+from modules.animator.src.contract_animator_protocol import (
+    IAnimatorProtocol,
+)
+from modules.animator.src.utility_animator_silk_easing import silk_ease
 from modules.compositor.src.contract_design_mockup_protocol import (
     IDesignMockupProtocol,
 )
@@ -28,8 +32,30 @@ from modules.compositor.src.contract_interaction_ui_protocol import (
 from modules.compositor.src.contract_photoshop_ui_protocol import (
     IPhotoshopUIProtocol,
 )
+from modules.compositor.src.taxonomy_compositor_constant import (
+    DOCUMENT_SAFE_INSET_PX,
+)
+from modules.compositor.src.taxonomy_compositor_error import CompositorError
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
+    SceneLayer,
+)
+from modules.compositor.src.taxonomy_compositor_vo import (
+    DEFAULT_CAMERA_DISTANCE,
+    CameraTimeline,
+    CanvasMapping,
+    CanvasRect,
+    CompositedSceneVO,
+    InteractionFrameContext,
+    ScreenSpaceTransform,
+)
+from modules.compositor.src.taxonomy_design_mockup_vo import (
+    DesignMockupFrameRequest,
+)
 from modules.compositor.src.utility_camera_framing import (
     compute_frame_camera_state,
+)
+from modules.compositor.src.utility_photoshop_geometry import (
+    photoshop_document_rect,
 )
 from modules.compositor.src.utility_psd_loader import load_psd_root_layers
 from modules.debug.src.contract_debug_aggregate import DebugAggregate
@@ -49,43 +75,17 @@ from modules.debug.src.utility_debug_visualizer import (
     infer_scene_bounds,
     render_debug_contact_sheet,
 )
-from modules.shared.src.contract_animator_protocol import (
-    IAnimatorProtocol,
-)
-from modules.shared.src.contract_scripting_protocol import (
+from modules.scripting.src.contract_scripting_protocol import (
     IScriptingProtocol,
 )
 from modules.shared.src.taxonomy_common_constant import DEFAULT_FPS
 from modules.shared.src.taxonomy_common_error import DomainValidationError
 from modules.shared.src.taxonomy_common_vo import FilePath
-from modules.shared.src.taxonomy_compositor_constant import (
-    DOCUMENT_SAFE_INSET_PX,
-)
-from modules.shared.src.taxonomy_compositor_error import CompositorError
-from modules.shared.src.taxonomy_compositor_scene_vo import (
-    SceneLayer,
-)
-from modules.shared.src.taxonomy_compositor_vo import (
-    DEFAULT_CAMERA_DISTANCE,
-    CameraTimeline,
-    CanvasMapping,
-    CanvasRect,
-    CompositedSceneVO,
-    InteractionFrameContext,
-    ScreenSpaceTransform,
-)
-from modules.shared.src.taxonomy_design_mockup_vo import (
-    DesignMockupFrameRequest,
-)
 from modules.shared.src.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
 )
 from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
-from modules.shared.src.utility_animator_silk_easing import silk_ease
-from modules.shared.src.utility_photoshop_geometry import (
-    photoshop_document_rect,
-)
 
 
 @dataclass(frozen=True)

@@ -8,20 +8,20 @@ from collections.abc import Mapping, Sequence
 import numpy as np
 from PIL import Image, ImageDraw
 
-from modules.shared.src.taxonomy_compositor_cache_vo import (
+from modules.compositor.src.taxonomy_compositor_cache_vo import (
     lru_lookup,
     lru_store_bounded,
     raster_bytes,
     select_keyframe_at_frame,
     validate_visible_range,
 )
-from modules.shared.src.taxonomy_compositor_constant import (
+from modules.compositor.src.taxonomy_compositor_constant import (
     REVEAL_AXIS_X,
     REVEAL_AXIS_Y,
     SILHOUETTE_CACHE_LIMIT,
     SILHOUETTE_CACHE_MAX_BYTES,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.compositor.src.taxonomy_compositor_vo import (
     RootLayerRecord,
     as_float,
 )

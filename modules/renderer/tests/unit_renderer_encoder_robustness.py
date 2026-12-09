@@ -13,9 +13,9 @@ from PIL import Image
 
 from modules.renderer.src import capabilities_video_encoder as encoder_module
 from modules.renderer.src.capabilities_video_encoder import CapabilitiesVideoEncoder
+from modules.renderer.src.taxonomy_renderer_error import VideoEncodingError
+from modules.renderer.src.taxonomy_renderer_vo import RecordingParams
 from modules.shared.src.taxonomy_common_vo import FilePath
-from modules.shared.src.taxonomy_renderer_error import VideoEncodingError
-from modules.shared.src.taxonomy_renderer_vo import RecordingParams
 
 PIPE_BUFFER_BYTES = 65_536
 _WIDTH, _HEIGHT = 320, 240

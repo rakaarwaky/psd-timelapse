@@ -15,7 +15,7 @@ from PIL import Image
 from modules.scripting.src.capabilities_psdtools_adapter import (
     CapabilitiesPsdToolsAdapter,
 )
-from modules.shared.src.taxonomy_scripting_vo import (
+from modules.scripting.src.taxonomy_scripting_vo import (
     PsdLayerDataVO,
     ZLayer,
 )
@@ -245,7 +245,7 @@ class TestPsdValidation(unittest.TestCase):
 
     def test_layer_alpha_oversized_bounds_degrade_to_none(self):
         """A bounding box over MAX_LAYER_RASTER_PIXELS skips topil entirely."""
-        from modules.shared.src.taxonomy_scripting_constant import (
+        from modules.scripting.src.taxonomy_scripting_constant import (
             MAX_LAYER_RASTER_PIXELS,
         )
 

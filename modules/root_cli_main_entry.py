@@ -27,31 +27,31 @@ if not _ROOT_INSTALLED and str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from modules.animator.src.root_animator_container import AnimatorContainer
+from modules.animator.src.taxonomy_animator_error import AnimatorError
 from modules.cli.src.surface_cli_animator_command import AnimatorCommand
 from modules.cli.src.surface_cli_diagnostics_command import DiagnosticsCommand
 from modules.cli.src.surface_cli_interactive_command import InteractiveStudio
 from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 from modules.cli.src.surface_cli_system_command import SystemCommand
-from modules.scripting.src.root_scripting_container import ScriptingContainer
-from modules.shared.src.taxonomy_animator_error import AnimatorError
-from modules.shared.src.taxonomy_cli_error import (
+from modules.cli.src.taxonomy_cli_error import (
     CliError,
     CliExecutionError,
     CliMissingFileError,
     CliUsageError,
     UnknownCommandError,
 )
+from modules.compositor.src.taxonomy_compositor_error import CompositorError
+from modules.renderer.src.taxonomy_renderer_error import RendererError
+from modules.scripting.src.root_scripting_container import ScriptingContainer
+from modules.scripting.src.taxonomy_scripting_error import PsdValidationError
 from modules.shared.src.taxonomy_common_error import (
     CommonDomainError,
     ConfigurationError,
 )
 from modules.shared.src.taxonomy_common_vo import FilePath
-from modules.shared.src.taxonomy_compositor_error import CompositorError
 from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 from modules.shared.src.taxonomy_pipeline_state_error import PipelineStateError
-from modules.shared.src.taxonomy_renderer_error import RendererError
-from modules.shared.src.taxonomy_scripting_error import PsdValidationError
 from modules.shared.src.utility_common_request_context import (
     REQUEST_ID_ENV_VAR,
     bind_request_id,

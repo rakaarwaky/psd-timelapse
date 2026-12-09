@@ -19,10 +19,10 @@ import pytest
 from PIL import Image
 
 from modules.compositor.src import utility_photoshop_assets as assets
+from modules.compositor.src import utility_photoshop_geometry as geometry
 from modules.compositor.src import utility_photoshop_layers as layers
 from modules.compositor.src.capabilities_interaction_ui import CapabilitiesInteractionUI
-from modules.shared.src import utility_photoshop_geometry as geometry
-from modules.shared.src.taxonomy_compositor_vo import InteractionFrameContext
+from modules.compositor.src.taxonomy_compositor_vo import InteractionFrameContext
 
 CERTIFIED_SIZE: Final = (1080, 1920)
 TOTAL_FRAMES: Final = 101
@@ -122,7 +122,7 @@ def _make_interaction_context(tmp_path: Path) -> InteractionFrameContext:
 
 def _make_canvas_mapping():
     """Build a valid CanvasMapping for test fixtures without running the full pipeline."""
-    from modules.shared.src.taxonomy_compositor_vo import CanvasMapping
+    from modules.compositor.src.taxonomy_compositor_vo import CanvasMapping
 
     return CanvasMapping.from_scene_bounds(
         output_size=CERTIFIED_SIZE,

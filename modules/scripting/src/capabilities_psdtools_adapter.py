@@ -13,6 +13,17 @@ if TYPE_CHECKING:
     from psd_tools.api.layers import Layer
 
 from modules.scripting.src.contract_psd_reader_protocol import IPsdInputProtocol
+from modules.scripting.src.taxonomy_scripting_error import (
+    PsdParseError,
+    PsdValidationError,
+)
+from modules.scripting.src.taxonomy_scripting_vo import (
+    LayerId,
+    LayerVO,
+    PsdInfoVO,
+    PsdLayerDataVO,
+    ZLayer,
+)
 from modules.scripting.src.utility_scripting_geometry import (
     extract_bbox,
     layer_alpha,
@@ -27,17 +38,6 @@ from modules.scripting.src.utility_scripting_psdtools_helpers import (
 from modules.shared.src.taxonomy_common_vo import BlendMode, Bounds, Opacity
 from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
-from modules.shared.src.taxonomy_scripting_error import (
-    PsdParseError,
-    PsdValidationError,
-)
-from modules.shared.src.taxonomy_scripting_vo import (
-    LayerId,
-    LayerVO,
-    PsdInfoVO,
-    PsdLayerDataVO,
-    ZLayer,
-)
 from modules.shared.src.utility_common_layer_name import is_fx_layer
 
 

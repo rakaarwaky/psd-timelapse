@@ -12,16 +12,16 @@ from __future__ import annotations
 
 import pytest
 
+from modules.animator.src.utility_animator_silk_easing import silk_ease
 from modules.compositor.src.capabilities_camera_projection import (
     CapabilitiesCameraProjection,
+)
+from modules.compositor.src.taxonomy_compositor_vo import (
+    CameraTimeline,
 )
 from modules.compositor.src.utility_camera_framing import (
     compute_frame_camera_state,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
-    CameraTimeline,
-)
-from modules.shared.src.utility_animator_silk_easing import silk_ease
 
 # Two shots with a shot-transition hold between them, an intro gap before the
 # first, and the final shot closing the timeline (the outro pull-back branch).

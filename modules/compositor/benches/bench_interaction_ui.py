@@ -8,7 +8,7 @@ from modules.compositor.src.capabilities_canvas_mapping import (
 from modules.compositor.src.capabilities_interaction_ui import (
     CapabilitiesInteractionUI,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.compositor.src.taxonomy_compositor_vo import (
     CanvasRect,
     InteractionFrameContext,
     ScreenSpaceTransform,

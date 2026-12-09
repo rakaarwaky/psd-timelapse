@@ -10,30 +10,30 @@ import pytest
 from modules.compositor.src.capabilities_compositor_scene_assembly import (
     CapabilitiesCompositorSceneAssembly,
 )
+from modules.compositor.src.taxonomy_compositor_constant import (
+    DEFAULT_CAMERA_DISTANCE,
+    DOCUMENT_SAFE_INSET_PX,
+)
 from modules.compositor.src.taxonomy_compositor_preparation_vo import (
     CompositorManifestsVO,
     CompositorRunPathsVO,
     CompositorTimingVO,
     SceneLayoutVO,
 )
-from modules.shared.src.taxonomy_compositor_constant import (
-    DEFAULT_CAMERA_DISTANCE,
-    DOCUMENT_SAFE_INSET_PX,
-)
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
     SceneLayerKind,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.compositor.src.taxonomy_compositor_vo import (
     CanvasMapping,
     CanvasRect,
     ScreenSpaceTransform,
 )
-from modules.shared.src.taxonomy_pipeline_state_vo import PsdToMp4Config
-from modules.shared.src.utility_photoshop_geometry import (
+from modules.compositor.src.utility_photoshop_geometry import (
     photoshop_document_rect,
 )
-from modules.shared.src.utility_texture_registry import peek_texture
+from modules.compositor.src.utility_texture_registry import peek_texture
+from modules.shared.src.taxonomy_pipeline_state_vo import PsdToMp4Config
 
 CONFIG = PsdToMp4Config(width=1080, height=1920)
 DOCUMENT_RECT = photoshop_document_rect((CONFIG.width, CONFIG.height))
