@@ -66,6 +66,7 @@ from modules.shared.src.taxonomy_compositor_debug_vo import (
     DebugOperationVO,
     DebugSubdirVO,
 )
+from modules.shared.src.taxonomy_compositor_error import CompositorError
 from modules.shared.src.taxonomy_compositor_vo import (
     DEFAULT_CAMERA_DISTANCE,
     CanvasMapping,
@@ -218,15 +219,13 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
         )
         out.parent.mkdir(parents=True, exist_ok=True)
 
-        scripting_manifest_path = debug_root / f"scripting-{psd_path.stem}.json"
-        self._scripting.orchestrate(
-            file_path, output_path=ManifestPathVO(value=str(scripting_manifest_path))
+        # Stage both manifests so total_frames comes from the animator manifest,
+        # matching the production run planning path (read_generated_manifests).
+        scripting_data, animator_data = self._stage_manifest_pair(
+            file_path, psd_path, debug_root
         )
-        scripting_data = json.loads(scripting_manifest_path.read_text(encoding="utf-8"))
         manifest_layers = self._manifest_layers_from_data(scripting_data)
-        total_frames = CompositorDebugAggregateImpl._manifest_int(
-            scripting_data, "total_frames"
-        )
+        total_frames = self._manifest_int(animator_data, "total_frames")
 
         if frame_index < 0 or frame_index >= total_frames:
             raise ValueError(
@@ -457,7 +456,7 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
 
     @staticmethod
     def _manifest_int(data: dict[str, object], key: str) -> int:
-        """Read one integer manifest field, falling back to the pipeline default."""
+        """Read one required integer manifest field or raise a domain error."""
         value = data.get(key)
         if isinstance(value, int):
             return value
@@ -468,7 +467,7 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
                 return int(value, 0)
             except ValueError:
                 pass
-        return DEFAULT_FPS
+        raise CompositorError(f"Manifest field {key!r} is missing or not an integer")
 
     @staticmethod
     def _manifest_float(data: dict[str, object], key: str) -> float:

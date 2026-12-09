@@ -508,6 +508,7 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
                 raster_bytes,
             )
         texture_path = request.texture_dir / f"{layer_id}-{request.frame_index:06d}.png"
+        rendered.save(texture_path)
         store_texture(str(texture_path), rendered)
         return texture_path
 

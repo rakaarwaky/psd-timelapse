@@ -30,6 +30,7 @@ from modules.shared.src.taxonomy_compositor_constant import (
     DOCUMENT_CANVAS_PLANE_Z,
     DOCUMENT_SAFE_INSET_PX,
 )
+from modules.shared.src.taxonomy_compositor_error import SceneAssemblyError
 from modules.shared.src.taxonomy_compositor_vo import (
     CanvasRect,
     CompositedSceneVO,
@@ -63,6 +64,11 @@ class CapabilitiesCompositorSceneAssembly(ICompositorSceneAssemblyProtocol):
     ) -> SceneLayoutVO:
         """Resolve scene geometry, mappings, planes, and safe-zone transform."""
         output_size = (config.width, config.height)
+        width, height = output_size
+        if width * 16 != height * 9:
+            raise SceneAssemblyError(
+                f"Output size {width}x{height} does not match the configured 9:16 ratio"
+            )
         layer_images = self._design_mockup.load_psd_root_layers(paths.source_path)
         canvas_size, scene_origin = self._design_mockup.infer_scene_space(layer_images)
         design_mockup_layers = self._design_mockup.map_layers(
