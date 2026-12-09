@@ -62,8 +62,9 @@ class CapabilitiesInteractionUI(IInteractionUIProtocol):
         for manifest in context.manifest_layers:
             if self._render_layer_overlay(context, overlay, manifest, frame_index):
                 break
-        # Step 4: Store the overlay texture and return its path.
+        # Step 4: Persist the overlay to disk and register it.
         path = context.texture_dir / f"interaction-{frame_index:06d}.png"
+        overlay.save(path)
         store_texture(str(path), overlay)
         return path
 
