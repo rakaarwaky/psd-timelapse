@@ -33,7 +33,7 @@ Interaction UI    Photoshop UI       Design Mockup
               Renderer (modules/renderer)
 ```
 
-The nine capabilities are the feature owners in the compositor: `CapabilitiesCanvasMapping`, `CapabilitiesInteractionUI`, `CapabilitiesPhotoshopUI`, `CapabilitiesDesignMockup`, `CapabilitiesCameraProjection`, `CapabilitiesCompositorRunPlanning`, `CapabilitiesCompositorSceneAssembly`, `CapabilitiesCompositorFrameComposition`, and `CapabilitiesDebugInspection` (the latter four introduced by the X-A4 split). The orchestrator owns coordination and dependency order; it does not duplicate capability responsibilities.
+The eight capabilities are the feature owners in the compositor: `CapabilitiesCanvasMapping`, `CapabilitiesInteractionUI`, `CapabilitiesPhotoshopUI`, `CapabilitiesDesignMockup`, `CapabilitiesCameraProjection`, `CapabilitiesCompositorRunPlanning`, `CapabilitiesCompositorSceneAssembly`, and `CapabilitiesCompositorFrameComposition`. The orchestrator owns coordination and dependency order; it does not duplicate capability responsibilities.
 
 ## Functional Requirements
 
@@ -278,42 +278,16 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 |---------------|-------|
 | Metric | 0 |
 
-### FR-COMPOSITOR-007: Compositor Debug Protocol Capability
-
-**Description:** The compositor exposes visual-debug composition operations for rendering a single transparent Photoshop UI shell frame and debug contact-sheet frames. Debug rendering is a visual aid only; it never mutates production render output.
-
-#### Business Logic
-
-- Debug rendering produces one transparent Photoshop UI shell frame and optional contact-sheet images.
-- A frame index outside the manifest range produces a domain error.
-- No debug frame is written when the frame index is out of range.
-
-#### Edge Cases
-
-- A frame index outside the manifest range.
-
-#### Technical Specification
+### FR-COMPOSITOR-007: ~~Compositor Debug Protocol Capability~~
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `ICompositorDebugProtocol` |
-| Method | `run_debug` |
-| Input | The PSD input path, an optional frame index, and an optional output directory. |
-| Output | A rendered debug frame path or a contact-sheet image. |
-| Error | Raise a domain error naming the out-of-range frame; no debug frame is written. |
+| Protocol | `ICompositorDebugProtocol` (moved to the Debug member) |
+| Method | Visual-debug dispatch operations moved to the Debug member |
+| Input | None |
+| Output | None |
+| Error | None |
 | Event | None |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| FR-COMPOSITOR-007 | Test | observable |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
-| Metric | 0 |
 
 ### FR-COMPOSITOR-008: Compositor Frame Composition Capability
 

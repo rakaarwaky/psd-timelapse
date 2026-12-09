@@ -358,6 +358,24 @@ System module provides configuration, evidence, logging, progress, pipeline orch
 2. Pipeline progress is tracked across Scripting, Animator, Compositor, and Renderer.
 3. Evidence and logs are written.
 
+### PR-PSD-018: debug
+
+#### User Stories
+
+| As a | I want | So that | Priority |
+|------|--------|---------|----------|
+| Operator | to render diagnostic frames and safe-area inspection reports from a PSD | I can inspect visual output without a full timelapse render | P1 |
+
+#### Proposed Solution
+
+Debug module owns the visual-debug composition surface: a transparent Photoshop UI shell frame, mockup frames with safe-area overlays and optional contact sheets, isolated cursor overlay frames, and safe-area inspection audits.
+
+#### Main User Flow
+
+1. Operator invokes `debug ui`, `debug mockup`, or `debug cursor` with a PSD and a frame index.
+2. The Debug container stages manifests, renders the requested frame or frames, and writes PNGs to the resolved output directory.
+3. Operator runs `debug inspect` for read-only 2.5D geometry and safe-area metrics.
+
 ## Reference
 
 | Artifact | Purpose | Link |

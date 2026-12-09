@@ -1,7 +1,7 @@
-"""Smart CLI surface for the compositor debug aggregate.
+"""Smart CLI surface for the debug aggregate.
 
-Delegates all visual-debug behavior to the compositor-owned
-:obj:`CompositorDebugAggregate`, closing the AES201 row 9 breach that
+Delegates all visual-debug behavior to the debug-owned
+:obj:`DebugAggregate`, closing the AES201 row 9 breach that
 existed when this surface imported the four compositor debug protocols
 directly.
 
@@ -15,29 +15,27 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
-from modules.shared.src.contract_compositor_debug_aggregate import (
-    CompositorDebugAggregate,
-)
-from modules.shared.src.taxonomy_compositor_debug_vo import (
-    CompositorDebugRequestVO,
+from modules.debug.src.contract_debug_aggregate import DebugAggregate
+from modules.debug.src.taxonomy_debug_vo import (
     DebugOperationVO,
+    DebugRequestVO,
     DebugSubdirVO,
 )
+from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.taxonomy_compositor_vo import CompositedSceneVO
 
 
 class DebugCommand:
     """Smart CLI surface over the compositor debug aggregate."""
 
-    def __init__(self, aggregate: CompositorDebugAggregate) -> None:
+    def __init__(self, aggregate: DebugAggregate) -> None:
         self._aggregate = aggregate
 
     def debug_dir(self, subdir: str, explicit: Path | None = None) -> Path:
         """Resolve a debug output directory owned by the compositor aggregate."""
         response = self._aggregate.execute(
-            CompositorDebugRequestVO(
+            DebugRequestVO(
                 operation=DebugOperationVO.RESOLVE_DEBUG_DIR,
                 subdir=DebugSubdirVO(value=subdir),
                 explicit_dir=None
@@ -57,7 +55,7 @@ class DebugCommand:
     ) -> int:
         """Render a single transparent Photoshop UI shell frame."""
         response = self._aggregate.execute(
-            CompositorDebugRequestVO(
+            DebugRequestVO(
                 operation=DebugOperationVO.RUN_UI,
                 file_path=file_path,
                 frame_index=frame_index,
@@ -77,7 +75,7 @@ class DebugCommand:
     ) -> int:
         """Render debug frame(s) with safe-area overlays and optional contact sheet."""
         response = self._aggregate.execute(
-            CompositorDebugRequestVO(
+            DebugRequestVO(
                 operation=DebugOperationVO.RUN_MOCKUP,
                 file_path=file_path,
                 frame_index=frame_index,
@@ -97,7 +95,7 @@ class DebugCommand:
     ) -> Sequence[tuple[int, object]]:
         """Render mockup debug frames from a cached scene VO, skipping the pipeline."""
         response = self._aggregate.execute(
-            CompositorDebugRequestVO(
+            DebugRequestVO(
                 operation=DebugOperationVO.RUN_MOCKUP_FROM_SCENE,
                 scene=scene,
                 frame_index=frame_index,
@@ -117,7 +115,7 @@ class DebugCommand:
     ) -> int:
         """Render isolated cursor trail and brush ring overlay debug frames."""
         response = self._aggregate.execute(
-            CompositorDebugRequestVO(
+            DebugRequestVO(
                 operation=DebugOperationVO.RUN_CURSOR,
                 file_path=file_path,
                 frame_index=frame_index,
@@ -136,7 +134,7 @@ class DebugCommand:
     ) -> None:
         """Render cursor debug frames from a cached scene VO."""
         self._aggregate.execute(
-            CompositorDebugRequestVO(
+            DebugRequestVO(
                 operation=DebugOperationVO.RUN_CURSOR_FROM_SCENE,
                 scene=scene,
                 frame_index=frame_index,
@@ -153,7 +151,7 @@ class DebugCommand:
     ) -> int:
         """Print 2.5D scene geometry metrics and safe-zone camera coordinate mapping."""
         response = self._aggregate.execute(
-            CompositorDebugRequestVO(
+            DebugRequestVO(
                 operation=DebugOperationVO.RUN_INSPECT,
                 file_path=file_path,
                 as_json=as_json,

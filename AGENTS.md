@@ -36,6 +36,7 @@ PSD Timelapse converts PSD layer trees into MP4 renders: a human author's Photos
 │   ├── api/                      # Local HTTP transport over System + Scripting
 │   ├── cli/                      # Command-line and interactive studio surface
 │   ├── compositor/               # Scene assembly and frame composition
+│   ├── debug/                    # Visual-debug frames: mockup, cursor, UI, inspect
 │   ├── renderer/                 # Rasterization and video encoding
 │   ├── scripting/                # PSD parsing, classification, timeline
 │   ├── shared/                   # Cross-member VOs, errors, utilities, contracts
