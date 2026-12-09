@@ -21,11 +21,13 @@ from modules.shared.src.taxonomy_compositor_constant import (
     DEFAULT_CAMERA_DISTANCE,
     DOCUMENT_SAFE_INSET_PX,
 )
+from modules.shared.src.taxonomy_compositor_scene_vo import (
+    SceneLayer,
+    SceneLayerKind,
+)
 from modules.shared.src.taxonomy_compositor_vo import (
     CanvasMapping,
     CanvasRect,
-    SceneLayer,
-    SceneLayerKind,
     ScreenSpaceTransform,
 )
 from modules.shared.src.utility_photoshop_geometry import (

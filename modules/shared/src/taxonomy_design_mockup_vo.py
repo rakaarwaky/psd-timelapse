@@ -2,18 +2,80 @@
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
+from typing import Final
 
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     CameraState,
-    CanvasMapping,
     SceneLayer,
+)
+from modules.shared.src.taxonomy_compositor_vo import (
+    CanvasMapping,
     ScreenSpaceTransform,
+    as_float,
+    select_keyframe_at_frame,
 )
 
 LayerImageMap = Mapping[str, tuple[tuple[int, int, int, int], object]]
+
+
+@dataclass(frozen=True)
+class MotionKeyframeIndex:
+    """One layer's validated motion keyframes with pre-extracted frame numbers.
+
+    The capability validates each immutable sequence once per scene instead of
+    re-validating and re-scanning it for every layer and every frame (the
+    movement path and the reveal path each used to walk it again). ``frames``
+    mirrors ``select_keyframe_at_frame``'s ``int(as_float(frame))`` reading so
+    selection semantics — including non-numeric frames counting as 0 — are
+    identical to the legacy scan; ``ordered`` records whether those frame
+    numbers are non-decreasing.
+    """
+
+    keyframes: tuple[Mapping[str, object], ...] = ()
+    frames: tuple[int, ...] = ()
+    ordered: bool = True
+
+
+EMPTY_KEYFRAME_INDEX: Final = MotionKeyframeIndex()
+
+
+def validated_motion_keyframe_index(
+    animator_layer: Mapping[str, object],
+) -> MotionKeyframeIndex:
+    """Validate one animator layer's motion keyframes once, eagerly."""
+    raw_keyframes = animator_layer.get("motion_keyframes", [])
+    if not isinstance(raw_keyframes, Sequence) or isinstance(
+        raw_keyframes, (str, bytes)
+    ):
+        raise TypeError("Animator motion_keyframes must be a sequence")
+    keyframes: list[Mapping[str, object]] = []
+    frames: list[int] = []
+    for raw_keyframe in raw_keyframes:
+        if not isinstance(raw_keyframe, Mapping):
+            raise TypeError("Animator keyframe must be a mapping")
+        keyframes.append(raw_keyframe)
+        frames.append(int(as_float(raw_keyframe.get("frame"), 0.0)))
+    ordered = all(earlier <= later for earlier, later in pairwise(frames))
+    return MotionKeyframeIndex(tuple(keyframes), tuple(frames), ordered)
+
+
+def keyframe_from_index(
+    index: MotionKeyframeIndex, frame_index: int
+) -> Mapping[str, object] | None:
+    """Select the latest indexed keyframe at or before a frame."""
+    if not index.keyframes:
+        return None
+    if not index.ordered:
+        return select_keyframe_at_frame(index.keyframes, frame_index)
+    position = bisect_right(index.frames, frame_index)
+    if position == 0:
+        return None
+    return index.keyframes[position - 1]
 
 
 @dataclass(frozen=True)
@@ -34,4 +96,11 @@ class DesignMockupFrameRequest:
     mapping: CanvasMapping
 
 
-__all__ = ["DesignMockupFrameRequest", "LayerImageMap"]
+__all__ = [
+    "EMPTY_KEYFRAME_INDEX",
+    "DesignMockupFrameRequest",
+    "LayerImageMap",
+    "MotionKeyframeIndex",
+    "keyframe_from_index",
+    "validated_motion_keyframe_index",
+]

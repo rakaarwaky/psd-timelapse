@@ -21,7 +21,7 @@ import pytest
 from PIL import Image
 
 from modules.renderer.src import taxonomy_renderer_blend_vo as g
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
     SceneLayerKind,
 )

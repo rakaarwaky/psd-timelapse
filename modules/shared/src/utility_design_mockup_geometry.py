@@ -17,9 +17,11 @@ from modules.shared.src.taxonomy_compositor_constant import (
     SAFE_ZONE_MARGIN_RATIO,
     SCENE_DEPTH_STEP,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     CameraState,
     Vector3,
+)
+from modules.shared.src.taxonomy_compositor_vo import (
     animation_type_of,
 )
 from modules.shared.src.taxonomy_design_mockup_vo import (

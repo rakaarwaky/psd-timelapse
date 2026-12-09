@@ -4,7 +4,7 @@ from collections.abc import Sequence
 
 import numpy as np
 
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     CameraState,
     Rotation3,
     Scale3,

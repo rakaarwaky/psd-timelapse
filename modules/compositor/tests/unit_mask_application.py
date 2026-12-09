@@ -11,7 +11,7 @@ from pathlib import Path
 from PIL import Image
 
 from modules.compositor.src.capabilities_design_mockup import CapabilitiesDesignMockup
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
     SceneLayerKind,
     SceneTransform,

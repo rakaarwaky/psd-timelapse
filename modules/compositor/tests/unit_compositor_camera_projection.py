@@ -9,11 +9,13 @@ from modules.compositor.src.utility_camera_framing import (
     camera_target_for_layer,
     compute_frame_camera_state,
 )
+from modules.shared.src.taxonomy_compositor_scene_vo import (
+    CameraState,
+    Vector3,
+)
 from modules.shared.src.taxonomy_compositor_vo import (
     CameraKeyframe,
     CameraMotion,
-    CameraState,
-    Vector3,
 )
 from modules.shared.src.utility_animator_silk_easing import silk_ease
 
@@ -152,7 +154,7 @@ def test_transform_helpers_carry_inline_image_data() -> None:
         anchor_scene_layers,
         scale_scene_layers,
     )
-    from modules.shared.src.taxonomy_compositor_vo import (
+    from modules.shared.src.taxonomy_compositor_scene_vo import (
         SceneLayer,
         SceneLayerKind,
     )

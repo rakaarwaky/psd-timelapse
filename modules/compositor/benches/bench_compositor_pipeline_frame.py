@@ -17,17 +17,20 @@ from modules.compositor.src.capabilities_photoshop_ui import (
 from modules.renderer.src.capabilities_frame_rasterizer import (
     CapabilitiesFrameRasterizer,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     CameraState,
-    CanvasRect,
-    InteractionFrameContext,
     Scale3,
     SceneFrame,
     SceneLayer,
     SceneLayerKind,
     SceneTransform,
-    ScreenSpaceTransform,
     Vector3,
+)
+
+from modules.shared.src.taxonomy_compositor_vo import (
+    CanvasRect,
+    InteractionFrameContext,
+    ScreenSpaceTransform,
 )
 from modules.shared.src.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,

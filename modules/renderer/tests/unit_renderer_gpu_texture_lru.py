@@ -20,7 +20,7 @@ from modules.renderer.src.utility_gpu_rasterizer import (
     _bind_layer_texture,
     _release_texture_cache,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
     SceneLayerKind,
     SceneTransform,

@@ -8,7 +8,7 @@ from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
 from pathlib import Path
-from typing import Final, Protocol
+from typing import Any, Protocol, cast
 
 from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
@@ -27,6 +27,12 @@ from modules.shared.src.taxonomy_compositor_constant import (
     MIN_LAYERS_PANEL_HEIGHT,
     SAFE_ZONE_FIT_FACTOR,
 )
+from modules.shared.src.taxonomy_compositor_scene_vo import (
+    CameraState,
+    SceneLayer,
+    Vector3,
+)
+
 
 ColorTuple = tuple[int, int, int, int]
 
@@ -153,14 +159,43 @@ def lru_store_bounded[KeyT: Hashable, ValueT](
     whose size varies by orders of magnitude with the document and output
     resolution. The byte budget is what makes the worst case predictable, so both
     are enforced on every insert and the oldest entries leave first.
+
+    The running byte total lives ON the cache (``_lru_tracked_bytes`` alongside
+    ``_lru_tracked_count``) instead of being re-summed per insert: re-scanning
+    every resident entry made each of the per-frame registry inserts
+    O(resident entries) — repeated image-size inspection for a total that only
+    changes by the inserted, replaced, or evicted entries. Accounting rules:
+
+    - a replacement subtracts the evicted entry's re-priced size first, so a
+      value is never counted twice (or dropped, as double-counting forced);
+    - an eviction subtracts what the pop freed — an entry nobody can price
+      frees zero bytes and the loop keeps evicting until the measurable
+      bytes fit (or the cache empties);
+    - a cache whose ``len`` no longer matches the recorded count was mutated
+      from outside these helpers (tests seeding a store, a legacy code path),
+      so the total is distrusted and rebuilt from a full scan before it is
+      trusted again — correctness first, with the fast path kept for the
+      steady state where every mutation flows through this function.
+
+    ``sizeof`` is assumed stable while an entry is resident (image dimensions
+    do not change in place); a value priced differently later re-syncs on the
+    next count-changing insert.
     """
-    cache.pop(key, None)
-    total = sum(sizeof(item) for item in cache.values()) + sizeof(value)
+    tracked_total = getattr(cache, "_lru_tracked_bytes", None)
+    tracked_count = getattr(cache, "_lru_tracked_count", None)
+    if not isinstance(tracked_total, int) or tracked_count != len(cache):
+        tracked_total = sum(sizeof(item) for item in cache.values())
+    previous = cache.pop(key, None)
+    if previous is not None:
+        tracked_total -= sizeof(previous)
+    tracked_total += sizeof(value)
     cache[key] = value
     cache.move_to_end(key)
-    while cache and (len(cache) > limit or total > max_bytes):
+    while cache and (len(cache) > limit or tracked_total > max_bytes):
         _, dropped = cache.popitem(last=False)
-        total -= sizeof(dropped)
+        tracked_total -= sizeof(dropped)
+    setattr(cache, "_lru_tracked_bytes", tracked_total)
+    setattr(cache, "_lru_tracked_count", len(cache))
 
 
 # ── 3D Scene & Camera VOs ──
@@ -683,6 +718,56 @@ class CameraMotion:
         )
 
 
+@dataclass(frozen=True)
+class CameraTimeline:
+    """Scene-scoped animated-layer timeline sampled by every frame's camera.
+
+    ``compute_frame_camera_state`` used to re-parse every manifest layer's
+    animation type and visible range on each frame — an O(frames x layers)
+    rebuild of data that cannot change inside one immutable scene, and again
+    during the intro recursion. Building the validated timeline once (at scene
+    preparation) and passing it to per-frame sampling turns that into one
+    parse per scene while keeping random-access frame rendering identical.
+
+    ``animated`` holds ``(manifest index, start, end)`` for every layer whose
+    ``animation_type`` is not ``none``; ``final_*`` carries the last shot's
+    range the outro pull-back derives from.
+    """
+
+    animated: tuple[tuple[int, int, int], ...] = ()
+    final_end_frame: int | None = None
+    final_layer_idx: int = 0
+    final_layer_range: tuple[int, int] | None = None
+
+    @classmethod
+    def from_manifest_layers(
+        cls, manifest_layers: Sequence[Mapping[str, object]]
+    ) -> CameraTimeline:
+        """Parse animation types and visible ranges once for a whole scene."""
+        animated: list[tuple[int, int, int]] = []
+        for idx, layer in enumerate(manifest_layers):
+            if str(layer.get("animation_type", "none")).lower() != "none":
+                raw_vr = layer.get("visible_range")
+                vr = (
+                    raw_vr
+                    if isinstance(raw_vr, (list, tuple)) and len(raw_vr) == 2
+                    else [0, 999999]
+                )
+                animated.append((idx, int(vr[0]), int(vr[1])))
+        frozen = tuple(animated)
+        final_end_frame = max((end for _, _, end in frozen), default=None)
+        final_layer_idx = next(
+            (idx for idx, _, end in frozen if end == final_end_frame),
+            frozen[-1][0] if frozen else 0,
+        )
+        final_layer_range: tuple[int, int] | None = None
+        if frozen:
+            raw_final = manifest_layers[final_layer_idx].get("visible_range")
+            if isinstance(raw_final, (list, tuple)) and len(raw_final) == 2:
+                final_layer_range = (int(raw_final[0]), int(raw_final[1]))
+        return cls(frozen, final_end_frame, final_layer_idx, final_layer_range)
+
+
 # ── Layer VOs ──
 
 
@@ -936,11 +1021,11 @@ class CompositorResponseVO:
 
 
 __all__ = [
-    "DEFAULT_PLANE_CENTER",
     "BorderValue",
     "CameraKeyframe",
     "CameraMotion",
     "CameraState",
+    "CameraTimeline",
     "CanvasMapping",
     "CanvasRect",
     "ColorTuple",
@@ -962,14 +1047,7 @@ __all__ = [
     "RasterLike",
     "RenderPass",
     "RootLayerRecord",
-    "Rotation3",
-    "Scale3",
-    "SceneFrame",
-    "SceneLayer",
-    "SceneLayerKind",
-    "SceneTransform",
     "ScreenSpaceTransform",
-    "Vector3",
     "animation_type_of",
     "as_float",
     "clean_layer_name",

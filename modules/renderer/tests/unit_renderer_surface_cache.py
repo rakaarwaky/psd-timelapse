@@ -16,10 +16,12 @@ from modules.renderer.src import capabilities_surface_manager
 from modules.renderer.src.capabilities_surface_manager import (
     CapabilitiesSurfaceManager,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
     SceneLayerKind,
     SceneTransform,
+)
+from modules.shared.src.taxonomy_compositor_vo import (
     raster_bytes,
 )
 from modules.shared.src.taxonomy_renderer_vo import (

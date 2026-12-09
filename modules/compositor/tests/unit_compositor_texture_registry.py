@@ -23,15 +23,18 @@ from modules.shared.src.taxonomy_compositor_constant import (
     TEXTURE_STORE_LIMIT,
     TEXTURE_STORE_MAX_BYTES,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
     SceneLayerKind,
     SceneTransform,
+)
+from modules.shared.src.taxonomy_compositor_vo import (
     raster_bytes,
 )
 from modules.shared.src.utility_texture_registry import (
     _entry_bytes,
     peek_texture,
+    peek_texture_shared,
     store_texture,
     with_inline_pixels,
 )
@@ -96,6 +99,7 @@ def test_public_surface_keeps_its_signatures() -> None:
     """
     assert list(signature(store_texture).parameters) == ["path_str", "image"]
     assert list(signature(peek_texture).parameters) == ["path_str"]
+    assert list(signature(peek_texture_shared).parameters) == ["path_str"]
     assert list(signature(with_inline_pixels).parameters) == ["layers"]
 
 
@@ -232,7 +236,16 @@ def test_entry_bytes_prices_a_raster_and_frees_anything_else() -> None:
 def test_with_inline_pixels_still_resolves_a_registered_plane(
     isolated_store: Store,
 ) -> None:
-    """The read path frame assembly uses is unchanged by the budget."""
+    """The frame read path attaches registered pixels BY REFERENCE.
+
+    ``peek_texture_shared`` replaces the old full-image copy: the renderer
+    treats inline pixels as read-only shared state (it copies at its mutation
+    boundary in ``resolve_layer_pixels``), so a per-frame copy of every plane
+    bought nothing but memory bandwidth and transient allocation — and the
+    neighbouring frames the motion-blur sampler retains each pinned their own
+    copy of the same buffer. Eviction never mutates the attached image: the
+    frame keeps the object it holds.
+    """
     store_texture(_path(0), Image.new("RGBA", (6, 4), (9, 9, 9, 255)))
     layer = SceneLayer(
         layer_id="L1",
@@ -248,8 +261,45 @@ def test_with_inline_pixels_still_resolves_a_registered_plane(
     inline = resolved[0].image_data
     assert isinstance(inline, Image.Image)
     assert inline.size == (6, 4)
-    assert inline is not isolated_store[_path(0)]
+    assert inline is isolated_store[_path(0)]
     assert resolved[1] is unresolved
+
+
+def test_peek_texture_shared_hands_out_the_stored_object(
+    isolated_store: Store,
+) -> None:
+    """The read-only lookup shares; the copy lookup still copies.
+
+    Two contracts side by side: frame-path consumers read through
+    ``peek_texture_shared`` (same object the store holds), while callers that
+    need an owned mutable buffer keep using ``peek_texture``, which must never
+    hand out the registry's own image.
+    """
+    store_texture(_path(0), Image.new("RGBA", (6, 4), (1, 2, 3, 255)))
+
+    shared = peek_texture_shared(_path(0))
+    copied = peek_texture(_path(0))
+
+    assert shared is isolated_store[_path(0)]
+    assert copied is not isolated_store[_path(0)]
+    assert shared is not None and copied is not None
+    assert copied.size == shared.size
+    assert peek_texture_shared(_path(99)) is None
+
+
+def test_peek_texture_shared_refreshes_recency_like_the_copy(
+    isolated_store: Store,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A shared read is still an LRU read: the hot plane outranks the cold one."""
+    monkeypatch.setattr(registry, "TEXTURE_STORE_MAX_BYTES", TWO_TINY_PLANES)
+    store_texture(_path(0), Image.new("RGBA", (8, 8), (0, 0, 0, 255)))
+    store_texture(_path(1), Image.new("RGBA", (8, 8), (0, 0, 0, 255)))
+    assert peek_texture_shared(_path(0)) is not None
+
+    store_texture(_path(2), Image.new("RGBA", (8, 8), (0, 0, 0, 255)))
+
+    assert list(isolated_store) == [_path(0), _path(2)]
 
 
 def test_with_inline_pixels_falls_back_to_the_disk_png(

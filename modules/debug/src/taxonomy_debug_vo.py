@@ -17,10 +17,13 @@ from typing import Final
 from modules.shared.src.common.taxonomy_common_constant import DEFAULT_OUTPUT_SIZE
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     CameraState,
-    CompositedSceneVO,
     SceneLayer,
+)
+
+from modules.shared.src.taxonomy_compositor_vo import (
+    CompositedSceneVO,
 )
 
 # Diagnostic renders are certified against the locked portrait output spec.
