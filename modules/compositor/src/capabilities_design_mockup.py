@@ -31,7 +31,6 @@ from modules.compositor.src.utility_design_mockup_motion import (
     plane_destination,
     scene_layer_kind,
     validated_motion_keyframe_index,
-    keyframe_at,
 )
 from modules.compositor.src.utility_psd_loader import (
     find_silhouette_layer,
@@ -67,7 +66,6 @@ from modules.shared.src.utility_design_mockup_geometry import (
     validate_document_viewport,
 )
 from modules.shared.src.utility_texture_registry import (
-    peek_texture,
     peek_texture_shared,
     store_texture,
 )
@@ -445,11 +443,6 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
             )
         else:
             texture_path = Path(layer.texture_path)
-        inline = peek_texture(str(texture_path))
-        if inline is None:
-            # The texture was evicted from the LRU cache; use the in-memory
-            # raw image from PSD extraction to keep the layer self-contained.
-            inline = raw_image.convert("RGBA")
         return SceneLayer(
             layer.layer_id,
             layer.name,
@@ -460,7 +453,7 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
             layer.blend_mode,
             layer.mask_texture_path,
             layer.visible,
-            image_data=inline,
+            image_data=peek_texture_shared(str(texture_path)),
         )
 
     def _validated_raw_image(self, name: str, raw_image: object) -> Image.Image:

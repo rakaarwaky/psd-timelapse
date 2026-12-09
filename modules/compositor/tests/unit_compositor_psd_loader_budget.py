@@ -34,6 +34,7 @@ class _FakeLayer:
         self.left, self.top, self.right, self.bottom = bbox
         self._pixels = pixels
         self.composite_calls = 0
+        self.layer_id = None
 
     def is_visible(self) -> bool:
         return True
@@ -61,13 +62,17 @@ def test_layers_within_the_budget_extract_normally(
         _FakeLayer("back", (0, 0, 100, 100), pixels=(100, 100)),
         _FakeLayer("front", (50, 0, 150, 80), pixels=(100, 80)),
     ]
+    layers[0].layer_id = 10
+    layers[1].layer_id = 11
     _loader(monkeypatch, layers)
 
     extracted = load_psd_root_layers(Path("any.psd"))
 
-    assert set(extracted) == {"back", "front"}
-    assert extracted["back"][0] == (0, 0, 100, 100)
-    assert extracted["front"][1].size == (100, 80)
+    assert set(extracted) == {"layer_10", "layer_11"}
+    back = extracted["layer_10"]
+    front = extracted["layer_11"]
+    assert back[0] == (0, 0, 100, 100)
+    assert front[1].image.size == (100, 80)
 
 
 def test_bbox_estimate_rejects_before_compositing(
@@ -112,11 +117,13 @@ def test_invisible_layers_cost_nothing_toward_the_budget(
         _Invisible("hidden", (0, 0, 4000, 4000), pixels=(4000, 4000)),
         _FakeLayer("shown", (0, 0, 10, 10), pixels=(10, 10)),
     ]
+    layers[0].layer_id = 7
+    layers[1].layer_id = 9
     _loader(monkeypatch, layers)
 
     extracted = load_psd_root_layers(Path("mixed.psd"), max_bytes=10_000)
 
-    assert set(extracted) == {"shown"}
+    assert set(extracted) == {"layer_9"}
 
 
 def test_default_budget_is_the_run_memory_limit() -> None:
@@ -144,7 +151,10 @@ def test_repository_fixture_fits_the_default_budget() -> None:
     extracted = load_psd_root_layers(Path("fixtures/sycan-front-shirt.psd"))
 
     assert extracted
-    total = sum(image.width * image.height * 4 for _, image in extracted.values())
+    total = sum(
+        record[1].image.width * record[1].image.height * 4
+        for record in extracted.values()
+    )
     from modules.shared.src.taxonomy_compositor_constant import (
         PSD_EXTRACTION_MAX_BYTES,
     )

@@ -87,12 +87,12 @@ _ANIMATOR_LAYERS: dict[str, object] = {
 }
 
 _LAYER_IMAGES = {
-    "mockup": ((0, 0, 400, 500), Image.new("RGBA", (400, 500), (90, 90, 90, 255))),
-    "design brush": (
+    "layer_0_0": ((0, 0, 400, 500), Image.new("RGBA", (400, 500), (90, 90, 90, 255))),
+    "layer_0_1": (
         (40, 60, 160, 220),
         Image.new("RGBA", (120, 160), (255, 0, 0, 255)),
     ),
-    "design drag": (
+    "layer_0_2": (
         (160, 200, 300, 340),
         Image.new("RGBA", (140, 140), (0, 255, 0, 255)),
     ),
