@@ -31,6 +31,7 @@ from modules.shared.src.taxonomy_compositor_constant import (
 from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
 )
+
 from modules.shared.src.taxonomy_compositor_vo import (
     InteractionFrameContext,
     RootLayerRecord,

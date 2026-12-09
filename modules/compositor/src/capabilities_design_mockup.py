@@ -22,11 +22,14 @@ from modules.compositor.src.utility_camera_framing import (
     world_anchor_for_output_point,
 )
 from modules.compositor.src.utility_design_mockup_motion import (
+    EMPTY_KEYFRAME_INDEX,
+    MotionKeyframeIndex,
     is_visible_at,
     keyframed_motion,
     manifest_visible_range,
     plane_destination,
     scene_layer_kind,
+    validated_motion_keyframe_index,
 )
 from modules.compositor.src.utility_psd_loader import (
     find_silhouette_layer,
@@ -89,12 +92,15 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
         # the output resolution.
         self._reveal_cache: RevealCache = OrderedDict()
         self._silhouette_cache: SilhouetteAlphaCache = OrderedDict()
-        # The reveal and silhouette caches are bounded by LRU, which evicts by
-        # age, not by scene identity. A long-lived capability that serves two
-        # successive scenes can otherwise hand scene B scene A's cached tiles
-        # when the layers collide on (id, progress, destination) (review/3
-        # BE-005). The last scene the caches were warmed for is remembered so a
-        # new scene clears them first.
+        # Scene-scoped motion-keyframe indexes (validated once per scene, not
+        # once per layer per frame). The source mapping is the scene's
+        # animator_layers object — identity gates the rebuild, so a new scene
+        # revalidates while every frame of the current (immutable) scene
+        # reuses the same indexes.
+        self._motion_index_source: Mapping[str, object] | None = None
+        self._motion_index_cache: dict[str, MotionKeyframeIndex] | None = None
+        # LRU eviction is based on age, not scene identity. Reset these caches
+        # when a long-lived capability starts serving a different document.
         self._active_scene_id: int | None = None
         # Scene-scoped motion-keyframe indexes (validated once per scene, not
         # once per layer per frame). The source mapping is the scene's

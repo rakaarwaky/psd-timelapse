@@ -5,6 +5,7 @@ from abc import ABC, abstractmethod
 from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneFrame,
 )
+
 from modules.shared.src.taxonomy_compositor_vo import (
     CompositedSceneVO,
 )

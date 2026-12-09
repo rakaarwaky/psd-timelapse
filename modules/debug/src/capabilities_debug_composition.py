@@ -70,6 +70,7 @@ from modules.shared.src.taxonomy_compositor_error import CompositorError
 from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
 )
+
 from modules.shared.src.taxonomy_compositor_vo import (
     DEFAULT_CAMERA_DISTANCE,
     CameraTimeline,

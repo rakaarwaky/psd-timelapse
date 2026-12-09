@@ -19,6 +19,8 @@ from modules.shared.src.taxonomy_compositor_vo import (
     validate_visible_range,
 )
 from modules.shared.src.taxonomy_design_mockup_vo import (
+    EMPTY_KEYFRAME_INDEX,
+    MotionKeyframeIndex,
     keyframe_from_index,
     validated_motion_keyframe_index,
 )
@@ -136,6 +138,8 @@ def scene_layer_kind(
 
 
 __all__ = [
+    "EMPTY_KEYFRAME_INDEX",
+    "MotionKeyframeIndex",
     "animator_delta",
     "is_visible_at",
     "keyframe_at",

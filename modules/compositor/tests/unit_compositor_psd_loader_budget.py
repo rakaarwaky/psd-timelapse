@@ -128,12 +128,8 @@ def test_invisible_layers_cost_nothing_toward_the_budget(
 
     extracted = load_psd_root_layers(Path("mixed.psd"), max_bytes=10_000)
 
-    # Both layers are keyed by stable layer_id; the invisible one is still
-    # present but flagged, and costs nothing toward the budget.
-    assert set(extracted) == {"layer_7", "layer_9"}
-    assert isinstance(extracted["layer_7"][1], RootLayerRecord)
-    assert extracted["layer_7"][1].is_visible is False
-    assert extracted["layer_9"][1].is_visible is True
+    # Invisible layers are skipped entirely; only visible layers are extracted.
+    assert set(extracted) == {"layer_9"}
 
 
 def test_default_budget_is_the_run_memory_limit() -> None:

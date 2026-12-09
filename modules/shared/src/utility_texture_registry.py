@@ -59,7 +59,7 @@ def store_texture(path_str: str, image: object) -> None:
         with _store_lock:
             lru_store_bounded(
                 _texture_store,
-                str(path_str),
+                path_str,
                 image,
                 TEXTURE_STORE_LIMIT,
                 TEXTURE_STORE_MAX_BYTES,
@@ -76,7 +76,7 @@ def peek_texture(path_str: str) -> Image.Image | None:
     per frame for buffers nothing ever mutates.
     """
     with _store_lock:
-        image = lru_lookup(_texture_store, str(path_str))
+        image = lru_lookup(_texture_store, path_str)
     if image is not None:
         return image.copy()
     return None

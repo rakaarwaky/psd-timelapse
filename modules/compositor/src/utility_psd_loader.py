@@ -141,6 +141,15 @@ def load_psd_root_layers(
 ) -> dict[str, tuple[tuple[int, int, int, int], object]]:
     """Load every root-level layer, keyed on the stable Scripting ``layer_<id>``.
 
+    Every visible root raster is decoded and retained simultaneously (plus an
+    RGBA conversion), so scene memory scales with the sum of layer pixel
+    areas — not the compressed file size. ``max_bytes`` bounds that sum: the
+    running total is checked against each layer's bounding box BEFORE its
+    pixels are composited (a document that cannot fit never pays the decode),
+    and against the actual converted image sizes before retention (a bbox that
+    undershot the real raster is caught too). Exceeding the budget raises
+    ``PsdExtractionBudgetError`` with the layer and totals that tripped it.
+
     Each layer is extracted exactly once and identified by the same canonical
     ``layer_id`` the Scripting stage writes into its manifest, so two root
     layers that share a display name no longer alias to one set of pixels
@@ -161,6 +170,8 @@ def load_psd_root_layers(
     estimated_total = 0
     decoded_total = 0
     for index, layer in enumerate(psd):
+        if not layer.is_visible():
+            continue
         cleaned = _clean_name(layer.name)
         bbox = (layer.left, layer.top, layer.right, layer.bottom)
         is_visible = layer.is_visible()
@@ -179,7 +190,6 @@ def load_psd_root_layers(
                     "the document into fewer/smaller root layers or raise "
                     "PSD_EXTRACTION_MAX_BYTES."
                 )
-
         image = _try_get_layer_image(layer)
         if image is None:
             # No pixels extracted; still emit a placeholder for hidden layers

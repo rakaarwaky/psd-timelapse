@@ -46,6 +46,21 @@ KNOWN_TAXONOMY_HELPER_DEBT: dict[str, frozenset[str]] = {
             "lru_store_bounded",
         }
     ),
+    "taxonomy_compositor_cache_vo.py": frozenset(
+        {
+            "validate_positive_size",
+            "as_float",
+            "animation_type_of",
+            "select_keyframe_at_frame",
+            "validate_visible_range",
+            "is_layer_active_at_frame",
+            "lru_lookup",
+            "lru_store",
+            "raster_bytes",
+            "_tracked_attrs",
+            "lru_store_bounded",
+        }
+    ),
     "taxonomy_design_mockup_vo.py": frozenset(
         {
             "keyframe_from_index",

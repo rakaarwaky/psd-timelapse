@@ -34,6 +34,7 @@ from modules.shared.src.taxonomy_compositor_error import SceneAssemblyError
 from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
 )
+
 from modules.shared.src.taxonomy_compositor_vo import (
     CanvasRect,
     CompositedSceneVO,
