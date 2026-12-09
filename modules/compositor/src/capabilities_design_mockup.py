@@ -22,15 +22,11 @@ from modules.compositor.src.utility_camera_framing import (
     world_anchor_for_output_point,
 )
 from modules.compositor.src.utility_design_mockup_motion import (
-    EMPTY_KEYFRAME_INDEX,
-    MotionKeyframeIndex,
     is_visible_at,
-    keyframe_from_index,
     keyframed_motion,
     manifest_visible_range,
     plane_destination,
     scene_layer_kind,
-    validated_motion_keyframe_index,
 )
 from modules.compositor.src.utility_psd_loader import (
     find_silhouette_layer,
@@ -54,7 +50,11 @@ from modules.shared.src.taxonomy_compositor_vo import (
     raster_bytes,
 )
 from modules.shared.src.taxonomy_design_mockup_vo import (
+    EMPTY_KEYFRAME_INDEX,
     DesignMockupFrameRequest,
+    MotionKeyframeIndex,
+    keyframe_from_index,
+    validated_motion_keyframe_index,
 )
 from modules.shared.src.utility_design_mockup_geometry import (
     design_scene_scale,

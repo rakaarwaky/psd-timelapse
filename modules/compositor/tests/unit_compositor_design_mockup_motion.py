@@ -12,12 +12,14 @@ from __future__ import annotations
 import pytest
 
 from modules.compositor.src.utility_design_mockup_motion import (
-    EMPTY_KEYFRAME_INDEX,
     keyframe_at,
+)
+from modules.shared.src.taxonomy_compositor_vo import select_keyframe_at_frame
+from modules.shared.src.taxonomy_design_mockup_vo import (
+    EMPTY_KEYFRAME_INDEX,
     keyframe_from_index,
     validated_motion_keyframe_index,
 )
-from modules.shared.src.taxonomy_compositor_vo import select_keyframe_at_frame
 
 
 def _layer(*frames: int) -> dict[str, object]:
