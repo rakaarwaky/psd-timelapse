@@ -17,11 +17,16 @@ import pytest
 from fastapi.testclient import TestClient
 
 from modules.api.src.surface_api_controller import ApiController
-from modules.shared.src.contract_scripting_aggregate import (
-    ScriptingAggregate,
+from modules.api.src.taxonomy_system_utility_vo import (
+    API_CORS_ORIGINS_ENV_VAR,
+    HOSTED_PROFILE_ENV_VAR,
+    LOOPBACK_ORIGIN_REGEX,
 )
-from modules.shared.src.contract_system_aggregate import (
-    ISystemAggregate,
+from modules.api.src.utility_common_output_policy import (
+    resolve_for_write,
+)
+from modules.scripting.src.contract_scripting_aggregate import (
+    ScriptingAggregate,
 )
 from modules.shared.src.taxonomy_common_vo import (
     FilePath,
@@ -33,16 +38,18 @@ from modules.shared.src.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
 )
-from modules.shared.src.taxonomy_system_error import (
+from modules.shared.src.utility_common_request_context import (
+    REQUEST_ID_HEADER,
+    current_request_id,
+)
+from modules.system.src.contract_system_aggregate import (
+    ISystemAggregate,
+)
+from modules.system.src.taxonomy_system_error import (
     SystemControllerError,
     SystemErrorCode,
 )
-from modules.shared.src.taxonomy_system_utility_vo import (
-    API_CORS_ORIGINS_ENV_VAR,
-    HOSTED_PROFILE_ENV_VAR,
-    LOOPBACK_ORIGIN_REGEX,
-)
-from modules.shared.src.taxonomy_system_vo import (
+from modules.system.src.taxonomy_system_vo import (
     MessageVO,
     ProgressSnapshotVO,
     RenderRequestVO,
@@ -53,13 +60,6 @@ from modules.shared.src.taxonomy_system_vo import (
     SystemOperationVO,
     SystemRequestVO,
     SystemResponseVO,
-)
-from modules.shared.src.utility_common_output_policy import (
-    resolve_for_write,
-)
-from modules.shared.src.utility_common_request_context import (
-    REQUEST_ID_HEADER,
-    current_request_id,
 )
 
 RUN_ID = "6f1f2b34-9c1a-4f2e-8a71-0d3b6a2f5c11"
@@ -372,7 +372,7 @@ def test_confinement_lift_and_hosted_refusal_write_audit_lines(
             lines.append(message % args)
 
     monkeypatch.setattr(
-        "modules.shared.src.utility_common_output_policy._LOGGER",
+        "modules.api.src.utility_common_output_policy._LOGGER",
         _RecordingLogger(),
     )
     monkeypatch.setenv(ALLOW_ANY_OUTPUT_ENV_VAR, "1")

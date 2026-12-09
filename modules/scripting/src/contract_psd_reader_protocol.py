@@ -1,11 +1,11 @@
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 
-from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
-from modules.shared.src.taxonomy_scripting_vo import (
+from modules.scripting.src.taxonomy_scripting_vo import (
     LayerVO,
     PsdInfoVO,
 )
+from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
 
 
 class IPsdInputProtocol(ABC):

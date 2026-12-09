@@ -10,6 +10,9 @@ own capability implementation.
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
+from modules.animator.src.contract_animator_aggregate import (
+    AnimatorAggregate,
+)
 from modules.compositor.src.contract_camera_projection_protocol import (
     ICameraProjectionProtocol,
 )
@@ -34,15 +37,12 @@ from modules.compositor.src.contract_interaction_ui_protocol import (
 from modules.compositor.src.contract_photoshop_ui_protocol import (
     IPhotoshopUIProtocol,
 )
-from modules.shared.src.contract_animator_aggregate import (
-    AnimatorAggregate,
-)
-from modules.shared.src.contract_scripting_aggregate import (
-    ScriptingAggregate,
-)
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.compositor.src.taxonomy_compositor_vo import (
     CompositorRequestVO,
     CompositorResponseVO,
+)
+from modules.scripting.src.contract_scripting_aggregate import (
+    ScriptingAggregate,
 )
 from modules.shared.src.taxonomy_pipeline_state_vo import (
     PsdToMp4Config,

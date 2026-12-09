@@ -6,7 +6,7 @@ from typing import Any, Final
 from modules.renderer.src.contract_render_context_protocol import (
     IRenderContextProtocol,
 )
-from modules.shared.src.taxonomy_renderer_vo import (
+from modules.renderer.src.taxonomy_renderer_vo import (
     RenderBackendKind,
     RenderContextVO,
     RenderDeviceConfigVO,

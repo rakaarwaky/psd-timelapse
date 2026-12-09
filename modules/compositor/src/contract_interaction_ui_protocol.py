@@ -3,7 +3,7 @@
 from abc import ABC, abstractmethod
 from pathlib import Path
 
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.compositor.src.taxonomy_compositor_vo import (
     InteractionFrameContext,
 )
 

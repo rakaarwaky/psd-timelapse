@@ -9,11 +9,20 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import cast
 
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
+    SceneFrame,
+)
 from modules.renderer.src.contract_frame_rasterizer_protocol import (
     IFrameRasterizerProtocol,
 )
 from modules.renderer.src.contract_render_context_protocol import (
     IRenderContextProtocol,
+)
+from modules.renderer.src.contract_renderer_aggregate import (
+    RendererAggregate,
+)
+from modules.renderer.src.contract_renderer_protocol import (
+    IRendererProtocol,
 )
 from modules.renderer.src.contract_surface_manager_protocol import (
     ISurfaceManagerProtocol,
@@ -21,27 +30,18 @@ from modules.renderer.src.contract_surface_manager_protocol import (
 from modules.renderer.src.contract_video_encoder_protocol import (
     IVideoEncoderProtocol,
 )
-from modules.shared.src.contract_renderer_aggregate import (
-    RendererAggregate,
-)
-from modules.shared.src.contract_renderer_protocol import (
-    IRendererProtocol,
-)
-from modules.shared.src.taxonomy_compositor_scene_vo import (
-    SceneFrame,
-)
-from modules.shared.src.taxonomy_pipeline_state_vo import (
-    PipelineProgress,
-    PsdToMp4Config,
-)
-from modules.shared.src.taxonomy_renderer_error import (
+from modules.renderer.src.taxonomy_renderer_error import (
     RendererError,
 )
-from modules.shared.src.taxonomy_renderer_vo import (
+from modules.renderer.src.taxonomy_renderer_vo import (
     RendererOperationVO,
     RendererRequestVO,
     RendererResponseVO,
     RenderResultVO,
+)
+from modules.shared.src.taxonomy_pipeline_state_vo import (
+    PipelineProgress,
+    PsdToMp4Config,
 )
 
 

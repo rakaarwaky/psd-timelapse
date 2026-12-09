@@ -11,6 +11,12 @@ from unittest.mock import MagicMock
 
 from PIL import Image
 
+from modules.compositor.src.contract_rasterizer_protocol import (
+    IRasterizerProtocol,
+)
+from modules.compositor.src.taxonomy_compositor_vo import (
+    CameraState,
+)
 from modules.debug.src.capabilities_debug_inspection import (
     CapabilitiesDebugInspection,
 )
@@ -18,13 +24,7 @@ from modules.debug.src.taxonomy_debug_vo import (
     DebugCursorFrameRequestVO,
     DebugFrameRequestVO,
 )
-from modules.shared.src.contract_rasterizer_protocol import (
-    IRasterizerProtocol,
-)
 from modules.shared.src.taxonomy_common_vo import FilePath
-from modules.shared.src.taxonomy_compositor_vo import (
-    CameraState,
-)
 
 
 class _FakeRasterizer(IRasterizerProtocol):

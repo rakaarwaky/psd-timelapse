@@ -12,14 +12,20 @@ from fastapi.testclient import TestClient
 from unit_api_support_envelope import envelope as error_envelope
 
 from modules.api.src.surface_api_controller import ApiController
-from modules.shared.src.contract_scripting_aggregate import (
+from modules.scripting.src.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
-from modules.shared.src.contract_system_protocol import (
-    ISystemConfigurationProtocol,
-    ISystemEvidenceProtocol,
-    ISystemPipelineProtocol,
-    ISystemWorkspaceProtocol,
+from modules.scripting.src.taxonomy_scripting_entity import TimelineEntity
+from modules.scripting.src.taxonomy_scripting_vo import (
+    LayerClassificationVO,
+    LayerId,
+    LayerVO,
+    PsdInfoVO,
+    RevealStyleVO,
+    ScriptingOperationVO,
+    ScriptingRequestVO,
+    ScriptingResponseVO,
+    TimelineConfigVO,
 )
 from modules.shared.src.taxonomy_common_vo import (
     Bounds,
@@ -40,20 +46,18 @@ from modules.shared.src.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
 )
-from modules.shared.src.taxonomy_scripting_entity import TimelineEntity
-from modules.shared.src.taxonomy_scripting_vo import (
-    LayerClassificationVO,
-    LayerId,
-    LayerVO,
-    PsdInfoVO,
-    RevealStyleVO,
-    ScriptingOperationVO,
-    ScriptingRequestVO,
-    ScriptingResponseVO,
-    TimelineConfigVO,
+from modules.system.src.agent_system_orchestrator import SystemOrchestrator
+from modules.system.src.capabilities_system_progress import (
+    CapabilitiesSystemProgress,
 )
-from modules.shared.src.taxonomy_system_constant import WorkspaceInitResult
-from modules.shared.src.taxonomy_system_vo import (
+from modules.system.src.contract_system_protocol import (
+    ISystemConfigurationProtocol,
+    ISystemEvidenceProtocol,
+    ISystemPipelineProtocol,
+    ISystemWorkspaceProtocol,
+)
+from modules.system.src.taxonomy_system_constant import WorkspaceInitResult
+from modules.system.src.taxonomy_system_vo import (
     MessageVO,
     ProgressSnapshotVO,
     RenderRequestVO,
@@ -61,10 +65,6 @@ from modules.shared.src.taxonomy_system_vo import (
     SystemConfigVO,
     SystemPipelineResultVO,
     ToggleVO,
-)
-from modules.system.src.agent_system_orchestrator import SystemOrchestrator
-from modules.system.src.capabilities_system_progress import (
-    CapabilitiesSystemProgress,
 )
 
 

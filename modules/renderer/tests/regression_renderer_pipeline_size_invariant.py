@@ -19,13 +19,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from modules.renderer.src.capabilities_frame_rasterizer import (
-    CapabilitiesFrameRasterizer,
-)
-from modules.renderer.src.capabilities_surface_manager import (
-    CapabilitiesSurfaceManager,
-)
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     CameraState,
     SceneFrame,
     SceneLayer,
@@ -33,8 +27,14 @@ from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneTransform,
     Vector3,
 )
-from modules.shared.src.utility_software_rasterizer import (
+from modules.compositor.src.utility_software_rasterizer import (
     render_scene_software,
+)
+from modules.renderer.src.capabilities_frame_rasterizer import (
+    CapabilitiesFrameRasterizer,
+)
+from modules.renderer.src.capabilities_surface_manager import (
+    CapabilitiesSurfaceManager,
 )
 
 _RENDERER_SRC = Path(__file__).resolve().parents[1] / "src"
@@ -140,7 +140,7 @@ def test_repeated_warp_reuses_perspective_coefficients(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """E1: the solver runs once per distinct point pair, not once per warp."""
-    from modules.shared.src.taxonomy_renderer_warp_vo import (
+    from modules.renderer.src.taxonomy_renderer_warp_vo import (
         RendererWarpHelper,
     )
 

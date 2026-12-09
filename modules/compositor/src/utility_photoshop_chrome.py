@@ -10,7 +10,7 @@ from collections.abc import Callable, Sequence
 
 from PIL import Image, ImageDraw, ImageFont
 
-from modules.shared.src.taxonomy_compositor_constant import (
+from modules.compositor.src.taxonomy_compositor_constant import (
     BLEND_FIELD_LEFT_RATIO,
     BLEND_FIELD_RIGHT_RATIO,
     BLEND_FIELD_TEXT_RATIO,
@@ -26,7 +26,7 @@ from modules.shared.src.taxonomy_compositor_constant import (
     VIEWPORT_TRANSPARENT,
     PhotoshopShellLayout,
 )
-from modules.shared.src.taxonomy_compositor_constant import (
+from modules.compositor.src.taxonomy_compositor_constant import (
     PHOTOSHOP_UI_PALETTE as PALETTE,
 )
 

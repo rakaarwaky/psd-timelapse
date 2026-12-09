@@ -2,13 +2,13 @@ from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.compositor.src.taxonomy_compositor_vo import (
     ScreenSpaceTransform,
 )
-from modules.shared.src.taxonomy_design_mockup_vo import (
+from modules.compositor.src.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
 

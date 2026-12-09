@@ -1,4 +1,4 @@
-from modules.shared.src.utility_photoshop_geometry import (
+from modules.compositor.src.utility_photoshop_geometry import (
     photoshop_safe_area_geometry,
 )
 

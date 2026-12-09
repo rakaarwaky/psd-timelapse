@@ -8,7 +8,7 @@ from modules.compositor.src.taxonomy_compositor_preparation_vo import (
     CompositorTimingVO,
     SceneLayoutVO,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.compositor.src.taxonomy_compositor_vo import (
     CompositedSceneVO,
 )
 from modules.shared.src.taxonomy_pipeline_state_vo import PsdToMp4Config

@@ -23,16 +23,15 @@ import re
 from fastapi import Request
 
 from modules.api.src.surface_api_response_view import ApiTransportError
-from modules.shared.src.taxonomy_system_auth_vo import (
+from modules.api.src.taxonomy_system_auth_vo import (
     AUTHORIZATION_HEADER,
     CSRF_HEADER,
 )
-from modules.shared.src.taxonomy_system_error import SystemErrorCode
-from modules.shared.src.taxonomy_system_utility_vo import (
+from modules.api.src.taxonomy_system_utility_vo import (
     LOOPBACK_ORIGIN_REGEX,
     hosted_profile_enabled,
 )
-from modules.shared.src.utility_common_auth import (
+from modules.api.src.utility_common_auth import (
     bearer_token_valid,
     configured_auth_token,
     configured_csrf_token,
@@ -41,6 +40,7 @@ from modules.shared.src.utility_common_auth import (
 from modules.shared.src.utility_common_request_context import (
     current_request_id,
 )
+from modules.system.src.taxonomy_system_error import SystemErrorCode
 
 #: Compiled once at import; the pattern mirrors the CORS loopback policy so
 #: the origin check and the CORS allow-list agree on which origins are local.

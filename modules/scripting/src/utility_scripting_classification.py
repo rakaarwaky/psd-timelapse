@@ -1,6 +1,6 @@
 """Stateless classification helper for timeline planning."""
 
-from modules.shared.src.taxonomy_scripting_vo import (
+from modules.scripting.src.taxonomy_scripting_vo import (
     LayerClassificationVO,
 )
 

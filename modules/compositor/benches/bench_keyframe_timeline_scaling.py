@@ -20,6 +20,10 @@ Per-stage p95 numbers with an optional enforcement threshold live in
 
 from __future__ import annotations
 
+from modules.animator.src.utility_animator_silk_easing import silk_ease
+from modules.compositor.src.taxonomy_compositor_vo import (
+    CameraTimeline,
+)
 from modules.compositor.src.utility_camera_framing import (
     compute_frame_camera_state,
 )
@@ -27,10 +31,6 @@ from modules.compositor.src.utility_design_mockup_motion import (
     keyframe_from_index,
     validated_motion_keyframe_index,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
-    CameraTimeline,
-)
-from modules.shared.src.utility_animator_silk_easing import silk_ease
 
 # A drag action long enough that a per-frame full validation+scan would show:
 # one keyframe per frame across 10k frames, the shape generate_drag_path emits.

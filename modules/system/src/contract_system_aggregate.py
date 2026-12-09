@@ -8,7 +8,7 @@ in ``contract_system_protocol.py``.
 
 from abc import ABC, abstractmethod
 
-from modules.shared.src.taxonomy_system_vo import (
+from modules.system.src.taxonomy_system_vo import (
     SystemRequestVO,
     SystemResponseVO,
 )

@@ -14,15 +14,15 @@ from modules.compositor.src.capabilities_compositor_frame_composition import (
 from modules.compositor.src.capabilities_compositor_runner import (
     CompositorCapability,
 )
-from modules.shared.src.contract_compositor_aggregate import CompositorDependencies
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.contract_compositor_aggregate import CompositorDependencies
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     CameraState,
     SceneFrame,
     SceneLayer,
     SceneLayerKind,
     Vector3,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.compositor.src.taxonomy_compositor_vo import (
     CanvasMapping,
     CanvasRect,
     CompositedSceneVO,

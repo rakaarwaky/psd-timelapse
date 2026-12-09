@@ -14,17 +14,17 @@ from pathlib import Path
 
 import pytest
 
-from modules.renderer.src import utility_gpu_rasterizer
-from modules.renderer.src.capabilities_surface_manager import (
-    CapabilitiesSurfaceManager,
-)
-from modules.renderer.src.utility_gpu_rasterizer import _TEXTURE_CACHE
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
     SceneLayerKind,
     SceneTransform,
 )
-from modules.shared.src.taxonomy_renderer_vo import blank_texture
+from modules.renderer.src import utility_gpu_rasterizer
+from modules.renderer.src.capabilities_surface_manager import (
+    CapabilitiesSurfaceManager,
+)
+from modules.renderer.src.taxonomy_renderer_vo import blank_texture
+from modules.renderer.src.utility_gpu_rasterizer import _TEXTURE_CACHE
 
 _LOGGER_NAME = "modules.renderer.src.capabilities_surface_manager"
 

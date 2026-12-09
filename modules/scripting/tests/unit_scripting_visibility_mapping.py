@@ -28,15 +28,15 @@ from modules.scripting.src.capabilities_psdtools_adapter import (
     CapabilitiesPsdToolsAdapter,
 )
 from modules.scripting.src.root_scripting_container import ScriptingContainer
+from modules.scripting.src.taxonomy_scripting_vo import (
+    LayerId,
+    LayerVO,
+    PsdLayerDataVO,
+)
 from modules.shared.src.taxonomy_common_vo import Opacity
 from modules.shared.src.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
-)
-from modules.shared.src.taxonomy_scripting_vo import (
-    LayerId,
-    LayerVO,
-    PsdLayerDataVO,
 )
 
 _FIXTURE = Path(__file__).resolve().parents[3] / "fixtures" / "sycan-front-shirt.psd"

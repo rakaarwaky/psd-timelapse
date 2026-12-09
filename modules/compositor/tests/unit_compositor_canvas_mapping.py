@@ -1,4 +1,4 @@
-from modules.shared.src.taxonomy_compositor_vo import CanvasMapping
+from modules.compositor.src.taxonomy_compositor_vo import CanvasMapping
 
 
 def test_native_scene_center_maps_to_document_center() -> None:
@@ -36,7 +36,7 @@ def test_clip_bounds_are_in_world_coordinates_without_dead_transform() -> None:
 
 
 def test_runtime_document_rect_is_preserved_as_mapping_source_of_truth() -> None:
-    from modules.shared.src.taxonomy_compositor_vo import CanvasRect
+    from modules.compositor.src.taxonomy_compositor_vo import CanvasRect
 
     runtime_rect = CanvasRect(left=108.0, top=259.0, right=972.0, bottom=1400.0)
     mapping = CanvasMapping.from_scene_bounds(

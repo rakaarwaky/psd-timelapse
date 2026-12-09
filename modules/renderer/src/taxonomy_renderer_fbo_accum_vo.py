@@ -12,7 +12,7 @@ this module provides the pure functions that operate on that state.
 
 The FBO shader programs and the ``run_accum_shader`` /
 ``run_resolve_shader`` runners stay in
-``modules.shared.src.taxonomy_renderer_fbo_vo``; this module owns only the
+``modules.renderer.src.taxonomy_renderer_fbo_vo``; this module owns only the
 renderer-side state class and the per-frame draw loop.
 """
 
@@ -98,19 +98,15 @@ except (ImportError, AttributeError):
     glUseProgram = glViewport = None
 from PIL import Image
 
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
+    SceneFrame,
+)
 from modules.renderer.src.taxonomy_renderer_blend_vo import (
     _CPU_FALLBACK_MODES,
     _delete_textures,
     _set_layer_blend_state,
 )
-from modules.renderer.src.taxonomy_renderer_gl_vo import (
-    _draw_scene_layer,
-    shader_uniform_locations,
-)
-from modules.shared.src.taxonomy_compositor_scene_vo import (
-    SceneFrame,
-)
-from modules.shared.src.taxonomy_renderer_fbo_vo import (
+from modules.renderer.src.taxonomy_renderer_fbo_vo import (
     COLOR_BURN_FRAGMENT_SHADER,
     OVERLAY_FRAGMENT_SHADER,
     blit_fbo,
@@ -122,7 +118,11 @@ from modules.shared.src.taxonomy_renderer_fbo_vo import (
     run_blend_shader_pass,
     run_resolve_shader,
 )
-from modules.shared.src.taxonomy_renderer_vo import (
+from modules.renderer.src.taxonomy_renderer_gl_vo import (
+    _draw_scene_layer,
+    shader_uniform_locations,
+)
+from modules.renderer.src.taxonomy_renderer_vo import (
     SurfaceImageResolver,
     layer_model_matrix,
     look_at,

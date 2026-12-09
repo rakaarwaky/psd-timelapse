@@ -5,18 +5,21 @@ from dataclasses import replace
 from pathlib import Path
 from typing import cast
 
-from modules.shared.src.contract_compositor_aggregate import (
+from modules.compositor.src.contract_compositor_aggregate import (
     CompositorAggregate,
 )
-from modules.shared.src.contract_compositor_protocol import (
+from modules.compositor.src.contract_compositor_protocol import (
     ICompositorProtocol,
 )
-from modules.shared.src.contract_renderer_aggregate import RendererAggregate
-from modules.shared.src.contract_renderer_protocol import (
-    IRendererProtocol,
+from modules.compositor.src.taxonomy_compositor_error import (
+    RunReservationError,
 )
-from modules.shared.src.contract_system_protocol import (
-    ISystemPipelineProtocol,
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
+    SceneFrame,
+)
+from modules.renderer.src.contract_renderer_aggregate import RendererAggregate
+from modules.renderer.src.contract_renderer_protocol import (
+    IRendererProtocol,
 )
 from modules.shared.src.taxonomy_common_vo import (
     FilePath,
@@ -24,22 +27,19 @@ from modules.shared.src.taxonomy_common_vo import (
     FrameRate,
     Uuid,
 )
-from modules.shared.src.taxonomy_compositor_error import (
-    RunReservationError,
-)
-from modules.shared.src.taxonomy_compositor_scene_vo import (
-    SceneFrame,
-)
 from modules.shared.src.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
     PsdToMp4Config,
 )
-from modules.shared.src.taxonomy_system_error import (
+from modules.system.src.contract_system_protocol import (
+    ISystemPipelineProtocol,
+)
+from modules.system.src.taxonomy_system_error import (
     SystemControllerError,
     SystemErrorCode,
 )
-from modules.shared.src.taxonomy_system_vo import (
+from modules.system.src.taxonomy_system_vo import (
     MessageVO,
     RenderRequestVO,
     SystemPipelineResultVO,

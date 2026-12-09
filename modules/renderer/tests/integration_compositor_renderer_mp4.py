@@ -10,6 +10,9 @@ import pytest
 
 from modules.compositor.src.root_compositor_container import CompositorContainer
 from modules.renderer.src.root_renderer_container import RendererContainer
+from modules.scripting.src.taxonomy_scripting_constant import (
+    INTRO_DURATION,
+)
 from modules.shared.src.taxonomy_common_vo import (
     FilePath,
     FrameCount,
@@ -22,11 +25,8 @@ from modules.shared.src.taxonomy_pipeline_state_vo import (
     PipelineStage,
     PsdToMp4Config,
 )
-from modules.shared.src.taxonomy_scripting_constant import (
-    INTRO_DURATION,
-)
-from modules.shared.src.taxonomy_system_vo import RenderRequestVO
 from modules.system.src.capabilities_system_pipeline import CapabilitiesSystemPipeline
+from modules.system.src.taxonomy_system_vo import RenderRequestVO
 
 _FIXTURE_PSD = Path(__file__).resolve().parents[3] / "fixtures" / "sycan-pants.psd"
 

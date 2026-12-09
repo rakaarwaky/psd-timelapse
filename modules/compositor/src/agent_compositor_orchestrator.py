@@ -16,8 +16,14 @@ from modules.compositor.src.contract_camera_projection_protocol import (
 from modules.compositor.src.contract_canvas_mapping_protocol import (
     ICanvasMappingProtocol,
 )
+from modules.compositor.src.contract_compositor_aggregate import (
+    CompositorAggregate,
+)
 from modules.compositor.src.contract_compositor_frame_composition_protocol import (
     ICompositorFrameCompositionProtocol,
+)
+from modules.compositor.src.contract_compositor_protocol import (
+    ICompositorProtocol,
 )
 from modules.compositor.src.contract_compositor_run_planning_protocol import (
     ICompositorRunPlanningProtocol,
@@ -28,19 +34,13 @@ from modules.compositor.src.contract_compositor_scene_assembly_protocol import (
 from modules.compositor.src.contract_design_mockup_protocol import (
     IDesignMockupProtocol,
 )
-from modules.shared.src.contract_compositor_aggregate import (
-    CompositorAggregate,
-)
-from modules.shared.src.contract_compositor_protocol import (
-    ICompositorProtocol,
-)
-from modules.shared.src.taxonomy_compositor_error import (
+from modules.compositor.src.taxonomy_compositor_error import (
     CompositorError,
 )
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     SceneFrame,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.compositor.src.taxonomy_compositor_vo import (
     CompositedSceneVO,
     CompositorOperationVO,
     CompositorRequestVO,

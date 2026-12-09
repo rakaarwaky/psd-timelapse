@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from modules.shared.src.taxonomy_scripting_constant import (
+from modules.scripting.src.taxonomy_scripting_constant import (
     MAX_LAYER_RASTER_PIXELS,
 )
 

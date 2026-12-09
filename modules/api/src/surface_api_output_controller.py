@@ -22,11 +22,11 @@ from modules.api.src.surface_api_schema_view import (
     OutputMetaResponse,
     error_responses,
 )
-from modules.shared.src.contract_system_aggregate import (
+from modules.system.src.contract_system_aggregate import (
     ISystemAggregate,
 )
-from modules.shared.src.taxonomy_system_error import SystemErrorCode
-from modules.shared.src.taxonomy_system_vo import (
+from modules.system.src.taxonomy_system_error import SystemErrorCode
+from modules.system.src.taxonomy_system_vo import (
     RunResultVO,
     SystemOperationVO,
     SystemRequestVO,

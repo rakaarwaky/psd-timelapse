@@ -7,11 +7,11 @@ import unittest
 from pathlib import Path
 
 from modules.animator.src.root_animator_container import AnimatorContainer
-from modules.shared.src.taxonomy_common_vo import FilePath, Rect2D
-from modules.shared.src.taxonomy_manifest_vo import (
+from modules.scripting.src.taxonomy_manifest_vo import (
     LayerManifest,
     ScriptingManifest,
 )
+from modules.shared.src.taxonomy_common_vo import FilePath, Rect2D
 
 
 def _scripting_manifest(path: Path) -> Path:

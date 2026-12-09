@@ -14,6 +14,20 @@ from PIL import Image
 from modules.compositor.src.contract_photoshop_ui_protocol import (
     IPhotoshopUIProtocol,
 )
+from modules.compositor.src.taxonomy_compositor_cache_vo import (
+    lru_lookup,
+    lru_store_bounded,
+    raster_bytes,
+)
+from modules.compositor.src.taxonomy_compositor_constant import (
+    DYNAMIC_SHELL_CACHE_LIMIT,
+    DYNAMIC_SHELL_CACHE_MAX_BYTES,
+    STATIC_SHELL_CACHE_LIMIT,
+    STATIC_SHELL_CACHE_MAX_BYTES,
+)
+from modules.compositor.src.taxonomy_compositor_vo import (
+    CanvasRect,
+)
 from modules.compositor.src.utility_photoshop_assets import (
     IconFallbackCache,
     header_logo,
@@ -21,6 +35,10 @@ from modules.compositor.src.utility_photoshop_assets import (
     scaled_font,
 )
 from modules.compositor.src.utility_photoshop_chrome import paint_static_shell
+from modules.compositor.src.utility_photoshop_geometry import (
+    PhotoshopShellLayout,
+    shell_layout,
+)
 from modules.compositor.src.utility_photoshop_layers import (
     LayerThumbnailCache,
     active_layer_id,
@@ -28,24 +46,6 @@ from modules.compositor.src.utility_photoshop_layers import (
     panel_content_stamp,
     render_layers_rows,
     visibility_states,
-)
-from modules.shared.src.taxonomy_compositor_cache_vo import (
-    lru_lookup,
-    lru_store_bounded,
-    raster_bytes,
-)
-from modules.shared.src.taxonomy_compositor_constant import (
-    DYNAMIC_SHELL_CACHE_LIMIT,
-    DYNAMIC_SHELL_CACHE_MAX_BYTES,
-    STATIC_SHELL_CACHE_LIMIT,
-    STATIC_SHELL_CACHE_MAX_BYTES,
-)
-from modules.shared.src.taxonomy_compositor_vo import (
-    CanvasRect,
-)
-from modules.shared.src.utility_photoshop_geometry import (
-    PhotoshopShellLayout,
-    shell_layout,
 )
 
 # One fully painted shell per output size; the value is a whole RGBA frame.

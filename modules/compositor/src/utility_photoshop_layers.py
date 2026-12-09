@@ -11,14 +11,14 @@ from collections.abc import Mapping, Sequence
 
 from PIL import Image, ImageDraw, ImageFont
 
-from modules.shared.src.taxonomy_compositor_cache_vo import (
+from modules.compositor.src.taxonomy_compositor_cache_vo import (
     is_layer_active_at_frame,
     lru_lookup,
     lru_store_bounded,
     raster_bytes,
     validate_visible_range,
 )
-from modules.shared.src.taxonomy_compositor_constant import (
+from modules.compositor.src.taxonomy_compositor_constant import (
     LAYER_NAME_ELLIPSIS,
     LAYER_NAME_MAX_CHARS,
     LAYERS_OVERFLOW_INSET_PX,
@@ -28,10 +28,10 @@ from modules.shared.src.taxonomy_compositor_constant import (
     VIEWPORT_TRANSPARENT,
     PhotoshopShellLayout,
 )
-from modules.shared.src.taxonomy_compositor_constant import (
+from modules.compositor.src.taxonomy_compositor_constant import (
     PHOTOSHOP_UI_PALETTE as PALETTE,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.compositor.src.taxonomy_compositor_vo import (
     clean_layer_name,
 )
 

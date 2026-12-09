@@ -8,15 +8,15 @@ from modules.compositor.src.capabilities_canvas_mapping import (
 from modules.compositor.src.capabilities_design_mockup import (
     CapabilitiesDesignMockup,
 )
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     CameraState,
     Vector3,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.compositor.src.taxonomy_compositor_vo import (
     CanvasRect,
     ScreenSpaceTransform,
 )
-from modules.shared.src.taxonomy_design_mockup_vo import (
+from modules.compositor.src.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
 

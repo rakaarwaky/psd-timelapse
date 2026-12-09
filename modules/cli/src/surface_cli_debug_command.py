@@ -15,6 +15,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 
+from modules.compositor.src.taxonomy_compositor_vo import (
+    CompositedSceneVO,
+)
 from modules.debug.src.contract_debug_aggregate import DebugAggregate
 from modules.debug.src.taxonomy_debug_vo import (
     DebugOperationVO,
@@ -22,9 +25,6 @@ from modules.debug.src.taxonomy_debug_vo import (
     DebugSubdirVO,
 )
 from modules.shared.src.taxonomy_common_vo import FilePath
-from modules.shared.src.taxonomy_compositor_vo import (
-    CompositedSceneVO,
-)
 from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
 
 

@@ -9,7 +9,7 @@ own capability implementation.
 
 from abc import ABC, abstractmethod
 
-from modules.shared.src.taxonomy_scripting_vo import (
+from modules.scripting.src.taxonomy_scripting_vo import (
     ScriptingRequestVO,
     ScriptingResponseVO,
 )

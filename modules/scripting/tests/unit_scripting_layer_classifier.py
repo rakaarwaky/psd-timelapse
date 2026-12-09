@@ -5,13 +5,13 @@ import unittest
 from modules.scripting.src.capabilities_layer_classifier import (
     CapabilitiesLayerClassifier,
 )
-from modules.shared.src.taxonomy_common_vo import Bounds, Opacity
-from modules.shared.src.taxonomy_scripting_vo import (
+from modules.scripting.src.taxonomy_scripting_vo import (
     LayerId,
     LayerVO,
     RevealStyleVO,
     ZLayer,
 )
+from modules.shared.src.taxonomy_common_vo import Bounds, Opacity
 from modules.shared.src.utility_common_layer_name import is_fx_layer
 
 

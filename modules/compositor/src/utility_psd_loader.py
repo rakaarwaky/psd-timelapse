@@ -10,9 +10,9 @@ from pathlib import Path
 from PIL import Image
 from psd_tools import PSDImage
 
-from modules.shared.src.taxonomy_compositor_constant import PSD_EXTRACTION_MAX_BYTES
-from modules.shared.src.taxonomy_compositor_error import PsdExtractionBudgetError
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.compositor.src.taxonomy_compositor_constant import PSD_EXTRACTION_MAX_BYTES
+from modules.compositor.src.taxonomy_compositor_error import PsdExtractionBudgetError
+from modules.compositor.src.taxonomy_compositor_vo import (
     RootLayerRecord,
 )
 from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME

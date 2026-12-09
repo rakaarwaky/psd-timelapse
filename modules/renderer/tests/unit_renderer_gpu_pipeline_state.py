@@ -21,12 +21,12 @@ from unittest.mock import MagicMock
 import pytest
 
 from modules.renderer.src import utility_gpu_rasterizer
+from modules.renderer.src.taxonomy_renderer_vo import EglPipelineState
 from modules.renderer.src.utility_gpu_rasterizer import (
     _PIPELINE,
     _bind_pipeline_current,
     init_pipeline,
 )
-from modules.shared.src.taxonomy_renderer_vo import EglPipelineState
 
 # The keys the stringly-typed dict used to expose. Each must survive as a
 # typed attribute on the replacement container.

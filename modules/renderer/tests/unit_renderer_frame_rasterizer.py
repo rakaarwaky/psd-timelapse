@@ -4,10 +4,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from modules.renderer.src.capabilities_frame_rasterizer import (
-    CapabilitiesFrameRasterizer,
-)
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     CameraState,
     SceneFrame,
     SceneLayer,
@@ -15,8 +12,11 @@ from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneTransform,
     Vector3,
 )
-from modules.shared.src.utility_software_rasterizer import (
+from modules.compositor.src.utility_software_rasterizer import (
     render_scene_software,
+)
+from modules.renderer.src.capabilities_frame_rasterizer import (
+    CapabilitiesFrameRasterizer,
 )
 
 
@@ -100,13 +100,13 @@ def test_design_only_clipping_never_clips_non_design_planes(tmp_path: Path) -> N
     from modules.compositor.src.capabilities_design_mockup import (
         CapabilitiesDesignMockup,
     )
-    from modules.shared.src.taxonomy_compositor_constant import (
+    from modules.compositor.src.taxonomy_compositor_constant import (
         DOCUMENT_SAFE_INSET_PX,
     )
-    from modules.shared.src.taxonomy_compositor_vo import (
+    from modules.compositor.src.taxonomy_compositor_vo import (
         CanvasMapping,
     )
-    from modules.shared.src.taxonomy_design_mockup_vo import (
+    from modules.compositor.src.taxonomy_design_mockup_vo import (
         DesignMockupFrameRequest,
     )
 
@@ -144,7 +144,7 @@ def test_design_only_clipping_never_clips_non_design_planes(tmp_path: Path) -> N
     mapping = CanvasMapping.from_scene_bounds(output_size, scene_size, scene_origin)
 
     # Runtime document viewport, mirroring capabilities_compositor_scene_assembly.
-    from modules.shared.src.utility_photoshop_geometry import (
+    from modules.compositor.src.utility_photoshop_geometry import (
         photoshop_document_rect,
     )
 
@@ -175,7 +175,7 @@ def test_design_only_clipping_never_clips_non_design_planes(tmp_path: Path) -> N
         ),
     )
 
-    from modules.shared.src.utility_design_mockup_geometry import (
+    from modules.compositor.src.utility_design_mockup_geometry import (
         reference_camera,
     )
 
@@ -244,7 +244,7 @@ def _resolve_plane_pixels(plane: SceneLayer) -> Image.Image:
     resolved through ``peek_texture`` (with a file fallback) because the
     registry is shared with the rest of the compositor.
     """
-    from modules.shared.src.utility_texture_registry import peek_texture
+    from modules.compositor.src.utility_texture_registry import peek_texture
 
     inline = getattr(plane, "image_data", None)
     if isinstance(inline, Image.Image):

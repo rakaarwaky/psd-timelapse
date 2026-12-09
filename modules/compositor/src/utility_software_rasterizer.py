@@ -3,19 +3,19 @@
 import numpy as np
 from PIL import Image
 
-from modules.shared.src.taxonomy_compositor_blend_vo import blend_nonnormal
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.taxonomy_compositor_blend_vo import blend_nonnormal
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     SceneFrame,
     SceneLayer,
 )
-from modules.shared.src.taxonomy_renderer_vo import (
+from modules.renderer.src.taxonomy_renderer_vo import (
     SurfaceImageResolver,
     layer_model_matrix,
     look_at,
     perspective,
     resolve_layer_pixels,
 )
-from modules.shared.src.taxonomy_renderer_warp_vo import (
+from modules.renderer.src.taxonomy_renderer_warp_vo import (
     _cached_perspective_coeffs,
     _project_layer_corners,
 )

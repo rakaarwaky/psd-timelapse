@@ -6,8 +6,14 @@ from typing import cast
 from modules.animator.src.contract_animate_brush_protocol import (
     IAnimateBrushProtocol,
 )
+from modules.animator.src.contract_animator_aggregate import (
+    AnimatorAggregate,
+)
 from modules.animator.src.contract_animator_manifest_writer_protocol import (
     IManifestWriterProtocol,
+)
+from modules.animator.src.contract_animator_protocol import (
+    IAnimatorProtocol,
 )
 from modules.animator.src.contract_drag_path_protocol import (
     IDragPathGeneratorProtocol,
@@ -17,22 +23,11 @@ from modules.animator.src.taxonomy_animator_constant import (
     ANIMATION_TYPE_DRAG,
     ANIMATION_TYPE_NONE,
 )
-from modules.animator.src.utility_animator_clip_warning import warn_clip_clamped
-from modules.animator.src.utility_animator_timeline import (
-    compute_reveal_frame_range,
-)
-from modules.animator.src.utility_motion_quality import motion_quality_issues
-from modules.shared.src.contract_animator_aggregate import (
-    AnimatorAggregate,
-)
-from modules.shared.src.contract_animator_protocol import (
-    IAnimatorProtocol,
-)
-from modules.shared.src.taxonomy_animator_error import (
+from modules.animator.src.taxonomy_animator_error import (
     AnimatorError,
     TrajectoryGenerationError,
 )
-from modules.shared.src.taxonomy_animator_vo import (
+from modules.animator.src.taxonomy_animator_vo import (
     AnimatorLayerManifestVO,
     AnimatorManifestVO,
     AnimatorOperationVO,
@@ -45,8 +40,13 @@ from modules.shared.src.taxonomy_animator_vo import (
     MotionKeyframeVO,
     SourceDirectionVO,
 )
+from modules.animator.src.utility_animator_clip_warning import warn_clip_clamped
+from modules.animator.src.utility_animator_timeline import (
+    compute_reveal_frame_range,
+)
+from modules.animator.src.utility_motion_quality import motion_quality_issues
+from modules.scripting.src.taxonomy_manifest_vo import ScriptingManifest
 from modules.shared.src.taxonomy_common_vo import FilePath
-from modules.shared.src.taxonomy_manifest_vo import ScriptingManifest
 
 _TimelineCallback = Callable[[int, int, str], None]
 

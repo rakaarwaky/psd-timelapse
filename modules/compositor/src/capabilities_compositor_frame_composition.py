@@ -21,11 +21,11 @@ from modules.compositor.src.contract_interaction_ui_protocol import (
 from modules.compositor.src.contract_photoshop_ui_protocol import (
     IPhotoshopUIProtocol,
 )
-from modules.shared.src.taxonomy_compositor_constant import (
+from modules.compositor.src.taxonomy_compositor_constant import (
     DEFAULT_FOCAL_LENGTH,
     UI_OVERSCAN_MARGIN,
 )
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     CameraState,
     Scale3,
     SceneFrame,
@@ -34,15 +34,15 @@ from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneTransform,
     Vector3,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.compositor.src.taxonomy_compositor_vo import (
     CameraTimeline,
     CompositedSceneVO,
     InteractionFrameContext,
 )
-from modules.shared.src.taxonomy_design_mockup_vo import (
+from modules.compositor.src.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
-from modules.shared.src.utility_texture_registry import (
+from modules.compositor.src.utility_texture_registry import (
     peek_texture_shared,
     with_inline_pixels,
 )

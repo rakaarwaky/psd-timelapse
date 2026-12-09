@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 
+from modules.scripting.src.taxonomy_scripting_vo import RevealStyleVO
 from modules.shared.src.taxonomy_common_vo import Duration
-from modules.shared.src.taxonomy_scripting_vo import RevealStyleVO
 
 
 class ITimelineCalculatorProtocol(ABC):

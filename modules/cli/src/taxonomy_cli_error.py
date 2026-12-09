@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from modules.shared.src.taxonomy_cli_vo import CliErrorCode
+from modules.cli.src.taxonomy_cli_vo import CliErrorCode
 
 
 class CliError(Exception):

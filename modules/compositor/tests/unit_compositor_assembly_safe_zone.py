@@ -4,11 +4,11 @@ from psd_tools import PSDImage
 
 from modules.compositor.src.capabilities_design_mockup import CapabilitiesDesignMockup
 from modules.compositor.src.capabilities_interaction_ui import CapabilitiesInteractionUI
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.compositor.src.taxonomy_compositor_vo import (
     InteractionFrameContext,
     ScreenSpaceTransform,
 )
-from modules.shared.src.utility_photoshop_geometry import (
+from modules.compositor.src.utility_photoshop_geometry import (
     photoshop_document_rect,
     photoshop_safe_area_geometry,
 )

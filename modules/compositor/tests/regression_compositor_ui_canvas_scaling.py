@@ -17,25 +17,25 @@ from modules.compositor.src.capabilities_compositor_runner import (
     CompositorCapability,
 )
 from modules.compositor.src.root_compositor_container import CompositorContainer
-from modules.shared.src.taxonomy_compositor_constant import (
+from modules.compositor.src.taxonomy_compositor_constant import (
     DEFAULT_CAMERA_DISTANCE,
 )
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     CameraState,
     SceneLayer,
     SceneLayerKind,
     Vector3,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.compositor.src.taxonomy_compositor_vo import (
     CanvasMapping,
     CanvasRect,
     CompositedSceneVO,
     ScreenSpaceTransform,
 )
-from modules.shared.src.taxonomy_pipeline_state_vo import PsdToMp4Config
-from modules.shared.src.utility_software_rasterizer import (
+from modules.compositor.src.utility_software_rasterizer import (
     render_scene_software,
 )
+from modules.shared.src.taxonomy_pipeline_state_vo import PsdToMp4Config
 
 
 def test_ui_scale_matches_perspective_projection_exact_1to1() -> None:
@@ -173,7 +173,7 @@ def test_orchestrator_locks_ui_and_interaction_planes_to_camera(
         canvas_plane = layer_map["document-canvas"]
         cursor_plane = layer_map["interaction-overlay"]
 
-        from modules.shared.src.taxonomy_compositor_constant import (
+        from modules.compositor.src.taxonomy_compositor_constant import (
             UI_OVERSCAN_MARGIN,
         )
 

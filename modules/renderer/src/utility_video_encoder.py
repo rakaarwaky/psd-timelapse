@@ -6,7 +6,7 @@ import subprocess  # nosec B404 - argument-list FFmpeg invocation only, no shell
 import numpy as np
 from PIL import Image
 
-from modules.shared.src.taxonomy_renderer_constant import (
+from modules.renderer.src.taxonomy_renderer_constant import (
     CRF_CAPABLE_CODECS,
     DEFAULT_PIXEL_FORMAT,
     FALLBACK_CRF,
@@ -14,7 +14,7 @@ from modules.shared.src.taxonomy_renderer_constant import (
     FASTSTART_CODECS,
     VAAPI_DEVICE_PATH,
 )
-from modules.shared.src.taxonomy_renderer_vo import EncodingConfig
+from modules.renderer.src.taxonomy_renderer_vo import EncodingConfig
 
 
 def normalize_video_dimensions(size: tuple[int, int]) -> tuple[int, int]:

@@ -15,19 +15,19 @@ from modules.scripting.src.capabilities_layer_classifier import (
 from modules.scripting.src.capabilities_scripting_manifest_writer import (
     CapabilitiesScriptingManifestWriter,
 )
-from modules.shared.src.taxonomy_common_vo import (
-    Bounds,
-    FrameRate,
-    Opacity,
-    Rect2D,
-)
-from modules.shared.src.taxonomy_scripting_entity import TimelineEntity
-from modules.shared.src.taxonomy_scripting_vo import (
+from modules.scripting.src.taxonomy_scripting_entity import TimelineEntity
+from modules.scripting.src.taxonomy_scripting_vo import (
     LayerId,
     LayerVO,
     RevealStyleVO,
     TimelineAction,
     ZLayer,
+)
+from modules.shared.src.taxonomy_common_vo import (
+    Bounds,
+    FrameRate,
+    Opacity,
+    Rect2D,
 )
 
 

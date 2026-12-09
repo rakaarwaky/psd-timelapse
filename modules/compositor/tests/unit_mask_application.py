@@ -11,12 +11,12 @@ from pathlib import Path
 from PIL import Image
 
 from modules.compositor.src.capabilities_design_mockup import CapabilitiesDesignMockup
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
     SceneLayerKind,
     SceneTransform,
 )
-from modules.shared.src.taxonomy_renderer_vo import apply_mask_and_opacity
+from modules.renderer.src.taxonomy_renderer_vo import apply_mask_and_opacity
 
 
 def _layer(

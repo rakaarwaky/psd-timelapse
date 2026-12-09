@@ -2,23 +2,10 @@
 
 from collections.abc import Callable
 
-from modules.shared.src.contract_system_aggregate import ISystemAggregate
-from modules.shared.src.contract_system_protocol import (
-    ISystemConfigurationProtocol,
-    ISystemEvidenceProtocol,
-    ISystemPipelineProtocol,
-    ISystemProgressProtocol,
-    ISystemWorkspaceProtocol,
-)
 from modules.shared.src.taxonomy_common_vo import FilePath, Uuid
 from modules.shared.src.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PsdToMp4Config,
-)
-from modules.shared.src.taxonomy_system_vo import (
-    RenderRequestVO,
-    SystemPipelineResultVO,
-    ToggleVO,
 )
 from modules.system.src.agent_system_orchestrator import SystemOrchestrator
 from modules.system.src.capabilities_system_configuration import (
@@ -29,6 +16,19 @@ from modules.system.src.capabilities_system_logging import CapabilitiesSystemLog
 from modules.system.src.capabilities_system_pipeline import CapabilitiesSystemPipeline
 from modules.system.src.capabilities_system_progress import CapabilitiesSystemProgress
 from modules.system.src.capabilities_system_workspace import CapabilitiesSystemWorkspace
+from modules.system.src.contract_system_aggregate import ISystemAggregate
+from modules.system.src.contract_system_protocol import (
+    ISystemConfigurationProtocol,
+    ISystemEvidenceProtocol,
+    ISystemPipelineProtocol,
+    ISystemProgressProtocol,
+    ISystemWorkspaceProtocol,
+)
+from modules.system.src.taxonomy_system_vo import (
+    RenderRequestVO,
+    SystemPipelineResultVO,
+    ToggleVO,
+)
 
 # Loaded lazily (see _build_default_pipeline) so constructing the container for
 # a state-only command never pulls in the Compositor/Renderer import chains,

@@ -26,9 +26,9 @@ from PIL import Image, ImageDraw
 
 from modules.compositor.src import capabilities_photoshop_ui
 from modules.compositor.src import utility_photoshop_assets as assets
+from modules.compositor.src import utility_photoshop_geometry as geometry
 from modules.compositor.src import utility_photoshop_layers as layers
-from modules.shared.src import utility_photoshop_geometry as geometry
-from modules.shared.src.taxonomy_compositor_constant import (
+from modules.compositor.src.taxonomy_compositor_constant import (
     ACCENT_COLOR,
     BORDER_COLOR,
     CANVAS_COLOR,
@@ -42,10 +42,10 @@ from modules.shared.src.taxonomy_compositor_constant import (
     TEXT_COLOR,
     TOOLBAR_COLOR,
 )
-from modules.shared.src.taxonomy_compositor_error import (
+from modules.compositor.src.taxonomy_compositor_error import (
     PhotoshopUiAssetError,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.compositor.src.taxonomy_compositor_vo import (
     CanvasRect,
 )
 

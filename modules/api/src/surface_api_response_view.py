@@ -11,18 +11,18 @@ from collections.abc import Sequence
 from enum import StrEnum
 from uuid import UUID
 
-from modules.shared.src.taxonomy_common_vo import Uuid
-from modules.shared.src.taxonomy_pipeline_state_vo import PipelineStage
-from modules.shared.src.taxonomy_scripting_vo import (
+from modules.scripting.src.taxonomy_scripting_vo import (
     LayerClassificationVO,
     LayerVO,
     PsdInfoVO,
 )
-from modules.shared.src.taxonomy_system_error import (
+from modules.shared.src.taxonomy_common_vo import Uuid
+from modules.shared.src.taxonomy_pipeline_state_vo import PipelineStage
+from modules.system.src.taxonomy_system_error import (
     SystemControllerError,
     SystemErrorCode,
 )
-from modules.shared.src.taxonomy_system_vo import (
+from modules.system.src.taxonomy_system_vo import (
     ProgressSnapshotVO,
     RunHandleVO,
     RunResultVO,

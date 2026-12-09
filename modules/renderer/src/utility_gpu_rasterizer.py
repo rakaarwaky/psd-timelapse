@@ -121,9 +121,18 @@ except (ImportError, AttributeError):
     shaders = None
 from PIL import Image
 
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
+    SceneFrame,
+    SceneLayer,
+)
 from modules.renderer.src.taxonomy_renderer_blend_vo import (
     _CPU_FALLBACK_MODES,
     _set_layer_blend_state,
+)
+from modules.renderer.src.taxonomy_renderer_constant import (
+    FRAGMENT_SHADER,
+    GPU_TEXTURE_CACHE_LIMIT,
+    VERTEX_SHADER,
 )
 from modules.renderer.src.taxonomy_renderer_egl_vo import (
     _bind_egl_context,
@@ -131,21 +140,7 @@ from modules.renderer.src.taxonomy_renderer_egl_vo import (
     _create_egl_display,
     _create_egl_surface,
 )
-from modules.renderer.src.taxonomy_renderer_gl_vo import (
-    _create_quad_buffers,
-    _draw_scene_layer,
-    shader_uniform_locations,
-)
-from modules.shared.src.taxonomy_compositor_scene_vo import (
-    SceneFrame,
-    SceneLayer,
-)
-from modules.shared.src.taxonomy_renderer_constant import (
-    FRAGMENT_SHADER,
-    GPU_TEXTURE_CACHE_LIMIT,
-    VERTEX_SHADER,
-)
-from modules.shared.src.taxonomy_renderer_fbo_vo import (
+from modules.renderer.src.taxonomy_renderer_fbo_vo import (
     COLOR_BURN_FRAGMENT_SHADER,
     OVERLAY_FRAGMENT_SHADER,
     blit_fbo,
@@ -154,7 +149,12 @@ from modules.shared.src.taxonomy_renderer_fbo_vo import (
     delete_blend_fbo,
     run_blend_shader_pass,
 )
-from modules.shared.src.taxonomy_renderer_vo import (
+from modules.renderer.src.taxonomy_renderer_gl_vo import (
+    _create_quad_buffers,
+    _draw_scene_layer,
+    shader_uniform_locations,
+)
+from modules.renderer.src.taxonomy_renderer_vo import (
     BLANK_TEXTURE,
     EglPipelineState,
     SurfaceImageResolver,

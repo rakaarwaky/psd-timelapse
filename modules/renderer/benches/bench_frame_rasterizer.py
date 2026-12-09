@@ -2,10 +2,7 @@
 
 from PIL import Image
 
-from modules.renderer.src.capabilities_frame_rasterizer import (
-    CapabilitiesFrameRasterizer,
-)
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     CameraState,
     Scale3,
     SceneFrame,
@@ -14,8 +11,11 @@ from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneTransform,
     Vector3,
 )
-from modules.shared.src.utility_software_rasterizer import (
+from modules.compositor.src.utility_software_rasterizer import (
     render_scene_software,
+)
+from modules.renderer.src.capabilities_frame_rasterizer import (
+    CapabilitiesFrameRasterizer,
 )
 
 _OUTPUT = (1080, 1920)

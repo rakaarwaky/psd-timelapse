@@ -9,11 +9,11 @@ from modules.shared.src.taxonomy_common_vo import (
 )
 from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.taxonomy_pipeline_state_vo import PipelineProgress
-from modules.shared.src.taxonomy_system_constant import (
+from modules.system.src.taxonomy_system_constant import (
     DEFAULT_OUTPUT_WIDTH,
     WorkspaceInitResult,
 )
-from modules.shared.src.taxonomy_system_vo import (
+from modules.system.src.taxonomy_system_vo import (
     MessageVO,
     ProgressSnapshotVO,
     RenderRequestVO,

@@ -25,13 +25,7 @@ if not _ROOT_INSTALLED and str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from modules.api.src.root_api_container import ApiContainer
-from modules.shared.src.contract_system_aggregate import (
-    ISystemAggregate,
-)
-from modules.shared.src.taxonomy_common_error import CommonDomainError
-from modules.shared.src.taxonomy_common_vo import FilePath
-from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME
-from modules.shared.src.taxonomy_system_utility_vo import (
+from modules.api.src.taxonomy_system_utility_vo import (
     API_HOST_ENV_VAR,
     API_PORT_ENV_VAR,
     DEFAULT_API_HOST,
@@ -41,15 +35,21 @@ from modules.shared.src.taxonomy_system_utility_vo import (
     MIN_API_PORT,
     hosted_profile_enabled,
 )
-from modules.shared.src.utility_common_network import (
+from modules.api.src.utility_common_network import (
     is_loopback_host,
 )
+from modules.shared.src.taxonomy_common_error import CommonDomainError
+from modules.shared.src.taxonomy_common_vo import FilePath
+from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.utility_common_request_context import (
     REQUEST_ID_ENV_VAR,
     bind_request_id,
     reset_request_id,
 )
 from modules.system.src.capabilities_system_logging import app_logger
+from modules.system.src.contract_system_aggregate import (
+    ISystemAggregate,
+)
 
 #: The app logger the root configures below in ``main()``. Every layer resolves
 #: the same stdlib-manager object by name (ARCHITECTURE.md § 12).

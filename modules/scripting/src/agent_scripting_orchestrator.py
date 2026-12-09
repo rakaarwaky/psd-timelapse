@@ -12,21 +12,19 @@ from modules.scripting.src.contract_layer_classifier_protocol import (
     ILayerClassifierProtocol,
 )
 from modules.scripting.src.contract_psd_reader_protocol import IPsdInputProtocol
+from modules.scripting.src.contract_scripting_aggregate import ScriptingAggregate
 from modules.scripting.src.contract_scripting_manifest_writer_protocol import (
     IManifestWriterProtocol,
+)
+from modules.scripting.src.contract_scripting_protocol import (
+    IScriptingProtocol,
 )
 from modules.scripting.src.contract_timeline_calculator_protocol import (
     ITimelineCalculatorProtocol,
 )
-from modules.shared.src.contract_scripting_aggregate import ScriptingAggregate
-from modules.shared.src.contract_scripting_protocol import (
-    IScriptingProtocol,
-)
-from modules.shared.src.taxonomy_common_vo import FrameRate, Rect2D
-from modules.shared.src.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
-from modules.shared.src.taxonomy_scripting_entity import TimelineEntity
-from modules.shared.src.taxonomy_scripting_error import PsdValidationError
-from modules.shared.src.taxonomy_scripting_vo import (
+from modules.scripting.src.taxonomy_scripting_entity import TimelineEntity
+from modules.scripting.src.taxonomy_scripting_error import PsdValidationError
+from modules.scripting.src.taxonomy_scripting_vo import (
     ClassificationResult,
     LayerClassificationVO,
     LayerVO,
@@ -36,6 +34,8 @@ from modules.shared.src.taxonomy_scripting_vo import (
     ScriptingResponseVO,
     TimelineConfigVO,
 )
+from modules.shared.src.taxonomy_common_vo import FrameRate, Rect2D
+from modules.shared.src.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 
 _StageProgressCallback = Callable[[str], None]
 

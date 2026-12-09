@@ -9,19 +9,19 @@ interface instead of one method per verb.
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 
-from modules.shared.src.taxonomy_common_vo import Rect2D
-from modules.shared.src.taxonomy_path_vo import (
-    ManifestPathVO,
-    PsdFilePathVO,
-)
-from modules.shared.src.taxonomy_scripting_entity import (
+from modules.scripting.src.taxonomy_scripting_entity import (
     TimelineEntity,
 )
-from modules.shared.src.taxonomy_scripting_vo import (
+from modules.scripting.src.taxonomy_scripting_vo import (
     LayerClassificationVO,
     LayerVO,
     PsdInfoVO,
     TimelineConfigVO,
+)
+from modules.shared.src.taxonomy_common_vo import Rect2D
+from modules.shared.src.taxonomy_path_vo import (
+    ManifestPathVO,
+    PsdFilePathVO,
 )
 
 
