@@ -332,20 +332,21 @@ class RendererBlendHelper:
         with the correct factors.
 
         ``overlay`` and ``color_burn`` cannot be expressed with the glBlendFunc
-        factors available on a plain GL 3.3 core context. When the context
-        exposes ``GL_ARB_blend_func_extended`` (or GL 1.5+) the caller is
-        expected to run an FBO fragment-shader pass reusing the FBO helpers in
-        ``taxonomy_renderer_fbo_vo``. On a context without the extension — and
-        today, uniformly, since the FBO pass is not yet wired — this function
-        performs a *targeted* CPU composite: the currently-bound framebuffer's
-        color attachment (``fbo_id``: 0 for the default, ``_sample_fbo_id`` for
-        the motion-blur site) is read back, the layer's pixels are warped into it
-        using the same model-matrix math the GL draw path uses (via
-        ``_project_layer_corners`` when ``scene_frame`` is provided), blended
-        with the shared ``blend_nonnormal`` taxonomy VO, and re-uploaded as a
-        fresh texture bound to the same texture unit the layer draw uses. Only
-        the two overlay/color_burn modes take this path;
-        normal/multiply/screen never touch the CPU.
+        factors available on a plain GL 3.3 core context. The GPU rasterizer's
+        draw loops route these two modes through the FBO fragment-shader pass
+        (``run_blend_shader_pass`` in ``taxonomy_renderer_fbo_vo``) and never
+        reach this function. This CPU composite path is the *fallback*: it
+        remains available for callers that opt into CPU blending, e.g. when
+        running the renderer on a host without a GPU and the motion-blur
+        accumulator FBO path needs a software blend. The function reads back
+        the currently-bound framebuffer's color attachment (``fbo_id``: 0 for
+        the default, ``_sample_fbo_id`` for the motion-blur site), warps the
+        layer's pixels into it using the same model-matrix math the GL draw
+        path uses (via ``_project_layer_corners`` when ``scene_frame`` is
+        provided), blends with the shared ``blend_nonnormal`` taxonomy VO, and
+        re-uploads the result as a fresh texture bound to the same texture
+        unit the layer draw uses. Only the two overlay/color_burn modes take
+        this path; normal/multiply/screen never touch the CPU.
 
         The transient upload id is appended to *textures_to_delete* so the
         caller frees it after the layer draw.
@@ -393,10 +394,13 @@ class RendererBlendHelper:
         "screen": (GL_ONE_MINUS_SRC_COLOR, GL_SRC_COLOR),
     }
 
-    # ``_CPU_FALLBACK_MODES`` is the set of modes that always take the targeted
-    # CPU composite path. The FBO fragment-shader pass is not yet wired — it is
-    # a ``pass`` placeholder in the FBO VO — so "fallback" is in the sense that
-    # these modes fall back to CPU when the GL factors are unavailable.
+    # ``_CPU_FALLBACK_MODES`` is the set of modes that are not expressible as a
+    # single glBlendFunc factor pair on plain GL 3.3 core and therefore have
+    # no entry in ``_BLEND_FUNC_MAP``. The GPU rasterizer's draw loops
+    # pre-filter these modes into the FBO fragment-shader pass
+    # (``run_blend_shader_pass`` in ``taxonomy_renderer_fbo_vo``) and never
+    # route them through ``_set_layer_blend_state``. This helper remains the
+    # software fallback for callers that explicitly request CPU blending.
     _CPU_FALLBACK_MODES: Final[frozenset[str]] = frozenset({"overlay", "color_burn"})
 
 
