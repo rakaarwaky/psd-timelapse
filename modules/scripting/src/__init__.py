@@ -2,7 +2,7 @@
 
 from .agent_scripting_orchestrator import ScriptingOrchestrator
 from .capabilities_layer_classifier import CapabilitiesLayerClassifier
-from .capabilities_psdtools_adapter import CapabilitiesPsdToolsAdapter
+from .capabilities_psdtools_adapter import CapabilitiesPsdToolsAdapter, psd_tools_available
 from .capabilities_scripting_manifest_writer import CapabilitiesScriptingManifestWriter
 from .capabilities_scripting_runner import ScriptingCapability
 from .capabilities_timeline_calculator import CapabilitiesTimelineCalculator
@@ -16,7 +16,6 @@ from .utility_scripting_geometry import (
     sanitize_name,
     tight_content_bbox,
 )
-from .utility_scripting_psdtools_helpers import psd_tools_available
 
 __all__ = [
     "CapabilitiesLayerClassifier",

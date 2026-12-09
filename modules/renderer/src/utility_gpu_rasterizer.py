@@ -630,7 +630,7 @@ def render_batch_np(
 
         textures_to_delete: list[int] = []
         images: list[np.ndarray] = []
-        for i, sf in enumerate(scene_frames):
+        for sf in scene_frames:
             glClearColor(0.0, 0.0, 0.0, 0.0)
             glClear(int(GL_COLOR_BUFFER_BIT) | int(GL_DEPTH_BUFFER_BIT))
             for layer in sf.layers:

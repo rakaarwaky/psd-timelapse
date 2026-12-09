@@ -136,6 +136,8 @@ except (ImportError, AttributeError):
     shaders = None
 from PIL import Image
 
+from modules.renderer.src.taxonomy_renderer_gl_vo import shader_uniform_locations
+
 ACCUM_VERTEX_SHADER = """
 #version 330 core
 layout (location = 0) in vec2 in_uv;

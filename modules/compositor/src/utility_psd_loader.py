@@ -71,24 +71,6 @@ def _composite_group_fallback(group: object) -> Image.Image | None:
     return group_img
 
 
-def _is_root_layer_record(payload: object) -> bool:
-    """Return True when ``payload`` is a :class:`RootLayerRecord`.
-
-    Every module that touches an extracted layer must agree on the record's
-    shape. A duck-type check (no cross-module import) keeps the check local to
-    each module, and ``clip_brush_to_silhouette`` unwraps a record by the same
-    rule so an extracted silhouette still clips the artwork (review/3 BE-004).
-    """
-    return isinstance(payload, RootLayerRecord)
-
-
-def _unwrap_root_layer_record(payload: object) -> object:
-    """Return the Pillow image behind an extracted layer payload."""
-    if isinstance(payload, RootLayerRecord):
-        return payload.image
-    return payload
-
-
 def _generate_layer_id(layer: object, index: int, depth: int) -> str:
     """Return the same stable layer id the Scripting stage emits.
 

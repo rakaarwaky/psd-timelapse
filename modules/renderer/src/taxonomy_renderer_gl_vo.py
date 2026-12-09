@@ -79,7 +79,14 @@ class RendererGlHelper:
         cached = RendererGlHelper._UNIFORM_LOC_CACHE.get(key)
         if cached is not None:
             return cached
-        names = ("view", "projection", "model", "source_texture")
+        names = (
+            "view",
+            "projection",
+            "model",
+            "source_texture",
+            "base_texture",
+            "canvas_size",
+        )
         locs = {name: glGetUniformLocation(program, name) for name in names}
         RendererGlHelper._UNIFORM_LOC_CACHE[key] = locs
         return locs
