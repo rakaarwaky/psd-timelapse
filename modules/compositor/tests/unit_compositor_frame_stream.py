@@ -101,7 +101,11 @@ def _orchestrator(tmp_path: Path) -> CompositorOrchestrator:
         position=Vector3(0.0, 0.0, 450.0), target=Vector3()
     )
     photoshop_ui = MagicMock()
-    photoshop_ui.generate_photoshop_ui.return_value = None
+    from PIL import Image
+    photoshop_ui.generate_photoshop_ui.return_value = (
+        Image.new("RGBA", (4, 4), (0, 0, 0, 0)),
+        None,
+    )
     dependencies = CompositorDependencies(
         scripting=MagicMock(),
         animator=MagicMock(),

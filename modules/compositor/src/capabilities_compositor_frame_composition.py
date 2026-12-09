@@ -87,8 +87,9 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
         canvas_plane = self._scaled_camera_locked_plane(
             scene.canvas_plane, scene, camera_state, plane_z=-100.0
         )
-        # Step 4: Render and wrap the UI shell and interaction overlay planes.
-        ui_layer, interaction_layer = self._build_frame_overlays(
+        # Step 4: Render and wrap the UI shell, rows strip, and interaction
+        # overlay planes.
+        ui_layers, interaction_layer = self._build_frame_overlays(
             scene, frame_index, camera_state, frame_layers
         )
         # Step 5: Assemble the ordered plane stack into the immutable descriptor.
@@ -97,7 +98,7 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
                 background_plane,
                 canvas_plane,
                 *with_inline_pixels(frame_layers),
-                ui_layer,
+                *ui_layers,
                 interaction_layer,
             ),
             camera=camera_state,
@@ -217,10 +218,16 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
         frame_index: int,
         camera_state: CameraState,
         frame_layers: Sequence[SceneLayer],
-    ) -> tuple[SceneLayer, SceneLayer]:
-        """Render and wrap the Photoshop UI shell and interaction overlays."""
-        # Step 1: Generate the Photoshop UI shell texture for this frame.
-        ui_shell = self._photoshop_ui.generate_photoshop_ui(
+    ) -> tuple[list[SceneLayer], SceneLayer]:
+        """Render and wrap the Photoshop UI shell, rows strip, and interaction overlays.
+
+        Returns ``(ui_layers, interaction_layer)`` where ``ui_layers`` is a
+        list of one or two ``SceneLayer`` objects (the shell base and, when
+        the rows band is non-trivial, the rows strip) and ``interaction_layer``
+        is the cursor/brush overlay.
+        """
+        # Step 1: Generate the Photoshop UI shell and rows textures.
+        shell_image, rows_image = self._photoshop_ui.generate_photoshop_ui(
             scene.manifest_layers,
             scene.layer_images,
             frame_index,
@@ -232,11 +239,10 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
         interaction_path = self._build_interaction_overlay(
             scene, frame_index, camera_state, frame_layers
         )
-        # Step 3: Wrap both overlay textures into ordered scene planes.
-        return (
-            self._make_ui_layer(scene, ui_shell, frame_index, camera_state),
-            self._make_interaction_layer(scene, interaction_path, camera_state),
-        )
+        # Step 3: Wrap the shell and rows into ordered scene planes.
+        ui_layers = self._make_ui_layers(scene, shell_image, rows_image, frame_index, camera_state)
+        interaction_layer = self._make_interaction_layer(scene, interaction_path, camera_state)
+        return ui_layers, interaction_layer
 
     def _build_interaction_overlay(
         self,
@@ -269,34 +275,61 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
             interaction_context, frame_index
         )
 
-    def _make_ui_layer(
+    def _make_ui_layers(
         self,
         scene: CompositedSceneVO,
-        ui_shell: object,
+        shell_image: object,
+        rows_image: object,
         frame_index: int,
         camera_state: CameraState,
-    ) -> SceneLayer:
-        """Build a world-attached Photoshop shell projected by the scene camera."""
-        # Size and place the shell once against the canonical camera. The live
-        # frame camera then pans and zooms this plane with the canvas/artwork.
-        # Do not compensate from camera_state here: doing so creates a second,
-        # artificial motion system and makes the chrome appear to float.
+    ) -> list[SceneLayer]:
+        """Build the world-attached Photoshop shell plane.
+
+        The shell layer carries both the static chrome texture (``shell_image``)
+        and the per-frame rows band (``rows_image``) via ``ui_composite``.
+        The GPU rasterizer composites them in a single FBO pass (blit the
+        shell texture into the FBO, then draw the rows strip as a small quad
+        at the ``rows_offset`` position), eliminating the per-frame CPU
+        ``shell.copy()`` + ``alpha_composite(rows)`` step.  The CPU software
+        rasterizer falls back to the same compositing on the CPU.
+
+        Both the shell and the rows band ride the same camera-projected plane
+        at ``z=31``, so they move together with the canvas and artwork.
+        """
         del camera_state
+        if shell_image is None:
+            return []
         scale = (
             scene.mapping.output_plane_world_scale(plane_z=31.0) * UI_OVERSCAN_MARGIN
         )
-        return SceneLayer(
+        rows_offset_y = self._photoshop_ui_rows_offset_y(scene.output_size)
+
+        shell_layer = SceneLayer(
             layer_id="photoshop-ui",
             name="Photoshop UI",
             kind=SceneLayerKind.UI,
             texture_path=str(scene.scene_tex_dir / f"ui-{frame_index:06d}.png"),
-            image_data=ui_shell,
+            image_data=shell_image,
             transform=SceneTransform(
                 position=Vector3(0.0, 0.0, 31.0),
                 scale=Scale3(scale, scale, 1.0),
             ),
             visible=True,
+            ui_composite=(rows_image, (0, rows_offset_y)) if rows_image is not None else None,
         )
+        return [shell_layer]
+
+    @staticmethod
+    def _photoshop_ui_rows_offset_y(output_size: tuple[int, int]) -> int:
+        """Return the top edge of the Layers rows band in shell-local pixels.
+
+        The rows strip is composited at this Y offset in the shell texture's
+        local space.  The value is the same ``rows_region[1]`` the CPU
+        ``alpha_composite`` path uses, resolved from the shell layout.
+        """
+        from modules.compositor.src.utility_photoshop_geometry import shell_layout
+
+        return shell_layout(output_size).rows_region[1]
 
     def _make_interaction_layer(
         self,

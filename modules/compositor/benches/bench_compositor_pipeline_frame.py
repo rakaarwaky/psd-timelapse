@@ -151,7 +151,7 @@ def test_bench_full_compositor_single_frame_pipeline(benchmark, tmp_path):
                 mapping=frame_mapping,
             )
         )
-        ui_shell = photoshop_ui.generate_photoshop_ui(
+        ui_shell, ui_rows = photoshop_ui.generate_photoshop_ui(
             _MANIFEST_LAYERS,
             _LAYER_IMAGES,
             45,
@@ -208,6 +208,7 @@ def test_bench_full_compositor_single_frame_pipeline(benchmark, tmp_path):
                     position=Vector3(0.0, 0.0, 31.0), scale=Scale3(1.0, 1.0, 1.0)
                 ),
                 visible=True,
+                ui_composite=(ui_rows, (0, 0)) if ui_rows is not None else None,
             ),
             SceneLayer(
                 layer_id="interaction",

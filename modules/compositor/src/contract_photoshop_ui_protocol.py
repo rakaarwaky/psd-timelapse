@@ -3,6 +3,8 @@
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 
+from PIL import Image
+
 from modules.compositor.src.taxonomy_compositor_vo import (
     CanvasRect,
 )
@@ -20,8 +22,13 @@ class IPhotoshopUIProtocol(ABC):
         output_size: tuple[int, int],
         document_rect: CanvasRect,
         total_frames: int,
-    ) -> object:
-        """Render one Photoshop shell from compositor layer state."""
+    ) -> tuple[Image.Image, Image.Image]:
+        """Render one Photoshop shell from compositor layer state.
+
+        Returns ``(shell, rows)``: the static chrome and the per-frame rows
+        band.  The caller composites them (CPU: ``alpha_composite``;
+        GPU: FBO blit + quad draw).
+        """
         ...
 
 

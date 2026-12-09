@@ -85,13 +85,15 @@ class CapabilitiesPhotoshopUI(IPhotoshopUIProtocol):
         output_size: tuple[int, int],
         document_rect: CanvasRect,
         total_frames: int,
-    ) -> Image.Image:
+    ) -> tuple[Image.Image, Image.Image]:
         """Render one transparent Photoshop shell frame.
 
-        ``document_rect`` stays on the signature because the caller owns the
-        viewport, but the shell never paints it, so it is out of the rows cache
-        key: a viewport that moves between frames must not rebuild an invariant
-        shell.
+        Returns ``(shell, rows)`` where ``shell`` is the frame-invariant static
+        chrome (header, toolbars, tabs, footer) and ``rows`` is the per-frame
+        (or per-panel-state) Layers rows band positioned at
+        ``rows_region[1]``.  The caller composites them: the GPU rasterizer
+        uses a single FBO blit + quad draw; the CPU software rasterizer uses
+        ``shell.copy()`` + ``alpha_composite(rows)`` as before.
         """
         # Step 1: Resolve the output-space geometry once, then reuse it for both
         # the cached chrome and the cached rows band.
@@ -101,9 +103,7 @@ class CapabilitiesPhotoshopUI(IPhotoshopUIProtocol):
         rows = self._layer_rows_strip(
             layers, layer_images, frame_index, output_size, layout, total_frames
         )
-        # Step 2: Composite the repainted band over the copy of the static base.
-        shell.alpha_composite(rows, dest=(0, layout.rows_region[1]))
-        return shell
+        return shell, rows
 
     # ─── Block 3: Module Helpers ───
     def _static_shell_base(

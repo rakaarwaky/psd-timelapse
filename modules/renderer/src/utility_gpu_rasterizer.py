@@ -175,6 +175,7 @@ from modules.renderer.src.taxonomy_renderer_vo import (
     BLANK_TEXTURE,
     EglPipelineState,
     SurfaceImageResolver,
+    UICompositeSpec,
     blank_texture,
     layer_model_matrix,
     lerp_model_matrix,
@@ -605,6 +606,121 @@ def _upload_and_draw_layers(
             resolve_fn=_resolve_pixels,
         )
         _draw_scene_layer(layer, locations, texture_size)
+        # UI composite: draw the rows strip as a small quad at the offset
+        # position within the shell's texture space.  This replaces the
+        # per-frame CPU shell.copy() + alpha_composite(rows) step.
+        _draw_ui_composite(layer, locations, textures_to_delete, width, height)
+
+
+def _draw_ui_composite(
+    layer: SceneLayer,
+    locations: dict[str, Any],
+    textures_to_delete: list[int],
+    width: int,
+    height: int,
+) -> None:
+    """Draw the UI rows strip as a small quad at its offset within the shell.
+
+    When ``layer.ui_composite`` is set, the second element is the rows
+    image and the first element's offset is the top-left pixel position
+    within the shell texture's local space.  The rows strip is uploaded
+    as a small texture and drawn as a quad at the computed world-space
+    position.  The shell's model matrix is already set on the GPU, so
+    the rows strip uses a model matrix that offsets it to the correct
+    position within the shell plane.
+    """
+    composite = layer.ui_composite
+    if composite is None:
+        return
+    rows_image, (offset_x, offset_y) = composite
+    if rows_image is None or (offset_x == 0 and offset_y == 0 and rows_image.width == 0):
+        return
+    # Upload the rows strip as a small transient texture.
+    rows_tex_id = int(glGenTextures(1))
+    glBindTexture(GL_TEXTURE_2D, rows_tex_id)
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+    glTexImage2D(
+        GL_TEXTURE_2D,
+        0,
+        GL_RGBA,
+        rows_image.width,
+        rows_image.height,
+        0,
+        GL_RGBA,
+        GL_UNSIGNED_BYTE,
+        rows_image.tobytes(),
+    )
+    # Compute the model matrix for the rows strip: the shell's model matrix
+    # positions the full shell plane in world space.  The rows strip is a
+    # sub-quad at (offset_x, offset_y) within the shell texture's pixel
+    # space.  The shell texture size is the output_size (1:1 with the
+    # texture), so the offset in world units is:
+    #   world_offset_x = (offset_x / shell_width) * shell_world_width
+    #   world_offset_y = (offset_y / shell_height) * shell_world_height
+    # The shell's model matrix already maps [0, shell_w] x [0, shell_h] to
+    # world space, so the rows strip's model matrix is:
+    #   translation(rows_wx, rows_wy, 0) @ scale(rows_w_world, rows_h_world, 1)
+    # where rows_w_world = (rows_w / shell_w) * shell_world_w, etc.
+    #
+    # A simpler approach: use the same model matrix as the shell layer but
+    # scale and offset it.  The shell's model matrix M maps the shell's
+    # [0, W] x [0, H] pixel space to world space.  The rows strip occupies
+    # [offset_x, offset_x + rw] x [offset_y, offset_y + rh] in that space.
+    # We can express the rows strip's model matrix as:
+    #   M_rows = M_shell @ translation(offset_x, offset_y, 0) @ scale(rw, rh, 1)
+    # but M_shell already includes the scale of (W, H), so:
+    #   M_rows = M_shell @ translation(offset_x/W, offset_y/H) @ scale(rw/W, rh/H, 1)
+    # This is getting complex.  The simplest correct approach: build the
+    # rows strip's model matrix from scratch using the same transform as
+    # the shell layer but with a position offset.
+
+    # The shell's model matrix is already set by _draw_scene_layer.  We need
+    # to set a new model matrix for the rows strip.  The rows strip is a
+    # small quad positioned at (offset_x, offset_y) in the shell's texture
+    # pixel space.  The shell's model matrix maps [0, shell_w] x [0, shell_h]
+    # to world space.  The rows strip occupies a sub-rectangle, so its model
+    # matrix is the shell's model matrix with a translation and scale applied.
+
+    # For simplicity and correctness: compute the rows strip's model matrix
+    # from the layer's transform, offset by the rows position within the
+    # shell texture.  The shell texture is output_size, so the offset in
+    # world units is:
+    transform = layer.transform
+    shell_w = width  # the shell texture is output_size wide
+    shell_h = height
+    scale_x = transform.scale.x
+    scale_y = transform.scale.y
+    # The shell's model matrix maps [0, shell_w*scale_x] x [0, shell_h*scale_y]
+    # to world space via translation @ rotation @ scale.
+    # The rows strip is at (offset_x, offset_y) in shell pixel space, so
+    # its top-left corner in world space is:
+    #   wx = transform.position.x + (offset_x / shell_w) * shell_w * scale_x
+    #   wy = transform.position.y + (offset_y / shell_h) * shell_h * scale_y
+    # But the shell's model matrix already includes the scale, so the
+    # rows strip's model matrix is:
+    #   translation(wx, wy, z) @ rotation @ scale(rw * scale_x, rh * scale_y, 1)
+    wx = transform.position.x + (offset_x / shell_w) * shell_w * scale_x
+    wy = transform.position.y + (offset_y / shell_h) * shell_h * scale_y
+    wz = transform.position.z
+    model = layer_model_matrix(layer, rows_image.width, rows_image.height)
+    # Adjust the translation to position the rows strip at the offset.
+    model[0, 3] += wx
+    model[1, 3] += wy
+
+    # Bind the rows texture and draw.
+    glActiveTexture(GL_TEXTURE0)
+    glBindTexture(GL_TEXTURE_2D, rows_tex_id)
+    glUniform1i(locations["source_texture"], 0)
+    glUniformMatrix4fv(locations["model"], 1, GL_TRUE, model)
+    glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, None)
+
+    # Restore the shell's model matrix for the next layer.
+    shell_model = layer_model_matrix(layer, shell_w, shell_h)
+    glUniformMatrix4fv(locations["model"], 1, GL_TRUE, shell_model)
+
+    # The rows texture is transient; add it to the delete list.
+    textures_to_delete.append(rows_tex_id)
 
 
 def render_frame(
@@ -846,6 +962,7 @@ def render_batch_np(
                     resolve_fn=_resolve_pixels,
                 )
                 _draw_scene_layer(layer, locations, texture_size)
+                _draw_ui_composite(layer, locations, textures_to_delete, width, height)
             glFinish()
             images.append(_read_frame_to_numpy(width, height))
 

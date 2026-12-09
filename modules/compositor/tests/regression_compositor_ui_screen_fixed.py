@@ -128,7 +128,11 @@ def _orchestrator(cameras: list[CameraState]) -> CompositorOrchestrator:
     camera_projection.plane_scale_for_full_frame.return_value = 1.0
     camera_projection.compute_frame_camera_state.side_effect = cameras
     photoshop_ui = MagicMock()
-    photoshop_ui.generate_photoshop_ui.return_value = None
+    from PIL import Image
+    photoshop_ui.generate_photoshop_ui.return_value = (
+        Image.new("RGBA", (4, 4), (0, 0, 0, 0)),
+        None,
+    )
     interaction_ui = MagicMock()
     interaction_ui.generate_interaction_ui.return_value = Path("cur.png")
     dependencies = CompositorDependencies(

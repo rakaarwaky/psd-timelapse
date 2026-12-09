@@ -218,6 +218,22 @@ class RecordingParams:
     config: EncodingConfig | None = None
 
 
+@dataclass(frozen=True)
+class UICompositeSpec:
+    """Two-texture UI shell composite: shell base + rows strip.
+
+    The rows strip is a small opaque band that is composited onto the shell
+    base at ``rows_offset`` (top-left pixel) in the GPU FBO pass, replacing
+    the per-frame CPU ``shell.copy()`` + ``alpha_composite(rows)`` step.
+    ``shell_image`` is the frame-invariant static chrome; ``rows_image``
+    is the per-frame (or per-panel-state) rows band.
+    """
+
+    shell_image: object
+    rows_image: object | None = None
+    rows_offset: tuple[int, int] = (0, 0)
+
+
 @dataclass
 class EglPipelineState:
     """Typed container for process-global EGL/GL pipeline state.
@@ -576,7 +592,7 @@ __all__ = [
     "RendererRequestVO",
     "RendererResponseVO",
     "SurfaceHandleVO",
-    "SurfaceImageResolver",
+    "UICompositeSpec",
     "apply_mask_and_opacity",
     "blank_texture",
     "layer_model_matrix",

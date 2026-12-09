@@ -234,7 +234,7 @@ class DebugAggregateImpl(DebugAggregate, IDebugInspectionProtocol):
         )
         layer_images = load_psd_root_layers(psd_path)
         doc_rect = photoshop_document_rect(DEBUG_OUTPUT_SIZE)
-        ui_image = self._photoshop_ui.generate_photoshop_ui(
+        shell_image, rows_image = self._photoshop_ui.generate_photoshop_ui(
             manifest_layers,
             layer_images,
             frame_index,
@@ -242,8 +242,14 @@ class DebugAggregateImpl(DebugAggregate, IDebugInspectionProtocol):
             CanvasRect(*doc_rect),
             total_frames,
         )
-        if isinstance(ui_image, Image.Image):
-            ui_image.save(out)
+        # The debug path composites the rows onto the shell in memory,
+        # matching the CPU software rasterizer's behaviour.
+        if rows_image is not None:
+            from modules.compositor.src.utility_photoshop_geometry import shell_layout
+            rows_y = shell_layout(DEBUG_OUTPUT_SIZE).rows_region[1]
+            shell_image.alpha_composite(rows_image, dest=(0, rows_y))
+        if isinstance(shell_image, Image.Image):
+            shell_image.save(out)
         else:
             raise TypeError("Generated Photoshop UI frame is not a PIL Image")
         print(f"Photoshop UI shell frame {frame_index} saved to: {out}")
