@@ -3,9 +3,9 @@
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
 
-from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameRate, Rect2D
-from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
-from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO
+from modules.shared.src.taxonomy_common_vo import FilePath, FrameRate, Rect2D
+from modules.shared.src.taxonomy_manifest_vo import ScriptingManifest
+from modules.shared.src.taxonomy_path_vo import ManifestPathVO
 from modules.shared.src.taxonomy_scripting_entity import TimelineEntity
 from modules.shared.src.taxonomy_scripting_vo import LayerNameMapVO
 

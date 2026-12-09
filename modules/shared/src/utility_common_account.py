@@ -8,7 +8,7 @@ import os
 import secrets
 from pathlib import Path
 
-from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
 
 ACCOUNTS_FILE_MODE = 0o600
 ACCOUNTS_DIR_MODE = 0o700

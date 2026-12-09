@@ -4,7 +4,7 @@ import json
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 
-from modules.shared.src.common.taxonomy_common_vo import Rect2D
+from modules.shared.src.taxonomy_common_vo import Rect2D
 
 
 @dataclass(frozen=True)

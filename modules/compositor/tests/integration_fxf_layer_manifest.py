@@ -26,8 +26,8 @@ from pathlib import Path
 import pytest
 
 from modules.scripting.src.root_scripting_container import ScriptingContainer
-from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
-from modules.shared.src.common.utility_common_layer_name import is_fx_layer
+from modules.shared.src.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
+from modules.shared.src.utility_common_layer_name import is_fx_layer
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _FIXTURE_PSD = _REPO_ROOT / "fixtures" / "Hodie1-refinedv3.psd"

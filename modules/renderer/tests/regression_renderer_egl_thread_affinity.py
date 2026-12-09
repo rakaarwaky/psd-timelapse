@@ -242,9 +242,9 @@ def test_orchestrator_catches_broad_exception_via_clean_failed() -> None:
     """
     from collections.abc import Callable
 
-    from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
-    from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
-    from modules.shared.src.common.taxonomy_pipeline_state_vo import (
+    from modules.shared.src.taxonomy_common_vo import FilePath, Uuid
+    from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
+    from modules.shared.src.taxonomy_pipeline_state_vo import (
         PipelineProgress,
         PipelineStage,
     )
@@ -307,7 +307,7 @@ def test_orchestrator_catches_broad_exception_via_clean_failed() -> None:
             output_path=FilePath(value="/tmp/out.mp4"),
         )
     )
-    from modules.shared.src.common.taxonomy_common_vo import Duration
+    from modules.shared.src.taxonomy_common_vo import Duration
 
     result = controller.wait_for_completion(handle.run_id, timeout=Duration(seconds=30))
     assert result.state is PipelineStage.FAILED, (

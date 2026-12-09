@@ -41,9 +41,8 @@ from modules.compositor.src.taxonomy_compositor_preparation_vo import (
 from modules.compositor.src.utility_manifest_ui import (
     draw_mouse_pointer_ui,
 )
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.contract_rasterizer_protocol import IRasterizerProtocol
+from modules.shared.src.taxonomy_common_vo import FilePath
 from modules.shared.src.taxonomy_compositor_error import CompositorError
 from modules.shared.src.taxonomy_compositor_vo import (
     CanvasMapping,
@@ -51,6 +50,7 @@ from modules.shared.src.taxonomy_compositor_vo import (
     InteractionFrameContext,
     ScreenSpaceTransform,
 )
+from modules.shared.src.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.utility_texture_registry import (
     _texture_store,
     peek_texture,

@@ -2,12 +2,12 @@
 
 from abc import ABC, abstractmethod
 
-from modules.shared.src.common.taxonomy_common_vo import Rect2D
 from modules.shared.src.taxonomy_animator_vo import (
     BrushKeyframeVO,
     FrameRangeVO,
     MotionKeyframeVO,
 )
+from modules.shared.src.taxonomy_common_vo import Rect2D
 
 
 class IAnimateBrushProtocol(ABC):

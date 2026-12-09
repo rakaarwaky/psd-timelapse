@@ -17,13 +17,13 @@ from pathlib import Path
 
 import pytest
 
-from modules.shared.src.common.taxonomy_common_vo import Uuid
-from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
-from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.taxonomy_common_vo import Uuid
+from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.taxonomy_system_vo import (
     RenderRequestVO,
     SystemConfigVO,
 )
+from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
 from modules.system.src.capabilities_system_workspace import (
     CapabilitiesSystemWorkspace,
 )

@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import modules.root_cli_main_entry as entrypoint
-from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
 
 FIXTURE_PSD = Path(__file__).resolve().parents[3] / "fixtures" / "sycan-front-shirt.psd"
 

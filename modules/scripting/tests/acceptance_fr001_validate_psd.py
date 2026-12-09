@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from modules.scripting.src.root_scripting_container import ScriptingContainer
-from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
 
 FIXTURE = Path(__file__).resolve().parents[3] / "fixtures" / "sycan-front-shirt.psd"
 

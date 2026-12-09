@@ -25,7 +25,6 @@ from modules.renderer.src.capabilities_frame_rasterizer import (
 )
 from modules.renderer.src.capabilities_renderer_runner import RendererCapability
 from modules.renderer.src.capabilities_video_encoder import CapabilitiesVideoEncoder
-from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.contract_renderer_aggregate import (
     RendererDependencies,
 )
@@ -34,6 +33,7 @@ from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneFrame,
     Vector3,
 )
+from modules.shared.src.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.taxonomy_renderer_vo import (
     RenderBackendKind,
     RenderContextVO,

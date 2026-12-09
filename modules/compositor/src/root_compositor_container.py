@@ -52,7 +52,6 @@ from modules.compositor.src.contract_photoshop_ui_protocol import (
     IPhotoshopUIProtocol,
 )
 from modules.scripting.src.root_scripting_container import ScriptingContainer
-from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.contract_animator_aggregate import AnimatorAggregate
 from modules.shared.src.contract_compositor_aggregate import (
     CompositorAggregate,
@@ -61,6 +60,7 @@ from modules.shared.src.contract_compositor_aggregate import (
 from modules.shared.src.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
+from modules.shared.src.taxonomy_pipeline_state_vo import PsdToMp4Config
 
 
 class CompositorContainer:

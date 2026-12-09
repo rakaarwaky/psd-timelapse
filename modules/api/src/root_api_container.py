@@ -4,7 +4,7 @@ from fastapi import FastAPI
 
 from modules.api.src.surface_api_controller import ApiController
 from modules.scripting.src.root_scripting_container import ScriptingContainer
-from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.taxonomy_common_vo import FilePath
 from modules.system.src.root_system_container import SystemContainer
 
 

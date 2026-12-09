@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 import modules.root_cli_main_entry as entrypoint
-from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.taxonomy_common_vo import FilePath
 
 
 def test_help_returns_zero_and_contains_actual_commands(capsys) -> None:

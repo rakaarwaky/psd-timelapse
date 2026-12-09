@@ -1,12 +1,12 @@
 """Monotonic progress aggregation for the local P0 controller."""
 
-from modules.shared.src.common.taxonomy_common_vo import Uuid
-from modules.shared.src.common.taxonomy_pipeline_state_vo import (
-    PipelineProgress,
-    PipelineStage,
-)
 from modules.shared.src.contract_system_protocol import (
     ISystemProgressProtocol,
+)
+from modules.shared.src.taxonomy_common_vo import Uuid
+from modules.shared.src.taxonomy_pipeline_state_vo import (
+    PipelineProgress,
+    PipelineStage,
 )
 from modules.shared.src.taxonomy_system_constant import STAGE_COUNT, STAGE_INDEX
 from modules.shared.src.taxonomy_system_vo import MessageVO, ProgressSnapshotVO

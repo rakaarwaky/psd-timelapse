@@ -14,7 +14,7 @@ import io
 import logging
 from contextlib import redirect_stderr
 
-from modules.shared.src.common.taxonomy_logging_constant import (
+from modules.shared.src.taxonomy_logging_constant import (
     DEFAULT_LOG_LEVEL,
     LOG_FILE_BACKUP_COUNT,
     LOG_FILE_DISABLED_VALUE,

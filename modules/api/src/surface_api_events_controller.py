@@ -30,11 +30,11 @@ from modules.api.src.surface_api_response_view import (
     state_payload,
 )
 from modules.api.src.surface_api_schema_view import error_responses
-from modules.shared.src.common.taxonomy_common_vo import Uuid
-from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.contract_system_aggregate import (
     ISystemAggregate,
 )
+from modules.shared.src.taxonomy_common_vo import Uuid
+from modules.shared.src.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.taxonomy_system_vo import (
     SystemOperationVO,
     SystemRequestVO,

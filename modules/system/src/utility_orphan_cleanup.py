@@ -24,9 +24,9 @@ import shutil
 import time
 from pathlib import Path
 
-from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
-from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
-from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME
+from modules.shared.src.taxonomy_pipeline_state_vo import PipelineStage
+from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
 
 #: App logger held by the stdlib manager: a utility may import nothing above
 #: Taxonomy, so it writes through the one logger the app logging capability

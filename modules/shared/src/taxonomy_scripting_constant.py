@@ -1,4 +1,4 @@
-from modules.shared.src.common.taxonomy_common_constant import (
+from modules.shared.src.taxonomy_common_constant import (
     DEFAULT_FRAME_RATE,
     DEFAULT_HEIGHT,
     DEFAULT_WIDTH,

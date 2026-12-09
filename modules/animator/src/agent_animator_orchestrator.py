@@ -22,8 +22,6 @@ from modules.animator.src.utility_animator_timeline import (
     compute_reveal_frame_range,
 )
 from modules.animator.src.utility_motion_quality import motion_quality_issues
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
 from modules.shared.src.contract_animator_aggregate import (
     AnimatorAggregate,
 )
@@ -47,6 +45,8 @@ from modules.shared.src.taxonomy_animator_vo import (
     MotionKeyframeVO,
     SourceDirectionVO,
 )
+from modules.shared.src.taxonomy_common_vo import FilePath
+from modules.shared.src.taxonomy_manifest_vo import ScriptingManifest
 
 _TimelineCallback = Callable[[int, int, str], None]
 

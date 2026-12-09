@@ -9,12 +9,12 @@ final keyframe holding the target position.
 import unittest
 
 from modules.animator.src.capabilities_drag_path import DragPathAnimator
-from modules.shared.src.common.taxonomy_common_vo import Rect2D
 from modules.shared.src.taxonomy_animator_vo import (
     FrameNumber,
     FrameRangeVO,
     SourceDirectionVO,
 )
+from modules.shared.src.taxonomy_common_vo import Rect2D
 
 
 class TestAcceptanceFR001DragPathAnimator(unittest.TestCase):

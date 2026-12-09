@@ -24,7 +24,7 @@ def _output_root(tmp_path: Path) -> Path:
 
 
 def test_debug_ui_acceptance(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+    from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
 
     monkeypatch.setattr(XDGPaths, "cache_dir", staticmethod(lambda: tmp_path / "cache"))
     out = _output_root(tmp_path) / "ui.png"
@@ -34,7 +34,7 @@ def test_debug_ui_acceptance(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_debug_mockup_acceptance(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+    from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
 
     monkeypatch.setattr(XDGPaths, "cache_dir", staticmethod(lambda: tmp_path / "cache"))
     out_dir = _output_root(tmp_path) / "mockup"
@@ -56,7 +56,7 @@ def test_debug_mockup_acceptance(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 
 
 def test_debug_cursor_acceptance(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+    from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
 
     monkeypatch.setattr(XDGPaths, "cache_dir", staticmethod(lambda: tmp_path / "cache"))
     out_dir = _output_root(tmp_path) / "cursor"
@@ -78,7 +78,7 @@ def test_debug_out_of_range_frame_rejected(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+    from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
 
     monkeypatch.setattr(XDGPaths, "cache_dir", staticmethod(lambda: tmp_path / "cache"))
     out_dir = _output_root(tmp_path) / "cursor-bad"

@@ -8,10 +8,6 @@ from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 
-from modules.shared.src.common.taxonomy_pipeline_state_vo import (
-    PipelineProgress,
-    PipelineStage,
-)
 from modules.shared.src.taxonomy_compositor_cache_vo import (
     as_float,
     validate_positive_size,
@@ -32,6 +28,10 @@ from modules.shared.src.taxonomy_compositor_scene_vo import (
     CameraState,
     SceneLayer,
     Vector3,
+)
+from modules.shared.src.taxonomy_pipeline_state_vo import (
+    PipelineProgress,
+    PipelineStage,
 )
 
 ColorTuple = tuple[int, int, int, int]

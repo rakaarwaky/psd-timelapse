@@ -9,8 +9,8 @@ from modules.compositor.src.taxonomy_compositor_preparation_vo import (
     CompositorRunPathsVO,
     CompositorTimingVO,
 )
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_path_vo import (
+from modules.shared.src.taxonomy_common_vo import FilePath
+from modules.shared.src.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
 )

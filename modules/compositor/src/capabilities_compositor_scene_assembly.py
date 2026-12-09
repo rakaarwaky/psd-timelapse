@@ -24,7 +24,6 @@ from modules.compositor.src.utility_scene_planes import (
     build_document_canvas_plane,
     build_workspace_background_plane,
 )
-from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.taxonomy_compositor_constant import (
     DEFAULT_CAMERA_DISTANCE,
     DOCUMENT_CANVAS_PLANE_Z,
@@ -39,6 +38,7 @@ from modules.shared.src.taxonomy_compositor_vo import (
     CompositedSceneVO,
     ScreenSpaceTransform,
 )
+from modules.shared.src.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.utility_photoshop_geometry import (
     photoshop_document_rect,
 )

@@ -14,16 +14,13 @@ from pathlib import Path
 from time import monotonic
 from typing import TextIO
 
-from modules.shared.src.common.taxonomy_common_vo import (
-    FilePath,
-    Uuid,
-)
-from modules.shared.src.common.utility_common_request_context import (
-    current_request_id,
-)
 from modules.shared.src.contract_system_protocol import (
     ISystemEvidenceProtocol,
     ISystemLoggingProtocol,
+)
+from modules.shared.src.taxonomy_common_vo import (
+    FilePath,
+    Uuid,
 )
 from modules.shared.src.taxonomy_system_constant import TERMINAL_STAGE_VALUES
 from modules.shared.src.taxonomy_system_vo import (
@@ -32,6 +29,9 @@ from modules.shared.src.taxonomy_system_vo import (
     RunEvidenceRecordVO,
     RunPathsVO,
     ToggleVO,
+)
+from modules.shared.src.utility_common_request_context import (
+    current_request_id,
 )
 
 

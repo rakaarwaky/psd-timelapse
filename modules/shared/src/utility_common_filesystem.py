@@ -14,7 +14,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
-from modules.shared.src.common.taxonomy_xdg_paths_vo import (
+from modules.shared.src.taxonomy_xdg_paths_vo import (
     MANIFEST_TIMESTAMP_FORMAT,
     XDGPaths,
 )

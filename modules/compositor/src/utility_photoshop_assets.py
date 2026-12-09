@@ -12,7 +12,6 @@ from pathlib import Path
 
 from PIL import Image, ImageFont
 
-from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.taxonomy_compositor_cache_vo import (
     lru_lookup,
     lru_store_bounded,
@@ -31,6 +30,7 @@ from modules.shared.src.taxonomy_compositor_constant import (
 from modules.shared.src.taxonomy_compositor_error import (
     PhotoshopUiAssetError,
 )
+from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME
 
 #: App logger held by the stdlib manager: a utility may import nothing above
 #: Taxonomy, so it writes through the one logger the app logging capability

@@ -13,13 +13,13 @@ from pathlib import Path
 
 import pytest
 
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
-from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.taxonomy_common_vo import FilePath
+from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.taxonomy_system_vo import (
     RenderRequestVO,
     SystemConfigVO,
 )
+from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
 from modules.system.src.capabilities_system_workspace import (
     CapabilitiesSystemWorkspace,
 )
@@ -267,7 +267,7 @@ def test_orphan_sweep_covers_configured_output_and_workspace_dirs(
     request = RenderRequestVO(
         input_path=PsdFilePathVO(value="art/sycan-front-shirt.psd")
     )
-    from modules.shared.src.common.taxonomy_common_vo import Uuid
+    from modules.shared.src.taxonomy_common_vo import Uuid
 
     CapabilitiesSystemWorkspace().prepare(Uuid(), request, config)
 

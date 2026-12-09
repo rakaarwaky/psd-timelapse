@@ -15,7 +15,7 @@ from modules.scripting.src.capabilities_layer_classifier import (
 from modules.scripting.src.capabilities_scripting_manifest_writer import (
     CapabilitiesScriptingManifestWriter,
 )
-from modules.shared.src.common.taxonomy_common_vo import (
+from modules.shared.src.taxonomy_common_vo import (
     Bounds,
     FrameRate,
     Opacity,

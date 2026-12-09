@@ -14,9 +14,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Final
 
-from modules.shared.src.common.taxonomy_common_constant import DEFAULT_OUTPUT_SIZE
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.taxonomy_common_constant import DEFAULT_OUTPUT_SIZE
+from modules.shared.src.taxonomy_common_vo import FilePath
 from modules.shared.src.taxonomy_compositor_scene_vo import (
     CameraState,
     SceneLayer,
@@ -24,6 +23,7 @@ from modules.shared.src.taxonomy_compositor_scene_vo import (
 from modules.shared.src.taxonomy_compositor_vo import (
     CompositedSceneVO,
 )
+from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
 
 # Diagnostic renders are certified against the locked portrait output spec.
 DEBUG_OUTPUT_SIZE: Final[tuple[int, int]] = DEFAULT_OUTPUT_SIZE

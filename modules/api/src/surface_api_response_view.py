@@ -11,8 +11,8 @@ from collections.abc import Sequence
 from enum import StrEnum
 from uuid import UUID
 
-from modules.shared.src.common.taxonomy_common_vo import Uuid
-from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
+from modules.shared.src.taxonomy_common_vo import Uuid
+from modules.shared.src.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.taxonomy_scripting_vo import (
     LayerClassificationVO,
     LayerVO,

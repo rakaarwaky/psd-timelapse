@@ -24,10 +24,9 @@ from modules.scripting.src.utility_scripting_psdtools_helpers import (
     _blend_mode_key,
     psd_tools_available,
 )
-from modules.shared.src.common.taxonomy_common_vo import BlendMode, Bounds, Opacity
-from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
-from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
-from modules.shared.src.common.utility_common_layer_name import is_fx_layer
+from modules.shared.src.taxonomy_common_vo import BlendMode, Bounds, Opacity
+from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME
+from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.taxonomy_scripting_error import (
     PsdParseError,
     PsdValidationError,
@@ -39,6 +38,7 @@ from modules.shared.src.taxonomy_scripting_vo import (
     PsdLayerDataVO,
     ZLayer,
 )
+from modules.shared.src.utility_common_layer_name import is_fx_layer
 
 
 # ─── Block 1: Module Declaration ───
