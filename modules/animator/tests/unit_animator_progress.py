@@ -4,8 +4,8 @@ from modules.animator.src.capabilities_animator_runner import AnimatorCapability
 from modules.animator.src.capabilities_brush_path import BrushPathAnimator
 from modules.animator.src.capabilities_drag_path import DragPathAnimator
 from modules.animator.src.taxonomy_animator_constant import ANIMATION_TYPE_NONE
-from modules.shared.src.common.taxonomy_common_vo import Rect2D
-from modules.shared.src.common.taxonomy_manifest_vo import (
+from modules.shared.src.taxonomy_common_vo import Rect2D
+from modules.shared.src.taxonomy_manifest_vo import (
     LayerManifest,
     ScriptingManifest,
 )

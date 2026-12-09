@@ -22,9 +22,9 @@ from modules.api.src.surface_api_schema_view import (
     UploadResponse,
     error_responses,
 )
-from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
-from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.contract_system_aggregate import ISystemAggregate
+from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME
+from modules.shared.src.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.taxonomy_system_error import SystemErrorCode
 from modules.shared.src.taxonomy_system_vo import (
     SystemOperationVO,

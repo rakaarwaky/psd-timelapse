@@ -3,13 +3,13 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
-from modules.shared.src.common.taxonomy_common_error import (
+from modules.shared.src.taxonomy_common_error import (
     CommonDomainError,
     ConfigurationError,
     ResourceConflictError,
     ResourceNotFoundError,
 )
-from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
+from modules.shared.src.taxonomy_pipeline_state_vo import PipelineStage
 
 if TYPE_CHECKING:
     from modules.shared.src.taxonomy_system_vo import MessageVO

@@ -11,17 +11,17 @@ from typing import cast
 from modules.animator.src.contract_animator_manifest_writer_protocol import (
     IManifestWriterProtocol,
 )
-from modules.shared.src.common.taxonomy_common_vo import FilePath, Rect2D
-from modules.shared.src.common.taxonomy_manifest_vo import (
+from modules.shared.src.taxonomy_animator_error import AnimatorManifestError
+from modules.shared.src.taxonomy_animator_vo import AnimatorManifestVO
+from modules.shared.src.taxonomy_common_vo import FilePath, Rect2D
+from modules.shared.src.taxonomy_manifest_vo import (
     LayerManifest,
     ScriptingManifest,
 )
-from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
-from modules.shared.src.common.utility_common_filesystem import (
+from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.utility_common_filesystem import (
     manifest_timestamp,
 )
-from modules.shared.src.taxonomy_animator_error import AnimatorManifestError
-from modules.shared.src.taxonomy_animator_vo import AnimatorManifestVO
 
 
 # ─── Block 1: Module Declaration ───

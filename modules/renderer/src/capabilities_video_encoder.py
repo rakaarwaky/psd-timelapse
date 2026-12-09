@@ -17,7 +17,7 @@ from modules.renderer.src.utility_video_encoder import (
     resolve_encoding_config,
     resolve_ffmpeg_codec,
 )
-from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameCount
+from modules.shared.src.taxonomy_common_vo import FilePath, FrameCount
 from modules.shared.src.taxonomy_renderer_constant import (
     CANCEL_WAIT_TIMEOUT_SECONDS,
     ENCODING_TIMEOUT_SECONDS,

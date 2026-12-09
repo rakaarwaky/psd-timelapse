@@ -34,9 +34,6 @@ from modules.compositor.src.contract_interaction_ui_protocol import (
 from modules.compositor.src.contract_photoshop_ui_protocol import (
     IPhotoshopUIProtocol,
 )
-from modules.shared.src.common.taxonomy_pipeline_state_vo import (
-    PsdToMp4Config,
-)
 from modules.shared.src.contract_animator_aggregate import (
     AnimatorAggregate,
 )
@@ -46,6 +43,9 @@ from modules.shared.src.contract_scripting_aggregate import (
 from modules.shared.src.taxonomy_compositor_vo import (
     CompositorRequestVO,
     CompositorResponseVO,
+)
+from modules.shared.src.taxonomy_pipeline_state_vo import (
+    PsdToMp4Config,
 )
 
 

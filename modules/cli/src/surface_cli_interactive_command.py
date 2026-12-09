@@ -29,18 +29,18 @@ from modules.cli.src.surface_cli_animator_command import AnimatorCommand
 from modules.cli.src.surface_cli_diagnostics_command import DiagnosticsCommand
 from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 from modules.cli.src.surface_cli_system_command import SystemCommand
-from modules.shared.src.common.taxonomy_common_error import CommonDomainError
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_path_vo import (
-    ManifestPathVO,
-    PsdFilePathVO,
-)
-from modules.shared.src.common.taxonomy_pipeline_state_error import PipelineStateError
 from modules.shared.src.contract_scripting_aggregate import ScriptingAggregate
 from modules.shared.src.taxonomy_animator_error import AnimatorError
 from modules.shared.src.taxonomy_cli_error import CliError, CliExecutionError
 from modules.shared.src.taxonomy_cli_vo import CliErrorCode
+from modules.shared.src.taxonomy_common_error import CommonDomainError
+from modules.shared.src.taxonomy_common_vo import FilePath
 from modules.shared.src.taxonomy_compositor_error import CompositorError
+from modules.shared.src.taxonomy_path_vo import (
+    ManifestPathVO,
+    PsdFilePathVO,
+)
+from modules.shared.src.taxonomy_pipeline_state_error import PipelineStateError
 from modules.shared.src.taxonomy_renderer_error import RendererError
 from modules.shared.src.taxonomy_scripting_error import PsdValidationError
 from modules.shared.src.taxonomy_system_error import SystemErrorCode

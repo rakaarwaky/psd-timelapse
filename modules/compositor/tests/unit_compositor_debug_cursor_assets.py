@@ -19,8 +19,8 @@ from PIL import Image
 from modules.debug.src.capabilities_debug_composition import (
     DebugAggregateImpl,
 )
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.taxonomy_common_vo import FilePath
+from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
 
 
 def _write_manifest(payload: dict[str, Any]):

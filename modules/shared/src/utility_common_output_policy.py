@@ -23,7 +23,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Final
 
-from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
+from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.taxonomy_system_utility_vo import (
     HOSTED_PROFILE_ENV_VAR,
     hosted_profile_enabled,

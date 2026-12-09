@@ -8,19 +8,18 @@ from datetime import UTC, datetime
 from enum import Enum
 from typing import Any, ClassVar
 
-from modules.shared.src.common.taxonomy_common_vo import (
+from modules.shared.src.taxonomy_common_vo import (
     Duration,
     FilePath,
     FrameCount,
     FrameRate,
     Uuid,
 )
-from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
-from modules.shared.src.common.taxonomy_pipeline_state_vo import (
+from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
 )
-from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.taxonomy_system_constant import (
     DEFAULT_CODEC,
     DEFAULT_CRF,
@@ -31,6 +30,7 @@ from modules.shared.src.taxonomy_system_constant import (
     DEFAULT_PRESET,
 )
 from modules.shared.src.taxonomy_system_error import SystemErrorCode
+from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
 
 
 @dataclass(frozen=True)

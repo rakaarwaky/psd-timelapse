@@ -14,7 +14,6 @@ from modules.compositor.src.capabilities_compositor_frame_composition import (
 from modules.compositor.src.capabilities_compositor_runner import (
     CompositorCapability,
 )
-from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.contract_compositor_aggregate import CompositorDependencies
 from modules.shared.src.taxonomy_compositor_scene_vo import (
     CameraState,
@@ -29,6 +28,7 @@ from modules.shared.src.taxonomy_compositor_vo import (
     CompositedSceneVO,
     ScreenSpaceTransform,
 )
+from modules.shared.src.taxonomy_pipeline_state_vo import PsdToMp4Config
 
 
 def _scene(tmp_path: Path, total_frames: int = 3) -> CompositedSceneVO:

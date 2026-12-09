@@ -49,20 +49,15 @@ from modules.debug.src.utility_debug_visualizer import (
     infer_scene_bounds,
     render_debug_contact_sheet,
 )
-from modules.shared.src.common.taxonomy_common_constant import DEFAULT_FPS
-from modules.shared.src.common.taxonomy_common_error import DomainValidationError
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_path_vo import (
-    ManifestPathVO,
-    PsdFilePathVO,
-)
-from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.contract_animator_protocol import (
     IAnimatorProtocol,
 )
 from modules.shared.src.contract_scripting_protocol import (
     IScriptingProtocol,
 )
+from modules.shared.src.taxonomy_common_constant import DEFAULT_FPS
+from modules.shared.src.taxonomy_common_error import DomainValidationError
+from modules.shared.src.taxonomy_common_vo import FilePath
 from modules.shared.src.taxonomy_compositor_constant import (
     DOCUMENT_SAFE_INSET_PX,
 )
@@ -82,6 +77,11 @@ from modules.shared.src.taxonomy_compositor_vo import (
 from modules.shared.src.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
+from modules.shared.src.taxonomy_path_vo import (
+    ManifestPathVO,
+    PsdFilePathVO,
+)
+from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.utility_animator_silk_easing import silk_ease
 from modules.shared.src.utility_photoshop_geometry import (
     photoshop_document_rect,

@@ -30,7 +30,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 #: Module-level functions Taxonomy still owns, per ARCHITECTURE.md § 12.
 KNOWN_TAXONOMY_HELPER_DEBT: dict[str, frozenset[str]] = {
-    "common/taxonomy_xdg_paths_vo.py": frozenset({"_get_xdg_dir", "_get_xdg_dirs"}),
+    "taxonomy_xdg_paths_vo.py": frozenset({"_get_xdg_dir", "_get_xdg_dirs"}),
     "taxonomy_compositor_vo.py": frozenset(
         {
             "clean_layer_name",

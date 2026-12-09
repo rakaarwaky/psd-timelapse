@@ -3,7 +3,6 @@
 from modules.scripting.src.contract_layer_classifier_protocol import (
     ILayerClassifierProtocol,
 )
-from modules.shared.src.common.utility_common_layer_name import is_fx_layer
 from modules.shared.src.taxonomy_scripting_constant import (
     DIAGONAL_ANGLE_TOLERANCE,
     HORIZONTAL_ASPECT_RATIO_THRESHOLD,
@@ -15,6 +14,7 @@ from modules.shared.src.taxonomy_scripting_vo import (
     RevealStyleVO,
     ZLayer,
 )
+from modules.shared.src.utility_common_layer_name import is_fx_layer
 
 
 # ─── Block 1: Module Declaration ───

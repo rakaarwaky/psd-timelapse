@@ -27,7 +27,7 @@ import pytest
 
 from modules.compositor.src.root_compositor_container import CompositorContainer
 from modules.renderer.src.root_renderer_container import RendererContainer
-from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
+from modules.shared.src.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.taxonomy_renderer_vo import RenderDeviceConfigVO
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]

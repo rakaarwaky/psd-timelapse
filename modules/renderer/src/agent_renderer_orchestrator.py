@@ -21,10 +21,6 @@ from modules.renderer.src.contract_surface_manager_protocol import (
 from modules.renderer.src.contract_video_encoder_protocol import (
     IVideoEncoderProtocol,
 )
-from modules.shared.src.common.taxonomy_pipeline_state_vo import (
-    PipelineProgress,
-    PsdToMp4Config,
-)
 from modules.shared.src.contract_renderer_aggregate import (
     RendererAggregate,
 )
@@ -33,6 +29,10 @@ from modules.shared.src.contract_renderer_protocol import (
 )
 from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneFrame,
+)
+from modules.shared.src.taxonomy_pipeline_state_vo import (
+    PipelineProgress,
+    PsdToMp4Config,
 )
 from modules.shared.src.taxonomy_renderer_error import (
     RendererError,

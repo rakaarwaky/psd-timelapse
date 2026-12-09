@@ -6,8 +6,8 @@ does: it freezes at the last active-stage percentage.
 
 import pytest
 
-from modules.shared.src.common.taxonomy_common_vo import Uuid
-from modules.shared.src.common.taxonomy_pipeline_state_vo import (
+from modules.shared.src.taxonomy_common_vo import Uuid
+from modules.shared.src.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
 )

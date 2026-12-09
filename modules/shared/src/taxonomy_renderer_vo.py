@@ -14,8 +14,7 @@ from typing import Any, Final, Protocol, runtime_checkable
 import numpy as np
 from PIL import Image
 
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
+from modules.shared.src.taxonomy_common_vo import FilePath
 from modules.shared.src.taxonomy_compositor_cache_vo import (
     lru_lookup,
     lru_store_bounded,
@@ -28,6 +27,7 @@ from modules.shared.src.taxonomy_compositor_scene_vo import (
     CameraState,
     SceneLayer,
 )
+from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.taxonomy_renderer_constant import (
     RENDER_TEXTURE_CACHE_LIMIT,
 )

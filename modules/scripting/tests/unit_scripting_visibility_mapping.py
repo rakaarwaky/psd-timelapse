@@ -28,8 +28,8 @@ from modules.scripting.src.capabilities_psdtools_adapter import (
     CapabilitiesPsdToolsAdapter,
 )
 from modules.scripting.src.root_scripting_container import ScriptingContainer
-from modules.shared.src.common.taxonomy_common_vo import Opacity
-from modules.shared.src.common.taxonomy_path_vo import (
+from modules.shared.src.taxonomy_common_vo import Opacity
+from modules.shared.src.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
 )

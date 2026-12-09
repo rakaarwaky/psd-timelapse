@@ -4,19 +4,18 @@ import json
 import os
 from pathlib import Path
 
-from modules.shared.src.common.taxonomy_common_constant import (
+from modules.shared.src.contract_system_protocol import (
+    ISystemConfigurationProtocol,
+)
+from modules.shared.src.taxonomy_common_constant import (
     DEFAULT_FRAME_RATE,
     DEFAULT_HEIGHT,
     DEFAULT_WIDTH,
 )
-from modules.shared.src.common.taxonomy_common_error import ConfigurationError
-from modules.shared.src.common.taxonomy_common_vo import (
+from modules.shared.src.taxonomy_common_error import ConfigurationError
+from modules.shared.src.taxonomy_common_vo import (
     FilePath,
     FrameRate,
-)
-from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
-from modules.shared.src.contract_system_protocol import (
-    ISystemConfigurationProtocol,
 )
 from modules.shared.src.taxonomy_system_constant import (
     CONFIG_ENV_VAR,
@@ -40,6 +39,7 @@ from modules.shared.src.taxonomy_system_vo import (
     PresetVO,
     SystemConfigVO,
 )
+from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
 
 
 # ─── Block 1: Module Declaration ────────────────────────────────────────────────────

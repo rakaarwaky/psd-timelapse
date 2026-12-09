@@ -14,14 +14,14 @@ from collections.abc import Callable
 import pytest
 
 import modules.system.src.root_system_container as container_module
-from modules.shared.src.common.taxonomy_common_vo import (
-    FilePath,
-    Uuid,
-)
-from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineProgress
 from modules.shared.src.contract_system_protocol import (
     ISystemPipelineProtocol,
 )
+from modules.shared.src.taxonomy_common_vo import (
+    FilePath,
+    Uuid,
+)
+from modules.shared.src.taxonomy_pipeline_state_vo import PipelineProgress
 from modules.shared.src.taxonomy_system_vo import (
     RenderRequestVO,
     SystemPipelineResultVO,

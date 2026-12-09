@@ -18,10 +18,10 @@ from modules.debug.src.taxonomy_debug_vo import (
     DebugCursorFrameRequestVO,
     DebugFrameRequestVO,
 )
-from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.contract_rasterizer_protocol import (
     IRasterizerProtocol,
 )
+from modules.shared.src.taxonomy_common_vo import FilePath
 from modules.shared.src.taxonomy_compositor_vo import (
     CameraState,
 )

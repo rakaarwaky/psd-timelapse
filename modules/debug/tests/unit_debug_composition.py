@@ -19,9 +19,9 @@ from modules.debug.src.taxonomy_debug_vo import (
     DebugRequestVO,
     DebugSubdirVO,
 )
-from modules.shared.src.common.taxonomy_common_error import DomainValidationError
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.taxonomy_common_error import DomainValidationError
+from modules.shared.src.taxonomy_common_vo import FilePath
+from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
 
 
 def _impl() -> tuple[DebugAggregateImpl, dict[str, MagicMock]]:
@@ -55,7 +55,7 @@ def _patch_xdg_cache_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
 
     This prevents the tests from writing to or sweeping the real user cache.
     """
-    from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+    from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
 
     monkeypatch.setattr(
         XDGPaths,
@@ -137,7 +137,7 @@ def test_run_ui_dispatches_with_frame_index_and_output_path(
         out_path.write_text(
             json.dumps({"layers": [], "total_frames": 2}), encoding="utf-8"
         )
-        from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO
+        from modules.shared.src.taxonomy_path_vo import ManifestPathVO
 
         return ManifestPathVO(value=str(out_path))
 

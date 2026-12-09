@@ -2,18 +2,6 @@
 
 import unittest
 
-from modules.shared.src.common.taxonomy_common_error import (
-    CommonDomainError,
-    ConfigurationError,
-    DomainValidationError,
-    PipelineTimeoutError,
-    ResourceConflictError,
-    ResourceNotFoundError,
-)
-from modules.shared.src.common.taxonomy_pipeline_state_error import (
-    PipelineCancelledError,
-    PipelineStateError,
-)
 from modules.shared.src.taxonomy_animator_error import (
     AnimatorError,
     AnimatorManifestError,
@@ -28,6 +16,14 @@ from modules.shared.src.taxonomy_cli_error import (
     CliUsageError,
     UnknownCommandError,
 )
+from modules.shared.src.taxonomy_common_error import (
+    CommonDomainError,
+    ConfigurationError,
+    DomainValidationError,
+    PipelineTimeoutError,
+    ResourceConflictError,
+    ResourceNotFoundError,
+)
 from modules.shared.src.taxonomy_compositor_error import (
     CameraProjectionError,
     CompositorError,
@@ -35,6 +31,10 @@ from modules.shared.src.taxonomy_compositor_error import (
     MockupLayerError,
     PhotoshopUiAssetError,
     SceneAssemblyError,
+)
+from modules.shared.src.taxonomy_pipeline_state_error import (
+    PipelineCancelledError,
+    PipelineStateError,
 )
 from modules.shared.src.taxonomy_renderer_error import (
     CodecSelectionError,
