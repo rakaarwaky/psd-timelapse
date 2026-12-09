@@ -1,7 +1,7 @@
-"""Capability seam protocol for the Compositor visual-debug feature.
+"""Capability seam protocol for the Debug visual-debug feature.
 
 AES402 moves every per-verb verb off the single-entry-point
-``CompositorDebugAggregate.execute`` and onto this named protocol, so the
+``DebugAggregate.execute`` and onto this named protocol, so the
 concrete orchestrator can keep its dispatch arm delegating to one
 interface instead of one method per verb. The protocol speaks the layer
 boundary in taxonomy VOs only: frame requests are the composition
@@ -12,14 +12,14 @@ verb returns the rendered frames as a bare object the implementor narrows.
 
 from abc import ABC, abstractmethod
 
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.taxonomy_compositor_debug_vo import (
+from modules.debug.src.taxonomy_debug_vo import (
     DebugCursorFrameRequestVO,
     DebugFrameRequestVO,
 )
+from modules.shared.src.common.taxonomy_common_vo import FilePath
 
 
-class ICompositorDebugProtocol(ABC):
+class IDebugInspectionProtocol(ABC):
     """Public promise of the visual-debug composition and run capabilities."""
 
     @abstractmethod
@@ -47,4 +47,4 @@ class ICompositorDebugProtocol(ABC):
         ...
 
 
-__all__ = ["ICompositorDebugProtocol"]
+__all__ = ["IDebugInspectionProtocol"]

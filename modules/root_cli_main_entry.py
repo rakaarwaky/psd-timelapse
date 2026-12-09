@@ -450,14 +450,12 @@ def _cmd_manifest(args: list[str]) -> int:
 
 
 def build_debug_command() -> DebugCommand:
-    """Compose the debug command from the compositor debug aggregate."""
+    """Compose the debug command from the standalone debug member container."""
     from modules.cli.src.surface_cli_debug_command import DebugCommand
-    from modules.compositor.src.root_compositor_container import (
-        CompositorContainer,
-    )
+    from modules.debug.src.root_debug_container import DebugContainer
 
-    compositor = CompositorContainer()
-    return DebugCommand(compositor.debug_aggregate)
+    container = DebugContainer()
+    return DebugCommand(container.orchestrator)
 
 
 def _debug_inspect(debug_cmd: DebugCommand, subargs: list[str]) -> int:

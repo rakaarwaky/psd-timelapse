@@ -12,9 +12,6 @@ from modules.compositor.src.capabilities_camera_projection import (
     CapabilitiesCameraProjection,
 )
 from modules.compositor.src.capabilities_canvas_mapping import CapabilitiesCanvasMapping
-from modules.compositor.src.capabilities_compositor_debug import (
-    CompositorDebugAggregateImpl,
-)
 from modules.compositor.src.capabilities_compositor_frame_composition import (
     CapabilitiesCompositorFrameComposition,
 )
@@ -27,9 +24,6 @@ from modules.compositor.src.capabilities_compositor_runner import (
 from modules.compositor.src.capabilities_compositor_scene_assembly import (
     CapabilitiesCompositorSceneAssembly,
 )
-from modules.compositor.src.capabilities_debug_inspection import (
-    CapabilitiesDebugInspection,
-)
 from modules.compositor.src.capabilities_design_mockup import CapabilitiesDesignMockup
 from modules.compositor.src.capabilities_interaction_ui import CapabilitiesInteractionUI
 from modules.compositor.src.capabilities_photoshop_ui import CapabilitiesPhotoshopUI
@@ -38,9 +32,6 @@ from modules.compositor.src.contract_camera_projection_protocol import (
 )
 from modules.compositor.src.contract_canvas_mapping_protocol import (
     ICanvasMappingProtocol,
-)
-from modules.compositor.src.contract_compositor_debug_protocol import (
-    ICompositorDebugProtocol,
 )
 from modules.compositor.src.contract_compositor_frame_composition_protocol import (
     ICompositorFrameCompositionProtocol,
@@ -63,21 +54,12 @@ from modules.compositor.src.contract_photoshop_ui_protocol import (
 from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.contract_animator_aggregate import AnimatorAggregate
-from modules.shared.src.contract_animator_protocol import (
-    IAnimatorProtocol,
-)
 from modules.shared.src.contract_compositor_aggregate import (
     CompositorAggregate,
     CompositorDependencies,
 )
-from modules.shared.src.contract_compositor_debug_aggregate import (
-    CompositorDebugAggregate,
-)
 from modules.shared.src.contract_scripting_aggregate import (
     ScriptingAggregate,
-)
-from modules.shared.src.contract_scripting_protocol import (
-    IScriptingProtocol,
 )
 
 
@@ -98,7 +80,6 @@ class CompositorContainer:
             interaction_ui,
             photoshop_ui,
             design_mockup,
-            debug_inspection,
             run_planning,
             scene_assembly,
             frame_composition,
@@ -111,7 +92,6 @@ class CompositorContainer:
         self._photoshop_ui = photoshop_ui
         self._design_mockup = design_mockup
         self._camera_projection = camera_projection
-        self._debug_inspection = debug_inspection
         self._run_planning = run_planning
         self._scene_assembly = scene_assembly
         self._frame_composition = frame_composition
@@ -121,7 +101,6 @@ class CompositorContainer:
             photoshop_ui=photoshop_ui,
             design_mockup=design_mockup,
             camera_projection=camera_projection,
-            debug_inspection=debug_inspection,
             run_planning=run_planning,
             scene_assembly=scene_assembly,
             frame_composition=frame_composition,
@@ -139,16 +118,7 @@ class CompositorContainer:
             scene_assembly=scene_assembly,
             frame_composition=frame_composition,
         )
-        debug_aggregate: CompositorDebugAggregate = CompositorDebugAggregateImpl(
-            scripting=cast(IScriptingProtocol, scripting_aggregate),
-            animator=cast(IAnimatorProtocol, animator_aggregate),
-            design_mockup=design_mockup,
-            photoshop_ui=photoshop_ui,
-            interaction_ui=interaction_ui,
-            debug_inspection=debug_inspection,
-        )
         self._orchestrator = self._build_orchestrator(dependencies)
-        self._debug_aggregate = debug_aggregate
 
     @staticmethod
     def _create_capabilities() -> tuple[
@@ -157,7 +127,6 @@ class CompositorContainer:
         CapabilitiesInteractionUI,
         CapabilitiesPhotoshopUI,
         CapabilitiesDesignMockup,
-        CapabilitiesDebugInspection,
         CapabilitiesCompositorRunPlanning,
         CapabilitiesCompositorSceneAssembly,
         CapabilitiesCompositorFrameComposition,
@@ -168,19 +137,6 @@ class CompositorContainer:
         interaction_ui = CapabilitiesInteractionUI()
         photoshop_ui = CapabilitiesPhotoshopUI()
         design_mockup = CapabilitiesDesignMockup()
-        # Deferred import: the module chain this pulls in (the renderer
-        # package __init__ over the GPU blend/FBO value objects) touches the
-        # OpenGL platform layer at import time, which crashes on headless
-        # environments with no EGL/GL context. CapabilitiesDebugInspection
-        # does not need the adapter at construction time, so load it inside
-        # the method where the instance is actually wired up.
-        from modules.renderer.src.capabilities_rasterizer_adapter import (
-            SoftwareRasterizerAdapter,
-        )
-
-        debug_inspection = CapabilitiesDebugInspection(
-            rasterizer=SoftwareRasterizerAdapter()
-        )
         run_planning = CapabilitiesCompositorRunPlanning()
         scene_assembly = CapabilitiesCompositorSceneAssembly(
             design_mockup=design_mockup,
@@ -198,7 +154,6 @@ class CompositorContainer:
             interaction_ui,
             photoshop_ui,
             design_mockup,
-            debug_inspection,
             run_planning,
             scene_assembly,
             frame_composition,
@@ -212,7 +167,6 @@ class CompositorContainer:
         photoshop_ui: CapabilitiesPhotoshopUI,
         design_mockup: CapabilitiesDesignMockup,
         camera_projection: CapabilitiesCameraProjection,
-        debug_inspection: CapabilitiesDebugInspection,
         run_planning: CapabilitiesCompositorRunPlanning,
         scene_assembly: CapabilitiesCompositorSceneAssembly,
         frame_composition: CapabilitiesCompositorFrameComposition,
@@ -224,7 +178,6 @@ class CompositorContainer:
             "photoshop_ui": photoshop_ui,
             "design_mockup": design_mockup,
             "camera_projection": camera_projection,
-            "debug_inspection": debug_inspection,
             "run_planning": run_planning,
             "scene_assembly": scene_assembly,
             "frame_composition": frame_composition,
@@ -287,16 +240,6 @@ class CompositorContainer:
     def camera_projection(self) -> ICameraProjectionProtocol:
         """Return the injected Camera Projection capability."""
         return self._camera_projection
-
-    @property
-    def debug_inspection(self) -> ICompositorDebugProtocol:
-        """Return the visual-debug composition capability."""
-        return self._debug_inspection
-
-    @property
-    def debug_aggregate(self) -> CompositorDebugAggregate:
-        """Return the compositor debug aggregate wiring the four debug protocols."""
-        return self._debug_aggregate
 
     @property
     def run_planning(self) -> ICompositorRunPlanningProtocol:
