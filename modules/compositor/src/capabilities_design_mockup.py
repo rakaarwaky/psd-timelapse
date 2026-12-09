@@ -38,10 +38,12 @@ from modules.shared.src.taxonomy_compositor_constant import (
     REVEAL_CACHE_MAX_BYTES,
     SAFE_ZONE_FIT_FACTOR,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
-    RootLayerRecord,
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
     SceneTransform,
+)
+from modules.shared.src.taxonomy_compositor_vo import (
+    RootLayerRecord,
     ScreenSpaceTransform,
     animation_type_of,
     clean_layer_name,

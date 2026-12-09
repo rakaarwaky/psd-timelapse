@@ -101,7 +101,10 @@ except (ImportError, AttributeError):
 from PIL import Image
 
 from modules.shared.src.taxonomy_compositor_blend_vo import blend_nonnormal
-from modules.shared.src.taxonomy_compositor_vo import SceneFrame, SceneLayer
+from modules.shared.src.taxonomy_compositor_scene_vo import (
+    SceneFrame,
+    SceneLayer,
+)
 from modules.shared.src.taxonomy_renderer_vo import (
     layer_model_matrix,
     look_at,

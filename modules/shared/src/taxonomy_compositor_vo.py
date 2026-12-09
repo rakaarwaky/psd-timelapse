@@ -8,7 +8,7 @@ from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol, cast
 
 from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
@@ -26,6 +26,11 @@ from modules.shared.src.taxonomy_compositor_constant import (
     LAYERS_PANEL_WIDTH_RATIO,
     MIN_LAYERS_PANEL_HEIGHT,
     SAFE_ZONE_FIT_FACTOR,
+)
+from modules.shared.src.taxonomy_compositor_scene_vo import (
+    CameraState,
+    SceneLayer,
+    Vector3,
 )
 
 ColorTuple = tuple[int, int, int, int]
@@ -188,8 +193,9 @@ def lru_store_bounded[KeyT: Hashable, ValueT](
     while cache and (len(cache) > limit or tracked_total > max_bytes):
         _, dropped = cache.popitem(last=False)
         tracked_total -= sizeof(dropped)
-    cache._lru_tracked_bytes = tracked_total
-    cache._lru_tracked_count = len(cache)
+    _accounted_cache = cast("Any", cache)
+    _accounted_cache._lru_tracked_bytes = tracked_total
+    _accounted_cache._lru_tracked_count = len(cache)
 
 
 # ── Canvas Mapping & Camera Motion VOs ──
@@ -899,11 +905,9 @@ class CompositorResponseVO:
 
 
 __all__ = [
-    "DEFAULT_PLANE_CENTER",
     "BorderValue",
     "CameraKeyframe",
     "CameraMotion",
-    "CameraState",
     "CameraTimeline",
     "CanvasMapping",
     "CanvasRect",
@@ -926,14 +930,7 @@ __all__ = [
     "RasterLike",
     "RenderPass",
     "RootLayerRecord",
-    "Rotation3",
-    "Scale3",
-    "SceneFrame",
-    "SceneLayer",
-    "SceneLayerKind",
-    "SceneTransform",
     "ScreenSpaceTransform",
-    "Vector3",
     "animation_type_of",
     "as_float",
     "clean_layer_name",

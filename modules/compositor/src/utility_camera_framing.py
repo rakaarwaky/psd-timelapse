@@ -15,13 +15,15 @@ from modules.shared.src.taxonomy_compositor_constant import (
     OUTRO_CAMERA_RESIDUAL_ZOOM,
     OUTRO_CAMERA_SETTLE_FRAMES,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     CameraState,
-    CameraTimeline,
     Scale3,
     SceneLayer,
     SceneTransform,
     Vector3,
+)
+from modules.shared.src.taxonomy_compositor_vo import (
+    CameraTimeline,
     as_float,
     clean_layer_name,
 )

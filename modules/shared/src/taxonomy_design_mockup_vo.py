@@ -9,10 +9,12 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Final
 
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     CameraState,
-    CanvasMapping,
     SceneLayer,
+)
+from modules.shared.src.taxonomy_compositor_vo import (
+    CanvasMapping,
     ScreenSpaceTransform,
     as_float,
     select_keyframe_at_frame,

@@ -37,7 +37,9 @@ from modules.renderer.src.contract_video_encoder_protocol import (
 from modules.shared.src.contract_renderer_aggregate import (
     RendererAggregate,
 )
-from modules.shared.src.taxonomy_compositor_vo import SceneFrame
+from modules.shared.src.taxonomy_compositor_scene_vo import (
+    SceneFrame,
+)
 from modules.shared.src.taxonomy_renderer_vo import (
     RenderBackendKind,
 )

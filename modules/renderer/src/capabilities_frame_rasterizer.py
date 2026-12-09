@@ -12,7 +12,9 @@ from modules.renderer.src.utility_camera_relative_motion_blur import (
     accumulate_linear_light,
     interpolate_scene_frame,
 )
-from modules.shared.src.taxonomy_compositor_vo import SceneFrame
+from modules.shared.src.taxonomy_compositor_scene_vo import (
+    SceneFrame,
+)
 from modules.shared.src.taxonomy_renderer_vo import FrameBufferBytesVO
 
 

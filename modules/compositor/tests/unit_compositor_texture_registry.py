@@ -23,10 +23,12 @@ from modules.shared.src.taxonomy_compositor_constant import (
     TEXTURE_STORE_LIMIT,
     TEXTURE_STORE_MAX_BYTES,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
     SceneLayerKind,
     SceneTransform,
+)
+from modules.shared.src.taxonomy_compositor_vo import (
     raster_bytes,
 )
 from modules.shared.src.utility_texture_registry import (

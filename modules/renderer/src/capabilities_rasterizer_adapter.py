@@ -14,7 +14,9 @@ from PIL import Image
 from modules.shared.src.contract_rasterizer_protocol import (
     IRasterizerProtocol,
 )
-from modules.shared.src.taxonomy_compositor_vo import SceneFrame
+from modules.shared.src.taxonomy_compositor_scene_vo import (
+    SceneFrame,
+)
 from modules.shared.src.taxonomy_renderer_vo import SurfaceImageResolver
 from modules.shared.src.utility_software_rasterizer import (
     render_scene_software,

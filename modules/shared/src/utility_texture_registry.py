@@ -12,9 +12,11 @@ from modules.shared.src.taxonomy_compositor_constant import (
     TEXTURE_STORE_LIMIT,
     TEXTURE_STORE_MAX_BYTES,
 )
+from modules.shared.src.taxonomy_compositor_scene_vo import (
+    SceneLayer,
+)
 from modules.shared.src.taxonomy_compositor_vo import (
     RasterLike,
-    SceneLayer,
     lru_lookup,
     lru_store_bounded,
     raster_bytes,

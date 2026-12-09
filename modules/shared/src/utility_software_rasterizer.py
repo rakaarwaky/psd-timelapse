@@ -4,7 +4,7 @@ import numpy as np
 from PIL import Image
 
 from modules.shared.src.taxonomy_compositor_blend_vo import blend_nonnormal
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneFrame,
     SceneLayer,
 )

@@ -57,7 +57,9 @@ except (ImportError, AttributeError):
     glGenVertexArrays = glGetAttribLocation = None
     glGetUniformLocation = glUniformMatrix4fv = None
 
-from modules.shared.src.taxonomy_compositor_vo import SceneLayer
+from modules.shared.src.taxonomy_compositor_scene_vo import (
+    SceneLayer,
+)
 from modules.shared.src.taxonomy_renderer_vo import layer_model_matrix
 
 

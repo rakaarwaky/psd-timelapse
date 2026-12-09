@@ -14,7 +14,9 @@ from modules.renderer.src.taxonomy_renderer_fbo_accum_vo import (
 from modules.shared.src.taxonomy_compositor_blend_vo import (
     CompositorBlendHelper,
 )
-from modules.shared.src.taxonomy_compositor_vo import SceneFrame
+from modules.shared.src.taxonomy_compositor_scene_vo import (
+    SceneFrame,
+)
 from modules.shared.src.taxonomy_renderer_fbo_vo import (
     RendererFboHelper,
 )

@@ -28,10 +28,12 @@ from modules.shared.src.taxonomy_compositor_constant import (
     MOUSE_POINTER_HOTSPOT,
     MOUSE_POINTER_SIZE,
 )
+from modules.shared.src.taxonomy_compositor_scene_vo import (
+    SceneLayer,
+)
 from modules.shared.src.taxonomy_compositor_vo import (
     InteractionFrameContext,
     RootLayerRecord,
-    SceneLayer,
     as_float,
     is_layer_active_at_frame,
 )

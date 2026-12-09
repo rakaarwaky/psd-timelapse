@@ -16,16 +16,18 @@ from modules.compositor.src.capabilities_compositor_runner import (
 )
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.contract_compositor_aggregate import CompositorDependencies
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     CameraState,
-    CanvasMapping,
-    CanvasRect,
-    CompositedSceneVO,
     SceneFrame,
     SceneLayer,
     SceneLayerKind,
-    ScreenSpaceTransform,
     Vector3,
+)
+from modules.shared.src.taxonomy_compositor_vo import (
+    CanvasMapping,
+    CanvasRect,
+    CompositedSceneVO,
+    ScreenSpaceTransform,
 )
 
 

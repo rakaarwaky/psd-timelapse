@@ -31,7 +31,9 @@ from modules.shared.src.contract_renderer_aggregate import (
 from modules.shared.src.contract_renderer_protocol import (
     IRendererProtocol,
 )
-from modules.shared.src.taxonomy_compositor_vo import SceneFrame
+from modules.shared.src.taxonomy_compositor_scene_vo import (
+    SceneFrame,
+)
 from modules.shared.src.taxonomy_renderer_error import (
     RendererError,
 )

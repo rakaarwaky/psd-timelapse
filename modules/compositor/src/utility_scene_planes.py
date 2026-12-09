@@ -8,7 +8,7 @@ from modules.shared.src.taxonomy_compositor_constant import (
     CANVAS_COLOR,
     PANEL_COLOR,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     Scale3,
     SceneLayer,
     SceneLayerKind,

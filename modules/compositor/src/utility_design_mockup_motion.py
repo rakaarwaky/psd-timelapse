@@ -8,11 +8,13 @@ another utility.
 
 from collections.abc import Mapping, Sequence
 
-from modules.shared.src.taxonomy_compositor_vo import (
-    CanvasMapping,
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
     SceneLayerKind,
     Vector3,
+)
+from modules.shared.src.taxonomy_compositor_vo import (
+    CanvasMapping,
     animation_type_of,
     validate_visible_range,
 )

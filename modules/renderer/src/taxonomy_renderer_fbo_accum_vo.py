@@ -107,7 +107,9 @@ from modules.renderer.src.taxonomy_renderer_gl_vo import (
     _draw_scene_layer,
     shader_uniform_locations,
 )
-from modules.shared.src.taxonomy_compositor_vo import SceneFrame
+from modules.shared.src.taxonomy_compositor_scene_vo import (
+    SceneFrame,
+)
 from modules.shared.src.taxonomy_renderer_fbo_vo import (
     COLOR_BURN_FRAGMENT_SHADER,
     OVERLAY_FRAGMENT_SHADER,

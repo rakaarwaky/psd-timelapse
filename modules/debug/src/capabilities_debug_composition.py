@@ -67,6 +67,9 @@ from modules.shared.src.taxonomy_compositor_constant import (
     DOCUMENT_SAFE_INSET_PX,
 )
 from modules.shared.src.taxonomy_compositor_error import CompositorError
+from modules.shared.src.taxonomy_compositor_scene_vo import (
+    SceneLayer,
+)
 from modules.shared.src.taxonomy_compositor_vo import (
     DEFAULT_CAMERA_DISTANCE,
     CameraTimeline,
@@ -74,7 +77,6 @@ from modules.shared.src.taxonomy_compositor_vo import (
     CanvasRect,
     CompositedSceneVO,
     InteractionFrameContext,
-    SceneLayer,
     ScreenSpaceTransform,
 )
 from modules.shared.src.taxonomy_design_mockup_vo import (
