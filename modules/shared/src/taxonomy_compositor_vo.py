@@ -188,13 +188,8 @@ def lru_store_bounded[KeyT: Hashable, ValueT](
     while cache and (len(cache) > limit or tracked_total > max_bytes):
         _, dropped = cache.popitem(last=False)
         tracked_total -= sizeof(dropped)
-    try:
-        cache._lru_tracked_bytes = tracked_total  # type: ignore[attr-defined]
-        cache._lru_tracked_count = len(cache)  # type: ignore[attr-defined]
-    except AttributeError:
-        # A mapping type that refuses attributes (a plain dict) simply keeps
-        # the legacy rescan path: every call rebuilds the total from scratch.
-        pass
+    setattr(cache, "_lru_tracked_bytes", tracked_total)
+    setattr(cache, "_lru_tracked_count", len(cache))
 
 
 # ── 3D Scene & Camera VOs ──
