@@ -443,12 +443,13 @@ class RendererFboHelper:
         glBindVertexArray(vao)
         glActiveTexture(GL_TEXTURE0)
         glBindTexture(GL_TEXTURE_2D, accum_tex_ids[src_index])
-        glUniform1i(glGetUniformLocation(accum_prog, "accum_src"), 0)
+        locs = shader_uniform_locations(accum_prog)
+        glUniform1i(locs["accum_src"], 0)
         glActiveTexture(GL_TEXTURE1)
         glBindTexture(GL_TEXTURE_2D, sample_tex)
-        glUniform1i(glGetUniformLocation(accum_prog, "sample"), 1)
+        glUniform1i(locs["sample"], 1)
         glActiveTexture(GL_TEXTURE0)
-        glUniform1f(glGetUniformLocation(accum_prog, "weight"), weight)
+        glUniform1f(locs["weight"], weight)
         glBindFramebuffer(GL_FRAMEBUFFER, accum_fbo_ids[dst_index])
         glViewport(0, 0, width, height)
         glClear(GL_COLOR_BUFFER_BIT)
@@ -471,7 +472,7 @@ class RendererFboHelper:
         glBindVertexArray(vao)
         glActiveTexture(GL_TEXTURE0)
         glBindTexture(GL_TEXTURE_2D, accum_tex_ids[accum_index])
-        glUniform1i(glGetUniformLocation(resolve_prog, "accum_src"), 0)
+        glUniform1i(shader_uniform_locations(resolve_prog)["accum_src"], 0)
         glBindFramebuffer(GL_FRAMEBUFFER, sample_fbo)
         glViewport(0, 0, width, height)
         glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, None)
@@ -568,14 +569,17 @@ class RendererFboHelper:
         glUseProgram(prog)
         glBindVertexArray(vao)
 
-        # Uniform locations are resolved per call (cheap on most drivers, and
-        # keeps this helper stateless — no program-specific state to cache).
-        base_loc = glGetUniformLocation(prog, "base_texture")
-        src_loc = glGetUniformLocation(prog, "source_texture")
-        canvas_loc = glGetUniformLocation(prog, "canvas_size")
-        model_loc = glGetUniformLocation(prog, "model")
-        view_loc = glGetUniformLocation(prog, "view")
-        proj_loc = glGetUniformLocation(prog, "projection")
+        # Uniform locations come from the shared process-global cache in
+        # ``taxonomy_renderer_gl_vo``; the blend-specific keys (base_texture,
+        # canvas_size) are part of that cache's key set, so no per-call
+        # ``glGetUniformLocation`` round-trips are needed here.
+        locs = shader_uniform_locations(prog)
+        base_loc = locs["base_texture"]
+        src_loc = locs["source_texture"]
+        canvas_loc = locs["canvas_size"]
+        model_loc = locs["model"]
+        view_loc = locs["view"]
+        proj_loc = locs["projection"]
 
         # Bind base texture to TEXTURE0
         glActiveTexture(GL_TEXTURE0)

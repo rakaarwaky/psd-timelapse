@@ -70,6 +70,9 @@ class RendererGlHelper:
     # ``glGetUniformLocation`` is a driver round-trip; calling it every frame
     # for the same program wastes ~40–80 µs × 4 uniforms × N frames.
     # The program id is the key; locations are valid for the program's life.
+    # Unknown uniform names resolve to the GL sentinel (-1) and are cached
+    # alongside the valid ones, so each program pays the round-trip at most
+    # once.
     _UNIFORM_LOC_CACHE: ClassVar[dict[int, dict[str, int]]] = {}
 
     @staticmethod
@@ -86,6 +89,9 @@ class RendererGlHelper:
             "source_texture",
             "base_texture",
             "canvas_size",
+            "accum_src",
+            "sample",
+            "weight",
         )
         locs = {name: glGetUniformLocation(program, name) for name in names}
         RendererGlHelper._UNIFORM_LOC_CACHE[key] = locs
