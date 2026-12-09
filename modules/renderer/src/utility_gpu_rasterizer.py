@@ -234,7 +234,14 @@ def _resolve_pixels(layer: SceneLayer) -> Image.Image:
 def _bind_layer_texture(
     layer: SceneLayer, textures_to_delete: list[int]
 ) -> tuple[int, tuple[int, int]]:
-    """Bind the cached layer texture or upload it, returning its texture ID and size."""
+    """Bind the cached layer texture or upload it, returning its texture ID and size.
+
+    Textures larger than 2× the pipeline FBO are downsampled before upload
+    to cut the PCIe transfer and GPU memory footprint.  The returned size
+    is the *original* layer pixel dimensions so the model matrix keeps the
+    correct world-space extent; the GPU's GL_LINEAR filter interpolates the
+    smaller texture to the projected layer size.
+    """
     cache_key = surface_cache_key(layer)
     entry: tuple[int, int, int] | None = None
     if cache_key is not None:
@@ -248,6 +255,21 @@ def _bind_layer_texture(
         return tex_id, (width, height)
 
     img = _resolve_pixels(layer)
+    original_w, original_h = img.width, img.height
+
+    # Downsample oversized textures to 2× the pipeline FBO size.  A 6100×6100
+    # layer on a 1080×1920 FBO is 37 Mpx (147 MB) but the GPU only samples
+    # ~2 Mpx of it; the extra 18× is pure PCIe and VRAM waste.
+    # Guard: skip when the pipeline is not yet initialized (unit tests, or
+    # the BLANK_TEXTURE placeholder path) so the 1×1 blank stays 1×1.
+    if _PIPELINE.initialized:
+        pipeline_w, pipeline_h = _PIPELINE.size
+        if img.width > pipeline_w * 2 or img.height > pipeline_h * 2:
+            scale = min(pipeline_w * 2 / img.width, pipeline_h * 2 / img.height, 1.0)
+            new_w = max(1, round(img.width * scale))
+            new_h = max(1, round(img.height * scale))
+            img = img.resize((new_w, new_h), Image.LANCZOS)
+
     tex = glGenTextures(1)
     glBindTexture(GL_TEXTURE_2D, tex)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
@@ -264,7 +286,10 @@ def _bind_layer_texture(
         img.tobytes(),
     )
     tex_id = int(tex)
-    size = (img.width, img.height)
+    # Return the ORIGINAL dimensions so the model matrix projects the layer
+    # at its true world-space size; the GPU bilinearly filters the smaller
+    # texture up to that size.
+    size = (original_w, original_h)
 
     victims: list[int] = []
     if cache_key is None or img is BLANK_TEXTURE:

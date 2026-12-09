@@ -142,7 +142,7 @@ def test_run_blend_shader_pass_invokes_gl_pipeline(
     The pass must not clear the destination framebuffer (that would wipe
     accumulated content when dest_fbo is the default framebuffer, 0).
     """
-    import modules.shared.src.taxonomy_renderer_fbo_vo as fbo_vo
+    import modules.renderer.src.taxonomy_renderer_fbo_vo as fbo_vo
 
     monkeypatch.setattr(fbo_vo, "glDisable", MagicMock(name="glDisable"))
     monkeypatch.setattr(fbo_vo, "glUseProgram", MagicMock(name="glUseProgram"))

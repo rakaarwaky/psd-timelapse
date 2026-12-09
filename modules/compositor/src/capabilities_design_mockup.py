@@ -576,6 +576,7 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
         )
         cache_key = (layer_id, round(progress, 3), round(clipped, 3), destination)
         rendered = lru_lookup(self._reveal_cache, cache_key)
+        is_cache_hit = rendered is not None
         if rendered is None:
             rendered = self._apply_reveal_effects(
                 image, manifest_layer, silhouette_layer, destination, progress, clipped
@@ -589,7 +590,13 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
                 raster_bytes,
             )
         texture_path = request.texture_dir / f"{layer_id}-{request.frame_index:06d}.png"
-        rendered.save(texture_path)
+        # Skip the PNG encode+write on a reveal-cache hit: the file was already
+        # saved when this cache_key was first computed, and the in-memory store
+        # below keeps the image alive for the surface manager.  Re-writing
+        # ~147 MB of PNG bytes every frame for a motion-blur sub-sample that
+        # resolves to the same cache key is pure I/O waste.
+        if not is_cache_hit:
+            rendered.save(texture_path)
         store_texture(str(texture_path), rendered)
         return texture_path
 
