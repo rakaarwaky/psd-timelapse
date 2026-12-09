@@ -31,6 +31,7 @@ from modules.compositor.src.utility_design_mockup_motion import (
     plane_destination,
     scene_layer_kind,
     validated_motion_keyframe_index,
+    keyframe_at,
 )
 from modules.compositor.src.utility_psd_loader import (
     find_silhouette_layer,
@@ -43,6 +44,7 @@ from modules.shared.src.taxonomy_compositor_constant import (
     SAFE_ZONE_FIT_FACTOR,
 )
 from modules.shared.src.taxonomy_compositor_vo import (
+    RootLayerRecord,
     SceneLayer,
     SceneTransform,
     ScreenSpaceTransform,
@@ -65,6 +67,7 @@ from modules.shared.src.utility_design_mockup_geometry import (
     validate_document_viewport,
 )
 from modules.shared.src.utility_texture_registry import (
+    peek_texture,
     peek_texture_shared,
     store_texture,
 )
@@ -93,6 +96,9 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
         # reuses the same indexes.
         self._motion_index_source: Mapping[str, object] | None = None
         self._motion_index_cache: dict[str, MotionKeyframeIndex] | None = None
+        # LRU eviction is based on age, not scene identity. Reset these caches
+        # when a long-lived capability starts serving a different document.
+        self._active_scene_id: int | None = None
 
     # ─── Block 2: Module Contract ───
     def infer_scene_space(
@@ -116,6 +122,8 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
         scene_origin: tuple[int, int],
     ) -> Sequence[SceneLayer]:
         """Create base scene layers from extracted mockup planes."""
+        # Step 3.5: Drop another document's rasters before this scene writes.
+        self._reset_caches_for_scene(manifest_layers, layer_images)
         # Step 4: Ensure the texture output directory exists.
         texture_dir.mkdir(parents=True, exist_ok=True)
         # Step 5: Build one validated plane per manifest layer.
@@ -161,6 +169,8 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
         self, request: DesignMockupFrameRequest
     ) -> Sequence[SceneLayer]:
         """Build ordered, scaled, anchored, independent design mockup planes for one frame."""
+        # Step 10.5: Drop another document's rasters before this scene writes.
+        self._reset_caches_for_scene(request.manifest_layers, request.layer_images)
         # Step 11: Map base planes with per-frame reveal textures.
         mapped = self._map_frame_with_reveals(request)
         # Step 12: Scale the planes into the safe-zone world scale, using the
@@ -194,6 +204,42 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
     def __repr__(self) -> str:
         return "CapabilitiesDesignMockup()"
 
+    def _scene_identity(
+        self,
+        manifest_layers: Sequence[Mapping[str, object]],
+        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
+    ) -> int:
+        """Return one stable token for the document the request carries.
+
+        Two successive documents that share a layer id still differ in their
+        extracted pixels, so the token mixes the manifest id set with the
+        source-image identity each extraction produced (review/3 BE-005).
+        """
+        ids = tuple(sorted(str(layer.get("id", "")) for layer in manifest_layers))
+        image_ids = tuple(
+            sorted(
+                id(
+                    payload[1].image
+                    if isinstance(payload[1], RootLayerRecord)
+                    else payload[1]
+                )
+                for payload in layer_images.values()
+            )
+        )
+        return hash((ids, image_ids))
+
+    def _reset_caches_for_scene(
+        self,
+        manifest_layers: Sequence[Mapping[str, object]],
+        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
+    ) -> None:
+        """Clear the rasters when the request's document identity changes."""
+        scene_id = self._scene_identity(manifest_layers, layer_images)
+        if scene_id != self._active_scene_id:
+            self._reveal_cache.clear()
+            self._silhouette_cache.clear()
+            self._active_scene_id = scene_id
+
     def _plane_layer(
         self,
         manifest_layer: Mapping[str, object],
@@ -203,12 +249,26 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
         scene_origin: tuple[int, int],
         texture_dir: Path,
     ) -> SceneLayer:
-        """Build one static scene plane centered on its native bounds."""
+        """Build one static scene plane centered on its native bounds.
+
+        A manifest layer flagged ``visible: false`` is a hidden source layer:
+        it keeps a plane in the scene graph (so indexing stays stable) but the
+        plane is invisible, and it never trips preparation over a missing
+        extraction (review/3 BE-004).
+        """
+        layer_id = str(manifest_layer.get("id", ""))
+        layer_data = layer_images.get(layer_id)
         name = clean_layer_name(manifest_layer.get("name", ""))
-        layer_data = layer_images.get(name)
         if layer_data is None:
-            raise ValueError(f"Manifest layer {name!r} is missing from PSD")
-        layer_id = str(manifest_layer.get("id", name))
+            if manifest_layer.get("visible", True) is False:
+                return SceneLayer(
+                    layer_id=layer_id,
+                    name=name,
+                    kind=scene_layer_kind(manifest_layer, z_index),
+                    texture_path="",
+                    visible=False,
+                )
+            raise ValueError(f"Manifest layer {layer_id!r} is missing from PSD")
         image, texture_path = self._stored_plane_image(
             name, layer_id, layer_data, texture_dir
         )
@@ -224,10 +284,12 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
                 )
             ),
             blend_mode=str(manifest_layer.get("blend_mode") or "normal"),
-            mask_texture_path=_resolve_mask_texture_path(
-                manifest_layer, texture_dir
+            mask_texture_path=_resolve_mask_texture_path(manifest_layer, texture_dir),
+            visible=(
+                layer_data[1].is_visible
+                if isinstance(layer_data[1], RootLayerRecord)
+                else True
             ),
-            visible=True,
         )
 
     def _stored_plane_image(
@@ -238,7 +300,8 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
         texture_dir: Path,
     ) -> tuple[Image.Image, Path]:
         """Validate a raw layer entry and persist its RGBA base texture."""
-        raw_image = layer_data[1]
+        raw_image = _unwrap_layer_record(layer_data[1])
+        image = self._validated_raw_image(name, raw_image)
         if not isinstance(raw_image, Image.Image):
             raise TypeError(f"Layer {name!r} is not a Pillow image")
         image = raw_image.convert("RGBA")
@@ -329,6 +392,7 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
         if silhouette is None:
             return None
         (left, top, right, bottom), silhouette_image = silhouette
+        silhouette_image = _unwrap_layer_record(silhouette_image)
         origin_x, origin_y = request.scene_origin
         return (
             (
@@ -357,12 +421,13 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
         copies at its mutation boundary.
         """
         animator_layer = request.animator_layers.get(layer.layer_id, {})
-        layer_data = request.layer_images.get(
-            clean_layer_name(manifest.get("name", ""))
-        )
+        layer_id = str(manifest.get("id", ""))
+        layer_data = request.layer_images.get(layer_id)
         if layer_data is None or not isinstance(animator_layer, Mapping):
             return None
-        raw_image = self._validated_raw_image(layer.name, layer_data[1])
+        raw_image = self._validated_raw_image(
+            layer.name, _unwrap_layer_record(layer_data[1])
+        )
         destination = plane_destination(
             layer_data[0],
             request.scene_origin,
@@ -380,6 +445,11 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
             )
         else:
             texture_path = Path(layer.texture_path)
+        inline = peek_texture(str(texture_path))
+        if inline is None:
+            # The texture was evicted from the LRU cache; use the in-memory
+            # raw image from PSD extraction to keep the layer self-contained.
+            inline = raw_image.convert("RGBA")
         return SceneLayer(
             layer.layer_id,
             layer.name,
@@ -390,7 +460,7 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
             layer.blend_mode,
             layer.mask_texture_path,
             layer.visible,
-            image_data=peek_texture_shared(str(texture_path)),
+            image_data=inline,
         )
 
     def _validated_raw_image(self, name: str, raw_image: object) -> Image.Image:
@@ -568,6 +638,18 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
             str(manifest_layer.get("source_direction", "top")),
             self._silhouette_cache,
         )
+
+
+def _unwrap_layer_record(payload: object) -> object:
+    """Return the Pillow image behind one extracted layer payload.
+
+    Extraction wraps each layer in a :class:`RootLayerRecord` that carries the
+    stable id and visibility flag; every other payload (a bare image from a
+    test or the cache) is handed through untouched.
+    """
+    if isinstance(payload, RootLayerRecord):
+        return payload.image
+    return payload
 
 
 def _resolve_mask_texture_path(

@@ -89,7 +89,8 @@ def camera_target_for_layer(
     shots keep their framing until the camera pans to the next shot.
     """
     name = clean_layer_name(manifest_layer.get("name", ""))
-    layer_data = layer_images.get(name)
+    layer_id = str(manifest_layer.get("id", name))
+    layer_data = layer_images.get(layer_id)
     if layer_data is None:
         return scene_size[0] / 2.0, scene_size[1] / 2.0, 1.0
     bounds, _ = layer_data

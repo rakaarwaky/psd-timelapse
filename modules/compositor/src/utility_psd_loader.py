@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -12,7 +13,10 @@ from psd_tools import PSDImage
 from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.taxonomy_compositor_constant import PSD_EXTRACTION_MAX_BYTES
 from modules.shared.src.taxonomy_compositor_error import PsdExtractionBudgetError
-from modules.shared.src.taxonomy_compositor_vo import clean_layer_name
+from modules.shared.src.taxonomy_compositor_vo import (
+    RootLayerRecord,
+    clean_layer_name,
+)
 
 _LOGGER = logging.getLogger(LOGGER_NAME)
 
@@ -68,6 +72,49 @@ def _composite_group_fallback(group: object) -> Image.Image | None:
     return group_img
 
 
+def _is_root_layer_record(payload: object) -> bool:
+    """Return True when ``payload`` is a :class:`RootLayerRecord`.
+
+    Every module that touches an extracted layer must agree on the record's
+    shape. A duck-type check (no cross-module import) keeps the check local to
+    each module, and ``clip_brush_to_silhouette`` unwraps a record by the same
+    rule so an extracted silhouette still clips the artwork (review/3 BE-004).
+    """
+    return isinstance(payload, RootLayerRecord)
+
+
+def _unwrap_root_layer_record(payload: object) -> object:
+    """Return the Pillow image behind an extracted layer payload."""
+    if isinstance(payload, RootLayerRecord):
+        return payload.image
+    return payload
+
+
+def _generate_layer_id(layer: object, index: int, depth: int) -> str:
+    """Return the same stable layer id the Scripting stage emits.
+
+    The Scripting adapter keys its manifest layers on this exact token
+    (``layer_<psd-layer-id>`` when the document carries a usable numeric id,
+    else ``layer_<depth>_<index>``), so the extraction map and the manifest
+    agree on one stable identifier that two identically-named layers in one
+    document can never share.
+    """
+    layer_id = getattr(layer, "layer_id", None)
+    if isinstance(layer_id, int) and layer_id >= 0:
+        return f"layer_{layer_id}"
+    return f"layer_{depth}_{index}"
+
+
+def _clean_name(raw: object) -> str:
+    """Return the null-stripped display name the Scripting stage sanitizes.
+
+    Mirrors the Scripting ``sanitize_name`` rule (control characters removed,
+    edge whitespace trimmed) so the display name an extraction carries is the
+    one the manifest and the Layers-panel rows resolve.
+    """
+    return re.sub(r"[\x00-\x1f\x7f]", "", str(raw)).strip()
+
+
 def _try_get_layer_image(layer: object) -> Image.Image | None:
     """Return a composite image for a PSD layer, falling back to topil()."""
     try:
@@ -95,7 +142,7 @@ def load_psd_root_layers(
     *,
     max_bytes: int = PSD_EXTRACTION_MAX_BYTES,
 ) -> dict[str, tuple[tuple[int, int, int, int], object]]:
-    """Load visible root-level layers from a PSD file.
+    """Load every root-level layer, keyed on the stable Scripting ``layer_<id>``.
 
     Every visible root raster is decoded and retained simultaneously (plus an
     RGBA conversion), so scene memory scales with the sum of layer pixel
@@ -105,12 +152,18 @@ def load_psd_root_layers(
     and against the actual converted image sizes before retention (a bbox that
     undershot the real raster is caught too). Exceeding the budget raises
     ``PsdExtractionBudgetError`` with the layer and totals that tripped it.
+
+    Each layer is extracted exactly once and identified by the same canonical
+    ``layer_id`` the Scripting stage writes into its manifest, so two root
+    layers that share a display name no longer alias to one set of pixels
+    (review/3 BE-003). Hidden layers are kept and flagged so the compositor
+    can skip their planes without failing scene preparation (review/3 BE-004).
     """
     psd = PSDImage.open(psd_path)
     layers: dict[str, tuple[tuple[int, int, int, int], object]] = {}
     estimated_total = 0
     decoded_total = 0
-    for layer in psd:
+    for index, layer in enumerate(psd):
         if not layer.is_visible():
             continue
         cleaned = clean_layer_name(layer.name)
@@ -127,18 +180,29 @@ def load_psd_root_layers(
                 "PSD_EXTRACTION_MAX_BYTES."
             )
         image = _try_get_layer_image(layer)
-        if image is not None:
-            rgba = image.convert("RGBA")
-            decoded_total += rgba.width * rgba.height * 4
-            if decoded_total > max_bytes:
-                raise PsdExtractionBudgetError(
-                    f"PSD {psd_path} exceeds the {max_bytes}-byte decoded-"
-                    f"layer budget at visible root layer {cleaned!r} "
-                    f"({decoded_total} decoded bytes retained so far, larger "
-                    "than its bounding-box estimate). Split the document or "
-                    "raise PSD_EXTRACTION_MAX_BYTES."
-                )
-            layers[cleaned] = (bbox, rgba)
+        if image is None:
+            continue
+        layer_id = _generate_layer_id(layer, index, 0)
+        rgba = image.convert("RGBA")
+        decoded_total += rgba.width * rgba.height * 4
+        if decoded_total > max_bytes:
+            raise PsdExtractionBudgetError(
+                f"PSD {psd_path} exceeds the {max_bytes}-byte decoded-layer "
+                f"budget at visible root layer {cleaned!r} "
+                f"({decoded_total} decoded bytes retained so far, larger "
+                "than its bounding-box estimate). Split the document or "
+                "raise PSD_EXTRACTION_MAX_BYTES."
+            )
+        layers[layer_id] = (
+            bbox,
+            RootLayerRecord(
+                layer_id=layer_id,
+                bbox=bbox,
+                image=rgba,
+                is_visible=layer.is_visible(),
+                display_name=cleaned,
+            ),
+        )
     return layers
 
 
@@ -146,13 +210,21 @@ def find_silhouette_layer(
     layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
     manifest_layers: Sequence[Mapping[str, object]],
 ) -> tuple[tuple[int, int, int, int], object] | None:
-    """Find the first static manifest layer that has a rendered image."""
+    """Find the first visible static manifest layer that has a rendered image."""
     for layer in manifest_layers:
         if str(layer.get("animation_type", "none")).lower() != "none":
             continue
-        name = clean_layer_name(layer.get("name", ""))
-        if name in layer_images:
-            return layer_images[name]
+        if layer.get("visible", True) is False:
+            continue
+        layer_id = str(layer.get("id", ""))
+        record = layer_images.get(layer_id)
+        if record is None:
+            continue
+        # A hidden static layer must not act as the mockup silhouette source.
+        payload = record[1]
+        if isinstance(payload, RootLayerRecord) and not payload.is_visible:
+            continue
+        return record
     return None
 
 

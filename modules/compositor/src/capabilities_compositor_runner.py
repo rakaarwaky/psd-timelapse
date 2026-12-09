@@ -140,7 +140,8 @@ class CompositorCapability(ICompositorProtocol):
 
     def prepare_scene(self, psd_path: Path, work_dir: Path) -> CompositedSceneVO:
         """Plan manifests and resolve the run-static scene description."""
-        self._acquire_run()
+        # The start of a logical run clears a previous run's cancellation.
+        self._acquire_run(new_run=True)
         try:
             return self._execute_preparation(psd_path, work_dir)
         finally:
@@ -165,7 +166,15 @@ class CompositorCapability(ICompositorProtocol):
             self._release_run()
 
     # ─── Block 3: Module Helpers ───
-    def _acquire_run(self) -> None:
+    def _acquire_run(self, new_run: bool = False) -> None:
+        """Take the stage reservation, clearing cancellation only for a new run.
+
+        Cancellation is a property of the logical run that started at
+        ``prepare_scene``, not of each stage reservation (review/3 BE-008). A
+        ``cancel()`` issued in the gap between ``prepare_scene`` and
+        ``iter_frames`` must survive the streaming stage, so only the start of
+        a new run re-arms the flag.
+        """
         st = self._state
         with st.run_lock:
             if st.active:
@@ -173,14 +182,14 @@ class CompositorCapability(ICompositorProtocol):
                     "A compositor pipeline already processes one video"
                 )
             st.active = True
-            st.cancel_requested = False
+            if new_run:
+                st.cancel_requested = False
 
     def _release_run(self) -> None:
         st = self._state
         with st.run_lock:
             st.active = False
             st.stage = PipelineStage.IDLE
-            st.cancel_requested = False
 
     def _emit_progress(
         self,
@@ -222,9 +231,7 @@ class CompositorCapability(ICompositorProtocol):
             )
         return source_path
 
-    def _execute_preparation(
-        self, psd_path: Path, work_dir: Path
-    ) -> CompositedSceneVO:
+    def _execute_preparation(self, psd_path: Path, work_dir: Path) -> CompositedSceneVO:
         self._guard_idle_stage()
         planning = self._run_planning
         assembler = self._scene_assembly

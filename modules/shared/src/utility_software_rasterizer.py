@@ -61,7 +61,9 @@ def _warp_layer_onto_canvas(
         pass
 
 
-def _blend_nonnormal(base_img: Image.Image, overlay_img: Image.Image, mode: str) -> Image.Image:
+def _blend_nonnormal(
+    base_img: Image.Image, overlay_img: Image.Image, mode: str
+) -> Image.Image:
     """Blend *overlay_img* over *base_img* with a non-normal Photoshop blend mode.
 
     Delegates to the shared taxonomy VO so the CPU software rasterizer and the
@@ -94,8 +96,31 @@ def _rasterize_visible_layer(
     if layer.blend_mode != "normal":
         min_x, min_y, max_x, max_y = bbox
         region = canvas.crop((min_x, min_y, max_x, max_y))
-        blended = _blend_nonnormal(region, image, layer.blend_mode)
-        canvas.paste(blended, (min_x, min_y), mask=blended)
+        # Warp the layer into the bbox region so it matches the region size
+        # before blending; blend_nonnormal requires same-size RGBA inputs.
+        src_points = [
+            (0.0, 0.0),
+            (0.0, float(image.height)),
+            (float(image.width), float(image.height)),
+            (float(image.width), 0.0),
+        ]
+        dst_points_box = [(p[0] - min_x, p[1] - min_y) for p in dst_points]
+        try:
+            coeffs = _cached_perspective_coeffs(tuple(src_points), tuple(dst_points_box))
+            warped = image.transform(
+                (max_x - min_x, max_y - min_y),
+                Image.Transform.PERSPECTIVE,
+                coeffs,
+                Image.Resampling.BILINEAR,
+            )
+        except (np.linalg.LinAlgError, OSError, TypeError, ValueError, ZeroDivisionError):
+            warped = image.resize((max_x - min_x, max_y - min_y), Image.Resampling.BILINEAR)
+        blended = _blend_nonnormal(region, warped, layer.blend_mode)
+        # ``blended`` already carries the correct source-over alpha from
+        # ``blend_nonnormal``; use ``alpha_composite`` (which honours that
+        # alpha) rather than ``paste(mask=blended)`` which would double-
+        # apply alpha and darken / blacken the layer edges.
+        canvas.alpha_composite(blended, (min_x, min_y))
     else:
         _warp_layer_onto_canvas(canvas, image, dst_points, bbox)
 

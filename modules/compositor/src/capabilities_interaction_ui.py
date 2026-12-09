@@ -30,9 +30,9 @@ from modules.shared.src.taxonomy_compositor_constant import (
 )
 from modules.shared.src.taxonomy_compositor_vo import (
     InteractionFrameContext,
+    RootLayerRecord,
     SceneLayer,
     as_float,
-    clean_layer_name,
     is_layer_active_at_frame,
 )
 from modules.shared.src.utility_texture_registry import (
@@ -116,14 +116,18 @@ class CapabilitiesInteractionUI(IInteractionUIProtocol):
     def _layer_image_for(
         self, context: InteractionFrameContext, manifest: Mapping[str, object]
     ) -> tuple[tuple[int, int, int, int], Image.Image] | None:
-        layer_name = clean_layer_name(manifest.get("name", ""))
-        layer_data = context.layer_images.get(layer_name)
+        layer_id = str(manifest.get("id", ""))
+        layer_data = context.layer_images.get(layer_id)
         if layer_data is None:
             return None
-        bbox, candidate_image = layer_data
-        if not isinstance(candidate_image, Image.Image):
+        bbox, payload = layer_data
+        if isinstance(payload, RootLayerRecord):
+            image = payload.image
+        else:
+            image = payload
+        if not isinstance(image, Image.Image):
             return None
-        return bbox, candidate_image
+        return bbox, image
 
     def _overlay_assets(
         self,

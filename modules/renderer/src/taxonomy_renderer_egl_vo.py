@@ -24,6 +24,17 @@ from __future__ import annotations
 
 import ctypes
 import os
+from typing import TYPE_CHECKING
+
+# _GLError: stub for except-blocks that catch it. When OpenGL is available
+# the real OpenGL.error.Error is used; otherwise this stub class is the
+# fallback. TYPE_CHECKING keeps mypy from seeing two definitions.
+if TYPE_CHECKING:
+    from OpenGL.error import Error as _GLError
+else:
+    class _GLError(Exception):
+        """Stub for OpenGL.error.Error when the EGL import failed."""
+
 
 try:
     from OpenGL.EGL import (
@@ -55,7 +66,8 @@ try:
         eglInitialize,
         eglMakeCurrent,
     )
-    from OpenGL.error import Error as _GLError
+    from OpenGL.error import Error as _GLErrorReal
+    _GLError = _GLErrorReal
     _egl_available = True
 except (ImportError, AttributeError):
     # PyOpenGL's EGL platform probe calls eglQueryString on a None display
@@ -74,9 +86,6 @@ except (ImportError, AttributeError):
     eglBindAPI = eglChooseConfig = eglCreateContext = None
     eglCreatePbufferSurface = eglGetDisplay = eglGetError = None
     eglInitialize = eglMakeCurrent = None
-
-    class _GLError(Exception):
-        """Stub for OpenGL.error.Error when the EGL import failed."""
 
 # EGL constants not provided by PyOpenGL's high-level wrappers.
 # EGL_PLATFORM_DEVICE_EXT selects the device platform for

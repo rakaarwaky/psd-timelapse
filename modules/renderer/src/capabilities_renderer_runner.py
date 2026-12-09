@@ -13,6 +13,15 @@ from pathlib import Path
 from threading import Event, Lock
 from typing import Final
 
+from modules.renderer.src.contract_frame_rasterizer_protocol import (
+    IFrameRasterizerProtocol,
+)
+from modules.renderer.src.contract_render_context_protocol import (
+    IRenderContextProtocol,
+)
+from modules.renderer.src.contract_surface_manager_protocol import (
+    ISurfaceManagerProtocol,
+)
 from modules.renderer.src.contract_video_encoder_protocol import (
     IVideoEncoderProtocol,
 )
@@ -78,9 +87,9 @@ class RendererCapability(IRendererProtocol):
 
     def __init__(
         self,
-        render_context: object,
-        surface_manager: object,
-        frame_rasterizer: object,
+        render_context: IRenderContextProtocol,
+        surface_manager: ISurfaceManagerProtocol,
+        frame_rasterizer: IFrameRasterizerProtocol,
         video_encoder: IVideoEncoderProtocol,
     ) -> None:
         self._render_context = render_context
