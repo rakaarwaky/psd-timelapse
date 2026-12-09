@@ -143,6 +143,16 @@ def test_run_ui_dispatches_with_frame_index_and_output_path(
 
     mocks["scripting"].orchestrate = fake_orchestrate
 
+    def fake_animator_orchestrate(*, manifest_path, output_path, psd_path):
+        out_path = Path(output_path.value)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(
+            json.dumps({"layers": {}, "total_frames": 2}), encoding="utf-8"
+        )
+        return out_path
+
+    mocks["animator"].orchestrate = fake_animator_orchestrate
+
     request = DebugRequestVO(
         operation=DebugOperationVO.RUN_UI,
         file_path=PsdFilePathVO(value=str(psd)),
