@@ -61,7 +61,9 @@ def _warp_layer_onto_canvas(
         pass
 
 
-def _blend_nonnormal(base_img: Image.Image, overlay_img: Image.Image, mode: str) -> Image.Image:
+def _blend_nonnormal(
+    base_img: Image.Image, overlay_img: Image.Image, mode: str
+) -> Image.Image:
     """Blend *overlay_img* over *base_img* with a non-normal Photoshop blend mode.
 
     Delegates to the shared taxonomy VO so the CPU software rasterizer and the
@@ -114,7 +116,11 @@ def _rasterize_visible_layer(
         except (np.linalg.LinAlgError, OSError, TypeError, ValueError, ZeroDivisionError):
             warped = image.resize((max_x - min_x, max_y - min_y), Image.Resampling.BILINEAR)
         blended = _blend_nonnormal(region, warped, layer.blend_mode)
-        canvas.paste(blended, (min_x, min_y), mask=blended)
+        # ``blended`` already carries the correct source-over alpha from
+        # ``blend_nonnormal``; use ``alpha_composite`` (which honours that
+        # alpha) rather than ``paste(mask=blended)`` which would double-
+        # apply alpha and darken / blacken the layer edges.
+        canvas.alpha_composite(blended, (min_x, min_y))
     else:
         _warp_layer_onto_canvas(canvas, image, dst_points, bbox)
 
