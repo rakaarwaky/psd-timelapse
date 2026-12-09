@@ -57,15 +57,15 @@ def test_camera_matched_motion_stays_single_sample() -> None:
     assert weights == (1.0,)
 
 
-def test_fast_relative_motion_uses_five_centered_weighted_samples() -> None:
+def test_fast_relative_motion_uses_three_centered_weighted_samples() -> None:
     samples, weights = centered_shutter_samples(
         _frame(0, 0.0, 0.0),
         _frame(1, 100.0, 0.0),
         _frame(2, 200.0, 0.0),
     )
     positions = [sample.layers[0].transform.position.x for sample in samples]
-    assert positions == [80.0, 90.0, 100.0, 110.0, 120.0]
-    assert weights == (0.08, 0.22, 0.40, 0.22, 0.08)
+    assert positions == [85.0, 100.0, 115.0]
+    assert weights == (0.15, 0.70, 0.15)
 
 
 def test_visibility_cut_disables_temporal_sampling() -> None:

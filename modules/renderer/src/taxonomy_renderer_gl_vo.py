@@ -16,7 +16,7 @@ its lock and its texture cache stay in
 from __future__ import annotations
 
 import ctypes
-from typing import Any
+from typing import Any, ClassVar, cast
 
 import numpy as np
 
@@ -66,11 +66,23 @@ from modules.renderer.src.taxonomy_renderer_vo import layer_model_matrix
 class RendererGlHelper:
     """Namespace class holding the stateless OpenGL primitives."""
 
+    # AES404-exception (RENDER-07): process-global GL uniform-location cache.
+    # ``glGetUniformLocation`` is a driver round-trip; calling it every frame
+    # for the same program wastes ~40–80 µs × 4 uniforms × N frames.
+    # The program id is the key; locations are valid for the program's life.
+    _UNIFORM_LOC_CACHE: ClassVar[dict[int, dict[str, int]]] = {}
+
     @staticmethod
     def shader_uniform_locations(program: object) -> dict[str, Any]:
-        """Resolve shader uniform locations."""
+        """Resolve shader uniform locations, cached per program id."""
+        key = int(cast("int | float", program))
+        cached = RendererGlHelper._UNIFORM_LOC_CACHE.get(key)
+        if cached is not None:
+            return cached
         names = ("view", "projection", "model", "source_texture")
-        return {name: glGetUniformLocation(program, name) for name in names}
+        locs = {name: glGetUniformLocation(program, name) for name in names}
+        RendererGlHelper._UNIFORM_LOC_CACHE[key] = locs
+        return locs
 
     @staticmethod
     def _quad_geometry_arrays() -> tuple[np.ndarray, np.ndarray]:
