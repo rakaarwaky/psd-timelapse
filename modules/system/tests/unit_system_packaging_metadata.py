@@ -28,7 +28,7 @@ def _project_version(document: dict[str, object]) -> object:
 
 def _module_pyprojects() -> list[Path]:
     paths = sorted((_REPO_ROOT / "modules").glob("*/pyproject.toml"))
-    assert len(paths) == 8, f"expected 8 module pyprojects, found {len(paths)}"
+    assert len(paths) == 9, f"expected 9 module pyprojects, found {len(paths)}"
     return paths
 
 

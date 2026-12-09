@@ -71,15 +71,15 @@ State: Done — FR-001..FR-005 shipped and green. Current gate: `uv run --python
 | Risk | None |
 | Updated | 2026-11-24 |
 
-### FR-COMPOSITOR-007: Compositor debug protocol
+### FR-COMPOSITOR-007: ~~Compositor debug protocol~~ (moved to `modules/debug`)
 
 | Aspect | Detail |
 |--------|--------|
-| State | Done |
-| Done | `CompositorDebugAggregate` now implements both `CompositorDebugAggregateProtocol` and `ICompositorDebugProtocol` in `capabilities_compositor_debug.py`. Residual `AES502` on `contract_compositor_debug_aggregate.py` documented as a scanner rule collision.  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
+| State | Moved |
+| Done | The debug capability was extracted into `modules/debug/` as a first-class member. See [modules/debug/BACKLOG.md](../debug/BACKLOG.md) for its task tracking. The compositor no longer owns any debug code.
 | In Progress | None |
 | Risk | None |
-| Updated | 2026-11-24 |
+| Updated | 2026-11-25 |
 
 ### FR-COMPOSITOR-008: Compositor frame composition
 

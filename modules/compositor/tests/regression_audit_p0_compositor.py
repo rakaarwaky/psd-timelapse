@@ -19,16 +19,19 @@ from pathlib import Path
 from typing import Final
 
 import pytest
-from PIL import Image
-
 from modules.compositor.src.capabilities_compositor_debug import (
     CompositorDebugAggregateImpl,
 )
-from modules.compositor.src.capabilities_compositor_scene_assembly import (
-    CapabilitiesCompositorSceneAssembly,
-)
 from modules.compositor.src.capabilities_debug_inspection import (
     CapabilitiesDebugInspection,
+)
+from modules.shared.src.taxonomy_compositor_debug_vo import (
+    DebugCursorFrameRequestVO,
+)
+from PIL import Image
+
+from modules.compositor.src.capabilities_compositor_scene_assembly import (
+    CapabilitiesCompositorSceneAssembly,
 )
 from modules.compositor.src.capabilities_interaction_ui import CapabilitiesInteractionUI
 from modules.compositor.src.taxonomy_compositor_preparation_vo import (
@@ -41,9 +44,6 @@ from modules.compositor.src.utility_manifest_ui import (
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.contract_rasterizer_protocol import IRasterizerProtocol
-from modules.shared.src.taxonomy_compositor_debug_vo import (
-    DebugCursorFrameRequestVO,
-)
 from modules.shared.src.taxonomy_compositor_error import CompositorError
 from modules.shared.src.taxonomy_compositor_vo import (
     CanvasMapping,
