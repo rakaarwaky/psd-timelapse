@@ -183,3 +183,26 @@ def test_scene_rejects_invalid_timeline(
 
     with pytest.raises(ValueError):
         dataclasses.replace(base, total_frames=total_frames, fps=fps)
+
+
+def test_iter_frames_reuses_one_scene_camera_timeline(tmp_path: Path) -> None:
+    """Every frame feeds the camera sampler THE SAME prebuilt timeline.
+
+    The frame-composition capability builds the scene's ``CameraTimeline``
+    once (identity-keyed on the scene's manifest list) and passes it to each
+    per-frame camera sample instead of letting the sampler re-parse the
+    manifest per frame.
+    """
+    orchestrator = _orchestrator(tmp_path)
+    scene = _scene(tmp_path, total_frames=4)
+
+    list(orchestrator.iter_frames(scene))
+
+    camera_projection = orchestrator._frame_composition._camera_projection
+    timelines = [
+        call.kwargs.get("timeline")
+        for call in camera_projection.compute_frame_camera_state.call_args_list
+    ]
+    assert len(timelines) == 4
+    assert all(timeline is not None for timeline in timelines)
+    assert all(timeline is timelines[0] for timeline in timelines)

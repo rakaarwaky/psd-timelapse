@@ -21,6 +21,13 @@ from modules.shared.src.common.taxonomy_common_constant import (
 
 # ── Memory ──
 DEFAULT_MEMORY_LIMIT_MB: Final = 512
+# PSD extraction materializes every visible root raster (plus its RGBA
+# conversion) at once, so scene memory scales with the sum of layer pixel
+# areas rather than the compressed file size. The decoded-layer budget ties
+# that peak to the run's memory limit: extraction refuses a document whose
+# visible root layers would already claim it, with an actionable error,
+# instead of letting the process die mid-render (or mid-composite).
+PSD_EXTRACTION_MAX_BYTES: Final = DEFAULT_MEMORY_LIMIT_MB * 1024 * 1024
 
 # ── Resolution ──
 DEFAULT_WIDTH: Final = _DEFAULT_WIDTH
@@ -479,6 +486,7 @@ __all__ = [
     "OUTRO_CAMERA_SETTLE_FRAMES",
     "PANEL_COLOR",
     "PHOTOSHOP_UI_PALETTE",
+    "PSD_EXTRACTION_MAX_BYTES",
     "REFERENCE_SIZE",
     "REVEAL_AXIS_X",
     "REVEAL_AXIS_Y",
