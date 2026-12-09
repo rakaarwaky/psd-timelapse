@@ -234,6 +234,25 @@ class UICompositeSpec:
     rows_offset: tuple[int, int] = (0, 0)
 
 
+@dataclass(frozen=True)
+class InteractionSpriteVO:
+    """Two small interaction sprites: cursor arrow + brush ring.
+
+    Replaces the full-canvas transparent overlay that was allocated, drawn
+    with ``ImageDraw``, PNG-encoded, and uploaded as a texture every frame.
+    Each sprite is a small opaque image (cursor: 96×96; brush ring:
+    variable) positioned in output-frame pixel coordinates.  The GPU
+    rasterizer draws them as two small quads at the projected position;
+    the CPU software rasterizer composites them onto the canvas in memory.
+    """
+
+    cursor_image: object | None = None
+    cursor_position: tuple[float, float] = (0.0, 0.0)
+    brush_image: object | None = None
+    brush_position: tuple[float, float] = (0.0, 0.0)
+    brush_radius: float = 0.0
+
+
 @dataclass
 class EglPipelineState:
     """Typed container for process-global EGL/GL pipeline state.
@@ -581,6 +600,7 @@ __all__ = [
     "AspectRatio",
     "EncodingConfig",
     "FrameBufferBytesVO",
+    "InteractionSpriteVO",
     "QualityPresetVO",
     "RecordingParams",
     "RenderBackendKind",

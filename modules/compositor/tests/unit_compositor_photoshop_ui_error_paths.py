@@ -159,11 +159,12 @@ def test_none_animation_type_does_not_raise(tmp_path: Path) -> None:
     """animation_type 'none' passes the validation gate without raising.
 
     ``none`` is not in ``ANIMATED_TEXTURE_TYPES`` so the active-layer gate returns
-    False and the loop exits cleanly — no overlay is drawn and no error is raised.
-    The stored texture is a fully transparent plane.
+    False and the loop exits cleanly — no sprite is produced and no error is
+    raised.  The returned VO is empty (no cursor, no brush).
     """
     context = _make_interaction_context(tmp_path)
     context.manifest_layers[0]["animation_type"] = "none"
     cap = CapabilitiesInteractionUI()
-    path = cap.generate_interaction_ui(context, 50)
-    assert path.name == "interaction-000050.png"
+    sprite = cap.generate_interaction_ui(context, 50)
+    assert sprite.cursor_image is None
+    assert sprite.brush_image is None

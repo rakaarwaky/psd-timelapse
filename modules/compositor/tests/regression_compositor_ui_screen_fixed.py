@@ -39,6 +39,7 @@ from modules.compositor.src.taxonomy_compositor_vo import (
     ScreenSpaceTransform,
 )
 from modules.renderer.src.taxonomy_renderer_vo import (
+    InteractionSpriteVO,
     layer_model_matrix,
     look_at,
     perspective,
@@ -134,7 +135,7 @@ def _orchestrator(cameras: list[CameraState]) -> CompositorOrchestrator:
         None,
     )
     interaction_ui = MagicMock()
-    interaction_ui.generate_interaction_ui.return_value = Path("cur.png")
+    interaction_ui.generate_interaction_ui.return_value = InteractionSpriteVO()
     dependencies = CompositorDependencies(
         scripting=MagicMock(),
         animator=MagicMock(),

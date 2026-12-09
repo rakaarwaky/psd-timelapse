@@ -19,6 +19,7 @@ from PIL import Image
 from modules.debug.src.capabilities_debug_composition import (
     DebugAggregateImpl,
 )
+from modules.renderer.src.taxonomy_renderer_vo import InteractionSpriteVO
 from modules.shared.src.taxonomy_common_vo import FilePath
 from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
 
@@ -44,12 +45,14 @@ def _aggregate(tmp_path: Path) -> DebugAggregateImpl:
     )
     design_mockup = MagicMock()
     design_mockup.adaptive_safe_zone_transform.return_value = MagicMock()
+    interaction_ui = MagicMock()
+    interaction_ui.generate_interaction_ui.return_value = InteractionSpriteVO()
     return DebugAggregateImpl(
         scripting=scripting,
         animator=animator,
         design_mockup=design_mockup,
         photoshop_ui=MagicMock(),
-        interaction_ui=MagicMock(),
+        interaction_ui=interaction_ui,
         debug_inspection=MagicMock(),
     )
 

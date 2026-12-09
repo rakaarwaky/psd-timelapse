@@ -702,17 +702,19 @@ class DebugAggregateImpl(DebugAggregate, IDebugInspectionProtocol):
             canvas_mapping=assets.mapping,
         )
         for idx in target_indices:
-            cursor_path = self._interaction_ui.generate_interaction_ui(context, idx)
+            sprite = self._interaction_ui.generate_interaction_ui(context, idx)
             frame_out = out_dir / f"cursor-frame-{idx:04d}.png"
-            self._debug_inspection.compose_cursor_frame(
-                DebugCursorFrameRequestVO(
-                    output_path=FilePath(value=str(frame_out)),
-                    cursor_path=(
-                        FilePath(value=str(cursor_path)) if cursor_path else None
-                    ),
-                    frame_index=idx,
-                )
-            )
+            canvas = Image.new("RGBA", DEBUG_OUTPUT_SIZE, (0, 0, 0, 0))
+            if sprite.cursor_image is not None:
+                cx, cy = int(sprite.cursor_position[0]), int(sprite.cursor_position[1])
+                cursor_img = cast(Image.Image, sprite.cursor_image)
+                canvas.alpha_composite(cursor_img, dest=(cx, cy))
+            if sprite.brush_image is not None:
+                bx, by = int(sprite.brush_position[0]), int(sprite.brush_position[1])
+                brush_img = cast(Image.Image, sprite.brush_image)
+                half = brush_img.width // 2
+                canvas.alpha_composite(brush_img, dest=(bx - half, by - half))
+            canvas.save(frame_out)
             print(f"Rendered cursor debug frame {idx} -> {frame_out}")
 
 

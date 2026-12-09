@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from pathlib import Path
 
 from modules.compositor.src.contract_camera_projection_protocol import (
     ICameraProjectionProtocol,
@@ -43,9 +42,9 @@ from modules.compositor.src.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
 from modules.compositor.src.utility_texture_registry import (
-    peek_texture_shared,
     with_inline_pixels,
 )
+from modules.renderer.src.taxonomy_renderer_vo import InteractionSpriteVO
 
 
 class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol):
@@ -89,7 +88,7 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
         )
         # Step 4: Render and wrap the UI shell, rows strip, and interaction
         # overlay planes.
-        ui_layers, interaction_layer = self._build_frame_overlays(
+        ui_layers, interaction_layers = self._build_frame_overlays(
             scene, frame_index, camera_state, frame_layers
         )
         # Step 5: Assemble the ordered plane stack into the immutable descriptor.
@@ -99,7 +98,7 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
                 canvas_plane,
                 *with_inline_pixels(frame_layers),
                 *ui_layers,
-                interaction_layer,
+                *interaction_layers,
             ),
             camera=camera_state,
             output_size=scene.output_size,
@@ -218,13 +217,14 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
         frame_index: int,
         camera_state: CameraState,
         frame_layers: Sequence[SceneLayer],
-    ) -> tuple[list[SceneLayer], SceneLayer]:
+    ) -> tuple[list[SceneLayer], list[SceneLayer]]:
         """Render and wrap the Photoshop UI shell, rows strip, and interaction overlays.
 
-        Returns ``(ui_layers, interaction_layer)`` where ``ui_layers`` is a
+        Returns ``(ui_layers, interaction_layers)`` where ``ui_layers`` is a
         list of one or two ``SceneLayer`` objects (the shell base and, when
-        the rows band is non-trivial, the rows strip) and ``interaction_layer``
-        is the cursor/brush overlay.
+        the rows band is non-trivial, the rows strip) and ``interaction_layers``
+        is a list of up to two small sprite ``SceneLayer`` objects (cursor +
+        brush ring) positioned at their projected output-frame coordinates.
         """
         # Step 1: Generate the Photoshop UI shell and rows textures.
         shell_image, rows_image = self._photoshop_ui.generate_photoshop_ui(
@@ -235,26 +235,26 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
             scene.doc_canvas_rect,
             scene.total_frames,
         )
-        # Step 2: Generate the cursor/brush interaction overlay texture.
-        interaction_path = self._build_interaction_overlay(
+        # Step 2: Resolve the cursor/brush interaction sprites.
+        interaction_sprites = self._build_interaction_sprites(
             scene, frame_index, camera_state, frame_layers
         )
         # Step 3: Wrap the shell and rows into ordered scene planes.
         ui_layers = self._make_ui_layers(scene, shell_image, rows_image, frame_index, camera_state)
-        interaction_layer = self._make_interaction_layer(scene, interaction_path, camera_state)
-        return ui_layers, interaction_layer
+        interaction_layers = self._make_interaction_layers(scene, interaction_sprites, camera_state)
+        return ui_layers, interaction_layers
 
-    def _build_interaction_overlay(
+    def _build_interaction_sprites(
         self,
         scene: CompositedSceneVO,
         frame_index: int,
         camera_state: CameraState,
         frame_layers: Sequence[SceneLayer],
-    ) -> Path:
-        """Generate the cursor/brush overlay texture for one frame.
+    ) -> InteractionSpriteVO:
+        """Resolve the cursor/brush interaction sprites for one frame.
 
         The live camera and this frame's design planes ride along so the
-        overlay projects its anchors through the SAME camera as the artwork
+        sprites project their anchors through the SAME camera as the artwork
         (t_9f672973: the static screen mapping desynced cursor from pan).
         """
         interaction_context = InteractionFrameContext(
@@ -331,30 +331,69 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
 
         return shell_layout(output_size).rows_region[1]
 
-    def _make_interaction_layer(
+    def _make_interaction_layers(
         self,
         scene: CompositedSceneVO,
-        interaction_path: Path,
+        sprites: InteractionSpriteVO,
         camera_state: CameraState,
-    ) -> SceneLayer:
-        """Build the cursor and brush interaction overlay plane."""
+    ) -> list[SceneLayer]:
+        """Build small sprite layers for the cursor and brush ring.
+
+        Each sprite is a small textured quad positioned at its projected
+        output-frame coordinate, replacing the full-canvas transparent
+        overlay that was allocated, PNG-encoded, and uploaded per frame.
+        The GPU rasterizer draws them as small quads; the CPU software
+        rasterizer composites them onto the canvas in memory.
+
+        The world position is derived from the screen-space position: at
+        ``z=100`` with the ``output_plane_world_scale`` the plane maps one
+        world unit to ``scale`` screen pixels at the frame center, so a
+        screen offset of ``(sx, sy)`` from the origin is
+        ``(sx / scale, sy / scale)`` in world units.
+        """
+        layers: list[SceneLayer] = []
         scale = scene.mapping.output_plane_world_scale(camera_state, plane_z=100.0)
-        return SceneLayer(
-            layer_id="interaction-overlay",
-            name="Cursor and Brush UI",
-            kind=SceneLayerKind.CURSOR,
-            texture_path=str(interaction_path),
-            image_data=peek_texture_shared(str(interaction_path)),
-            transform=SceneTransform(
-                position=Vector3(
-                    camera_state.position.x,
-                    camera_state.position.y,
-                    100.0,
-                ),
-                scale=Scale3(scale, scale, 1.0),
-            ),
-            visible=True,
-        )
+        if sprites.cursor_image is not None:
+            cursor_x, cursor_y = sprites.cursor_position
+            layers.append(
+                SceneLayer(
+                    layer_id="interaction-cursor",
+                    name="Cursor Sprite",
+                    kind=SceneLayerKind.CURSOR,
+                    texture_path="",
+                    image_data=sprites.cursor_image,
+                    transform=SceneTransform(
+                        position=Vector3(
+                            cursor_x / scale,
+                            cursor_y / scale,
+                            100.0,
+                        ),
+                        scale=Scale3(scale, scale, 1.0),
+                    ),
+                    visible=True,
+                )
+            )
+        if sprites.brush_image is not None:
+            brush_x, brush_y = sprites.brush_position
+            layers.append(
+                SceneLayer(
+                    layer_id="interaction-brush",
+                    name="Brush Ring Sprite",
+                    kind=SceneLayerKind.CURSOR,
+                    texture_path="",
+                    image_data=sprites.brush_image,
+                    transform=SceneTransform(
+                        position=Vector3(
+                            brush_x / scale,
+                            brush_y / scale,
+                            100.0,
+                        ),
+                        scale=Scale3(scale, scale, 1.0),
+                    ),
+                    visible=True,
+                )
+            )
+        return layers
 
     @staticmethod
     def _scaled_plane_transform(

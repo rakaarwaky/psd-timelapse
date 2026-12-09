@@ -171,9 +171,40 @@ def test_bench_full_compositor_single_frame_pipeline(benchmark, tmp_path):
             screen_transform=_SCREEN_TRANSFORM,
             canvas_mapping=frame_mapping,
         )
-        interaction_path = interaction_ui.generate_interaction_ui(
+        interaction_sprite = interaction_ui.generate_interaction_ui(
             interaction_context, 45
         )
+        interaction_layers = []
+        if interaction_sprite.cursor_image is not None:
+            interaction_layers.append(
+                SceneLayer(
+                    layer_id="interaction-cursor",
+                    name="Cursor Sprite",
+                    kind=SceneLayerKind.CURSOR,
+                    texture_path="",
+                    image_data=interaction_sprite.cursor_image,
+                    transform=SceneTransform(
+                        position=Vector3(0.0, 0.0, 100.0),
+                        scale=Scale3(1.0, 1.0, 1.0),
+                    ),
+                    visible=True,
+                )
+            )
+        if interaction_sprite.brush_image is not None:
+            interaction_layers.append(
+                SceneLayer(
+                    layer_id="interaction-brush",
+                    name="Brush Ring Sprite",
+                    kind=SceneLayerKind.CURSOR,
+                    texture_path="",
+                    image_data=interaction_sprite.brush_image,
+                    transform=SceneTransform(
+                        position=Vector3(0.0, 0.0, 100.0),
+                        scale=Scale3(1.0, 1.0, 1.0),
+                    ),
+                    visible=True,
+                )
+            )
         layers_tuple = (
             SceneLayer(
                 layer_id="bg",
@@ -210,16 +241,7 @@ def test_bench_full_compositor_single_frame_pipeline(benchmark, tmp_path):
                 visible=True,
                 ui_composite=(ui_rows, (0, 0)) if ui_rows is not None else None,
             ),
-            SceneLayer(
-                layer_id="interaction",
-                name="Interaction UI",
-                kind=SceneLayerKind.CURSOR,
-                texture_path=str(interaction_path),
-                transform=SceneTransform(
-                    position=Vector3(0.0, 0.0, 100.0), scale=Scale3(1.0, 1.0, 1.0)
-                ),
-                visible=True,
-            ),
+            *interaction_layers,
         )
         scene_frame = SceneFrame(
             layers=tuple(with_inline_pixels(layers_tuple)),
