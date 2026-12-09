@@ -48,8 +48,10 @@ try:
         GL_ONE_MINUS_SRC_ALPHA,
         GL_RGBA,
         GL_SRC_ALPHA,
+        GL_TEXTURE0,
         GL_TRUE,
         GL_UNSIGNED_BYTE,
+        glActiveTexture,
         glBindFramebuffer,
         glBindVertexArray,
         glBlendFunc,
@@ -82,7 +84,9 @@ except (ImportError, AttributeError):
     GL_LEQUAL = None
     GL_ONE_MINUS_SRC_ALPHA = None
     GL_RGBA = GL_SRC_ALPHA = None
+    GL_TEXTURE0 = None
     GL_TRUE = GL_UNSIGNED_BYTE = None
+    glActiveTexture = None
     glBindFramebuffer = glBindVertexArray = None
     glBlendFunc = glClear = None
     glClearColor = glDeleteBuffers = None
@@ -95,6 +99,7 @@ except (ImportError, AttributeError):
 from PIL import Image
 
 from modules.renderer.src.taxonomy_renderer_blend_vo import (
+    _CPU_FALLBACK_MODES,
     _delete_textures,
     _set_layer_blend_state,
 )
@@ -104,12 +109,20 @@ from modules.renderer.src.taxonomy_renderer_gl_vo import (
 )
 from modules.shared.src.taxonomy_compositor_vo import SceneFrame
 from modules.shared.src.taxonomy_renderer_fbo_vo import (
+    COLOR_BURN_FRAGMENT_SHADER,
+    OVERLAY_FRAGMENT_SHADER,
+    blit_fbo,
+    compile_blend_shader,
     create_accum_fbo_pair,
+    create_blend_fbo,
+    delete_blend_fbo,
     run_accum_shader,
+    run_blend_shader_pass,
     run_resolve_shader,
 )
 from modules.shared.src.taxonomy_renderer_vo import (
     SurfaceImageResolver,
+    layer_model_matrix,
     look_at,
     perspective,
 )
@@ -135,6 +148,10 @@ class RendererFboAccumHelper:
         "vbo",
         "ebo",
         "active",
+        "overlay_blend_program",
+        "color_burn_blend_program",
+        "blend_base_fbo",
+        "blend_base_tex",
     )
 
 
@@ -152,6 +169,10 @@ class RendererFboAccumHelper:
             "vbo": 0,
             "ebo": 0,
             "active": False,
+            "overlay_blend_program": 0,
+            "color_burn_blend_program": 0,
+            "blend_base_fbo": 0,
+            "blend_base_tex": 0,
         }
 
 
@@ -214,6 +235,11 @@ class RendererFboAccumHelper:
         RendererFboAccumHelper._delete_gl_resource(state["ebo"], glDeleteBuffers)
         RendererFboAccumHelper._delete_gl_resource(state["accum_program"], glDeleteProgram)
         RendererFboAccumHelper._delete_gl_resource(state["resolve_program"], glDeleteProgram)
+        if state["overlay_blend_program"]:
+            RendererFboAccumHelper._delete_gl_resource(state["overlay_blend_program"], glDeleteProgram)
+        if state["color_burn_blend_program"]:
+            RendererFboAccumHelper._delete_gl_resource(state["color_burn_blend_program"], glDeleteProgram)
+        delete_blend_fbo(state["blend_base_fbo"], state["blend_base_tex"])
         state["fbo_ids"] = []
         state["tex_ids"] = []
         state["sample_fbo_id"] = 0
@@ -223,7 +249,30 @@ class RendererFboAccumHelper:
         state["vao"] = 0
         state["vbo"] = 0
         state["ebo"] = 0
+        state["overlay_blend_program"] = 0
+        state["color_burn_blend_program"] = 0
+        state["blend_base_fbo"] = 0
+        state["blend_base_tex"] = 0
         state["active"] = False
+
+
+    @staticmethod
+    def _ensure_blend_resources(
+        state: dict[str, Any], width: int, height: int
+    ) -> None:
+        """Lazy-init the blend shader programs and the base FBO for FX layers."""
+        if state["overlay_blend_program"] == 0:
+            state["overlay_blend_program"] = compile_blend_shader(
+                OVERLAY_FRAGMENT_SHADER
+            )
+        if state["color_burn_blend_program"] == 0:
+            state["color_burn_blend_program"] = compile_blend_shader(
+                COLOR_BURN_FRAGMENT_SHADER
+            )
+        if state["blend_base_fbo"] == 0:
+            state["blend_base_fbo"], state["blend_base_tex"] = create_blend_fbo(
+                width, height
+            )
 
 
     @staticmethod
@@ -249,19 +298,69 @@ class RendererFboAccumHelper:
         glDepthFunc(GL_LEQUAL)
         glUseProgram(pipeline.program)
         glBindVertexArray(pipeline.vao)
+        view = look_at(scene_frame.camera)
+        projection = perspective(scene_frame.camera, (width, height))
         for layer in scene_frame.layers:
             if not layer.visible:
                 continue
             _tex_id, texture_size = bind_layer_texture(layer, textures_to_delete)
-            _set_layer_blend_state(
-                layer,
-                (width, height),
-                textures_to_delete,
-                fbo_id=state["sample_fbo_id"],
-                scene_frame=scene_frame,
-                resolve_fn=resolve_fn,
-            )
-            _draw_scene_layer(layer, locations, texture_size)
+
+            if layer.blend_mode in _CPU_FALLBACK_MODES:
+                # GPU-native blend pass for overlay / color_burn
+                RendererFboAccumHelper._ensure_blend_resources(state, width, height)
+                # Copy current sample FBO (base) to blend base FBO
+                blit_fbo(
+                    state["sample_fbo_id"],
+                    state["blend_base_fbo"],
+                    width,
+                    height,
+                )
+                # Pick the right blend program
+                blend_prog = (
+                    state["overlay_blend_program"]
+                    if layer.blend_mode == "overlay"
+                    else state["color_burn_blend_program"]
+                )
+                model = layer_model_matrix(
+                    layer, texture_size[0], texture_size[1]
+                )
+                # Run blend shader: base (blend_base) + layer -> sample_fbo
+                run_blend_shader_pass(
+                    blend_prog,
+                    pipeline.vao,
+                    state["blend_base_tex"],
+                    _tex_id,
+                    state["sample_fbo_id"],
+                    model,
+                    view,
+                    projection,
+                    (width, height),
+                    width,
+                    height,
+                )
+                # Restore main pipeline state so subsequent layers draw correctly
+                glUseProgram(pipeline.program)
+                glBindVertexArray(pipeline.vao)
+                glActiveTexture(GL_TEXTURE0)
+                glUniform1i(locations["source_texture"], 0)
+                glUniformMatrix4fv(locations["view"], 1, GL_TRUE, view)
+                glUniformMatrix4fv(locations["projection"], 1, GL_TRUE, projection)
+                glEnable(GL_BLEND)
+                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+                glEnable(GL_DEPTH_TEST)
+                glDepthFunc(GL_LEQUAL)
+                glBindFramebuffer(GL_FRAMEBUFFER, state["sample_fbo_id"])
+                glViewport(0, 0, width, height)
+            else:
+                _set_layer_blend_state(
+                    layer,
+                    (width, height),
+                    textures_to_delete,
+                    fbo_id=state["sample_fbo_id"],
+                    scene_frame=scene_frame,
+                    resolve_fn=resolve_fn,
+                )
+                _draw_scene_layer(layer, locations, texture_size)
 
 
     @staticmethod
