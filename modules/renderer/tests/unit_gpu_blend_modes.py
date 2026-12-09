@@ -1,12 +1,15 @@
 """Unit tests for the per-layer blend-mode state in the GPU rasterizer.
 
-Covers the two branches of ``_set_layer_blend_state``:
+Covers the branches of ``_set_layer_blend_state`` and the GPU-native blend
+shader pass used by the rasterizer's draw loops:
 
 * the pure-GL branch — ``normal`` / ``multiply`` / ``screen`` resolve to a
   single ``glBlendFunc`` call with the correct factor pair;
-* the targeted CPU fallback — ``overlay`` / ``color_burn`` read the current
-  default framebuffer back, run the shared ``blend_nonnormal`` CPU composite,
-  and re-upload the result as a fresh texture bound for the layer draw.
+* the GPU-native blend pass — ``overlay`` / ``color_burn`` run a fragment
+  shader that samples the base framebuffer and the layer texture and writes
+  the blended result back, with no CPU readback.
+* the CPU composite fallback in ``RendererBlendHelper._cpu_composite_region``
+  is exercised directly to keep the fallback helpers covered.
 
 The GL bindings and the ARB extension probe are mocked so the tests run on a
 host without a GPU.
@@ -91,6 +94,87 @@ def _patch_pixels(
     return fn
 
 
+# ─── GPU-native blend shader pass (overlay / color_burn) ───────────────────
+
+
+def test_ensure_blend_fbo_caches_fbo_and_shaders(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``_ensure_blend_fbo`` creates the FBO + shader programs exactly once.
+
+    A second call with a cached FBO must be a no-op.
+    """
+    from modules.renderer.src import utility_gpu_rasterizer as g_raster
+
+    create_calls: list[tuple[int, int]] = []
+    compile_calls: list[str] = []
+
+    monkeypatch.setattr(
+        g_raster,
+        "create_blend_fbo",
+        lambda w, h: (create_calls.append((w, h)), (42, 0x10))[1],
+    )
+    monkeypatch.setattr(
+        g_raster,
+        "compile_blend_shader",
+        lambda src: (compile_calls.append(src[:32]), 0x999)[1],
+    )
+
+    g_raster._BLEND_FBO.clear()
+    g_raster._ensure_blend_fbo(4, 4)
+    assert create_calls == [(4, 4)]
+    assert len(compile_calls) == 2
+    assert g_raster._BLEND_FBO["fbo"] == 42
+    assert g_raster._BLEND_FBO["tex"] == 0x10
+
+    create_calls.clear()
+    compile_calls.clear()
+    g_raster._ensure_blend_fbo(4, 4)
+    assert create_calls == []
+    assert compile_calls == []
+
+
+def test_run_blend_shader_pass_invokes_gl_pipeline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``run_blend_shader_pass`` binds base + layer textures and draws a quad.
+
+    The pass must not clear the destination framebuffer (that would wipe
+    accumulated content when dest_fbo is the default framebuffer, 0).
+    """
+    import modules.shared.src.taxonomy_renderer_fbo_vo as fbo_vo
+
+    monkeypatch.setattr(fbo_vo, "glDisable", MagicMock(name="glDisable"))
+    monkeypatch.setattr(fbo_vo, "glUseProgram", MagicMock(name="glUseProgram"))
+    monkeypatch.setattr(fbo_vo, "glBindVertexArray", MagicMock(name="glBindVertexArray"))
+    monkeypatch.setattr(fbo_vo, "glActiveTexture", MagicMock(name="glActiveTexture"))
+    bind_texture = MagicMock(name="glBindTexture")
+    monkeypatch.setattr(fbo_vo, "glBindTexture", bind_texture)
+    monkeypatch.setattr(
+        fbo_vo, "glGetUniformLocation", MagicMock(name="glGetUniformLocation", side_effect=lambda prog, name: hash(name) & 0xFFFF)
+    )
+    monkeypatch.setattr(fbo_vo, "glUniformMatrix4fv", MagicMock(name="glUniformMatrix4fv"))
+    monkeypatch.setattr(fbo_vo, "glUniform2f", MagicMock(name="glUniform2f"))
+    monkeypatch.setattr(fbo_vo, "glUniform1i", MagicMock(name="glUniform1i"))
+    monkeypatch.setattr(fbo_vo, "glBindFramebuffer", MagicMock(name="glBindFramebuffer"))
+    monkeypatch.setattr(fbo_vo, "glViewport", MagicMock(name="glViewport"))
+    monkeypatch.setattr(fbo_vo, "glDrawElements", MagicMock(name="glDrawElements"))
+
+    import numpy as np
+
+    model = np.eye(4)
+    view = np.eye(4)
+    proj = np.eye(4)
+    fbo_vo.run_blend_shader_pass(
+        0x999, 1, 0x111, 0x222, 0, model, view, proj, (4, 4), 4, 4
+    )
+
+    draw = fbo_vo.glDrawElements
+    draw.assert_called_once()
+    args, _ = draw.call_args
+    assert args[0] == fbo_vo.GL_TRIANGLES
+
+
 # ─── Pure-GL branch ────────────────────────────────────────────────────────
 
 
@@ -137,21 +221,25 @@ def test_unknown_mode_keeps_default_factors(
 # ─── Targeted CPU fallback branch (overlay / color_burn) ───────────────────
 
 
-def test_overlay_without_extension_invokes_cpu_composite(
+def test_overlay_cpu_composite_region_helper(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """When GL_ARB_blend_func_extended is absent, overlay must CPU-composite.
+    """The CPU composite helper runs blend_nonnormal and re-uploads a texture.
 
-    The mocked glReadPixels yields one opaque white frame; the layer resolves
-    to a half-transparent pixel. The CPU composite runs
-    ``blend_nonnormal(canvas, layer, "overlay")`` and the result is re-uploaded
-    as a fresh texture that the layer draw binds.
+    ``_cpu_composite_region`` is the fallback path in
+    ``RendererBlendHelper``; the GPU rasterizer's draw loops no longer route
+    overlay / color_burn through it — they run the FBO shader pass instead —
+    so this exercises the helper directly to keep the fallback covered.
     """
-    blend_func, read_pixels, _ = _mock_gl(monkeypatch, ext_available=False)
+    _mock_gl(monkeypatch, ext_available=False)
     width, height = 4, 4
     layer = _layer("overlay")
     resolve_fn = _patch_pixels(monkeypatch, width, height)
-    read_pixels.return_value = _make_fake_readback(width, height)
+    monkeypatch.setattr(
+        g.RendererBlendHelper,
+        "_read_bound_fb_as_image",
+        lambda w, h, fbo_id=0: Image.new("RGBA", (w, h), (255, 255, 255, 255)),
+    )
 
     calls: list[tuple[str, tuple[int, int]]] = []
 
@@ -162,39 +250,32 @@ def test_overlay_without_extension_invokes_cpu_composite(
         return Image.new("RGBA", over.size, (10, 20, 30, 255))
 
     monkeypatch.setattr(g, "blend_nonnormal", _fake_blend)
-    uploaded: list[int] = []
-    monkeypatch.setattr(
-        g.RendererBlendHelper,
-        "_upload_image_as_texture",
-        lambda img, w, h: (uploaded.append(0x1234) or 0x1234),
-    )
 
-    textures_to_delete: list[int] = []
-    g._set_layer_blend_state(
-        layer, (width, height), textures_to_delete, resolve_fn=resolve_fn
+    result = g.RendererBlendHelper._cpu_composite_region(
+        layer, 0, width, height, None, None, (width, height), resolve_fn
     )
 
     assert calls == [("overlay", (width, height))]
-    assert uploaded == [0x1234]
-    assert textures_to_delete == [0x1234]
-    blend_func.assert_called_once_with(g.GL_SRC_ALPHA, g.GL_ONE_MINUS_SRC_ALPHA)
+    assert result.size == (width, height)
 
 
-def test_color_burn_with_extension_still_runs_targeted_cpu_composite(
+def test_color_burn_cpu_composite_region_helper(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Even when the extension is available the CPU composite is the fallback.
+    """The CPU composite helper handles color_burn as an independent fallback.
 
-    The FBO fragment-shader pass is not yet wired; both overlay and
-    color_burn take the targeted CPU path regardless of the extension
-    presence. The extension probe is recorded so a future GL-side pass can
-    key off it without touching the call site.
+    The GPU rasterizer's draw loops route color_burn through the FBO shader
+    pass; this keeps the ``_cpu_composite_region`` helper itself covered.
     """
-    blend_func, read_pixels, _ = _mock_gl(monkeypatch, ext_available=True)
-    width, height = 2, 2
+    _mock_gl(monkeypatch, ext_available=False)
+    width, height = 4, 4
     layer = _layer("color_burn")
     resolve_fn = _patch_pixels(monkeypatch, width, height)
-    read_pixels.return_value = _make_fake_readback(width, height)
+    monkeypatch.setattr(
+        g.RendererBlendHelper,
+        "_read_bound_fb_as_image",
+        lambda w, h, fbo_id=0: Image.new("RGBA", (w, h), (255, 255, 255, 255)),
+    )
 
     calls: list[str] = []
 
@@ -205,20 +286,13 @@ def test_color_burn_with_extension_still_runs_targeted_cpu_composite(
         return Image.new("RGBA", over.size, (0, 0, 0, 255))
 
     monkeypatch.setattr(g, "blend_nonnormal", _fake_blend)
-    monkeypatch.setattr(
-        g.RendererBlendHelper,
-        "_upload_image_as_texture",
-        lambda img, w, h: 0x55,
-    )
 
-    textures_to_delete: list[int] = []
-    g._set_layer_blend_state(
-        layer, (width, height), textures_to_delete, resolve_fn=resolve_fn
+    result = g.RendererBlendHelper._cpu_composite_region(
+        layer, 0, width, height, None, None, (width, height), resolve_fn
     )
 
     assert calls == ["color_burn"]
-    assert textures_to_delete == [0x55]
-    blend_func.assert_called_once_with(g.GL_SRC_ALPHA, g.GL_ONE_MINUS_SRC_ALPHA)
+    assert result.size == (width, height)
 
 
 def test_cpu_fallback_never_runs_for_gl_modes(

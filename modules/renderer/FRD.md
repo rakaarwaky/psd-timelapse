@@ -19,7 +19,7 @@ The renderer is compute-agnostic: it runs on a headless surfaceless EGL/PyOpenGL
 - GPU context is created at container wiring time; failure degrades to the CPU software rasterizer.
 - Shader compilation state is owned by the Render Context capability, not the Rasterizer.
 - `PSD_RASTER_BACKEND=cpu` forces the CPU software rasterizer and skips GPU probing entirely.
-- On the GPU path, `multiply`/`screen` layers composite with `glBlendFunc` factor pairs at no extra cost; `overlay`/`color_burn` layers are not expressible with plain-core blend factors, so they run a per-frame CPU composite (framebuffer readback, model-matrix warp, the shared `blend_nonnormal` math, and a texture re-upload). This is a per-layer, per-frame performance cost for long renders; `PSD_RASTER_BACKEND=cpu` is the escape hatch that routes the whole frame to the CPU rasterizer instead.
+- On the GPU path, `multiply`/`screen` layers composite with `glBlendFunc` factor pairs at no extra cost; `overlay`/`color_burn` layers are not expressible with plain-core blend factors, so they run a per-layer FBO fragment-shader pass (`run_blend_shader_pass` in `taxonomy_renderer_fbo_vo`) that samples the base framebuffer and the layer texture in the shader and writes the blended result back, with no CPU readback. `PSD_RASTER_BACKEND=cpu` routes the whole frame to the CPU software rasterizer instead.
 
 #### Edge Cases
 
