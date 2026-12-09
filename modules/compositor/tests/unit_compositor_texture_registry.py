@@ -19,6 +19,9 @@ import pytest
 from PIL import Image
 
 from modules.shared.src import utility_texture_registry as registry
+from modules.shared.src.taxonomy_compositor_cache_vo import (
+    raster_bytes,
+)
 from modules.shared.src.taxonomy_compositor_constant import (
     TEXTURE_STORE_LIMIT,
     TEXTURE_STORE_MAX_BYTES,
@@ -27,9 +30,6 @@ from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
     SceneLayerKind,
     SceneTransform,
-)
-from modules.shared.src.taxonomy_compositor_vo import (
-    raster_bytes,
 )
 from modules.shared.src.utility_texture_registry import (
     _entry_bytes,

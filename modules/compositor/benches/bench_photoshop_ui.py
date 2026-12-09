@@ -5,7 +5,9 @@ from PIL import Image
 from modules.compositor.src.capabilities_photoshop_ui import (
     CapabilitiesPhotoshopUI,
 )
-from modules.shared.src.taxonomy_compositor_vo import CanvasRect
+from modules.shared.src.taxonomy_compositor_vo import (
+    CanvasRect,
+)
 
 _OUTPUT = (1080, 1920)
 _DOC_RECT = CanvasRect(60, 180, 960, 1680)

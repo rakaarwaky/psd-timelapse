@@ -8,18 +8,18 @@ from pathlib import Path
 
 from PIL import Image
 
+from modules.shared.src.taxonomy_compositor_cache_vo import (
+    RasterLike,
+    lru_lookup,
+    lru_store_bounded,
+    raster_bytes,
+)
 from modules.shared.src.taxonomy_compositor_constant import (
     TEXTURE_STORE_LIMIT,
     TEXTURE_STORE_MAX_BYTES,
 )
 from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
-)
-from modules.shared.src.taxonomy_compositor_vo import (
-    RasterLike,
-    lru_lookup,
-    lru_store_bounded,
-    raster_bytes,
 )
 
 # AES404-exception: process-global texture store. Bounded at TEXTURE_STORE_MAX_BYTES

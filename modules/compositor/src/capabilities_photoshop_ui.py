@@ -29,6 +29,11 @@ from modules.compositor.src.utility_photoshop_layers import (
     render_layers_rows,
     visibility_states,
 )
+from modules.shared.src.taxonomy_compositor_cache_vo import (
+    lru_lookup,
+    lru_store_bounded,
+    raster_bytes,
+)
 from modules.shared.src.taxonomy_compositor_constant import (
     DYNAMIC_SHELL_CACHE_LIMIT,
     DYNAMIC_SHELL_CACHE_MAX_BYTES,
@@ -37,9 +42,6 @@ from modules.shared.src.taxonomy_compositor_constant import (
 )
 from modules.shared.src.taxonomy_compositor_vo import (
     CanvasRect,
-    lru_lookup,
-    lru_store_bounded,
-    raster_bytes,
 )
 from modules.shared.src.utility_photoshop_geometry import (
     PhotoshopShellLayout,

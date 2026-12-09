@@ -10,6 +10,9 @@ from collections.abc import Mapping, Sequence
 
 from PIL import Image
 
+from modules.shared.src.taxonomy_compositor_cache_vo import (
+    animation_type_of,
+)
 from modules.shared.src.taxonomy_compositor_constant import (
     DEFAULT_CAMERA_DISTANCE,
     DEFAULT_FOCAL_LENGTH,
@@ -20,9 +23,6 @@ from modules.shared.src.taxonomy_compositor_constant import (
 from modules.shared.src.taxonomy_compositor_scene_vo import (
     CameraState,
     Vector3,
-)
-from modules.shared.src.taxonomy_compositor_vo import (
-    animation_type_of,
 )
 from modules.shared.src.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,

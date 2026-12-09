@@ -32,6 +32,12 @@ from modules.compositor.src.utility_psd_loader import (
     find_silhouette_layer,
     load_psd_root_layers,
 )
+from modules.shared.src.taxonomy_compositor_cache_vo import (
+    animation_type_of,
+    lru_lookup,
+    lru_store_bounded,
+    raster_bytes,
+)
 from modules.shared.src.taxonomy_compositor_constant import (
     ANIMATED_TEXTURE_TYPES,
     REVEAL_CACHE_LIMIT,
@@ -45,11 +51,7 @@ from modules.shared.src.taxonomy_compositor_scene_vo import (
 from modules.shared.src.taxonomy_compositor_vo import (
     RootLayerRecord,
     ScreenSpaceTransform,
-    animation_type_of,
     clean_layer_name,
-    lru_lookup,
-    lru_store_bounded,
-    raster_bytes,
 )
 from modules.shared.src.taxonomy_design_mockup_vo import (
     EMPTY_KEYFRAME_INDEX,

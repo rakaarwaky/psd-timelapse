@@ -22,6 +22,9 @@ from modules.compositor.src.utility_manifest_ui import (
     draw_mouse_pointer_ui,
     manifest_brush_size,
 )
+from modules.shared.src.taxonomy_compositor_cache_vo import (
+    is_layer_active_at_frame,
+)
 from modules.shared.src.taxonomy_compositor_constant import (
     CURSOR_FOLLOW_THROUGH_FRAMES,
     CURSOR_FOLLOW_THROUGH_STRENGTH,
@@ -35,7 +38,6 @@ from modules.shared.src.taxonomy_compositor_vo import (
     InteractionFrameContext,
     RootLayerRecord,
     as_float,
-    is_layer_active_at_frame,
 )
 from modules.shared.src.utility_texture_registry import (
     peek_texture_shared,

@@ -9,7 +9,9 @@ from modules.compositor.src.taxonomy_compositor_preparation_vo import (
     SceneLayoutVO,
 )
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
-from modules.shared.src.taxonomy_compositor_vo import CompositedSceneVO
+from modules.shared.src.taxonomy_compositor_vo import (
+    CompositedSceneVO,
+)
 
 
 class ICompositorSceneAssemblyProtocol(ABC):

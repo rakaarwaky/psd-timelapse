@@ -11,6 +11,13 @@ from collections.abc import Mapping, Sequence
 
 from PIL import Image, ImageDraw, ImageFont
 
+from modules.shared.src.taxonomy_compositor_cache_vo import (
+    is_layer_active_at_frame,
+    lru_lookup,
+    lru_store_bounded,
+    raster_bytes,
+    validate_visible_range,
+)
 from modules.shared.src.taxonomy_compositor_constant import (
     LAYER_NAME_ELLIPSIS,
     LAYER_NAME_MAX_CHARS,
@@ -26,11 +33,6 @@ from modules.shared.src.taxonomy_compositor_constant import (
 )
 from modules.shared.src.taxonomy_compositor_vo import (
     clean_layer_name,
-    is_layer_active_at_frame,
-    lru_lookup,
-    lru_store_bounded,
-    raster_bytes,
-    validate_visible_range,
 )
 
 # Thumbnail of one layer at one edge, keyed by the source's ``id()``. The value

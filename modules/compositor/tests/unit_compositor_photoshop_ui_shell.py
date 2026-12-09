@@ -45,7 +45,9 @@ from modules.shared.src.taxonomy_compositor_constant import (
 from modules.shared.src.taxonomy_compositor_error import (
     PhotoshopUiAssetError,
 )
-from modules.shared.src.taxonomy_compositor_vo import CanvasRect
+from modules.shared.src.taxonomy_compositor_vo import (
+    CanvasRect,
+)
 
 CERTIFIED_SIZE: Final = (1080, 1920)
 CERTIFIED_ROWS_TOP: Final = 1535

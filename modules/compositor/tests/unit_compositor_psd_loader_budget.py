@@ -21,7 +21,9 @@ from modules.compositor.src.utility_psd_loader import (
     load_psd_root_layers,
 )
 from modules.shared.src.taxonomy_compositor_error import PsdExtractionBudgetError
-from modules.shared.src.taxonomy_compositor_vo import RootLayerRecord
+from modules.shared.src.taxonomy_compositor_vo import (
+    RootLayerRecord,
+)
 
 
 class _FakeLayer:

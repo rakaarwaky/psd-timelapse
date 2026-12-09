@@ -18,7 +18,9 @@ from modules.compositor.src.capabilities_camera_projection import (
 from modules.compositor.src.utility_camera_framing import (
     compute_frame_camera_state,
 )
-from modules.shared.src.taxonomy_compositor_vo import CameraTimeline
+from modules.shared.src.taxonomy_compositor_vo import (
+    CameraTimeline,
+)
 from modules.shared.src.utility_animator_silk_easing import silk_ease
 
 # Two shots with a shot-transition hold between them, an intro gap before the

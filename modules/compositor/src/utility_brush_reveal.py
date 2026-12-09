@@ -8,6 +8,13 @@ from collections.abc import Mapping, Sequence
 import numpy as np
 from PIL import Image, ImageDraw
 
+from modules.shared.src.taxonomy_compositor_cache_vo import (
+    lru_lookup,
+    lru_store_bounded,
+    raster_bytes,
+    select_keyframe_at_frame,
+    validate_visible_range,
+)
 from modules.shared.src.taxonomy_compositor_constant import (
     REVEAL_AXIS_X,
     REVEAL_AXIS_Y,
@@ -17,11 +24,6 @@ from modules.shared.src.taxonomy_compositor_constant import (
 from modules.shared.src.taxonomy_compositor_vo import (
     RootLayerRecord,
     as_float,
-    lru_lookup,
-    lru_store_bounded,
-    raster_bytes,
-    select_keyframe_at_frame,
-    validate_visible_range,
 )
 
 # Caller-owned cache of extracted silhouette alphas. The value keeps a reference

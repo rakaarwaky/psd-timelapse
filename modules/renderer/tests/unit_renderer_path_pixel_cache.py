@@ -19,6 +19,9 @@ import pytest
 from PIL import Image
 
 from modules.shared.src import taxonomy_renderer_vo as renderer_vo
+from modules.shared.src.taxonomy_compositor_cache_vo import (
+    raster_bytes,
+)
 from modules.shared.src.taxonomy_compositor_constant import (
     TEXTURE_STORE_MAX_BYTES,
 )
@@ -26,9 +29,6 @@ from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
     SceneLayerKind,
     SceneTransform,
-)
-from modules.shared.src.taxonomy_compositor_vo import (
-    raster_bytes,
 )
 from modules.shared.src.taxonomy_renderer_vo import (
     _PATH_PIXEL_CACHE,

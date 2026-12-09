@@ -3,19 +3,20 @@
 from __future__ import annotations
 
 import math
-from collections import OrderedDict
-from collections.abc import Callable, Hashable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Protocol
 
 from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
 )
+from modules.shared.src.taxonomy_compositor_cache_vo import (
+    as_float,
+    validate_positive_size,
+)
 from modules.shared.src.taxonomy_compositor_constant import (
-    ANIMATED_TEXTURE_TYPES,
     CANONICAL_ANIMATOR_HEIGHT,
     CANONICAL_ANIMATOR_WIDTH,
     DEFAULT_CAMERA_DISTANCE,
@@ -27,28 +28,9 @@ from modules.shared.src.taxonomy_compositor_constant import (
     MIN_LAYERS_PANEL_HEIGHT,
     SAFE_ZONE_FIT_FACTOR,
 )
-from modules.shared.src.taxonomy_compositor_cache_vo import (
-    RasterLike,
-    animation_type_of,
-    as_float,
-    is_layer_active_at_frame,
-    lru_lookup,
-    lru_store,
-    lru_store_bounded,
-    raster_bytes,
-    select_keyframe_at_frame,
-    validate_positive_size,
-    validate_visible_range,
-)
 from modules.shared.src.taxonomy_compositor_scene_vo import (
-    DEFAULT_PLANE_CENTER,
     CameraState,
-    Rotation3,
-    Scale3,
-    SceneFrame,
     SceneLayer,
-    SceneLayerKind,
-    SceneTransform,
     Vector3,
 )
 
@@ -767,7 +749,6 @@ class CompositorResponseVO:
 
 
 __all__ = [
-    "DEFAULT_PLANE_CENTER",
     "BorderValue",
     "CameraKeyframe",
     "CameraMotion",
@@ -791,26 +772,12 @@ __all__ = [
     "OverlayAnchor",
     "OverlayContent",
     "OverlayType",
-    "RasterLike",
     "RenderPass",
     "RootLayerRecord",
-    "Rotation3",
-    "Scale3",
-    "SceneFrame",
     "SceneLayer",
-    "SceneLayerKind",
-    "SceneTransform",
     "ScreenSpaceTransform",
     "Vector3",
-    "animation_type_of",
     "as_float",
     "clean_layer_name",
-    "is_layer_active_at_frame",
-    "lru_lookup",
-    "lru_store",
-    "lru_store_bounded",
-    "raster_bytes",
-    "select_keyframe_at_frame",
     "validate_positive_size",
-    "validate_visible_range",
 ]

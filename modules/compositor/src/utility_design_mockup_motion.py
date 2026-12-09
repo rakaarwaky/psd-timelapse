@@ -8,6 +8,10 @@ another utility.
 
 from collections.abc import Mapping, Sequence
 
+from modules.shared.src.taxonomy_compositor_cache_vo import (
+    animation_type_of,
+    validate_visible_range,
+)
 from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
     SceneLayerKind,
@@ -15,12 +19,8 @@ from modules.shared.src.taxonomy_compositor_scene_vo import (
 )
 from modules.shared.src.taxonomy_compositor_vo import (
     CanvasMapping,
-    animation_type_of,
-    validate_visible_range,
 )
 from modules.shared.src.taxonomy_design_mockup_vo import (
-    EMPTY_KEYFRAME_INDEX,
-    MotionKeyframeIndex,
     keyframe_from_index,
     validated_motion_keyframe_index,
 )
@@ -138,8 +138,6 @@ def scene_layer_kind(
 
 
 __all__ = [
-    "EMPTY_KEYFRAME_INDEX",
-    "MotionKeyframeIndex",
     "animator_delta",
     "is_visible_at",
     "keyframe_at",
