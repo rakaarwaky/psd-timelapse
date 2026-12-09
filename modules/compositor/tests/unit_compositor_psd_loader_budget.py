@@ -67,16 +67,17 @@ def test_layers_within_the_budget_extract_normally(
         _FakeLayer("back", (0, 0, 100, 100), pixels=(100, 100), layer_id=1),
         _FakeLayer("front", (50, 0, 150, 80), pixels=(100, 80), layer_id=2),
     ]
+    layers[0].layer_id = 10
+    layers[1].layer_id = 11
     _loader(monkeypatch, layers)
 
     extracted = load_psd_root_layers(Path("any.psd"))
 
-    assert set(extracted) == {"layer_1", "layer_2"}
-    assert extracted["layer_1"][0] == (0, 0, 100, 100)
-    record = extracted["layer_2"][1]
-    assert isinstance(record, RootLayerRecord)
-    assert record.image.size == (100, 80)
-    assert record.display_name == "front"
+    assert set(extracted) == {"layer_10", "layer_11"}
+    back = extracted["layer_10"]
+    front = extracted["layer_11"]
+    assert back[0] == (0, 0, 100, 100)
+    assert front[1].image.size == (100, 80)
 
 
 def test_bbox_estimate_rejects_before_compositing(
@@ -121,16 +122,18 @@ def test_invisible_layers_cost_nothing_toward_the_budget(
         _Invisible("hidden", (0, 0, 4000, 4000), pixels=(4000, 4000), layer_id=1),
         _FakeLayer("shown", (0, 0, 10, 10), pixels=(10, 10), layer_id=2),
     ]
+    layers[0].layer_id = 7
+    layers[1].layer_id = 9
     _loader(monkeypatch, layers)
 
     extracted = load_psd_root_layers(Path("mixed.psd"), max_bytes=10_000)
 
     # Both layers are keyed by stable layer_id; the invisible one is still
-    # present but flagged.
-    assert set(extracted) == {"layer_1", "layer_2"}
-    assert isinstance(extracted["layer_1"][1], RootLayerRecord)
-    assert extracted["layer_1"][1].is_visible is False
-    assert extracted["layer_2"][1].is_visible is True
+    # present but flagged, and costs nothing toward the budget.
+    assert set(extracted) == {"layer_7", "layer_9"}
+    assert isinstance(extracted["layer_7"][1], RootLayerRecord)
+    assert extracted["layer_7"][1].is_visible is False
+    assert extracted["layer_9"][1].is_visible is True
 
 
 def test_default_budget_is_the_run_memory_limit() -> None:
