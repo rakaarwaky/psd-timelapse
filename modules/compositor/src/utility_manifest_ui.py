@@ -11,6 +11,7 @@ from modules.shared.src.taxonomy_compositor_constant import (
     BRUSH_OBJECT_RADIUS_SCALE,
     MOUSE_POINTER_SIZE,
 )
+from modules.shared.src.taxonomy_compositor_error import CompositorError
 from modules.shared.src.taxonomy_compositor_vo import (
     select_keyframe_at_frame,
 )
@@ -97,13 +98,17 @@ def draw_brush_cursor_ui(canvas: object, x: float, y: float, radius: float) -> o
 
 
 @functools.lru_cache(maxsize=4)
-def _load_mouse_cursor() -> Image.Image | None:
-    """Load and resize the macOS cursor asset once."""
-    # The asset root is the workspace root, three levels up from this file:
-    # src/ -> shared/ -> modules/.
+def _load_mouse_cursor() -> Image.Image:
+    """Load and resize the macOS cursor asset once.
+
+    The cursor asset is a required interaction asset per FR-001; a missing
+    asset raises a capability-owned error naming the missing path.
+    """
     cursor_path = Path(__file__).resolve().parents[3] / "assets" / "macos_cursor.png"
     if not cursor_path.is_file():
-        return None
+        raise CompositorError(
+            f"Required interaction asset missing: {cursor_path}"
+        )
     cursor = Image.open(cursor_path).convert("RGBA")
     return cursor.resize(
         (MOUSE_POINTER_SIZE, MOUSE_POINTER_SIZE), Image.Resampling.LANCZOS
@@ -115,7 +120,5 @@ def draw_mouse_pointer_ui(canvas: object, x: float, y: float) -> object:
     if not isinstance(canvas, Image.Image):
         raise TypeError("Mouse pointer UI requires a Pillow canvas")
     cursor = _load_mouse_cursor()
-    if cursor is None:
-        return canvas
     canvas.alpha_composite(cursor, dest=(int(x), int(y)))
     return canvas

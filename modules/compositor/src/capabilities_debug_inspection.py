@@ -74,8 +74,16 @@ class CapabilitiesDebugInspection(ICompositorDebugProtocol):
             if overlay is None and overlay_path.is_file():
                 overlay = Image.open(overlay_path).convert("RGBA")
             if overlay is None:
-                raise ValueError(f"Cursor overlay not resolvable at {overlay_path}")
-            output.alpha_composite(overlay)
+                if overlay_path.is_file():
+                    raise ValueError(
+                        f"Cursor overlay not resolvable at {overlay_path}"
+                    )
+                print(
+                    f"WARNING: cursor overlay {overlay_path} is missing and not "
+                    "in the texture registry; compositing with no overlay"
+                )
+            else:
+                output.alpha_composite(overlay)
         output.save(request.output_path.value)
         return request.output_path
 
