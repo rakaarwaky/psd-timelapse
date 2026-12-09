@@ -66,6 +66,7 @@ from modules.shared.src.contract_scripting_protocol import (
 from modules.shared.src.taxonomy_compositor_constant import (
     DOCUMENT_SAFE_INSET_PX,
 )
+from modules.shared.src.taxonomy_compositor_error import CompositorError
 from modules.shared.src.taxonomy_compositor_vo import (
     DEFAULT_CAMERA_DISTANCE,
     CanvasMapping,
