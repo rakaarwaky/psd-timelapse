@@ -5,18 +5,18 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import cast
 
-from modules.shared.src.contract_scripting_aggregate import ScriptingAggregate
-from modules.shared.src.taxonomy_path_vo import (
-    ManifestPathVO,
-    PsdFilePathVO,
-)
-from modules.shared.src.taxonomy_scripting_vo import (
+from modules.scripting.src.contract_scripting_aggregate import ScriptingAggregate
+from modules.scripting.src.taxonomy_scripting_vo import (
     LayerClassificationVO,
     LayerVO,
     PsdInfoVO,
     ScriptingOperationVO,
     ScriptingRequestVO,
     TimelineConfigVO,
+)
+from modules.shared.src.taxonomy_path_vo import (
+    ManifestPathVO,
+    PsdFilePathVO,
 )
 
 

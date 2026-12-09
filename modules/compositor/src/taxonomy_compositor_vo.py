@@ -8,11 +8,11 @@ from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 
-from modules.shared.src.taxonomy_compositor_cache_vo import (
+from modules.compositor.src.taxonomy_compositor_cache_vo import (
     as_float,
     validate_positive_size,
 )
-from modules.shared.src.taxonomy_compositor_constant import (
+from modules.compositor.src.taxonomy_compositor_constant import (
     CANONICAL_ANIMATOR_HEIGHT,
     CANONICAL_ANIMATOR_WIDTH,
     DEFAULT_CAMERA_DISTANCE,
@@ -24,7 +24,7 @@ from modules.shared.src.taxonomy_compositor_constant import (
     MIN_LAYERS_PANEL_HEIGHT,
     SAFE_ZONE_FIT_FACTOR,
 )
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     CameraState,
     SceneLayer,
     Vector3,

@@ -6,7 +6,7 @@ frame, the camera framing and the safe-area diagnostics, so a region boundary
 cannot drift between what is drawn and what the debug overlay describes.
 """
 
-from modules.shared.src.taxonomy_compositor_constant import (
+from modules.compositor.src.taxonomy_compositor_constant import (
     DOCUMENT_RECT,
     ICON_MIN_PX,
     LAYER_ROW_HEIGHT,
@@ -22,7 +22,7 @@ from modules.shared.src.taxonomy_compositor_constant import (
     WORKSPACE_TOP,
     PhotoshopShellLayout,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.compositor.src.taxonomy_compositor_vo import (
     validate_positive_size,
 )
 

@@ -15,11 +15,7 @@ import unittest
 from pathlib import Path
 
 from modules.scripting.src.root_scripting_container import ScriptingContainer
-from modules.shared.src.taxonomy_path_vo import (
-    ManifestPathVO,
-    PsdFilePathVO,
-)
-from modules.shared.src.taxonomy_scripting_constant import (
+from modules.scripting.src.taxonomy_scripting_constant import (
     BRUSH_DURATION,
     CLIP_MASK_DURATION_SECONDS,
     DRAG_DURATION,
@@ -27,6 +23,10 @@ from modules.shared.src.taxonomy_scripting_constant import (
     INTRO_DURATION,
     INTRO_ZOOM_DURATION,
     OUTRO_DURATION,
+)
+from modules.shared.src.taxonomy_path_vo import (
+    ManifestPathVO,
+    PsdFilePathVO,
 )
 
 FIXTURE = Path(__file__).resolve().parents[3] / "fixtures" / "sycan-front-shirt.psd"

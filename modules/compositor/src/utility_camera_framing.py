@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Mapping, Sequence
 
-from modules.shared.src.taxonomy_compositor_constant import (
+from modules.compositor.src.taxonomy_compositor_constant import (
     CAMERA_FOLLOW_THROUGH_FRAMES,
     CAMERA_ZOOM_MAX,
     CAMERA_ZOOM_MIN,
@@ -15,19 +15,19 @@ from modules.shared.src.taxonomy_compositor_constant import (
     OUTRO_CAMERA_RESIDUAL_ZOOM,
     OUTRO_CAMERA_SETTLE_FRAMES,
 )
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     CameraState,
     Scale3,
     SceneLayer,
     SceneTransform,
     Vector3,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.compositor.src.taxonomy_compositor_vo import (
     CameraTimeline,
     as_float,
     clean_layer_name,
 )
-from modules.shared.src.taxonomy_scripting_constant import (
+from modules.scripting.src.taxonomy_scripting_constant import (
     INTRO_DURATION,
     INTRO_ZOOM_DURATION,
 )

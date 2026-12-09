@@ -6,8 +6,24 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from modules.animator.src.utility_animator_silk_easing import silk_ease
 from modules.compositor.src.contract_camera_projection_protocol import (
     ICameraProjectionProtocol,
+)
+from modules.compositor.src.taxonomy_compositor_constant import (
+    DEFAULT_CAMERA_DISTANCE,
+    DEFAULT_FOCAL_LENGTH,
+    OUTPUT_SIZE_ERROR,
+)
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
+    DEFAULT_PLANE_CENTER,
+    CameraState,
+    Vector3,
+)
+from modules.compositor.src.taxonomy_compositor_vo import (
+    CameraMotion,
+    CameraTimeline,
+    validate_positive_size,
 )
 from modules.compositor.src.utility_camera_framing import (
     compute_frame_camera_state as _compute_cam,
@@ -15,22 +31,6 @@ from modules.compositor.src.utility_camera_framing import (
 from modules.compositor.src.utility_camera_framing import (
     world_anchor_for_output_point as _world_anchor,
 )
-from modules.shared.src.taxonomy_compositor_constant import (
-    DEFAULT_CAMERA_DISTANCE,
-    DEFAULT_FOCAL_LENGTH,
-    OUTPUT_SIZE_ERROR,
-)
-from modules.shared.src.taxonomy_compositor_scene_vo import (
-    DEFAULT_PLANE_CENTER,
-    CameraState,
-    Vector3,
-)
-from modules.shared.src.taxonomy_compositor_vo import (
-    CameraMotion,
-    CameraTimeline,
-    validate_positive_size,
-)
-from modules.shared.src.utility_animator_silk_easing import silk_ease
 
 
 # ─── Block 1: Module Declaration ───

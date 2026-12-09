@@ -14,10 +14,7 @@ from modules.compositor.src.capabilities_interaction_ui import (
 from modules.compositor.src.capabilities_photoshop_ui import (
     CapabilitiesPhotoshopUI,
 )
-from modules.renderer.src.capabilities_frame_rasterizer import (
-    CapabilitiesFrameRasterizer,
-)
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     CameraState,
     Scale3,
     SceneFrame,
@@ -26,18 +23,21 @@ from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneTransform,
     Vector3,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.compositor.src.taxonomy_compositor_vo import (
     CanvasRect,
     InteractionFrameContext,
     ScreenSpaceTransform,
 )
-from modules.shared.src.taxonomy_design_mockup_vo import (
+from modules.compositor.src.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
-from modules.shared.src.utility_software_rasterizer import (
+from modules.compositor.src.utility_software_rasterizer import (
     render_scene_software,
 )
-from modules.shared.src.utility_texture_registry import with_inline_pixels
+from modules.compositor.src.utility_texture_registry import with_inline_pixels
+from modules.renderer.src.capabilities_frame_rasterizer import (
+    CapabilitiesFrameRasterizer,
+)
 
 _OUTPUT = (1080, 1920)
 _SCENE = (1254, 1298)

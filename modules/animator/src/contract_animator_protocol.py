@@ -9,11 +9,11 @@ interface instead of one method per verb.
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 
-from modules.shared.src.taxonomy_animator_vo import (
+from modules.animator.src.taxonomy_animator_vo import (
     AnimatorManifestVO,
 )
+from modules.scripting.src.taxonomy_manifest_vo import ScriptingManifest
 from modules.shared.src.taxonomy_common_vo import FilePath
-from modules.shared.src.taxonomy_manifest_vo import ScriptingManifest
 
 
 class IAnimatorProtocol(ABC):

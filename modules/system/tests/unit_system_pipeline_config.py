@@ -14,20 +14,20 @@ from types import SimpleNamespace
 
 import pytest
 
+from modules.renderer.src.taxonomy_renderer_vo import RenderResultVO
 from modules.shared.src.taxonomy_common_error import ConfigurationError
 from modules.shared.src.taxonomy_common_vo import FilePath
 from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.taxonomy_pipeline_state_vo import PsdToMp4Config
-from modules.shared.src.taxonomy_renderer_vo import RenderResultVO
-from modules.shared.src.taxonomy_system_constant import (
-    DEFAULT_CODEC,
-    DEFAULT_CRF,
-)
-from modules.shared.src.taxonomy_system_vo import RenderRequestVO
 from modules.system.src.capabilities_system_configuration import (
     CapabilitiesSystemConfiguration,
 )
 from modules.system.src.capabilities_system_pipeline import CapabilitiesSystemPipeline
+from modules.system.src.taxonomy_system_constant import (
+    DEFAULT_CODEC,
+    DEFAULT_CRF,
+)
+from modules.system.src.taxonomy_system_vo import RenderRequestVO
 
 
 class _FakeCompositor:

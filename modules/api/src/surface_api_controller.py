@@ -54,45 +54,45 @@ from modules.api.src.surface_api_schema_view import (
     error_responses,
 )
 from modules.api.src.surface_api_upload_controller import UploadController
-from modules.shared.src.contract_scripting_aggregate import (
-    ScriptingAggregate,
-)
-from modules.shared.src.contract_system_aggregate import (
-    ISystemAggregate,
-)
-from modules.shared.src.taxonomy_common_vo import FilePath
-from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME
-from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
-from modules.shared.src.taxonomy_system_error import SystemControllerError
-from modules.shared.src.taxonomy_system_utility_vo import (
+from modules.api.src.taxonomy_system_utility_vo import (
     LOOPBACK_ORIGIN_REGEX,
     hosted_profile_enabled,
 )
-from modules.shared.src.taxonomy_system_vo import (
-    MessageVO,
-    RenderRequestVO,
-    SystemOperationVO,
-    SystemRequestVO,
-)
-from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
-from modules.shared.src.utility_common_auth import (
+from modules.api.src.utility_common_auth import (
     configured_auth_token,
     configured_auth_username,
     configured_password_hash,
     login_configured,
     verify_password,
 )
-from modules.shared.src.utility_common_network import (
+from modules.api.src.utility_common_network import (
     extra_cors_origins,
 )
-from modules.shared.src.utility_common_output_policy import (
+from modules.api.src.utility_common_output_policy import (
     ALLOW_ANY_OUTPUT_ENV_VAR,
     any_output_allowed,
     resolve_for_write,
     under_managed_root,
 )
+from modules.scripting.src.contract_scripting_aggregate import (
+    ScriptingAggregate,
+)
+from modules.shared.src.taxonomy_common_vo import FilePath
+from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME
+from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.utility_common_request_context import (
     current_request_id,
+)
+from modules.system.src.contract_system_aggregate import (
+    ISystemAggregate,
+)
+from modules.system.src.taxonomy_system_error import SystemControllerError
+from modules.system.src.taxonomy_system_vo import (
+    MessageVO,
+    RenderRequestVO,
+    SystemOperationVO,
+    SystemRequestVO,
 )
 
 #: App logger held by the stdlib manager, configured by the app logging

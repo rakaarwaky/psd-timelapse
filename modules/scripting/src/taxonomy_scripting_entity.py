@@ -2,13 +2,13 @@
 
 from collections.abc import Iterable
 
-from modules.shared.src.taxonomy_common_constant import DEFAULT_FPS
-from modules.shared.src.taxonomy_common_vo import Duration, FrameRate
-from modules.shared.src.taxonomy_scripting_vo import (
+from modules.scripting.src.taxonomy_scripting_vo import (
     TimelineAction,
     TimelineActionsVO,
     TimelineIdVO,
 )
+from modules.shared.src.taxonomy_common_constant import DEFAULT_FPS
+from modules.shared.src.taxonomy_common_vo import Duration, FrameRate
 
 
 class TimelineEntity:

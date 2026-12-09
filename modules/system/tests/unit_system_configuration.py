@@ -9,13 +9,13 @@ import pytest
 
 from modules.shared.src.taxonomy_common_error import ConfigurationError
 from modules.shared.src.taxonomy_common_vo import FilePath
-from modules.shared.src.taxonomy_system_constant import (
+from modules.system.src.capabilities_system_configuration import (
+    CapabilitiesSystemConfiguration,
+)
+from modules.system.src.taxonomy_system_constant import (
     CONFIG_SCHEMA_VERSION,
     LOCKED_CONFIG_FIELDS,
     OVERRIDABLE_CONFIG_FIELDS,
-)
-from modules.system.src.capabilities_system_configuration import (
-    CapabilitiesSystemConfiguration,
 )
 
 _LOCKED_VALUES: dict[str, object] = {

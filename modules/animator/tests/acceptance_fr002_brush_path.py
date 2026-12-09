@@ -10,7 +10,7 @@ import unittest
 
 from modules.animator.src.capabilities_brush_path import BrushPathAnimator
 from modules.animator.src.taxonomy_animator_constant import OPACITY_FULL
-from modules.shared.src.taxonomy_animator_vo import (
+from modules.animator.src.taxonomy_animator_vo import (
     FrameNumber,
     FrameRangeVO,
 )

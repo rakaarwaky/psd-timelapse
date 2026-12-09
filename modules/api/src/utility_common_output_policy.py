@@ -23,11 +23,11 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Final
 
-from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME
-from modules.shared.src.taxonomy_system_utility_vo import (
+from modules.api.src.taxonomy_system_utility_vo import (
     HOSTED_PROFILE_ENV_VAR,
     hosted_profile_enabled,
 )
+from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME
 
 #: Operator switch that lifts confinement for a local terminal session.
 ALLOW_ANY_OUTPUT_ENV_VAR: Final = "PSD_TL_ALLOW_ANY_OUTPUT"

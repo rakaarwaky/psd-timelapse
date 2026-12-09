@@ -34,28 +34,28 @@ from modules.compositor.src.capabilities_compositor_scene_assembly import (
     CapabilitiesCompositorSceneAssembly,
 )
 from modules.compositor.src.capabilities_interaction_ui import CapabilitiesInteractionUI
+from modules.compositor.src.contract_rasterizer_protocol import IRasterizerProtocol
+from modules.compositor.src.taxonomy_compositor_error import CompositorError
 from modules.compositor.src.taxonomy_compositor_preparation_vo import (
     CompositorManifestsVO,
     CompositorRunPathsVO,
 )
-from modules.compositor.src.utility_manifest_ui import (
-    draw_mouse_pointer_ui,
-)
-from modules.shared.src.contract_rasterizer_protocol import IRasterizerProtocol
-from modules.shared.src.taxonomy_common_vo import FilePath
-from modules.shared.src.taxonomy_compositor_error import CompositorError
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.compositor.src.taxonomy_compositor_vo import (
     CanvasMapping,
     CanvasRect,
     InteractionFrameContext,
     ScreenSpaceTransform,
 )
-from modules.shared.src.taxonomy_pipeline_state_vo import PsdToMp4Config
-from modules.shared.src.utility_texture_registry import (
+from modules.compositor.src.utility_manifest_ui import (
+    draw_mouse_pointer_ui,
+)
+from modules.compositor.src.utility_texture_registry import (
     _texture_store,
     peek_texture,
     store_texture,
 )
+from modules.shared.src.taxonomy_common_vo import FilePath
+from modules.shared.src.taxonomy_pipeline_state_vo import PsdToMp4Config
 
 OUTPUT_SIZE: Final = (1080, 1920)
 CONFIG_9X16: Final = PsdToMp4Config(width=1080, height=1920)

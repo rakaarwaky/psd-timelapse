@@ -31,12 +31,12 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 #: Module-level functions Taxonomy still owns, per ARCHITECTURE.md § 12.
 KNOWN_TAXONOMY_HELPER_DEBT: dict[str, frozenset[str]] = {
     "taxonomy_xdg_paths_vo.py": frozenset({"_get_xdg_dir", "_get_xdg_dirs"}),
-    "taxonomy_compositor_vo.py": frozenset(
+    "compositor/taxonomy_compositor_vo.py": frozenset(
         {
             "clean_layer_name",
         }
     ),
-    "taxonomy_compositor_cache_vo.py": frozenset(
+    "compositor/taxonomy_compositor_cache_vo.py": frozenset(
         {
             "validate_positive_size",
             "as_float",
@@ -51,7 +51,7 @@ KNOWN_TAXONOMY_HELPER_DEBT: dict[str, frozenset[str]] = {
             "lru_store_bounded",
         }
     ),
-    "taxonomy_design_mockup_vo.py": frozenset(
+    "compositor/taxonomy_design_mockup_vo.py": frozenset(
         {
             "keyframe_from_index",
             "validated_motion_keyframe_index",
@@ -79,7 +79,7 @@ KNOWN_TAXONOMY_HELPER_DEBT: dict[str, frozenset[str]] = {
             "surface_cache_key",
         }
     ),
-    "taxonomy_system_utility_vo.py": frozenset(),
+    "api/taxonomy_system_utility_vo.py": frozenset(),
 }
 
 
@@ -92,15 +92,24 @@ def _taxonomy_files(*suffixes: str) -> list[Path]:
 
 
 def _debt_path(relative_path: str) -> Path:
-    """Resolve a debt-ledger entry: shared src first, then the renderer src.
+    """Resolve a debt-ledger entry across feature and shared src directories.
 
-    ``taxonomy_renderer_egl_vo.py`` and ``taxonomy_renderer_gl_vo.py`` moved
-    into the renderer crate with the flat-AES purity sweep; the lock follows
-    them there instead of assuming every entry lives in shared.
+    ``taxonomy_renderer_egl_vo.py`` / ``taxonomy_renderer_gl_vo.py`` live in the
+    renderer crate; ``compositor/`` and ``api/`` prefixed entries live in their
+    feature modules. A key carries a feature-dir prefix only when it contains a
+    slash.
     """
-    shared = SHARED_SRC / relative_path
-    if shared.exists():
-        return shared
+    if "/" in relative_path:
+        prefix, _, name = relative_path.partition("/")
+        for feat in ("compositor", "api", "renderer", "animator", "system", "cli", "scripting"):
+            if prefix == feat:
+                candidate = REPO_ROOT / "modules" / feat / "src" / name
+                if candidate.exists():
+                    return candidate
+    else:
+        shared = SHARED_SRC / relative_path
+        if shared.exists():
+            return shared
     return REPO_ROOT / "modules" / "renderer" / "src" / relative_path
 
 

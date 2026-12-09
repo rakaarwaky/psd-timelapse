@@ -25,25 +25,25 @@ from modules.compositor.src.capabilities_compositor_frame_composition import (
 from modules.compositor.src.capabilities_compositor_runner import (
     CompositorCapability,
 )
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     CameraState,
     SceneFrame,
     SceneLayer,
     SceneLayerKind,
     Vector3,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.compositor.src.taxonomy_compositor_vo import (
     CanvasMapping,
     CanvasRect,
     CompositedSceneVO,
     ScreenSpaceTransform,
 )
-from modules.shared.src.taxonomy_pipeline_state_vo import PsdToMp4Config
-from modules.shared.src.taxonomy_renderer_vo import (
+from modules.renderer.src.taxonomy_renderer_vo import (
     layer_model_matrix,
     look_at,
     perspective,
 )
+from modules.shared.src.taxonomy_pipeline_state_vo import PsdToMp4Config
 
 OUTPUT_SIZE = (1080, 1920)
 CAMERA_DISTANCE = 1800.0

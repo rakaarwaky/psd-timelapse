@@ -9,6 +9,34 @@ from PIL import Image
 from modules.compositor.src.contract_design_mockup_protocol import (
     IDesignMockupProtocol,
 )
+from modules.compositor.src.taxonomy_compositor_cache_vo import (
+    animation_type_of,
+    lru_lookup,
+    lru_store_bounded,
+    raster_bytes,
+)
+from modules.compositor.src.taxonomy_compositor_constant import (
+    ANIMATED_TEXTURE_TYPES,
+    REVEAL_CACHE_LIMIT,
+    REVEAL_CACHE_MAX_BYTES,
+    SAFE_ZONE_FIT_FACTOR,
+)
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
+    SceneLayer,
+    SceneTransform,
+)
+from modules.compositor.src.taxonomy_compositor_vo import (
+    RootLayerRecord,
+    ScreenSpaceTransform,
+    clean_layer_name,
+)
+from modules.compositor.src.taxonomy_design_mockup_vo import (
+    EMPTY_KEYFRAME_INDEX,
+    DesignMockupFrameRequest,
+    MotionKeyframeIndex,
+    keyframe_from_index,
+    validated_motion_keyframe_index,
+)
 from modules.compositor.src.utility_brush_reveal import (
     SilhouetteAlphaCache,
     apply_brush_reveal,
@@ -21,6 +49,15 @@ from modules.compositor.src.utility_camera_framing import (
     scale_scene_layers,
     world_anchor_for_output_point,
 )
+from modules.compositor.src.utility_design_mockup_geometry import (
+    design_scene_scale,
+    inset_safe_rect,
+    mockup_source_bounds,
+    reference_camera,
+    scene_position_for_bounds,
+    union_layer_bounds,
+    validate_document_viewport,
+)
 from modules.compositor.src.utility_design_mockup_motion import (
     is_visible_at,
     keyframed_motion,
@@ -32,44 +69,7 @@ from modules.compositor.src.utility_psd_loader import (
     find_silhouette_layer,
     load_psd_root_layers,
 )
-from modules.shared.src.taxonomy_compositor_cache_vo import (
-    animation_type_of,
-    lru_lookup,
-    lru_store_bounded,
-    raster_bytes,
-)
-from modules.shared.src.taxonomy_compositor_constant import (
-    ANIMATED_TEXTURE_TYPES,
-    REVEAL_CACHE_LIMIT,
-    REVEAL_CACHE_MAX_BYTES,
-    SAFE_ZONE_FIT_FACTOR,
-)
-from modules.shared.src.taxonomy_compositor_scene_vo import (
-    SceneLayer,
-    SceneTransform,
-)
-from modules.shared.src.taxonomy_compositor_vo import (
-    RootLayerRecord,
-    ScreenSpaceTransform,
-    clean_layer_name,
-)
-from modules.shared.src.taxonomy_design_mockup_vo import (
-    EMPTY_KEYFRAME_INDEX,
-    DesignMockupFrameRequest,
-    MotionKeyframeIndex,
-    keyframe_from_index,
-    validated_motion_keyframe_index,
-)
-from modules.shared.src.utility_design_mockup_geometry import (
-    design_scene_scale,
-    inset_safe_rect,
-    mockup_source_bounds,
-    reference_camera,
-    scene_position_for_bounds,
-    union_layer_bounds,
-    validate_document_viewport,
-)
-from modules.shared.src.utility_texture_registry import (
+from modules.compositor.src.utility_texture_registry import (
     peek_texture_shared,
     store_texture,
 )

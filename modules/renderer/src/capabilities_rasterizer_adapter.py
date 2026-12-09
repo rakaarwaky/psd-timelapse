@@ -11,16 +11,16 @@ from __future__ import annotations
 
 from PIL import Image
 
-from modules.shared.src.contract_rasterizer_protocol import (
+from modules.compositor.src.contract_rasterizer_protocol import (
     IRasterizerProtocol,
 )
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     SceneFrame,
 )
-from modules.shared.src.taxonomy_renderer_vo import SurfaceImageResolver
-from modules.shared.src.utility_software_rasterizer import (
+from modules.compositor.src.utility_software_rasterizer import (
     render_scene_software,
 )
+from modules.renderer.src.taxonomy_renderer_vo import SurfaceImageResolver
 
 
 # ─── Block 1: Module Declaration ─

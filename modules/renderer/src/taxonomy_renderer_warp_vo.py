@@ -19,7 +19,7 @@ import functools
 
 import numpy as np
 
-from modules.shared.src.taxonomy_renderer_constant import (
+from modules.renderer.src.taxonomy_renderer_constant import (
     PERSPECTIVE_COEFF_CACHE_LIMIT,
 )
 

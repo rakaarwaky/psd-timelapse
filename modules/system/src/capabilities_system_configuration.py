@@ -4,9 +4,6 @@ import json
 import os
 from pathlib import Path
 
-from modules.shared.src.contract_system_protocol import (
-    ISystemConfigurationProtocol,
-)
 from modules.shared.src.taxonomy_common_constant import (
     DEFAULT_FRAME_RATE,
     DEFAULT_HEIGHT,
@@ -17,7 +14,11 @@ from modules.shared.src.taxonomy_common_vo import (
     FilePath,
     FrameRate,
 )
-from modules.shared.src.taxonomy_system_constant import (
+from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
+from modules.system.src.contract_system_protocol import (
+    ISystemConfigurationProtocol,
+)
+from modules.system.src.taxonomy_system_constant import (
     CONFIG_ENV_VAR,
     CONFIG_FILE_NAME,
     CONFIG_SCHEMA_KEY,
@@ -31,7 +32,7 @@ from modules.shared.src.taxonomy_system_constant import (
     OVERRIDABLE_CONFIG_FIELDS,
     WORKSPACE_DIR_NAME,
 )
-from modules.shared.src.taxonomy_system_vo import (
+from modules.system.src.taxonomy_system_vo import (
     CodecVO,
     CrfVO,
     PixelDimension,
@@ -39,7 +40,6 @@ from modules.shared.src.taxonomy_system_vo import (
     PresetVO,
     SystemConfigVO,
 )
-from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
 
 
 # ─── Block 1: Module Declaration ────────────────────────────────────────────────────

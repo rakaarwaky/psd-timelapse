@@ -20,7 +20,8 @@ from modules.shared.src.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
 )
-from modules.shared.src.taxonomy_system_constant import (
+from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
+from modules.system.src.taxonomy_system_constant import (
     DEFAULT_CODEC,
     DEFAULT_CRF,
     DEFAULT_FRAME_RATE,
@@ -29,8 +30,7 @@ from modules.shared.src.taxonomy_system_constant import (
     DEFAULT_PIXEL_FORMAT,
     DEFAULT_PRESET,
 )
-from modules.shared.src.taxonomy_system_error import SystemErrorCode
-from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
+from modules.system.src.taxonomy_system_error import SystemErrorCode
 
 
 @dataclass(frozen=True)

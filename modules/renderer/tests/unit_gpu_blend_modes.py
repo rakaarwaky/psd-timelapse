@@ -20,11 +20,11 @@ from unittest.mock import MagicMock
 import pytest
 from PIL import Image
 
-from modules.renderer.src import taxonomy_renderer_blend_vo as g
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
     SceneLayerKind,
 )
+from modules.renderer.src import taxonomy_renderer_blend_vo as g
 
 
 def _layer(mode: str) -> SceneLayer:

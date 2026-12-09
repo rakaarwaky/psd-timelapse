@@ -16,15 +16,11 @@ from fastapi.testclient import TestClient
 from unit_api_support_envelope import envelope as _envelope
 
 from modules.api.src.surface_api_controller import ApiController
-from modules.scripting.src.root_scripting_container import ScriptingContainer
-from modules.shared.src.contract_scripting_aggregate import (
+from modules.scripting.src.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
-from modules.shared.src.contract_system_aggregate import (
-    ISystemAggregate,
-)
-from modules.shared.src.taxonomy_pipeline_state_vo import PipelineStage
-from modules.shared.src.taxonomy_scripting_vo import (
+from modules.scripting.src.root_scripting_container import ScriptingContainer
+from modules.scripting.src.taxonomy_scripting_vo import (
     LayerClassificationVO,
     LayerId,
     LayerVO,
@@ -34,7 +30,11 @@ from modules.shared.src.taxonomy_scripting_vo import (
     ScriptingRequestVO,
     ScriptingResponseVO,
 )
-from modules.shared.src.taxonomy_system_vo import (
+from modules.shared.src.taxonomy_pipeline_state_vo import PipelineStage
+from modules.system.src.contract_system_aggregate import (
+    ISystemAggregate,
+)
+from modules.system.src.taxonomy_system_vo import (
     SystemOperationVO,
     SystemRequestVO,
     SystemResponseVO,

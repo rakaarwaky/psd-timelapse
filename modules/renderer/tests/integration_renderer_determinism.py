@@ -20,8 +20,8 @@ from modules.renderer.src.root_renderer_container import RendererContainer
 from modules.shared.src.taxonomy_common_vo import FilePath, Uuid
 from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.taxonomy_pipeline_state_vo import PsdToMp4Config
-from modules.shared.src.taxonomy_system_vo import RenderRequestVO
 from modules.system.src.capabilities_system_pipeline import CapabilitiesSystemPipeline
+from modules.system.src.taxonomy_system_vo import RenderRequestVO
 
 _FIXTURE_PSD = Path(__file__).resolve().parents[3] / "fixtures" / "sycan-pants.psd"
 _CPU_BACKEND = os.environ.get("PSD_RASTER_BACKEND", "").strip().lower() == "cpu"

@@ -13,8 +13,18 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from threading import Lock
 
+from modules.animator.src.contract_animator_aggregate import (
+    AnimatorAggregate,
+)
+from modules.animator.src.taxonomy_animator_vo import (
+    AnimatorOperationVO,
+    AnimatorRequestVO,
+)
 from modules.compositor.src.contract_compositor_frame_composition_protocol import (
     ICompositorFrameCompositionProtocol,
+)
+from modules.compositor.src.contract_compositor_protocol import (
+    ICompositorProtocol,
 )
 from modules.compositor.src.contract_compositor_run_planning_protocol import (
     ICompositorRunPlanningProtocol,
@@ -22,34 +32,34 @@ from modules.compositor.src.contract_compositor_run_planning_protocol import (
 from modules.compositor.src.contract_compositor_scene_assembly_protocol import (
     ICompositorSceneAssemblyProtocol,
 )
+from modules.compositor.src.taxonomy_compositor_error import (
+    CompositorError,
+    RunReservationError,
+)
 from modules.compositor.src.taxonomy_compositor_preparation_vo import (
     CompositorManifestsVO,
     CompositorRunPathsVO,
 )
-from modules.shared.src.contract_animator_aggregate import (
-    AnimatorAggregate,
-)
-from modules.shared.src.contract_compositor_protocol import (
-    ICompositorProtocol,
-)
-from modules.shared.src.contract_scripting_aggregate import (
-    ScriptingAggregate,
-)
-from modules.shared.src.taxonomy_animator_vo import (
-    AnimatorOperationVO,
-    AnimatorRequestVO,
-)
-from modules.shared.src.taxonomy_common_vo import FilePath
-from modules.shared.src.taxonomy_compositor_error import (
-    CompositorError,
-    RunReservationError,
-)
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     SceneFrame,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.compositor.src.taxonomy_compositor_vo import (
     CompositedSceneVO,
 )
+from modules.renderer.src.taxonomy_renderer_constant import (
+    PROGRESS_REPORT_INTERVAL,
+)
+from modules.renderer.src.taxonomy_renderer_vo import (
+    invalidate_digest_cache,
+)
+from modules.scripting.src.contract_scripting_aggregate import (
+    ScriptingAggregate,
+)
+from modules.scripting.src.taxonomy_scripting_vo import (
+    ScriptingOperationVO,
+    ScriptingRequestVO,
+)
+from modules.shared.src.taxonomy_common_vo import FilePath
 from modules.shared.src.taxonomy_pipeline_state_error import (
     PipelineCancelledError,
 )
@@ -57,16 +67,6 @@ from modules.shared.src.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
     PsdToMp4Config,
-)
-from modules.shared.src.taxonomy_renderer_constant import (
-    PROGRESS_REPORT_INTERVAL,
-)
-from modules.shared.src.taxonomy_renderer_vo import (
-    invalidate_digest_cache,
-)
-from modules.shared.src.taxonomy_scripting_vo import (
-    ScriptingOperationVO,
-    ScriptingRequestVO,
 )
 
 

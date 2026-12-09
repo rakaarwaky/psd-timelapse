@@ -100,17 +100,17 @@ except (ImportError, AttributeError):
     glTexParameteri = None
 from PIL import Image
 
-from modules.shared.src.taxonomy_compositor_blend_vo import blend_nonnormal
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.taxonomy_compositor_blend_vo import blend_nonnormal
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     SceneFrame,
     SceneLayer,
 )
-from modules.shared.src.taxonomy_renderer_vo import (
+from modules.renderer.src.taxonomy_renderer_vo import (
     layer_model_matrix,
     look_at,
     perspective,
 )
-from modules.shared.src.taxonomy_renderer_warp_vo import (
+from modules.renderer.src.taxonomy_renderer_warp_vo import (
     _cached_perspective_coeffs,
     _project_layer_corners,
 )
@@ -313,7 +313,7 @@ class RendererBlendHelper:
         """
         if resolve_fn is not None:
             return resolve_fn(layer)
-        from modules.shared.src.taxonomy_renderer_vo import resolve_layer_pixels
+        from modules.renderer.src.taxonomy_renderer_vo import resolve_layer_pixels
 
         return resolve_layer_pixels(layer)
 

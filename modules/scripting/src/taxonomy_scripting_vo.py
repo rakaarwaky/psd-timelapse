@@ -6,6 +6,12 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
 
+from modules.scripting.src.taxonomy_scripting_constant import (
+    DEFAULT_FPS,
+    HOLD_AFTER_REVEAL_SECONDS,
+    VIDEO_HEIGHT,
+    VIDEO_WIDTH,
+)
 from modules.shared.src.taxonomy_common_vo import (
     BlendMode,
     Bounds,
@@ -15,12 +21,6 @@ from modules.shared.src.taxonomy_common_vo import (
 from modules.shared.src.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
-)
-from modules.shared.src.taxonomy_scripting_constant import (
-    DEFAULT_FPS,
-    HOLD_AFTER_REVEAL_SECONDS,
-    VIDEO_HEIGHT,
-    VIDEO_WIDTH,
 )
 
 

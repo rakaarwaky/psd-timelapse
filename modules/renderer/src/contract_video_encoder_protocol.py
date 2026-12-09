@@ -2,8 +2,8 @@
 
 from abc import ABC, abstractmethod
 
+from modules.renderer.src.taxonomy_renderer_vo import RecordingParams
 from modules.shared.src.taxonomy_common_vo import FilePath, FrameCount
-from modules.shared.src.taxonomy_renderer_vo import RecordingParams
 
 
 class IVideoEncoderProtocol(ABC):

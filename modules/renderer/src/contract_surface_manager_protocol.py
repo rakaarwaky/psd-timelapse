@@ -4,10 +4,10 @@ from abc import ABC, abstractmethod
 
 from PIL import Image
 
-from modules.shared.src.taxonomy_compositor_scene_vo import (
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
 )
-from modules.shared.src.taxonomy_renderer_vo import SurfaceHandleVO
+from modules.renderer.src.taxonomy_renderer_vo import SurfaceHandleVO
 
 
 class ISurfaceManagerProtocol(ABC):

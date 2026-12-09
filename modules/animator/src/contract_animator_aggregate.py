@@ -9,7 +9,7 @@ its own capability implementation.
 
 from abc import ABC, abstractmethod
 
-from modules.shared.src.taxonomy_animator_vo import (
+from modules.animator.src.taxonomy_animator_vo import (
     AnimatorRequestVO,
     AnimatorResponseVO,
 )

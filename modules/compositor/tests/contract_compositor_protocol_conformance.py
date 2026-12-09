@@ -1,3 +1,4 @@
+from modules.animator.src.contract_animator_aggregate import AnimatorAggregate
 from modules.compositor.src.contract_camera_projection_protocol import (
     ICameraProjectionProtocol,
 )
@@ -14,8 +15,7 @@ from modules.compositor.src.contract_photoshop_ui_protocol import (
     IPhotoshopUIProtocol,
 )
 from modules.compositor.src.root_compositor_container import CompositorContainer
-from modules.shared.src.contract_animator_aggregate import AnimatorAggregate
-from modules.shared.src.contract_scripting_aggregate import (
+from modules.scripting.src.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
 

@@ -3,13 +3,13 @@
 from modules.scripting.src.contract_timeline_calculator_protocol import (
     ITimelineCalculatorProtocol,
 )
-from modules.shared.src.taxonomy_common_vo import Duration
-from modules.shared.src.taxonomy_scripting_constant import (
+from modules.scripting.src.taxonomy_scripting_constant import (
     BRUSH_DURATION,
     CLIP_MASK_DURATION_SECONDS,
     DRAG_DURATION,
 )
-from modules.shared.src.taxonomy_scripting_vo import RevealStyleVO
+from modules.scripting.src.taxonomy_scripting_vo import RevealStyleVO
+from modules.shared.src.taxonomy_common_vo import Duration
 
 
 # ─── Block 1: Module Declaration ───

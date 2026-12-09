@@ -31,9 +31,9 @@ def _strip_ansi(text: str) -> str:
     return re.sub(r"\x1b\[[0-9;]*m", "", text)
 
 
-from modules.shared.src.taxonomy_cli_error import CliExecutionError
+from modules.cli.src.taxonomy_cli_error import CliExecutionError
+from modules.scripting.src.taxonomy_scripting_error import PsdValidationError
 from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
-from modules.shared.src.taxonomy_scripting_error import PsdValidationError
 
 
 def _studio() -> InteractiveStudio:

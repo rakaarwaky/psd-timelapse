@@ -8,6 +8,23 @@ from PIL import Image
 from modules.compositor.src.contract_interaction_ui_protocol import (
     IInteractionUIProtocol,
 )
+from modules.compositor.src.taxonomy_compositor_cache_vo import (
+    is_layer_active_at_frame,
+)
+from modules.compositor.src.taxonomy_compositor_constant import (
+    CURSOR_FOLLOW_THROUGH_FRAMES,
+    CURSOR_FOLLOW_THROUGH_STRENGTH,
+    MOUSE_POINTER_HOTSPOT,
+    MOUSE_POINTER_SIZE,
+)
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
+    SceneLayer,
+)
+from modules.compositor.src.taxonomy_compositor_vo import (
+    InteractionFrameContext,
+    RootLayerRecord,
+    as_float,
+)
 from modules.compositor.src.utility_brush_reveal import (
     manifest_brush_progress,
 )
@@ -22,24 +39,7 @@ from modules.compositor.src.utility_manifest_ui import (
     draw_mouse_pointer_ui,
     manifest_brush_size,
 )
-from modules.shared.src.taxonomy_compositor_cache_vo import (
-    is_layer_active_at_frame,
-)
-from modules.shared.src.taxonomy_compositor_constant import (
-    CURSOR_FOLLOW_THROUGH_FRAMES,
-    CURSOR_FOLLOW_THROUGH_STRENGTH,
-    MOUSE_POINTER_HOTSPOT,
-    MOUSE_POINTER_SIZE,
-)
-from modules.shared.src.taxonomy_compositor_scene_vo import (
-    SceneLayer,
-)
-from modules.shared.src.taxonomy_compositor_vo import (
-    InteractionFrameContext,
-    RootLayerRecord,
-    as_float,
-)
-from modules.shared.src.utility_texture_registry import (
+from modules.compositor.src.utility_texture_registry import (
     peek_texture_shared,
     store_texture,
 )

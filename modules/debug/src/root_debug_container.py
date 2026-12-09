@@ -6,6 +6,7 @@ together and exposes the aggregate entry point.
 
 from typing import cast
 
+from modules.animator.src.contract_animator_protocol import IAnimatorProtocol
 from modules.animator.src.root_animator_container import AnimatorContainer
 from modules.compositor.src.contract_design_mockup_protocol import (
     IDesignMockupProtocol,
@@ -25,9 +26,8 @@ from modules.debug.src.contract_debug_aggregate import DebugAggregate
 from modules.renderer.src.capabilities_rasterizer_adapter import (
     SoftwareRasterizerAdapter,
 )
+from modules.scripting.src.contract_scripting_protocol import IScriptingProtocol
 from modules.scripting.src.root_scripting_container import ScriptingContainer
-from modules.shared.src.contract_animator_protocol import IAnimatorProtocol
-from modules.shared.src.contract_scripting_protocol import IScriptingProtocol
 
 
 class DebugContainer:

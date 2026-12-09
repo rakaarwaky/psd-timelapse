@@ -7,13 +7,13 @@ aggregate's single ``execute`` entry point. The capability owns the work
 and all I/O (json, shutil, PIL, console output); the agent owns the shape.
 """
 
+from modules.animator.src.contract_animator_protocol import IAnimatorProtocol
 from modules.debug.src.contract_debug_aggregate import DebugAggregate
 from modules.debug.src.taxonomy_debug_vo import (
     DebugRequestVO,
     DebugResponseVO,
 )
-from modules.shared.src.contract_animator_protocol import IAnimatorProtocol
-from modules.shared.src.contract_scripting_protocol import IScriptingProtocol
+from modules.scripting.src.contract_scripting_protocol import IScriptingProtocol
 
 
 class DebugOrchestrator(DebugAggregate):

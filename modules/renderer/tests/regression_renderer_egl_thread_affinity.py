@@ -28,10 +28,18 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
+    CameraState,
+    SceneFrame,
+    Vector3,
+)
 from modules.renderer.src.capabilities_render_context import (
     CapabilitiesRenderContext,
 )
 from modules.renderer.src.root_renderer_container import RendererContainer
+from modules.renderer.src.taxonomy_renderer_vo import (
+    RenderBackendKind,
+)
 from modules.renderer.src.utility_gpu_rasterizer import (
     _PIPELINE,
     _bind_pipeline_current,
@@ -39,19 +47,11 @@ from modules.renderer.src.utility_gpu_rasterizer import (
     init_pipeline,
     release,
 )
-from modules.shared.src.contract_system_protocol import (
+from modules.system.src.agent_system_orchestrator import SystemOrchestrator
+from modules.system.src.contract_system_protocol import (
     ISystemPipelineProtocol,
 )
-from modules.shared.src.taxonomy_compositor_scene_vo import (
-    CameraState,
-    SceneFrame,
-    Vector3,
-)
-from modules.shared.src.taxonomy_renderer_vo import (
-    RenderBackendKind,
-)
-from modules.shared.src.taxonomy_system_vo import ToggleVO
-from modules.system.src.agent_system_orchestrator import SystemOrchestrator
+from modules.system.src.taxonomy_system_vo import ToggleVO
 
 
 @pytest.fixture(autouse=True)
@@ -248,15 +248,15 @@ def test_orchestrator_catches_broad_exception_via_clean_failed() -> None:
         PipelineProgress,
         PipelineStage,
     )
-    from modules.shared.src.taxonomy_system_vo import (
-        RenderRequestVO,
-        SystemPipelineResultVO,
-    )
     from modules.system.src.capabilities_system_configuration import (
         CapabilitiesSystemConfiguration,
     )
     from modules.system.src.capabilities_system_progress import (
         CapabilitiesSystemProgress,
+    )
+    from modules.system.src.taxonomy_system_vo import (
+        RenderRequestVO,
+        SystemPipelineResultVO,
     )
 
     # Build a real orchestrator with a pipeline that raises an EGLError-like

@@ -4,7 +4,7 @@ import itertools
 import math
 from collections.abc import Sequence
 
-from modules.shared.src.taxonomy_animator_vo import MotionKeyframeVO
+from modules.animator.src.taxonomy_animator_vo import MotionKeyframeVO
 
 
 def motion_quality_issues(keyframes: Sequence[MotionKeyframeVO]) -> tuple[str, ...]:

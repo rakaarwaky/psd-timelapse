@@ -26,7 +26,7 @@ import hmac
 import os
 from typing import Final
 
-from modules.shared.src.taxonomy_system_auth_vo import (
+from modules.api.src.taxonomy_system_auth_vo import (
     AUTH_PASSWORD_HASH_ENV_VAR,
     AUTH_TOKEN_ENV_VAR,
     AUTH_USERNAME_ENV_VAR,

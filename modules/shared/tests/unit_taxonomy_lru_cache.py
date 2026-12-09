@@ -4,7 +4,7 @@ from collections import OrderedDict
 
 from PIL import Image
 
-from modules.shared.src.taxonomy_compositor_cache_vo import (
+from modules.compositor.src.taxonomy_compositor_cache_vo import (
     lru_lookup,
     lru_store_bounded,
     raster_bytes,

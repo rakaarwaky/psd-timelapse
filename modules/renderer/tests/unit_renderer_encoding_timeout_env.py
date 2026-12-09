@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-MODULE = "modules.shared.src.taxonomy_renderer_constant"
+MODULE = "modules.renderer.src.taxonomy_renderer_constant"
 
 
 def _reload() -> Any:

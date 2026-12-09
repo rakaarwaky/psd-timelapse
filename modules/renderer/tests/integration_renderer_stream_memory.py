@@ -19,27 +19,27 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
+    CameraState,
+    SceneFrame,
+    Vector3,
+)
 from modules.renderer.src.agent_renderer_orchestrator import RendererOrchestrator
 from modules.renderer.src.capabilities_frame_rasterizer import (
     CapabilitiesFrameRasterizer,
 )
 from modules.renderer.src.capabilities_renderer_runner import RendererCapability
 from modules.renderer.src.capabilities_video_encoder import CapabilitiesVideoEncoder
-from modules.shared.src.contract_renderer_aggregate import (
+from modules.renderer.src.contract_renderer_aggregate import (
     RendererDependencies,
 )
-from modules.shared.src.taxonomy_compositor_scene_vo import (
-    CameraState,
-    SceneFrame,
-    Vector3,
-)
-from modules.shared.src.taxonomy_pipeline_state_vo import PsdToMp4Config
-from modules.shared.src.taxonomy_renderer_vo import (
+from modules.renderer.src.taxonomy_renderer_vo import (
     RenderBackendKind,
     RenderContextVO,
     RenderDeviceConfigVO,
     RenderSessionVO,
 )
+from modules.shared.src.taxonomy_pipeline_state_vo import PsdToMp4Config
 
 STREAM_FRAMES = 2000
 FRAME_SIZE = (256, 256)

@@ -12,7 +12,7 @@ from abc import ABC, abstractmethod
 
 from PIL import Image
 
-from modules.shared.src.taxonomy_compositor_scene_vo import SceneFrame
+from modules.compositor.src.taxonomy_compositor_scene_vo import SceneFrame
 
 
 class IRasterizerProtocol(ABC):

@@ -2,22 +2,22 @@ import math
 
 import pytest
 
+from modules.animator.src.utility_animator_silk_easing import silk_ease
 from modules.compositor.src.capabilities_camera_projection import (
     CapabilitiesCameraProjection,
+)
+from modules.compositor.src.taxonomy_compositor_scene_vo import (
+    CameraState,
+    Vector3,
+)
+from modules.compositor.src.taxonomy_compositor_vo import (
+    CameraKeyframe,
+    CameraMotion,
 )
 from modules.compositor.src.utility_camera_framing import (
     camera_target_for_layer,
     compute_frame_camera_state,
 )
-from modules.shared.src.taxonomy_compositor_scene_vo import (
-    CameraState,
-    Vector3,
-)
-from modules.shared.src.taxonomy_compositor_vo import (
-    CameraKeyframe,
-    CameraMotion,
-)
-from modules.shared.src.utility_animator_silk_easing import silk_ease
 
 
 def test_outro_camera_has_fallback_offset_then_settles() -> None:
@@ -150,13 +150,13 @@ def test_transform_helpers_carry_inline_image_data() -> None:
     never written to disk when both are lost (layer_*.png decode failures)."""
     from PIL import Image
 
+    from modules.compositor.src.taxonomy_compositor_scene_vo import (
+        SceneLayer,
+        SceneLayerKind,
+    )
     from modules.compositor.src.utility_camera_framing import (
         anchor_scene_layers,
         scale_scene_layers,
-    )
-    from modules.shared.src.taxonomy_compositor_scene_vo import (
-        SceneLayer,
-        SceneLayerKind,
     )
 
     pixels = Image.new("RGBA", (4, 4), (1, 2, 3, 255))
@@ -175,7 +175,7 @@ def test_transform_helpers_carry_inline_image_data() -> None:
 
 
 def test_scene_scale_matches_safe_zone_at_reference_plane_depth() -> None:
-    from modules.shared.src.taxonomy_compositor_vo import (
+    from modules.compositor.src.taxonomy_compositor_vo import (
         CanvasMapping,
         CanvasRect,
     )
@@ -239,7 +239,7 @@ def test_camera_motion_rejects_invalid_keyframes() -> None:
 def test_compute_frame_camera_state_amplifies_layer_pan_onto_screen() -> None:
     """FR-005 camera feel: layer-to-layer focus shifts must translate to a
     clearly visible on-screen pan (>= ~15% of the 1080px output width)."""
-    from modules.shared.src.taxonomy_compositor_constant import (
+    from modules.compositor.src.taxonomy_compositor_constant import (
         CAMERA_PAN_BOUND,
     )
 
@@ -313,7 +313,7 @@ def test_outro_recenter_shares_pullback_clock_diagonal() -> None:
     """Outro must retreat diagonally: lateral recenter runs WHILE the zoom
     pulls back, not as a straight dolly that only slides to center once the
     zoom has nearly settled (the detik 16->17 straight-back-then-slide bug)."""
-    from modules.shared.src.taxonomy_compositor_constant import (
+    from modules.compositor.src.taxonomy_compositor_constant import (
         OUTRO_CAMERA_LEAD_FRAMES,
         OUTRO_CAMERA_SETTLE_FRAMES,
     )
