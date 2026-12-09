@@ -1,10 +1,11 @@
-"""Compositor capability: stage, render, and report the visual-debug frames.
+"""Debug capability: stage, render, and report the visual-debug frames.
 
-Owns the compositor debug aggregate: manifest staging under an XDG debug dir,
-texture extraction, mockup and cursor frame rasterization, contact sheets, and
-the scene-geometry report. The file carries the debug I/O (``json``, ``shutil``,
-``Path``, ``Image``, console output) that AES405 forbids in the agent, so the
-agent coordinates the run and this capability performs the work.
+Owns the debug aggregate: manifest staging under an XDG debug dir,
+texture extraction, mockup and cursor frame rasterization, contact
+sheets, and the scene-geometry report. The file carries the debug I/O
+(``json``, ``shutil``, ``Path``, ``Image``, console output) that
+AES405 forbids in the agent, so the agent coordinates the run and this
+capability performs the work.
 """
 
 from __future__ import annotations
@@ -18,9 +19,6 @@ from typing import cast
 
 from PIL import Image
 
-from modules.compositor.src.contract_compositor_debug_protocol import (
-    ICompositorDebugProtocol,
-)
 from modules.compositor.src.contract_design_mockup_protocol import (
     IDesignMockupProtocol,
 )
@@ -33,12 +31,26 @@ from modules.compositor.src.contract_photoshop_ui_protocol import (
 from modules.compositor.src.utility_camera_framing import (
     compute_frame_camera_state,
 )
-from modules.compositor.src.utility_debug_visualizer import (
+from modules.compositor.src.utility_psd_loader import load_psd_root_layers
+from modules.debug.src.contract_debug_aggregate import DebugAggregate
+from modules.debug.src.contract_debug_protocol import (
+    IDebugInspectionProtocol,
+)
+from modules.debug.src.taxonomy_debug_vo import (
+    DEBUG_OUTPUT_SIZE,
+    DebugCursorFrameRequestVO,
+    DebugFrameRequestVO,
+    DebugOperationVO,
+    DebugRequestVO,
+    DebugResponseVO,
+    DebugSubdirVO,
+)
+from modules.debug.src.utility_debug_visualizer import (
     infer_scene_bounds,
     render_debug_contact_sheet,
 )
-from modules.compositor.src.utility_psd_loader import load_psd_root_layers
 from modules.shared.src.common.taxonomy_common_constant import DEFAULT_FPS
+from modules.shared.src.common.taxonomy_common_error import DomainValidationError
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
@@ -48,25 +60,12 @@ from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.contract_animator_protocol import (
     IAnimatorProtocol,
 )
-from modules.shared.src.contract_compositor_debug_aggregate import (
-    CompositorDebugAggregate,
-)
 from modules.shared.src.contract_scripting_protocol import (
     IScriptingProtocol,
 )
 from modules.shared.src.taxonomy_compositor_constant import (
     DOCUMENT_SAFE_INSET_PX,
 )
-from modules.shared.src.taxonomy_compositor_debug_vo import (
-    DEBUG_OUTPUT_SIZE,
-    CompositorDebugRequestVO,
-    CompositorDebugResponseVO,
-    DebugCursorFrameRequestVO,
-    DebugFrameRequestVO,
-    DebugOperationVO,
-    DebugSubdirVO,
-)
-from modules.shared.src.taxonomy_compositor_error import CompositorError
 from modules.shared.src.taxonomy_compositor_vo import (
     DEFAULT_CAMERA_DISTANCE,
     CanvasMapping,
@@ -112,12 +111,13 @@ class DebugAssetBundle:
 
 
 # ─── Block 1: Module Declaration ───
-class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugProtocol):
-    """Compositor-owned aggregate wiring the four debug protocols together.
+class DebugAggregateImpl(DebugAggregate, IDebugInspectionProtocol):
+    """Debug-owned aggregate wiring the four debug protocols together.
 
-    This is the only aggregate that re-exposes all four compositor debug
-    contracts through one interface, so the CLI surface no longer imports them
-    individually and the AES201 row 9 breach is closed at the source.
+    This is the only aggregate that re-exposes all four debug
+    contracts through one interface, so the CLI surface no longer
+    imports them individually and the AES201 row 9 breach is closed
+    at the source.
     """
 
     def __init__(
@@ -127,7 +127,7 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
         design_mockup: IDesignMockupProtocol,
         photoshop_ui: IPhotoshopUIProtocol,
         interaction_ui: IInteractionUIProtocol,
-        debug_inspection: ICompositorDebugProtocol,
+        debug_inspection: IDebugInspectionProtocol,
     ) -> None:
         self._scripting = scripting
         self._animator = animator
@@ -139,15 +139,15 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
     # ─── Block 2: Module Contract ───
     def execute(
         self,
-        request: CompositorDebugRequestVO,
-    ) -> CompositorDebugResponseVO:
+        request: DebugRequestVO,
+    ) -> DebugResponseVO:
         """Dispatch one requested compositor debug verb and return its response."""
         op = request.operation
         if op is DebugOperationVO.RESOLVE_DEBUG_DIR:
             if request.subdir is None:
                 raise ValueError("RESOLVE_DEBUG_DIR requires a subdir on the request")
             path = self.debug_dir(request.subdir, request.explicit_dir)
-            return CompositorDebugResponseVO(
+            return DebugResponseVO(
                 operation=op, debug_dir=FilePath(value=str(path))
             )
         if op is DebugOperationVO.RUN_UI:
@@ -156,7 +156,7 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
             code = self.run_ui(
                 request.file_path, request.frame_index or 0, request.output_path
             )
-            return CompositorDebugResponseVO(operation=op, exit_code=code)
+            return DebugResponseVO(operation=op, exit_code=code)
         if op is DebugOperationVO.RUN_MOCKUP:
             if request.file_path is None:
                 raise ValueError("RUN_MOCKUP requires a file_path on the request")
@@ -166,7 +166,7 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
                 request.output_dir,
                 request.contact_sheet,
             )
-            return CompositorDebugResponseVO(operation=op, exit_code=code)
+            return DebugResponseVO(operation=op, exit_code=code)
         if op is DebugOperationVO.RUN_MOCKUP_FROM_SCENE:
             if request.scene is None:
                 raise ValueError(
@@ -175,14 +175,14 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
             frames = self.run_mockup_from_scene(
                 request.scene, request.frame_index, request.output_dir
             )
-            return CompositorDebugResponseVO(operation=op, rendered_frames=frames)
+            return DebugResponseVO(operation=op, rendered_frames=frames)
         if op is DebugOperationVO.RUN_CURSOR:
             if request.file_path is None:
                 raise ValueError("RUN_CURSOR requires a file_path on the request")
             code = self.run_cursor(
                 request.file_path, request.frame_index, request.output_dir
             )
-            return CompositorDebugResponseVO(operation=op, exit_code=code)
+            return DebugResponseVO(operation=op, exit_code=code)
         if op is DebugOperationVO.RUN_CURSOR_FROM_SCENE:
             if request.scene is None:
                 raise ValueError(
@@ -191,13 +191,13 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
             self.run_cursor_from_scene(
                 request.scene, request.frame_index, request.output_dir
             )
-            return CompositorDebugResponseVO(operation=op)
+            return DebugResponseVO(operation=op)
         if op is DebugOperationVO.RUN_INSPECT:
             if request.file_path is None:
                 raise ValueError("RUN_INSPECT requires a file_path on the request")
             code = self.run_inspect(request.file_path, request.as_json)
-            return CompositorDebugResponseVO(operation=op, exit_code=code)
-        raise ValueError(f"Unknown Compositor debug operation: {op}")
+            return DebugResponseVO(operation=op, exit_code=code)
+        raise ValueError(f"Unknown Debug operation: {op}")
 
     def debug_dir(self, subdir: DebugSubdirVO, explicit: FilePath | None) -> Path:
         """Resolve a debug output directory owned by the compositor aggregate."""
@@ -225,13 +225,9 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
             file_path, psd_path, debug_root
         )
         manifest_layers = self._manifest_layers_from_data(scripting_data)
-        total_frames = self._manifest_int(animator_data, "total_frames")
-
-        if frame_index < 0 or frame_index >= total_frames:
-            raise ValueError(
-                f"Frame {frame_index} is outside the manifest range "
-                f"0..{total_frames - 1}"
-            )
+        total_frames = DebugAggregateImpl._manifest_int(
+            animator_data, "total_frames"
+        )
         layer_images = load_psd_root_layers(psd_path)
         doc_rect = photoshop_document_rect(DEBUG_OUTPUT_SIZE)
         ui_image = self._photoshop_ui.generate_photoshop_ui(
@@ -381,7 +377,7 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
 
     # ─── Block 3: Module Helpers ───
     def __repr__(self) -> str:
-        return "CompositorDebugAggregateImpl()"
+        return "DebugAggregateImpl()"
 
     @staticmethod
     def _debug_dir(subdir: str, explicit: str | None) -> Path:
@@ -401,9 +397,8 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
         """Resolve requested indices, sampling five spread frames by default."""
         if frame_index is not None:
             if frame_index < 0 or frame_index >= total_frames:
-                raise ValueError(
-                    f"Frame {frame_index} is outside the manifest range "
-                    f"0..{total_frames - 1}"
+                raise DomainValidationError(
+                    f"Frame index {frame_index} out of range [0, {total_frames - 1}]"
                 )
             return [frame_index]
         return [
@@ -698,6 +693,6 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
 
 
 __all__ = [
-    "CompositorDebugAggregateImpl",
+    "DebugAggregateImpl",
     "DebugAssetBundle",
 ]

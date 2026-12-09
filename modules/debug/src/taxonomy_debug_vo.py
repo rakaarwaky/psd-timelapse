@@ -5,7 +5,7 @@ diagnostic frame; the CLI surface only states which frame it wants and where it
 should land, so scene-graph assembly stays inside the Compositor module.
 
 The aggregate-level dispatch types (``DebugOperationVO``,
-``CompositorDebugRequestVO``, ``CompositorDebugResponseVO``) speak the layer
+``DebugRequestVO``, ``DebugResponseVO``) speak the layer
 boundary in taxonomy VOs only: the operation enum is the verb, the request VO
 carries the operands, and the response envelope wraps the concrete result.
 """
@@ -84,8 +84,8 @@ class DebugOperationVO(Enum):
 
 
 @dataclass(frozen=True)
-class CompositorDebugRequestVO:
-    """One requested compositor debug verb and its operands."""
+class DebugRequestVO:
+    """One requested debug verb and its operands."""
 
     operation: DebugOperationVO = DebugOperationVO.RESOLVE_DEBUG_DIR
     subdir: DebugSubdirVO | None = None
@@ -100,8 +100,8 @@ class CompositorDebugRequestVO:
 
 
 @dataclass(frozen=True)
-class CompositorDebugResponseVO:
-    """Envelope wrapping the concrete value each compositor debug verb returns."""
+class DebugResponseVO:
+    """Envelope wrapping the concrete value each debug verb returns."""
 
     operation: DebugOperationVO
     debug_dir: FilePath | None = None
@@ -111,10 +111,10 @@ class CompositorDebugResponseVO:
 
 __all__ = [
     "DEBUG_OUTPUT_SIZE",
-    "CompositorDebugRequestVO",
-    "CompositorDebugResponseVO",
     "DebugCursorFrameRequestVO",
     "DebugFrameRequestVO",
     "DebugOperationVO",
+    "DebugRequestVO",
+    "DebugResponseVO",
     "DebugSubdirVO",
 ]

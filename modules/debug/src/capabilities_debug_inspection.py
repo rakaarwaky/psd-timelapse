@@ -1,4 +1,4 @@
-"""Compositor capability: assemble and rasterize visual-debug frames (ARCH S1).
+"""Debug capability: assemble and rasterize visual-debug frames (ARCH S1).
 
 Owns what the CLI debug surface used to do inline — turn mapped scene layers
 plus a camera state into one ``SceneFrame``, rasterize it with the software
@@ -10,20 +10,20 @@ from pathlib import Path
 
 from PIL import Image
 
-from modules.compositor.src.contract_compositor_debug_protocol import (
-    ICompositorDebugProtocol,
+from modules.debug.src.contract_debug_protocol import (
+    IDebugInspectionProtocol,
 )
-from modules.compositor.src.utility_debug_visualizer import (
+from modules.debug.src.taxonomy_debug_vo import (
+    DebugCursorFrameRequestVO,
+    DebugFrameRequestVO,
+)
+from modules.debug.src.utility_debug_visualizer import (
     checkerboard,
     draw_safe_area_grid,
 )
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.contract_rasterizer_protocol import (
     IRasterizerProtocol,
-)
-from modules.shared.src.taxonomy_compositor_debug_vo import (
-    DebugCursorFrameRequestVO,
-    DebugFrameRequestVO,
 )
 from modules.shared.src.taxonomy_compositor_vo import (
     SceneFrame,
@@ -38,7 +38,7 @@ from modules.shared.src.utility_texture_registry import (
 
 
 # ─── Block 1: Module Declaration ───
-class CapabilitiesDebugInspection(ICompositorDebugProtocol):
+class CapabilitiesDebugInspection(IDebugInspectionProtocol):
     """Renders the diagnostic frames the debug surfaces request."""
 
     def __init__(self, rasterizer: IRasterizerProtocol) -> None:
