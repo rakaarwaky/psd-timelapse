@@ -20,7 +20,7 @@ from modules.shared.src.taxonomy_common_constant import (
 )
 
 # ── Memory ──
-DEFAULT_MEMORY_LIMIT_MB: Final = 512
+DEFAULT_MEMORY_LIMIT_MB: Final = 2048
 # PSD extraction materializes every visible root raster (plus its RGBA
 # conversion) at once, so scene memory scales with the sum of layer pixel
 # areas rather than the compressed file size. The decoded-layer budget ties

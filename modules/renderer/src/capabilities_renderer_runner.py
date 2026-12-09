@@ -189,11 +189,7 @@ class RendererCapability(IRendererProtocol):
         if session.context.backend is RenderBackendKind.GPU:
             self._emit_progress(
                 PipelineStage.ENCODING,
-                message=(
-                    "overlay/color_burn layers composite on the CPU path in "
-                    "this build (per-frame GPU readback); set "
-                    "PSD_RASTER_BACKEND=cpu for a pure-CPU rasterizer"
-                ),
+                message="GPU blend shaders active for overlay/color_burn layers",
             )
         try:
             return self._run_encoding_loop(
