@@ -7,6 +7,8 @@ the exact same curve without importing taxonomy behavior (X-A1, D3 first cut).
 
 from __future__ import annotations
 
+import math
+
 # Tuning constants for the shared silk-ease curve. Owned here so the shared
 # utility layer stays dependency-free on any feature crate.
 SILK_EASE_BISECTION_ITERATIONS: int = 16
@@ -44,4 +46,10 @@ def silk_ease(progress: float) -> float:
     )
 
 
-__all__ = ["cubic_bezier_axis", "silk_ease"]
+def natural_arc(progress: float) -> float:
+    """Compute asymmetric arc deflection amplitude along flight progress."""
+    clamped = min(max(progress, 0.0), 1.0)
+    return math.sin(math.pi * clamped) * (1.0 + 0.3 * math.sin(math.pi * clamped))
+
+
+__all__ = ["cubic_bezier_axis", "natural_arc", "silk_ease"]

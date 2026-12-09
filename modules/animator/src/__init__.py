@@ -15,7 +15,7 @@ from .contract_animator_manifest_writer_protocol import IManifestWriterProtocol
 from .contract_drag_path_protocol import IDragPathGeneratorProtocol
 from .root_animator_container import AnimatorContainer
 from .utility_animator_clip_warning import warn_clip_clamped
-from .utility_animator_easing import natural_arc
+from .utility_animator_silk_easing import natural_arc
 from .utility_animator_timeline import compute_reveal_frame_range
 from .utility_motion_quality import motion_quality_issues
 

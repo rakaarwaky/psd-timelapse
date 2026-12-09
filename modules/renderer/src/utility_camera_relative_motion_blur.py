@@ -179,13 +179,15 @@ def centered_shutter_samples(
             current,
             interpolate_scene_frame(current, following, 0.15),
         ), (0.20, 0.60, 0.20)
+    # 5→3 sub-samples: at 6100×6100 the 5-sample path is the dominant
+    # GPU-work multiplier (5 full-canvas rasterizes + 5× readback/accumulate).
+    # 3 samples at the same shutter interval keeps motion blur quality while
+    # cutting per-frame GPU work by 40%.
     return (
-        interpolate_scene_frame(previous, current, 0.80),
-        interpolate_scene_frame(previous, current, 0.90),
+        interpolate_scene_frame(previous, current, 0.85),
         current,
-        interpolate_scene_frame(current, following, 0.10),
-        interpolate_scene_frame(current, following, 0.20),
-    ), (0.08, 0.22, 0.40, 0.22, 0.08)
+        interpolate_scene_frame(current, following, 0.15),
+    ), (0.15, 0.70, 0.15)
 
 
 def shutter_sample_pairs(

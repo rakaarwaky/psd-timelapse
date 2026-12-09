@@ -107,10 +107,6 @@ class LoginRequest(BaseModel):
     password: str = Field(..., description="Plaintext password to verify")
 
 
-class LoginResponse(BaseModel):
-    ok: bool
-
-
 class StartRenderRequest(BaseModel):
     """Local PSD render request accepted by the API surface."""
 
