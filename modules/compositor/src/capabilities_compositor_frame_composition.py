@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 
@@ -25,10 +25,8 @@ from modules.shared.src.taxonomy_compositor_constant import (
     DEFAULT_FOCAL_LENGTH,
     UI_OVERSCAN_MARGIN,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     CameraState,
-    CompositedSceneVO,
-    InteractionFrameContext,
     Scale3,
     SceneFrame,
     SceneLayer,
@@ -36,11 +34,16 @@ from modules.shared.src.taxonomy_compositor_vo import (
     SceneTransform,
     Vector3,
 )
+from modules.shared.src.taxonomy_compositor_vo import (
+    CameraTimeline,
+    CompositedSceneVO,
+    InteractionFrameContext,
+)
 from modules.shared.src.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
 from modules.shared.src.utility_texture_registry import (
-    peek_texture,
+    peek_texture_shared,
     with_inline_pixels,
 )
 
@@ -60,6 +63,12 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
         self._photoshop_ui = photoshop_ui
         self._design_mockup = design_mockup
         self._camera_projection = camera_projection
+        # Scene-scoped camera timeline (built once, sampled per frame). The
+        # source is the scene's manifest list itself — identity gates the
+        # rebuild, so every frame of one immutable scene shares one validated
+        # parse of the animated ranges and final action.
+        self._timeline_source: Sequence[Mapping[str, object]] | None = None
+        self._timeline: CameraTimeline | None = None
 
     # ─── Block 2: Module Contract ───
     def build_scene_frame(
@@ -116,7 +125,9 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
             scene.screen_transform.pixels_per_scene,
             ref_cam,
         )
-        # Step 1: Compute the animated camera state for this frame.
+        # Step 1: Compute the animated camera state for this frame, feeding it
+        # the scene's camera timeline so the animated ranges and final action
+        # are parsed once per scene instead of once per frame.
         camera_state = self._camera_projection.compute_frame_camera_state(
             scene.manifest_layers,
             scene.layer_images,
@@ -126,6 +137,7 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
             scene.scene_origin,
             design_scale,
             scene.camera_distance,
+            timeline=self._camera_timeline(scene),
         )
         # Step 2: Map the design mockup planes against the resolved camera.
         frame_layers = self._design_mockup.generate_design_mockup(
@@ -145,6 +157,19 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
             )
         )
         return camera_state, frame_layers
+
+    def _camera_timeline(self, scene: CompositedSceneVO) -> CameraTimeline:
+        """Build the scene's camera timeline once and reuse it every frame.
+
+        Layer animation types and visible ranges are immutable for the life of
+        the scene, so re-listing them per frame (and again during intro
+        recursion) was O(frames x layers) allocations of scene-static data.
+        """
+        source = scene.manifest_layers
+        if source is not self._timeline_source or self._timeline is None:
+            self._timeline = CameraTimeline.from_manifest_layers(source)
+            self._timeline_source = source
+        return self._timeline
 
     def _scaled_background_plane(
         self, scene: CompositedSceneVO, camera_state: CameraState
@@ -286,7 +311,7 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
             name="Cursor and Brush UI",
             kind=SceneLayerKind.CURSOR,
             texture_path=str(interaction_path),
-            image_data=peek_texture(str(interaction_path)),
+            image_data=peek_texture_shared(str(interaction_path)),
             transform=SceneTransform(
                 position=Vector3(
                     camera_state.position.x,

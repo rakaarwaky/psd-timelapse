@@ -23,7 +23,6 @@ from modules.compositor.src.utility_camera_framing import (
 )
 from modules.compositor.src.utility_design_mockup_motion import (
     is_visible_at,
-    keyframe_at,
     keyframed_motion,
     manifest_visible_range,
     plane_destination,
@@ -33,25 +32,33 @@ from modules.compositor.src.utility_psd_loader import (
     find_silhouette_layer,
     load_psd_root_layers,
 )
+from modules.shared.src.taxonomy_compositor_cache_vo import (
+    animation_type_of,
+    lru_lookup,
+    lru_store_bounded,
+    raster_bytes,
+)
 from modules.shared.src.taxonomy_compositor_constant import (
     ANIMATED_TEXTURE_TYPES,
     REVEAL_CACHE_LIMIT,
     REVEAL_CACHE_MAX_BYTES,
     SAFE_ZONE_FIT_FACTOR,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
-    RootLayerRecord,
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
     SceneTransform,
+)
+from modules.shared.src.taxonomy_compositor_vo import (
+    RootLayerRecord,
     ScreenSpaceTransform,
-    animation_type_of,
     clean_layer_name,
-    lru_lookup,
-    lru_store_bounded,
-    raster_bytes,
 )
 from modules.shared.src.taxonomy_design_mockup_vo import (
+    EMPTY_KEYFRAME_INDEX,
     DesignMockupFrameRequest,
+    MotionKeyframeIndex,
+    keyframe_from_index,
+    validated_motion_keyframe_index,
 )
 from modules.shared.src.utility_design_mockup_geometry import (
     design_scene_scale,
@@ -63,7 +70,7 @@ from modules.shared.src.utility_design_mockup_geometry import (
     validate_document_viewport,
 )
 from modules.shared.src.utility_texture_registry import (
-    peek_texture,
+    peek_texture_shared,
     store_texture,
 )
 
@@ -84,13 +91,23 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
         # the output resolution.
         self._reveal_cache: RevealCache = OrderedDict()
         self._silhouette_cache: SilhouetteAlphaCache = OrderedDict()
-        # The reveal and silhouette caches are bounded by LRU, which evicts by
-        # age, not by scene identity. A long-lived capability that serves two
-        # successive scenes can otherwise hand scene B scene A's cached tiles
-        # when the layers collide on (id, progress, destination) (review/3
-        # BE-005). The last scene the caches were warmed for is remembered so a
-        # new scene clears them first.
+        # Scene-scoped motion-keyframe indexes (validated once per scene, not
+        # once per layer per frame). The source mapping is the scene's
+        # animator_layers object — identity gates the rebuild, so a new scene
+        # revalidates while every frame of the current (immutable) scene
+        # reuses the same indexes.
+        self._motion_index_source: Mapping[str, object] | None = None
+        self._motion_index_cache: dict[str, MotionKeyframeIndex] | None = None
+        # LRU eviction is based on age, not scene identity. Reset these caches
+        # when a long-lived capability starts serving a different document.
         self._active_scene_id: int | None = None
+        # Scene-scoped motion-keyframe indexes (validated once per scene, not
+        # once per layer per frame). The source mapping is the scene's
+        # animator_layers object — identity gates the rebuild, so a new scene
+        # revalidates while every frame of the current (immutable) scene
+        # reuses the same indexes.
+        self._motion_index_source: Mapping[str, object] | None = None
+        self._motion_index_cache: dict[str, MotionKeyframeIndex] | None = None
 
     # ─── Block 2: Module Contract ───
     def infer_scene_space(
@@ -309,18 +326,70 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
         self, request: DesignMockupFrameRequest
     ) -> Sequence[SceneLayer]:
         """Map base planes for one frame and refresh animated reveal textures."""
-        mapped = list(self._map_frame(request))
+        # Resolve each layer's selected keyframe ONCE per frame and share it
+        # between the movement path (_base_plane_layer) and the reveal path
+        # (_revealed_plane_layer); both used to sample the same sequence
+        # independently, doubling validation and selection work per layer.
+        keyframes = self._frame_keyframes(request)
+        mapped = list(self._map_frame(request, keyframes))
         manifest_by_id = {
             str(item.get("id", "")): item for item in request.manifest_layers
         }
         silhouette = self._scene_silhouette(request)
         for index, layer in enumerate(mapped):
+            if not layer.visible:
+                # A plane outside its visibility window keeps its base
+                # descriptor: no reveal texture is rendered, registered or
+                # copied for pixels nothing will draw this frame. The frame
+                # where it becomes visible still runs the reveal below, so
+                # the first visible frame is unchanged.
+                continue
             updated = self._revealed_plane_layer(
-                request, layer, manifest_by_id[layer.layer_id], silhouette
+                request,
+                layer,
+                manifest_by_id[layer.layer_id],
+                silhouette,
+                keyframes.get(layer.layer_id),
             )
             if updated is not None:
                 mapped[index] = updated
         return tuple(mapped)
+
+    def _frame_keyframes(
+        self, request: DesignMockupFrameRequest
+    ) -> dict[str, Mapping[str, object] | None]:
+        """Sample every base layer's keyframe for this frame, once each."""
+        indexes = self._motion_indexes_for(request)
+        return {
+            layer.layer_id: keyframe_from_index(
+                indexes.get(layer.layer_id, EMPTY_KEYFRAME_INDEX),
+                request.frame_index,
+            )
+            for layer in request.base_layers
+        }
+
+    def _motion_indexes_for(
+        self, request: DesignMockupFrameRequest
+    ) -> Mapping[str, MotionKeyframeIndex]:
+        """Return this scene's validated keyframe indexes, built once per scene.
+
+        Every frame of a run samples the same immutable animator manifest, so
+        validating (and frame-numbering) each layer's sequence a second time
+        per frame — twice counting the movement and reveal paths — was pure
+        repeat work growing with keyframe count. A different ``animator_layers``
+        object (a new scene, a fresh debug bundle) rebuilds from scratch;
+        malformed keyframes raise here on the scene's first frame with the
+        same ``TypeError`` the per-frame path raised.
+        """
+        source = request.animator_layers
+        if source is not self._motion_index_source or self._motion_index_cache is None:
+            self._motion_index_cache = {
+                layer_id: validated_motion_keyframe_index(payload)
+                for layer_id, payload in source.items()
+                if isinstance(payload, Mapping)
+            }
+            self._motion_index_source = source
+        return self._motion_index_cache
 
     def _scene_silhouette(
         self, request: DesignMockupFrameRequest
@@ -350,8 +419,16 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
         layer: SceneLayer,
         manifest: Mapping[str, object],
         silhouette: tuple[tuple[int, int, int, int], object] | None,
+        keyframe: Mapping[str, object] | None,
     ) -> SceneLayer | None:
-        """Rebuild one plane with its frame texture, or None when data is missing."""
+        """Rebuild one plane with its frame texture, or None when data is missing.
+
+        ``keyframe`` is the selection already resolved for this layer by
+        ``_frame_keyframes``; reveal placement must not sample the sequence a
+        second time. The frame texture is attached by reference
+        (``peek_texture_shared``): consumers only read it, and the renderer
+        copies at its mutation boundary.
+        """
         animator_layer = request.animator_layers.get(layer.layer_id, {})
         layer_id = str(manifest.get("id", ""))
         layer_data = request.layer_images.get(layer_id)
@@ -360,7 +437,6 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
         raw_image = self._validated_raw_image(
             layer.name, _unwrap_layer_record(layer_data[1])
         )
-        keyframe = keyframe_at(animator_layer, request.frame_index)
         destination = plane_destination(
             layer_data[0],
             request.scene_origin,
@@ -378,7 +454,7 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
             )
         else:
             texture_path = Path(layer.texture_path)
-        inline = peek_texture(str(texture_path))
+        inline = peek_texture_shared(str(texture_path))
         if inline is None:
             # The texture was evicted from the LRU cache; use the in-memory
             # raw image from PSD extraction to keep the layer self-contained.
@@ -402,13 +478,17 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
             raise TypeError(f"Layer {name!r} is not a Pillow image")
         return raw_image
 
-    def _map_frame(self, request: DesignMockupFrameRequest) -> Sequence[SceneLayer]:
+    def _map_frame(
+        self,
+        request: DesignMockupFrameRequest,
+        keyframes: Mapping[str, Mapping[str, object] | None],
+    ) -> Sequence[SceneLayer]:
         """Apply visibility windows and motion deltas to the base planes."""
         manifest_by_id = {
             str(item.get("id", "")): item for item in request.manifest_layers
         }
         return tuple(
-            self._base_plane_layer(layer, manifest_by_id, request)
+            self._base_plane_layer(layer, manifest_by_id, request, keyframes)
             for layer in request.base_layers
         )
 
@@ -417,6 +497,7 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
         layer: SceneLayer,
         manifest_by_id: Mapping[str, Mapping[str, object]],
         request: DesignMockupFrameRequest,
+        keyframes: Mapping[str, Mapping[str, object] | None],
     ) -> SceneLayer:
         """Rebuild one base plane with its frame visibility and motion state."""
         manifest = manifest_by_id.get(layer.layer_id)
@@ -429,7 +510,7 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
         animator_layer = request.animator_layers.get(layer.layer_id, {})
         if not isinstance(animator_layer, Mapping):
             raise TypeError(f"Animator layer {layer.layer_id!r} must be a mapping")
-        keyframe = keyframe_at(animator_layer, request.frame_index)
+        keyframe = keyframes.get(layer.layer_id)
         position, opacity = keyframed_motion(layer, manifest, keyframe, request.mapping)
         return SceneLayer(
             layer_id=layer.layer_id,

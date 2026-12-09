@@ -19,7 +19,7 @@ from modules.renderer.src.capabilities_surface_manager import (
     CapabilitiesSurfaceManager,
 )
 from modules.renderer.src.utility_gpu_rasterizer import _TEXTURE_CACHE
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
     SceneLayerKind,
     SceneTransform,

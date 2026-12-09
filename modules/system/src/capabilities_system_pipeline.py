@@ -32,7 +32,9 @@ from modules.shared.src.contract_system_protocol import (
 from modules.shared.src.taxonomy_compositor_error import (
     RunReservationError,
 )
-from modules.shared.src.taxonomy_compositor_vo import SceneFrame
+from modules.shared.src.taxonomy_compositor_scene_vo import (
+    SceneFrame,
+)
 from modules.shared.src.taxonomy_system_error import (
     SystemControllerError,
     SystemErrorCode,

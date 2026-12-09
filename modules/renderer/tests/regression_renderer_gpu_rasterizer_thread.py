@@ -12,7 +12,7 @@ from OpenGL.error import Error as _GLError
 
 from modules.renderer.src.root_renderer_container import RendererContainer
 from modules.renderer.src.utility_gpu_rasterizer import init_pipeline, release
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     CameraState,
     SceneFrame,
 )

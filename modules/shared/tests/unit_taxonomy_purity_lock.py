@@ -33,9 +33,13 @@ KNOWN_TAXONOMY_HELPER_DEBT: dict[str, frozenset[str]] = {
     "common/taxonomy_xdg_paths_vo.py": frozenset({"_get_xdg_dir", "_get_xdg_dirs"}),
     "taxonomy_compositor_vo.py": frozenset(
         {
+            "clean_layer_name",
+        }
+    ),
+    "taxonomy_compositor_cache_vo.py": frozenset(
+        {
             "validate_positive_size",
             "as_float",
-            "clean_layer_name",
             "animation_type_of",
             "select_keyframe_at_frame",
             "validate_visible_range",
@@ -43,7 +47,14 @@ KNOWN_TAXONOMY_HELPER_DEBT: dict[str, frozenset[str]] = {
             "lru_lookup",
             "lru_store",
             "raster_bytes",
+            "_tracked_attrs",
             "lru_store_bounded",
+        }
+    ),
+    "taxonomy_design_mockup_vo.py": frozenset(
+        {
+            "keyframe_from_index",
+            "validated_motion_keyframe_index",
         }
     ),
     "taxonomy_renderer_egl_vo.py": frozenset(),

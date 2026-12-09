@@ -3,19 +3,20 @@
 from __future__ import annotations
 
 import math
-from collections import OrderedDict
-from collections.abc import Callable, Hashable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from enum import Enum, StrEnum
+from enum import Enum
 from pathlib import Path
-from typing import Final, Protocol
 
 from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
 )
+from modules.shared.src.taxonomy_compositor_cache_vo import (
+    as_float,
+    validate_positive_size,
+)
 from modules.shared.src.taxonomy_compositor_constant import (
-    ANIMATED_TEXTURE_TYPES,
     CANONICAL_ANIMATOR_HEIGHT,
     CANONICAL_ANIMATOR_WIDTH,
     DEFAULT_CAMERA_DISTANCE,
@@ -27,256 +28,18 @@ from modules.shared.src.taxonomy_compositor_constant import (
     MIN_LAYERS_PANEL_HEIGHT,
     SAFE_ZONE_FIT_FACTOR,
 )
+from modules.shared.src.taxonomy_compositor_scene_vo import (
+    CameraState,
+    SceneLayer,
+    Vector3,
+)
 
 ColorTuple = tuple[int, int, int, int]
-
-
-def validate_positive_size(size: tuple[float, float], message: str) -> None:
-    """Reject a size whose width or height is not strictly positive."""
-    if size[0] <= 0 or size[1] <= 0:
-        raise ValueError(message)
-
-
-# ─── Shared stateless helpers (DRY home for cross-utility logic) ────────────
-
-
-def as_float(value: object, default: float = 0.0) -> float:
-    """Convert a value to float, returning a deterministic default on failure."""
-    if isinstance(value, (int, float)):
-        return float(value)
-    return default
 
 
 def clean_layer_name(raw: object) -> str:
     """Strip null-suffixed PSD layer names to their display form."""
     return LayerName.clean(raw)
-
-
-def animation_type_of(manifest_layer: Mapping[str, object]) -> str:
-    """Return the lowercase animation type a manifest layer declares."""
-    return str(manifest_layer.get("animation_type", "none")).lower()
-
-
-def select_keyframe_at_frame(
-    keyframes: Sequence[object], frame_index: int
-) -> Mapping[str, object] | None:
-    """Select the latest keyframe at or before frame_index."""
-    selected: Mapping[str, object] | None = None
-    for keyframe in keyframes:
-        if not isinstance(keyframe, Mapping):
-            continue
-        if int(as_float(keyframe.get("frame"), 0.0)) <= frame_index:
-            selected = keyframe
-        else:
-            break
-    return selected
-
-
-def validate_visible_range(visible_range: object) -> tuple[int, int] | None:
-    """Validate and extract start/end frames from a visible range."""
-    if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
-        return None
-    return int(visible_range[0]), int(visible_range[1])
-
-
-def is_layer_active_at_frame(
-    manifest_layer: Mapping[str, object], frame_index: int
-) -> bool:
-    """Check whether an animated layer is inside its visible window at a frame."""
-    animation_type = str(manifest_layer.get("animation_type", "none")).lower()
-    if animation_type not in ANIMATED_TEXTURE_TYPES:
-        return False
-    validated = validate_visible_range(manifest_layer.get("visible_range", [0, 0]))
-    if validated is None:
-        return False
-    start_frame, end_frame = validated
-    return start_frame <= frame_index <= end_frame
-
-
-def lru_lookup[KeyT: Hashable, ValueT](
-    cache: OrderedDict[KeyT, ValueT], key: KeyT
-) -> ValueT | None:
-    """Return the cached value and refresh its recency, or None when absent."""
-    value = cache.get(key)
-    if value is not None:
-        cache.move_to_end(key)
-    return value
-
-
-def lru_store[KeyT: Hashable, ValueT](
-    cache: OrderedDict[KeyT, ValueT],
-    key: KeyT,
-    value: ValueT,
-    limit: int,
-) -> None:
-    """Insert or refresh an entry, evicting least-recently-used items beyond limit."""
-    cache[key] = value
-    cache.move_to_end(key)
-    while len(cache) > limit:
-        cache.popitem(last=False)
-
-
-class RasterLike(Protocol):
-    """The structural surface a cached raster must expose for byte accounting.
-
-    ``size`` is declared read-only because PIL exposes it as a property, and a
-    writable protocol attribute would not be satisfied by that read-only one.
-    """
-
-    @property
-    def size(self) -> tuple[int, int]: ...
-
-    def getbands(self) -> tuple[str, ...]: ...
-
-
-def raster_bytes(raster: RasterLike) -> int:
-    """Return the resident byte size of one uncompressed raster image.
-
-    Duck-typed on purpose: PIL ``Image.Image`` satisfies it, so the cache helpers
-    do not have to import an imaging library into the taxonomy layer.
-    """
-    width, height = raster.size
-    return width * height * len(raster.getbands())
-
-
-def lru_store_bounded[KeyT: Hashable, ValueT](
-    cache: OrderedDict[KeyT, ValueT],
-    key: KeyT,
-    value: ValueT,
-    limit: int,
-    max_bytes: int,
-    sizeof: Callable[[ValueT], int],
-) -> None:
-    """Insert one entry, evicting least-recently-used items past either budget.
-
-    An entry-count budget alone cannot bound memory: the cached values are images
-    whose size varies by orders of magnitude with the document and output
-    resolution. The byte budget is what makes the worst case predictable, so both
-    are enforced on every insert and the oldest entries leave first.
-    """
-    cache.pop(key, None)
-    total = sum(sizeof(item) for item in cache.values()) + sizeof(value)
-    cache[key] = value
-    cache.move_to_end(key)
-    while cache and (len(cache) > limit or total > max_bytes):
-        _, dropped = cache.popitem(last=False)
-        total -= sizeof(dropped)
-
-
-# ── 3D Scene & Camera VOs ──
-
-
-@dataclass(frozen=True)
-class Vector3:
-    """Position or direction in scene coordinates."""
-
-    x: float = 0.0
-    y: float = 0.0
-    z: float = 0.0
-
-    def add(self, other: Vector3) -> Vector3:
-        """Return vector sum of this vector and another."""
-        return Vector3(self.x + other.x, self.y + other.y, self.z + other.z)
-
-
-# Default plane center for full-frame camera projection (origin in scene space).
-DEFAULT_PLANE_CENTER: Final[Vector3] = Vector3()
-
-
-@dataclass(frozen=True)
-class Scale3:
-    """Independent scale for a scene object."""
-
-    x: float = 1.0
-    y: float = 1.0
-    z: float = 1.0
-
-
-@dataclass(frozen=True)
-class Rotation3:
-    """Euler rotation in degrees."""
-
-    x: float = 0.0
-    y: float = 0.0
-    z: float = 0.0
-
-
-@dataclass(frozen=True)
-class SceneTransform:
-    """World transform applied to a scene layer before camera projection."""
-
-    position: Vector3 = Vector3()
-    rotation: Rotation3 = Rotation3()
-    scale: Scale3 = Scale3()
-
-
-class SceneLayerKind(StrEnum):
-    """Semantic layer categories used by the scene builder."""
-
-    CANVAS = "canvas"
-    MOCKUP = "mockup"
-    DESIGN = "design"
-    UI = "ui"
-    CURSOR = "cursor"
-
-
-@dataclass(frozen=True)
-class SceneLayer:
-    """Independent textured plane in the compositing scene."""
-
-    layer_id: str
-    name: str
-    kind: SceneLayerKind
-    texture_path: str
-    transform: SceneTransform = SceneTransform()
-    opacity: float = 1.0
-    blend_mode: str = "normal"
-    mask_texture_path: str | None = None
-    visible: bool = True
-    image_data: object | None = None
-
-    def __post_init__(self) -> None:
-        if not self.layer_id.strip():
-            raise ValueError("Scene layer id must not be empty")
-        if not self.name.strip():
-            raise ValueError("Scene layer name must not be empty")
-        if not 0.0 <= self.opacity <= 1.0:
-            raise ValueError("Scene layer opacity must be between 0 and 1")
-
-
-@dataclass(frozen=True)
-class CameraState:
-    """Perspective camera state used for one rendered frame."""
-
-    position: Vector3 = Vector3(0.0, 0.0, DEFAULT_CAMERA_DISTANCE)
-    target: Vector3 = Vector3()
-    up: Vector3 = Vector3(0.0, 1.0, 0.0)
-    focal_length: float = DEFAULT_FOCAL_LENGTH
-    near_clip: float = 10.0
-    far_clip: float = 10000.0
-
-    def __post_init__(self) -> None:
-        if self.focal_length <= 0.0:
-            raise ValueError("Camera focal length must be positive")
-        if self.near_clip <= 0.0 or self.far_clip <= self.near_clip:
-            raise ValueError("Camera clip range is invalid")
-
-
-@dataclass(frozen=True)
-class SceneFrame:
-    """All independent layers needed to render a single frame."""
-
-    layers: tuple[SceneLayer, ...]
-    camera: CameraState
-    output_size: tuple[int, int]
-    frame_index: int
-
-    def __post_init__(self) -> None:
-        validate_positive_size(
-            self.output_size, "Scene frame output size must be positive"
-        )
-        if self.frame_index < 0:
-            raise ValueError("Scene frame index must not be negative")
 
 
 # ── Canvas Mapping & Camera Motion VOs ──
@@ -683,6 +446,56 @@ class CameraMotion:
         )
 
 
+@dataclass(frozen=True)
+class CameraTimeline:
+    """Scene-scoped animated-layer timeline sampled by every frame's camera.
+
+    ``compute_frame_camera_state`` used to re-parse every manifest layer's
+    animation type and visible range on each frame — an O(frames x layers)
+    rebuild of data that cannot change inside one immutable scene, and again
+    during the intro recursion. Building the validated timeline once (at scene
+    preparation) and passing it to per-frame sampling turns that into one
+    parse per scene while keeping random-access frame rendering identical.
+
+    ``animated`` holds ``(manifest index, start, end)`` for every layer whose
+    ``animation_type`` is not ``none``; ``final_*`` carries the last shot's
+    range the outro pull-back derives from.
+    """
+
+    animated: tuple[tuple[int, int, int], ...] = ()
+    final_end_frame: int | None = None
+    final_layer_idx: int = 0
+    final_layer_range: tuple[int, int] | None = None
+
+    @classmethod
+    def from_manifest_layers(
+        cls, manifest_layers: Sequence[Mapping[str, object]]
+    ) -> CameraTimeline:
+        """Parse animation types and visible ranges once for a whole scene."""
+        animated: list[tuple[int, int, int]] = []
+        for idx, layer in enumerate(manifest_layers):
+            if str(layer.get("animation_type", "none")).lower() != "none":
+                raw_vr = layer.get("visible_range")
+                vr = (
+                    raw_vr
+                    if isinstance(raw_vr, (list, tuple)) and len(raw_vr) == 2
+                    else [0, 999999]
+                )
+                animated.append((idx, int(vr[0]), int(vr[1])))
+        frozen = tuple(animated)
+        final_end_frame = max((end for _, _, end in frozen), default=None)
+        final_layer_idx = next(
+            (idx for idx, _, end in frozen if end == final_end_frame),
+            frozen[-1][0] if frozen else 0,
+        )
+        final_layer_range: tuple[int, int] | None = None
+        if frozen:
+            raw_final = manifest_layers[final_layer_idx].get("visible_range")
+            if isinstance(raw_final, (list, tuple)) and len(raw_final) == 2:
+                final_layer_range = (int(raw_final[0]), int(raw_final[1]))
+        return cls(frozen, final_end_frame, final_layer_idx, final_layer_range)
+
+
 # ── Layer VOs ──
 
 
@@ -936,11 +749,11 @@ class CompositorResponseVO:
 
 
 __all__ = [
-    "DEFAULT_PLANE_CENTER",
     "BorderValue",
     "CameraKeyframe",
     "CameraMotion",
     "CameraState",
+    "CameraTimeline",
     "CanvasMapping",
     "CanvasRect",
     "ColorTuple",
@@ -959,26 +772,12 @@ __all__ = [
     "OverlayAnchor",
     "OverlayContent",
     "OverlayType",
-    "RasterLike",
     "RenderPass",
     "RootLayerRecord",
-    "Rotation3",
-    "Scale3",
-    "SceneFrame",
     "SceneLayer",
-    "SceneLayerKind",
-    "SceneTransform",
     "ScreenSpaceTransform",
     "Vector3",
-    "animation_type_of",
     "as_float",
     "clean_layer_name",
-    "is_layer_active_at_frame",
-    "lru_lookup",
-    "lru_store",
-    "lru_store_bounded",
-    "raster_bytes",
-    "select_keyframe_at_frame",
     "validate_positive_size",
-    "validate_visible_range",
 ]

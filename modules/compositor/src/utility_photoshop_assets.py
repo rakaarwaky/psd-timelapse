@@ -13,6 +13,11 @@ from pathlib import Path
 from PIL import Image, ImageFont
 
 from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
+from modules.shared.src.taxonomy_compositor_cache_vo import (
+    lru_lookup,
+    lru_store_bounded,
+    raster_bytes,
+)
 from modules.shared.src.taxonomy_compositor_constant import (
     ICON_FALLBACK_CACHE_LIMIT,
     ICON_FALLBACK_CACHE_MAX_BYTES,
@@ -25,11 +30,6 @@ from modules.shared.src.taxonomy_compositor_constant import (
 )
 from modules.shared.src.taxonomy_compositor_error import (
     PhotoshopUiAssetError,
-)
-from modules.shared.src.taxonomy_compositor_vo import (
-    lru_lookup,
-    lru_store_bounded,
-    raster_bytes,
 )
 
 #: App logger held by the stdlib manager: a utility may import nothing above

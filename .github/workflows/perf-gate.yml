@@ -1,0 +1,61 @@
+name: Perf Gate
+
+# BE-PERF-008: the performance gate runs SEPARATELY from ci.yml — timing must
+# never make the ordinary unit gate flaky, and the benchmark suites stay out of
+# pytest discovery by design. This workflow is report-only until the baseline
+# and threshold are agreed (the PRD's "p95 render under 2 seconds" still needs
+# its fixture/hardware definition — see scripts/perf_gate.py's header); once a
+# budget is agreed, add e.g. `--budget keyframe-selection=1.5` to the run
+# command and this job starts failing on regressions.
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Nightly, off the pull-request path (reports land in the job summary and
+    # as a downloadable artifact; scheduled runs only fire on the default branch).
+    - cron: "17 3 * * *"
+
+concurrency:
+  group: perf-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  perf:
+    # ubuntu-latest is the PRD's 4-core CI runner class; the report header
+    # records platform/CPU/Python so cross-run comparisons stay honest.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Sync deps
+        run: |
+          uv sync --locked --all-extras
+      - name: Run performance gate
+        env:
+          PSD_RASTER_BACKEND: cpu
+        # No pipe: the script's exit code (0 report-only, 1 on a budget breach)
+        # must reach Actions unchanged. The log is re-printed for the console.
+        run: |
+          uv run python scripts/perf_gate.py --runs 25 --warmup 3 --json perf-gate.json > perf-gate.log 2>&1
+          cat perf-gate.log
+      - name: Publish report to the job summary
+        if: always()
+        run: |
+          {
+            echo "## Performance gate report"
+            echo '```'
+            cat perf-gate.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-gate-report
+          path: perf-gate.json
+          if-no-files-found: ignore

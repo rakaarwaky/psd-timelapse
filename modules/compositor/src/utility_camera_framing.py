@@ -15,12 +15,15 @@ from modules.shared.src.taxonomy_compositor_constant import (
     OUTRO_CAMERA_RESIDUAL_ZOOM,
     OUTRO_CAMERA_SETTLE_FRAMES,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     CameraState,
     Scale3,
     SceneLayer,
     SceneTransform,
     Vector3,
+)
+from modules.shared.src.taxonomy_compositor_vo import (
+    CameraTimeline,
     as_float,
     clean_layer_name,
 )
@@ -189,21 +192,17 @@ def _spring_progress(progress: float) -> float:
 
 
 def _layer_transition_weights(
-    manifest_layers: Sequence[Mapping[str, object]],
+    timeline: CameraTimeline,
     frame_index: int,
     transition_frames: int = 15,
 ) -> dict[int, float]:
-    """Compute blending weights between adjacent animated layers across transitions."""
-    animated: list[tuple[int, int, int]] = []
-    for idx, layer in enumerate(manifest_layers):
-        if str(layer.get("animation_type", "none")).lower() != "none":
-            raw_vr = layer.get("visible_range")
-            vr = (
-                raw_vr
-                if isinstance(raw_vr, (list, tuple)) and len(raw_vr) == 2
-                else [0, 999999]
-            )
-            animated.append((idx, int(vr[0]), int(vr[1])))
+    """Compute blending weights between adjacent animated layers across transitions.
+
+    The animated ranges come from the scene's prebuilt ``CameraTimeline`` —
+    re-parsing every manifest layer here (and again in the sampler above) on
+    each frame was part of the O(frames x layers) timeline rebuild.
+    """
+    animated = timeline.animated
     if not animated:
         return {}
     for i in range(len(animated) - 1):
@@ -253,23 +252,24 @@ def compute_frame_camera_state(
     focal_length: float = DEFAULT_FOCAL_LENGTH,
     *,
     ease: Callable[[float], float],
+    timeline: CameraTimeline | None = None,
 ) -> CameraState:
     """Compute camera target and position for the active frame with smooth transitions.
 
     ``ease`` is the progress curve forwarded to :func:`camera_target_for_layer`;
     like the callee it is injected by the composing capability, because a
     utility file may not import another utility (AES201).
+
+    ``timeline`` is the scene-scoped animated-layer timeline built once per
+    scene (``CameraTimeline.from_manifest_layers``) and reused by every frame
+    sample — including the intro recursion below. Callers that sample a scene
+    repeatedly pass it; one-shot callers may omit it and the timeline is built
+    for this call. Sampling semantics are identical either way: the timeline
+    is a pure parse of ``manifest_layers``.
     """
-    animated: list[tuple[int, int, int]] = []
-    for idx, layer in enumerate(manifest_layers):
-        if str(layer.get("animation_type", "none")).lower() != "none":
-            raw_vr = layer.get("visible_range")
-            vr = (
-                raw_vr
-                if isinstance(raw_vr, (list, tuple)) and len(raw_vr) == 2
-                else [0, 999999]
-            )
-            animated.append((idx, int(vr[0]), int(vr[1])))
+    if timeline is None:
+        timeline = CameraTimeline.from_manifest_layers(manifest_layers)
+    animated = timeline.animated
 
     if animated and frame_index < animated[0][1]:
         first_start = animated[0][1]
@@ -300,6 +300,7 @@ def compute_frame_camera_state(
                 output_size,
                 focal_length,
                 ease=ease,
+                timeline=timeline,
             )
             zoom_frames = max(1, first_start - still_frames)
             t = (
@@ -322,7 +323,7 @@ def compute_frame_camera_state(
     # later. Sampling a deterministic earlier timeline pose gives follow-through
     # without mutable smoothing state, preserving random-access frame rendering.
     tracking_frame = max(0, frame_index - CAMERA_FOLLOW_THROUGH_FRAMES)
-    weights = _layer_transition_weights(manifest_layers, tracking_frame)
+    weights = _layer_transition_weights(timeline, tracking_frame)
     if not weights:
         return CameraState(
             position=Vector3(0.0, 0.0, camera_distance),
@@ -330,12 +331,10 @@ def compute_frame_camera_state(
             focal_length=focal_length,
         )
     # Only the last animated layer closes the video with a zoom-out; earlier
-    # shots hold their framing through the shot-transition hold.
-    final_end_frame = max(end for _, _, end in animated) if animated else None
-    final_layer_idx = next(
-        (idx for idx, _, end in animated if end == final_end_frame),
-        animated[-1][0] if animated else 0,
-    )
+    # shots hold their framing through the shot-transition hold. The final
+    # action and its range are part of the scene timeline, not re-derived
+    # from the manifest on every frame.
+    final_end_frame = timeline.final_end_frame
     total_focus_x = 0.0
     total_focus_y = 0.0
     total_zoom = 0.0
@@ -381,12 +380,8 @@ def compute_frame_camera_state(
     # Mid-timeline shots keep the zoom-gated pan (no lateral drift on a hold).
     outro_progress: float | None = None
     if final_end_frame is not None:
-        raw_vr = manifest_layers[final_layer_idx].get("visible_range")
-        if (
-            isinstance(raw_vr, (list, tuple))
-            and len(raw_vr) == 2
-            and int(raw_vr[1]) >= final_end_frame
-        ):
+        final_layer_range = timeline.final_layer_range
+        if final_layer_range is not None and final_layer_range[1] >= final_end_frame:
             outro_start = final_end_frame - OUTRO_CAMERA_LEAD_FRAMES
             if frame_index > outro_start:
                 outro_progress = min(

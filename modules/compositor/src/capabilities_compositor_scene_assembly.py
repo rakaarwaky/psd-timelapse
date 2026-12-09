@@ -31,10 +31,12 @@ from modules.shared.src.taxonomy_compositor_constant import (
     DOCUMENT_SAFE_INSET_PX,
 )
 from modules.shared.src.taxonomy_compositor_error import SceneAssemblyError
+from modules.shared.src.taxonomy_compositor_scene_vo import (
+    SceneLayer,
+)
 from modules.shared.src.taxonomy_compositor_vo import (
     CanvasRect,
     CompositedSceneVO,
-    SceneLayer,
     ScreenSpaceTransform,
 )
 from modules.shared.src.utility_photoshop_geometry import (

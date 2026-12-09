@@ -8,14 +8,21 @@ another utility.
 
 from collections.abc import Mapping, Sequence
 
-from modules.shared.src.taxonomy_compositor_vo import (
-    CanvasMapping,
+from modules.shared.src.taxonomy_compositor_cache_vo import (
+    animation_type_of,
+    validate_visible_range,
+)
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
     SceneLayerKind,
     Vector3,
-    animation_type_of,
-    select_keyframe_at_frame,
-    validate_visible_range,
+)
+from modules.shared.src.taxonomy_compositor_vo import (
+    CanvasMapping,
+)
+from modules.shared.src.taxonomy_design_mockup_vo import (
+    keyframe_from_index,
+    validated_motion_keyframe_index,
 )
 
 
@@ -57,12 +64,15 @@ def validated_motion_keyframes(
 def keyframe_at(
     animator_layer: Mapping[str, object], frame_index: int
 ) -> Mapping[str, object] | None:
-    """Select the latest animator keyframe at or before a frame."""
-    raw_keyframes = validated_motion_keyframes(animator_layer)
-    for raw_keyframe in raw_keyframes:
-        if not isinstance(raw_keyframe, Mapping):
-            raise TypeError("Animator keyframe must be a mapping")
-    return select_keyframe_at_frame(raw_keyframes, frame_index)
+    """Select the latest animator keyframe at or before a frame.
+
+    Convenience wrapper that validates on every call; frame composition goes
+    through :func:`validated_motion_keyframe_index` plus
+    :func:`keyframe_from_index` so a scene pays the validation once.
+    """
+    return keyframe_from_index(
+        validated_motion_keyframe_index(animator_layer), frame_index
+    )
 
 
 def animator_delta(

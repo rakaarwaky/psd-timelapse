@@ -52,9 +52,11 @@ from modules.shared.src.taxonomy_compositor_error import (
     CompositorError,
     RunReservationError,
 )
+from modules.shared.src.taxonomy_compositor_scene_vo import (
+    SceneFrame,
+)
 from modules.shared.src.taxonomy_compositor_vo import (
     CompositedSceneVO,
-    SceneFrame,
 )
 from modules.shared.src.taxonomy_renderer_constant import (
     PROGRESS_REPORT_INTERVAL,

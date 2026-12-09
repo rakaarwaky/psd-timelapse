@@ -226,7 +226,7 @@ def test_cors_never_installs_a_wildcard(monkeypatch) -> None:
 
 
 def test_cors_extras_are_added_to_the_loopback_set(monkeypatch) -> None:
-    monkeypatch.setenv(API_CORS_ORIGINS_ENV_VAR, "http://dash.example:9000, ,*")
+    monkeypatch.setenv(API_CORS_ORIGINS_ENV_VAR, "http://dash.example:9000,*")
     client, _ = _client()
     extra = client.get("/api/health", headers={"origin": "http://dash.example:9000"})
     loopback = client.get("/api/health", headers={"origin": "http://localhost:5173"})

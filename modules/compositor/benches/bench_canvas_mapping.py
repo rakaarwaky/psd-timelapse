@@ -3,7 +3,9 @@
 from modules.compositor.src.capabilities_canvas_mapping import (
     CapabilitiesCanvasMapping,
 )
-from modules.shared.src.taxonomy_compositor_vo import CanvasRect
+from modules.shared.src.taxonomy_compositor_vo import (
+    CanvasRect,
+)
 
 _OUTPUT = (1080, 1920)
 _SCENE = (1500, 1500)

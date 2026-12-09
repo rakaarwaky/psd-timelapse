@@ -10,9 +10,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
+from modules.shared.src.taxonomy_compositor_scene_vo import (
+    SceneLayer,
+)
 from modules.shared.src.taxonomy_compositor_vo import (
     CanvasMapping,
-    SceneLayer,
     ScreenSpaceTransform,
 )
 

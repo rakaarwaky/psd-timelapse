@@ -11,7 +11,11 @@ from PIL import Image
 from psd_tools import PSDImage
 
 from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
-from modules.shared.src.taxonomy_compositor_vo import RootLayerRecord
+from modules.shared.src.taxonomy_compositor_constant import PSD_EXTRACTION_MAX_BYTES
+from modules.shared.src.taxonomy_compositor_error import PsdExtractionBudgetError
+from modules.shared.src.taxonomy_compositor_vo import (
+    RootLayerRecord,
+)
 
 _LOGGER = logging.getLogger(LOGGER_NAME)
 
@@ -134,31 +138,98 @@ def _try_get_layer_image(layer: object) -> Image.Image | None:
 
 def load_psd_root_layers(
     psd_path: Path,
+    *,
+    max_bytes: int = PSD_EXTRACTION_MAX_BYTES,
 ) -> dict[str, tuple[tuple[int, int, int, int], object]]:
     """Load every root-level layer, keyed on the stable Scripting ``layer_<id>``.
+
+    Every visible root raster is decoded and retained simultaneously (plus an
+    RGBA conversion), so scene memory scales with the sum of layer pixel
+    areas — not the compressed file size. ``max_bytes`` bounds that sum: the
+    running total is checked against each layer's bounding box BEFORE its
+    pixels are composited (a document that cannot fit never pays the decode),
+    and against the actual converted image sizes before retention (a bbox that
+    undershot the real raster is caught too). Exceeding the budget raises
+    ``PsdExtractionBudgetError`` with the layer and totals that tripped it.
 
     Each layer is extracted exactly once and identified by the same canonical
     ``layer_id`` the Scripting stage writes into its manifest, so two root
     layers that share a display name no longer alias to one set of pixels
     (review/3 BE-003). Hidden layers are kept and flagged so the compositor
     can skip their planes without failing scene preparation (review/3 BE-004).
+
+    Every extracted layer is decoded and retained simultaneously (plus an RGBA
+    conversion), so scene memory scales with the sum of layer pixel areas —
+    not the compressed file size. ``max_bytes`` bounds that sum: the running
+    total is checked against each layer's bounding box BEFORE its pixels are
+    composited (a document that cannot fit never pays the decode), and against
+    the actual converted image sizes before retention (a bbox that undershot
+    the real raster is caught too). Exceeding the budget raises
+    ``PsdExtractionBudgetError`` with the layer and totals that tripped it.
     """
     psd = PSDImage.open(psd_path)
     layers: dict[str, tuple[tuple[int, int, int, int], object]] = {}
+    estimated_total = 0
+    decoded_total = 0
     for index, layer in enumerate(psd):
+        if not layer.is_visible():
+            continue
         cleaned = _clean_name(layer.name)
         bbox = (layer.left, layer.top, layer.right, layer.bottom)
+        is_visible = layer.is_visible()
+        # Budget estimate check runs BEFORE composite: a visible layer that
+        # cannot fit never pays the decode. Invisible layers cost nothing
+        # toward the limit.
+        if is_visible:
+            width = max(0, bbox[2] - bbox[0])
+            height = max(0, bbox[3] - bbox[1])
+            estimated_total += width * height * 4
+            if estimated_total > max_bytes:
+                raise PsdExtractionBudgetError(
+                    f"PSD {psd_path} exceeds the {max_bytes}-byte decoded-layer "
+                    f"budget at visible root layer {cleaned!r} (~{estimated_total} "
+                    f"bytes estimated across the layers scanned so far). Split "
+                    "the document into fewer/smaller root layers or raise "
+                    "PSD_EXTRACTION_MAX_BYTES."
+                )
         image = _try_get_layer_image(layer)
         if image is None:
+            # No pixels extracted; still emit a placeholder for hidden layers
+            # so the stable layer_id sequence is preserved.
+            layer_id = _generate_layer_id(layer, index, 0)
+            layers[layer_id] = (
+                bbox,
+                RootLayerRecord(
+                    layer_id=layer_id,
+                    bbox=bbox,
+                    image=Image.new("RGBA", (0, 0)),
+                    is_visible=False,
+                    display_name=cleaned,
+                ),
+            )
             continue
+
         layer_id = _generate_layer_id(layer, index, 0)
+        rgba = image.convert("RGBA")
+
+        if is_visible:
+            decoded_total += rgba.width * rgba.height * 4
+            if decoded_total > max_bytes:
+                raise PsdExtractionBudgetError(
+                    f"PSD {psd_path} exceeds the {max_bytes}-byte decoded-"
+                    f"layer budget at visible root layer {cleaned!r} "
+                    f"({decoded_total} decoded bytes retained so far, larger "
+                    "than its bounding-box estimate). Split the document or "
+                    "raise PSD_EXTRACTION_MAX_BYTES."
+                )
+
         layers[layer_id] = (
             bbox,
             RootLayerRecord(
                 layer_id=layer_id,
                 bbox=bbox,
-                image=image.convert("RGBA"),
-                is_visible=layer.is_visible(),
+                image=rgba,
+                is_visible=is_visible,
                 display_name=cleaned,
             ),
         )

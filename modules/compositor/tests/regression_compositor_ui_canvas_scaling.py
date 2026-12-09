@@ -21,15 +21,17 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.taxonomy_compositor_constant import (
     DEFAULT_CAMERA_DISTANCE,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     CameraState,
+    SceneLayer,
+    SceneLayerKind,
+    Vector3,
+)
+from modules.shared.src.taxonomy_compositor_vo import (
     CanvasMapping,
     CanvasRect,
     CompositedSceneVO,
-    SceneLayer,
-    SceneLayerKind,
     ScreenSpaceTransform,
-    Vector3,
 )
 from modules.shared.src.utility_software_rasterizer import (
     render_scene_software,

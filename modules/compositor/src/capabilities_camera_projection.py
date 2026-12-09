@@ -20,11 +20,14 @@ from modules.shared.src.taxonomy_compositor_constant import (
     DEFAULT_FOCAL_LENGTH,
     OUTPUT_SIZE_ERROR,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     DEFAULT_PLANE_CENTER,
-    CameraMotion,
     CameraState,
     Vector3,
+)
+from modules.shared.src.taxonomy_compositor_vo import (
+    CameraMotion,
+    CameraTimeline,
     validate_positive_size,
 )
 from modules.shared.src.utility_animator_silk_easing import silk_ease
@@ -49,8 +52,14 @@ class CapabilitiesCameraProjection(ICameraProjectionProtocol):
         scene_origin: tuple[int, int],
         scene_scale: float,
         camera_distance: float,
+        *,
+        timeline: CameraTimeline | None = None,
     ) -> CameraState:
-        """Compute the dynamic tracking camera state for a frame."""
+        """Compute the dynamic tracking camera state for a frame.
+
+        Forwards the scene-scoped ``timeline`` so per-frame sampling reuses
+        the one validated parse of the manifest instead of rebuilding it.
+        """
         return _compute_cam(
             manifest_layers,
             layer_images,
@@ -61,6 +70,7 @@ class CapabilitiesCameraProjection(ICameraProjectionProtocol):
             scene_scale,
             camera_distance,
             ease=silk_ease,
+            timeline=timeline,
         )
 
     def camera_state_from_motion(

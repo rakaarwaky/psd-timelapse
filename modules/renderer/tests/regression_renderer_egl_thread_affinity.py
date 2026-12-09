@@ -42,7 +42,7 @@ from modules.renderer.src.utility_gpu_rasterizer import (
 from modules.shared.src.contract_system_protocol import (
     ISystemPipelineProtocol,
 )
-from modules.shared.src.taxonomy_compositor_vo import (
+from modules.shared.src.taxonomy_compositor_scene_vo import (
     CameraState,
     SceneFrame,
     Vector3,
