@@ -66,9 +66,14 @@ class CapabilitiesInteractionUI(IInteractionUIProtocol):
         for manifest in context.manifest_layers:
             if self._render_layer_overlay(context, overlay, manifest, frame_index):
                 break
-        # Step 4: Persist the overlay to disk and register it.
+        # Step 4: Register the overlay in the in-memory texture store.
+        # The PNG save is skipped when the store already holds this frame's
+        # overlay (cursor position unchanged); the GPU rasterizer reads the
+        # pixels from the store via image_data, not from disk.
         path = context.texture_dir / f"interaction-{frame_index:06d}.png"
-        overlay.save(path)
+        existing = peek_texture_shared(str(path))
+        if existing is None:
+            overlay.save(path)
         store_texture(str(path), overlay)
         return path
 
