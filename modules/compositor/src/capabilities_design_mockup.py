@@ -78,6 +78,11 @@ from modules.shared.src.utility_common_layer_name import is_fx_layer
 # One revealed tile per (layer, reveal progress, clip progress, destination).
 RevealCache = OrderedDict[tuple[str, float, float, tuple[int, int]], Image.Image]
 
+# Layer names that produce unwanted dark silhouettes when displaced by the
+# 2.5D perspective. The "salip" layer is a black hoodie shape that reads as a
+# separate dark hoodie in the timelapse render; hiding it removes the artifact.
+_HIDDEN_LAYER_NAMES: frozenset[str] = frozenset({"salip"})
+
 
 # ─── Block 1: Module Declaration ───
 class CapabilitiesDesignMockup(IDesignMockupProtocol):
@@ -317,6 +322,15 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
         image, texture_path = self._stored_plane_image(
             name, layer_id, layer_data, texture_dir
         )
+        # Hide layers that produce unwanted dark silhouettes in the timelapse
+        # render. The "salip" layer is a black hoodie shape that gets displaced
+        # by the 2.5D perspective and appears as a separate dark hoodie.
+        is_hidden = name in _HIDDEN_LAYER_NAMES
+        base_visible = (
+            layer_data[1].is_visible
+            if isinstance(layer_data[1], RootLayerRecord)
+            else True
+        )
         return SceneLayer(
             layer_id=layer_id,
             name=name,
@@ -330,11 +344,7 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
             ),
             blend_mode=str(manifest_layer.get("blend_mode") or "normal"),
             mask_texture_path=_resolve_mask_texture_path(manifest_layer, texture_dir),
-            visible=(
-                layer_data[1].is_visible
-                if isinstance(layer_data[1], RootLayerRecord)
-                else True
-            ),
+            visible=base_visible and not is_hidden,
         )
 
     def _stored_plane_image(
@@ -548,6 +558,9 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
             raise TypeError(f"Animator layer {layer.layer_id!r} must be a mapping")
         keyframe = keyframes.get(layer.layer_id)
         position, opacity = keyframed_motion(layer, manifest, keyframe, request.mapping)
+        # Preserve the hidden-layer filter from the base plane: if the layer
+        # was marked hidden in _plane_layer, keep it hidden here too.
+        is_hidden = layer.name in _HIDDEN_LAYER_NAMES
         return SceneLayer(
             layer_id=layer.layer_id,
             name=layer.name,
@@ -561,7 +574,7 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
             opacity=max(0.0, min(1.0, opacity)),
             blend_mode=layer.blend_mode,
             mask_texture_path=layer.mask_texture_path,
-            visible=visible and layer.visible,
+            visible=(visible and layer.visible) and not is_hidden,
             image_data=layer.image_data,
         )
 
