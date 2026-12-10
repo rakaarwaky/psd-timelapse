@@ -2,6 +2,275 @@
 
 This changelog shows the current release in full plus a summary of the previous release.
 Older releases are available as git tags.
+## [1.6.0] - 2026-12-10
+
+### Added
+
+- *(renderer)* GPU-native overlay/color_burn blend pass (#523)
+
+### Other
+
+- Debug member split (#521)
+
+* Extract debug into a dedicated module
+
+- Move visual-debug rendering, inspection, and contracts out of compositor
+  and shared into `modules/debug` with its own container and tests.
+- Separate debug-only I/O from compositor while keeping CLI debug commands
+  available through the new debug aggregate.
+
+* Extract debug into a dedicated module
+
+- Move visual-debug rendering, inspection, and contracts out of compositor
+  and shared into `modules/debug` with its own container and tests.
+- Separate debug-only I/O from compositor while keeping CLI debug commands
+  available through the new debug aggregate.
+
+* Stub animator manifest generation in debug composition test
+
+The RUN_UI flow now requires an animator-produced manifest before
+composition, so fake orchestrate writes a minimal manifest to keep the
+test exercising frame index and output path dispatch.
+
+* Bump debug package to 1.5.0 and tidy debug imports
+
+- Add CompositorError to debug composition imports.
+- Reorder imports in compositor debug regression test.
+- Fix backend performance findings BE-PERF-001..008 in compositor (#512)
+
+* Fix backend performance findings BE-PERF-001..008 in compositor
+
+- 001: validate motion keyframes once per scene (MotionKeyframeIndex),
+  bisect selection for ordered sequences, share one resolved keyframe per
+  layer/frame between movement and reveal paths
+- 002: skip reveal texture work for invisible planes in
+  _map_frame_with_reveals (base descriptor and first-visible-frame
+  semantics unchanged)
+- 003: peek_texture_shared read-only lookup for frame-path consumers;
+  copying peek_texture kept for callers needing owned buffers; store
+  mutations/lookups serialized on a lock
+- 004: PSD_EXTRACTION_MAX_BYTES budget (512 MiB) with pre-decode estimate
+  and post-decode recheck; PsdExtractionBudgetError with actionable message
+- 005: scene-scoped CameraTimeline built once, threaded through
+  compute_frame_camera_state/intro recursion/_layer_transition_weights;
+  frame composition identity-caches it per scene
+- 006: incremental byte accounting in lru_store_bounded (replace/evict
+  correct, rescan on external mutation)
+- 007: _build_assets(map_base_layers=False) so run_cursor skips
+  base-plane mapping/PNG writes; mockup debug paths unchanged
+- 008: keyframe/timeline scaling bench, scripts/perf_gate.py documented
+  p95 gate (report-only, opt-in budgets), nightly perf-gate workflow,
+  AGENTS.md pointer
+
+Tests: +52 (887 passed, 53 skipped; baseline 835/53), zero regressions.
+ruff clean, mypy identical to baseline, bandit 0 findings.
+
+Co-authored-by: arena-agent <297053741+arena-agent@users.noreply.github.com>
+
+* Fix backend performance merge conflicts
+
+* chore(release): 1.5.0 (#518)
+
+* Move keyframe indexing and cache helpers into shared taxonomy VOs
+
+- Move MotionKeyframeIndex, validated_motion_keyframe_index, and keyframe_from_index from the compositor utility into taxonomy_design_mockup_vo, validating each layer's motion keyframes once per scene and selecting them with O(log K) bisect instead of re-scanning for every frame.
+- Add taxonomy_compositor_cache_vo with LRU lookup/store helpers, raster byte accounting, and a byte-bounded LRU store whose running byte total lives on the cache to avoid O(resident) rescans on every insert.
+- Simplify lru_store_bounded tracking-attribute handling in taxonomy_compositor_vo.
+
+* feat(renderer): GPU-native overlay/color_burn blend pass (#523)
+
+Replace the per-layer CPU readback → blend_nonnormal → re-upload round-trip
+with a fragment-shader pass that composites base + layer entirely on the
+GPU. The shader math mirrors blend_nonnormal (W3C source-over formula) and
+is numerically verified to ±1 LSB against the CPU reference.
+
+All three _set_layer_blend_state call sites in utility_gpu_rasterizer
+(_upload_and_draw_layers, render_batch_np, render_batch_interp) now route
+overlay/color_burn through the shader pass, removing the last
+CPU-blend dependency from the GPU pipeline.
+
+- Add BLEND_VERTEX_SHADER, OVERLAY/COLOR_BURN fragment shaders, and
+  create_blend_fbo / blit_fbo / run_blend_shader_pass helpers to
+  taxonomy_renderer_fbo_vo
+- Wire the GPU blend pass into accum_draw_scene_to_fbo with lazy
+  resource init and cleanup
+- Add _ensure_blend_fbo / _release_blend_fbo to utility_gpu_rasterizer
+  and convert all three layer-draw call sites
+
+* Debug member split (#521)
+
+* Extract debug into a dedicated module
+
+- Move visual-debug rendering, inspection, and contracts out of compositor
+  and shared into `modules/debug` with its own container and tests.
+- Separate debug-only I/O from compositor while keeping CLI debug commands
+  available through the new debug aggregate.
+
+* Extract debug into a dedicated module
+
+- Move visual-debug rendering, inspection, and contracts out of compositor
+  and shared into `modules/debug` with its own container and tests.
+- Separate debug-only I/O from compositor while keeping CLI debug commands
+  available through the new debug aggregate.
+
+* Stub animator manifest generation in debug composition test
+
+The RUN_UI flow now requires an animator-produced manifest before
+composition, so fake orchestrate writes a minimal manifest to keep the
+test exercising frame index and output path dispatch.
+
+* Bump debug package to 1.5.0 and tidy debug imports
+
+- Add CompositorError to debug composition imports.
+- Reorder imports in compositor debug regression test.
+
+* Fix backend performance findings BE-PERF-001..008 in compositor
+
+- 001: validate motion keyframes once per scene (MotionKeyframeIndex),
+  bisect selection for ordered sequences, share one resolved keyframe per
+  layer/frame between movement and reveal paths
+- 002: skip reveal texture work for invisible planes in
+  _map_frame_with_reveals (base descriptor and first-visible-frame
+  semantics unchanged)
+- 003: peek_texture_shared read-only lookup for frame-path consumers;
+  copying peek_texture kept for callers needing owned buffers; store
+  mutations/lookups serialized on a lock
+- 004: PSD_EXTRACTION_MAX_BYTES budget (512 MiB) with pre-decode estimate
+  and post-decode recheck; PsdExtractionBudgetError with actionable message
+- 005: scene-scoped CameraTimeline built once, threaded through
+  compute_frame_camera_state/intro recursion/_layer_transition_weights;
+  frame composition identity-caches it per scene
+- 006: incremental byte accounting in lru_store_bounded (replace/evict
+  correct, rescan on external mutation)
+- 007: _build_assets(map_base_layers=False) so run_cursor skips
+  base-plane mapping/PNG writes; mockup debug paths unchanged
+- 008: keyframe/timeline scaling bench, scripts/perf_gate.py documented
+  p95 gate (report-only, opt-in budgets), nightly perf-gate workflow,
+  AGENTS.md pointer
+
+Tests: +52 (887 passed, 53 skipped; baseline 835/53), zero regressions.
+ruff clean, mypy identical to baseline, bandit 0 findings.
+
+Co-authored-by: arena-agent <297053741+arena-agent@users.noreply.github.com>
+
+* Fix backend performance merge conflicts
+
+* Move keyframe indexing and cache helpers into shared taxonomy VOs
+
+- Move MotionKeyframeIndex, validated_motion_keyframe_index, and keyframe_from_index from the compositor utility into taxonomy_design_mockup_vo, validating each layer's motion keyframes once per scene and selecting them with O(log K) bisect instead of re-scanning for every frame.
+- Add taxonomy_compositor_cache_vo with LRU lookup/store helpers, raster byte accounting, and a byte-bounded LRU store whose running byte total lives on the cache to avoid O(resident) rescans on every insert.
+- Simplify lru_store_bounded tracking-attribute handling in taxonomy_compositor_vo.
+
+* Extract compositor scene VOs into dedicated module
+
+- Isolate scene and camera contracts from compositor taxonomy helpers
+  to keep shared type boundaries clear.
+- Remove redundant cache VO module and align motion keyframe imports
+  with their canonical taxonomy modules.
+
+* Decouple scene value objects from compositor taxonomy
+
+Renderer, system, and shared code now import SceneFrame, SceneLayer,
+and camera types from the dedicated scene VO module, avoiding the
+broader compositor VO import surface in performance-sensitive paths.
+
+* Fix compositor LRU cache accounting and tidy shared VO layout
+
+- Keep the running byte total and entry count on the LRU cache so
+  `lru_store_bounded` no longer re-scans every resident entry on each
+  per-frame insert (O(resident entries) → O(1) steady state)
+- Expose the 3D scene and camera VOs through the shared compositor VO
+  module and consolidate duplicate import blocks across compositor,
+  debug, and shared members
+- Drop unused motion keyframe index helpers from design mockup, remove
+  the private `_generate_layer_id` test import, and reorder the cache
+  module's public export list
+
+* Commit message:
+
+Refactor shared compositor taxonomies into a dedicated cache module
+
+Move the runtime cache helpers (lru_lookup, lru_store, lru_store_bounded,
+raster_bytes), keyframe selection, and visibility/active-frame checks
+from taxonomy_compositor_vo into taxonomy_compositor_cache_vo so the
+compositor value objects stay a pure data module.
+
+- Update all consumers across compositor, renderer, shared utilities,
+  and shared tests to import the moved symbols from the new module,
+  eliminating the cross-imports from taxonomy_compositor_vo.
+- Tighten the purity lock in unit_taxonomy_purity_lock.py so
+  taxonomy_compositor_vo is held to its remaining data-only helpers.
+- Drop unused re-exported symbols from taxonomy_compositor_vo and
+  utility_design_mockup_motion __all__.
+- Remove a stray whitespace-only entry from the API CORS origins
+  test fixture so the env var matches the documented input.
+
+---------
+
+Co-authored-by: rakaarwaky <245127434+rakaarwaky@users.noreply.github.com>
+Co-authored-by: arena-agent <297053741+arena-agent@users.noreply.github.com>
+- Route overlay/color_burn through GPU blend shader pass (#526)
+
+* Compose a concise, imperative commit message that accurately reflects the staged changes:
+
+- **FRD.md**: Updated the renderer's feature description to state that `overlay`/`color_burn` layers now use a per-layer FBO fragment-shader pass (`run_blend_shader_pass`) instead of a per-frame CPU composite.
+- **capabilities_renderer_runner.py**: Removed the old progress message about the CPU composite path and replaced it with a new message indicating GPU blend shaders are active.
+- **taxonomy_renderer_blend_vo.py**: Updated docstrings to clarify that the CPU composite path is now a fallback and the GPU path uses the FBO shader pass. Also updated comments about `_CPU_FALLBACK_MODES`.
+- **unit_gpu_blend_modes.py**: Updated tests to reflect the new GPU shader path and added new tests for the GPU-native blend shader pass.
+- **root_cli_main_entry.py**: Updated the help text to reflect the new GPU shader path.
+
+**Subject line draft:**
+`Use FBO fragment-shader pass for overlay/color_burn GPU blending`
+
+This is 57 characters, imperative mood, no trailing period.
+
+**Body draft:**
+- Replace per-frame CPU composite with a per-layer FBO shader pass that samples the base framebuffer and layer texture, eliminating CPU readback.
+- Update progress message, CLI help text, and FRD to reflect the new GPU shader path.
+- Keep the CPU composite as a software fallback and update its docstrings to clarify its role.
+- Add unit tests for the GPU-native blend shader pass and keep the CPU fallback covered.
+
+Let's wrap and format the body.
+
+Compose final commit message:
+
+Use FBO fragment-shader pass for overlay/color_burn GPU blending
+
+- Replace per-frame CPU composite with a per-layer FBO shader pass
+  that samples the base framebuffer and layer texture, removing the
+  CPU readback cost on long renders.
+- Update the progress message, CLI help text, and FRD to describe the
+  new GPU shader path and keep the CPU composite as a software fallback.
+- Add unit tests for the GPU-native blend shader pass and keep the
+  CPU fallback covered.
+
+* perf: reduce render time via 3 fixes
+
+1. Cache shader uniform locations per program id (taxonomy_renderer_gl_vo.py)
+   — eliminates per-frame glGetUniformLocation driver round-trips
+
+2. Reduce high-velocity shutter sub-samples from 5 to 3
+   (utility_camera_relative_motion_blur.py)
+   — cuts per-frame GPU work by 40% for motion frames
+
+3. Raise decoded-layer budget from 512 MB to 2048 MB
+   (taxonomy_compositor_constant.py)
+   — allows large PSDs (Hodie1-refinedv3.psd) to render on 15 GiB RAM box
+
+CI: all 958 tests pass, ruff/mypy/bandit/lint-arwaky green.
+
+* Remove unused LoginResponse model and unused root layer record helpers
+
+* Use shared uniform-location cache in FBO shader passes
+
+- The accum, resolve, and per-frame render passes called
+  glGetUniformLocation on every invocation; on some drivers each such
+  round-trip triggered a GPU blend warning. All three now resolve through
+  the process-global shader_uniform_locations cache in
+  taxonomy_renderer_gl_vo, whose key set already covers the
+  blend-specific uniforms (base_texture, canvas_size).
+- Removes the per-call lookup and the now-outdated "stateless, no
+  cache" comment in the render pass.
 ## [1.5.0] - 2026-12-09
 
 ### Added
@@ -268,21 +537,3 @@ Two bugs blocked single-frame debug renders of large PSDs:
    the in-memory raw image from PSD extraction so the layer stays
    self-contained without a disk read.
 - Fix 4 P0 gaps from static audit: manifest fallback, 9:16 gate, texture persistence, cursor asset required (#517)
-## [1.4.5] - 2026-12-07
-
-### Fixed
-
-- *(aes)* Align FRD protocol counts and orchestrator subsystem counts (#494)
-- *(compositor)* Align brush cursor sweep with reveal direction for horizontal layers (#496)
-- *(compositor)* Increase active-layer zoom base from 1.6 to 2.5 (#498)
-- *(compositor)* Make outro retreat diagonally instead of straight-back-then-slide (#500)
-
-### Other
-
-- Update sycan-front-shirt PSD fixture and add PNG
-- Add script to flatten Hodie1.psd into flat-layer PSD
-
-- Flattens three design panels into eight pixel-only top-level layers
-- Bakes effects, masks, and blend modes into pixels so the pipeline
-  can consume them without group support
-- Writes a new file, leaving the original PSD untouched
