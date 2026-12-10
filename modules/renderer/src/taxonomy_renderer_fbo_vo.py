@@ -20,7 +20,7 @@ import numpy as np
 # On headless CI runners (no GPU, no display) PyOpenGL's platform probe
 # raises AttributeError at import time.  Stub out every symbol so the
 # module degrades gracefully; the container layer already checks
-# _gpu_import_ok and falls back to the Pillow software rasterizer.
+# _fbo_gl_import_ok and falls back to the Pillow software rasterizer.
 try:
     from OpenGL.GL import (
         GL_ARRAY_BUFFER,
@@ -517,6 +517,8 @@ class RendererFboHelper:
     @staticmethod
     def delete_blend_fbo(fbo_id: int, tex_id: int) -> None:
         """Delete a blend FBO and its texture."""
+        if glDeleteFramebuffers is None:
+            return
         if fbo_id != 0:
             glDeleteFramebuffers(1, [fbo_id])
         if tex_id != 0:

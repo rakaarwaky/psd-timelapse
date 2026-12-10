@@ -142,7 +142,9 @@ def test_run_blend_shader_pass_invokes_gl_pipeline(
     The pass must not clear the destination framebuffer (that would wipe
     accumulated content when dest_fbo is the default framebuffer, 0).
     """
-    import modules.shared.src.taxonomy_renderer_fbo_vo as fbo_vo
+    import numpy as np
+
+    import modules.renderer.src.taxonomy_renderer_fbo_vo as fbo_vo
 
     monkeypatch.setattr(fbo_vo, "glDisable", MagicMock(name="glDisable"))
     monkeypatch.setattr(fbo_vo, "glUseProgram", MagicMock(name="glUseProgram"))
@@ -150,17 +152,24 @@ def test_run_blend_shader_pass_invokes_gl_pipeline(
     monkeypatch.setattr(fbo_vo, "glActiveTexture", MagicMock(name="glActiveTexture"))
     bind_texture = MagicMock(name="glBindTexture")
     monkeypatch.setattr(fbo_vo, "glBindTexture", bind_texture)
-    monkeypatch.setattr(
-        fbo_vo, "glGetUniformLocation", MagicMock(name="glGetUniformLocation", side_effect=lambda prog, name: hash(name) & 0xFFFF)
-    )
     monkeypatch.setattr(fbo_vo, "glUniformMatrix4fv", MagicMock(name="glUniformMatrix4fv"))
     monkeypatch.setattr(fbo_vo, "glUniform2f", MagicMock(name="glUniform2f"))
     monkeypatch.setattr(fbo_vo, "glUniform1i", MagicMock(name="glUniform1i"))
     monkeypatch.setattr(fbo_vo, "glBindFramebuffer", MagicMock(name="glBindFramebuffer"))
     monkeypatch.setattr(fbo_vo, "glViewport", MagicMock(name="glViewport"))
     monkeypatch.setattr(fbo_vo, "glDrawElements", MagicMock(name="glDrawElements"))
-
-    import numpy as np
+    monkeypatch.setattr(
+        fbo_vo,
+        "shader_uniform_locations",
+        lambda prog: {
+            "base_texture": 0,
+            "source_texture": 1,
+            "canvas_size": 2,
+            "model": 3,
+            "view": 4,
+            "projection": 5,
+        },
+    )
 
     model = np.eye(4)
     view = np.eye(4)
