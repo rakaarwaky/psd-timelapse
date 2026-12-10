@@ -24,6 +24,7 @@ from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
+import numpy.ctypeslib
 
 # ── GPU import guard ────────────────────────────────────────────────────────
 # On headless CI runners (no GPU, no display) PyOpenGL's EGL platform probe
@@ -42,15 +43,19 @@ try:
     )
     from OpenGL.error import Error as _GLError
     from OpenGL.GL import (
+        GL_ARRAY_BUFFER,
         GL_BLEND,
         GL_COLOR_BUFFER_BIT,
         GL_DEPTH_BUFFER_BIT,
         GL_DEPTH_TEST,
+        GL_DYNAMIC_COPY,
         GL_FRAGMENT_SHADER,
         GL_FRAMEBUFFER,
         GL_LEQUAL,
         GL_LINEAR,
+        GL_MAP_READ_BIT,
         GL_ONE_MINUS_SRC_ALPHA,
+        GL_PIXEL_PACK_BUFFER,
         GL_RGBA,
         GL_SRC_ALPHA,
         GL_TEXTURE0,
@@ -63,10 +68,12 @@ try:
         GL_UNSIGNED_INT,
         GL_VERTEX_SHADER,
         glActiveTexture,
+        glBindBuffer,
         glBindFramebuffer,
         glBindTexture,
         glBindVertexArray,
         glBlendFunc,
+        glBufferData,
         glClear,
         glClearColor,
         glDeleteBuffers,
@@ -78,12 +85,15 @@ try:
         glDrawElements,
         glEnable,
         glFinish,
+        glGenBuffers,
         glGenTextures,
+        glMapBufferRange,
         glReadPixels,
         glTexImage2D,
         glTexParameteri,
         glUniform1i,
         glUniformMatrix4fv,
+        glUnmapBuffer,
         glUseProgram,
         glViewport,
         shaders,
@@ -98,10 +108,12 @@ except (ImportError, AttributeError):
     EGLError = type("EGLError", (Exception,), {})
     eglDestroyContext = eglDestroySurface = eglMakeCurrent = None
     _GLError = type("_GLError", (Exception,), {})
-    GL_BLEND = GL_COLOR_BUFFER_BIT = GL_DEPTH_BUFFER_BIT = None
+    GL_ARRAY_BUFFER = GL_BLEND = GL_COLOR_BUFFER_BIT = GL_DEPTH_BUFFER_BIT = None
     GL_DEPTH_TEST = None
-    GL_FRAGMENT_SHADER = GL_FRAMEBUFFER = GL_LEQUAL = None
-    GL_LINEAR = GL_ONE_MINUS_SRC_ALPHA = None
+    GL_DYNAMIC_COPY = GL_FRAGMENT_SHADER = GL_FRAMEBUFFER = GL_LEQUAL = None
+    GL_LINEAR = GL_MAP_READ_BIT = None
+    GL_ONE_MINUS_SRC_ALPHA = None
+    GL_PIXEL_PACK_BUFFER = None
     GL_RGBA = GL_SRC_ALPHA = None
     GL_TEXTURE_2D = None
     GL_TEXTURE_MAG_FILTER = None
@@ -110,14 +122,19 @@ except (ImportError, AttributeError):
     GL_TRIANGLES = GL_TRUE = GL_UNSIGNED_BYTE = None
     GL_UNSIGNED_INT = GL_VERTEX_SHADER = None
     glActiveTexture = None
-    glBindFramebuffer = glBindTexture = glBindVertexArray = None
+    glBindBuffer = glBindFramebuffer = glBindTexture = glBindVertexArray = None
     glBlendFunc = glClear = glClearColor = None
+    glBufferData = None
     glDeleteBuffers = glDeleteFramebuffers = glDeleteProgram = None
     glDeleteTextures = glDeleteVertexArrays = None
     glDepthFunc = glDrawElements = glEnable = None
-    glFinish = glGenTextures = glReadPixels = None
+    glFinish = glGenBuffers = glGenTextures = None
+    glMapBufferRange = None
+    glReadPixels = None
     glTexImage2D = glTexParameteri = glUniform1i = None
-    glUniformMatrix4fv = glUseProgram = glViewport = None
+    glUniformMatrix4fv = None
+    glUnmapBuffer = None
+    glUseProgram = glViewport = None
     shaders = None
 from PIL import Image
 
@@ -158,6 +175,7 @@ from modules.renderer.src.taxonomy_renderer_vo import (
     BLANK_TEXTURE,
     EglPipelineState,
     SurfaceImageResolver,
+    UICompositeSpec,
     blank_texture,
     layer_model_matrix,
     lerp_model_matrix,
@@ -173,6 +191,125 @@ _PIPELINE = EglPipelineState()
 _PIPELINE_LOCK = threading.Lock()
 _TEXTURE_CACHE: OrderedDict[str, tuple[int, int, int]] = OrderedDict()
 _SURFACE_MANAGER: SurfaceImageResolver | None = None
+
+# ─── PBO readback ring ──────────────────────────────────────
+# Triple-buffered pixel-pack PBO ring.  Each buffer is sized to one full
+# frame (width * height * 4 bytes).  ``read_frame`` maps the next ring slot,
+# issues ``glReadPixels`` into it (asynchronous DMA, no ``glFinish``), and
+# maps the slot two steps back to copy the previous frame's data out while
+# the GPU is still writing the current one.  When the PBO path returns
+# all-zero (the known EGL driver bug that motivated the original removal),
+# the ring self-disables and the caller falls back to a direct
+# ``glReadPixels`` into a Python bytes buffer.
+_PBO_RING: list[dict[str, object]] = []
+_PBO_INDEX = 0
+_PBO_DISABLED = False
+
+
+def _pbo_ring_available() -> bool:
+    """Return True when the PBO ring is enabled and initialised."""
+    if _PBO_DISABLED:
+        return False
+    if glMapBufferRange is None or glBindBuffer is None:
+        return False
+    return bool(_PBO_RING)
+
+
+def _init_pbo_ring(width: int, height: int) -> None:
+    """Allocate the triple-buffer PBO ring for one (width, height) pipeline."""
+    global _PBO_RING, _PBO_INDEX
+    _pbo_ring_release()
+    byte_count = width * height * 4
+    buffers = []
+    for _ in range(3):
+        buf = glGenBuffers(1)
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, buf)
+        glBufferData(GL_PIXEL_PACK_BUFFER, byte_count, None, GL_DYNAMIC_COPY)
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
+        buffers.append({"id": int(buf), "bytes": byte_count})
+    _PBO_RING = buffers
+    _PBO_INDEX = 0
+
+
+def _pbo_ring_release() -> None:
+    """Destroy every PBO in the ring and reset the state flags."""
+    global _PBO_RING, _PBO_DISABLED
+    for entry in _PBO_RING:
+        try:
+            glDeleteBuffers(1, [entry["id"]])
+        except (RuntimeError, OSError, TypeError, ValueError, _GLError):
+            pass
+    _PBO_RING = []
+    _PBO_DISABLED = False
+
+
+def _pbo_read_frame(width: int, height: int) -> np.ndarray | None:
+    """Read the current default framebuffer through the PBO ring.
+
+    Returns a top-to-bottom RGBA uint8 numpy array on success, or ``None``
+    when the PBO path is unavailable, disabled, or returned all-zero (the
+    caller then falls back to the direct ``glReadPixels`` path).
+
+    Triple-buffer pattern:
+      * slot ``i``   — the slot the GPU is *writing* right now
+      * slot ``i-1`` — the previous frame, now fully resident; map and copy
+      * slot ``i-2`` — two frames back, already consumed by the caller
+
+    ``glMapBufferRange(GL_MAP_READ_BIT)`` performs an asynchronous DMA
+    without a ``glFinish`` stall, and the data is valid until
+    ``glUnmapBuffer``.  When the driver returns null or the mapped region
+    is all-zero (the known EGL bug), the ring self-disables and the caller
+    takes the fallback path.
+
+    GL state is restored to a clean state (PBO unbound, default FBO bound)
+    before any ``None`` return so the caller's fallback ``glReadPixels``
+    is safe.
+    """
+    global _PBO_INDEX, _PBO_DISABLED
+    if not _pbo_ring_available():
+        return None
+    if _PBO_INDEX >= len(_PBO_RING):
+        _init_pbo_ring(width, height)
+        if not _pbo_ring_available():
+            return None
+    write_slot = _PBO_RING[_PBO_INDEX % 3]
+    read_slot = _PBO_RING[(_PBO_INDEX - 1) % 3]
+    # Issue the DMA write into the current slot (async).
+    try:
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, write_slot["id"])
+        glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
+    except _GLError:
+        # The PBO is not compatible with the current FBO (size mismatch
+        # after a re-init, or a driver quirk).  Drop to the fallback path.
+        _PBO_DISABLED = True
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
+        return None
+    _PBO_INDEX += 1
+    # Map the previous slot to copy the fully-resident frame out.
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, read_slot["id"])
+    ptr = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, read_slot["bytes"], GL_MAP_READ_BIT)
+    if not ptr:
+        # Driver returned null (all-zero PBO bug): disable and restore
+        # clean GL state so the caller's glReadPixels fallback is safe.
+        _PBO_DISABLED = True
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
+        return None
+    try:
+        arr = np.ctypeslib.as_array(ptr, shape=(height, width, 4))
+    finally:
+        glUnmapBuffer(GL_PIXEL_PACK_BUFFER)
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
+    # The PBO maps bottom-up; flip to top-to-bottom.
+    flipped = arr[::-1].copy()
+    # Detect the all-zero driver bug: a legitimate render always has at
+    # least one non-zero pixel (the background plane covers the full
+    # canvas).  When the PBO returns all-zero, disable the ring so the
+    # caller's glReadPixels fallback produces correct output.
+    if not flipped.any():
+        _PBO_DISABLED = True
+        return None
+    return flipped.astype(np.uint8)
 
 # ─── GPU-native blend FBO state (overlay / color_burn) ─────
 # Lazily initialised on the first FX layer; destroyed by release().
@@ -234,7 +371,14 @@ def _resolve_pixels(layer: SceneLayer) -> Image.Image:
 def _bind_layer_texture(
     layer: SceneLayer, textures_to_delete: list[int]
 ) -> tuple[int, tuple[int, int]]:
-    """Bind the cached layer texture or upload it, returning its texture ID and size."""
+    """Bind the cached layer texture or upload it, returning its texture ID and size.
+
+    Textures larger than 2× the pipeline FBO are downsampled before upload
+    to cut the PCIe transfer and GPU memory footprint.  The returned size
+    is the *original* layer pixel dimensions so the model matrix keeps the
+    correct world-space extent; the GPU's GL_LINEAR filter interpolates the
+    smaller texture to the projected layer size.
+    """
     cache_key = surface_cache_key(layer)
     entry: tuple[int, int, int] | None = None
     if cache_key is not None:
@@ -248,6 +392,21 @@ def _bind_layer_texture(
         return tex_id, (width, height)
 
     img = _resolve_pixels(layer)
+    original_w, original_h = img.width, img.height
+
+    # Downsample oversized textures to 2× the pipeline FBO size.  A 6100×6100
+    # layer on a 1080×1920 FBO is 37 Mpx (147 MB) but the GPU only samples
+    # ~2 Mpx of it; the extra 18× is pure PCIe and VRAM waste.
+    # Guard: skip when the pipeline is not yet initialized (unit tests, or
+    # the BLANK_TEXTURE placeholder path) so the 1×1 blank stays 1×1.
+    if _PIPELINE.initialized:
+        pipeline_w, pipeline_h = _PIPELINE.size
+        if img.width > pipeline_w * 2 or img.height > pipeline_h * 2:
+            scale = min(pipeline_w * 2 / img.width, pipeline_h * 2 / img.height, 1.0)
+            new_w = max(1, round(img.width * scale))
+            new_h = max(1, round(img.height * scale))
+            img = img.resize((new_w, new_h), Image.LANCZOS)
+
     tex = glGenTextures(1)
     glBindTexture(GL_TEXTURE_2D, tex)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
@@ -264,7 +423,10 @@ def _bind_layer_texture(
         img.tobytes(),
     )
     tex_id = int(tex)
-    size = (img.width, img.height)
+    # Return the ORIGINAL dimensions so the model matrix projects the layer
+    # at its true world-space size; the GPU bilinearly filters the smaller
+    # texture up to that size.
+    size = (original_w, original_h)
 
     victims: list[int] = []
     if cache_key is None or img is BLANK_TEXTURE:
@@ -444,6 +606,121 @@ def _upload_and_draw_layers(
             resolve_fn=_resolve_pixels,
         )
         _draw_scene_layer(layer, locations, texture_size)
+        # UI composite: draw the rows strip as a small quad at the offset
+        # position within the shell's texture space.  This replaces the
+        # per-frame CPU shell.copy() + alpha_composite(rows) step.
+        _draw_ui_composite(layer, locations, textures_to_delete, width, height)
+
+
+def _draw_ui_composite(
+    layer: SceneLayer,
+    locations: dict[str, Any],
+    textures_to_delete: list[int],
+    width: int,
+    height: int,
+) -> None:
+    """Draw the UI rows strip as a small quad at its offset within the shell.
+
+    When ``layer.ui_composite`` is set, the second element is the rows
+    image and the first element's offset is the top-left pixel position
+    within the shell texture's local space.  The rows strip is uploaded
+    as a small texture and drawn as a quad at the computed world-space
+    position.  The shell's model matrix is already set on the GPU, so
+    the rows strip uses a model matrix that offsets it to the correct
+    position within the shell plane.
+    """
+    composite = layer.ui_composite
+    if composite is None:
+        return
+    rows_image, (offset_x, offset_y) = composite
+    if rows_image is None or (offset_x == 0 and offset_y == 0 and rows_image.width == 0):
+        return
+    # Upload the rows strip as a small transient texture.
+    rows_tex_id = int(glGenTextures(1))
+    glBindTexture(GL_TEXTURE_2D, rows_tex_id)
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+    glTexImage2D(
+        GL_TEXTURE_2D,
+        0,
+        GL_RGBA,
+        rows_image.width,
+        rows_image.height,
+        0,
+        GL_RGBA,
+        GL_UNSIGNED_BYTE,
+        rows_image.tobytes(),
+    )
+    # Compute the model matrix for the rows strip: the shell's model matrix
+    # positions the full shell plane in world space.  The rows strip is a
+    # sub-quad at (offset_x, offset_y) within the shell texture's pixel
+    # space.  The shell texture size is the output_size (1:1 with the
+    # texture), so the offset in world units is:
+    #   world_offset_x = (offset_x / shell_width) * shell_world_width
+    #   world_offset_y = (offset_y / shell_height) * shell_world_height
+    # The shell's model matrix already maps [0, shell_w] x [0, shell_h] to
+    # world space, so the rows strip's model matrix is:
+    #   translation(rows_wx, rows_wy, 0) @ scale(rows_w_world, rows_h_world, 1)
+    # where rows_w_world = (rows_w / shell_w) * shell_world_w, etc.
+    #
+    # A simpler approach: use the same model matrix as the shell layer but
+    # scale and offset it.  The shell's model matrix M maps the shell's
+    # [0, W] x [0, H] pixel space to world space.  The rows strip occupies
+    # [offset_x, offset_x + rw] x [offset_y, offset_y + rh] in that space.
+    # We can express the rows strip's model matrix as:
+    #   M_rows = M_shell @ translation(offset_x, offset_y, 0) @ scale(rw, rh, 1)
+    # but M_shell already includes the scale of (W, H), so:
+    #   M_rows = M_shell @ translation(offset_x/W, offset_y/H) @ scale(rw/W, rh/H, 1)
+    # This is getting complex.  The simplest correct approach: build the
+    # rows strip's model matrix from scratch using the same transform as
+    # the shell layer but with a position offset.
+
+    # The shell's model matrix is already set by _draw_scene_layer.  We need
+    # to set a new model matrix for the rows strip.  The rows strip is a
+    # small quad positioned at (offset_x, offset_y) in the shell's texture
+    # pixel space.  The shell's model matrix maps [0, shell_w] x [0, shell_h]
+    # to world space.  The rows strip occupies a sub-rectangle, so its model
+    # matrix is the shell's model matrix with a translation and scale applied.
+
+    # For simplicity and correctness: compute the rows strip's model matrix
+    # from the layer's transform, offset by the rows position within the
+    # shell texture.  The shell texture is output_size, so the offset in
+    # world units is:
+    transform = layer.transform
+    shell_w = width  # the shell texture is output_size wide
+    shell_h = height
+    scale_x = transform.scale.x
+    scale_y = transform.scale.y
+    # The shell's model matrix maps [0, shell_w*scale_x] x [0, shell_h*scale_y]
+    # to world space via translation @ rotation @ scale.
+    # The rows strip is at (offset_x, offset_y) in shell pixel space, so
+    # its top-left corner in world space is:
+    #   wx = transform.position.x + (offset_x / shell_w) * shell_w * scale_x
+    #   wy = transform.position.y + (offset_y / shell_h) * shell_h * scale_y
+    # But the shell's model matrix already includes the scale, so the
+    # rows strip's model matrix is:
+    #   translation(wx, wy, z) @ rotation @ scale(rw * scale_x, rh * scale_y, 1)
+    wx = transform.position.x + (offset_x / shell_w) * shell_w * scale_x
+    wy = transform.position.y + (offset_y / shell_h) * shell_h * scale_y
+    wz = transform.position.z
+    model = layer_model_matrix(layer, rows_image.width, rows_image.height)
+    # Adjust the translation to position the rows strip at the offset.
+    model[0, 3] += wx
+    model[1, 3] += wy
+
+    # Bind the rows texture and draw.
+    glActiveTexture(GL_TEXTURE0)
+    glBindTexture(GL_TEXTURE_2D, rows_tex_id)
+    glUniform1i(locations["source_texture"], 0)
+    glUniformMatrix4fv(locations["model"], 1, GL_TRUE, model)
+    glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, None)
+
+    # Restore the shell's model matrix for the next layer.
+    shell_model = layer_model_matrix(layer, shell_w, shell_h)
+    glUniformMatrix4fv(locations["model"], 1, GL_TRUE, shell_model)
+
+    # The rows texture is transient; add it to the delete list.
+    textures_to_delete.append(rows_tex_id)
 
 
 def render_frame(
@@ -497,11 +774,9 @@ def render_frame(
                 glDeleteTextures(textures_to_delete)
 
         glFinish()
-        pixels = glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
-        if not isinstance(pixels, bytes):
-            raise TypeError("glReadPixels did not return raw RGBA pixel data")
-        image = Image.frombytes("RGBA", (width, height), pixels)
-        return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+        image_array = _read_frame_to_numpy(width, height)
+        image = Image.fromarray(image_array)
+        return image
     finally:
         bind_surface_manager(None)
 
@@ -526,10 +801,13 @@ _FBO_STATE = FboAccumState()
 def _read_frame_to_numpy(width: int, height: int) -> np.ndarray:
     """Read the current default framebuffer into a top-to-bottom numpy array.
 
-    Uses direct ``glReadPixels`` (no PBO) because PBO readback returns
-    all-zero data on this EGL driver.  ``render_frame`` already uses this
-    approach successfully.
+    Uses the PBO ring first; when it is unavailable, disabled, or returned
+    all-zero, falls back to a direct ``glReadPixels`` into a Python bytes
+    buffer.  Either path returns a top-to-bottom ``uint8`` array.
     """
+    pbo_result = _pbo_read_frame(width, height)
+    if pbo_result is not None:
+        return pbo_result
     pixels = glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
     if not isinstance(pixels, bytes):
         raise TypeError("glReadPixels did not return raw RGBA pixel data")
@@ -684,6 +962,7 @@ def render_batch_np(
                     resolve_fn=_resolve_pixels,
                 )
                 _draw_scene_layer(layer, locations, texture_size)
+                _draw_ui_composite(layer, locations, textures_to_delete, width, height)
             glFinish()
             images.append(_read_frame_to_numpy(width, height))
 
@@ -833,14 +1112,12 @@ def render_batch_interp(
             glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, None)
 
         glFinish()
-        pixels = glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
-        if not isinstance(pixels, bytes):
-            raise TypeError("glReadPixels did not return raw RGBA pixel data")
-        image = Image.frombytes("RGBA", (width, height), pixels)
+        image_array = _read_frame_to_numpy(width, height)
+        image = Image.fromarray(image_array)
 
         if textures_to_delete:
             glDeleteTextures(textures_to_delete)
-        return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+        return image
     finally:
         bind_surface_manager(None)
 
@@ -855,8 +1132,14 @@ def init_pipeline(width: int, height: int) -> bool:
     EGL/GL is thread-affine and must not be performed while holding it.
     """
     with _PIPELINE_LOCK:
-        if _PIPELINE.initialized and _PIPELINE.size == (width, height):
-            return True
+        already_at_size = _PIPELINE.initialized and _PIPELINE.size == (width, height)
+    if already_at_size:
+        # The EGL context and shader pipeline are already built; only the
+        # PBO ring may be stale (a previous release() or size change
+        # dropped it).  Re-allocate it for the current size so the
+        # readback path is ready.
+        _init_pbo_ring(width, height)
+        return True
     release()
 
     if not _setup_egl_context(width, height):
@@ -880,6 +1163,10 @@ def init_pipeline(width: int, height: int) -> bool:
         _PIPELINE.size = (width, height)
         _PIPELINE.bound_pid = os.getpid()
         _PIPELINE.initialized = True
+    # Allocate the PBO ring for this pipeline size so the readback path is
+    # ready before the first frame is rasterized.  If GL symbols are
+    # unavailable the ring stays empty and the fallback path is used.
+    _init_pbo_ring(width, height)
     _release_current_thread_binding()
     return True
 
@@ -890,6 +1177,7 @@ def release() -> None:
     _release_texture_cache()
     _release_quad_buffers()
     _release_blend_fbo()
+    _pbo_ring_release()
     accum_fbo_release(_FBO_STATE)
     _release_egl_context()
 

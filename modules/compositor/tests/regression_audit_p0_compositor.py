@@ -213,10 +213,12 @@ class TestRevealTexturesPersistedToDisk:
         assert reloaded.getpixel((0, 0)) == (255, 0, 0, 255)
 
 
-class TestInteractionOverlayPersistedToDisk:
-    """BE-017: generate_interaction_ui writes the overlay PNG before registration."""
+class TestInteractionSpriteResolution:
+    """BE-017: generate_interaction_ui resolves sprites in memory."""
 
-    def test_interaction_overlay_file_exists(self, tmp_path: Path) -> None:
+    def test_interaction_sprite_returns_empty_vo_for_no_layers(
+        self, tmp_path: Path
+    ) -> None:
         mapping = CanvasMapping.from_scene_bounds(
             output_size=OUTPUT_SIZE,
             scene_size=(100, 100),
@@ -234,15 +236,9 @@ class TestInteractionOverlayPersistedToDisk:
             animator_layers={},
             canvas_mapping=mapping,
         )
-        path = CapabilitiesInteractionUI().generate_interaction_ui(context, 0)
-        assert path.is_file()
-        assert path.parent == tmp_path
-        with Image.open(path) as opened:
-            assert opened.size == OUTPUT_SIZE
-            assert opened.mode == "RGBA"
-        # The registry holds it too; the disk copy is the durable artifact.
-        assert str(path) in _texture_store
-        assert peek_texture(str(path)) is not None
+        sprite = CapabilitiesInteractionUI().generate_interaction_ui(context, 0)
+        assert sprite.cursor_image is None
+        assert sprite.brush_image is None
 
 
 class TestComposeCursorFrameWarnsOnMissingOverlay:

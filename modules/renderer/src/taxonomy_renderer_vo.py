@@ -218,6 +218,41 @@ class RecordingParams:
     config: EncodingConfig | None = None
 
 
+@dataclass(frozen=True)
+class UICompositeSpec:
+    """Two-texture UI shell composite: shell base + rows strip.
+
+    The rows strip is a small opaque band that is composited onto the shell
+    base at ``rows_offset`` (top-left pixel) in the GPU FBO pass, replacing
+    the per-frame CPU ``shell.copy()`` + ``alpha_composite(rows)`` step.
+    ``shell_image`` is the frame-invariant static chrome; ``rows_image``
+    is the per-frame (or per-panel-state) rows band.
+    """
+
+    shell_image: object
+    rows_image: object | None = None
+    rows_offset: tuple[int, int] = (0, 0)
+
+
+@dataclass(frozen=True)
+class InteractionSpriteVO:
+    """Two small interaction sprites: cursor arrow + brush ring.
+
+    Replaces the full-canvas transparent overlay that was allocated, drawn
+    with ``ImageDraw``, PNG-encoded, and uploaded as a texture every frame.
+    Each sprite is a small opaque image (cursor: 96×96; brush ring:
+    variable) positioned in output-frame pixel coordinates.  The GPU
+    rasterizer draws them as two small quads at the projected position;
+    the CPU software rasterizer composites them onto the canvas in memory.
+    """
+
+    cursor_image: object | None = None
+    cursor_position: tuple[float, float] = (0.0, 0.0)
+    brush_image: object | None = None
+    brush_position: tuple[float, float] = (0.0, 0.0)
+    brush_radius: float = 0.0
+
+
 @dataclass
 class EglPipelineState:
     """Typed container for process-global EGL/GL pipeline state.
@@ -565,6 +600,7 @@ __all__ = [
     "AspectRatio",
     "EncodingConfig",
     "FrameBufferBytesVO",
+    "InteractionSpriteVO",
     "QualityPresetVO",
     "RecordingParams",
     "RenderBackendKind",
@@ -576,7 +612,7 @@ __all__ = [
     "RendererRequestVO",
     "RendererResponseVO",
     "SurfaceHandleVO",
-    "SurfaceImageResolver",
+    "UICompositeSpec",
     "apply_mask_and_opacity",
     "blank_texture",
     "layer_model_matrix",

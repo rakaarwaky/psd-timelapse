@@ -88,6 +88,16 @@ def _rasterize_visible_layer(
         image = surface_manager.resolve_layer_image(layer)
     else:
         image = resolve_layer_pixels(layer)
+    # UI composite: the CPU path composites the rows strip onto the shell
+    # in memory (the old behaviour), since the CPU has no FBO to do a
+    # single-pass GPU composite.  The GPU rasterizer handles this in a
+    # single FBO blit + quad draw instead.
+    if layer.ui_composite is not None:
+        rows_image, (offset_x, offset_y) = layer.ui_composite
+        if rows_image is not None and (offset_x != 0 or offset_y != 0):
+            image = image.copy()
+            image.alpha_composite(rows_image, dest=(offset_x, offset_y))
+            width_px, height_px = image.size
     width_px, height_px = image.size
     mvp = projection @ view @ layer_model_matrix(layer, width_px, height_px)
     dst_points, bbox = _project_layer_corners(mvp, width, height)

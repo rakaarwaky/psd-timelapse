@@ -1,11 +1,11 @@
 """Interaction UI protocol for cursor and brush overlay generation."""
 
 from abc import ABC, abstractmethod
-from pathlib import Path
 
 from modules.compositor.src.taxonomy_compositor_vo import (
     InteractionFrameContext,
 )
+from modules.renderer.src.taxonomy_renderer_vo import InteractionSpriteVO
 
 
 class IInteractionUIProtocol(ABC):
@@ -14,8 +14,8 @@ class IInteractionUIProtocol(ABC):
         self,
         context: InteractionFrameContext,
         frame_index: int,
-    ) -> Path:
-        """Render one transparent cursor/brush overlay into ``context.texture_dir``."""
+    ) -> InteractionSpriteVO:
+        """Resolve the cursor/brush sprites and their projected positions."""
 
 
 __all__ = ["IInteractionUIProtocol"]
