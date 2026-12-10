@@ -37,12 +37,14 @@ from modules.compositor.src.taxonomy_compositor_vo import (
 from modules.compositor.src.utility_photoshop_geometry import (
     photoshop_document_rect,
 )
+from modules.compositor.src.utility_psd_loader import write_fx_clip_sidecar
 from modules.compositor.src.utility_scene_planes import (
     build_document_canvas_plane,
     build_workspace_background_plane,
 )
 from modules.compositor.src.utility_texture_registry import store_texture
 from modules.shared.src.taxonomy_pipeline_state_vo import PsdToMp4Config
+from modules.shared.src.utility_common_layer_name import is_fx_layer
 
 
 # ─── Block 1: Module Declaration ───
@@ -73,6 +75,9 @@ class CapabilitiesCompositorSceneAssembly(ICompositorSceneAssemblyProtocol):
             )
         layer_images = self._design_mockup.load_psd_root_layers(paths.source_path)
         canvas_size, scene_origin = self._design_mockup.infer_scene_space(layer_images)
+        self._write_fx_clip_sidecars(
+            layer_images, manifests.scripting_layers, paths.scene_tex_dir
+        )
         design_mockup_layers = self._design_mockup.map_layers(
             layer_images,
             manifests.scripting_layers,
@@ -197,6 +202,64 @@ class CapabilitiesCompositorSceneAssembly(ICompositorSceneAssemblyProtocol):
         )
         store_texture(canvas_plane.texture_path, canvas_plane.image_data)
         return background_plane, canvas_plane
+
+    @staticmethod
+    def _write_fx_clip_sidecars(
+        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
+        manifest_layers: Sequence[Mapping[str, object]],
+        texture_dir: Path,
+    ) -> None:
+        """Write the FX clip sidecar and tag every [FX] layer with it.
+
+        The clip rect is the static base layer's (lowest z, animation_type
+        'none') content box in document coordinates: FX layers may spill
+        outside the document's visible artwork (effects, oversized
+        placement), so their pixels are masked against the base before
+        reaching the renderer. The manifest layers are mutated in place
+        because the scene object is process-local (freshly deserialized
+        per run); the sidecar is written once, before the texture cache
+        stores anything that references it.
+        """
+        base = next(
+            (
+                layer
+                for layer in manifest_layers
+                if str(layer.get("animation_type", "none")) == "none"
+                and layer.get("visible", True) is not False
+                and not is_fx_layer(str(layer.get("name", "")))
+                and str(layer.get("id", "")) in layer_images
+            ),
+            None,
+        )
+        if base is None:
+            return
+        base_id = str(base.get("id", ""))
+        base_bounds = layer_images[base_id][0]
+        left, top, right, bottom = (int(value) for value in base_bounds)
+        if right - left <= 0 or bottom - top <= 0:
+            return
+        marker = f"fx-clip-{base_id}.png"
+        write_fx_clip_sidecar(
+            texture_dir / marker,
+            (left, top, right, bottom),
+            layer_images,
+        )
+        tagged = False
+        for layer in manifest_layers:
+            if not is_fx_layer(str(layer.get("name", ""))):
+                continue
+            if layer.get("mask_texture_path"):
+                # A PSD-owned mask already gates this layer's pixels; the
+                # clip must not replace it, it must intersect with it.
+                # Intersecting in one decode is not available, so the PSD
+                # mask wins and the layer keeps its unclipped pixels.
+                continue
+            layer["mask_texture_path"] = marker
+            tagged = True
+        if not tagged:
+            # No consumer for the sidecar: do not leave a dangling file in
+            # the texture dir (a dangling marker degrades to "no mask").
+            (texture_dir / marker).unlink(missing_ok=True)
 
 
 __all__ = ["CapabilitiesCompositorSceneAssembly"]

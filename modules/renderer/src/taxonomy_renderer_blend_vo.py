@@ -75,6 +75,7 @@ try:
         glTexImage2D,
         glTexParameteri,
     )
+
     _blend_gl_import_ok = True
 except (ImportError, AttributeError):
     _blend_gl_import_ok = False
@@ -169,7 +170,6 @@ class RendererBlendHelper:
         _ext_cache[cache_key] = has_ext
         return has_ext
 
-
     @staticmethod
     def _read_bound_fb_as_image(width: int, height: int, fbo_id: int) -> Image.Image:
         """Read the color attachment of the currently-bound FBO into a top-down image.
@@ -185,7 +185,6 @@ class RendererBlendHelper:
             raise TypeError("glReadPixels did not return raw RGBA pixel data")
         image = Image.frombytes("RGBA", (width, height), pixels)
         return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-
 
     @staticmethod
     def _upload_image_as_texture(image: Image.Image, width: int, height: int) -> int:
@@ -207,7 +206,6 @@ class RendererBlendHelper:
         )
         return int(tex)
 
-
     @staticmethod
     def _delete_textures(ids: list[int]) -> None:
         """Delete a batch of GL texture ids, tolerating a degraded GL surface."""
@@ -217,7 +215,6 @@ class RendererBlendHelper:
             glDeleteTextures(ids)
         except (RuntimeError, OSError, TypeError, ValueError, _GLError):
             pass
-
 
     @staticmethod
     def _warp_layer_into_canvas(
@@ -243,7 +240,9 @@ class RendererBlendHelper:
         ]
         dst_points_box = [(p[0] - min_x, p[1] - min_y) for p in dst_points]
         try:
-            coeffs = _cached_perspective_coeffs(tuple(src_points), tuple(dst_points_box))
+            coeffs = _cached_perspective_coeffs(
+                tuple(src_points), tuple(dst_points_box)
+            )
             warped = layer_image.transform(
                 (max_x - min_x, max_y - min_y),
                 Image.Transform.PERSPECTIVE,
@@ -252,9 +251,14 @@ class RendererBlendHelper:
             )
             canvas.alpha_composite(warped, dest=(min_x, min_y))
             return True
-        except (np.linalg.LinAlgError, OSError, TypeError, ValueError, ZeroDivisionError):
+        except (
+            np.linalg.LinAlgError,
+            OSError,
+            TypeError,
+            ValueError,
+            ZeroDivisionError,
+        ):
             return False
-
 
     @staticmethod
     def _cpu_composite_region(
@@ -279,7 +283,9 @@ class RendererBlendHelper:
         full-canvas position.
         """
         base_image = RendererBlendHelper._read_bound_fb_as_image(width, height, fbo_id)
-        layer_image = RendererBlendHelper._resolve_layer_image_for_cpu(layer, texture_size, resolve_fn)
+        layer_image = RendererBlendHelper._resolve_layer_image_for_cpu(
+            layer, texture_size, resolve_fn
+        )
         mode = layer.blend_mode
         if view is not None and projection is not None:
             width_px, height_px = texture_size
@@ -288,7 +294,9 @@ class RendererBlendHelper:
             dst_points, bbox = _project_layer_corners(mvp, width, height)
             if bbox is not None:
                 warped_canvas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-                if RendererBlendHelper._warp_layer_into_canvas(warped_canvas, layer_image, dst_points, bbox):
+                if RendererBlendHelper._warp_layer_into_canvas(
+                    warped_canvas, layer_image, dst_points, bbox
+                ):
                     return blend_nonnormal(base_image, warped_canvas, mode)
         # Fallback: no model-matrix context, or the warp failed (degenerate
         # quad / fully offscreen layer). Blend the whole layer over the
@@ -296,7 +304,6 @@ class RendererBlendHelper:
         if layer_image.size != (width, height):
             layer_image = layer_image.resize((width, height), Image.Resampling.BILINEAR)
         return blend_nonnormal(base_image, layer_image, mode)
-
 
     @staticmethod
     def _resolve_layer_image_for_cpu(
@@ -317,7 +324,6 @@ class RendererBlendHelper:
 
         return resolve_layer_pixels(layer)
 
-
     @staticmethod
     def _set_layer_blend_state(
         layer: SceneLayer,
@@ -330,18 +336,20 @@ class RendererBlendHelper:
     ) -> None:
         """Apply the layer's blend mode before its texture is drawn.
 
-        ``normal``/``multiply``/``screen`` map to a single ``glBlendFunc`` call
+        ``normal`` maps to a single ``glBlendFunc`` call
         (see ``_BLEND_FUNC_MAP`` below) so the existing draw pass composites
         with the correct factors.
 
-        ``overlay`` and ``color_burn`` cannot be expressed with the glBlendFunc
-        factors available on a plain GL 3.3 core context. The GPU rasterizer's
-        draw loops route these two modes through the FBO fragment-shader pass
-        (``run_blend_shader_pass`` in ``taxonomy_renderer_fbo_vo``) and never
-        reach this function. This CPU composite path is the *fallback*: it
-        remains available for callers that opt into CPU blending, e.g. when
-        running the renderer on a host without a GPU and the motion-blur
-        accumulator FBO path needs a software blend. The function reads back
+        ``overlay``, ``color_burn``, ``multiply`` and ``screen`` cannot be
+        expressed with the glBlendFunc factor pairs available on a plain
+        GL 3.3 core context when combined with straight-alpha compositing.
+        The GPU rasterizer's draw loops route these modes through the FBO
+        fragment-shader pass (``run_blend_shader_pass`` in
+        ``taxonomy_renderer_fbo_vo``) and never reach this function. This
+        CPU composite path is the *fallback*: it remains available for
+        callers that opt into CPU blending, e.g. when running the renderer
+        on a host without a GPU and the motion-blur accumulator FBO path
+        needs a software blend. The function reads back
         the currently-bound framebuffer's color attachment (``fbo_id``: 0 for
         the default, ``_sample_fbo_id`` for the motion-blur site), warps the
         layer's pixels into it using the same model-matrix math the GL draw
@@ -362,7 +370,7 @@ class RendererBlendHelper:
         if mode not in _CPU_FALLBACK_MODES:
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
             return
-        # overlay / color_burn
+        # overlay / color_burn / multiply / screen
         RendererBlendHelper._gl_context_has_arb_blend_func_extended()
         width, height = texture_size
         if scene_frame is not None:
@@ -380,7 +388,6 @@ class RendererBlendHelper:
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
         textures_to_delete.append(new_tex)
 
-
     # ── Blend factor pairs ──
     # Maps shared-taxonomy blend keys to the glBlendFunc factor pairs that
     # reproduce Photoshop semantics when the layer's source alpha is the only
@@ -393,8 +400,6 @@ class RendererBlendHelper:
     # general-review assumption #5 note.
     _BLEND_FUNC_MAP: Final[dict[str, tuple[int, int]]] = {
         "normal": (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA),
-        "multiply": (GL_DST_COLOR, GL_ZERO),
-        "screen": (GL_ONE_MINUS_SRC_COLOR, GL_SRC_COLOR),
     }
 
     # ``_CPU_FALLBACK_MODES`` is the set of modes that are not expressible as a
@@ -404,12 +409,15 @@ class RendererBlendHelper:
     # (``run_blend_shader_pass`` in ``taxonomy_renderer_fbo_vo``) and never
     # route them through ``_set_layer_blend_state``. This helper remains the
     # software fallback for callers that explicitly request CPU blending.
-    _CPU_FALLBACK_MODES: Final[frozenset[str]] = frozenset({"overlay", "color_burn"})
-
+    _CPU_FALLBACK_MODES: Final[frozenset[str]] = frozenset(
+        {"overlay", "color_burn", "multiply", "screen"}
+    )
 
 
 # Module-level aliases so existing call sites keep working unchanged.
-_gl_context_has_arb_blend_func_extended = RendererBlendHelper._gl_context_has_arb_blend_func_extended
+_gl_context_has_arb_blend_func_extended = (
+    RendererBlendHelper._gl_context_has_arb_blend_func_extended
+)
 _read_bound_fb_as_image = RendererBlendHelper._read_bound_fb_as_image
 _upload_image_as_texture = RendererBlendHelper._upload_image_as_texture
 _delete_textures = RendererBlendHelper._delete_textures

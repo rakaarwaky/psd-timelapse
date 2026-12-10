@@ -8,134 +8,12 @@ OpenGL so headless/surfaceless boxes work. Process-global pipeline state
 from __future__ import annotations
 
 import os
-
-# Headless EGL platform selection — must happen before importing OpenGL.*
-# EGL_PLATFORM=surfaceless lets eglGetDisplay(EGL_DEFAULT_DISPLAY) succeed
-# on systems without DISPLAY/Wayland. setdefault preserves user choice.
-os.environ.setdefault("EGL_PLATFORM", "surfaceless")
-# PYOPENGL_PLATFORM=egl selects the EGL platform plugin, whose
-# GetCurrentContext calls eglGetCurrentContext(), so PyOpenGL's
-# contextdata sees the native EGL context and GL wrappers resolve.
-os.environ.setdefault("PYOPENGL_PLATFORM", "egl")
-
 import threading
 from collections import OrderedDict
 from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
-import numpy.ctypeslib
-
-# ── GPU import guard ────────────────────────────────────────────────────────
-# On headless CI runners (no GPU, no display) PyOpenGL's EGL platform probe
-# calls eglQueryString on a None display object, raising AttributeError at
-# import time. Wrap the OpenGL import so the module degrades to a CPU-only
-# stub when EGL/OpenGL is unavailable. The container layer already checks
-# for None callables and falls back to the Pillow software rasterizer.
-try:
-    from OpenGL.EGL import (
-        EGL_NO_CONTEXT,
-        EGL_NO_SURFACE,
-        EGLError,
-        eglDestroyContext,
-        eglDestroySurface,
-        eglMakeCurrent,
-    )
-    from OpenGL.error import Error as _GLError
-    from OpenGL.GL import (
-        GL_ARRAY_BUFFER,
-        GL_BLEND,
-        GL_COLOR_BUFFER_BIT,
-        GL_DEPTH_BUFFER_BIT,
-        GL_DEPTH_TEST,
-        GL_DYNAMIC_COPY,
-        GL_FRAGMENT_SHADER,
-        GL_FRAMEBUFFER,
-        GL_LEQUAL,
-        GL_LINEAR,
-        GL_MAP_READ_BIT,
-        GL_ONE_MINUS_SRC_ALPHA,
-        GL_PIXEL_PACK_BUFFER,
-        GL_RGBA,
-        GL_SRC_ALPHA,
-        GL_TEXTURE0,
-        GL_TEXTURE_2D,
-        GL_TEXTURE_MAG_FILTER,
-        GL_TEXTURE_MIN_FILTER,
-        GL_TRIANGLES,
-        GL_TRUE,
-        GL_UNSIGNED_BYTE,
-        GL_UNSIGNED_INT,
-        GL_VERTEX_SHADER,
-        glActiveTexture,
-        glBindBuffer,
-        glBindFramebuffer,
-        glBindTexture,
-        glBindVertexArray,
-        glBlendFunc,
-        glBufferData,
-        glClear,
-        glClearColor,
-        glDeleteBuffers,
-        glDeleteFramebuffers,
-        glDeleteProgram,
-        glDeleteTextures,
-        glDeleteVertexArrays,
-        glDepthFunc,
-        glDrawElements,
-        glEnable,
-        glFinish,
-        glGenBuffers,
-        glGenTextures,
-        glMapBufferRange,
-        glReadPixels,
-        glTexImage2D,
-        glTexParameteri,
-        glUniform1i,
-        glUniformMatrix4fv,
-        glUnmapBuffer,
-        glUseProgram,
-        glViewport,
-        shaders,
-    )
-    _gpu_import_ok = True
-except (ImportError, AttributeError):
-    _gpu_import_ok = False
-    # Stub out every symbol so downstream code can reference them without
-    # NameError; the container layer checks _gpu_import_ok / None callables
-    # and degrades to the CPU software rasterizer.
-    EGL_NO_CONTEXT = EGL_NO_SURFACE = None
-    EGLError = type("EGLError", (Exception,), {})
-    eglDestroyContext = eglDestroySurface = eglMakeCurrent = None
-    _GLError = type("_GLError", (Exception,), {})
-    GL_ARRAY_BUFFER = GL_BLEND = GL_COLOR_BUFFER_BIT = GL_DEPTH_BUFFER_BIT = None
-    GL_DEPTH_TEST = None
-    GL_DYNAMIC_COPY = GL_FRAGMENT_SHADER = GL_FRAMEBUFFER = GL_LEQUAL = None
-    GL_LINEAR = GL_MAP_READ_BIT = None
-    GL_ONE_MINUS_SRC_ALPHA = None
-    GL_PIXEL_PACK_BUFFER = None
-    GL_RGBA = GL_SRC_ALPHA = None
-    GL_TEXTURE_2D = None
-    GL_TEXTURE_MAG_FILTER = None
-    GL_TEXTURE_MIN_FILTER = None
-    GL_TEXTURE0 = None
-    GL_TRIANGLES = GL_TRUE = GL_UNSIGNED_BYTE = None
-    GL_UNSIGNED_INT = GL_VERTEX_SHADER = None
-    glActiveTexture = None
-    glBindBuffer = glBindFramebuffer = glBindTexture = glBindVertexArray = None
-    glBlendFunc = glClear = glClearColor = None
-    glBufferData = None
-    glDeleteBuffers = glDeleteFramebuffers = glDeleteProgram = None
-    glDeleteTextures = glDeleteVertexArrays = None
-    glDepthFunc = glDrawElements = glEnable = None
-    glFinish = glGenBuffers = glGenTextures = None
-    glMapBufferRange = None
-    glReadPixels = None
-    glTexImage2D = glTexParameteri = glUniform1i = None
-    glUniformMatrix4fv = None
-    glUnmapBuffer = None
-    glUseProgram = glViewport = None
-    shaders = None
 from PIL import Image
 
 from modules.compositor.src.taxonomy_compositor_scene_vo import (
@@ -159,13 +37,158 @@ from modules.renderer.src.taxonomy_renderer_egl_vo import (
 )
 from modules.renderer.src.taxonomy_renderer_fbo_vo import (
     COLOR_BURN_FRAGMENT_SHADER,
+    MULTIPLY_FRAGMENT_SHADER,
     OVERLAY_FRAGMENT_SHADER,
+    SCREEN_FRAGMENT_SHADER,
     blit_fbo,
     compile_blend_shader,
     create_blend_fbo,
     delete_blend_fbo,
     run_blend_shader_pass,
 )
+
+# ── GPU import guard ────────────────────────────────────────────────────────
+# On headless CI runners (no GPU, no display) PyOpenGL's EGL platform probe
+# calls eglQueryString on a None display object, raising AttributeError at
+# import time. Wrap the OpenGL import so the module degrades to a CPU-only
+# stub when EGL/OpenGL is unavailable. The container layer already checks
+# for None callables and falls back to the Pillow software rasterizer.
+# ``EGL_PLATFORM`` / ``PYOPENGL_PLATFORM`` select the headless EGL surface;
+# they must be set before the guarded OpenGL import below.
+os.environ.setdefault("EGL_PLATFORM", "surfaceless")
+os.environ.setdefault("PYOPENGL_PLATFORM", "egl")
+
+_BLEND_PROG_KEYS: dict[str, str] = {
+    "overlay": "overlay_prog",
+    "color_burn": "color_burn_prog",
+    "multiply": "multiply_prog",
+    "screen": "screen_prog",
+}
+
+try:
+    from OpenGL.EGL import (
+        EGL_NO_CONTEXT,
+        EGL_NO_SURFACE,
+        EGLError,
+        eglDestroyContext,
+        eglDestroySurface,
+        eglMakeCurrent,
+    )
+    from OpenGL.error import Error as _GLError
+    from OpenGL.GL import (
+        GL_BLEND,
+        GL_COLOR_BUFFER_BIT,
+        GL_DEPTH_BUFFER_BIT,
+        GL_DEPTH_TEST,
+        GL_DST_COLOR,
+        GL_FRAGMENT_SHADER,
+        GL_FRAMEBUFFER,
+        GL_LEQUAL,
+        GL_LINEAR,
+        GL_ONE_MINUS_SRC_ALPHA,
+        GL_ONE_MINUS_SRC_COLOR,
+        GL_PIXEL_PACK_BUFFER,
+        GL_RGBA,
+        GL_SRC_ALPHA,
+        GL_SRC_COLOR,
+        GL_TEXTURE0,
+        GL_TEXTURE_2D,
+        GL_TEXTURE_MAG_FILTER,
+        GL_TEXTURE_MIN_FILTER,
+        GL_TRIANGLES,
+        GL_TRUE,
+        GL_UNSIGNED_BYTE,
+        GL_UNSIGNED_INT,
+        GL_VERSION,
+        GL_VERTEX_SHADER,
+        GL_ZERO,
+        glActiveTexture,
+        glBindFramebuffer,
+        glBindTexture,
+        glBindVertexArray,
+        glBlendFunc,
+        glClear,
+        glClearColor,
+        glDeleteBuffers,
+        glDeleteProgram,
+        glDeleteTextures,
+        glDeleteVertexArrays,
+        glDepthFunc,
+        glDrawElements,
+        glEnable,
+        glFinish,
+        glGenTextures,
+        glReadPixels,
+        glTexImage2D,
+        glTexParameteri,
+        glUniform1i,
+        glUniformMatrix4fv,
+        glUseProgram,
+        glViewport,
+        shaders,
+    )
+
+    _gpu_import_ok = True
+except (ImportError, AttributeError):
+    _gpu_import_ok = False
+    # Stub out every symbol so downstream code can reference them without
+    # NameError; the container layer checks _gpu_import_ok / None callables
+    # and degrades to the CPU software rasterizer.
+    EGL_NO_CONTEXT = EGL_NO_SURFACE = None
+    EGLError = type("EGLError", (Exception,), {})
+    eglDestroyContext = eglDestroySurface = eglMakeCurrent = None
+    _GLError = type("_GLError", (Exception,), {})
+    GL_BLEND = None
+    GL_COLOR_BUFFER_BIT = None
+    GL_DEPTH_BUFFER_BIT = None
+    GL_DEPTH_TEST = None
+    GL_DST_COLOR = None
+    GL_FRAGMENT_SHADER = None
+    GL_FRAMEBUFFER = None
+    GL_LEQUAL = None
+    GL_LINEAR = None
+    GL_ONE_MINUS_SRC_ALPHA = None
+    GL_ONE_MINUS_SRC_COLOR = None
+    GL_PIXEL_PACK_BUFFER = None
+    GL_RGBA = None
+    GL_SRC_ALPHA = None
+    GL_SRC_COLOR = None
+    GL_TEXTURE0 = None
+    GL_TEXTURE_2D = None
+    GL_TEXTURE_MAG_FILTER = None
+    GL_TEXTURE_MIN_FILTER = None
+    GL_TRIANGLES = None
+    GL_TRUE = None
+    GL_UNSIGNED_BYTE = None
+    GL_UNSIGNED_INT = None
+    GL_VERSION = None
+    GL_VERTEX_SHADER = None
+    GL_ZERO = None
+    glActiveTexture = None
+    glBindFramebuffer = None
+    glBindTexture = None
+    glBindVertexArray = None
+    glBlendFunc = None
+    glClear = None
+    glClearColor = None
+    glDeleteBuffers = None
+    glDeleteProgram = None
+    glDeleteTextures = None
+    glDeleteVertexArrays = None
+    glDepthFunc = None
+    glDrawElements = None
+    glEnable = None
+    glFinish = None
+    glGenTextures = None
+    glReadPixels = None
+    glTexImage2D = None
+    glTexParameteri = None
+    glUniform1i = None
+    glUniformMatrix4fv = None
+    glUseProgram = None
+    glViewport = None
+    shaders = None
+
 from modules.renderer.src.taxonomy_renderer_gl_vo import (
     _create_quad_buffers,
     _draw_scene_layer,
@@ -175,10 +198,8 @@ from modules.renderer.src.taxonomy_renderer_vo import (
     BLANK_TEXTURE,
     EglPipelineState,
     SurfaceImageResolver,
-    UICompositeSpec,
     blank_texture,
     layer_model_matrix,
-    lerp_model_matrix,
     look_at,
     perspective,
     resolve_layer_pixels,
@@ -192,128 +213,35 @@ _PIPELINE_LOCK = threading.Lock()
 _TEXTURE_CACHE: OrderedDict[str, tuple[int, int, int]] = OrderedDict()
 _SURFACE_MANAGER: SurfaceImageResolver | None = None
 
-# ─── PBO readback ring ──────────────────────────────────────
-# Triple-buffered pixel-pack PBO ring.  Each buffer is sized to one full
-# frame (width * height * 4 bytes).  ``read_frame`` maps the next ring slot,
-# issues ``glReadPixels`` into it (asynchronous DMA, no ``glFinish``), and
-# maps the slot two steps back to copy the previous frame's data out while
-# the GPU is still writing the current one.  When the PBO path returns
-# all-zero (the known EGL driver bug that motivated the original removal),
-# the ring self-disables and the caller falls back to a direct
-# ``glReadPixels`` into a Python bytes buffer.
-_PBO_RING: list[dict[str, object]] = []
-_PBO_INDEX = 0
-_PBO_DISABLED = False
+# ─── PBO readback ring (extracted, AES301) ──────────────────
+# The ring state is process-global and owned by
+# ``taxonomy_renderer_pbo_vo``; the aliases below keep the rasterizer's
+# call sites and tests pointing at the same functions the module owns.
+from modules.renderer.src import taxonomy_renderer_gpu_interp_vo as _gpu_interp
+from modules.renderer.src import taxonomy_renderer_pbo_vo as _pbo
+from modules.renderer.src.taxonomy_renderer_gpu_interp_vo import GpuInterpBatch
 
-
-def _pbo_ring_available() -> bool:
-    """Return True when the PBO ring is enabled and initialised."""
-    if _PBO_DISABLED:
-        return False
-    if glMapBufferRange is None or glBindBuffer is None:
-        return False
-    return bool(_PBO_RING)
-
-
-def _init_pbo_ring(width: int, height: int) -> None:
-    """Allocate the triple-buffer PBO ring for one (width, height) pipeline."""
-    global _PBO_RING, _PBO_INDEX
-    _pbo_ring_release()
-    byte_count = width * height * 4
-    buffers = []
-    for _ in range(3):
-        buf = glGenBuffers(1)
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, buf)
-        glBufferData(GL_PIXEL_PACK_BUFFER, byte_count, None, GL_DYNAMIC_COPY)
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
-        buffers.append({"id": int(buf), "bytes": byte_count})
-    _PBO_RING = buffers
-    _PBO_INDEX = 0
-
-
-def _pbo_ring_release() -> None:
-    """Destroy every PBO in the ring and reset the state flags."""
-    global _PBO_RING, _PBO_DISABLED
-    for entry in _PBO_RING:
-        try:
-            glDeleteBuffers(1, [entry["id"]])
-        except (RuntimeError, OSError, TypeError, ValueError, _GLError):
-            pass
-    _PBO_RING = []
-    _PBO_DISABLED = False
-
-
-def _pbo_read_frame(width: int, height: int) -> np.ndarray | None:
-    """Read the current default framebuffer through the PBO ring.
-
-    Returns a top-to-bottom RGBA uint8 numpy array on success, or ``None``
-    when the PBO path is unavailable, disabled, or returned all-zero (the
-    caller then falls back to the direct ``glReadPixels`` path).
-
-    Triple-buffer pattern:
-      * slot ``i``   — the slot the GPU is *writing* right now
-      * slot ``i-1`` — the previous frame, now fully resident; map and copy
-      * slot ``i-2`` — two frames back, already consumed by the caller
-
-    ``glMapBufferRange(GL_MAP_READ_BIT)`` performs an asynchronous DMA
-    without a ``glFinish`` stall, and the data is valid until
-    ``glUnmapBuffer``.  When the driver returns null or the mapped region
-    is all-zero (the known EGL bug), the ring self-disables and the caller
-    takes the fallback path.
-
-    GL state is restored to a clean state (PBO unbound, default FBO bound)
-    before any ``None`` return so the caller's fallback ``glReadPixels``
-    is safe.
-    """
-    global _PBO_INDEX, _PBO_DISABLED
-    if not _pbo_ring_available():
-        return None
-    if _PBO_INDEX >= len(_PBO_RING):
-        _init_pbo_ring(width, height)
-        if not _pbo_ring_available():
-            return None
-    write_slot = _PBO_RING[_PBO_INDEX % 3]
-    read_slot = _PBO_RING[(_PBO_INDEX - 1) % 3]
-    # Issue the DMA write into the current slot (async).
-    try:
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, write_slot["id"])
-        glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
-    except _GLError:
-        # The PBO is not compatible with the current FBO (size mismatch
-        # after a re-init, or a driver quirk).  Drop to the fallback path.
-        _PBO_DISABLED = True
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
-        return None
-    _PBO_INDEX += 1
-    # Map the previous slot to copy the fully-resident frame out.
-    glBindBuffer(GL_PIXEL_PACK_BUFFER, read_slot["id"])
-    ptr = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, read_slot["bytes"], GL_MAP_READ_BIT)
-    if not ptr:
-        # Driver returned null (all-zero PBO bug): disable and restore
-        # clean GL state so the caller's glReadPixels fallback is safe.
-        _PBO_DISABLED = True
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
-        return None
-    try:
-        arr = np.ctypeslib.as_array(ptr, shape=(height, width, 4))
-    finally:
-        glUnmapBuffer(GL_PIXEL_PACK_BUFFER)
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
-    # The PBO maps bottom-up; flip to top-to-bottom.
-    flipped = arr[::-1].copy()
-    # Detect the all-zero driver bug: a legitimate render always has at
-    # least one non-zero pixel (the background plane covers the full
-    # canvas).  When the PBO returns all-zero, disable the ring so the
-    # caller's glReadPixels fallback produces correct output.
-    if not flipped.any():
-        _PBO_DISABLED = True
-        return None
-    return flipped.astype(np.uint8)
+_init_pbo_ring = _pbo.initialize
+_pbo_read_frame = _pbo.read_frame
+_pbo_ring_release = _pbo.release
 
 # ─── GPU-native blend FBO state (overlay / color_burn) ─────
 # Lazily initialised on the first FX layer; destroyed by release().
 _BLEND_FBO: dict[str, Any] = {}
+
+
+def _gpu_interp_ctx() -> GpuInterpBatch:
+    """Build the interpolated-batch collaborator bundle for the draw pass."""
+    ctx = GpuInterpBatch.__new__(GpuInterpBatch)
+    ctx.pipeline = _PIPELINE
+    ctx.bind_pipeline_current = _bind_pipeline_current
+    ctx.bind_layer_texture = _bind_layer_texture
+    ctx.resolve_pixels = _resolve_pixels
+    ctx.blend_fbo = _BLEND_FBO
+    ctx.ensure_blend_fbo = _ensure_blend_fbo
+    ctx.read_frame_to_numpy = _read_frame_to_numpy
+    ctx.surface_manager_bind = bind_surface_manager
+    return ctx
 
 
 def _ensure_blend_fbo(width: int, height: int) -> None:
@@ -323,6 +251,8 @@ def _ensure_blend_fbo(width: int, height: int) -> None:
     _BLEND_FBO["fbo"], _BLEND_FBO["tex"] = create_blend_fbo(width, height)
     _BLEND_FBO["overlay_prog"] = compile_blend_shader(OVERLAY_FRAGMENT_SHADER)
     _BLEND_FBO["color_burn_prog"] = compile_blend_shader(COLOR_BURN_FRAGMENT_SHADER)
+    _BLEND_FBO["multiply_prog"] = compile_blend_shader(MULTIPLY_FRAGMENT_SHADER)
+    _BLEND_FBO["screen_prog"] = compile_blend_shader(SCREEN_FRAGMENT_SHADER)
 
 
 def _release_blend_fbo() -> None:
@@ -330,7 +260,7 @@ def _release_blend_fbo() -> None:
     if not _BLEND_FBO.get("fbo"):
         return
     delete_blend_fbo(_BLEND_FBO["fbo"], _BLEND_FBO["tex"])
-    for key in ("overlay_prog", "color_burn_prog"):
+    for key in ("overlay_prog", "color_burn_prog", "multiply_prog", "screen_prog"):
         prog = _BLEND_FBO.get(key)
         if prog:
             _delete_gl_resource(prog, glDeleteProgram)
@@ -561,14 +491,10 @@ def _upload_and_draw_layers(
         _tex_id, texture_size = _bind_layer_texture(layer, textures_to_delete)
 
         if layer.blend_mode in _CPU_FALLBACK_MODES:
-            # GPU-native blend pass for overlay / color_burn
+            # GPU-native blend pass
             _ensure_blend_fbo(width, height)
             blit_fbo(0, _BLEND_FBO["fbo"], width, height)
-            blend_prog = (
-                _BLEND_FBO["overlay_prog"]
-                if layer.blend_mode == "overlay"
-                else _BLEND_FBO["color_burn_prog"]
-            )
+            blend_prog = _BLEND_FBO[_BLEND_PROG_KEYS[layer.blend_mode]]
             model = layer_model_matrix(layer, texture_size[0], texture_size[1])
             run_blend_shader_pass(
                 blend_prog,
@@ -612,115 +538,10 @@ def _upload_and_draw_layers(
         _draw_ui_composite(layer, locations, textures_to_delete, width, height)
 
 
-def _draw_ui_composite(
-    layer: SceneLayer,
-    locations: dict[str, Any],
-    textures_to_delete: list[int],
-    width: int,
-    height: int,
-) -> None:
-    """Draw the UI rows strip as a small quad at its offset within the shell.
-
-    When ``layer.ui_composite`` is set, the second element is the rows
-    image and the first element's offset is the top-left pixel position
-    within the shell texture's local space.  The rows strip is uploaded
-    as a small texture and drawn as a quad at the computed world-space
-    position.  The shell's model matrix is already set on the GPU, so
-    the rows strip uses a model matrix that offsets it to the correct
-    position within the shell plane.
-    """
-    composite = layer.ui_composite
-    if composite is None:
-        return
-    rows_image, (offset_x, offset_y) = composite
-    if rows_image is None or (offset_x == 0 and offset_y == 0 and rows_image.width == 0):
-        return
-    # Upload the rows strip as a small transient texture.
-    rows_tex_id = int(glGenTextures(1))
-    glBindTexture(GL_TEXTURE_2D, rows_tex_id)
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
-    glTexImage2D(
-        GL_TEXTURE_2D,
-        0,
-        GL_RGBA,
-        rows_image.width,
-        rows_image.height,
-        0,
-        GL_RGBA,
-        GL_UNSIGNED_BYTE,
-        rows_image.tobytes(),
-    )
-    # Compute the model matrix for the rows strip: the shell's model matrix
-    # positions the full shell plane in world space.  The rows strip is a
-    # sub-quad at (offset_x, offset_y) within the shell texture's pixel
-    # space.  The shell texture size is the output_size (1:1 with the
-    # texture), so the offset in world units is:
-    #   world_offset_x = (offset_x / shell_width) * shell_world_width
-    #   world_offset_y = (offset_y / shell_height) * shell_world_height
-    # The shell's model matrix already maps [0, shell_w] x [0, shell_h] to
-    # world space, so the rows strip's model matrix is:
-    #   translation(rows_wx, rows_wy, 0) @ scale(rows_w_world, rows_h_world, 1)
-    # where rows_w_world = (rows_w / shell_w) * shell_world_w, etc.
-    #
-    # A simpler approach: use the same model matrix as the shell layer but
-    # scale and offset it.  The shell's model matrix M maps the shell's
-    # [0, W] x [0, H] pixel space to world space.  The rows strip occupies
-    # [offset_x, offset_x + rw] x [offset_y, offset_y + rh] in that space.
-    # We can express the rows strip's model matrix as:
-    #   M_rows = M_shell @ translation(offset_x, offset_y, 0) @ scale(rw, rh, 1)
-    # but M_shell already includes the scale of (W, H), so:
-    #   M_rows = M_shell @ translation(offset_x/W, offset_y/H) @ scale(rw/W, rh/H, 1)
-    # This is getting complex.  The simplest correct approach: build the
-    # rows strip's model matrix from scratch using the same transform as
-    # the shell layer but with a position offset.
-
-    # The shell's model matrix is already set by _draw_scene_layer.  We need
-    # to set a new model matrix for the rows strip.  The rows strip is a
-    # small quad positioned at (offset_x, offset_y) in the shell's texture
-    # pixel space.  The shell's model matrix maps [0, shell_w] x [0, shell_h]
-    # to world space.  The rows strip occupies a sub-rectangle, so its model
-    # matrix is the shell's model matrix with a translation and scale applied.
-
-    # For simplicity and correctness: compute the rows strip's model matrix
-    # from the layer's transform, offset by the rows position within the
-    # shell texture.  The shell texture is output_size, so the offset in
-    # world units is:
-    transform = layer.transform
-    shell_w = width  # the shell texture is output_size wide
-    shell_h = height
-    scale_x = transform.scale.x
-    scale_y = transform.scale.y
-    # The shell's model matrix maps [0, shell_w*scale_x] x [0, shell_h*scale_y]
-    # to world space via translation @ rotation @ scale.
-    # The rows strip is at (offset_x, offset_y) in shell pixel space, so
-    # its top-left corner in world space is:
-    #   wx = transform.position.x + (offset_x / shell_w) * shell_w * scale_x
-    #   wy = transform.position.y + (offset_y / shell_h) * shell_h * scale_y
-    # But the shell's model matrix already includes the scale, so the
-    # rows strip's model matrix is:
-    #   translation(wx, wy, z) @ rotation @ scale(rw * scale_x, rh * scale_y, 1)
-    wx = transform.position.x + (offset_x / shell_w) * shell_w * scale_x
-    wy = transform.position.y + (offset_y / shell_h) * shell_h * scale_y
-    wz = transform.position.z
-    model = layer_model_matrix(layer, rows_image.width, rows_image.height)
-    # Adjust the translation to position the rows strip at the offset.
-    model[0, 3] += wx
-    model[1, 3] += wy
-
-    # Bind the rows texture and draw.
-    glActiveTexture(GL_TEXTURE0)
-    glBindTexture(GL_TEXTURE_2D, rows_tex_id)
-    glUniform1i(locations["source_texture"], 0)
-    glUniformMatrix4fv(locations["model"], 1, GL_TRUE, model)
-    glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, None)
-
-    # Restore the shell's model matrix for the next layer.
-    shell_model = layer_model_matrix(layer, shell_w, shell_h)
-    glUniformMatrix4fv(locations["model"], 1, GL_TRUE, shell_model)
-
-    # The rows texture is transient; add it to the delete list.
-    textures_to_delete.append(rows_tex_id)
+# ─── UI composite (extracted, AES301) ───────────────────────
+from modules.renderer.src.taxonomy_renderer_ui_composite_vo import (
+    draw_ui_composite as _draw_ui_composite,
+)
 
 
 def render_frame(
@@ -768,7 +589,9 @@ def render_frame(
 
         textures_to_delete: list[int] = []
         try:
-            _upload_and_draw_layers(scene_frame, locations, textures_to_delete, width, height)
+            _upload_and_draw_layers(
+                scene_frame, locations, textures_to_delete, width, height
+            )
         finally:
             if textures_to_delete:
                 glDeleteTextures(textures_to_delete)
@@ -917,14 +740,10 @@ def render_batch_np(
                 _tex_id, texture_size = _bind_layer_texture(layer, textures_to_delete)
 
                 if layer.blend_mode in _CPU_FALLBACK_MODES:
-                    # GPU-native blend pass for overlay / color_burn
+                    # GPU-native blend pass
                     _ensure_blend_fbo(width, height)
                     blit_fbo(0, _BLEND_FBO["fbo"], width, height)
-                    blend_prog = (
-                        _BLEND_FBO["overlay_prog"]
-                        if layer.blend_mode == "overlay"
-                        else _BLEND_FBO["color_burn_prog"]
-                    )
+                    blend_prog = _BLEND_FBO[_BLEND_PROG_KEYS[layer.blend_mode]]
                     model = layer_model_matrix(layer, texture_size[0], texture_size[1])
                     run_blend_shader_pass(
                         blend_prog,
@@ -985,141 +804,20 @@ def render_batch_interp(
     element-wise lerp of the two frames' matrices, so the CPU never calls
     ``interpolate_scene_frame`` for a GPU sample.  The camera is interpolated
     in the same way via the lerp of the two look_at/perspective products.
+
+    The draw pass lives in ``taxonomy_renderer_gpu_interp_vo`` (AES301
+    split); this wrapper injects the rasterizer's pipeline, texture binding,
+    pixel resolution, blend FBO, and readback helpers so no pipeline state
+    leaks into that module.
     """
-    width, height = start_frame.output_size
-    if end_frame.output_size != (width, height):
-        raise RuntimeError(
-            f"render_batch_interp: size mismatch {end_frame.output_size} != "
-            f"{(width, height)}"
-        )
-    t = min(max(progress, 0.0), 1.0)
-
-    bind_surface_manager(surface_manager)
-    try:
-        if not _PIPELINE.initialized:
-            raise RuntimeError(
-                "GPU pipeline not initialized; acquire a render session first"
-            )
-        if _PIPELINE.size != (width, height):
-            raise RuntimeError(
-                f"GPU pipeline size {_PIPELINE.size} does not match frame size "
-                f"{(width, height)}"
-            )
-        if not _bind_pipeline_current():
-            raise RuntimeError("Failed to bind EGL context to render thread")
-
-        program = _PIPELINE.program
-        vao = _PIPELINE.vao
-        glViewport(0, 0, width, height)
-        glEnable(GL_BLEND)
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
-        glEnable(GL_DEPTH_TEST)
-        glDepthFunc(GL_LEQUAL)
-        glUseProgram(program)
-        glBindVertexArray(vao)
-
-        # Interpolated camera: lerp the view and projection matrices.
-        view_s = look_at(start_frame.camera)
-        view_e = look_at(end_frame.camera)
-        proj_s = perspective(start_frame.camera, (width, height))
-        proj_e = perspective(end_frame.camera, (width, height))
-        locations = shader_uniform_locations(program)
-        glUniform1i(locations["source_texture"], 0)
-        glUniformMatrix4fv(
-            locations["view"], 1, GL_TRUE, lerp_model_matrix(view_s, view_e, t)
-        )
-        glUniformMatrix4fv(
-            locations["projection"],
-            1,
-            GL_TRUE,
-            lerp_model_matrix(proj_s, proj_e, t),
-        )
-
-        glClearColor(0.0, 0.0, 0.0, 0.0)
-        glClear(int(GL_COLOR_BUFFER_BIT) | int(GL_DEPTH_BUFFER_BIT))
-
-        end_by_id = {layer.layer_id: layer for layer in end_frame.layers}
-        textures_to_delete: list[int] = []
-        for layer in start_frame.layers:
-            if not layer.visible:
-                continue
-            _tex_id, texture_size = _bind_layer_texture(layer, textures_to_delete)
-            end_layer = end_by_id.get(layer.layer_id)
-            if end_layer is None or not end_layer.visible:
-                # Only present in start (or hidden in end): hold start pose.
-                model = layer_model_matrix(layer, *texture_size)
-            else:
-                model = lerp_model_matrix(
-                    layer_model_matrix(layer, *texture_size),
-                    layer_model_matrix(end_layer, *texture_size),
-                    t,
-                )
-
-            if layer.blend_mode in _CPU_FALLBACK_MODES:
-                # GPU-native blend pass: blend the interpolated layer over the
-                # current framebuffer in a shader, never reading pixels to CPU.
-                _ensure_blend_fbo(width, height)
-                blit_fbo(0, _BLEND_FBO["fbo"], width, height)
-                blend_prog = (
-                    _BLEND_FBO["overlay_prog"]
-                    if layer.blend_mode == "overlay"
-                    else _BLEND_FBO["color_burn_prog"]
-                )
-                run_blend_shader_pass(
-                    blend_prog,
-                    _PIPELINE.vao,
-                    _BLEND_FBO["tex"],
-                    _tex_id,
-                    0,
-                    model,
-                    lerp_model_matrix(view_s, view_e, t),
-                    lerp_model_matrix(proj_s, proj_e, t),
-                    (width, height),
-                    width,
-                    height,
-                )
-                # Restore main pipeline state for the next layer.
-                glUseProgram(program)
-                glBindVertexArray(vao)
-                glActiveTexture(GL_TEXTURE0)
-                glUniform1i(locations["source_texture"], 0)
-                glUniformMatrix4fv(
-                    locations["view"], 1, GL_TRUE, lerp_model_matrix(view_s, view_e, t)
-                )
-                glUniformMatrix4fv(
-                    locations["projection"],
-                    1,
-                    GL_TRUE,
-                    lerp_model_matrix(proj_s, proj_e, t),
-                )
-                glEnable(GL_BLEND)
-                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
-                glEnable(GL_DEPTH_TEST)
-                glDepthFunc(GL_LEQUAL)
-                glBindFramebuffer(GL_FRAMEBUFFER, 0)
-                glViewport(0, 0, width, height)
-                continue
-
-            _set_layer_blend_state(
-                layer,
-                (width, height),
-                textures_to_delete,
-                fbo_id=0,
-                scene_frame=start_frame,
-                resolve_fn=_resolve_pixels,
-            )
-            glUniformMatrix4fv(locations["model"], 1, GL_TRUE, model)
-            glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, None)
-
-        glFinish()
-        image_array = _read_frame_to_numpy(width, height)
-        image = Image.fromarray(image_array)
-
-        if textures_to_delete:
-            glDeleteTextures(textures_to_delete)
-        return image
-    finally:
-        bind_surface_manager(None)
+    ctx = _gpu_interp_ctx()
+    return _gpu_interp.render_batch_interp(
+        start_frame,
+        end_frame,
+        progress,
+        ctx,
+        surface_manager=surface_manager,
+    )
 
 
 # ─── Section 6: Pipeline Cleanup & Lifecycle ────────────────
