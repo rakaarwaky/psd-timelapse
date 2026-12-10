@@ -18,6 +18,17 @@ os.environ.setdefault("EGL_PLATFORM", "surfaceless")
 # contextdata sees the native EGL context and GL wrappers resolve.
 os.environ.setdefault("PYOPENGL_PLATFORM", "egl")
 
+# Maps each non-normal blend mode routed through the FBO fragment-shader pass
+# to the key under which its compiled program is stored in ``_BLEND_FBO``.
+# Only the four modes in ``_CPU_FALLBACK_MODES`` appear here; the GPU draw
+# loops use this table instead of a per-mode if/else chain.
+_BLEND_PROG_KEYS: dict[str, str] = {
+    "overlay": "overlay_prog",
+    "color_burn": "color_burn_prog",
+    "multiply": "multiply_prog",
+    "screen": "screen_prog",
+}
+
 import threading
 from collections import OrderedDict
 from collections.abc import Sequence
@@ -142,7 +153,9 @@ from modules.renderer.src.taxonomy_renderer_egl_vo import (
 )
 from modules.renderer.src.taxonomy_renderer_fbo_vo import (
     COLOR_BURN_FRAGMENT_SHADER,
+    MULTIPLY_FRAGMENT_SHADER,
     OVERLAY_FRAGMENT_SHADER,
+    SCREEN_FRAGMENT_SHADER,
     blit_fbo,
     compile_blend_shader,
     create_blend_fbo,
@@ -186,6 +199,8 @@ def _ensure_blend_fbo(width: int, height: int) -> None:
     _BLEND_FBO["fbo"], _BLEND_FBO["tex"] = create_blend_fbo(width, height)
     _BLEND_FBO["overlay_prog"] = compile_blend_shader(OVERLAY_FRAGMENT_SHADER)
     _BLEND_FBO["color_burn_prog"] = compile_blend_shader(COLOR_BURN_FRAGMENT_SHADER)
+    _BLEND_FBO["multiply_prog"] = compile_blend_shader(MULTIPLY_FRAGMENT_SHADER)
+    _BLEND_FBO["screen_prog"] = compile_blend_shader(SCREEN_FRAGMENT_SHADER)
 
 
 def _release_blend_fbo() -> None:
@@ -193,7 +208,7 @@ def _release_blend_fbo() -> None:
     if not _BLEND_FBO.get("fbo"):
         return
     delete_blend_fbo(_BLEND_FBO["fbo"], _BLEND_FBO["tex"])
-    for key in ("overlay_prog", "color_burn_prog"):
+    for key in ("overlay_prog", "color_burn_prog", "multiply_prog", "screen_prog"):
         prog = _BLEND_FBO.get(key)
         if prog:
             _delete_gl_resource(prog, glDeleteProgram)
@@ -399,14 +414,10 @@ def _upload_and_draw_layers(
         _tex_id, texture_size = _bind_layer_texture(layer, textures_to_delete)
 
         if layer.blend_mode in _CPU_FALLBACK_MODES:
-            # GPU-native blend pass for overlay / color_burn
+            # GPU-native blend pass for overlay / color_burn / multiply / screen
             _ensure_blend_fbo(width, height)
             blit_fbo(0, _BLEND_FBO["fbo"], width, height)
-            blend_prog = (
-                _BLEND_FBO["overlay_prog"]
-                if layer.blend_mode == "overlay"
-                else _BLEND_FBO["color_burn_prog"]
-            )
+            blend_prog = _BLEND_FBO[_BLEND_PROG_KEYS[layer.blend_mode]]
             model = layer_model_matrix(layer, texture_size[0], texture_size[1])
             run_blend_shader_pass(
                 blend_prog,
@@ -639,14 +650,10 @@ def render_batch_np(
                 _tex_id, texture_size = _bind_layer_texture(layer, textures_to_delete)
 
                 if layer.blend_mode in _CPU_FALLBACK_MODES:
-                    # GPU-native blend pass for overlay / color_burn
+                    # GPU-native blend pass for overlay / color_burn / multiply / screen
                     _ensure_blend_fbo(width, height)
                     blit_fbo(0, _BLEND_FBO["fbo"], width, height)
-                    blend_prog = (
-                        _BLEND_FBO["overlay_prog"]
-                        if layer.blend_mode == "overlay"
-                        else _BLEND_FBO["color_burn_prog"]
-                    )
+                    blend_prog = _BLEND_FBO[_BLEND_PROG_KEYS[layer.blend_mode]]
                     model = layer_model_matrix(layer, texture_size[0], texture_size[1])
                     run_blend_shader_pass(
                         blend_prog,
@@ -781,11 +788,7 @@ def render_batch_interp(
                 # current framebuffer in a shader, never reading pixels to CPU.
                 _ensure_blend_fbo(width, height)
                 blit_fbo(0, _BLEND_FBO["fbo"], width, height)
-                blend_prog = (
-                    _BLEND_FBO["overlay_prog"]
-                    if layer.blend_mode == "overlay"
-                    else _BLEND_FBO["color_burn_prog"]
-                )
+                blend_prog = _BLEND_FBO[_BLEND_PROG_KEYS[layer.blend_mode]]
                 run_blend_shader_pass(
                     blend_prog,
                     _PIPELINE.vao,

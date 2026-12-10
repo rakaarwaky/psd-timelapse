@@ -277,6 +277,64 @@ void main() {
 }
 """
 
+MULTIPLY_FRAGMENT_SHADER = """
+#version 330
+uniform sampler2D base_texture;
+uniform sampler2D source_texture;
+uniform vec2 canvas_size;
+in vec2 uv;
+in vec2 world_xy;
+out vec4 frag_color;
+void main() {
+    vec4 layer = texture(source_texture, uv);
+    vec2 screen_uv = gl_FragCoord.xy / canvas_size;
+    vec4 base = texture(base_texture, screen_uv);
+    if (layer.a <= 0.0) {
+        frag_color = base;
+        return;
+    }
+    vec3 b = base.rgb;
+    vec3 l = layer.rgb;
+    vec3 blended = b * l;
+    float base_a = base.a;
+    float src_a = layer.a;
+    float out_a = base_a + src_a * (1.0 - base_a);
+    float delta = max(out_a, 1e-6);
+    vec3 blend_eff = l * (1.0 - base_a) + base_a * blended;
+    vec3 out_rgb = (b * base_a * (1.0 - src_a) + src_a * blend_eff) / delta;
+    frag_color = vec4(out_rgb, out_a);
+}
+"""
+
+SCREEN_FRAGMENT_SHADER = """
+#version 330
+uniform sampler2D base_texture;
+uniform sampler2D source_texture;
+uniform vec2 canvas_size;
+in vec2 uv;
+in vec2 world_xy;
+out vec4 frag_color;
+void main() {
+    vec4 layer = texture(source_texture, uv);
+    vec2 screen_uv = gl_FragCoord.xy / canvas_size;
+    vec4 base = texture(base_texture, screen_uv);
+    if (layer.a <= 0.0) {
+        frag_color = base;
+        return;
+    }
+    vec3 b = base.rgb;
+    vec3 l = layer.rgb;
+    vec3 blended = 1.0 - (1.0 - b) * (1.0 - l);
+    float base_a = base.a;
+    float src_a = layer.a;
+    float out_a = base_a + src_a * (1.0 - base_a);
+    float delta = max(out_a, 1e-6);
+    vec3 blend_eff = l * (1.0 - base_a) + base_a * blended;
+    vec3 out_rgb = (b * base_a * (1.0 - src_a) + src_a * blend_eff) / delta;
+    frag_color = vec4(out_rgb, out_a);
+}
+"""
+
 
 class RendererFboHelper:
     """Namespace class holding the stateless FBO accumulation GL helpers."""
@@ -620,8 +678,10 @@ __all__ = [
     "ACCUM_VERTEX_SHADER",
     "BLEND_VERTEX_SHADER",
     "COLOR_BURN_FRAGMENT_SHADER",
+    "MULTIPLY_FRAGMENT_SHADER",
     "OVERLAY_FRAGMENT_SHADER",
     "RESOLVE_FRAGMENT_SHADER",
+    "SCREEN_FRAGMENT_SHADER",
     "RendererFboHelper",
     "blit_fbo",
     "compile_blend_shader",

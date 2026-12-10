@@ -393,8 +393,6 @@ class RendererBlendHelper:
     # general-review assumption #5 note.
     _BLEND_FUNC_MAP: Final[dict[str, tuple[int, int]]] = {
         "normal": (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA),
-        "multiply": (GL_DST_COLOR, GL_ZERO),
-        "screen": (GL_ONE_MINUS_SRC_COLOR, GL_SRC_COLOR),
     }
 
     # ``_CPU_FALLBACK_MODES`` is the set of modes that are not expressible as a
@@ -404,7 +402,12 @@ class RendererBlendHelper:
     # (``run_blend_shader_pass`` in ``taxonomy_renderer_fbo_vo``) and never
     # route them through ``_set_layer_blend_state``. This helper remains the
     # software fallback for callers that explicitly request CPU blending.
-    _CPU_FALLBACK_MODES: Final[frozenset[str]] = frozenset({"overlay", "color_burn"})
+    # multiply and screen use dedicated fragment-shader passes: the glBlendFunc
+    # factor pairs cannot express their W3C source-over RGB (multiply needs
+    # source-alpha weighting; screen's factor pair collapses to a no-op).
+    _CPU_FALLBACK_MODES: Final[frozenset[str]] = frozenset(
+        {"overlay", "color_burn", "multiply", "screen"}
+    )
 
 
 
