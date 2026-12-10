@@ -73,6 +73,7 @@ from modules.compositor.src.utility_texture_registry import (
     peek_texture_shared,
     store_texture,
 )
+from modules.shared.src.utility_common_layer_name import is_fx_layer
 
 # One revealed tile per (layer, reveal progress, clip progress, destination).
 RevealCache = OrderedDict[tuple[str, float, float, tuple[int, int]], Image.Image]
@@ -135,11 +136,18 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
         self._reset_caches_for_scene(manifest_layers, layer_images)
         # Step 4: Ensure the texture output directory exists.
         texture_dir.mkdir(parents=True, exist_ok=True)
-        # Step 5: Build one validated plane per manifest layer.
+        # Step 5: FX layers are Photoshop layer effects; they composite on the
+        # base layer's content, so they share the base plane's depth. The base
+        # is the first non-FX static layer (z=0 in practice). Snapping every
+        # FX layer to that z keeps them on one perspective plane, so the
+        # per-depth anchor+scale in generate_design_mockup lands them exactly
+        # over the base instead of displacing them onto their own depth.
+        base_z = self._base_plane_z_index(manifest_layers)
+        # Step 6: Build one validated plane per manifest layer.
         return tuple(
             self._plane_layer(
                 manifest_layer,
-                z_index,
+                self._plane_z_index(manifest_layer, z_index, base_z),
                 layer_images,
                 canvas_size,
                 scene_origin,
@@ -147,6 +155,34 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
             )
             for z_index, manifest_layer in enumerate(manifest_layers)
         )
+
+    @staticmethod
+    def _base_plane_z_index(
+        manifest_layers: Sequence[Mapping[str, object]],
+    ) -> int:
+        """Return the z-index of the base (lowest, non-FX, static) layer.
+
+        FX layers snap onto this plane so they anchor and scale with the base
+        artwork rather than floating at their own depth. Falls back to 0 when
+        the document carries no non-FX static layer.
+        """
+        for z_index, manifest_layer in enumerate(manifest_layers):
+            if is_fx_layer(str(manifest_layer.get("name", ""))):
+                continue
+            if animation_type_of(manifest_layer) == "none" and manifest_layer.get(
+                "visible", True
+            ) is not False:
+                return z_index
+        return 0
+
+    @staticmethod
+    def _plane_z_index(
+        manifest_layer: Mapping[str, object], z_index: int, base_z: int
+    ) -> int:
+        """Depth plane for one layer: FX layers share the base plane."""
+        if is_fx_layer(str(manifest_layer.get("name", ""))):
+            return base_z
+        return z_index
 
     def adaptive_safe_zone_transform(
         self,
