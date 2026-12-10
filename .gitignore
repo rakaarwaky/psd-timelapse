@@ -95,3 +95,4 @@ exec-plan-*.json
 exec-summary-*.md
 exec-review-*.md
 .qwen-web-arwaky/
+output/

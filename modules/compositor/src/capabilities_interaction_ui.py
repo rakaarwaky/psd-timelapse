@@ -1,9 +1,8 @@
 """Interaction UI capability to generate cursor and brush overlay planes."""
 
 from collections.abc import Mapping
-from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from modules.compositor.src.contract_interaction_ui_protocol import (
     IInteractionUIProtocol,
@@ -33,21 +32,17 @@ from modules.compositor.src.utility_camera_framing import (
     world_to_output_point,
 )
 from modules.compositor.src.utility_manifest_ui import (
+    _load_mouse_cursor,
     brush_cursor_position,
     brush_cursor_radius,
-    draw_brush_cursor_ui,
-    draw_mouse_pointer_ui,
     manifest_brush_size,
 )
-from modules.compositor.src.utility_texture_registry import (
-    peek_texture_shared,
-    store_texture,
-)
+from modules.renderer.src.taxonomy_renderer_vo import InteractionSpriteVO
 
 
 # ─── Block 1: Module Declaration ───
 class CapabilitiesInteractionUI(IInteractionUIProtocol):
-    """Build cursor and brush UI as a transparent texture plane per frame."""
+    """Resolve cursor and brush sprites with their projected positions."""
 
     def __init__(self) -> None:
         pass
@@ -57,20 +52,17 @@ class CapabilitiesInteractionUI(IInteractionUIProtocol):
         self,
         context: InteractionFrameContext,
         frame_index: int,
-    ) -> Path:
-        """Render cursor/brush overlay and store it to the designated texture path."""
+    ) -> InteractionSpriteVO:
+        """Resolve cursor/brush sprites and their projected positions."""
         if context.canvas_mapping is None:
             raise ValueError("InteractionFrameContext.canvas_mapping is required")
-        overlay = Image.new("RGBA", context.output_size, (0, 0, 0, 0))
-        # Step 3: Render the first active manifest layer onto the overlay.
+        sprite = InteractionSpriteVO()
         for manifest in context.manifest_layers:
-            if self._render_layer_overlay(context, overlay, manifest, frame_index):
+            result = self._resolve_layer_sprites(context, manifest, frame_index)
+            if result is not None:
+                sprite = result
                 break
-        # Step 4: Persist the overlay to disk and register it.
-        path = context.texture_dir / f"interaction-{frame_index:06d}.png"
-        overlay.save(path)
-        store_texture(str(path), overlay)
-        return path
+        return sprite
 
     # ─── Block 3: Module Helpers ───
     def __repr__(self) -> str:
@@ -98,16 +90,11 @@ class CapabilitiesInteractionUI(IInteractionUIProtocol):
 
     @staticmethod
     def _plane_texture_size(plane: SceneLayer) -> tuple[int, int]:
-        """Resolve the plane texture dimensions without re-decoding eagerly.
-
-        The registry lookup is the shared read-only one: only ``size`` is read,
-        so copying the whole decoded plane here would be pure waste.
-        """
+        """Resolve the plane texture dimensions without re-decoding eagerly."""
         image = plane.image_data
         if isinstance(image, Image.Image):
             return image.size
-        texture = peek_texture_shared(plane.texture_path)
-        return texture.size if texture is not None else (1, 1)
+        return (1, 1)
 
     def _animator_layer_for(
         self, context: InteractionFrameContext, manifest: Mapping[str, object]
@@ -162,16 +149,16 @@ class CapabilitiesInteractionUI(IInteractionUIProtocol):
         bbox, candidate_image = image_info
         return manifest, animator_layer, candidate_image, bbox, keyframe
 
-    def _draw_brush_cursor(
+    def _resolve_brush_sprite(
         self,
         context: InteractionFrameContext,
-        overlay: Image.Image,
         manifest: Mapping[str, object],
         animator_layer: Mapping[str, object],
         frame_index: int,
         raw_image: Image.Image,
         destination: tuple[int, int],
-    ) -> None:
+    ) -> InteractionSpriteVO | None:
+        """Resolve the brush ring sprite and its projected position."""
         progress = manifest_brush_progress(animator_layer, frame_index)
         point = brush_cursor_position(
             destination,
@@ -189,10 +176,10 @@ class CapabilitiesInteractionUI(IInteractionUIProtocol):
             _, planes = camera_planes
             plane = planes.get(str(manifest.get("id", "")))
             if plane is None or not plane.visible:
-                return
+                return None
             x, y = self._plane_native_to_output(context, plane, point, destination)
             if not self._on_canvas((x, y), context.output_size):
-                return
+                return None
             radius = radius * self._plane_pixels_per_scene(context, plane)
         else:
             x, y = self._static_to_output(point, context)
@@ -200,19 +187,23 @@ class CapabilitiesInteractionUI(IInteractionUIProtocol):
                 radius = radius * context.screen_transform.pixels_per_scene
             elif context.canvas_mapping is not None:
                 radius = radius * context.canvas_mapping.ui_scale
-        draw_brush_cursor_ui(overlay, x, y, radius)
+        brush_image = self._make_brush_ring(radius)
+        return InteractionSpriteVO(
+            brush_image=brush_image,
+            brush_position=(x, y),
+            brush_radius=radius,
+        )
 
-    def _draw_mouse_pointer(
+    def _resolve_mouse_pointer(
         self,
         context: InteractionFrameContext,
-        overlay: Image.Image,
         manifest: Mapping[str, object],
         animator_layer: Mapping[str, object],
         frame_index: int,
         raw_image: Image.Image,
         destination: tuple[int, int],
-    ) -> None:
-        """Ride the DRAGGED ARTWORK PLANE's live projected center.
+    ) -> InteractionSpriteVO | None:
+        """Resolve the mouse pointer sprite and its projected position.
 
         t_e5769cda: one rule — the arrow TIP sits at the dragged design's
         center as seen through the frame camera, every frame, so the cursor
@@ -231,7 +222,7 @@ class CapabilitiesInteractionUI(IInteractionUIProtocol):
             _, planes = camera_planes
             plane = planes.get(str(manifest.get("id", "")))
             if plane is None or not plane.visible:
-                return
+                return None
             tip_x, tip_y = self._plane_center_to_output(context, plane)
             # AN-16: grip near the entering edge instead of the mathematically
             # perfect center. The offset is derived from layer geometry, so the
@@ -279,7 +270,38 @@ class CapabilitiesInteractionUI(IInteractionUIProtocol):
         width, height = context.output_size
         dest_x = max(0.0, min(tip_x - hotspot_x, float(width) - MOUSE_POINTER_SIZE))
         dest_y = max(0.0, min(tip_y - hotspot_y, float(height) - MOUSE_POINTER_SIZE))
-        draw_mouse_pointer_ui(overlay, dest_x, dest_y)
+        cursor_image = _load_mouse_cursor()
+        return InteractionSpriteVO(
+            cursor_image=cursor_image,
+            cursor_position=(dest_x, dest_y),
+        )
+
+    @staticmethod
+    def _make_brush_ring(radius: float) -> Image.Image:
+        """Create a small opaque brush-ring sprite centred in its tile."""
+        from modules.compositor.src.taxonomy_compositor_constant import (
+            BRUSH_MIN_RADIUS,
+        )
+
+        visible_radius = max(radius, BRUSH_MIN_RADIUS)
+        size = int(visible_radius * 2) + 8
+        sprite = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(sprite, "RGBA")
+        cx = size // 2
+        cy = size // 2
+        bounds = (
+            int(cx - visible_radius),
+            int(cy - visible_radius),
+            int(cx + visible_radius),
+            int(cy + visible_radius),
+        )
+        draw.ellipse(bounds, outline=(0, 0, 0, 220), width=4)
+        draw.ellipse(bounds, outline=(255, 255, 255, 235), width=2)
+        draw.ellipse(
+            (cx - 2, cy - 2, cx + 2, cy + 2),
+            fill=(255, 255, 255, 235),
+        )
+        return sprite
 
     def _plane_center_to_output(
         self,
@@ -330,16 +352,16 @@ class CapabilitiesInteractionUI(IInteractionUIProtocol):
     def _on_canvas(point: tuple[float, float], size: tuple[int, int]) -> bool:
         return 0.0 <= point[0] < float(size[0]) and 0.0 <= point[1] < float(size[1])
 
-    def _render_layer_overlay(
+    def _resolve_layer_sprites(
         self,
         context: InteractionFrameContext,
-        overlay: Image.Image,
         manifest: Mapping[str, object],
         frame_index: int,
-    ) -> bool:
+    ) -> InteractionSpriteVO | None:
+        """Resolve the sprites for one manifest layer, or None when inactive."""
         assets = self._overlay_assets(context, manifest, frame_index)
         if assets is None:
-            return False
+            return None
         _, animator_layer, candidate_image, bbox, keyframe = assets
         delta_x, delta_y = self._motion_delta(keyframe, manifest, context)
         destination = (int(bbox[0] + delta_x), int(bbox[1] + delta_y))
@@ -350,26 +372,22 @@ class CapabilitiesInteractionUI(IInteractionUIProtocol):
                 "expected one of 'brush', 'drag', 'none'"
             )
         if animation_type == "brush":
-            self._draw_brush_cursor(
+            return self._resolve_brush_sprite(
                 context,
-                overlay,
                 manifest,
                 animator_layer,
                 frame_index,
                 candidate_image,
                 destination,
             )
-        else:
-            self._draw_mouse_pointer(
-                context,
-                overlay,
-                manifest,
-                animator_layer,
-                frame_index,
-                candidate_image,
-                destination,
-            )
-        return True
+        return self._resolve_mouse_pointer(
+            context,
+            manifest,
+            animator_layer,
+            frame_index,
+            candidate_image,
+            destination,
+        )
 
     def _motion_delta(
         self,

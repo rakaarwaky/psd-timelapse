@@ -121,7 +121,7 @@ def _render(
     document_rect: tuple[int, int, int, int] | None = None,
 ) -> Image.Image:
     """Render one shell frame at an output size."""
-    return _SHELL.generate_photoshop_ui(
+    shell, rows = _SHELL.generate_photoshop_ui(
         manifest,
         _images(manifest),
         frame_index,
@@ -129,6 +129,10 @@ def _render(
         CanvasRect(*(document_rect or geometry.photoshop_document_rect(size))),
         TOTAL_FRAMES,
     )
+    if rows is not None:
+        shell = shell.copy()
+        shell.alpha_composite(rows, dest=(0, geometry.shell_layout(size).rows_region[1]))
+    return shell
 
 
 class _DrawnText:
@@ -302,7 +306,7 @@ def _render_with_images(
     size: tuple[int, int] = CERTIFIED_SIZE,
 ) -> Image.Image:
     """Render one shell frame against an explicit image mapping."""
-    return _SHELL.generate_photoshop_ui(
+    shell, rows = _SHELL.generate_photoshop_ui(
         manifest,
         images,
         frame_index,
@@ -310,6 +314,10 @@ def _render_with_images(
         CanvasRect(*geometry.photoshop_document_rect(size)),
         TOTAL_FRAMES,
     )
+    if rows is not None:
+        shell = shell.copy()
+        shell.alpha_composite(rows, dest=(0, geometry.shell_layout(size).rows_region[1]))
+    return shell
 
 
 def test_sequential_documents_do_not_serve_stale_rows() -> None:
@@ -347,7 +355,7 @@ def test_sequential_documents_do_not_serve_stale_rows() -> None:
     )
     assert len(_SHELL._layer_rows_cache) == 1
     # Scene B: same manifest shape, colliding ids/names, different pixels.
-    frame_b = _SHELL.generate_photoshop_ui(
+    shell_b, rows_b = _SHELL.generate_photoshop_ui(
         manifest,
         document_b,
         0,
@@ -355,7 +363,7 @@ def test_sequential_documents_do_not_serve_stale_rows() -> None:
         CanvasRect(*geometry.photoshop_document_rect(CERTIFIED_SIZE)),
         TOTAL_FRAMES,
     )
-    assert isinstance(frame_b, Image.Image)
+    assert isinstance(shell_b, Image.Image)
     assert len(_SHELL._layer_rows_cache) == 2
     # The second key must distinguish itself by source-image identity, so the
     # stamp tuple carries int (id(image)) entries, not just (id, name) pairs.

@@ -234,7 +234,7 @@ class DebugAggregateImpl(DebugAggregate, IDebugInspectionProtocol):
         )
         layer_images = load_psd_root_layers(psd_path)
         doc_rect = photoshop_document_rect(DEBUG_OUTPUT_SIZE)
-        ui_image = self._photoshop_ui.generate_photoshop_ui(
+        shell_image, rows_image = self._photoshop_ui.generate_photoshop_ui(
             manifest_layers,
             layer_images,
             frame_index,
@@ -242,8 +242,14 @@ class DebugAggregateImpl(DebugAggregate, IDebugInspectionProtocol):
             CanvasRect(*doc_rect),
             total_frames,
         )
-        if isinstance(ui_image, Image.Image):
-            ui_image.save(out)
+        # The debug path composites the rows onto the shell in memory,
+        # matching the CPU software rasterizer's behaviour.
+        if rows_image is not None:
+            from modules.compositor.src.utility_photoshop_geometry import shell_layout
+            rows_y = shell_layout(DEBUG_OUTPUT_SIZE).rows_region[1]
+            shell_image.alpha_composite(rows_image, dest=(0, rows_y))
+        if isinstance(shell_image, Image.Image):
+            shell_image.save(out)
         else:
             raise TypeError("Generated Photoshop UI frame is not a PIL Image")
         print(f"Photoshop UI shell frame {frame_index} saved to: {out}")
@@ -696,17 +702,19 @@ class DebugAggregateImpl(DebugAggregate, IDebugInspectionProtocol):
             canvas_mapping=assets.mapping,
         )
         for idx in target_indices:
-            cursor_path = self._interaction_ui.generate_interaction_ui(context, idx)
+            sprite = self._interaction_ui.generate_interaction_ui(context, idx)
             frame_out = out_dir / f"cursor-frame-{idx:04d}.png"
-            self._debug_inspection.compose_cursor_frame(
-                DebugCursorFrameRequestVO(
-                    output_path=FilePath(value=str(frame_out)),
-                    cursor_path=(
-                        FilePath(value=str(cursor_path)) if cursor_path else None
-                    ),
-                    frame_index=idx,
-                )
-            )
+            canvas = Image.new("RGBA", DEBUG_OUTPUT_SIZE, (0, 0, 0, 0))
+            if sprite.cursor_image is not None:
+                cx, cy = int(sprite.cursor_position[0]), int(sprite.cursor_position[1])
+                cursor_img = cast(Image.Image, sprite.cursor_image)
+                canvas.alpha_composite(cursor_img, dest=(cx, cy))
+            if sprite.brush_image is not None:
+                bx, by = int(sprite.brush_position[0]), int(sprite.brush_position[1])
+                brush_img = cast(Image.Image, sprite.brush_image)
+                half = brush_img.width // 2
+                canvas.alpha_composite(brush_img, dest=(bx - half, by - half))
+            canvas.save(frame_out)
             print(f"Rendered cursor debug frame {idx} -> {frame_out}")
 
 

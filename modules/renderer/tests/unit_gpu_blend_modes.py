@@ -123,7 +123,7 @@ def test_ensure_blend_fbo_caches_fbo_and_shaders(
     g_raster._BLEND_FBO.clear()
     g_raster._ensure_blend_fbo(4, 4)
     assert create_calls == [(4, 4)]
-    assert len(compile_calls) == 2
+    assert len(compile_calls) == 4
     assert g_raster._BLEND_FBO["fbo"] == 42
     assert g_raster._BLEND_FBO["tex"] == 0x10
 
@@ -197,24 +197,18 @@ def test_normal_mode_sets_source_alpha_blend_factors(
     assert textures_to_delete == []
 
 
-def test_multiply_mode_sets_dst_color_blend_factors(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    blend_func, _, _ = _mock_gl(monkeypatch, ext_available=True)
-    textures_to_delete: list[int] = []
-    g._set_layer_blend_state(_layer("multiply"), (4, 4), textures_to_delete)
-    blend_func.assert_called_once_with(g.GL_DST_COLOR, g.GL_ZERO)
-    assert textures_to_delete == []
+def test_multiply_mode_in_cpu_fallback_set() -> None:
+    """multiply is in _CPU_FALLBACK_MODES so the GPU draw loops route it to
+    the fragment-shader pass instead of glBlendFunc."""
+    assert "multiply" in g._CPU_FALLBACK_MODES
+    assert "multiply" not in g._BLEND_FUNC_MAP
 
 
-def test_screen_mode_sets_one_minus_src_color_blend_factors(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    blend_func, _, _ = _mock_gl(monkeypatch, ext_available=True)
-    textures_to_delete: list[int] = []
-    g._set_layer_blend_state(_layer("screen"), (4, 4), textures_to_delete)
-    blend_func.assert_called_once_with(g.GL_ONE_MINUS_SRC_COLOR, g.GL_SRC_COLOR)
-    assert textures_to_delete == []
+def test_screen_mode_in_cpu_fallback_set() -> None:
+    """screen is in _CPU_FALLBACK_MODES so the GPU draw loops route it to
+    the fragment-shader pass instead of glBlendFunc."""
+    assert "screen" in g._CPU_FALLBACK_MODES
+    assert "screen" not in g._BLEND_FUNC_MAP
 
 
 def test_unknown_mode_keeps_default_factors(
@@ -304,10 +298,10 @@ def test_color_burn_cpu_composite_region_helper(
     assert result.size == (width, height)
 
 
-def test_cpu_fallback_never_runs_for_gl_modes(
+def test_cpu_fallback_never_runs_for_normal_mode(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """normal/multiply/screen must not touch the CPU composite at all."""
+    """normal must not touch the CPU composite at all."""
     blend_func, read_pixels, _ = _mock_gl(monkeypatch, ext_available=False)
     width, height = 4, 4
     read_pixels.return_value = _make_fake_readback(width, height)
@@ -320,18 +314,11 @@ def test_cpu_fallback_never_runs_for_gl_modes(
     )
 
     textures_to_delete: list[int] = []
-    for mode in ("normal", "multiply", "screen"):
-        g._set_layer_blend_state(_layer(mode), (width, height), textures_to_delete)
+    g._set_layer_blend_state(_layer("normal"), (width, height), textures_to_delete)
 
     assert calls == []
     assert textures_to_delete == []
-    assert blend_func.call_count == 3
-    args_list = [c.args for c in blend_func.call_args_list]
-    assert args_list == [
-        (g.GL_SRC_ALPHA, g.GL_ONE_MINUS_SRC_ALPHA),
-        (g.GL_DST_COLOR, g.GL_ZERO),
-        (g.GL_ONE_MINUS_SRC_COLOR, g.GL_SRC_COLOR),
-    ]
+    blend_func.assert_called_once_with(g.GL_SRC_ALPHA, g.GL_ONE_MINUS_SRC_ALPHA)
 
 
 # ─── Extension probe behavior ───────────────────────────────────────────────

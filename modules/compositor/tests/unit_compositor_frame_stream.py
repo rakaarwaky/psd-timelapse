@@ -28,6 +28,7 @@ from modules.compositor.src.taxonomy_compositor_vo import (
     CompositedSceneVO,
     ScreenSpaceTransform,
 )
+from modules.renderer.src.taxonomy_renderer_vo import InteractionSpriteVO
 from modules.shared.src.taxonomy_pipeline_state_vo import PsdToMp4Config
 
 
@@ -101,18 +102,24 @@ def _orchestrator(tmp_path: Path) -> CompositorOrchestrator:
         position=Vector3(0.0, 0.0, 450.0), target=Vector3()
     )
     photoshop_ui = MagicMock()
-    photoshop_ui.generate_photoshop_ui.return_value = None
+    from PIL import Image
+    photoshop_ui.generate_photoshop_ui.return_value = (
+        Image.new("RGBA", (4, 4), (0, 0, 0, 0)),
+        None,
+    )
+    interaction_ui = MagicMock()
+    interaction_ui.generate_interaction_ui.return_value = InteractionSpriteVO()
     dependencies = CompositorDependencies(
         scripting=MagicMock(),
         animator=MagicMock(),
         canvas_mapping=MagicMock(),
-        interaction_ui=MagicMock(),
+        interaction_ui=interaction_ui,
         photoshop_ui=photoshop_ui,
         design_mockup=design_mockup,
         camera_projection=camera_projection,
         config=PsdToMp4Config(width=1080, height=1920),
         frame_composition=CapabilitiesCompositorFrameComposition(
-            interaction_ui=MagicMock(),
+            interaction_ui=interaction_ui,
             photoshop_ui=photoshop_ui,
             design_mockup=design_mockup,
             camera_projection=camera_projection,
@@ -160,7 +167,6 @@ def test_iter_frames_keeps_static_planes_in_every_frame(tmp_path: Path) -> None:
         assert "photoshop-workspace-background" in layer_ids
         assert "document-canvas" in layer_ids
         assert "photoshop-ui" in layer_ids
-        assert "interaction-overlay" in layer_ids
 
 
 def test_iter_frames_is_lazy_and_memory_bounded(tmp_path: Path) -> None:

@@ -35,6 +35,7 @@ from modules.compositor.src.taxonomy_compositor_vo import (
 from modules.compositor.src.utility_software_rasterizer import (
     render_scene_software,
 )
+from modules.renderer.src.taxonomy_renderer_vo import InteractionSpriteVO
 from modules.shared.src.taxonomy_pipeline_state_vo import PsdToMp4Config
 
 
@@ -126,9 +127,13 @@ def test_orchestrator_locks_ui_and_interaction_planes_to_camera(
         position=Vector3(0.0, 0.0, DEFAULT_CAMERA_DISTANCE), target=Vector3()
     )
     photoshop_ui = MagicMock()
-    photoshop_ui.generate_photoshop_ui.return_value = None
+    from PIL import Image
+    photoshop_ui.generate_photoshop_ui.return_value = (
+        Image.new("RGBA", (4, 4), (0, 0, 0, 0)),
+        None,
+    )
     interaction_ui = MagicMock()
-    interaction_ui.generate_interaction_ui.return_value = tmp_path / "cur.png"
+    interaction_ui.generate_interaction_ui.return_value = InteractionSpriteVO()
 
     dependencies = CompositorDependencies(
         scripting=MagicMock(),

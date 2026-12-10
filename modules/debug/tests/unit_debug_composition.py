@@ -125,8 +125,9 @@ def test_run_ui_dispatches_with_frame_index_and_output_path(
     # Mock photoshop_ui.generate_photoshop_ui to return a PIL Image
     from PIL import Image
 
-    mocks["photoshop_ui"].generate_photoshop_ui.return_value = Image.new(
-        "RGBA", (10, 10)
+    mocks["photoshop_ui"].generate_photoshop_ui.return_value = (
+        Image.new("RGBA", (10, 10)),
+        None,
     )
     # Mock scripting.orchestrate to write a minimal manifest
     import json

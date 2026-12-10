@@ -108,7 +108,9 @@ from modules.renderer.src.taxonomy_renderer_blend_vo import (
 )
 from modules.renderer.src.taxonomy_renderer_fbo_vo import (
     COLOR_BURN_FRAGMENT_SHADER,
+    MULTIPLY_FRAGMENT_SHADER,
     OVERLAY_FRAGMENT_SHADER,
+    SCREEN_FRAGMENT_SHADER,
     blit_fbo,
     compile_blend_shader,
     create_accum_fbo_pair,
@@ -271,6 +273,14 @@ class RendererFboAccumHelper:
             state["color_burn_blend_program"] = compile_blend_shader(
                 COLOR_BURN_FRAGMENT_SHADER
             )
+        if state.get("multiply_blend_program", 0) == 0:
+            state["multiply_blend_program"] = compile_blend_shader(
+                MULTIPLY_FRAGMENT_SHADER
+            )
+        if state.get("screen_blend_program", 0) == 0:
+            state["screen_blend_program"] = compile_blend_shader(
+                SCREEN_FRAGMENT_SHADER
+            )
         if state["blend_base_fbo"] == 0:
             state["blend_base_fbo"], state["blend_base_tex"] = create_blend_fbo(
                 width, height
@@ -318,11 +328,13 @@ class RendererFboAccumHelper:
                     height,
                 )
                 # Pick the right blend program
-                blend_prog = (
-                    state["overlay_blend_program"]
-                    if layer.blend_mode == "overlay"
-                    else state["color_burn_blend_program"]
-                )
+                _BLEND_PROG_MAP = {
+                    "overlay": "overlay_blend_program",
+                    "color_burn": "color_burn_blend_program",
+                    "multiply": "multiply_blend_program",
+                    "screen": "screen_blend_program",
+                }
+                blend_prog = state[_BLEND_PROG_MAP[layer.blend_mode]]
                 model = layer_model_matrix(
                     layer, texture_size[0], texture_size[1]
                 )
