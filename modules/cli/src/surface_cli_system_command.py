@@ -32,6 +32,7 @@ class SystemCommand:
         *,
         wait: bool = False,
         progress_callback: Callable[[ProgressSnapshotVO], None] | None = None,
+        png_sequence: bool = False,
     ) -> int:
         """Start one render, print the run ID, and optionally wait for progress.
 
@@ -43,6 +44,7 @@ class SystemCommand:
         request = RenderRequestVO(
             input_path=PsdFilePathVO(value=input_path),
             output_path=None if output_path is None else FilePath(value=output_path),
+            png_sequence=png_sequence,
         )
 
         last_line_len: list[int] = [0]
@@ -89,6 +91,7 @@ class SystemCommand:
         *,
         quiet: bool = False,
         progress_callback: Callable[[ProgressSnapshotVO], None] | None = None,
+        png_sequence: bool = False,
     ) -> int:
         """Start one render, wait for completion, and print terminal evidence.
 
@@ -102,6 +105,7 @@ class SystemCommand:
             output_path,
             wait=True,
             progress_callback=progress_callback,
+            png_sequence=png_sequence,
         )
 
     def run_job_list(self) -> int:

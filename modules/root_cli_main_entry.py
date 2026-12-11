@@ -116,7 +116,7 @@ def _install_signal_handlers() -> None:
 USAGE = """Usage: psd-timelapse <command> [args] [--flags]
 
 Commands:
-  render -i <input.psd> [-o <output.mp4>] [--wait]
+  render -i <input.psd> [-o <output.mp4>] [--wait] [--png]
                                            Start a PSD render; returns the job ID
                                            immediately. If a render is active the
                                            new request is queued. Use --wait to
@@ -140,6 +140,7 @@ Flags:
       --config <path>                    JSON render configuration (default: auto-discover)
       --contact-sheet                    Generate contact sheet for debug frames
       --wait                             Wait for render completion and stream progress
+      --png                              Export PNG frame sequence (frame_%06d.png) instead of MP4
       --id <run-id>                      Job ID for job status/cancel
   -h, --help                             Show this help message
 
@@ -217,6 +218,7 @@ def _render_start(args: list[str]) -> int:
     input_path: str | None = None
     output_path: str | None = None
     wait = False
+    png_sequence = False
 
     idx = 0
     while idx < len(args):
@@ -230,9 +232,13 @@ def _render_start(args: list[str]) -> int:
         elif arg == "--wait":
             wait = True
             idx += 1
+        elif arg == "--png":
+            png_sequence = True
+            idx += 1
         elif arg.startswith("-"):
             raise CliUsageError(
-                f"Unknown flag: {arg}. Usage: render -i <input.psd> [-o <output.mp4>] [--wait]"
+                f"Unknown flag: {arg}. "
+                "Usage: render -i <input.psd> [-o <output.mp4>] [--wait] [--png]"
             )
         else:
             if input_path is None:
@@ -245,7 +251,7 @@ def _render_start(args: list[str]) -> int:
 
     if input_path is None:
         raise CliUsageError(
-            "Usage: render -i <input.psd> [-o <output.mp4>] [--wait]"
+            "Usage: render -i <input.psd> [-o <output.mp4>] [--wait] [--png]"
         )
     validated_input = _require_file(input_path)
     if not validated_input.lower().endswith(".psd"):
@@ -255,7 +261,10 @@ def _render_start(args: list[str]) -> int:
 
     orchestrator = _system_container(config_path).orchestrator
     return SystemCommand(orchestrator).run_start(
-        validated_input, output_path, wait=wait
+        validated_input,
+        output_path,
+        wait=wait,
+        png_sequence=png_sequence,
     )
 
 

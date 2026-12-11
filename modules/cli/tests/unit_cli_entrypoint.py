@@ -289,3 +289,49 @@ def test_job_config_reports_file_overrides(tmp_path: Path, monkeypatch, capsys) 
     assert entrypoint.main(["job", "status", "--config", str(config_file)]) == 2
     output = capsys.readouterr().out
     assert "--id" in output
+
+
+def test_render_start_accepts_png_flag(tmp_path: Path, monkeypatch) -> None:
+    """--png is accepted and png_sequence reaches SystemCommand.run_start."""
+    calls: list[dict[str, object]] = []
+
+    class _FakeSystemCommand:
+        def __init__(self, orchestrator) -> None:
+            self._orchestrator = orchestrator
+
+        def run_start(
+            self,
+            input_path: str,
+            output_path: str | None = None,
+            *,
+            wait: bool = False,
+            progress_callback=None,
+            png_sequence: bool = False,
+        ) -> int:
+            calls.append(
+                {
+                    "input_path": input_path,
+                    "output_path": output_path,
+                    "wait": wait,
+                    "progress_callback": progress_callback,
+                    "png_sequence": png_sequence,
+                }
+            )
+            return 0
+
+    monkeypatch.setattr(entrypoint, "SystemCommand", _FakeSystemCommand)
+    monkeypatch.delenv("PSD_TIMELAPSE_CONFIG", raising=False)
+    import modules.root_cli_main_entry as entrypoint_module
+
+    monkeypatch.setattr(
+        entrypoint_module,
+        "_system_container",
+        lambda config_path: type(
+            "_Container", (), {"orchestrator": object()}
+        )(),
+    )
+    psd = tmp_path / "fixture.psd"
+    psd.write_bytes(b"")
+    assert entrypoint.main(["render", "-i", str(psd), "--png"]) == 0
+    assert calls[0]["png_sequence"] is True
+    assert calls[0]["input_path"] == str(psd)

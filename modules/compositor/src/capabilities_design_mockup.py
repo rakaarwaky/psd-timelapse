@@ -177,8 +177,16 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
     def _plane_z_index(
         manifest_layer: Mapping[str, object], z_index: int, base_z: int
     ) -> int:
-        """Depth plane for one layer: FX layers share the base plane."""
+        """Depth plane for one layer: FX and animated layers share the base plane.
+
+        FX layers composite on the base artwork, and brush/drag animated layers
+        reveal or drag that same artwork, so both must sit at the base depth.
+        On their own depth plane the per-depth anchor and scale displace them
+        from the base image, which renders as a doubled, offset ghost.
+        """
         if is_fx_layer(str(manifest_layer.get("name", ""))):
+            return base_z
+        if animation_type_of(manifest_layer) in ("brush", "drag"):
             return base_z
         return z_index
 

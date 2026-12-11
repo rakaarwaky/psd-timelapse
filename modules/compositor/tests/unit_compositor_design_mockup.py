@@ -53,11 +53,44 @@ def test_mapper_preserves_manifest_order_and_native_centers(tmp_path: Path) -> N
     assert design_mockup_layers[1].kind is SceneLayerKind.DESIGN
     assert design_mockup_layers[1].transform.position.x == 0.0
     assert design_mockup_layers[1].transform.position.y == 30.0
-    assert (
-        design_mockup_layers[0].transform.position.z
-        < design_mockup_layers[1].transform.position.z
-    )
+    # Animated layers snap to the base depth plane (z=0), not their own z.
+    assert design_mockup_layers[1].transform.position.z == 0.0
     assert design_mockup_layers[1].image_data is not None
+
+
+def test_animated_layers_snap_to_base_plane_z(tmp_path: Path) -> None:
+    """Brush/drag layers must share the base depth plane to avoid ghosting.
+
+    The per-depth anchor+scale in generate_design_mockup would displace an
+    animated layer at its own depth z, producing a doubled, offset ghost
+    against the base artwork. Snapping to the base z keeps it registered.
+    """
+    mockup = Image.new("RGBA", (200, 300), (80, 80, 80, 255))
+    brush_src = Image.new("RGBA", (40, 20), (255, 0, 0, 255))
+    drag_src = Image.new("RGBA", (40, 20), (0, 255, 0, 255))
+    layers = {
+        "layer_0_0": ((0, 0, 200, 300), mockup),
+        "layer_0_1": ((80, 100, 120, 140), brush_src),
+        "layer_0_2": ((80, 100, 120, 140), drag_src),
+    }
+    manifest = [
+        {"id": "layer_0_0", "name": "mockup only hoodie", "animation_type": "none"},
+        {"id": "layer_0_1", "name": "brush reveal", "animation_type": "brush"},
+        {"id": "layer_0_2", "name": "drag path", "animation_type": "drag"},
+    ]
+    design_mockup_layers = _builder().map_layers(
+        layers,
+        manifest,
+        (200, 300),
+        tmp_path,
+        (0, 0),
+    )
+    assert design_mockup_layers[0].transform.position.z == 0.0
+    assert design_mockup_layers[1].transform.position.z == 0.0
+    assert design_mockup_layers[2].transform.position.z == 0.0
+    assert design_mockup_layers[0].kind is SceneLayerKind.MOCKUP
+    assert design_mockup_layers[1].kind is SceneLayerKind.DESIGN
+    assert design_mockup_layers[2].kind is SceneLayerKind.DESIGN
 
 
 def test_mapper_writes_base_texture_png_to_disk(tmp_path: Path) -> None:

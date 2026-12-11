@@ -112,7 +112,10 @@ class CapabilitiesSystemPipeline(ISystemPipelineProtocol):
                 # `codec` stay at the certified dataclass defaults — they are
                 # locked fields rejected at config load (F-1).
                 config=replace(
-                    self._render_config, width=frame_width, height=frame_height
+                    self._render_config,
+                    width=frame_width,
+                    height=frame_height,
+                    png_sequence=request.png_sequence,
                 ),
                 progress_callback=progress_callback,
             )
@@ -129,6 +132,7 @@ class CapabilitiesSystemPipeline(ISystemPipelineProtocol):
             animator_manifest_path=FilePath(value=str(scene.animator_manifest_path)),
             total_frames=FrameCount(value=result.total_frames),
             frame_rate=FrameRate(fps=result.fps),
+            png_sequence=request.png_sequence,
         )
 
     def cancel(self) -> ToggleVO:

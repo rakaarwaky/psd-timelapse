@@ -243,6 +243,7 @@ class RenderRequestVO:
     input_path: PsdFilePathVO
     output_path: FilePath | None = None
     workspace_path: FilePath | None = None
+    png_sequence: bool = False
 
     def __post_init__(self) -> None:
         """Require a non-empty PSD input path."""
@@ -281,6 +282,7 @@ class SystemPipelineResultVO:
     animator_manifest_path: FilePath
     total_frames: FrameCount
     frame_rate: FrameRate
+    png_sequence: bool = False
 
 
 @dataclass(frozen=True)
@@ -330,6 +332,7 @@ class RunResultVO:
     ended_at: Timestamp | None = None
     error: RunErrorVO | None = None
     evidence_paths: tuple[FilePath, ...] = ()
+    png_sequence: bool = False
 
     @property
     def completed(self) -> bool:

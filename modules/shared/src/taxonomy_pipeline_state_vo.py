@@ -45,6 +45,7 @@ class PsdToMp4Config:
     crf: int = 18
     preset: str = "veryfast"
     codec: str = "libx264"
+    png_sequence: bool = False
 
 
 __all__ = [
