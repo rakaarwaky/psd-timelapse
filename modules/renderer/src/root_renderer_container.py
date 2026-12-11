@@ -49,6 +49,19 @@ from modules.renderer.src.taxonomy_renderer_vo import (
 
 _LOGGER = logging.getLogger(__name__)
 
+# Module-level GPU sentinels. The rasterizer capability imports them behind a
+# try/except and exports ``None`` when PyOpenGL is absent, so these names are
+# always bound. The wiring contract reads ``_gpu_render_frame`` at import time
+# to decide whether the GPU probe test can run.
+from modules.renderer.src.capabilities_frame_rasterizer import (
+    _gpu_release,
+    _gpu_render_batch,
+    _gpu_render_batch_accumulated,
+    _gpu_render_batch_np,
+    _gpu_render_frame,
+    _gpu_render_interp,
+)
+
 
 def _cpu_fn(
     surface_manager: ISurfaceManagerProtocol,
@@ -89,15 +102,8 @@ def _select_raster_backend(
         return (_cpu_fn(surface_manager), None, None, None, None, None)
 
     # Resolve GPU functions through the capability layer (AES205 fix).
-    from modules.renderer.src.capabilities_frame_rasterizer import (
-        _gpu_release,
-        _gpu_render_batch,
-        _gpu_render_batch_accumulated,
-        _gpu_render_batch_np,
-        _gpu_render_frame,
-        _gpu_render_interp,
-    )
-
+    # The module-level _gpu_* sentinels are guaranteed by the capability layer
+    # (capabilities_frame_rasterizer.py always binds them, None when PyOpenGL absent).
     if _gpu_render_frame is None:
         _LOGGER.warning("PyOpenGL not installed; using CPU software rasterizer")
         return (_cpu_fn(surface_manager), None, None, None, None, None)

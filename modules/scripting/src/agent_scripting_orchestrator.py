@@ -1,11 +1,13 @@
 """Dependency-aware agent driving the single Scripting main stream.
 
-The agent owns the aggregate surface and delegates each per-stage verb to
-its single injected capability, which implements ``IScriptingProtocol``.
+The agent owns the aggregate surface and delegates per-stage verbs to
+injected subsystem protocols (AES405-11: injects 2 capability subsystems:
+IPsdInputProtocol and IScriptingProtocol).
 """
 
 from collections.abc import Callable
 
+from modules.scripting.src.contract_psd_reader_protocol import IPsdInputProtocol
 from modules.scripting.src.contract_scripting_aggregate import ScriptingAggregate
 from modules.scripting.src.contract_scripting_protocol import IScriptingProtocol
 from modules.scripting.src.taxonomy_scripting_entity import TimelineEntity
@@ -24,16 +26,23 @@ from modules.shared.src.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 
 
 class ScriptingOrchestrator(ScriptingAggregate):
-    """Coordinate the Scripting pipeline through one injected protocol capability.
+    """Coordinate the Scripting pipeline through injected subsystem protocols.
 
-    AES405-11: injects 1 capability subsystem (ScriptingCapability, typed as
-    IScriptingProtocol). Per-stage verbs live on the capability; the agent
-    owns only the aggregate ``execute`` dispatch surface (AES402).
+    AES405-11: injects 2 capability subsystems:
+    - IPsdInputProtocol (PSD parse + validate)
+    - IScriptingProtocol (classify, timeline, manifest, orchestrate)
     """
 
-    def __init__(self, capability: IScriptingProtocol) -> None:
+    # ─── Block 1: Module Declaration ──────────────
+    def __init__(
+        self,
+        psd_input: IPsdInputProtocol,
+        capability: IScriptingProtocol,
+    ) -> None:
+        self._psd_input = psd_input
         self._capability = capability
 
+    # ─── Block 2: Module Contract ─────────────────
     def execute(self, request: ScriptingRequestVO) -> ScriptingResponseVO:
         """Dispatch one requested Scripting verb and return its envelope."""
         cap = self._capability
@@ -41,7 +50,7 @@ class ScriptingOrchestrator(ScriptingAggregate):
         if op is ScriptingOperationVO.PARSE_PSD:
             if request.psd_path is None:
                 raise ScriptingError("parse_psd requires psd_path")
-            layers = cap.parse_psd(request.psd_path, request.config)
+            layers = self._psd_input.load_psd_for_input(request.psd_path)
             return ScriptingResponseVO(operation=op, layers=layers)
         if op is ScriptingOperationVO.VALIDATE_PSD:
             if request.psd_path is None:
@@ -80,11 +89,13 @@ class ScriptingOrchestrator(ScriptingAggregate):
         )
         return ScriptingResponseVO(operation=op, manifest_path=orch_path)
 
+    # ─── Capability seam verbs (delegated by execute) ────────
     def parse_psd(
         self, file_path: PsdFilePathVO, options: TimelineConfigVO | None = None
     ) -> list[LayerVO]:
         """Read the ordered top-level layers from one PSD."""
-        return self._capability.parse_psd(file_path, options)
+        del options
+        return list(self._psd_input.load_psd_for_input(file_path))
 
     def validate_psd(self, file_path: PsdFilePathVO) -> PsdInfoVO:
         """Validate the input path and return PSD metadata before planning."""
@@ -124,6 +135,7 @@ class ScriptingOrchestrator(ScriptingAggregate):
             file_path, options, output_path, stage_progress
         )
 
+    # ─── Block 3: Module Helpers ─────────
     def __repr__(self) -> str:
         return "ScriptingOrchestrator()"
 
