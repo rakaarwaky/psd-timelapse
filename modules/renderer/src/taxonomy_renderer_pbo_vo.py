@@ -86,6 +86,13 @@ class RendererPboHelper:
         """Allocate the triple-buffer PBO ring for one (width, height) pipeline."""
         global _PBO_RING, _PBO_INDEX
         release()
+        # Headless CI: when the GL symbols degrade to None stubs the ring
+        # cannot allocate; leave it empty so ring_available() returns False
+        # and the caller falls back to the direct glReadPixels path.
+        if glGenBuffers is None or glBindBuffer is None or glBufferData is None:
+            _PBO_RING = []
+            _PBO_INDEX = 0
+            return
         byte_count = width * height * 4
         buffers: list[dict[str, object]] = []
         for _ in range(3):
