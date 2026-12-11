@@ -30,7 +30,7 @@ All diagnostic features can be executed directly using the `psd-timelapse` CLI o
 
 **Diagnostic Command:**
 ```bash
-psd-timelapse inspect fixtures/sycan-front-shirt.psd -l -g
+psd-timelapse debug inspect fixtures/sycan-front-shirt.psd
 ```
 
 **Example Output:**

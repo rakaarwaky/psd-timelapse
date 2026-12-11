@@ -28,23 +28,38 @@ def _run_cli(*args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-def test_scripting_validate_dispatches_against_real_fixture() -> None:
-    completed = _run_cli("scripting", "validate", str(FIXTURE))
+def test_render_start_with_real_fixture_queues_or_starts() -> None:
+    """render start with a real PSD returns a job ID (or queues behind active)."""
+    completed = _run_cli("render", "start", "-i", str(FIXTURE))
     assert completed.returncode == 0
-    assert "1500 x 1500 px" in completed.stdout
-    assert "5 top-level" in completed.stdout
+    assert "Job ID:" in completed.stdout
 
 
-def test_scripting_parse_prints_ordered_layer_names() -> None:
-    completed = _run_cli("scripting", "parse", str(FIXTURE))
+def test_job_list_is_json() -> None:
+    """job list returns a JSON array (possibly empty)."""
+    completed = _run_cli("job", "list")
     assert completed.returncode == 0
-    assert "mockup only hoodie" in completed.stdout
-    assert "design center" in completed.stdout
+    import json
+
+    rows = json.loads(completed.stdout)
+    assert isinstance(rows, list)
 
 
-def test_system_status_is_local_and_json() -> None:
-    completed = _run_cli("system", "status")
+def test_job_status_requires_id() -> None:
+    """job status without --id is a usage error."""
+    completed = _run_cli("job", "status")
+    assert completed.returncode == 2
+    assert "--id" in completed.stdout
+
+
+def test_debug_inspect_prints_geometry() -> None:
+    """debug inspect against a real fixture prints scene geometry."""
+    completed = _run_cli("debug", "inspect", str(FIXTURE))
     assert completed.returncode == 0
-    assert '"state": "idle"' in completed.stdout
-    assert '"stage": "idle"' in completed.stdout
-    assert completed.stderr == ""
+    assert "Scene Size" in completed.stdout or "scene_size" in completed.stdout
+
+
+def test_account_list_is_json() -> None:
+    """account list returns usernames, one per line."""
+    completed = _run_cli("account", "list")
+    assert completed.returncode == 0

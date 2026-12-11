@@ -296,13 +296,13 @@ def test_progress_is_monotonic() -> None:
     assert low.percent == high.percent
 
 
-def test_controller_rejects_second_active_run() -> None:
-    """A second start while one run is active raises ACTIVE_JOB_CONFLICT."""
+def test_controller_queues_second_active_run() -> None:
+    """A second start while one run is active queues the new job."""
     controller, _, _ = _controller(FakePipeline(slow=True))
     handle = controller.start_render(_request())
-    with pytest.raises(SystemControllerError) as error:
-        controller.start_render(_request())
-    assert error.value.code is SystemErrorCode.ACTIVE_JOB_CONFLICT
+    queued_handle = controller.start_render(_request())
+    assert queued_handle.queued is True
+    assert queued_handle.run_id != handle.run_id
     assert controller.cancel_render(handle.run_id).value is True
     assert (
         controller.wait_for_completion(handle.run_id).state is PipelineStage.CANCELLED

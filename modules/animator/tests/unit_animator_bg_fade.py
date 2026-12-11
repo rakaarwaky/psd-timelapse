@@ -1,5 +1,7 @@
 """Unit tests for the persistent background opacity fade generator."""
 
+import pytest
+
 from modules.animator.src.taxonomy_animator_constant import (
     BG_FADE_OPACITY,
     BG_FADE_SPAN,
@@ -56,18 +58,21 @@ def test_persistent_bg_layer_gets_fade_keyframes() -> None:
     for i in range(1, len(kfs)):
         assert kfs[i].frame == kfs[i - 1].frame + 1
 
-    # Opacity dips at boundaries 10 and 50
     by_frame = {kf.frame: kf for kf in kfs}
+    # Symmetric dip: the boundary frame itself is at the dip minimum.
     assert by_frame[10].opacity == BG_FADE_OPACITY
     assert by_frame[50].opacity == BG_FADE_OPACITY
-
+    # Frames SPAN before the boundary are also dimmed (symmetric side).
+    assert by_frame[10 - BG_FADE_SPAN].opacity == 1.0
+    assert by_frame[10 - 1].opacity == pytest.approx(
+        BG_FADE_OPACITY + (1.0 - BG_FADE_OPACITY) * (1.0 / BG_FADE_SPAN)
+    )
+    # Frames SPAN after the boundary have eased back to full opacity.
+    assert by_frame[10 + BG_FADE_SPAN].opacity == 1.0
+    assert by_frame[50 + BG_FADE_SPAN].opacity == 1.0
     # Opacity is full far from any boundary
     assert by_frame[0].opacity == 1.0
     assert by_frame[99].opacity == 1.0
-
-    # Opacity eases back to 1.0 within BG_FADE_SPAN frames
-    assert by_frame[10 + BG_FADE_SPAN].opacity == 1.0
-    assert by_frame[50 + BG_FADE_SPAN].opacity == 1.0
 
 
 def test_non_persistent_layer_gets_no_keyframes() -> None:

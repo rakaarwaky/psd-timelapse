@@ -128,6 +128,29 @@ def plane_destination(
     )
 
 
+def shot_boundary_frames(
+    manifest_layers: Sequence[Mapping[str, object]],
+) -> list[int]:
+    """Return the frames where an animated shot's artwork first appears.
+
+    A shot boundary is ``visible_range.start`` (with ``start > 0``) of any
+    layer that carries a brush or drag animation.  These are the frames the
+    shot-transition crossfade centres on: the previous shot's artwork is gone
+    and the new shot's light artwork has just landed, so the document-canvas
+    and persistent background planes dip to a near-zero opacity over a few
+    frames on either side, turning the hard 1-frame pop into a soft
+    crossfade-to-dark.
+    """
+    boundaries: list[int] = []
+    for manifest_layer in manifest_layers:
+        if animation_type_of(manifest_layer) not in ANIMATED_TEXTURE_TYPES:
+            continue
+        start, _end = manifest_visible_range(manifest_layer)
+        if start > 0:
+            boundaries.append(start)
+    return boundaries
+
+
 def scene_layer_kind(
     manifest_layer: Mapping[str, object], z_index: int
 ) -> SceneLayerKind:

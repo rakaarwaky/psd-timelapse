@@ -58,6 +58,9 @@ def generate_bg_fade_keyframes(
     boundary_set = set(boundaries)
     keyframes: list[MotionKeyframeVO] = []
     for frame in range(full_start, full_end + 1):
+        # Nearest boundary, considering both sides: the dip is symmetric
+        # around the boundary so the boundary frame itself and the frames
+        # just after it are the dark crossfade, not just the lead-in.
         nearest: int | None = None
         for b in boundary_set:
             if abs(frame - b) <= BG_FADE_SPAN and (
@@ -66,11 +69,10 @@ def generate_bg_fade_keyframes(
                 nearest = b
         if nearest is None:
             opacity = 1.0
-        elif frame == nearest:
-            opacity = BG_FADE_OPACITY
         else:
             dist = abs(frame - nearest)
-            frac = dist / BG_FADE_SPAN
+            frac = 1.0 - dist / BG_FADE_SPAN
+            # Linear ease: 0 at the boundary frame, 1 at the span edge.
             opacity = BG_FADE_OPACITY + (1.0 - BG_FADE_OPACITY) * min(1.0, frac)
         keyframes.append(MotionKeyframeVO(frame=frame, x=0, y=0, opacity=opacity))
 

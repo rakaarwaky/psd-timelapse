@@ -12,6 +12,7 @@ from modules.animator.src.taxonomy_animator_constant import (
     BRUSH_WOBBLE_RATIO,
     MIN_REVEAL_FRAME_SPAN,
     OPACITY_FULL,
+    REVEAL_FIRST_FRAME_OPACITY,
 )
 from modules.animator.src.taxonomy_animator_error import BrushPathError
 from modules.animator.src.taxonomy_animator_vo import (
@@ -101,8 +102,24 @@ class BrushPathAnimator(IAnimateBrushProtocol):
                     opacity=OPACITY_FULL,
                 )
             )
+            # The very first on-screen frame of a brush reveal is intentionally
+            # dimmed to 0.25 so the artwork glides in from a dim state rather
+            # than flashing bright. The motion keyframe that mirrors this
+            # frame carries the same opacity so the compositor samples it via
+            # ``keyframed_motion`` without a second lookup. Subsequent frames
+            # stay at full opacity; the bg-fade on the persistent background
+            # layer handles the dark crossfade around each shot boundary.
             motion_keyframes.append(
-                MotionKeyframeVO(frame=frame, x=x, y=y, opacity=OPACITY_FULL)
+                MotionKeyframeVO(
+                    frame=frame,
+                    x=x,
+                    y=y,
+                    opacity=(
+                        REVEAL_FIRST_FRAME_OPACITY
+                        if frame == frame_range.start.value
+                        else OPACITY_FULL
+                    ),
+                )
             )
         return motion_keyframes, brush_keyframes
 

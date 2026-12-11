@@ -15,8 +15,6 @@ from modules.system.src.taxonomy_system_error import (
 
 _JSON_FLAGS = frozenset({"-j", "--json"})
 _JSON_COMMANDS = frozenset({"job"})
-_SYSTEM_ALIAS_COMMAND = "system"
-_SYSTEM_ALIAS_RENDER_SUBCOMMAND = "run"
 
 ErrorCode = CliErrorCode | SystemErrorCode
 
@@ -28,7 +26,7 @@ class DiagnosticsCommand:
         """Return whether one invocation asked for machine-readable output.
 
         JSON mode is opt-in through ``-j``/``--json`` and implicit for every ``job``
-        subcommand (and the ``system`` alias of them), which already print JSON.
+        subcommand, which already print JSON.
         """
         if any(argument in _JSON_FLAGS for argument in argv):
             return True
@@ -37,9 +35,7 @@ class DiagnosticsCommand:
         command = argv[0]
         if command in _JSON_COMMANDS:
             return True
-        if command != _SYSTEM_ALIAS_COMMAND:
-            return False
-        return len(argv) < 2 or argv[1] != _SYSTEM_ALIAS_RENDER_SUBCOMMAND
+        return False
 
     def error_envelope(self, exc: BaseException) -> dict[str, object]:
         """Build the deterministic error envelope for one exception."""

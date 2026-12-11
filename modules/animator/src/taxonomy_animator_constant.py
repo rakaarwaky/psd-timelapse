@@ -29,18 +29,31 @@ BRUSH_SIZE_PULSE_RATIO = 0.12
 
 # --- Opacity ---
 OPACITY_FULL = 1.0
+# Opacity of the first on-screen frame of a brush or drag reveal. A hard
+# 0 -> 1.0 flash on a single frame is the "spawn flash" the user perceives
+# as a sharp glitch at every shot boundary. Dimming the first frame to 0.25
+# lets the artwork ease in from a dim state instead of popping bright; the
+# bg-fade on the persistent background layer covers the remaining dark
+# crossfade around each boundary.
+REVEAL_FIRST_FRAME_OPACITY = 0.25
 
 # ── Background fade (shot-boundary crossfade) ──
 # When a persistent background layer (animation_type: none, spanning the whole
-# video) sits behind animated artwork, the 1-frame hard pop at each shot start
-# is visible as a UI-mockup texture flicker.  A brief opacity dip centred on
-# each shot boundary turns that pop into a smooth crossfade.
+# video) sits behind animated artwork, the frame where the next shot's light
+# artwork first appears is a hard 1-frame pop: the previous shot's artwork is
+# gone, the new shot's artwork has just landed, and the light document-canvas
+# and screen-blend FX layers are all at full strength, so the boundary frame
+# flashes bright for a single frame.  A brief opacity dip centred on each shot
+# boundary turns that pop into a smooth crossfade-to-dark.
 #
-# BG_FADE_OPACITY is the opacity at the dip centre (the frame where artwork
-# first appears).  BG_FADE_SPAN is the number of frames on either side of the
-# centre over which opacity eases back to 1.0.  3 frames (~0.1 s at 30 fps)
-# is short enough to read as a soft transition rather than a dim pulse.
-BG_FADE_OPACITY = 0.35
+# BG_FADE_OPACITY is the opacity at the dip centre (the frame where the next
+# shot's artwork first appears).  It is intentionally near-zero so the boundary
+# frame reads as a dark crossfade rather than a dimmed bright one: a 0.35 dip
+# leaves the light canvas + screen-blend layers bright enough to still flash.
+# BG_FADE_SPAN is the number of frames on either side of the centre over which
+# opacity eases back to 1.0.  3 frames (~0.1 s at 30 fps) is short enough to
+# read as a soft transition rather than a dim pulse.
+BG_FADE_OPACITY = 0.05
 BG_FADE_SPAN = 3
 
 # ── Silk Easing (bezier controls) ──
