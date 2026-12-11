@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from pathlib import Path
 from threading import Event
 from time import monotonic, sleep
@@ -20,6 +19,7 @@ from modules.scripting.src.taxonomy_scripting_vo import (
     LayerClassificationVO,
     LayerId,
     LayerVO,
+    ManifestContextVO,
     PsdInfoVO,
     RevealStyleVO,
     ScriptingOperationVO,
@@ -32,7 +32,6 @@ from modules.shared.src.taxonomy_common_vo import (
     FilePath,
     FrameCount,
     FrameRate,
-    Rect2D,
     Uuid,
 )
 from modules.shared.src.taxonomy_path_vo import (
@@ -266,16 +265,12 @@ class FakeScripting(ScriptingAggregate):
     def generate_manifest(
         self,
         timeline: TimelineEntity,
-        layer_bounds: Mapping[str, Rect2D],
+        context: ManifestContextVO,
         output_path: ManifestPathVO | None = None,
         psd_path: PsdFilePathVO | None = None,
-        layer_names: Mapping[str, str] | None = None,
-        layer_visibility: Mapping[str, bool] | None = None,
     ) -> ManifestPathVO:
         raise AssertionError(
-            "unused by the API surface: "
-            f"{timeline} {layer_bounds} {output_path} {psd_path} "
-            f"{layer_names} {layer_visibility}"
+            f"unused by the API surface: {timeline} {context} {output_path} {psd_path}"
         )
 
     def orchestrate(

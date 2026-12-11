@@ -19,6 +19,12 @@ from modules.scripting.src.taxonomy_scripting_vo import (
     PsdLayerDataVO,
     ZLayer,
 )
+from modules.scripting.src.utility_scripting_geometry import (
+    layer_alpha,
+    oriented_extent,
+    sanitize_name,
+    tight_content_bbox,
+)
 
 
 class _FakeLayer:
@@ -94,8 +100,7 @@ class TestTightContentBbox(unittest.TestCase):
         """UT-PA-10: padded horizontal streak -> wide content bbox (~9:1)."""
         # Full bbox is square 100x100 at doc offset (100,100).
         fake = _FakeLayer((100, 100, 200, 200), "horizontal")
-        adapter = CapabilitiesPsdToolsAdapter.__new__(CapabilitiesPsdToolsAdapter)
-        cl, ct, cw, ch = adapter._tight_content_bbox(fake)
+        cl, ct, cw, ch = tight_content_bbox(fake)
         self.assertEqual((cl, ct), (105, 145))  # doc offset + in-image extent start
         self.assertGreater(cw, 80)  # streak spans almost full width
         self.assertLess(ch, 20)  # streak is thin in height
@@ -104,8 +109,7 @@ class TestTightContentBbox(unittest.TestCase):
     def test_ut_pa_11_square_layer_content_matches_bbox(self):
         """UT-PA-11: fully-inked square -> content equals full bbox."""
         fake = _FakeLayer((50, 60, 150, 160), "square")
-        adapter = CapabilitiesPsdToolsAdapter.__new__(CapabilitiesPsdToolsAdapter)
-        cl, ct, cw, ch = adapter._tight_content_bbox(fake)
+        cl, ct, cw, ch = tight_content_bbox(fake)
         self.assertEqual((cl, ct, cw, ch), (50, 60, 100, 100))
 
 
@@ -155,28 +159,28 @@ class TestNameSanitization(unittest.TestCase):
     def test_ut_pa_30_null_bytes_and_edge_whitespace_removed(self):
         """UT-PA-30: 'pants\\x00' -> 'pants' (real fixture artifact)."""
         self.assertEqual(
-            CapabilitiesPsdToolsAdapter._sanitize_name("pants\x00"), "pants"
+            sanitize_name("pants\x00"), "pants"
         )
 
     def test_ut_pa_31_meaningful_content_preserved(self):
         """UT-PA-31: case, inner spaces, and unicode survive untouched."""
         self.assertEqual(
-            CapabilitiesPsdToolsAdapter._sanitize_name("Design Left 前景"),
+            sanitize_name("Design Left 前景"),
             "Design Left 前景",
         )
 
     def test_ut_pa_32_control_chars_and_trim(self):
         """UT-PA-32: control range \\x00-\\x1f/\\x7f removed, edges trimmed."""
         self.assertEqual(
-            CapabilitiesPsdToolsAdapter._sanitize_name("\x07 design \x1f center \x7f"),
+            sanitize_name("\x07 design \x1f center \x7f"),
             "design  center",
         )
 
     def test_ut_pa_33_empty_falls_back_to_caller(self):
         """UT-PA-33: empty/None sanitizes to '' so caller applies fallback."""
-        self.assertEqual(CapabilitiesPsdToolsAdapter._sanitize_name(None), "")
-        self.assertEqual(CapabilitiesPsdToolsAdapter._sanitize_name(""), "")
-        self.assertEqual(CapabilitiesPsdToolsAdapter._sanitize_name("\x00\x00"), "")
+        self.assertEqual(sanitize_name(None), "")
+        self.assertEqual(sanitize_name(""), "")
+        self.assertEqual(sanitize_name("\x00\x00"), "")
 
 
 class TestOrientedExtent(unittest.TestCase):
@@ -198,8 +202,7 @@ class TestOrientedExtent(unittest.TestCase):
         fake = type("L", (), {})()
         fake.bbox = (0, 0, 800, 800)
         fake.topil = lambda *a, **k: self._rotated_streak_layer(45)
-        adapter = CapabilitiesPsdToolsAdapter.__new__(CapabilitiesPsdToolsAdapter)
-        major, minor, angle = adapter._oriented_extent(fake)
+        major, minor, angle = oriented_extent(fake)
         self.assertGreater(major, 0)
         self.assertGreater(minor, 0)
         self.assertGreater(major / max(minor, 1), 2.0)
@@ -210,8 +213,7 @@ class TestOrientedExtent(unittest.TestCase):
         fake = type("L", (), {})()
         fake.bbox = (0, 0, 200, 200)
         fake.topil = lambda *a, **k: Image.new("RGBA", (200, 200), (255, 255, 255, 255))
-        adapter = CapabilitiesPsdToolsAdapter.__new__(CapabilitiesPsdToolsAdapter)
-        major, minor, _angle = adapter._oriented_extent(fake)
+        major, minor, _angle = oriented_extent(fake)
         self.assertLess(major / max(minor, 1), 1.5)
 
 
@@ -267,9 +269,8 @@ class TestPsdValidation(unittest.TestCase):
                 self.calls.append("topil")
                 raise AssertionError("topil must not run on an oversized bbox")
 
-        adapter = CapabilitiesPsdToolsAdapter()
         layer = _OversizedBboxLayer()
-        result = adapter._layer_alpha(layer)
+        result = layer_alpha(layer)
         self.assertIsNone(result)
         self.assertLess(MAX_LAYER_RASTER_PIXELS, 200_000 * 400)
         self.assertEqual(layer.calls, [])

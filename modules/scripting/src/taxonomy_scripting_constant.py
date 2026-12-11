@@ -1,10 +1,7 @@
 from modules.shared.src.taxonomy_common_constant import (
     DEFAULT_FRAME_RATE,
-    DEFAULT_HEIGHT,
-    DEFAULT_WIDTH,
 )
 
-FPS = DEFAULT_FRAME_RATE
 BRUSH_DURATION = 2.5
 DRAG_DURATION = 3.0
 CLIP_MASK_DURATION_SECONDS = 0.5
@@ -26,8 +23,6 @@ VERTICAL_ASPECT_RATIO_THRESHOLD = 1.0 / 2.0
 # A layer is considered "diagonal" (and thus not a clean BRUSH axis) when its
 # oriented major-axis angle is within this many degrees of 45° or 135°.
 DIAGONAL_ANGLE_TOLERANCE = 22.5
-VIDEO_WIDTH = DEFAULT_WIDTH
-VIDEO_HEIGHT = DEFAULT_HEIGHT
 DEFAULT_FPS = DEFAULT_FRAME_RATE
 # Per-layer raster budget: a layer whose bounding box exceeds this many pixels
 # is degraded (alpha None, axis-aligned bbox only) instead of being
@@ -40,13 +35,10 @@ __all__ = [
     "CLIP_MASK_DURATION_SECONDS",
     "DEFAULT_FPS",
     "DRAG_DURATION",
-    "FPS",
     "HOLD_AFTER_REVEAL_SECONDS",
     "HORIZONTAL_ASPECT_RATIO_THRESHOLD",
     "INTRO_DURATION",
     "INTRO_ZOOM_DURATION",
     "MAX_LAYER_RASTER_PIXELS",
     "OUTRO_DURATION",
-    "VIDEO_HEIGHT",
-    "VIDEO_WIDTH",
 ]

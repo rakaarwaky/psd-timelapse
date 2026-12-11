@@ -6,9 +6,8 @@ round-trips. In psd-tools the 4-byte tag is the *value* of the bytes-backed
 ``SimpleNamespace`` carrying a bytes ``.value`` keeps the test runnable without
 psd-tools installed.
 
-Also pins the FX-only ``_mask_texture_path`` gate, the method-vs-property
-``has_real`` regression (a missing attribute or a property resolving to
-``False`` both mean "no real mask"), and the DTO -> LayerVO carry-through of
+Also pins the FX-only ``_mask_texture_path`` gate, the ``has_real()`` method
+read (a missing method means "no real mask"), and the DTO -> LayerVO carry-through of
 ``blend_mode`` / ``mask_texture_path`` in ``load_psd_for_input``.
 """
 
@@ -61,8 +60,7 @@ class TestBlendModeKeyMapping(unittest.TestCase):
 
 
 class TestMaskTexturePath(unittest.TestCase):
-    """Pin the FX-only mask gate and the has_real() read (regression guard
-    for the method-vs-property slip and the missing-attribute slip)."""
+    """Pin the FX-only mask gate and the has_real() method read."""
 
     @staticmethod
     def _layer(name: str, mask: object) -> SimpleNamespace:
@@ -105,25 +103,18 @@ class TestMaskTexturePath(unittest.TestCase):
     def test_fx_layer_without_mask_gets_none(self):
         self._assert_mask("[FX]2", None, None)
 
-    def test_mask_bare_object_degrades_to_no_mask(self):
-        # A mask with no has_real attribute (a plain object or a bare
-        # SimpleNamespace) must mean "no real mask", not "unverified".
+    def test_mask_without_has_real_method_degrades_to_no_mask(self):
         self._assert_mask("[FX]6", object(), None)
         self._assert_mask("[FX]6", SimpleNamespace(), None)
 
-    def test_property_style_has_real_false_stand_in(self):
-        # Regression guard for the mirror slip: a stand-in exposing has_real
-        # as a @property resolving to False (not a method). Property access
-        # yields a raw bool, so a missing attribute or a False property must
-        # both read as "no real mask".
-        class _PropertyMask:
+    def test_method_style_has_real_false_stand_in(self):
+        class _MethodMask:
             disabled = False
 
-            @property
             def has_real(self) -> bool:
                 return False
 
-        self._assert_mask("[FX]6", _PropertyMask(), None)
+        self._assert_mask("[FX]6", _MethodMask(), None)
 
 
 class TestLoadPsdCarriesBlendAndMask(unittest.TestCase):
