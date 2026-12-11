@@ -38,23 +38,26 @@ RendererContainer: type | None = None
 
 
 class _DeferredPipeline(ISystemPipelineProtocol):
-    """Build the real pipeline only when a run first reaches the Compositor.
+    """Build the real pipeline when a run first reaches the Compositor.
 
     The controller stores this stand-in at composition time so constructing the
     container (and therefore every state-only command — ``job status``, ``job
     config``, ``init``) never pays for ``CompositorContainer``/``RendererContainer``,
     which load native OpenGL/FFmpeg-backed machinery. The factory runs on the
-    first ``active``/``render``/``cancel`` and its result is cached, so a render
-    that does happen wires the pipeline exactly once (WP-06 6.9).
+    first ``active``/``render``/``cancel`` and its result is reused when the
+    request does not select a different raster backend, so a render that does
+    happen wires the pipeline exactly once per backend choice (WP-06 6.9).
     """
 
-    def __init__(self, factory: Callable[[], ISystemPipelineProtocol]) -> None:
+    def __init__(self, factory: Callable[[str | None], ISystemPipelineProtocol]) -> None:
         self._factory = factory
         self._built: ISystemPipelineProtocol | None = None
+        self._built_backend: str | None = None
 
-    def _resolve(self) -> ISystemPipelineProtocol:
-        if self._built is None:
-            self._built = self._factory()
+    def _resolve(self, raster_backend: str | None = None) -> ISystemPipelineProtocol:
+        if self._built is None or self._built_backend != raster_backend:
+            self._built = self._factory(raster_backend)
+            self._built_backend = raster_backend
         return self._built
 
     @property
@@ -67,7 +70,9 @@ class _DeferredPipeline(ISystemPipelineProtocol):
         request: RenderRequestVO,
         progress_callback: Callable[[PipelineProgress], None],
     ) -> SystemPipelineResultVO:
-        return self._resolve().render(run_id, request, progress_callback)
+        return self._resolve(request.raster_backend).render(
+            run_id, request, progress_callback
+        )
 
     def cancel(self) -> ToggleVO:
         if self._built is None:
@@ -86,6 +91,8 @@ class SystemContainer:
         progress: ISystemProgressProtocol | None = None,
         evidence: ISystemEvidenceProtocol | None = None,
         pipeline: ISystemPipelineProtocol | None = None,
+        *,
+        raster_backend: str | None = None,
     ) -> None:
         self._configuration = configuration or CapabilitiesSystemConfiguration(
             config_path
@@ -111,7 +118,7 @@ class SystemContainer:
         # and mypy; no runtime guard needed.
         _ = ISystemAggregate
 
-    def _build_default_pipeline(self) -> ISystemPipelineProtocol:
+    def _build_default_pipeline(self, raster_backend: str | None = None) -> ISystemPipelineProtocol:
         """Compose the Compositor and Renderer containers for one real render.
 
         Compositor and Renderer are imported inside the method: their import
@@ -139,7 +146,7 @@ class SystemContainer:
             preset=config.preset.value,
         )
         compositor = CompositorContainer(config=render_config)
-        renderer = RendererContainer()
+        renderer = RendererContainer(raster_backend=raster_backend)
         return CapabilitiesSystemPipeline(
             compositor.orchestrator,
             renderer.orchestrator,

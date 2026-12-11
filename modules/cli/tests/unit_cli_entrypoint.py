@@ -73,6 +73,15 @@ def test_render_start_requires_input(tmp_path: Path, capsys) -> None:
     assert "Usage: render" in output
 
 
+def test_render_start_rejects_both_cpu_and_gpu(tmp_path: Path, capsys) -> None:
+    """--cpu and --gpu are mutually exclusive; the first flag wins."""
+    fixture = tmp_path / "fixture.psd"
+    fixture.write_bytes(b"")
+    assert entrypoint.main(["render", "-i", str(fixture), "--cpu", "--gpu"]) == 2
+    output = capsys.readouterr().out
+    assert "Cannot specify both --cpu and --gpu" in output
+
+
 def test_render_start_rejects_non_psd(tmp_path: Path, capsys) -> None:
     """render with a .txt file is a usage error."""
     txt = tmp_path / "doc.txt"

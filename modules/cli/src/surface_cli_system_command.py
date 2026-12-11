@@ -30,7 +30,8 @@ class SystemCommand:
         input_path: str,
         output_path: str | None = None,
         *,
-        wait: bool = False,
+    wait: bool = False,
+        raster_backend: str | None = None,
         progress_callback: Callable[[ProgressSnapshotVO], None] | None = None,
     ) -> int:
         """Start one render, print the run ID, and optionally wait for progress.
@@ -43,6 +44,7 @@ class SystemCommand:
         request = RenderRequestVO(
             input_path=PsdFilePathVO(value=input_path),
             output_path=None if output_path is None else FilePath(value=output_path),
+            raster_backend=raster_backend,
         )
 
         last_line_len: list[int] = [0]
@@ -88,6 +90,7 @@ class SystemCommand:
         output_path: str | None = None,
         *,
         quiet: bool = False,
+        raster_backend: str | None = None,
         progress_callback: Callable[[ProgressSnapshotVO], None] | None = None,
     ) -> int:
         """Start one render, wait for completion, and print terminal evidence.
@@ -101,6 +104,7 @@ class SystemCommand:
             input_path,
             output_path,
             wait=True,
+            raster_backend=raster_backend,
             progress_callback=progress_callback,
         )
 
