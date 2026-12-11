@@ -92,10 +92,10 @@ def test_brush_emits_lead_in_keyframe_one_frame_before_window() -> None:
     # The lead-in keyframe (frame 9) carries REVEAL_FIRST_FRAME_OPACITY so
     # the compositor's frame-1 sampling dims the first visible frame.
     assert motion[0].opacity == REVEAL_FIRST_FRAME_OPACITY
-    # The very first on-screen frame is dimmed to REVEAL_FIRST_FRAME_OPACITY
-    # so the brush reveal does not spawn-flash at full brightness.
+    # The first on-screen frame remains at full opacity, so the dimming is
+    # limited to exactly one frame.
     assert motion[1].frame == 10
-    assert motion[1].opacity == REVEAL_FIRST_FRAME_OPACITY
+    assert motion[1].opacity == 1.0
     # Subsequent frames stay at full opacity.
     assert motion[2].opacity == 1.0
 
@@ -114,10 +114,10 @@ def test_drag_emits_lead_in_keyframe_one_frame_before_window() -> None:
     # The lead-in keyframe (frame 9) carries REVEAL_FIRST_FRAME_OPACITY so
     # the compositor's frame-1 sampling dims the first visible frame.
     assert motion[0].opacity == REVEAL_FIRST_FRAME_OPACITY
-    # The first on-screen frame is dimmed to REVEAL_FIRST_FRAME_OPACITY so
-    # the drag does not spawn-flash at full brightness.
+    # The first on-screen frame remains at full opacity, so the dimming is
+    # limited to exactly one frame.
     assert motion[1].frame == 10
-    assert motion[1].opacity == REVEAL_FIRST_FRAME_OPACITY
+    assert motion[1].opacity == 1.0
     assert motion[2].opacity == 1.0
 
 
