@@ -279,6 +279,36 @@ def test_motion_keyframes_revalidate_for_a_new_animator_source(
     assert len(calls) == 6
 
 
+def test_first_visible_frame_glides_in_from_lead_in_pose(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression: a layer's first visible frame adopts its lead-in pose.
+
+    The drag layer's window starts at frame 60; its keyframes begin at 60.
+    Sampling at ``frame - 1`` on the first visible frame must resolve to the
+    keyframe one frame before the window (the off-screen source), not the
+    first on-screen keyframe — replacing the shot-start teleport with a
+    1-frame glide-in.
+    """
+    sampled: list[tuple[str, int]] = []
+    original = mockup_module.keyframe_from_index
+
+    def _spy(index: Any, frame_index: int) -> Any:
+        sampled.append((index.keyframes[0].get("id", "") if index.keyframes else "", frame_index))
+        return original(index, frame_index)
+
+    monkeypatch.setattr(mockup_module, "keyframe_from_index", _spy)
+
+    _, _, layers = _generate(tmp_path, 60, CapabilitiesDesignMockup())
+    drag = _by_id(layers)["layer_0_2"]
+    # The first visible frame is rendered, and the drag plane is visible.
+    assert drag.visible is True
+    # The drag layer was sampled at frame 59 (one before its window start 60),
+    # so keyframe_from_index resolved the lead-in keyframe, not frame 60's.
+    drag_samples = [f for lid, f in sampled if lid == ""]
+    assert 59 in drag_samples
+
+
 def test_invisible_plane_still_keeps_its_window_metadata(tmp_path: Path) -> None:
     """Skipping reveal work must not drop visibility or motion bookkeeping."""
     _, _, layers = _generate(tmp_path, 0)

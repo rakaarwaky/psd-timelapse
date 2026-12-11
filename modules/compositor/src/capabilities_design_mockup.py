@@ -107,13 +107,6 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
         # LRU eviction is based on age, not scene identity. Reset these caches
         # when a long-lived capability starts serving a different document.
         self._active_scene_id: int | None = None
-        # Scene-scoped motion-keyframe indexes (validated once per scene, not
-        # once per layer per frame). The source mapping is the scene's
-        # animator_layers object — identity gates the rebuild, so a new scene
-        # revalidates while every frame of the current (immutable) scene
-        # reuses the same indexes.
-        self._motion_index_source: Mapping[str, object] | None = None
-        self._motion_index_cache: dict[str, MotionKeyframeIndex] | None = None
 
     # ─── Block 2: Module Contract ───
     def infer_scene_space(
@@ -404,12 +397,25 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
     def _frame_keyframes(
         self, request: DesignMockupFrameRequest
     ) -> dict[str, Mapping[str, object] | None]:
-        """Sample every base layer's keyframe for this frame, once each."""
+        """Sample every base layer's keyframe for this frame, once each.
+
+        Sampling at ``frame - 1`` instead of ``frame`` hands each layer the
+        keyframe that preceded it, so the frame a layer first becomes visible
+        adopts its lead-in pose (rest for a brush, off-screen source for a
+        drag) instead of its first on-screen keyframe. The camera already
+        frames the source pose during the intro via ``manifest_motion_keyframe``
+        (which clamps to the first keyframe); sampling the layer a frame early
+        keeps the artwork and the camera on the same pose, replacing the
+        1-frame shot-start teleport with a 1-frame glide-in. The animator
+        emits that lead-in keyframe at ``visible_range.start - 1`` for both
+        brush and drag layers.
+        """
         indexes = self._motion_indexes_for(request)
+        sample_index = request.frame_index - 1
         return {
             layer.layer_id: keyframe_from_index(
                 indexes.get(layer.layer_id, EMPTY_KEYFRAME_INDEX),
-                request.frame_index,
+                sample_index,
             )
             for layer in request.base_layers
         }

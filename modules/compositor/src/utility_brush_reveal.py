@@ -150,9 +150,20 @@ def _draw_reveal(
     forward: bool,
     axis: str,
 ) -> None:
-    """Draw a directional brush reveal along axis with a soft edge."""
+    """Draw a directional brush reveal along axis with a soft edge.
+
+    A progress clamped to 1.0 fills the whole span so the frontier-copied
+    alpha path renders a full reveal: this keeps ``progress >= 1.0``
+    contiguous with the last frontier frame instead of snapping to the raw
+    image (the 1-frame completion pop at a shot's hold region).
+    """
+    clamped = min(max(progress, 0.0), 1.0)
     span, cross = _axis_spans(width, height, axis)
-    frontier = int(span * progress)
+    frontier = int(span * clamped)
+    if clamped >= 1.0:
+        # Full reveal: fill the entire span, no soft edge to draw.
+        draw.rectangle(_reveal_rectangle(span, cross, span, forward, axis), fill=255)
+        return
     draw.rectangle(_reveal_rectangle(span, cross, frontier, forward, axis), fill=255)
     soft_frontier = frontier if forward else span - frontier
     _soft_edge(draw, width, height, soft_frontier, edge_radius, forward, axis)
@@ -170,8 +181,6 @@ def apply_brush_reveal(
     del motion
     if progress <= 0.0:
         return Image.new("RGBA", image.size, (0, 0, 0, 0))
-    if progress >= 1.0:
-        return image
     width, height = image.size
     mask = Image.new("L", (width, height), 0)
     draw = ImageDraw.Draw(mask)

@@ -12,6 +12,10 @@ PROGRESS_REPORT_INTERVAL: Final = 10
 # 1, 3, or 5 samples automatically, with no user-facing controls.
 MOTION_BLUR_LOW_VELOCITY_PX: Final = 0.75
 MOTION_BLUR_HIGH_VELOCITY_PX: Final = 4.0
+# Per-segment velocity ratio above which a shutter window straddles a
+# keyframe boundary (one adjacent segment near-still while the other moves),
+# signaling a pose discontinuity that must fall back to a single sample.
+MOTION_BLUR_KEYFRAME_BOUNDARY_RATIO: Final = 3.0
 MOTION_BLUR_GAMMA: Final = 2.2
 MOTION_BLUR_CHUNK_ROWS: Final = 128
 CANCEL_WAIT_TIMEOUT_SECONDS: Final = 5

@@ -58,6 +58,22 @@ class DragPathAnimator(IDragPathGeneratorProtocol):
         motion_keyframes: list[MotionKeyframeVO] = []
         drag_keyframes: list[DragKeyframeVO] = []
 
+        # Lead-in frame: hold the layer at its off-screen source point one
+        # frame before the drag starts so the first visible frame glides in
+        # from the source edge instead of teleporting onto screen.
+        # keyframe_from_index returns this frame for ``start - 1`` and the
+        # first real keyframe for ``start``, giving a 1-frame ease-in.
+        if frame_range.start.value > 0:
+            motion_keyframes.append(
+                MotionKeyframeVO(
+                    frame=frame_range.start.value - 1,
+                    x=start_x,
+                    y=start_y,
+                    opacity=OPACITY_FULL,
+                )
+            )
+            drag_keyframes.append(DragKeyframeVO(frame=frame_range.start.value - 1, x=start_x, y=start_y))
+
         for frame in range(frame_range.start.value, frame_range.end.value + 1):
             if frame == frame_range.end.value:
                 progress = 1.0

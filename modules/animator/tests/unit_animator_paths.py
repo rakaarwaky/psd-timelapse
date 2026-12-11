@@ -78,6 +78,31 @@ def test_drag_invalid_bounds_fall_back_to_linear_path() -> None:
     assert drag[1].y == (drag[0].y + drag[-1].y) / 2
 
 
+def test_brush_emits_lead_in_keyframe_one_frame_before_window() -> None:
+    """A1/A2: the frame before the window holds the rest pose (zero pressure)."""
+    bounds = Rect2D(x=100.0, y=200.0, width=500.0, height=100.0)
+    motion, brush = BrushPathAnimator.generate_brush_path(bounds, _frame_range())
+    assert brush[0].frame == 9
+    assert brush[0].pressure == 0.0
+    assert motion[0].frame == 9
+    # The lead-in holds the layer at rest (the sweep start), not the first
+    # on-screen position.
+    assert (motion[0].x, motion[0].y) == (100.0, 250.0)
+
+
+def test_drag_emits_lead_in_keyframe_one_frame_before_window() -> None:
+    """A1/A2: the frame before the window holds the off-screen source pose."""
+    bounds = Rect2D(x=300.0, y=400.0, width=200.0, height=100.0)
+    motion, drag = DragPathAnimator.generate_drag_path(
+        SourceDirectionVO("left"), bounds, _frame_range()
+    )
+    assert drag[0].frame == 9
+    # Off-screen source x is left of the layer's left edge by the margin.
+    margin = max(50.0, bounds.width)
+    assert drag[0].x < bounds.x - margin + 1.0
+    assert motion[0].frame == 9
+
+
 def test_brush_zero_dimension_bounds_raise_capability_error() -> None:
     """FR-002 error case: zero-dimension bounds cannot resolve a sweep axis."""
     with pytest.raises(BrushPathError, match="Unresolvable brush path"):
@@ -96,27 +121,40 @@ def test_brush_non_finite_bounds_raise_capability_error() -> None:
 
 
 def test_brush_zero_span_frame_range_clamps_to_full_pressure() -> None:
-    """DF-1: Zero-span reveal window must end fully revealed at 1.0 pressure."""
+    """DF-1: Zero-span reveal window must end fully revealed at 1.0 pressure.
+
+    A lead-in keyframe is emitted one frame before the window (rest pose,
+    zero pressure) so the first visible frame glides in instead of
+    teleporting; the window frame itself clamps to full pressure.
+    """
     bounds = Rect2D(x=100.0, y=200.0, width=500.0, height=100.0)
     zero_span = FrameRangeVO(start=FrameNumber(15), end=FrameNumber(15))
     motion, brush = BrushPathAnimator.generate_brush_path(bounds, zero_span)
 
-    assert len(brush) == 1
-    assert brush[0].frame == 15
-    assert brush[0].pressure == 1.0
-    assert (motion[0].x, motion[0].y) == (600.0, 250.0)
+    assert len(brush) == 2
+    assert brush[0].frame == 14
+    assert brush[0].pressure == 0.0
+    assert brush[1].frame == 15
+    assert brush[1].pressure == 1.0
+    assert (motion[1].x, motion[1].y) == (600.0, 250.0)
 
 
 def test_drag_zero_span_frame_range_clamps_to_target_center() -> None:
-    """DF-1: Zero-span drag window must settle exactly at PSD-native center."""
+    """DF-1: Zero-span drag window must settle exactly at PSD-native center.
+
+    A lead-in keyframe is emitted one frame before the window (off-screen
+    source pose) so the first visible frame glides in; the window frame
+    settles at the target center.
+    """
     bounds = Rect2D(x=300.0, y=400.0, width=200.0, height=100.0)
     zero_span = FrameRangeVO(start=FrameNumber(15), end=FrameNumber(15))
     motion, drag = DragPathAnimator.generate_drag_path(
         SourceDirectionVO("left"), bounds, zero_span
     )
 
-    assert len(drag) == 1
-    assert drag[0].frame == 15
-    assert drag[0].x == 400.0
-    assert drag[0].y == 450.0
-    assert (motion[0].x, motion[0].y) == (400.0, 450.0)
+    assert len(drag) == 2
+    assert drag[0].frame == 14
+    assert drag[1].frame == 15
+    assert drag[1].x == 400.0
+    assert drag[1].y == 450.0
+    assert (motion[1].x, motion[1].y) == (400.0, 450.0)

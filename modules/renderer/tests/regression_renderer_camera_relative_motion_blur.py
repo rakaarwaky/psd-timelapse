@@ -60,7 +60,7 @@ def test_regression_equal_object_and_camera_motion_stays_sharp() -> None:
 
 
 def test_regression_fast_blur_is_centered_on_current_pose() -> None:
-    """Five real poses straddle the current pose instead of trailing behind it."""
+    """A symmetric high-velocity shutter centers on the current pose."""
     samples, weights = centered_shutter_samples(
         _frame(0, 0.0, 0.0),
         _frame(1, 100.0, 0.0),
@@ -68,12 +68,12 @@ def test_regression_fast_blur_is_centered_on_current_pose() -> None:
     )
     positions = [sample.layers[0].transform.position.x for sample in samples]
 
-    assert positions == pytest.approx([80.0, 90.0, 100.0, 110.0, 120.0])
+    assert positions == pytest.approx([85.0, 100.0, 115.0])
     weighted_center = sum(
         weight * position for weight, position in zip(weights, positions)
     )
     assert weighted_center == pytest.approx(100.0)
-    assert weights[2] == max(weights)
+    assert weights[1] == max(weights)
 
 
 def test_regression_design_center_spawn_has_no_pre_echo() -> None:
@@ -97,3 +97,33 @@ def test_regression_disappearing_layer_has_no_post_echo() -> None:
     )
     assert samples == (current,)
     assert weights == (1.0,)
+
+
+def test_regression_keyframe_boundary_has_no_ghost() -> None:
+    """A keyframe that holds its pose then starts moving is a boundary.
+
+    The shutter window straddles a keyframe start: the layer is at rest
+    35->36 but begins its reveal on 36->37. The asymmetric per-segment
+    velocity must collapse to a single sample instead of blending the
+    just-before pose in as a sharp white ghost.
+    """
+    current = _frame(36, 100.0, 0.0)
+    samples, weights = centered_shutter_samples(
+        _frame(35, 100.0, 0.0),
+        current,
+        _frame(37, 200.0, 0.0),
+    )
+    assert samples == (current,)
+    assert weights == (1.0,)
+
+
+def test_regression_uniform_pan_keeps_shutter() -> None:
+    """Equal motion on both segments is a genuine pan, not a boundary."""
+    current = _frame(60, 100.0, 0.0)
+    samples, weights = centered_shutter_samples(
+        _frame(59, 0.0, 0.0),
+        current,
+        _frame(61, 200.0, 0.0),
+    )
+    assert len(samples) > 1
+    assert weights[1] == max(weights)

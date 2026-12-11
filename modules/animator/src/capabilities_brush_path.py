@@ -44,6 +44,29 @@ class BrushPathAnimator(IAnimateBrushProtocol):
         motion_keyframes: list[MotionKeyframeVO] = []
         brush_keyframes: list[BrushKeyframeVO] = []
 
+        # Lead-in frame: hold the layer at rest (zero pressure) one frame
+        # before the reveal starts so the first visible frame glides in from
+        # the layer's native position instead of teleporting onto screen.
+        # keyframe_from_index returns this frame for ``start - 1`` and the
+        # first real keyframe for ``start``, giving a 1-frame ease-in.
+        if frame_range.start.value > 0:
+            motion_keyframes.append(
+                MotionKeyframeVO(
+                    frame=frame_range.start.value - 1,
+                    x=start_x,
+                    y=start_y,
+                    opacity=OPACITY_FULL,
+                )
+            )
+            brush_keyframes.append(
+                BrushKeyframeVO(
+                    frame=frame_range.start.value - 1,
+                    pressure=0.0,
+                    size=BRUSH_SIZE_BASE,
+                    opacity=OPACITY_FULL,
+                )
+            )
+
         for frame in range(frame_range.start.value, frame_range.end.value + 1):
             if frame == frame_range.end.value:
                 progress = 1.0

@@ -39,6 +39,7 @@ from modules.animator.src.taxonomy_animator_vo import (
     MotionKeyframeVO,
     SourceDirectionVO,
 )
+from modules.animator.src.utility_animator_bg_fade import generate_bg_fade_keyframes
 from modules.animator.src.utility_animator_clip_warning import warn_clip_clamped
 from modules.animator.src.utility_animator_timeline import (
     compute_reveal_frame_range,
@@ -129,7 +130,9 @@ class AnimatorCapability(IAnimatorProtocol):
                     )
                 )
             elif layer.animation_type == ANIMATION_TYPE_NONE:
-                pass
+                motion_keyframes = generate_bg_fade_keyframes(
+                    manifest, layer.id, full_start, full_end
+                )
             else:
                 raise TrajectoryGenerationError(
                     f"Unsupported animation type for layer {layer.id}: "
