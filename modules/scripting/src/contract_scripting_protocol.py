@@ -7,7 +7,7 @@ interface instead of one method per verb.
 """
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 
 from modules.scripting.src.taxonomy_scripting_entity import (
     TimelineEntity,
@@ -15,10 +15,10 @@ from modules.scripting.src.taxonomy_scripting_entity import (
 from modules.scripting.src.taxonomy_scripting_vo import (
     LayerClassificationVO,
     LayerVO,
+    ManifestContextVO,
     PsdInfoVO,
     TimelineConfigVO,
 )
-from modules.shared.src.taxonomy_common_vo import Rect2D
 from modules.shared.src.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
@@ -56,13 +56,9 @@ class IScriptingProtocol(ABC):
     def generate_manifest(
         self,
         timeline: TimelineEntity,
-        layer_bounds: Mapping[str, Rect2D],
+        context: ManifestContextVO,
         output_path: ManifestPathVO | None = None,
         psd_path: PsdFilePathVO | None = None,
-        layer_names: Mapping[str, str] | None = None,
-        layer_visibility: Mapping[str, bool] | None = None,
-        layer_blend_modes: Mapping[str, str] | None = None,
-        layer_mask_paths: Mapping[str, str] | None = None,
     ) -> ManifestPathVO:
         """Serialize one timeline manifest."""
         ...

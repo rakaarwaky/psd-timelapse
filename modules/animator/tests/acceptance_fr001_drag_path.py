@@ -44,11 +44,22 @@ class TestAcceptanceFR001DragPathAnimator(unittest.TestCase):
 
     def test_fr001_keyframes_cover_every_frame_exactly_once(self):
         frames = [k.frame for k in self.drag]
-        self.assertEqual(
-            frames,
-            list(range(self.frame_range.start.value, self.frame_range.end.value + 1)),
+        expected = list(
+            range(
+                self.frame_range.start.value - 1, self.frame_range.end.value + 1
+            )
         )
+        self.assertEqual(frames, expected)
         self.assertEqual(len(self.motion), len(self.drag))
+
+    def test_fr001_lead_in_holds_off_screen_source_point(self):
+        """The frame before the window holds the off-screen source pose."""
+        lead_in = self.drag[0]
+        self.assertEqual(lead_in.frame, self.frame_range.start.value - 1)
+        # The off-screen source x is left of the layer's left edge by the margin.
+        margin = max(50.0, self.bounds.width)
+        self.assertLess(lead_in.x, self.bounds.x - margin + 1.0)
+        self.assertEqual(self.motion[0].frame, lead_in.frame)
 
 
 if __name__ == "__main__":

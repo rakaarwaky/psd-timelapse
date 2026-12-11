@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
+from typing import TYPE_CHECKING
 
 from modules.scripting.src.taxonomy_scripting_constant import (
     DEFAULT_FPS,
     HOLD_AFTER_REVEAL_SECONDS,
-    VIDEO_HEIGHT,
-    VIDEO_WIDTH,
 )
+
+if TYPE_CHECKING:
+    from modules.scripting.src.taxonomy_scripting_entity import TimelineEntity
+
 from modules.shared.src.taxonomy_common_vo import (
     BlendMode,
     Bounds,
@@ -66,10 +69,7 @@ class PsdLayerDataVO:
     blend_mode_key: str
     parent_id: str | None = None
     is_group: bool = False
-    child_layers: list[str] = field(default_factory=list)
     metadata: dict[str, object] = field(default_factory=dict)
-    effects: list[str] = field(default_factory=list)
-    raw_reference: object | None = None
     content_left: int = 0
     content_top: int = 0
     content_width: int = 0
@@ -104,38 +104,10 @@ class RevealStyleVO(StrEnum):
 
 
 @dataclass(frozen=True)
-class AspectRatioVO:
-    """Width-to-height aspect ratio."""
-
-    value: float
-
-    def __post_init__(self) -> None:
-        """Validate positive aspect ratio."""
-        if self.value <= 0:
-            raise ValueError("AspectRatioVO must be positive")
-
-
-@dataclass(frozen=True)
-class LayerNameVO:
-    """PSD layer name."""
-
-    value: str
-
-    @property
-    def display_name(self) -> str:
-        """Return the trimmed layer display name."""
-        return self.value
-
-
-@dataclass(frozen=True)
 class TimelineConfigVO:
     """Configuration for timeline generation."""
 
     fps: float = DEFAULT_FPS
-    sequencing: str = "STAGGERED"  # SEQUENTIAL, PARALLEL, STAGGERED
-    max_duration_seconds: float = 60.0
-    canvas_width: int = VIDEO_WIDTH
-    canvas_height: int = VIDEO_HEIGHT
     # Shot-transition hold inserted after an animated layer's reveal + clip
     # when another animated layer follows (FR-003); 0.0 restores the
     # contiguous pre-hold sequencing.
@@ -195,7 +167,6 @@ class TimelineAction:
     start_time: float
     duration: float
     reveal_style: RevealStyleVO
-    target_position: tuple | None = None
     motion: str = ""  # "horizontal" | "vertical" — FR 1.4, BRUSH & DRAG
     source_direction: str = (
         ""  # "top"|"bottom"|"left"|"right" | diagonal corners — BRUSH & DRAG
@@ -210,18 +181,12 @@ class ManifestContextVO:
     fps: float = DEFAULT_FPS
     total_frames: int = 0
     total_duration: float = 0.0
+    psd_path: str | None = None
     names: Mapping[str, str] | None = None
     visibility: Mapping[str, bool] | None = None
     layer_bounds: Mapping[str, Rect2D] = field(default_factory=dict)
     blend_modes: Mapping[str, str] | None = None
     mask_paths: Mapping[str, str] | None = None
-
-
-@dataclass(frozen=True)
-class LayerNameMapVO:
-    """Mapping of layer IDs to layer names."""
-
-    data: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -272,12 +237,12 @@ class ScriptingRequestVO:
 
     operation: ScriptingOperationVO = ScriptingOperationVO.ORCHESTRATE
     psd_path: PsdFilePathVO | None = None
-    layers: object | None = None
+    layers: list[LayerVO] | None = None
     config: TimelineConfigVO | None = None
-    timeline: object | None = None
-    layer_bounds: object | None = None
+    timeline: TimelineEntity | None = None
+    layer_bounds: Mapping[str, Rect2D] | None = None
     output_path: ManifestPathVO | None = None
-    stage_progress: object | None = None
+    stage_progress: Callable[[str], None] | None = None
 
 
 @dataclass(frozen=True)
@@ -285,20 +250,17 @@ class ScriptingResponseVO:
     """Envelope wrapping the concrete value each Scripting verb returns."""
 
     operation: ScriptingOperationVO
-    layers: object | None = None
-    psd_info: object | None = None
-    classifications: object | None = None
-    timeline: object | None = None
+    layers: list[LayerVO] | None = None
+    psd_info: PsdInfoVO | None = None
+    classifications: list[LayerClassificationVO] | None = None
+    timeline: TimelineEntity | None = None
     manifest_path: ManifestPathVO | None = None
 
 
 __all__ = [
-    "AspectRatioVO",
     "ClassificationResult",
     "LayerClassificationVO",
     "LayerId",
-    "LayerNameMapVO",
-    "LayerNameVO",
     "LayerVO",
     "ManifestContextVO",
     "PsdInfoVO",

@@ -355,7 +355,7 @@ def test_sequential_documents_do_not_serve_stale_rows() -> None:
     )
     assert len(_SHELL._layer_rows_cache) == 1
     # Scene B: same manifest shape, colliding ids/names, different pixels.
-    shell_b, rows_b = _SHELL.generate_photoshop_ui(
+    shell_b, _rows_b = _SHELL.generate_photoshop_ui(
         manifest,
         document_b,
         0,

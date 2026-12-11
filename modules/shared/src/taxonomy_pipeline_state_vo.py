@@ -8,6 +8,7 @@ class PipelineStage(StrEnum):
     """Ordered stages exposed by the local render controller."""
 
     IDLE = "idle"
+    QUEUED = "queued"
     VALIDATING = "validating"
     PLANNING = "planning"
     ANIMATING = "animating"

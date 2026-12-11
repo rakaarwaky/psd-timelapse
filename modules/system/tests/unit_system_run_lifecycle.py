@@ -436,17 +436,16 @@ def test_refused_thread_spawn_releases_reservation_and_keeps_history(
     assert evidence.flushes == evidence.initialized
 
 
-def test_active_run_rejects_a_second_request_before_any_spawn(
+def test_active_run_queues_a_second_request(
     tmp_path: Path,
 ) -> None:
-    """While a run is active, a second start is a conflict, not a spawn attempt."""
+    """While a run is active, a second start queues the new job."""
     pipeline = StagedPipeline(("hold",))
     controller, _, _ = _wired(tmp_path, pipeline)
     handle = controller.start_render(_request())
     assert pipeline.entered
-    with pytest.raises(SystemControllerError) as error:
-        controller.start_render(_request())
-    assert error.value.code is SystemErrorCode.ACTIVE_JOB_CONFLICT
+    queued_handle = controller.start_render(_request())
+    assert queued_handle.queued is True
     controller.cancel_render(handle.run_id)
     assert _await(controller, handle.run_id).state is PipelineStage.CANCELLED
 

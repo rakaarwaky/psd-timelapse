@@ -38,6 +38,26 @@ class TestSoftEdgeBrushReveal:
             == _sample_image()
         )
 
+    def test_full_progress_is_contiguous_with_near_full_progress(self):
+        """Regression: completion must not snap the reveal alpha.
+
+        The ``progress >= 1.0`` case renders a fully filled span through the
+        frontier-copied alpha path (contiguous with the last frontier frame),
+        so the alpha column profile at 1.0 stays within the soft-edge radius
+        of the 0.99 profile instead of jumping to a hard full edge.
+        """
+        image = _sample_image(width=60, height=40)
+        near_full = apply_brush_reveal(image, 0.99, "horizontal", "left", 8.0)
+        full = apply_brush_reveal(image, 1.0, "horizontal", "left", 8.0)
+        near_alpha = near_full.getpixel((30, 20))[3]
+        full_alpha = full.getpixel((30, 20))[3]
+        # Both the just-before-completion and completion frames read full at a
+        # mid-tile column; the sliver gap a snapped raw image would leave
+        # (alpha near 255*0.99) is absent.
+        assert full_alpha == 255
+        assert near_alpha == 255
+        assert abs(full_alpha - near_alpha) <= 1
+
 
 class TestBrushCursorSweepAlignment:
     """Regression: the brush ring must sweep in the same direction as the reveal."""

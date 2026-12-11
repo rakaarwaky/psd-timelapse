@@ -300,6 +300,8 @@ class RunHandleVO:
     run_id: Uuid
     state: PipelineStage
     input_path: PsdFilePathVO
+    queued: bool = False
+    output_path: FilePath | None = None
 
 
 @dataclass(frozen=True)
@@ -336,13 +338,24 @@ class RunResultVO:
 
 
 @dataclass(frozen=True)
+class QueuedJobVO:
+    """A queued render request waiting for the active job to finish."""
+
+    run_id: Uuid
+    request: RenderRequestVO
+    progress_callback: Callable[[ProgressSnapshotVO], None] | None = None
+    queued_at: Timestamp = field(default_factory=Timestamp.now)
+
+
+@dataclass(frozen=True)
 class ListRunsItemVO:
-    """Reduced terminal-run view for the listing endpoint."""
+    """Reduced run view for the listing endpoint, covering queued, active, and terminal jobs."""
 
     run_id: str
     state: str
     input_path: str
-    duration_s: float | None
+    duration_s: float | None = None
+    started_at: Timestamp | None = None
 
 
 @dataclass(frozen=True)
@@ -414,6 +427,7 @@ class SystemOperationVO(str, Enum):
     WAIT_FOR_COMPLETION = "wait_for_completion"
     INIT_WORKSPACE = "init_workspace"
     LIST_RUNS = "list_runs"
+    GET_QUEUED_COUNT = "get_queued_count"
 
 
 @dataclass(frozen=True)
@@ -451,6 +465,7 @@ __all__ = [
     "PixelFormatVO",
     "PresetVO",
     "ProgressSnapshotVO",
+    "QueuedJobVO",
     "RenderRequestVO",
     "RunErrorVO",
     "RunEvidenceRecordVO",

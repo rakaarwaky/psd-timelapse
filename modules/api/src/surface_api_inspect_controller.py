@@ -7,7 +7,6 @@ controller state, per FRD §FR-002.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import cast
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
@@ -28,9 +27,6 @@ from modules.scripting.src.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
 from modules.scripting.src.taxonomy_scripting_vo import (
-    LayerClassificationVO,
-    LayerVO,
-    PsdInfoVO,
     ScriptingOperationVO,
     ScriptingRequestVO,
 )
@@ -100,17 +96,17 @@ class InspectController:
                     operation=ScriptingOperationVO.PARSE_PSD, psd_path=source
                 )
             )
-            cls_resp = self._scripting.execute(
+            classifications_resp = self._scripting.execute(
                 ScriptingRequestVO(
                     operation=ScriptingOperationVO.CLASSIFY_LAYERS,
-                    layers=cast(list[LayerVO], layers_resp.layers),
+                    layers=layers_resp.layers,
                 )
             )
-            info = cast(PsdInfoVO, info_resp.psd_info)
-            layers = cast(list[LayerVO], layers_resp.layers)
-            classifications = cast(
-                list[LayerClassificationVO], cls_resp.classifications
-            )
+            info = info_resp.psd_info
+            layers = layers_resp.layers
+            classifications = classifications_resp.classifications
+            if info is None or layers is None or classifications is None:
+                raise ValueError("Scripting inspect returned an incomplete result")
         except OSError as exc:
             raise ApiTransportError(
                 status_code=400,

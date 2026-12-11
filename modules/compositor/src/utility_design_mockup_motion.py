@@ -12,6 +12,9 @@ from modules.compositor.src.taxonomy_compositor_cache_vo import (
     animation_type_of,
     validate_visible_range,
 )
+from modules.compositor.src.taxonomy_compositor_constant import (
+    ANIMATED_TEXTURE_TYPES,
+)
 from modules.compositor.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
     SceneLayerKind,
@@ -126,6 +129,29 @@ def plane_destination(
         int(bounds[0] - origin_x + delta_x),
         int(bounds[1] - origin_y + delta_y),
     )
+
+
+def shot_boundary_frames(
+    manifest_layers: Sequence[Mapping[str, object]],
+) -> list[int]:
+    """Return the frames where an animated shot's artwork first appears.
+
+    A shot boundary is ``visible_range.start`` (with ``start > 0``) of any
+    layer that carries a brush or drag animation.  These are the frames the
+    shot-transition crossfade centres on: the previous shot's artwork is gone
+    and the new shot's light artwork has just landed, so the document-canvas
+    and persistent background planes dip to a near-zero opacity over a few
+    frames on either side, turning the hard 1-frame pop into a soft
+    crossfade-to-dark.
+    """
+    boundaries: list[int] = []
+    for manifest_layer in manifest_layers:
+        if animation_type_of(manifest_layer) not in ANIMATED_TEXTURE_TYPES:
+            continue
+        start, _end = manifest_visible_range(manifest_layer)
+        if start > 0:
+            boundaries.append(start)
+    return boundaries
 
 
 def scene_layer_kind(

@@ -1,7 +1,5 @@
 """Dependency wiring for the single Scripting main-stream pipeline."""
 
-from collections.abc import Callable
-
 from modules.scripting.src.agent_scripting_orchestrator import ScriptingOrchestrator
 from modules.scripting.src.capabilities_layer_classifier import (
     CapabilitiesLayerClassifier,
@@ -41,13 +39,7 @@ def build_scripting_orchestrator(
         timeline_calculator=timeline_calculator,
         manifest_writer=manifest_writer,
     )
-    return ScriptingOrchestrator(
-        capability=capability,
-        psd_adapter=psd_adapter,
-        layer_classifier=layer_classifier,
-        timeline_calculator=timeline_calculator,
-        manifest_writer=manifest_writer,
-    )
+    return ScriptingOrchestrator(capability=capability)
 
 
 class ScriptingContainer:
@@ -69,23 +61,3 @@ class ScriptingContainer:
     def orchestrator(self) -> ScriptingOrchestrator:
         """Return the only Scripting agent."""
         return self._orchestrator
-
-    @property
-    def psd_adapter(self) -> CapabilitiesPsdToolsAdapter:
-        """Return the PSD input adapter used by the main stream."""
-        return self._psd_adapter
-
-    @property
-    def manifest_writer(self) -> CapabilitiesScriptingManifestWriter:
-        """Return the manifest writer used by the main stream."""
-        return self._manifest_writer
-
-    @property
-    def classify_layer(self) -> Callable[..., object]:
-        """Return the active single-layer classification capability."""
-        return self._layer_classifier.classify_layer
-
-    @property
-    def create_scripting_manifest(self) -> Callable[..., object]:
-        """Return the active manifest persistence operation."""
-        return self._manifest_writer.create_scripting_manifest
