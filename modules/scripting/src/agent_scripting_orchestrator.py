@@ -9,6 +9,7 @@ from collections.abc import Callable
 from modules.scripting.src.contract_scripting_aggregate import ScriptingAggregate
 from modules.scripting.src.contract_scripting_protocol import IScriptingProtocol
 from modules.scripting.src.taxonomy_scripting_entity import TimelineEntity
+from modules.scripting.src.taxonomy_scripting_error import ScriptingError
 from modules.scripting.src.taxonomy_scripting_vo import (
     LayerClassificationVO,
     LayerVO,
@@ -22,8 +23,13 @@ from modules.scripting.src.taxonomy_scripting_vo import (
 from modules.shared.src.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 
 
-class ScriptingOrchestrator(ScriptingAggregate, IScriptingProtocol):
-    """Coordinate the Scripting pipeline through one protocol capability."""
+class ScriptingOrchestrator(ScriptingAggregate):
+    """Coordinate the Scripting pipeline through one injected protocol capability.
+
+    AES405-11: injects 1 capability subsystem (ScriptingCapability, typed as
+    IScriptingProtocol). Per-stage verbs live on the capability; the agent
+    owns only the aggregate ``execute`` dispatch surface (AES402).
+    """
 
     def __init__(self, capability: IScriptingProtocol) -> None:
         self._capability = capability
@@ -33,24 +39,30 @@ class ScriptingOrchestrator(ScriptingAggregate, IScriptingProtocol):
         cap = self._capability
         op = request.operation
         if op is ScriptingOperationVO.PARSE_PSD:
-            assert request.psd_path is not None
+            if request.psd_path is None:
+                raise ScriptingError("parse_psd requires psd_path")
             layers = cap.parse_psd(request.psd_path, request.config)
             return ScriptingResponseVO(operation=op, layers=layers)
         if op is ScriptingOperationVO.VALIDATE_PSD:
-            assert request.psd_path is not None
+            if request.psd_path is None:
+                raise ScriptingError("validate_psd requires psd_path")
             info = cap.validate_psd(request.psd_path)
             return ScriptingResponseVO(operation=op, psd_info=info)
         if op is ScriptingOperationVO.CLASSIFY_LAYERS:
-            assert request.layers is not None
+            if request.layers is None:
+                raise ScriptingError("classify_layers requires layers")
             classifications = cap.classify_layers(request.layers)
             return ScriptingResponseVO(operation=op, classifications=classifications)
         if op is ScriptingOperationVO.GENERATE_TIMELINE:
-            assert request.layers is not None
+            if request.layers is None:
+                raise ScriptingError("generate_timeline requires layers")
             timeline = cap.generate_timeline(request.layers, request.config)
             return ScriptingResponseVO(operation=op, timeline=timeline)
         if op is ScriptingOperationVO.GENERATE_MANIFEST:
-            assert request.timeline is not None
-            assert request.layer_bounds is not None
+            if request.timeline is None:
+                raise ScriptingError("generate_manifest requires timeline")
+            if request.layer_bounds is None:
+                raise ScriptingError("generate_manifest requires layer_bounds")
             manifest_path = cap.generate_manifest(
                 request.timeline,
                 ManifestContextVO(layer_bounds=request.layer_bounds),
@@ -58,7 +70,8 @@ class ScriptingOrchestrator(ScriptingAggregate, IScriptingProtocol):
                 request.psd_path,
             )
             return ScriptingResponseVO(operation=op, manifest_path=manifest_path)
-        assert request.psd_path is not None
+        if request.psd_path is None:
+            raise ScriptingError("orchestrate requires psd_path")
         orch_path = cap.orchestrate(
             request.psd_path,
             request.config,
