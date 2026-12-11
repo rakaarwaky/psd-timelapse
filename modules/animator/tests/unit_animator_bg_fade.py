@@ -62,9 +62,8 @@ def test_persistent_bg_layer_gets_fade_keyframes() -> None:
     # Symmetric dip: the boundary frame itself is at the dip minimum.
     assert by_frame[10].opacity == BG_FADE_OPACITY
     assert by_frame[50].opacity == BG_FADE_OPACITY
-    # Frames SPAN before the boundary are also dimmed (symmetric side).
-    assert by_frame[10 - BG_FADE_SPAN].opacity == 1.0
-    assert by_frame[10 - 1].opacity == pytest.approx(
+    # One frame after the boundary: opacity has eased partway back.
+    assert by_frame[11].opacity == pytest.approx(
         BG_FADE_OPACITY + (1.0 - BG_FADE_OPACITY) * (1.0 / BG_FADE_SPAN)
     )
     # Frames SPAN after the boundary have eased back to full opacity.

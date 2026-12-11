@@ -1,7 +1,6 @@
 """Thin CLI surface over the local System controller aggregate."""
 
 import json
-import time
 from collections.abc import Callable
 from uuid import UUID
 
@@ -71,6 +70,8 @@ class SystemCommand:
             raise CliExecutionError("no active render to start")
         handle = response.handle
         print(f"Job ID: {handle.run_id}")
+        if handle.output_path is not None:
+            print(f"Output: {handle.output_path.value}")
         if handle.queued:
             print("Queued: waiting for active job to finish.")
         elif wait:

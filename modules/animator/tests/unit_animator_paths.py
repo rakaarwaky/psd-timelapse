@@ -6,6 +6,7 @@ import pytest
 
 from modules.animator.src.capabilities_brush_path import BrushPathAnimator
 from modules.animator.src.capabilities_drag_path import DragPathAnimator
+from modules.animator.src.taxonomy_animator_constant import REVEAL_FIRST_FRAME_OPACITY
 from modules.animator.src.taxonomy_animator_error import BrushPathError
 from modules.animator.src.taxonomy_animator_vo import (
     FrameNumber,
@@ -88,12 +89,11 @@ def test_brush_emits_lead_in_keyframe_one_frame_before_window() -> None:
     # The lead-in holds the layer at rest (the sweep start), not the first
     # on-screen position.
     assert (motion[0].x, motion[0].y) == (100.0, 250.0)
+    # The lead-in keyframe (frame 9) carries REVEAL_FIRST_FRAME_OPACITY so
+    # the compositor's frame-1 sampling dims the first visible frame.
+    assert motion[0].opacity == REVEAL_FIRST_FRAME_OPACITY
     # The very first on-screen frame is dimmed to REVEAL_FIRST_FRAME_OPACITY
     # so the brush reveal does not spawn-flash at full brightness.
-    from modules.animator.src.taxonomy_animator_constant import (
-        REVEAL_FIRST_FRAME_OPACITY,
-    )
-
     assert motion[1].frame == 10
     assert motion[1].opacity == REVEAL_FIRST_FRAME_OPACITY
     # Subsequent frames stay at full opacity.
@@ -111,12 +111,11 @@ def test_drag_emits_lead_in_keyframe_one_frame_before_window() -> None:
     margin = max(50.0, bounds.width)
     assert drag[0].x < bounds.x - margin + 1.0
     assert motion[0].frame == 9
+    # The lead-in keyframe (frame 9) carries REVEAL_FIRST_FRAME_OPACITY so
+    # the compositor's frame-1 sampling dims the first visible frame.
+    assert motion[0].opacity == REVEAL_FIRST_FRAME_OPACITY
     # The first on-screen frame is dimmed to REVEAL_FIRST_FRAME_OPACITY so
     # the drag does not spawn-flash at full brightness.
-    from modules.animator.src.taxonomy_animator_constant import (
-        REVEAL_FIRST_FRAME_OPACITY,
-    )
-
     assert motion[1].frame == 10
     assert motion[1].opacity == REVEAL_FIRST_FRAME_OPACITY
     assert motion[2].opacity == 1.0

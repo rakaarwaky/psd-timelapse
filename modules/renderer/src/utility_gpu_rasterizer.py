@@ -488,14 +488,6 @@ def _upload_and_draw_layers(
     for layer in scene_frame.layers:
         if not layer.visible:
             continue
-        if scene_frame.frame_index == 36:
-            _rec = open("/tmp/gpu_layer_dbg.txt", "a", buffering=1)
-            _rec.write(
-                f"frame36 id={layer.layer_id} name={layer.name!r} "
-                f"opacity={layer.opacity} z={layer.transform.position.z} "
-                f"blend={layer.blend_mode}\n"
-            )
-            _rec.close()
         _tex_id, texture_size = _bind_layer_texture(layer, textures_to_delete)
 
         if layer.blend_mode in _CPU_FALLBACK_MODES:

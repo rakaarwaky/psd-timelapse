@@ -319,6 +319,7 @@ class SystemOrchestrator(ISystemAggregate):
                 run_id=run_id,
                 state=PipelineStage.VALIDATING,
                 input_path=request.input_path,
+                output_path=paths.output_path,
             )
 
     def get_state(self, run_id: Uuid | None = None) -> PipelineStage:

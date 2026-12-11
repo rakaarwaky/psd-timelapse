@@ -179,7 +179,7 @@ def test_failures_emit_the_envelope_and_a_non_zero_exit(
         assert error["code"] == expected_code.value
         assert error["stage"] is None
     else:
-        assert f"Error:" in completed.stdout or "usage-error" in completed.stdout
+        assert "Error:" in completed.stdout or "usage-error" in completed.stdout
 
 
 def test_job_cancel_no_active_run_emits_the_envelope() -> None:

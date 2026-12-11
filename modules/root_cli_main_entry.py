@@ -50,7 +50,7 @@ from modules.shared.src.taxonomy_common_error import (
 )
 from modules.shared.src.taxonomy_common_vo import FilePath
 from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME
-from modules.shared.src.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
+from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.taxonomy_pipeline_state_error import PipelineStateError
 from modules.shared.src.utility_common_request_context import (
     REQUEST_ID_ENV_VAR,

@@ -347,3 +347,131 @@ def test_two_capability_instances_attach_the_same_registry_pixels(
     second_pixels = _by_id(second)["layer_0_0"].image_data
     assert first_pixels is second_pixels
     assert first_pixels is peek_texture_shared(str(tmp_path / "layer_0_0.png"))
+
+
+def test_persistent_background_layer_dips_opacity_at_shot_boundary(
+    tmp_path: Path,
+) -> None:
+    """A persistent background layer carrying bg-fade keyframes dips to
+    ``BG_FADE_OPACITY`` on the boundary frame and eases back to 1.0 over
+    ``BG_FADE_SPAN`` frames.
+
+    The compositor samples keyframes at ``frame - 1``, so the boundary frame
+    of the artwork layer (frame 60, the drag layer's window start in this
+    fixture) reads the bg-fade keyframe at frame 59. With a symmetric dip
+    (``frac = dist/SPAN``) the value at frame 59 is the eased opacity
+    one frame before the dip centre, not the dip minimum.
+    """
+    from modules.animator.src.taxonomy_animator_constant import (
+        BG_FADE_OPACITY,
+        BG_FADE_SPAN,
+    )
+
+    mockup = CapabilitiesDesignMockup()
+    # Override the fixture's animator_layers to give the persistent background
+    # (layer_0_0) bg-fade keyframes centred on the drag layer's boundary at 60.
+    bg_keyframes = []
+    for frame in range(301):
+        dist = abs(frame - 60)
+        if dist <= BG_FADE_SPAN:
+            frac = min(1.0, dist / BG_FADE_SPAN)
+            opacity = BG_FADE_OPACITY + (1.0 - BG_FADE_OPACITY) * frac
+        else:
+            opacity = 1.0
+        bg_keyframes.append({"frame": frame, "x": 0.0, "y": 0.0, "opacity": opacity})
+    animator_layers = dict(_ANIMATOR_LAYERS)
+    animator_layers["layer_0_0"] = {
+        "motion_keyframes": bg_keyframes,
+        "brush_keyframes": [],
+    }
+    request = _request(tmp_path, 60)
+    request = DesignMockupFrameRequest(
+        base_layers=request.base_layers,
+        layer_images=request.layer_images,
+        manifest_layers=request.manifest_layers,
+        animator_layers=animator_layers,
+        frame_index=60,
+        canvas_size=request.canvas_size,
+        texture_dir=request.texture_dir,
+        scene_origin=request.scene_origin,
+        screen_transform=request.screen_transform,
+        camera_state=request.camera_state,
+        output_size=request.output_size,
+        mapping=request.mapping,
+    )
+    layers = mockup.generate_design_mockup(request)
+    bg = _by_id(layers)["layer_0_0"]
+    # The compositor samples at frame_index - 1 = 59; the bg-fade keyframe at
+    # frame 59 has dist=1 from the boundary at 60, so opacity is the eased
+    # value one frame inside the dip window, not the dip centre.
+    expected = BG_FADE_OPACITY + (1.0 - BG_FADE_OPACITY) * (1.0 / BG_FADE_SPAN)
+    assert bg.opacity == pytest.approx(expected)
+
+
+def test_first_visible_frame_of_animated_layer_is_dimmed(
+    tmp_path: Path,
+) -> None:
+    """The first on-screen frame of a brush or drag layer is dimmed to
+    ``REVEAL_FIRST_FRAME_OPACITY`` so the spawn does not flash bright.
+
+    The animator emits the lead-in keyframe at ``visible_range.start - 1``
+    with the reduced opacity; the compositor samples at ``frame - 1`` so
+    the first visible frame (``frame == start``) reads that dimmed lead-in.
+    """
+    from modules.animator.src.taxonomy_animator_constant import (
+        REVEAL_FIRST_FRAME_OPACITY,
+    )
+
+    mockup = CapabilitiesDesignMockup()
+    # The fixture's drag layer (layer_0_2) has a window starting at frame 60;
+    # the lead-in keyframe at frame 59 carries REVEAL_FIRST_FRAME_OPACITY
+    # so the compositor's frame-1 sampling dims the first visible frame.
+    animator_layers = dict(_ANIMATOR_LAYERS)
+    animator_layers["layer_0_2"] = {
+        "motion_keyframes": [
+            {"frame": 59, "x": 230.0, "y": 270.0,
+             "opacity": REVEAL_FIRST_FRAME_OPACITY},
+        ] + [
+            {"frame": f, "x": 230.0 + f, "y": 270.0,
+             "opacity": 1.0}
+            for f in range(60, 301)
+        ],
+        "brush_keyframes": [],
+        "drag_keyframes": [],
+    }
+    request = _request(tmp_path, 60)
+    request = DesignMockupFrameRequest(
+        base_layers=request.base_layers,
+        layer_images=request.layer_images,
+        manifest_layers=request.manifest_layers,
+        animator_layers=animator_layers,
+        frame_index=60,
+        canvas_size=request.canvas_size,
+        texture_dir=request.texture_dir,
+        scene_origin=request.scene_origin,
+        screen_transform=request.screen_transform,
+        camera_state=request.camera_state,
+        output_size=request.output_size,
+        mapping=request.mapping,
+    )
+    layers = mockup.generate_design_mockup(request)
+    drag = _by_id(layers)["layer_0_2"]
+    assert drag.opacity == REVEAL_FIRST_FRAME_OPACITY
+    # Two frames in: the opacity is back to full.
+    request2 = _request(tmp_path, 62)
+    request2 = DesignMockupFrameRequest(
+        base_layers=request2.base_layers,
+        layer_images=request2.layer_images,
+        manifest_layers=request2.manifest_layers,
+        animator_layers=animator_layers,
+        frame_index=62,
+        canvas_size=request2.canvas_size,
+        texture_dir=request2.texture_dir,
+        scene_origin=request2.scene_origin,
+        screen_transform=request2.screen_transform,
+        camera_state=request2.camera_state,
+        output_size=request2.output_size,
+        mapping=request2.mapping,
+    )
+    layers2 = mockup.generate_design_mockup(request2)
+    assert _by_id(layers2)["layer_0_2"].opacity == 1.0

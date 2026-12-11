@@ -33,9 +33,7 @@ class DiagnosticsCommand:
         if not argv:
             return False
         command = argv[0]
-        if command in _JSON_COMMANDS:
-            return True
-        return False
+        return command in _JSON_COMMANDS
 
     def error_envelope(self, exc: BaseException) -> dict[str, object]:
         """Build the deterministic error envelope for one exception."""

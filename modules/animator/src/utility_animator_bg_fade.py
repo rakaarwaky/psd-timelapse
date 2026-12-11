@@ -71,9 +71,10 @@ def generate_bg_fade_keyframes(
             opacity = 1.0
         else:
             dist = abs(frame - nearest)
-            frac = 1.0 - dist / BG_FADE_SPAN
-            # Linear ease: 0 at the boundary frame, 1 at the span edge.
-            opacity = BG_FADE_OPACITY + (1.0 - BG_FADE_OPACITY) * min(1.0, frac)
+            # Linear ease: BG_FADE_OPACITY at the boundary frame (dist=0),
+            # 1.0 at the span edge (dist=SPAN).
+            frac = min(1.0, dist / BG_FADE_SPAN)
+            opacity = BG_FADE_OPACITY + (1.0 - BG_FADE_OPACITY) * frac
         keyframes.append(MotionKeyframeVO(frame=frame, x=0, y=0, opacity=opacity))
 
     return keyframes

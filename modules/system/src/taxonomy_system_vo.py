@@ -301,6 +301,7 @@ class RunHandleVO:
     state: PipelineStage
     input_path: PsdFilePathVO
     queued: bool = False
+    output_path: FilePath | None = None
 
 
 @dataclass(frozen=True)

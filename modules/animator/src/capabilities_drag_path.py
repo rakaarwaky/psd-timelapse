@@ -62,15 +62,19 @@ class DragPathAnimator(IDragPathGeneratorProtocol):
         # Lead-in frame: hold the layer at its off-screen source point one
         # frame before the drag starts so the first visible frame glides in
         # from the source edge instead of teleporting onto screen.
-        # keyframe_from_index returns this frame for ``start - 1`` and the
-        # first real keyframe for ``start``, giving a 1-frame ease-in.
+        # The compositor samples keyframes at frame-1, so the lead-in
+        # keyframe (start - 1) is what the first visible frame (start)
+        # actually reads.  Dimming it to REVEAL_FIRST_FRAME_OPACITY makes
+        # the spawn read as a soft ease-in rather than a full-brightness
+        # flash; the second visible frame (start + 1) samples the first
+        # on-screen keyframe and returns to full opacity.
         if frame_range.start.value > 0:
             motion_keyframes.append(
                 MotionKeyframeVO(
                     frame=frame_range.start.value - 1,
                     x=start_x,
                     y=start_y,
-                    opacity=OPACITY_FULL,
+                    opacity=REVEAL_FIRST_FRAME_OPACITY,
                 )
             )
             drag_keyframes.append(DragKeyframeVO(frame=frame_range.start.value - 1, x=start_x, y=start_y))

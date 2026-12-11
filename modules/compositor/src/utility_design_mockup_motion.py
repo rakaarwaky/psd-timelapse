@@ -12,6 +12,9 @@ from modules.compositor.src.taxonomy_compositor_cache_vo import (
     animation_type_of,
     validate_visible_range,
 )
+from modules.compositor.src.taxonomy_compositor_constant import (
+    ANIMATED_TEXTURE_TYPES,
+)
 from modules.compositor.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
     SceneLayerKind,
