@@ -35,11 +35,17 @@ describe("PSD acceptance flow", () => {
   it("validates and parses an uploaded PSD", async () => {
     const aggregate = createPsdAggregate();
 
-    const validation = await aggregate.execute({ operation: "validate", file: makeValidPsdFile(3) });
+    const validation = await aggregate.execute({
+      operation: "validate",
+      file: makeValidPsdFile(3),
+    });
     expect(validation.validation?.valid).toBe(true);
     expect(validation.validation?.layerCount).toBe(3);
 
-    const parsed = await aggregate.execute({ operation: "parse", file: makeValidPsdFile(3) });
+    const parsed = await aggregate.execute({
+      operation: "parse",
+      file: makeValidPsdFile(3),
+    });
     expect(parsed.operation).toBe("parse");
     expect(parsed.document?.layerCount).toBe(3);
     expect(parsed.document?.layers).toHaveLength(3);

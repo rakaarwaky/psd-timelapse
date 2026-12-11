@@ -71,10 +71,20 @@ describe("Psd contract: schema exhaustiveness", () => {
   });
 
   it("covers every PsdValidationVO field", () => {
-    expect(Object.keys(VALIDATION_FIELDS).sort()).toEqual(["errors", "layerCount", "summary", "valid"]);
+    expect(Object.keys(VALIDATION_FIELDS).sort()).toEqual([
+      "errors",
+      "layerCount",
+      "summary",
+      "valid",
+    ]);
   });
 
   it("covers every PsdEditResultVO field", () => {
-    expect(Object.keys(EDIT_RESULT_FIELDS).sort()).toEqual(["editedLayerId", "errors", "layerCount", "ok"]);
+    expect(Object.keys(EDIT_RESULT_FIELDS).sort()).toEqual([
+      "editedLayerId",
+      "errors",
+      "layerCount",
+      "ok",
+    ]);
   });
 });

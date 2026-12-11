@@ -17,11 +17,7 @@ export interface HomeShowcaseProps {
   cards: HomeShowcaseCard[];
 }
 
-export function ShowcaseGrid({
-  eyebrow,
-  heading,
-  cards,
-}: HomeShowcaseProps) {
+export function ShowcaseGrid({ eyebrow, heading, cards }: HomeShowcaseProps) {
   return (
     <section className="pt-container pt-showcase" aria-label="Showcase">
       <div className="pt-section-head">

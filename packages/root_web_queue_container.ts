@@ -5,12 +5,7 @@
  * run persistence, and progress tracking.
  */
 
-import {
-  useState,
-  useEffect,
-  useCallback,
-  createElement,
-} from "react";
+import { useState, useEffect, useCallback, createElement } from "react";
 import { useOptionalClient } from "./shell/src/surface_client_hook.js";
 import {
   type CompletedItem,
@@ -47,9 +42,7 @@ import {
 // ---------------------------------------------------------------------------
 
 /** Map a persisted completed-run record into a surface CompletedItem. */
-export function completedItemFromStorage(
-  r: CompletedRunRecord,
-): CompletedItem {
+export function completedItemFromStorage(r: CompletedRunRecord): CompletedItem {
   return {
     id: r.id,
     inputPath: "",
@@ -103,7 +96,8 @@ export function mergeCompletedRuns(
     }
     byId.set(item.id, {
       ...existing,
-      inputPath: item.inputPath !== undefined ? item.inputPath : existing.inputPath,
+      inputPath:
+        item.inputPath !== undefined ? item.inputPath : existing.inputPath,
       durationSeconds:
         item.durationSeconds !== undefined && item.durationSeconds !== 0
           ? item.durationSeconds
@@ -174,25 +168,29 @@ export function QueueContainer() {
   useEffect(() => {
     if (!client) return;
     let cancelled = false;
-    listCompletedRuns(client).then((runs) => {
-      if (cancelled) return;
-      const serverItems: CompletedItem[] = runs.map((r) => ({
-        id: r.runId,
-        inputPath: r.inputPath,
-        outputPath: undefined,
-        sizeBytes: undefined,
-        durationSeconds: r.durationSeconds ?? 0,
-        imageSrc: undefined,
-      }));
-      setCompleted((prev) => {
-        const merged = mergeCompletedRuns(prev, serverItems);
-        saveCompletedRuns(merged);
-        return merged;
+    listCompletedRuns(client)
+      .then((runs) => {
+        if (cancelled) return;
+        const serverItems: CompletedItem[] = runs.map((r) => ({
+          id: r.runId,
+          inputPath: r.inputPath,
+          outputPath: undefined,
+          sizeBytes: undefined,
+          durationSeconds: r.durationSeconds ?? 0,
+          imageSrc: undefined,
+        }));
+        setCompleted((prev) => {
+          const merged = mergeCompletedRuns(prev, serverItems);
+          saveCompletedRuns(merged);
+          return merged;
+        });
+      })
+      .catch(() => {
+        if (cancelled) return;
       });
-    }).catch(() => {
-      if (cancelled) return;
-    });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [client]);
 
   // Teardown sequence shared by on-complete and handleCancel: clear the
@@ -255,14 +253,17 @@ export function QueueContainer() {
         const storedActive = loadActiveRun();
         const item: CompletedItem = {
           id: activeRunId,
-          inputPath: storedActive?.runId === activeRunId ? storedActive.inputPath : "",
+          inputPath:
+            storedActive?.runId === activeRunId ? storedActive.inputPath : "",
           outputPath: meta.video_path ?? undefined,
           sizeBytes: meta.size_bytes ?? undefined,
           durationSeconds: 0,
           imageSrc: undefined,
         };
         setCompleted((prev) => {
-          const next = prev.some((c) => c.id === activeRunId) ? prev : [...prev, item];
+          const next = prev.some((c) => c.id === activeRunId)
+            ? prev
+            : [...prev, item];
           saveCompletedRuns(next);
           return next;
         });
@@ -285,7 +286,14 @@ export function QueueContainer() {
       }
     : null;
   const activeProgress: ProgressSnapshot | null = activeRunId
-    ? { run_id: activeRunId, stage: currentStage ?? "idle", current: 0, total: 100, percent: currentPercent, message: "" }
+    ? {
+        run_id: activeRunId,
+        stage: currentStage ?? "idle",
+        current: 0,
+        total: 100,
+        percent: currentPercent,
+        message: "",
+      }
     : null;
 
   function handleCancel(): void {
@@ -350,19 +358,27 @@ export function QueueContainer() {
     try {
       sessionStorage.setItem("gallery:selectedRunId", itemId);
     } catch (err) {
-      console.warn("handleViewInGallery: failed to persist selected run id", err);
+      console.warn(
+        "handleViewInGallery: failed to persist selected run id",
+        err,
+      );
     }
     window.location.hash = "#gallery";
   }
 
-  const handleDownload = useCallback((itemId: string) => {
-    if (!client) return;
-    downloadOutput(client, itemId).then(({ blob, filename }) => {
-      triggerDownload(blob, filename);
-    }).catch((err: unknown) => {
-      console.error("download failed", err);
-    });
-  }, [client]);
+  const handleDownload = useCallback(
+    (itemId: string) => {
+      if (!client) return;
+      downloadOutput(client, itemId)
+        .then(({ blob, filename }) => {
+          triggerDownload(blob, filename);
+        })
+        .catch((err: unknown) => {
+          console.error("download failed", err);
+        });
+    },
+    [client],
+  );
 
   return createElement(QueueSurface, {
     active: { run: activeRunHandle, progress: activeProgress },

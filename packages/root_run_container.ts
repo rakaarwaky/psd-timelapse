@@ -109,7 +109,9 @@ export function loadQueuedRuns(): ReadonlyArray<QueuedRunRecord> {
 }
 
 /** Persist the queued-runs list. Surfaces failures via console.warn. */
-export function persistQueuedRuns(records: ReadonlyArray<QueuedRunRecord>): void {
+export function persistQueuedRuns(
+  records: ReadonlyArray<QueuedRunRecord>,
+): void {
   try {
     if (!isBrowserStorageAvailable()) return;
     window.localStorage.setItem(QUEUED_KEY, JSON.stringify(records));

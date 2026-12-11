@@ -22,9 +22,13 @@ describe("Psd dogfood (skipped when no live service)", () => {
       return;
     }
     const aggregate = createPsdAggregate();
-    const file = new File([new Uint8Array([0x38, 0x42, 0x50, 0x53])], "live.psd", {
-      type: "image/vnd.adobe.photoshop",
-    });
+    const file = new File(
+      [new Uint8Array([0x38, 0x42, 0x50, 0x53])],
+      "live.psd",
+      {
+        type: "image/vnd.adobe.photoshop",
+      },
+    );
     const out = await aggregate.execute({ operation: "validate", file });
     expect(out.operation).toBe("validate");
   });

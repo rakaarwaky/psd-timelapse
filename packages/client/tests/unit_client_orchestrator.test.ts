@@ -210,7 +210,10 @@ describe("ClientOrchestrator", () => {
 
       await orch.inspect("/test.psd", controller.signal);
 
-      const [, signal] = inspect.inspectPsd.mock.calls[0] as [unknown, AbortSignal];
+      const [, signal] = inspect.inspectPsd.mock.calls[0] as [
+        unknown,
+        AbortSignal,
+      ];
       expect(signal).toBe(controller.signal);
     });
 
@@ -274,7 +277,9 @@ describe("ClientOrchestrator", () => {
 
       await orch.startRender("/test.psd", "/custom.mp4");
 
-      const [body] = render.startRender.mock.calls[0] as [{ input_path: string; output_path?: string }];
+      const [body] = render.startRender.mock.calls[0] as [
+        { input_path: string; output_path?: string },
+      ];
       expect(body.output_path).toBe("/custom.mp4");
     });
 
@@ -285,7 +290,9 @@ describe("ClientOrchestrator", () => {
 
       await orch.startRender("/test.psd", null);
 
-      const [body] = render.startRender.mock.calls[0] as [{ input_path: string; output_path?: string }];
+      const [body] = render.startRender.mock.calls[0] as [
+        { input_path: string; output_path?: string },
+      ];
       expect(body.output_path).toBeUndefined();
     });
   });
@@ -298,7 +305,10 @@ describe("ClientOrchestrator", () => {
 
       const result = await orch.checkProgress("run-1");
 
-      expect(render.getView).toHaveBeenCalledWith({ value: "run-1" }, undefined);
+      expect(render.getView).toHaveBeenCalledWith(
+        { value: "run-1" },
+        undefined,
+      );
       expect(result.run_id).toBe("run-1");
       expect(result.stage).toBe("encoding");
       expect(result.current).toBe(50);
@@ -315,7 +325,10 @@ describe("ClientOrchestrator", () => {
 
       const result = await orch.fetchResult("run-1");
 
-      expect(render.getOutputMeta).toHaveBeenCalledWith({ value: "run-1" }, undefined);
+      expect(render.getOutputMeta).toHaveBeenCalledWith(
+        { value: "run-1" },
+        undefined,
+      );
       expect(result.available).toBe(true);
       expect(result.video_path).toBe("/out.mp4");
       expect(result.size_bytes).toBe(1024);
@@ -331,7 +344,10 @@ describe("ClientOrchestrator", () => {
 
       const result = await orch.cancel("run-1");
 
-      expect(render.cancelRender).toHaveBeenCalledWith({ value: "run-1" }, undefined);
+      expect(render.cancelRender).toHaveBeenCalledWith(
+        { value: "run-1" },
+        undefined,
+      );
       expect(result).toBe(true);
     });
 
@@ -358,7 +374,10 @@ describe("ClientOrchestrator", () => {
 
       const result = await orch.retry("run-1");
 
-      expect(render.retryRender).toHaveBeenCalledWith({ value: "run-1" }, undefined);
+      expect(render.retryRender).toHaveBeenCalledWith(
+        { value: "run-1" },
+        undefined,
+      );
       expect(result.runId?.value).toBe("run-2");
       expect(result.state).toBe("validating");
       expect(result.inputPath?.value).toBe("/test.psd");
@@ -425,20 +444,35 @@ describe("ClientOrchestrator", () => {
       const orch = createOrchestrator(createMockInspect(), render, stream);
       const statuses: string[] = [];
       const states: Array<{ stage: string; terminal: boolean }> = [];
-      const progresses: Array<{ run_id: string; stage: string; percent: number }> = [];
-      let completed: { available: boolean; video_path: string | null; size_bytes: number | null; state: string } | null = null;
+      const progresses: Array<{
+        run_id: string;
+        stage: string;
+        percent: number;
+      }> = [];
+      let completed: {
+        available: boolean;
+        video_path: string | null;
+        size_bytes: number | null;
+        state: string;
+      } | null = null;
 
       orch.watchProgress(
         "run-1",
         (s) => statuses.push(s),
         (s) => states.push(s),
         (p) => progresses.push(p),
-        (m) => { completed = m; },
+        (m) => {
+          completed = m;
+        },
         () => {},
       );
 
       // Simulate SSE events
-      streamCb!.onState({ stage: { value: "validating" }, runId: { value: "run-1" }, terminal: { value: false } });
+      streamCb!.onState({
+        stage: { value: "validating" },
+        runId: { value: "run-1" },
+        terminal: { value: false },
+      });
       streamCb!.onProgress(FIXTURE_PROGRESS);
       streamCb!.onTerminal(FIXTURE_RUN_RESULT);
 
@@ -447,16 +481,20 @@ describe("ClientOrchestrator", () => {
       expect(statuses[0]).toBe("connecting");
       expect(statuses).toContain("open");
       expect(states[0]).toEqual({ stage: "validating", terminal: false });
-      expect(progresses[0]).toEqual(expect.objectContaining({
-        run_id: "run-1",
-        stage: "encoding",
-        percent: 50,
-      }));
-      expect(completed).toEqual(expect.objectContaining({
-        available: true,
-        video_path: "/out.mp4",
-        size_bytes: 1024,
-      }));
+      expect(progresses[0]).toEqual(
+        expect.objectContaining({
+          run_id: "run-1",
+          stage: "encoding",
+          percent: 50,
+        }),
+      );
+      expect(completed).toEqual(
+        expect.objectContaining({
+          available: true,
+          video_path: "/out.mp4",
+          size_bytes: 1024,
+        }),
+      );
       expect(statuses).toContain("closed");
     });
 
@@ -482,7 +520,11 @@ describe("ClientOrchestrator", () => {
         },
       );
 
-      const orch = createOrchestrator(createMockInspect(), createMockRender(), stream);
+      const orch = createOrchestrator(
+        createMockInspect(),
+        createMockRender(),
+        stream,
+      );
       const statuses: string[] = [];
       const errors: Error[] = [];
 
@@ -594,7 +636,11 @@ describe("ClientOrchestrator", () => {
       );
 
       // First event has terminal: true
-      streamCb!.onState({ stage: { value: "completed" }, runId: { value: "run-1" }, terminal: { value: true } });
+      streamCb!.onState({
+        stage: { value: "completed" },
+        runId: { value: "run-1" },
+        terminal: { value: true },
+      });
       streamCb!.onTerminal(FIXTURE_RUN_RESULT);
 
       await waitMicrotask();
@@ -623,7 +669,11 @@ describe("ClientOrchestrator", () => {
         },
       );
 
-      const orch = createOrchestrator(createMockInspect(), createMockRender(), stream);
+      const orch = createOrchestrator(
+        createMockInspect(),
+        createMockRender(),
+        stream,
+      );
       const statuses: string[] = [];
       const errors: Error[] = [];
 
@@ -654,7 +704,11 @@ describe("ClientOrchestrator", () => {
       const unsub = vi.fn();
       stream.subscribeEvents.mockReturnValueOnce(unsub);
 
-      const orch = createOrchestrator(createMockInspect(), createMockRender(), stream);
+      const orch = createOrchestrator(
+        createMockInspect(),
+        createMockRender(),
+        stream,
+      );
       const result = orch.watchProgress(
         "run-1",
         () => {},
@@ -672,7 +726,12 @@ describe("ClientOrchestrator", () => {
     it("delegates to systemCapability.getHealth and maps to SystemHealthVO", async () => {
       const system = createMockSystem();
       system.getHealth.mockResolvedValueOnce(FIXTURE_HEALTH);
-      const orch = createOrchestrator(createMockInspect(), createMockRender(), createMockStream(), system);
+      const orch = createOrchestrator(
+        createMockInspect(),
+        createMockRender(),
+        createMockStream(),
+        system,
+      );
 
       const result = await orch.probeHealth();
 
@@ -684,7 +743,12 @@ describe("ClientOrchestrator", () => {
     it("forwards AbortSignal", async () => {
       const system = createMockSystem();
       system.getHealth.mockResolvedValueOnce(FIXTURE_HEALTH);
-      const orch = createOrchestrator(createMockInspect(), createMockRender(), createMockStream(), system);
+      const orch = createOrchestrator(
+        createMockInspect(),
+        createMockRender(),
+        createMockStream(),
+        system,
+      );
       const controller = new AbortController();
 
       await orch.probeHealth(controller.signal);
@@ -698,7 +762,12 @@ describe("ClientOrchestrator", () => {
     it("delegates to systemCapability.getConfig and maps to SystemConfigVO", async () => {
       const system = createMockSystem();
       system.getConfig.mockResolvedValueOnce(FIXTURE_CONFIG);
-      const orch = createOrchestrator(createMockInspect(), createMockRender(), createMockStream(), system);
+      const orch = createOrchestrator(
+        createMockInspect(),
+        createMockRender(),
+        createMockStream(),
+        system,
+      );
 
       const result = await orch.loadConfig();
 
@@ -718,7 +787,12 @@ describe("ClientOrchestrator", () => {
     it("forwards AbortSignal", async () => {
       const system = createMockSystem();
       system.getConfig.mockResolvedValueOnce(FIXTURE_CONFIG);
-      const orch = createOrchestrator(createMockInspect(), createMockRender(), createMockStream(), system);
+      const orch = createOrchestrator(
+        createMockInspect(),
+        createMockRender(),
+        createMockStream(),
+        system,
+      );
       const controller = new AbortController();
 
       await orch.loadConfig(controller.signal);
@@ -736,7 +810,10 @@ describe("ClientOrchestrator", () => {
 
       const result = await orch.inspectFull("/test.psd");
 
-      expect(inspect.inspectPsd).toHaveBeenCalledWith({ input_path: "/test.psd" }, undefined);
+      expect(inspect.inspectPsd).toHaveBeenCalledWith(
+        { input_path: "/test.psd" },
+        undefined,
+      );
       expect(result.has_layers).toBe(true);
       expect(result.width).toBe(1920);
       expect(result.height).toBe(1080);
@@ -760,7 +837,10 @@ describe("ClientOrchestrator", () => {
 
       await orch.inspectFull("/test.psd", controller.signal);
 
-      const [, signal] = inspect.inspectPsd.mock.calls[0] as [unknown, AbortSignal];
+      const [, signal] = inspect.inspectPsd.mock.calls[0] as [
+        unknown,
+        AbortSignal,
+      ];
       expect(signal).toBe(controller.signal);
     });
   });
@@ -774,7 +854,10 @@ describe("ClientOrchestrator", () => {
 
       const result = await orch.downloadOutput("run-1");
 
-      expect(render.getOutput).toHaveBeenCalledWith({ value: "run-1" }, undefined);
+      expect(render.getOutput).toHaveBeenCalledWith(
+        { value: "run-1" },
+        undefined,
+      );
       expect(result.blob).toBe(blob);
       expect(result.filename).toBe("timelapse_run-1.mp4");
       expect(result.sizeBytes).toBe(blob.size);
@@ -782,13 +865,18 @@ describe("ClientOrchestrator", () => {
 
     it("forwards AbortSignal", async () => {
       const render = createMockRender();
-      render.getOutput.mockResolvedValueOnce(new Blob(["x"], { type: "video/mp4" }));
+      render.getOutput.mockResolvedValueOnce(
+        new Blob(["x"], { type: "video/mp4" }),
+      );
       const orch = createOrchestrator(createMockInspect(), render);
       const controller = new AbortController();
 
       await orch.downloadOutput("run-1", controller.signal);
 
-      const [, signal] = render.getOutput.mock.calls[0] as [string, AbortSignal];
+      const [, signal] = render.getOutput.mock.calls[0] as [
+        string,
+        AbortSignal,
+      ];
       expect(signal).toBe(controller.signal);
     });
 
@@ -804,7 +892,9 @@ describe("ClientOrchestrator", () => {
       );
       const orch = createOrchestrator(createMockInspect(), render);
 
-      await expect(orch.downloadOutput("missing")).rejects.toBeInstanceOf(ApiTransportError);
+      await expect(orch.downloadOutput("missing")).rejects.toBeInstanceOf(
+        ApiTransportError,
+      );
     });
   });
 
@@ -812,8 +902,18 @@ describe("ClientOrchestrator", () => {
     it("maps run_id->runId, input_path->inputPath, duration_s->durationSeconds", async () => {
       const render = createMockRender();
       render.listCompletedRuns.mockResolvedValueOnce([
-        { run_id: "run-completed-1", state: "completed", input_path: "design.psd", duration_s: 12.5 },
-        { run_id: "run-failed-1", state: "failed", input_path: "broken.psd", duration_s: 3.0 },
+        {
+          run_id: "run-completed-1",
+          state: "completed",
+          input_path: "design.psd",
+          duration_s: 12.5,
+        },
+        {
+          run_id: "run-failed-1",
+          state: "failed",
+          input_path: "broken.psd",
+          duration_s: 3.0,
+        },
       ]);
       const orch = createOrchestrator(createMockInspect(), render);
 
@@ -821,14 +921,29 @@ describe("ClientOrchestrator", () => {
 
       expect(render.listCompletedRuns).toHaveBeenCalledWith(undefined);
       expect(result).toHaveLength(2);
-      expect(result[0]).toEqual({ runId: "run-completed-1", state: "completed", inputPath: "design.psd", durationSeconds: 12.5 });
-      expect(result[1]).toEqual({ runId: "run-failed-1", state: "failed", inputPath: "broken.psd", durationSeconds: 3.0 });
+      expect(result[0]).toEqual({
+        runId: "run-completed-1",
+        state: "completed",
+        inputPath: "design.psd",
+        durationSeconds: 12.5,
+      });
+      expect(result[1]).toEqual({
+        runId: "run-failed-1",
+        state: "failed",
+        inputPath: "broken.psd",
+        durationSeconds: 3.0,
+      });
     });
 
     it("maps duration_s: null to durationSeconds: null (not 0)", async () => {
       const render = createMockRender();
       render.listCompletedRuns.mockResolvedValueOnce([
-        { run_id: "run-no-duration", state: "completed", input_path: "design.psd", duration_s: null },
+        {
+          run_id: "run-no-duration",
+          state: "completed",
+          input_path: "design.psd",
+          duration_s: null,
+        },
       ]);
       const orch = createOrchestrator(createMockInspect(), render);
 

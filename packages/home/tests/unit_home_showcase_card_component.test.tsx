@@ -40,7 +40,9 @@ describe("HomeShowcaseCard", () => {
 
   it("renders the title, description, and author", () => {
     render(<ShowcaseCard card={CARD} />);
-    expect(screen.getByRole("heading", { name: CARD.title })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: CARD.title }),
+    ).toBeInTheDocument();
     expect(screen.getByText(CARD.description)).toBeInTheDocument();
     expect(screen.getByText(CARD.author)).toBeInTheDocument();
   });

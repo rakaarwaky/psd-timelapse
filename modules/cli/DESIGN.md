@@ -4,19 +4,6 @@
 
 The CLI surface is the local operator boundary for PSD Timelapse. A human or a script invokes `psd-timelapse` with one command and optional flags; the process constructs a fresh container, executes exactly one command, and exits. All subcommands share the same dispatch shape — parse argv, validate the requested file, run the typed aggregate, print a deterministic result — so a script can call any command the same way and a human gets the same answer from the classic form and the interactive studio. Results print to stdout as indented JSON for machine consumption and human-readable text for terminal reading; the two views agree because both come from the same typed response VOs. The surface owns only presentation: it builds request VOs, prints response VOs, and maps failures to a stable exit code plus a shared error envelope. Business logic and controller state live in the feature aggregates.
 
-## Command Set
-
-| Command | Sub | Description |
-|---------|-----|-------------|
-| `render start` | `-i <input.psd> [-o <output.mp4>] [--wait]` | Start a PSD render; returns job ID immediately. Queues behind an active job. |
-| `job list` | | List all active, queued, and terminal jobs, oldest first. |
-| `job status` | `--id <run-id>` | Poll status of one job by ID. |
-| `job cancel` | `--id <run-id>` | Cancel one active or queued job. |
-| `debug` | `<mockup\|ui\|cursor\|inspect> <file.psd> [options]` | Render visual debugging frames and safe-area audits. |
-| `account` | `<create\|list\|delete> [username]` | Manage user accounts (backend-only). |
-| `init` | `[target-dir]` | Initialize .psdtimelapse direct symlink to XDG data. |
-| `studio` | | Interactive terminal studio (launched with no args). |
-
 ## Design Requirements
 
 ### DS-CLI-001: Entry-point and dispatch contract

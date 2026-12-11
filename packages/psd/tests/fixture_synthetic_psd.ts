@@ -18,11 +18,21 @@
 export interface SyntheticLayer {
   readonly name: string;
   readonly visible?: boolean;
-  readonly bounds?: { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number };
+  readonly bounds?: {
+    readonly left: number;
+    readonly top: number;
+    readonly right: number;
+    readonly bottom: number;
+  };
 }
 
 function u32(value: number): number[] {
-  return [(value >>> 24) & 0xff, (value >>> 16) & 0xff, (value >>> 8) & 0xff, value & 0xff];
+  return [
+    (value >>> 24) & 0xff,
+    (value >>> 16) & 0xff,
+    (value >>> 8) & 0xff,
+    value & 0xff,
+  ];
 }
 
 function u16(value: number): number[] {
@@ -104,7 +114,10 @@ export function syntheticPsdFile(
   const file = new File([bytes as unknown as BlobPart], name, {
     type: "application/octet-stream",
   });
-  if (typeof (file as unknown as { arrayBuffer?: unknown }).arrayBuffer !== "function") {
+  if (
+    typeof (file as unknown as { arrayBuffer?: unknown }).arrayBuffer !==
+    "function"
+  ) {
     Object.defineProperty(file, "arrayBuffer", {
       value: () => Promise.resolve(bytes.slice().buffer),
       configurable: true,

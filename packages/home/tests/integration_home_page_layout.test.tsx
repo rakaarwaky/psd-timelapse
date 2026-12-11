@@ -23,7 +23,7 @@ function renderLayout() {
       workflow={layoutSlot("workflow")}
       cta={layoutSlot("cta")}
       footer={layoutSlot("footer")}
-    />
+    />,
   );
 }
 
@@ -36,7 +36,9 @@ describe("HomePageLayout integration", () => {
     const sections = main.querySelectorAll("section[data-testid]");
     expect(sections).toHaveLength(7);
 
-    const ids = Array.from(sections).map((el) => el.getAttribute("data-testid"));
+    const ids = Array.from(sections).map((el) =>
+      el.getAttribute("data-testid"),
+    );
     expect(ids).toEqual([
       "header",
       "hero",

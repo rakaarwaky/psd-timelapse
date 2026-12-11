@@ -69,7 +69,9 @@ export class PsdValidate implements IPsdValidateProtocol {
     if (!validateMagicBytes(bytes)) {
       this.recordAudit("INVALID_FORMAT", file);
       throw new PsdValidationError(
-        { value: `Invalid PSD format: missing 8BPS magic bytes in ${file.name}` },
+        {
+          value: `Invalid PSD format: missing 8BPS magic bytes in ${file.name}`,
+        },
         { value: "INVALID_FORMAT" },
       );
     }
@@ -92,7 +94,10 @@ export class PsdValidate implements IPsdValidateProtocol {
         layerCount,
       };
     } catch (err) {
-      const code = err instanceof PsdValidationError ? err.code.value : "PSD_VALIDATION_ERROR";
+      const code =
+        err instanceof PsdValidationError
+          ? err.code.value
+          : "PSD_VALIDATION_ERROR";
       this.recordAudit(code, file);
       throw err;
     }
@@ -109,7 +114,10 @@ export class PsdValidate implements IPsdValidateProtocol {
     try {
       return await parsePsdFileUtility(file);
     } catch (err) {
-      const code = err instanceof PsdValidationError ? err.code.value : "PSD_VALIDATION_ERROR";
+      const code =
+        err instanceof PsdValidationError
+          ? err.code.value
+          : "PSD_VALIDATION_ERROR";
       this.recordAudit(code, file);
       throw err;
     }
@@ -122,13 +130,21 @@ export class PsdValidate implements IPsdValidateProtocol {
     try {
       validateFileHeader(file);
     } catch (err) {
-      const code = err instanceof PsdValidationError ? err.code.value : "PSD_VALIDATION_ERROR";
+      const code =
+        err instanceof PsdValidationError
+          ? err.code.value
+          : "PSD_VALIDATION_ERROR";
       this.recordAudit(code, file);
       throw err;
     }
   }
 
   private recordAudit(code: string, file: File): void {
-    this.audit?.record({ code, fileName: file.name, sizeBytes: file.size, at: Date.now() });
+    this.audit?.record({
+      code,
+      fileName: file.name,
+      sizeBytes: file.size,
+      at: Date.now(),
+    });
   }
 }

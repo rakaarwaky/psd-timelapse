@@ -21,7 +21,13 @@ function makePsdFile(name: string, magic: boolean = true): File {
     const bytes = new Uint8Array([0, 0, 0, 0]);
     const file = new File([bytes], name, { type: "image/vnd.adobe.photoshop" });
     Object.defineProperty(file, "arrayBuffer", {
-      value: async () => Promise.resolve(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)),
+      value: async () =>
+        Promise.resolve(
+          bytes.buffer.slice(
+            bytes.byteOffset,
+            bytes.byteOffset + bytes.byteLength,
+          ),
+        ),
       configurable: true,
     });
     return file;
@@ -64,9 +70,24 @@ describe("Psd integration: parse → validate → edit → preview", () => {
       height: 1080,
       layerCount: 3,
       layers: [
-        { id: "layer-0", name: "A", visible: true, bounds: { x: 0, y: 0, width: 100, height: 100 } },
-        { id: "layer-1", name: "B", visible: true, bounds: { x: 0, y: 0, width: 100, height: 100 } },
-        { id: "layer-2", name: "C", visible: true, bounds: { x: 0, y: 0, width: 100, height: 100 } },
+        {
+          id: "layer-0",
+          name: "A",
+          visible: true,
+          bounds: { x: 0, y: 0, width: 100, height: 100 },
+        },
+        {
+          id: "layer-1",
+          name: "B",
+          visible: true,
+          bounds: { x: 0, y: 0, width: 100, height: 100 },
+        },
+        {
+          id: "layer-2",
+          name: "C",
+          visible: true,
+          bounds: { x: 0, y: 0, width: 100, height: 100 },
+        },
       ],
     };
 
@@ -76,7 +97,11 @@ describe("Psd integration: parse → validate → edit → preview", () => {
       fromIndex: 0,
       toIndex: 2,
     });
-    expect(rearranged.document?.layers.map((l) => l.name)).toEqual(["B", "C", "A"]);
+    expect(rearranged.document?.layers.map((l) => l.name)).toEqual([
+      "B",
+      "C",
+      "A",
+    ]);
 
     const hidden = await aggregate.execute({
       operation: "toggle_visibility",
@@ -84,7 +109,9 @@ describe("Psd integration: parse → validate → edit → preview", () => {
       layerId: "layer-1",
       visible: false,
     });
-    expect(hidden.document?.layers.find((l) => l.id === "layer-1")?.visible).toBe(false);
+    expect(
+      hidden.document?.layers.find((l) => l.id === "layer-1")?.visible,
+    ).toBe(false);
 
     const removed = await aggregate.execute({
       operation: "remove_layer",

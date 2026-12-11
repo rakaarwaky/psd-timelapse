@@ -30,7 +30,9 @@ export function ShellLayout({
   footer,
   className,
 }: ShellLayoutProps) {
-  const shellClass = className ? `pt-shell pt-app-page ${className}` : "pt-shell pt-app-page";
+  const shellClass = className
+    ? `pt-shell pt-app-page ${className}`
+    : "pt-shell pt-app-page";
 
   return (
     <div className={shellClass}>

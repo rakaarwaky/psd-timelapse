@@ -435,8 +435,10 @@ export function QueueSurface({
   ariaLabelCompleted,
 }: QueueSurfaceProps) {
   const [pausedRunIds, setPausedRunIds] = useState<Set<string>>(new Set());
-  const [visibleQueued, setVisibleQueued] = useState<readonly QueuedItem[]>(queued);
-  const [visibleCompleted, setVisibleCompleted] = useState<readonly CompletedItem[]>(completed);
+  const [visibleQueued, setVisibleQueued] =
+    useState<readonly QueuedItem[]>(queued);
+  const [visibleCompleted, setVisibleCompleted] =
+    useState<readonly CompletedItem[]>(completed);
 
   // Sync state with props so parent rerenders or transitions (idle -> active -> completed) propagate cleanly
   useEffect(() => {

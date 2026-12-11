@@ -14,7 +14,13 @@
  * AES103 prefix: unit_
  */
 
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import {
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  act,
+} from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 
 import { ClientProvider } from "../../shell/src/surface_client_hook";
@@ -60,7 +66,10 @@ function makeEmptyLayerInfoPsd(name = "empty-layer-info.psd"): File {
   bytes[21] = 0xc8; // width = 200
   bytes[37] = 0x00; // layer and mask info length = 0
   const file = new File([bytes], name, { type: "application/octet-stream" });
-  if (typeof (file as unknown as { arrayBuffer?: unknown }).arrayBuffer !== "function") {
+  if (
+    typeof (file as unknown as { arrayBuffer?: unknown }).arrayBuffer !==
+    "function"
+  ) {
     Object.defineProperty(file, "arrayBuffer", {
       value: () => Promise.resolve(bytes.buffer),
       configurable: true,
@@ -72,7 +81,10 @@ function makeEmptyLayerInfoPsd(name = "empty-layer-info.psd"): File {
 function makeCorruptPsd(name = "corrupt.psd"): File {
   const bytes = new Uint8Array([0x00, 0x01, 0x02, 0x03]);
   const file = new File([bytes], name, { type: "application/octet-stream" });
-  if (typeof (file as unknown as { arrayBuffer?: unknown }).arrayBuffer !== "function") {
+  if (
+    typeof (file as unknown as { arrayBuffer?: unknown }).arrayBuffer !==
+    "function"
+  ) {
     Object.defineProperty(file, "arrayBuffer", {
       value: () => Promise.resolve(bytes.buffer),
       configurable: true,
@@ -84,7 +96,10 @@ function makeCorruptPsd(name = "corrupt.psd"): File {
 function makeNonPsd(name = "notes.txt"): File {
   const bytes = new Uint8Array([0x41, 0x42]);
   const file = new File([bytes], name, { type: "text/plain" });
-  if (typeof (file as unknown as { arrayBuffer?: unknown }).arrayBuffer !== "function") {
+  if (
+    typeof (file as unknown as { arrayBuffer?: unknown }).arrayBuffer !==
+    "function"
+  ) {
     Object.defineProperty(file, "arrayBuffer", {
       value: () => Promise.resolve(bytes.buffer),
       configurable: true,
@@ -155,29 +170,31 @@ function createMockPsdAggregate(
   overrides?: Partial<IPsdAggregate>,
 ): IPsdAggregate & { execute: ReturnType<typeof vi.fn> } {
   const realAggregate = createPsdAggregate();
-  const execute = vi.fn(async (input: PsdExecuteInput): Promise<PsdExecuteOutput> => {
-    if (input.operation === "validate" && input.file) {
-      try {
-        const doc = await parsePsdFile(input.file);
-        const validation: PsdValidationVO = {
-          valid: doc.layerCount > 0,
-          errors: doc.layerCount > 0 ? [] : ["no layers"],
-          summary: { source: "mock-aggregate" },
-          layerCount: doc.layerCount,
-        };
-        return { operation: "validate", validation };
-      } catch (err: unknown) {
-        const validation: PsdValidationVO = {
-          valid: false,
-          errors: [err instanceof Error ? err.message : String(err)],
-          summary: {},
-          layerCount: 0,
-        };
-        return { operation: "validate", validation };
+  const execute = vi.fn(
+    async (input: PsdExecuteInput): Promise<PsdExecuteOutput> => {
+      if (input.operation === "validate" && input.file) {
+        try {
+          const doc = await parsePsdFile(input.file);
+          const validation: PsdValidationVO = {
+            valid: doc.layerCount > 0,
+            errors: doc.layerCount > 0 ? [] : ["no layers"],
+            summary: { source: "mock-aggregate" },
+            layerCount: doc.layerCount,
+          };
+          return { operation: "validate", validation };
+        } catch (err: unknown) {
+          const validation: PsdValidationVO = {
+            valid: false,
+            errors: [err instanceof Error ? err.message : String(err)],
+            summary: {},
+            layerCount: 0,
+          };
+          return { operation: "validate", validation };
+        }
       }
-    }
-    return realAggregate.execute(input);
-  });
+      return realAggregate.execute(input);
+    },
+  );
   return {
     execute,
     ...overrides,
@@ -213,7 +230,9 @@ describe("StudioContainer — client-side PSD wiring (PR-3)", () => {
     const psd = createMockPsdAggregate();
     renderWithClientAndPsd(client, psd);
 
-    const fileInput = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+    const fileInput = screen.getByTestId(
+      "studio-canvas-file-input",
+    ) as HTMLInputElement;
     act(() => {
       setFileInputValue(fileInput, makePsdFile("design.psd", 3));
     });
@@ -237,7 +256,9 @@ describe("StudioContainer — client-side PSD wiring (PR-3)", () => {
     const psd = createMockPsdAggregate();
     renderWithClientAndPsd(client, psd);
 
-    const fileInput = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+    const fileInput = screen.getByTestId(
+      "studio-canvas-file-input",
+    ) as HTMLInputElement;
     act(() => {
       setFileInputValue(fileInput, makeNonPsd("notes.txt"));
     });
@@ -261,7 +282,9 @@ describe("StudioContainer — client-side PSD wiring (PR-3)", () => {
     const psd = createMockPsdAggregate();
     renderWithClientAndPsd(client, psd);
 
-    const fileInput = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+    const fileInput = screen.getByTestId(
+      "studio-canvas-file-input",
+    ) as HTMLInputElement;
     act(() => {
       setFileInputValue(fileInput, makeCorruptPsd("corrupt.psd"));
     });
@@ -285,9 +308,14 @@ describe("StudioContainer — client-side PSD wiring (PR-3)", () => {
     const psd = createMockPsdAggregate();
     renderWithClientAndPsd(client, psd);
 
-    const fileInput = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+    const fileInput = screen.getByTestId(
+      "studio-canvas-file-input",
+    ) as HTMLInputElement;
     act(() => {
-      setFileInputValue(fileInput, makeEmptyLayerInfoPsd("empty-layer-info.psd"));
+      setFileInputValue(
+        fileInput,
+        makeEmptyLayerInfoPsd("empty-layer-info.psd"),
+      );
     });
 
     // A zero-length Layer and Mask Information section is a valid empty
@@ -310,7 +338,9 @@ describe("StudioContainer — client-side PSD wiring (PR-3)", () => {
     const psd = createMockPsdAggregate();
     renderWithClientAndPsd(client, psd);
 
-    const fileInput = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+    const fileInput = screen.getByTestId(
+      "studio-canvas-file-input",
+    ) as HTMLInputElement;
     act(() => {
       setFileInputValue(fileInput, makePsdFile("render-me.psd", 2));
     });
@@ -322,7 +352,9 @@ describe("StudioContainer — client-side PSD wiring (PR-3)", () => {
       { timeout: 2000 },
     );
 
-    const renderBtn = screen.getByRole("button", { name: /play_arrow RENDER/i });
+    const renderBtn = screen.getByRole("button", {
+      name: /play_arrow RENDER/i,
+    });
     fireEvent.click(renderBtn);
 
     await waitFor(
@@ -332,15 +364,20 @@ describe("StudioContainer — client-side PSD wiring (PR-3)", () => {
       { timeout: 2000 },
     );
 
-    const calls = (client.execute as ReturnType<typeof vi.fn>).mock.calls as unknown[][];
-    const ops = calls.map((call) => (call[0] as { operation: string }).operation);
+    const calls = (client.execute as ReturnType<typeof vi.fn>).mock
+      .calls as unknown[][];
+    const ops = calls.map(
+      (call) => (call[0] as { operation: string }).operation,
+    );
     const uploadIdx = ops.indexOf("upload_file");
     const renderIdx = ops.indexOf("start_render");
     expect(uploadIdx).toBeGreaterThanOrEqual(0);
     expect(renderIdx).toBeGreaterThanOrEqual(0);
     expect(uploadIdx).toBeLessThan(renderIdx);
 
-    const renderCall = calls.find((call) => (call[0] as { operation: string }).operation === "start_render");
+    const renderCall = calls.find(
+      (call) => (call[0] as { operation: string }).operation === "start_render",
+    );
     expect(renderCall![0]).toEqual(
       expect.objectContaining({
         operation: "start_render",
@@ -354,10 +391,14 @@ describe("StudioContainer — client-side PSD wiring (PR-3)", () => {
     const psd = createMockPsdAggregate();
     renderWithClientAndPsd(client, psd);
 
-    const pathInput = screen.getByTestId("studio-server-path-input") as HTMLInputElement;
+    const pathInput = screen.getByTestId(
+      "studio-server-path-input",
+    ) as HTMLInputElement;
     fireEvent.change(pathInput, { target: { value: "/srv/psd/advanced.psd" } });
 
-    const renderBtn = screen.getByRole("button", { name: /play_arrow RENDER/i });
+    const renderBtn = screen.getByRole("button", {
+      name: /play_arrow RENDER/i,
+    });
     fireEvent.click(renderBtn);
 
     await waitFor(
@@ -367,11 +408,16 @@ describe("StudioContainer — client-side PSD wiring (PR-3)", () => {
       { timeout: 2000 },
     );
 
-    const calls2 = (client.execute as ReturnType<typeof vi.fn>).mock.calls as unknown[][];
-    const ops2 = calls2.map((call) => (call[0] as { operation: string }).operation);
+    const calls2 = (client.execute as ReturnType<typeof vi.fn>).mock
+      .calls as unknown[][];
+    const ops2 = calls2.map(
+      (call) => (call[0] as { operation: string }).operation,
+    );
     expect(ops2).not.toContain("upload_file");
 
-    const renderCall2 = calls2.find((call) => (call[0] as { operation: string }).operation === "start_render");
+    const renderCall2 = calls2.find(
+      (call) => (call[0] as { operation: string }).operation === "start_render",
+    );
     expect(renderCall2![0]).toEqual(
       expect.objectContaining({
         operation: "start_render",
@@ -385,7 +431,9 @@ describe("StudioContainer — client-side PSD wiring (PR-3)", () => {
     const psd = createMockPsdAggregate();
     renderWithClientAndPsd(client, psd);
 
-    const renderBtn = screen.getByRole("button", { name: /play_arrow RENDER/i });
+    const renderBtn = screen.getByRole("button", {
+      name: /play_arrow RENDER/i,
+    });
     fireEvent.click(renderBtn);
 
     expect(screen.getByTestId("studio-server-path-error")).toHaveTextContent(
@@ -399,7 +447,12 @@ describe("StudioContainer — client-side PSD wiring (PR-3)", () => {
   it("handlePickFile renders the real decoded layer names from inspect_full", async () => {
     // Defect A validation: the panel must show the actual layer names the
     // backend decoded from the PSD, not a synthetic "Layer N" placeholder.
-    const realNames = ["mockup only hoodie", "design left", "design right", "design center"];
+    const realNames = [
+      "mockup only hoodie",
+      "design left",
+      "design right",
+      "design center",
+    ];
     const realInspectDoc = {
       has_layers: true,
       width: 1500,
@@ -429,7 +482,9 @@ describe("StudioContainer — client-side PSD wiring (PR-3)", () => {
     const psd = createMockPsdAggregate();
     renderWithClientAndPsd(client, psd);
 
-    const fileInput = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+    const fileInput = screen.getByTestId(
+      "studio-canvas-file-input",
+    ) as HTMLInputElement;
     act(() => {
       setFileInputValue(fileInput, makePsdFile("real.psd", 4));
     });
@@ -453,7 +508,9 @@ describe("StudioContainer — client-side PSD wiring (PR-3)", () => {
     const psd = createMockPsdAggregate();
     renderWithClientAndPsd(client, psd);
 
-    const pathInput = screen.getByTestId("studio-server-path-input") as HTMLInputElement;
+    const pathInput = screen.getByTestId(
+      "studio-server-path-input",
+    ) as HTMLInputElement;
     fireEvent.change(pathInput, { target: { value: "/srv/psd/manual.psd" } });
 
     const inspectBtn = screen.getByTestId("studio-server-path-inspect-btn");
@@ -474,7 +531,9 @@ describe("StudioContainer — client-side PSD wiring (PR-3)", () => {
     const psd = createMockPsdAggregate();
     renderWithClientAndPsd(client, psd);
 
-    const fileInput = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+    const fileInput = screen.getByTestId(
+      "studio-canvas-file-input",
+    ) as HTMLInputElement;
     act(() => {
       setFileInputValue(fileInput, makePsdFile("multi.psd", 3));
     });
@@ -519,7 +578,9 @@ describe("StudioContainer — client-side PSD wiring (PR-3)", () => {
     const psd = createMockPsdAggregate();
     renderWithClientAndPsd(client, psd);
 
-    const fileInput = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+    const fileInput = screen.getByTestId(
+      "studio-canvas-file-input",
+    ) as HTMLInputElement;
     act(() => {
       setFileInputValue(fileInput, makePsdFile("order.psd", 3));
     });
@@ -560,9 +621,9 @@ describe("StudioContainer — client-side PSD wiring (PR-3)", () => {
     });
 
     // The order should now be Layer 2, Layer 3, Layer 1
-    const renderedRows = screen.getAllByRole("listitem").filter((el) =>
-      el.className.includes("pt-studio-sidebar-layer-row"),
-    );
+    const renderedRows = screen
+      .getAllByRole("listitem")
+      .filter((el) => el.className.includes("pt-studio-sidebar-layer-row"));
     expect(renderedRows[0]).toHaveTextContent("Layer 2");
     expect(renderedRows[1]).toHaveTextContent("Layer 3");
     expect(renderedRows[2]).toHaveTextContent("Layer 1");
@@ -604,8 +665,12 @@ describe("StudioContainer — client-side PSD wiring (PR-3)", () => {
     const psd = createMockPsdAggregate();
     renderWithClientAndPsd(client, psd);
 
-    const pathInput = screen.getByTestId("studio-server-path-input") as HTMLInputElement;
-    fireEvent.change(pathInput, { target: { value: "/srv/psd/inspected.psd" } });
+    const pathInput = screen.getByTestId(
+      "studio-server-path-input",
+    ) as HTMLInputElement;
+    fireEvent.change(pathInput, {
+      target: { value: "/srv/psd/inspected.psd" },
+    });
 
     const inspectBtn = screen.getByTestId("studio-server-path-inspect-btn");
     fireEvent.click(inspectBtn);

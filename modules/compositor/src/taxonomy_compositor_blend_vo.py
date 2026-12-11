@@ -4,7 +4,7 @@
 blend modes (multiply, screen, overlay, color_burn). The CPU software
 rasterizer (``modules.shared.src.utility_software_rasterizer``) and the GPU
 rasterizer's CPU-composite fallback
-(``modules.renderer.src.utility_gpu_rasterizer``) both call this so their
+(``modules.renderer.src.capabilities_gpu_rasterizer``) both call this so their
 per-channel results stay numerically identical.
 
 The home is taxonomy, not utility, for the same AES201 reason as the other

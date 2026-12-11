@@ -11,7 +11,10 @@
  * taxonomy + contract(protocol) only; never imports other capabilities.
  */
 
-import type { LayerIndexVO, PsdDocumentVO } from "../../shared/src/psd/taxonomy_psd_vo.js";
+import type {
+  LayerIndexVO,
+  PsdDocumentVO,
+} from "../../shared/src/psd/taxonomy_psd_vo.js";
 import type { IPsdLayerRearrangeProtocol } from "../../shared/src/psd/contract_psd_protocol.js";
 
 // ─── Block 1: Module Declaration ───
@@ -19,7 +22,11 @@ import type { IPsdLayerRearrangeProtocol } from "../../shared/src/psd/contract_p
 // ─── Block 2: Module Contract ───
 
 export class PsdLayerRearrange implements IPsdLayerRearrangeProtocol {
-  rearrangeLayers(document: PsdDocumentVO, fromIndex: LayerIndexVO, toIndex: LayerIndexVO): PsdDocumentVO {
+  rearrangeLayers(
+    document: PsdDocumentVO,
+    fromIndex: LayerIndexVO,
+    toIndex: LayerIndexVO,
+  ): PsdDocumentVO {
     const layers = document.layers.slice();
     const count = layers.length;
     if (count === 0) {

@@ -15,7 +15,8 @@ function makePsdFile(name: string): File {
     type: "image/vnd.adobe.photoshop",
   });
   Object.defineProperty(file, "arrayBuffer", {
-    value: async () => Promise.resolve(new Uint8Array([0x38, 0x42, 0x50, 0x53]).buffer),
+    value: async () =>
+      Promise.resolve(new Uint8Array([0x38, 0x42, 0x50, 0x53]).buffer),
     configurable: true,
   });
   return file;

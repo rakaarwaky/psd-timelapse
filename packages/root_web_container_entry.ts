@@ -29,9 +29,7 @@ import { loadCompletedRuns, COMPLETED_KEY } from "./root_run_container.js";
 // ---------------------------------------------------------------------------
 
 /** Map a persisted completed-run record into a surface CompletedItem. */
-export function completedItemFromStorage(
-  r: CompletedRunRecord,
-): CompletedItem {
+export function completedItemFromStorage(r: CompletedRunRecord): CompletedItem {
   return {
     id: r.id,
     inputPath: "",
@@ -85,7 +83,8 @@ export function mergeCompletedRuns(
     }
     byId.set(item.id, {
       ...existing,
-      inputPath: item.inputPath !== undefined ? item.inputPath : existing.inputPath,
+      inputPath:
+        item.inputPath !== undefined ? item.inputPath : existing.inputPath,
       durationSeconds:
         item.durationSeconds !== undefined && item.durationSeconds !== 0
           ? item.durationSeconds
@@ -193,11 +192,15 @@ export async function startRender(
   const runId =
     typeof handleRunId === "string"
       ? handleRunId
-      : ((handleRunId as unknown as { value?: string } | undefined)?.value ?? "");
+      : ((handleRunId as unknown as { value?: string } | undefined)?.value ??
+        "");
   return { runId };
 }
 
-export async function cancelRun(client: IClientAggregate, runId: string): Promise<void> {
+export async function cancelRun(
+  client: IClientAggregate,
+  runId: string,
+): Promise<void> {
   await client.execute({ operation: "cancel", runId: { value: runId } });
 }
 
@@ -205,7 +208,10 @@ export async function downloadOutput(
   client: IClientAggregate,
   runId: string,
 ): Promise<RenderDownloadVO> {
-  const out = await client.execute({ operation: "download_output", runId: { value: runId } });
+  const out = await client.execute({
+    operation: "download_output",
+    runId: { value: runId },
+  });
   return out.download ?? { blob: new Blob([]), filename: "", sizeBytes: 0 };
 }
 
@@ -213,7 +219,10 @@ export async function inspectFull(
   client: IClientAggregate,
   path: string,
 ): Promise<InspectFullVO> {
-  const out = await client.execute({ operation: "inspect_full", inputPath: { value: path } });
+  const out = await client.execute({
+    operation: "inspect_full",
+    inputPath: { value: path },
+  });
   return out.inspectFull!;
 }
 

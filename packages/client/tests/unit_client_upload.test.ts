@@ -19,7 +19,9 @@ import type {
 
 describe("ClientUpload", () => {
   it("posts multipart FormData to ROUTE_UPLOAD", async () => {
-    const mockPost = vi.fn().mockResolvedValue({ path: "/ws/uploads/uuid.psd" });
+    const mockPost = vi
+      .fn()
+      .mockResolvedValue({ path: "/ws/uploads/uuid.psd" });
     const mockTransport: IClientTransportProtocol = {
       get: vi.fn(),
       post: mockPost,
@@ -30,7 +32,11 @@ describe("ClientUpload", () => {
     const result = await upload.uploadFile(file);
 
     expect(mockPost).toHaveBeenCalledOnce();
-    const [path, body] = mockPost.mock.calls[0] as [ClientRoutePathVO, FormData, AbortSignal | undefined];
+    const [path, body] = mockPost.mock.calls[0] as [
+      ClientRoutePathVO,
+      FormData,
+      AbortSignal | undefined,
+    ];
     expect(path.value).toBe("/upload");
     expect(body).toBeInstanceOf(FormData);
     expect((body as FormData).get("file")).toBe(file);
@@ -50,7 +56,9 @@ describe("ClientUpload", () => {
   });
 
   it("allows uppercase .PSD extension", async () => {
-    const mockPost = vi.fn().mockResolvedValue({ path: "/ws/uploads/uuid.psd" });
+    const mockPost = vi
+      .fn()
+      .mockResolvedValue({ path: "/ws/uploads/uuid.psd" });
     const mockTransport: IClientTransportProtocol = {
       get: vi.fn(),
       post: mockPost,
@@ -68,16 +76,17 @@ describe("ClientUpload", () => {
     };
     const upload = new ClientUpload({ transport: mockTransport });
 
-    await expect(
-      upload.uploadFile(new File(["data"], "")),
-    ).rejects.toThrow(ClientError);
+    await expect(upload.uploadFile(new File(["data"], ""))).rejects.toThrow(
+      ClientError,
+    );
   });
 });
 
 describe("Orchestrator upload_file dispatch", () => {
-  function makeOrchestrator(
-    mockUploadPost: ReturnType<typeof vi.fn>,
-  ): { orchestrator: ClientOrchestrator; mockUploadPost: ReturnType<typeof vi.fn> } {
+  function makeOrchestrator(mockUploadPost: ReturnType<typeof vi.fn>): {
+    orchestrator: ClientOrchestrator;
+    mockUploadPost: ReturnType<typeof vi.fn>;
+  } {
     const orchestrator = new ClientOrchestrator({
       inspect: { inspectPsd: vi.fn() } as never,
       render: {} as never,
@@ -115,7 +124,9 @@ describe("Orchestrator upload_file dispatch", () => {
     const { orchestrator } = makeOrchestrator(
       vi.fn().mockResolvedValue({ path: "/ws/uploads/uuid.psd" }),
     );
-    const result = await orchestrator.uploadFile(new File(["psd"], "design.psd"));
+    const result = await orchestrator.uploadFile(
+      new File(["psd"], "design.psd"),
+    );
     expect(result).toEqual({ path: "/ws/uploads/uuid.psd" });
   });
 });

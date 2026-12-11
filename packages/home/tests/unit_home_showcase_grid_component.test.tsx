@@ -40,14 +40,22 @@ function renderGrid(props: Partial<{ cards: HomeShowcaseCard[] }> = {}) {
     cards: [CARD_A, CARD_B],
     ...props,
   };
-  render(<ShowcaseGrid eyebrow={base.eyebrow} heading={base.heading} cards={base.cards} />);
+  render(
+    <ShowcaseGrid
+      eyebrow={base.eyebrow}
+      heading={base.heading}
+      cards={base.cards}
+    />,
+  );
 }
 
 describe("ShowcaseGrid unit", () => {
   it("renders eyebrow, heading, and all cards", () => {
     renderGrid();
     expect(screen.getByText("Showcase")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Featured Timelapses" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Featured Timelapses" }),
+    ).toBeInTheDocument();
 
     const cardA = screen.getByRole("link", { name: `Preview ${CARD_A.title}` });
     expect(cardA).toHaveAttribute("href", CARD_A.previewHref);
@@ -78,7 +86,9 @@ describe("ShowcaseGrid unit", () => {
   it("renders heading and eyebrow but zero cards when cards is empty", () => {
     renderGrid({ cards: [] });
     expect(screen.getByText("Showcase")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Featured Timelapses" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Featured Timelapses" }),
+    ).toBeInTheDocument();
     expect(screen.queryAllByRole("link")).toHaveLength(0);
   });
 });

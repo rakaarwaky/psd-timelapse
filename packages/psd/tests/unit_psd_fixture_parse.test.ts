@@ -65,7 +65,9 @@ describe("parse real PSD fixtures", () => {
     // The raw signed-int16 count includes section dividers; parsePsdLayers
     // drops the unnamed ones, so the front-shirt file yields 4 real layers
     // and the pants file yields 2 real layers from a raw count of 3.
-    expect(parsePsdLayerCount(readFixture("sycan-front-shirt.psd"), "front")).toBe(4);
+    expect(
+      parsePsdLayerCount(readFixture("sycan-front-shirt.psd"), "front"),
+    ).toBe(4);
     expect(parsePsdLayerCount(readFixture("sycan-pants.psd"), "pants")).toBe(3);
   });
 });

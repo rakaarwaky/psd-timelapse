@@ -29,7 +29,10 @@ export class ClientError extends Error {
     status?: StatusCodeVO,
     cause?: CauseVO,
   ) {
-    super(message.value, cause !== undefined ? { cause: cause.value } : undefined);
+    super(
+      message.value,
+      cause !== undefined ? { cause: cause.value } : undefined,
+    );
     this.name = "ClientError";
     this.code = code;
     this.retryable = retryable;
@@ -64,7 +67,13 @@ export class ApiTransportError extends ClientError {
 // ── Network ──────────────────────────────────────────────
 export class NetworkConnectionError extends ClientError {
   constructor(message: MessageVO, cause?: CauseVO) {
-    super(message, { value: "NETWORK_CONNECTION_ERROR" }, { value: true }, undefined, cause);
+    super(
+      message,
+      { value: "NETWORK_CONNECTION_ERROR" },
+      { value: true },
+      undefined,
+      cause,
+    );
     this.name = "NetworkConnectionError";
   }
 }
@@ -72,7 +81,13 @@ export class NetworkConnectionError extends ClientError {
 // ── SSE stream ───────────────────────────────────────────
 export class ServerStreamError extends ClientError {
   constructor(message: MessageVO, cause?: CauseVO) {
-    super(message, { value: "STREAM_ERROR" }, { value: true }, undefined, cause);
+    super(
+      message,
+      { value: "STREAM_ERROR" },
+      { value: true },
+      undefined,
+      cause,
+    );
     this.name = "ServerStreamError";
   }
 }

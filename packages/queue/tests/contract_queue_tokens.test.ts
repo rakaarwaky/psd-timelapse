@@ -47,10 +47,7 @@ const TEXT_TOKENS = [
   "--pt-muted",
 ];
 
-const TYPOGRAPHY_TOKENS = [
-  "--pt-font-sans",
-  "--pt-font-mono",
-];
+const TYPOGRAPHY_TOKENS = ["--pt-font-sans", "--pt-font-mono"];
 
 const RADIUS_TOKENS = [
   "--pt-radius-sm",
@@ -77,11 +74,7 @@ const BREAKPOINT_TOKENS = [
   "--pt-breakpoint-studio-desktop",
 ];
 
-const MOTION_TOKENS = [
-  "--pt-duration-fast",
-  "--pt-duration-base",
-  "--pt-ease",
-];
+const MOTION_TOKENS = ["--pt-duration-fast", "--pt-duration-base", "--pt-ease"];
 
 const ALL_TOKENS = [
   ...SURFACE_TOKENS,

@@ -90,9 +90,7 @@ export function LoginSurface({
         ) : null}
 
         <div className="pt-login-field">
-          <label htmlFor="pt-login-username">
-            Username
-          </label>
+          <label htmlFor="pt-login-username">Username</label>
           <input
             id="pt-login-username"
             data-testid="login-username"
@@ -108,9 +106,7 @@ export function LoginSurface({
         </div>
 
         <div className="pt-login-field">
-          <label htmlFor="pt-login-password">
-            Password
-          </label>
+          <label htmlFor="pt-login-password">Password</label>
           <input
             id="pt-login-password"
             data-testid="login-password"

@@ -30,7 +30,11 @@ const MAGIC = new Uint8Array([0x38, 0x42, 0x50, 0x53]); // "8BPS"
  * and Mask Information section (immediately after the 4-byte layer-info
  * length prefix), matching the PSD spec and parsePsdLayerCount().
  */
-function makeMinimalPsd(layerCount: number, width = 100, height = 50): Uint8Array {
+function makeMinimalPsd(
+  layerCount: number,
+  width = 100,
+  height = 50,
+): Uint8Array {
   const layers = Array.from({ length: layerCount }, (_, i) => ({
     name: `Layer ${i + 1}`,
   }));
@@ -42,7 +46,9 @@ describe("PsdValidate", () => {
 
   describe("validatePsdFile", () => {
     it("returns valid=true with the real layer count for a structurally valid .psd file", async () => {
-      const result = await validate.validatePsdFile(makeFile("test.psd", makeMinimalPsd(3)));
+      const result = await validate.validatePsdFile(
+        makeFile("test.psd", makeMinimalPsd(3)),
+      );
       expect(result.valid).toBe(true);
       expect(result.errors).toEqual([]);
       expect(result.layerCount).toBe(3);
@@ -57,7 +63,9 @@ describe("PsdValidate", () => {
 
     it("throws PsdValidationError INVALID_FORMAT for bad magic bytes", async () => {
       await expect(
-        validate.validatePsdFile(makeFile("test.psd", new Uint8Array([0, 0, 0, 0]))),
+        validate.validatePsdFile(
+          makeFile("test.psd", new Uint8Array([0, 0, 0, 0])),
+        ),
       ).rejects.toMatchObject({ code: { value: "INVALID_FORMAT" } });
     });
 
@@ -68,7 +76,9 @@ describe("PsdValidate", () => {
       bytes[35] = 0;
       bytes[36] = 0;
       bytes[37] = 0;
-      const result = await validate.validatePsdFile(makeFile("empty.psd", bytes));
+      const result = await validate.validatePsdFile(
+        makeFile("empty.psd", bytes),
+      );
       expect(result.valid).toBe(true);
       expect(result.errors).toEqual([]);
       expect(result.layerCount).toBe(0);
@@ -89,13 +99,18 @@ describe("PsdValidate", () => {
     it("throws TRUNCATED_LAYER_INFO when the file is too short to contain the section lengths", async () => {
       // only the 26-byte header, no length fields after it
       await expect(
-        validate.validatePsdFile(makeFile("short.psd", makeMinimalPsd(1).slice(0, 26))),
+        validate.validatePsdFile(
+          makeFile("short.psd", makeMinimalPsd(1).slice(0, 26)),
+        ),
       ).rejects.toMatchObject({ code: { value: "TRUNCATED_LAYER_INFO" } });
     });
 
     it("throws PsdValidationError FILE_TOO_LARGE above MAX_PSD_FILE_SIZE_BYTES without reading the file", async () => {
       const big = makeFile("huge.psd", MAGIC);
-      Object.defineProperty(big, "size", { value: 500_000_001, configurable: true });
+      Object.defineProperty(big, "size", {
+        value: 500_000_001,
+        configurable: true,
+      });
       let read = false;
       Object.defineProperty(big, "arrayBuffer", {
         value: async () => {
@@ -111,7 +126,9 @@ describe("PsdValidate", () => {
     });
 
     it("includes file info in the summary", async () => {
-      const result = await validate.validatePsdFile(makeFile("design.psd", makeMinimalPsd(2)));
+      const result = await validate.validatePsdFile(
+        makeFile("design.psd", makeMinimalPsd(2)),
+      );
       expect(result.summary).toHaveProperty("name", "design.psd");
       expect(result.summary).toHaveProperty("sizeBytes");
       expect(result.summary).toHaveProperty("type");
@@ -121,24 +138,43 @@ describe("PsdValidate", () => {
   describe("security audit sink", () => {
     it("emits exactly one event per rejection without logging file contents", async () => {
       const events: PsdSecurityAuditEventVO[] = [];
-      const audited = new PsdValidate({ audit: { record: (e) => events.push(e) } });
+      const audited = new PsdValidate({
+        audit: { record: (e) => events.push(e) },
+      });
       await expect(
-        audited.validatePsdFile(makeFile("test.psd", new Uint8Array([0, 0, 0, 0]))),
+        audited.validatePsdFile(
+          makeFile("test.psd", new Uint8Array([0, 0, 0, 0])),
+        ),
       ).rejects.toBeInstanceOf(PsdValidationError);
       expect(events).toHaveLength(1);
-      expect(events[0]).toMatchObject({ code: "INVALID_FORMAT", fileName: "test.psd" });
+      expect(events[0]).toMatchObject({
+        code: "INVALID_FORMAT",
+        fileName: "test.psd",
+      });
       expect(typeof events[0].sizeBytes).toBe("number");
       expect(typeof events[0].at).toBe("number");
       // no file contents leaked into the event
-      expect(Object.keys(events[0]).sort()).toEqual(["at", "code", "fileName", "sizeBytes"]);
+      expect(Object.keys(events[0]).sort()).toEqual([
+        "at",
+        "code",
+        "fileName",
+        "sizeBytes",
+      ]);
     });
 
     it("emits one FILE_TOO_LARGE event for an oversized file", async () => {
       const events: PsdSecurityAuditEventVO[] = [];
-      const audited = new PsdValidate({ audit: { record: (e) => events.push(e) } });
+      const audited = new PsdValidate({
+        audit: { record: (e) => events.push(e) },
+      });
       const big = makeFile("huge.psd", MAGIC);
-      Object.defineProperty(big, "size", { value: 500_000_001, configurable: true });
-      await expect(audited.validatePsdFile(big)).rejects.toMatchObject({ code: { value: "FILE_TOO_LARGE" } });
+      Object.defineProperty(big, "size", {
+        value: 500_000_001,
+        configurable: true,
+      });
+      await expect(audited.validatePsdFile(big)).rejects.toMatchObject({
+        code: { value: "FILE_TOO_LARGE" },
+      });
       expect(events).toHaveLength(1);
       expect(events[0].code).toBe("FILE_TOO_LARGE");
     });
@@ -146,7 +182,9 @@ describe("PsdValidate", () => {
 
   describe("parsePsdFile", () => {
     it("parses a valid file into a document with the real layer count", async () => {
-      const doc = await validate.parsePsdFile(makeFile("design.psd", makeMinimalPsd(4)));
+      const doc = await validate.parsePsdFile(
+        makeFile("design.psd", makeMinimalPsd(4)),
+      );
       expect(doc.layerCount).toBe(4);
       expect(doc.layers).toHaveLength(4);
     });
@@ -169,8 +207,18 @@ describe("PsdValidate", () => {
       height: 1080,
       layerCount: 2,
       layers: [
-        { id: "layer-0", name: "Layer 1", visible: true, bounds: { x: 0, y: 0, width: 100, height: 100 } },
-        { id: "layer-1", name: "Layer 2", visible: false, bounds: { x: 0, y: 0, width: 100, height: 100 } },
+        {
+          id: "layer-0",
+          name: "Layer 1",
+          visible: true,
+          bounds: { x: 0, y: 0, width: 100, height: 100 },
+        },
+        {
+          id: "layer-1",
+          name: "Layer 2",
+          visible: false,
+          bounds: { x: 0, y: 0, width: 100, height: 100 },
+        },
       ],
     } as const;
 
@@ -185,7 +233,9 @@ describe("PsdValidate", () => {
       const bad = { ...doc, layerCount: 5 };
       const result = validate.validatePsdDocument(bad);
       expect(result.valid).toBe(false);
-      expect(result.errors).toContain("Declared layerCount 5 != actual layers 2");
+      expect(result.errors).toContain(
+        "Declared layerCount 5 != actual layers 2",
+      );
     });
   });
 });

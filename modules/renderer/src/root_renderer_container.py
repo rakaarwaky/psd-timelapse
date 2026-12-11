@@ -49,51 +49,6 @@ from modules.renderer.src.taxonomy_renderer_vo import (
 
 _LOGGER = logging.getLogger(__name__)
 
-_gpu_release: Callable[[], None] | None
-_gpu_render_frame: (
-    Callable[..., Image.Image] | None
-)  # render_frame(scene_frame: SceneFrame, surface_manager: SurfaceImageResolver | None)
-_gpu_render_batch: Callable[..., list[Image.Image]] | None
-_gpu_render_batch_np: (
-    Callable[..., list[np.ndarray]] | None
-)  # render_batch_np(scene_frames, surface_manager=...)
-_gpu_render_interp: (
-    Callable[..., Image.Image] | None
-)  # render_interp(start, end, progress, surface_manager=...)
-_gpu_render_batch_accumulated: (
-    Callable[..., Image.Image] | None
-)  # render_batch_accumulated(frames, weights, surface_manager=...)
-
-try:
-    from modules.renderer.src.utility_gpu_rasterizer import (
-        release as _gpu_release,
-    )
-    from modules.renderer.src.utility_gpu_rasterizer import (
-        render_batch as _gpu_render_batch,
-    )
-    from modules.renderer.src.utility_gpu_rasterizer import (
-        render_batch_accumulated as _gpu_render_batch_accumulated,
-    )
-    from modules.renderer.src.utility_gpu_rasterizer import (
-        render_batch_interp as _gpu_render_interp,
-    )
-    from modules.renderer.src.utility_gpu_rasterizer import (
-        render_batch_np as _gpu_render_batch_np,
-    )
-    from modules.renderer.src.utility_gpu_rasterizer import (
-        render_frame as _gpu_render_frame,
-    )
-except (ImportError, AttributeError):
-    # PyOpenGL raises ImportError when the package is absent and
-    # AttributeError (None.platform.eglQueryString) when the native
-    # libEGL/libGL shared objects are missing — both mean "no GPU path".
-    _gpu_release = None
-    _gpu_render_frame = None
-    _gpu_render_batch = None
-    _gpu_render_batch_np = None
-    _gpu_render_interp = None
-    _gpu_render_batch_accumulated = None
-
 
 def _cpu_fn(
     surface_manager: ISurfaceManagerProtocol,
@@ -132,6 +87,16 @@ def _select_raster_backend(
     if os.environ.get("PSD_RASTER_BACKEND", "").strip().lower() == "cpu":
         _LOGGER.info("raster backend forced to CPU via PSD_RASTER_BACKEND")
         return (_cpu_fn(surface_manager), None, None, None, None, None)
+
+    # Resolve GPU functions through the capability layer (AES205 fix).
+    from modules.renderer.src.capabilities_frame_rasterizer import (
+        _gpu_release,
+        _gpu_render_batch,
+        _gpu_render_batch_accumulated,
+        _gpu_render_batch_np,
+        _gpu_render_frame,
+        _gpu_render_interp,
+    )
 
     if _gpu_render_frame is None:
         _LOGGER.warning("PyOpenGL not installed; using CPU software rasterizer")

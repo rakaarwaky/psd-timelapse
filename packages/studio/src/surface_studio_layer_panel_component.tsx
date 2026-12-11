@@ -46,9 +46,7 @@ export interface StudioLayerPanelProps {
 }
 
 function hiddenLayerIds(layers: readonly StudioLayerRow[]): Set<string> {
-  return new Set(
-    layers.filter((l) => !l.visible).map((l) => l.id),
-  );
+  return new Set(layers.filter((l) => !l.visible).map((l) => l.id));
 }
 
 export function StudioLayerPanel({
@@ -65,8 +63,8 @@ export function StudioLayerPanel({
     () => controlledActiveLayerId ?? layers?.[0]?.id ?? "",
   );
   const activeLayerId = controlledActiveLayerId ?? internalActiveLayerId;
-  const [hiddenIds, setHiddenIds] = useState<Set<string>>(
-    () => hiddenLayerIds(layers ?? []),
+  const [hiddenIds, setHiddenIds] = useState<Set<string>>(() =>
+    hiddenLayerIds(layers ?? []),
   );
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -224,7 +222,12 @@ export function StudioLayerPanel({
               strokeWidth="1.5"
               strokeLinejoin="round"
             />
-            <path d="M3 9h18M3 15h18M9 3v18" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            <path
+              d="M3 9h18M3 15h18M9 3v18"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
           </svg>
           <span className="pt-studio-sidebar-layers-title">LAYERS</span>
           <span className="pt-studio-sidebar-layers-count">
@@ -259,7 +262,10 @@ export function StudioLayerPanel({
           ) : null}
         </div>
 
-        <ul className="pt-studio-sidebar-layers-list pt-glass-scrollbar" aria-label="Layer stack">
+        <ul
+          className="pt-studio-sidebar-layers-list pt-glass-scrollbar"
+          aria-label="Layer stack"
+        >
           {rawLayers.length === 0 ? (
             <li
               className="pt-studio-sidebar-layer-empty"
@@ -309,7 +315,9 @@ export function StudioLayerPanel({
                   onClick={() => handleSelect(layer.id)}
                 >
                   <span className="pt-studio-sidebar-layer-id">{layer.id}</span>
-                  <span className="pt-studio-sidebar-layer-label">{layer.label}</span>
+                  <span className="pt-studio-sidebar-layer-label">
+                    {layer.label}
+                  </span>
                   {layer.classification ? (
                     <span
                       className="pt-studio-sidebar-layer-class"
@@ -368,7 +376,10 @@ export function StudioLayerPanel({
                         onKeyDown={(e) => {
                           if (e.key === "Enter" || e.key === " ") {
                             e.preventDefault();
-                            handleRemove(layer.id, e as unknown as ReactMouseEvent);
+                            handleRemove(
+                              layer.id,
+                              e as unknown as ReactMouseEvent,
+                            );
                           }
                         }}
                       >

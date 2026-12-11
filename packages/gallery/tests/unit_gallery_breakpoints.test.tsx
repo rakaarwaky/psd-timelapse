@@ -22,7 +22,9 @@ describe("GallerySurface — responsive breakpoints (DS-GALLERY-007)", () => {
   const css = readFileSync(cssPath, "utf8");
 
   it("declares a single-column base grid", () => {
-    expect(css).toMatch(/\.pt-gallery-grid\s*\{[^}]*grid-template-columns:\s*1fr/);
+    expect(css).toMatch(
+      /\.pt-gallery-grid\s*\{[^}]*grid-template-columns:\s*1fr/,
+    );
   });
 
   it("declares a 2-column breakpoint at >=640px", () => {

@@ -30,9 +30,7 @@ import {
   clearSessionToken,
   hasSessionToken,
 } from "./shared/src/common/utility_auth_session.js";
-import {
-  login,
-} from "./root_web_container_entry.js";
+import { login } from "./root_web_container_entry.js";
 
 // Home surfaces
 import { HomeHero } from "./home/src/surface_home_hero_view";
@@ -58,15 +56,9 @@ import { ShellLayout } from "./shell/src/surface_shell_layout";
 import { LoginSurface } from "./auth/src/index";
 
 // Smart containers (extracted to keep this entry file under AES301).
-import {
-  QueueContainer,
-} from "./root_web_queue_container.js";
-import {
-  StudioContainer,
-} from "./root_web_studio_container.js";
-import {
-  GalleryContainer,
-} from "./root_web_gallery_container.js";
+import { QueueContainer } from "./root_web_queue_container.js";
+import { StudioContainer } from "./root_web_studio_container.js";
+import { GalleryContainer } from "./root_web_gallery_container.js";
 
 // Shared header re-exported for AES506 surface-orphan compliance.
 export { HeaderMenu };
@@ -128,7 +120,10 @@ function HomeRoot() {
       if (event.shiftKey && (active === first || !modal.contains(active))) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && (active === last || !modal.contains(active))) {
+      } else if (
+        !event.shiftKey &&
+        (active === last || !modal.contains(active))
+      ) {
         event.preventDefault();
         first.focus();
       }
@@ -159,29 +154,29 @@ function HomeRoot() {
   });
 
   const hero = createElement(HomeHero, {
-      headline: "Layered PSD",
-      headlineAccent: "Cinematic Timelapse.",
-      subhead:
-        "Instant apparel timelapses from your Photoshop layers. 1080p 60 FPS.",
-      primaryCta: {
-        label: "Open Studio",
-        icon: "play_circle",
-        href: "#studio",
-        variant: "white",
-      },
-      secondaryCta: {
-        label: "Examples",
-        icon: "visibility",
-        href: "#showcase",
-        variant: "subtle",
-      },
-      metrics: [
-        { value: "60 FPS", label: "Smooth Motion" },
-        { value: "1080p", label: "Full HD" },
-        { value: "< 15s", label: "Cloud Render" },
-      ],
-      canvasLabel: "STUDIO_CANVAS // HOODIE_01.psd",
-    });
+    headline: "Layered PSD",
+    headlineAccent: "Cinematic Timelapse.",
+    subhead:
+      "Instant apparel timelapses from your Photoshop layers. 1080p 60 FPS.",
+    primaryCta: {
+      label: "Open Studio",
+      icon: "play_circle",
+      href: "#studio",
+      variant: "white",
+    },
+    secondaryCta: {
+      label: "Examples",
+      icon: "visibility",
+      href: "#showcase",
+      variant: "subtle",
+    },
+    metrics: [
+      { value: "60 FPS", label: "Smooth Motion" },
+      { value: "1080p", label: "Full HD" },
+      { value: "< 15s", label: "Cloud Render" },
+    ],
+    canvasLabel: "STUDIO_CANVAS // HOODIE_01.psd",
+  });
 
   const page = createElement(HomePageLayout, {
     header,
@@ -230,8 +225,7 @@ function HomeRoot() {
           duration: "00:22",
           layerBadge: "HOODIE // 12 LAYERS",
           title: "Streetwear Oversize Hoodie",
-          description:
-            "Dropped shoulder, kangaroo pocket & plastisol print.",
+          description: "Dropped shoulder, kangaroo pocket & plastisol print.",
           author: "Devin Atelier",
           previewHref: "#showcase",
         },
@@ -243,8 +237,7 @@ function HomeRoot() {
           duration: "00:18",
           layerBadge: "JACKET // 24 LAYERS",
           title: "Cyberpunk Techwear Bomber",
-          description:
-            "Waterproof zippers, utility webbing & reflective trim.",
+          description: "Waterproof zippers, utility webbing & reflective trim.",
           author: "Kuro Studio",
           previewHref: "#showcase",
         },
@@ -266,8 +259,7 @@ function HomeRoot() {
     workflow: createElement(HomeWorkflow, {
       eyebrow: "Workflow",
       heading: "Three Steps From PSD to Video",
-      description:
-        "From raw PSD file to finished video in under 60 seconds.",
+      description: "From raw PSD file to finished video in under 60 seconds.",
       steps: [
         {
           number: "01",

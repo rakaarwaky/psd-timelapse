@@ -13,7 +13,10 @@ import type {
   LayerVO,
   ParsedLayerVO,
 } from "./taxonomy_psd_vo.js";
-import { MAX_PSD_FILE_SIZE_BYTES, MAX_LAYER_COUNT } from "./taxonomy_psd_constant.js";
+import {
+  MAX_PSD_FILE_SIZE_BYTES,
+  MAX_LAYER_COUNT,
+} from "./taxonomy_psd_constant.js";
 import { PsdValidationError } from "./taxonomy_psd_error.js";
 
 // ── Magic bytes ────────────────────────────────────────────
@@ -72,16 +75,24 @@ export function validatePsdDocument(document: PsdDocumentVO): {
 } {
   const errors: string[] = [];
   if (document.layerCount > MAX_LAYER_COUNT) {
-    errors.push(`Layer count ${document.layerCount} exceeds max ${MAX_LAYER_COUNT}`);
+    errors.push(
+      `Layer count ${document.layerCount} exceeds max ${MAX_LAYER_COUNT}`,
+    );
   }
   if (document.layers.length !== document.layerCount) {
-    errors.push(`Declared layerCount ${document.layerCount} != actual layers ${document.layers.length}`);
+    errors.push(
+      `Declared layerCount ${document.layerCount} != actual layers ${document.layers.length}`,
+    );
   }
   const valid = errors.length === 0;
   return {
     valid,
     errors,
-    summary: { layerCount: document.layers.length, width: document.width, height: document.height },
+    summary: {
+      layerCount: document.layers.length,
+      width: document.width,
+      height: document.height,
+    },
     layerCount: document.layers.length,
   };
 }
@@ -90,13 +101,17 @@ export function validatePsdDocument(document: PsdDocumentVO): {
 export function validateFileHeader(file: File): void {
   if (!hasPsdExtension(file.name)) {
     throw new PsdValidationError(
-      { value: `Unsupported file extension. Only .psd is supported: ${file.name}` },
+      {
+        value: `Unsupported file extension. Only .psd is supported: ${file.name}`,
+      },
       { value: "INVALID_EXTENSION" },
     );
   }
   if (file.size > MAX_PSD_FILE_SIZE_BYTES) {
     throw new PsdValidationError(
-      { value: `PSD file too large: ${file.size} bytes (max ${MAX_PSD_FILE_SIZE_BYTES})` },
+      {
+        value: `PSD file too large: ${file.size} bytes (max ${MAX_PSD_FILE_SIZE_BYTES})`,
+      },
       { value: "FILE_TOO_LARGE" },
     );
   }
@@ -111,10 +126,16 @@ export async function readFileBytes(file: File): Promise<Uint8Array> {
 // ── Header / section walk ──────────────────────────────────
 
 /** Read a big-endian uint32 at `offset`; throws when the read would run past EOF. */
-function readUint32BE(bytes: Uint8Array, offset: number, fileLabel: string): number {
+function readUint32BE(
+  bytes: Uint8Array,
+  offset: number,
+  fileLabel: string,
+): number {
   if (offset + 4 > bytes.length) {
     throw new PsdValidationError(
-      { value: `Invalid PSD file: truncated before the layer and mask info section in ${fileLabel}` },
+      {
+        value: `Invalid PSD file: truncated before the layer and mask info section in ${fileLabel}`,
+      },
       { value: "TRUNCATED_LAYER_INFO" },
     );
   }
@@ -149,21 +170,35 @@ export function readLayerInfoSection(
 ): { offset: number; length: number } {
   if (bytes.length < MIN_HEADER_BYTES) {
     throw new PsdValidationError(
-      { value: `Invalid PSD file: truncated before the layer and mask info section in ${fileLabel}` },
+      {
+        value: `Invalid PSD file: truncated before the layer and mask info section in ${fileLabel}`,
+      },
       { value: "TRUNCATED_LAYER_INFO" },
     );
   }
-  const colorModeDataLength = readUint32BE(bytes, COLOR_MODE_DATA_LENGTH_OFFSET, fileLabel);
-  const imageResourcesLengthOffset = COLOR_MODE_DATA_LENGTH_OFFSET + 4 + colorModeDataLength;
-  const imageResourcesLength = readUint32BE(bytes, imageResourcesLengthOffset, fileLabel);
+  const colorModeDataLength = readUint32BE(
+    bytes,
+    COLOR_MODE_DATA_LENGTH_OFFSET,
+    fileLabel,
+  );
+  const imageResourcesLengthOffset =
+    COLOR_MODE_DATA_LENGTH_OFFSET + 4 + colorModeDataLength;
+  const imageResourcesLength = readUint32BE(
+    bytes,
+    imageResourcesLengthOffset,
+    fileLabel,
+  );
   const layerInfoLengthOffset =
     imageResourcesLengthOffset + 4 + imageResourcesLength;
   const layerInfoLength = readUint32BE(bytes, layerInfoLengthOffset, fileLabel);
   const offset = layerInfoLengthOffset + LAYER_INFO_LENGTH_FIELD_SIZE;
   if (offset + layerInfoLength > bytes.length) {
     throw new PsdValidationError(
-      { value: `Invalid PSD file: layer and mask info section is truncated in ${fileLabel} ` +
-        `(section end ${offset + layerInfoLength} exceeds file size ${bytes.length})` },
+      {
+        value:
+          `Invalid PSD file: layer and mask info section is truncated in ${fileLabel} ` +
+          `(section end ${offset + layerInfoLength} exceeds file size ${bytes.length})`,
+      },
       { value: "TRUNCATED_LAYER_INFO" },
     );
   }
@@ -182,7 +217,10 @@ export function readLayerInfoSection(
  * or too short to hold a count, and TRUNCATED_LAYER_INFO when it runs
  * past EOF.
  */
-export function parsePsdLayerCount(bytes: Uint8Array, fileLabel: string): number {
+export function parsePsdLayerCount(
+  bytes: Uint8Array,
+  fileLabel: string,
+): number {
   const { offset, length } = readLayerInfoSection(bytes, fileLabel);
   // A zero-length Layer and Mask Information section is a valid PSD with no
   // layers (empty document), not a corrupt file.
@@ -194,7 +232,9 @@ export function parsePsdLayerCount(bytes: Uint8Array, fileLabel: string): number
   const countOffset = offset + LAYER_INFO_LENGTH_FIELD_SIZE;
   if (countOffset + 2 > offset + length) {
     throw new PsdValidationError(
-      { value: `Invalid PSD file: layer and mask info section is missing or empty in ${fileLabel}` },
+      {
+        value: `Invalid PSD file: layer and mask info section is missing or empty in ${fileLabel}`,
+      },
       { value: "EMPTY_LAYER_INFO" },
     );
   }
@@ -203,7 +243,9 @@ export function parsePsdLayerCount(bytes: Uint8Array, fileLabel: string): number
   const layerCount = Math.abs(raw > 0x7fff ? raw - 0x10000 : raw);
   if (layerCount > MAX_LAYER_COUNT) {
     throw new PsdValidationError(
-      { value: `Layer count ${layerCount} exceeds max ${MAX_LAYER_COUNT} in ${fileLabel}` },
+      {
+        value: `Layer count ${layerCount} exceeds max ${MAX_LAYER_COUNT} in ${fileLabel}`,
+      },
       { value: "LAYER_COUNT_EXCEEDS_MAX" },
     );
   }
@@ -318,13 +360,13 @@ function readLayerRecord(
 
   // Channel count (int16), then channel info (6 bytes each).
   if (rec + 2 > bytes.length) return recordEnd;
-  const channelCount =
-    ((bytes[rec] << 8) | bytes[rec + 1]) & 0xffff;
+  const channelCount = ((bytes[rec] << 8) | bytes[rec + 1]) & 0xffff;
   rec += 2;
   rec += channelCount * LAYER_CHANNEL_INFO_BYTES;
 
   // Signature (4s), blend key (4s), opacity, clipping, flags, filler.
-  if (rec + LAYER_RECORD_FIXED_FIELDS_AFTER_CHANNELS > bytes.length) return recordEnd;
+  if (rec + LAYER_RECORD_FIXED_FIELDS_AFTER_CHANNELS > bytes.length)
+    return recordEnd;
   rec += 8; // signature + blend key
   const opacity = bytes[rec];
   const clipping = bytes[rec + 1];
@@ -402,7 +444,10 @@ function readUnicodeName(bytes: Uint8Array, from: number): string | null {
     if (!(bytes[p] === 0x38 && bytes[p + 1] === 0x42)) break;
     const key = bytes.subarray(p + 4, p + 8);
     if (
-      key[0] === 0x6c && key[1] === 0x75 && key[2] === 0x6e && key[3] === 0x69
+      key[0] === 0x6c &&
+      key[1] === 0x75 &&
+      key[2] === 0x6e &&
+      key[3] === 0x69
     ) {
       // `luni`: 4-byte char count + UTF-16BE chars.
       const charCount = readUint32BE(bytes, p + 12, "psd");
@@ -436,7 +481,9 @@ function decodeUtf16BE(bytes: Uint8Array): string {
 }
 
 /** Serialize a PsdDocumentVO back to a Blob (optional/v1-deferred output). */
-export async function serializePsdDocument(document: PsdDocumentVO): Promise<Blob> {
+export async function serializePsdDocument(
+  document: PsdDocumentVO,
+): Promise<Blob> {
   const json = JSON.stringify(document);
   return new Blob([json], { type: "application/json" });
 }

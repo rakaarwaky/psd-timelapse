@@ -14,7 +14,13 @@
  * the unknown-layerId rejection in handleToggleVisibility.
  */
 
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import {
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  act,
+} from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 
 import { ClientProvider } from "../../shell/src/surface_client_hook";
@@ -42,9 +48,9 @@ interface LandingCapture {
 // Captured by the StudioLanding mock below so a test can invoke the
 // container's onToggleVisibility callback directly with a fabricated id
 // (the unknown-layerId guard's negative branch is unreachable via the DOM).
-const landingCapture: LandingCapture = vi.hoisted(
-  () => ({ onToggleVisibility: undefined }),
-);
+const landingCapture: LandingCapture = vi.hoisted(() => ({
+  onToggleVisibility: undefined,
+}));
 
 vi.mock("../src/surface_studio_landing_component", async (importOriginal) => {
   const actual =
@@ -53,9 +59,7 @@ vi.mock("../src/surface_studio_landing_component", async (importOriginal) => {
     >();
   return {
     ...actual,
-    StudioLanding: (props: {
-      onToggleVisibility?: StudioToggleFn;
-    }) => {
+    StudioLanding: (props: { onToggleVisibility?: StudioToggleFn }) => {
       landingCapture.onToggleVisibility = props.onToggleVisibility;
       return actual.StudioLanding(props);
     },
@@ -95,29 +99,31 @@ function createMockPsdAggregate(
   overrides?: Partial<IPsdAggregate>,
 ): IPsdAggregate & { execute: ReturnType<typeof vi.fn> } {
   const realAggregate = createPsdAggregate();
-  const execute = vi.fn(async (input: PsdExecuteInput): Promise<PsdExecuteOutput> => {
-    if (input.operation === "validate" && input.file) {
-      try {
-        const doc = await parsePsdFile(input.file);
-        const validation: PsdValidationVO = {
-          valid: doc.layerCount > 0,
-          errors: doc.layerCount > 0 ? [] : ["no layers"],
-          summary: { source: "mock-aggregate" },
-          layerCount: doc.layerCount,
-        };
-        return { operation: "validate", validation };
-      } catch (err: unknown) {
-        const validation: PsdValidationVO = {
-          valid: false,
-          errors: [err instanceof Error ? err.message : String(err)],
-          summary: {},
-          layerCount: 0,
-        };
-        return { operation: "validate", validation };
+  const execute = vi.fn(
+    async (input: PsdExecuteInput): Promise<PsdExecuteOutput> => {
+      if (input.operation === "validate" && input.file) {
+        try {
+          const doc = await parsePsdFile(input.file);
+          const validation: PsdValidationVO = {
+            valid: doc.layerCount > 0,
+            errors: doc.layerCount > 0 ? [] : ["no layers"],
+            summary: { source: "mock-aggregate" },
+            layerCount: doc.layerCount,
+          };
+          return { operation: "validate", validation };
+        } catch (err: unknown) {
+          const validation: PsdValidationVO = {
+            valid: false,
+            errors: [err instanceof Error ? err.message : String(err)],
+            summary: {},
+            layerCount: 0,
+          };
+          return { operation: "validate", validation };
+        }
       }
-    }
-    return realAggregate.execute(input);
-  });
+      return realAggregate.execute(input);
+    },
+  );
   return {
     execute,
     ...overrides,
@@ -150,9 +156,9 @@ describe("safeErrorMessage — fallback logic (G4)", () => {
   });
 
   it("replaces any other Error with the fallback (backend detail)", () => {
-    expect(safeErrorMessage(new Error("/srv/psd/secret.psd not found"), FALLBACK)).toBe(
-      FALLBACK,
-    );
+    expect(
+      safeErrorMessage(new Error("/srv/psd/secret.psd not found"), FALLBACK),
+    ).toBe(FALLBACK);
     expect(
       safeErrorMessage(new Error("psd_tools: KeyError 'channels'"), FALLBACK),
     ).toBe(FALLBACK);
@@ -197,7 +203,9 @@ describe("StudioContainer — error paths (G4)", () => {
     const psd = createMockPsdAggregate();
     renderWithClientAndPsd(client, psd);
 
-    const fileInput = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+    const fileInput = screen.getByTestId(
+      "studio-canvas-file-input",
+    ) as HTMLInputElement;
     act(() => {
       setFileInputValue(fileInput, makePsdFile("no-path.psd", 2));
     });
@@ -247,7 +255,9 @@ describe("StudioContainer — error paths (G4)", () => {
     const psd = createMockPsdAggregate();
     renderWithClientAndPsd(client, psd);
 
-    const pathInput = screen.getByTestId("studio-server-path-input") as HTMLInputElement;
+    const pathInput = screen.getByTestId(
+      "studio-server-path-input",
+    ) as HTMLInputElement;
     fireEvent.change(pathInput, { target: { value: "/srv/psd/one.psd" } });
     fireEvent.click(screen.getByTestId("studio-server-path-inspect-btn"));
 
@@ -307,7 +317,9 @@ describe("StudioContainer — error paths (G4)", () => {
     const psd = createMockPsdAggregate();
     renderWithClientAndPsd(client, psd);
 
-    const pathInput = screen.getByTestId("studio-server-path-input") as HTMLInputElement;
+    const pathInput = screen.getByTestId(
+      "studio-server-path-input",
+    ) as HTMLInputElement;
     fireEvent.change(pathInput, { target: { value: "/srv/psd/one.psd" } });
     fireEvent.click(screen.getByTestId("studio-server-path-inspect-btn"));
 
@@ -317,27 +329,32 @@ describe("StudioContainer — error paths (G4)", () => {
 
     // The container has wired its onToggleVisibility into StudioLanding.
     const toggle = landingCapture.onToggleVisibility as
-      | StudioToggleFn
-      | undefined;
+      StudioToggleFn | undefined;
     if (!toggle) {
       throw new Error("container did not wire onToggleVisibility");
     }
 
     // Drive the guard's negative branch: an id that is not in the active
     // document. The container must reject it before the aggregate sees it.
-    const callsBefore = (psd.execute as ReturnType<typeof vi.fn>).mock.calls.length;
+    const callsBefore = (psd.execute as ReturnType<typeof vi.fn>).mock.calls
+      .length;
     act(() => {
       toggle("layer-999", false);
     });
 
     // The aggregate's toggle_visibility op is never reached...
-    const toggleCalls = (psd.execute as ReturnType<typeof vi.fn>).mock.calls.filter(
-      (call) => (call[0] as { operation?: string }).operation === "toggle_visibility",
+    const toggleCalls = (
+      psd.execute as ReturnType<typeof vi.fn>
+    ).mock.calls.filter(
+      (call) =>
+        (call[0] as { operation?: string }).operation === "toggle_visibility",
     );
     expect(toggleCalls).toHaveLength(0);
     // ...and the container surfaces the safe error naming the bad id.
     const error = await screen.findByTestId("studio-server-path-error");
-    expect(error).toHaveTextContent("Layer layer-999 is not part of the active document");
+    expect(error).toHaveTextContent(
+      "Layer layer-999 is not part of the active document",
+    );
     expect((psd.execute as ReturnType<typeof vi.fn>).mock.calls.length).toBe(
       callsBefore,
     );

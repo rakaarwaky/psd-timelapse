@@ -114,7 +114,9 @@ describe("GallerySurface — recent grid", () => {
 
   it("shows 0 Files when featured is set but recent is empty", () => {
     renderGallery({ featured: makeFeatured(), recent: [], completedCount: 1 });
-    expect(screen.getByRole("region", { name: "Featured render" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Featured render" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("0 Files")).toBeInTheDocument();
   });
 
@@ -132,7 +134,12 @@ describe("GallerySurface — action callbacks", () => {
   it("invokes onPlay when play button is clicked on recent card", async () => {
     const onPlay = vi.fn();
     const recent = [makeItem({ id: "r1", title: "Bomber" })];
-    renderGallery({ featured: makeFeatured(), recent, completedCount: 2, onPlay });
+    renderGallery({
+      featured: makeFeatured(),
+      recent,
+      completedCount: 2,
+      onPlay,
+    });
     const btn = screen.getByRole("button", { name: "Play Bomber" });
     await userEvent.click(btn);
     expect(onPlay).toHaveBeenCalledWith("r1");
@@ -141,7 +148,12 @@ describe("GallerySurface — action callbacks", () => {
   it("invokes onDownload when download button is clicked on recent card", async () => {
     const onDownload = vi.fn(async () => {});
     const recent = [makeItem({ id: "r1", title: "Bomber" })];
-    renderGallery({ featured: makeFeatured(), recent, completedCount: 2, onDownload });
+    renderGallery({
+      featured: makeFeatured(),
+      recent,
+      completedCount: 2,
+      onDownload,
+    });
     const btn = screen.getByRole("button", { name: "Download Bomber" });
     await userEvent.click(btn);
     expect(onDownload).toHaveBeenCalledWith("r1");
@@ -165,12 +177,20 @@ describe("GallerySurface — video player modal", () => {
     const playBtn = screen.getByRole("button", { name: "Play Bomber" });
     await userEvent.click(playBtn);
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByTestId("gallery-video-loading")).toBeInTheDocument();
+    expect(
+      within(dialog).getByTestId("gallery-video-loading"),
+    ).toBeInTheDocument();
     expect(within(dialog).queryByRole("video")).not.toBeInTheDocument();
   });
 
   it("renders <video> element when videoUrl is present", async () => {
-    const recent = [makeItem({ id: "r1", title: "Bomber", videoUrl: "blob:http://localhost/test" })];
+    const recent = [
+      makeItem({
+        id: "r1",
+        title: "Bomber",
+        videoUrl: "blob:http://localhost/test",
+      }),
+    ];
     renderGallery({ featured: makeFeatured(), recent, completedCount: 2 });
     const playBtn = screen.getByRole("button", { name: "Play Bomber" });
     await userEvent.click(playBtn);
@@ -192,14 +212,22 @@ describe("GallerySurface — video player modal", () => {
     await userEvent.click(playBtn);
 
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByTestId("gallery-video-loading")).toBeInTheDocument();
+    expect(
+      within(dialog).getByTestId("gallery-video-loading"),
+    ).toBeInTheDocument();
     expect(dialog.querySelector("video")).toBeNull();
 
     // Simulate lazy videoUrl resolution prop update
     rerender(
       createElement(GallerySurface, {
         featured: makeFeatured(),
-        recent: [makeItem({ id: "r1", title: "Bomber", videoUrl: "blob:http://localhost/resolved" })],
+        recent: [
+          makeItem({
+            id: "r1",
+            title: "Bomber",
+            videoUrl: "blob:http://localhost/resolved",
+          }),
+        ],
         completedCount: 2,
         onPlay: noop,
         onDownload: downloadNoop,
@@ -217,10 +245,17 @@ describe("GallerySurface — video player modal", () => {
   it("invokes onClose callback when modal is closed", async () => {
     const onClose = vi.fn();
     const recent = [makeItem({ id: "r1", title: "Bomber" })];
-    renderGallery({ featured: makeFeatured(), recent, completedCount: 2, onClose });
+    renderGallery({
+      featured: makeFeatured(),
+      recent,
+      completedCount: 2,
+      onClose,
+    });
     await userEvent.click(screen.getByRole("button", { name: "Play Bomber" }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Close video player" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Close video player" }),
+    );
     expect(onClose).toHaveBeenCalledOnce();
   });
 
@@ -237,10 +272,17 @@ describe("GallerySurface — video player modal", () => {
   it("invokes onDownload when modal download button is clicked", async () => {
     const onDownload = vi.fn(async () => {});
     const recent = [makeItem({ id: "r1", title: "Bomber" })];
-    renderGallery({ featured: makeFeatured(), recent, completedCount: 2, onDownload });
+    renderGallery({
+      featured: makeFeatured(),
+      recent,
+      completedCount: 2,
+      onDownload,
+    });
     await userEvent.click(screen.getByRole("button", { name: "Play Bomber" }));
     const dialog = screen.getByRole("dialog");
-    const downloadBtn = within(dialog).getByRole("button", { name: /Download MP4/i });
+    const downloadBtn = within(dialog).getByRole("button", {
+      name: /Download MP4/i,
+    });
     await userEvent.click(downloadBtn);
     expect(onDownload).toHaveBeenCalledWith("r1");
   });
@@ -250,7 +292,9 @@ describe("GallerySurface — video player modal", () => {
     renderGallery({ featured: makeFeatured(), recent, completedCount: 2 });
     await userEvent.click(screen.getByRole("button", { name: "Play Bomber" }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Close video player" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Close video player" }),
+    );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
@@ -273,7 +317,9 @@ describe("GallerySurface — video player modal", () => {
     // Focus moved into the dialog (close button is first focusable).
     expect(dialog.contains(document.activeElement)).toBe(true);
 
-    await userEvent.click(screen.getByRole("button", { name: "Close video player" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Close video player" }),
+    );
     // Focus restored to the element that opened the modal.
     expect(document.activeElement).toBe(playBtn);
   });
@@ -314,7 +360,9 @@ describe("GallerySurface — error state", () => {
     });
     const alert = screen.getByRole("alert", { name: "Gallery load error" });
     expect(alert).toBeInTheDocument();
-    expect(within(alert).getByText("Could not load renders")).toBeInTheDocument();
+    expect(
+      within(alert).getByText("Could not load renders"),
+    ).toBeInTheDocument();
     expect(within(alert).getByText("E_LOAD")).toBeInTheDocument();
     expect(within(alert).getByText("Network unreachable")).toBeInTheDocument();
     // The empty panel must not render for an error.
@@ -386,7 +434,9 @@ describe("GallerySurface — download toast", () => {
       });
       // fireEvent is synchronous, so it works under fake timers.
       act(() => {
-        fireEvent.click(screen.getByRole("button", { name: "Download Bomber" }));
+        fireEvent.click(
+          screen.getByRole("button", { name: "Download Bomber" }),
+        );
       });
       const toast = screen.getByRole("status");
       expect(toast).toHaveTextContent("Downloading Bomber.mp4");
@@ -408,7 +458,9 @@ describe("GallerySurface — download toast", () => {
         completedCount: 2,
       });
       act(() => {
-        fireEvent.click(screen.getByRole("button", { name: "Download Bomber" }));
+        fireEvent.click(
+          screen.getByRole("button", { name: "Download Bomber" }),
+        );
       });
       expect(screen.getByText(/Downloading Bomber.mp4/i)).toBeInTheDocument();
       unmount();

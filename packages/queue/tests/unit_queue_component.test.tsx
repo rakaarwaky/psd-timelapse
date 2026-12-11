@@ -20,9 +20,15 @@ describe("QueueSurface — banner heads", () => {
   it("renders banner <h2> headings Queued, Active, Completed", () => {
     renderQueue();
     const headings = screen.getAllByRole("heading", { level: 2 });
-    expect(headings.map((h) => h.textContent)).toEqual(["Queued", "Active", "Completed"]);
+    expect(headings.map((h) => h.textContent)).toEqual([
+      "Queued",
+      "Active",
+      "Completed",
+    ]);
     expect(headings).toHaveLength(3);
-    expect(headings.every((h) => h.classList.contains("pt-queue-banner-title"))).toBe(true);
+    expect(
+      headings.every((h) => h.classList.contains("pt-queue-banner-title")),
+    ).toBe(true);
   });
 });
 
@@ -57,25 +63,33 @@ describe("QueueSurface — active section", () => {
   });
 
   it("clamps progress percent to 0–100", () => {
-    renderQueue({ active: { run: makeRun(), progress: makeProgress({ percent: 150 }) } });
+    renderQueue({
+      active: { run: makeRun(), progress: makeProgress({ percent: 150 }) },
+    });
     const bar = screen.getByRole("progressbar", { name: "Render progress" });
     expect(bar).toHaveAttribute("aria-valuenow", "100");
   });
 
   it("renders progress percent 0 at the lower boundary", () => {
-    renderQueue({ active: { run: makeRun(), progress: makeProgress({ percent: 0 }) } });
+    renderQueue({
+      active: { run: makeRun(), progress: makeProgress({ percent: 0 }) },
+    });
     const bar = screen.getByRole("progressbar", { name: "Render progress" });
     expect(bar).toHaveAttribute("aria-valuenow", "0");
   });
 
   it("clamps negative progress percent to 0", () => {
-    renderQueue({ active: { run: makeRun(), progress: makeProgress({ percent: -5 }) } });
+    renderQueue({
+      active: { run: makeRun(), progress: makeProgress({ percent: -5 }) },
+    });
     const bar = screen.getByRole("progressbar", { name: "Render progress" });
     expect(bar).toHaveAttribute("aria-valuenow", "0");
   });
 
   it("renders progress percent 100 at the upper boundary", () => {
-    renderQueue({ active: { run: makeRun(), progress: makeProgress({ percent: 100 }) } });
+    renderQueue({
+      active: { run: makeRun(), progress: makeProgress({ percent: 100 }) },
+    });
     const bar = screen.getByRole("progressbar", { name: "Render progress" });
     expect(bar).toHaveAttribute("aria-valuenow", "100");
   });
@@ -91,7 +105,12 @@ describe("QueueSurface — queued section", () => {
   it("renders queued items with position and filename", () => {
     const queued: QueuedItem[] = [
       { id: "q1", inputPath: "/data/input/first.psd", position: 1 },
-      { id: "q2", inputPath: "/data/input/second.psd", position: 2, sizeBytes: 5242880 },
+      {
+        id: "q2",
+        inputPath: "/data/input/second.psd",
+        position: 2,
+        sizeBytes: 5242880,
+      },
     ];
     renderQueue({ queued });
     const section = screen.getByRole("region", { name: "Queued renders" });
@@ -112,7 +131,11 @@ describe("QueueSurface — completed section", () => {
 
   it("renders completed items with filename and duration", () => {
     const completed: CompletedItem[] = [
-      makeCompletedItem({ inputPath: "/data/input/done.psd", durationSeconds: 125, sizeBytes: 10485760 }),
+      makeCompletedItem({
+        inputPath: "/data/input/done.psd",
+        durationSeconds: 125,
+        sizeBytes: 10485760,
+      }),
     ];
     renderQueue({ completed });
     const section = screen.getByRole("region", { name: "Completed renders" });
@@ -123,7 +146,10 @@ describe("QueueSurface — completed section", () => {
 
   it("renders imageSrc artwork when provided", () => {
     const completed: CompletedItem[] = [
-      makeCompletedItem({ inputPath: "/data/input/ok.psd", imageSrc: "https://example.com/thumb.png" }),
+      makeCompletedItem({
+        inputPath: "/data/input/ok.psd",
+        imageSrc: "https://example.com/thumb.png",
+      }),
     ];
     renderQueue({ completed });
     const section = screen.getByRole("region", { name: "Completed renders" });
@@ -133,7 +159,10 @@ describe("QueueSurface — completed section", () => {
 
   it("renders monogram tile when imageSrc is absent", () => {
     const completed: CompletedItem[] = [
-      makeCompletedItem({ inputPath: "/data/input/ok.psd", imageSrc: undefined }),
+      makeCompletedItem({
+        inputPath: "/data/input/ok.psd",
+        imageSrc: undefined,
+      }),
     ];
     renderQueue({ completed });
     const section = screen.getByRole("region", { name: "Completed renders" });
@@ -142,7 +171,10 @@ describe("QueueSurface — completed section", () => {
 
   it("formats a zero duration as 0:00", () => {
     const completed: CompletedItem[] = [
-      makeCompletedItem({ inputPath: "/data/input/zero.psd", durationSeconds: 0 }),
+      makeCompletedItem({
+        inputPath: "/data/input/zero.psd",
+        durationSeconds: 0,
+      }),
     ];
     renderQueue({ completed });
     const section = screen.getByRole("region", { name: "Completed renders" });
@@ -151,7 +183,10 @@ describe("QueueSurface — completed section", () => {
 
   it("formats a sub-minute duration with zero-padded seconds", () => {
     const completed: CompletedItem[] = [
-      makeCompletedItem({ inputPath: "/data/input/quick.psd", durationSeconds: 7 }),
+      makeCompletedItem({
+        inputPath: "/data/input/quick.psd",
+        durationSeconds: 7,
+      }),
     ];
     renderQueue({ completed });
     const section = screen.getByRole("region", { name: "Completed renders" });
@@ -169,21 +204,32 @@ describe("QueueSurface — completed section", () => {
 
   it("disables Download button when outputPath is undefined", () => {
     const completed: CompletedItem[] = [
-      makeCompletedItem({ inputPath: "/data/input/fail.psd", durationSeconds: 30, outputPath: undefined }),
+      makeCompletedItem({
+        inputPath: "/data/input/fail.psd",
+        durationSeconds: 30,
+        outputPath: undefined,
+      }),
     ];
     renderQueue({ completed });
     const section = screen.getByRole("region", { name: "Completed renders" });
-    const btn = within(section).getByRole("button", { name: /Download fail\.psd/i });
+    const btn = within(section).getByRole("button", {
+      name: /Download fail\.psd/i,
+    });
     expect(btn).toBeDisabled();
   });
 
   it("enables Download button when outputPath is provided", () => {
     const completed: CompletedItem[] = [
-      makeCompletedItem({ inputPath: "/data/input/ok.psd", outputPath: "/data/out/ok.mp4" }),
+      makeCompletedItem({
+        inputPath: "/data/input/ok.psd",
+        outputPath: "/data/out/ok.mp4",
+      }),
     ];
     renderQueue({ completed });
     const section = screen.getByRole("region", { name: "Completed renders" });
-    const btn = within(section).getByRole("button", { name: /Download ok\.psd/i });
+    const btn = within(section).getByRole("button", {
+      name: /Download ok\.psd/i,
+    });
     expect(btn).toBeEnabled();
   });
 
@@ -192,7 +238,9 @@ describe("QueueSurface — completed section", () => {
     const completed: CompletedItem[] = [makeCompletedItem()];
     renderQueue({ completed, onDownload });
     const section = screen.getByRole("region", { name: "Completed renders" });
-    const btn = within(section).getByRole("button", { name: /Download ok\.psd/i });
+    const btn = within(section).getByRole("button", {
+      name: /Download ok\.psd/i,
+    });
     await userEvent.click(btn);
     expect(onDownload).toHaveBeenCalledWith("c1");
   });
@@ -201,17 +249,25 @@ describe("QueueSurface — completed section", () => {
     const completed: CompletedItem[] = [makeCompletedItem()];
     renderQueue({ completed });
     const section = screen.getByRole("region", { name: "Completed renders" });
-    expect(within(section).getByRole("button", { name: "Download ok.psd" })).toBeInTheDocument();
+    expect(
+      within(section).getByRole("button", { name: "Download ok.psd" }),
+    ).toBeInTheDocument();
   });
 
   it("does not invoke onDownload when Download button is disabled", async () => {
     const onDownload = vi.fn();
     const completed: CompletedItem[] = [
-      makeCompletedItem({ inputPath: "/data/input/fail.psd", durationSeconds: 30, outputPath: undefined }),
+      makeCompletedItem({
+        inputPath: "/data/input/fail.psd",
+        durationSeconds: 30,
+        outputPath: undefined,
+      }),
     ];
     renderQueue({ completed, onDownload });
     const section = screen.getByRole("region", { name: "Completed renders" });
-    const btn = within(section).getByRole("button", { name: /Download fail\.psd/i });
+    const btn = within(section).getByRole("button", {
+      name: /Download fail\.psd/i,
+    });
     expect(btn).toBeDisabled();
     await userEvent.click(btn);
     expect(onDownload).not.toHaveBeenCalled();
@@ -221,7 +277,10 @@ describe("QueueSurface — completed section", () => {
 describe("QueueSurface — action callbacks", () => {
   it("invokes onPause with runId when Pause is clicked", async () => {
     const onPause = vi.fn();
-    renderQueue({ active: { run: makeRun({ run_id: "r42" }), progress: makeProgress() }, onPause });
+    renderQueue({
+      active: { run: makeRun({ run_id: "r42" }), progress: makeProgress() },
+      onPause,
+    });
     const btn = screen.getByRole("button", { name: "Pause render" });
     await userEvent.click(btn);
     expect(onPause).toHaveBeenCalledWith("r42");
@@ -229,14 +288,21 @@ describe("QueueSurface — action callbacks", () => {
 
   it("invokes onCancel with runId when Cancel is clicked", async () => {
     const onCancel = vi.fn();
-    renderQueue({ active: { run: makeRun({ run_id: "r42" }), progress: makeProgress() }, onCancel });
+    renderQueue({
+      active: { run: makeRun({ run_id: "r42" }), progress: makeProgress() },
+      onCancel,
+    });
     const btn = screen.getByRole("button", { name: "Cancel render" });
     await userEvent.click(btn);
     expect(onCancel).toHaveBeenCalledWith("r42");
   });
 
   it("renders without crashing when execute reports failure", async () => {
-    const execute = vi.fn((_req: { operation: string }) => ({ ok: false, state: null, error: "boom" }));
+    const execute = vi.fn((_req: { operation: string }) => ({
+      ok: false,
+      state: null,
+      error: "boom",
+    }));
     const activeRun = makeRun({ run_id: "r42" });
     renderQueue({
       active: { run: activeRun, progress: makeProgress() },
@@ -249,16 +315,24 @@ describe("QueueSurface — action callbacks", () => {
     const btn = screen.getByRole("button", { name: "Cancel render" });
     await userEvent.click(btn);
     expect(execute).toHaveBeenCalledWith({ operation: "cancel" });
-    expect(screen.getByRole("region", { name: "Active processing" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Active processing" }),
+    ).toBeInTheDocument();
   });
 });
 
 describe("QueueSurface — ARIA labels", () => {
   it("uses default ARIA labels when none provided", () => {
     renderQueue();
-    expect(screen.getByRole("region", { name: "Active processing" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Queued renders" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Completed renders" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Active processing" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Queued renders" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Completed renders" }),
+    ).toBeInTheDocument();
   });
 
   it("uses custom ARIA labels when provided", () => {
@@ -267,9 +341,15 @@ describe("QueueSurface — ARIA labels", () => {
       ariaLabelQueued: "Custom queued",
       ariaLabelCompleted: "Custom completed",
     });
-    expect(screen.getByRole("region", { name: "Custom active" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Custom queued" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Custom completed" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Custom active" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Custom queued" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Custom completed" }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -293,27 +373,39 @@ describe("QueueSurface — active modifier class", () => {
 describe("QueueSurface — clear button", () => {
   it("is absent when no completed items exist", () => {
     renderQueue({ completed: [] });
-    expect(screen.queryByRole("button", { name: /Clear \d+ completed render/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Clear \d+ completed render/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("renders with pt-queue-banner-clear class when completed items exist", () => {
     const completed = [makeCompletedItem()];
     renderQueue({ completed });
-    const btn = screen.getByRole("button", { name: /Clear \d+ completed render/ });
+    const btn = screen.getByRole("button", {
+      name: /Clear \d+ completed render/,
+    });
     expect(btn.classList.contains("pt-queue-banner-clear")).toBe(true);
   });
 
   it("uses singular aria-label for 1 completed item", () => {
     const completed = [makeCompletedItem()];
     renderQueue({ completed });
-    const btn = screen.getByRole("button", { name: "Clear 1 completed render" });
+    const btn = screen.getByRole("button", {
+      name: "Clear 1 completed render",
+    });
     expect(btn).toBeInTheDocument();
   });
 
   it("uses plural aria-label for N (>1) completed items", () => {
-    const completed = [makeCompletedItem(), makeCompletedItem({ id: "c2" }), makeCompletedItem({ id: "c3" })];
+    const completed = [
+      makeCompletedItem(),
+      makeCompletedItem({ id: "c2" }),
+      makeCompletedItem({ id: "c3" }),
+    ];
     renderQueue({ completed });
-    const btn = screen.getByRole("button", { name: "Clear 3 completed renders" });
+    const btn = screen.getByRole("button", {
+      name: "Clear 3 completed renders",
+    });
     expect(btn).toBeInTheDocument();
   });
 
@@ -323,11 +415,17 @@ describe("QueueSurface — clear button", () => {
     const section = screen.getByRole("region", { name: "Completed renders" });
     expect(section).toHaveTextContent("ok.psd");
 
-    const btn = screen.getByRole("button", { name: /Clear 2 completed renders/ });
+    const btn = screen.getByRole("button", {
+      name: /Clear 2 completed renders/,
+    });
     await userEvent.click(btn);
 
-    expect(screen.getByRole("region", { name: "Completed renders" })).toHaveTextContent("No completed renders");
-    expect(screen.queryByRole("button", { name: /Clear \d+ completed render/ })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Completed renders" }),
+    ).toHaveTextContent("No completed renders");
+    expect(
+      screen.queryByRole("button", { name: /Clear \d+ completed render/ }),
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -357,7 +455,9 @@ describe("QueueSurface — Add PSD control (Item 2 PR 5)", () => {
     expect(control.tagName).toBe("BUTTON");
     await user.click(control);
 
-    const file = new File(["psd"], "hoodie.psd", { type: "image/vnd.adobe.photoshop" });
+    const file = new File(["psd"], "hoodie.psd", {
+      type: "image/vnd.adobe.photoshop",
+    });
     const input = screen.getByTestId("pt-queue-add-input") as HTMLInputElement;
     expect(input.accept).toBe(".psd");
     Object.defineProperty(input, "files", { value: [file] });
@@ -373,7 +473,9 @@ describe("QueueSurface — Add PSD control (Item 2 PR 5)", () => {
     await user.click(screen.getByTestId("pt-queue-add"));
     const input = screen.getByTestId("pt-queue-add-input") as HTMLInputElement;
     Object.defineProperty(input, "files", {
-      value: [new File(["psd"], "hoodie.psd", { type: "image/vnd.adobe.photoshop" })],
+      value: [
+        new File(["psd"], "hoodie.psd", { type: "image/vnd.adobe.photoshop" }),
+      ],
     });
     expect(() => fireEvent.change(input)).not.toThrow();
   });
@@ -391,7 +493,9 @@ describe("QueueSurface — queued-row remove contract (Item 2 PR 5)", () => {
         onCancel,
       });
 
-      fireEvent.click(screen.getByRole("button", { name: "Cancel queued item pending.psd" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Cancel queued item pending.psd" }),
+      );
       act(() => {
         vi.advanceTimersByTime(300);
       });
@@ -410,7 +514,9 @@ describe("QueueSurface — queued-row remove contract (Item 2 PR 5)", () => {
         queued: [makeQueuedItem()],
         onCancel,
       });
-      fireEvent.click(screen.getByRole("button", { name: "Cancel queued item pending.psd" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Cancel queued item pending.psd" }),
+      );
       act(() => {
         vi.advanceTimersByTime(300);
       });

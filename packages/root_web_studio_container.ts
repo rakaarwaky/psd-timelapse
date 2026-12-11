@@ -113,7 +113,9 @@ export function isLayerInDocument(
  * and on RENDER uploads the picked file (if any) before calling
  * `startRender(serverPath)`.
  */
-export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerProps = {}) {
+export function StudioContainer({
+  psdAggregate: injectedPsd,
+}: StudioContainerProps = {}) {
   const client = useOptionalClient();
   const psdAggregate = useMemo(
     () => injectedPsd ?? createPsdAggregate(),
@@ -148,7 +150,9 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
   // (distinct from the composite-image `previewUrl` above), the in-memory
   // blob kept so the URL can be recreated after a modal-close revocation,
   // caption metadata, and a download-failure flag.
-  const [renderPreviewUrl, setRenderPreviewUrl] = useState<string | undefined>(undefined);
+  const [renderPreviewUrl, setRenderPreviewUrl] = useState<string | undefined>(
+    undefined,
+  );
   const [renderBlob, setRenderBlob] = useState<Blob | null>(null);
   const [renderInfo, setRenderInfo] = useState<StudioRenderInfo | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
@@ -158,16 +162,21 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
     async (runId: string, meta?: { size_bytes?: number | null }) => {
       if (!client) return;
       try {
-        const { blob, filename, sizeBytes } = await downloadOutputAggregate(client, runId);
+        const { blob, filename, sizeBytes } = await downloadOutputAggregate(
+          client,
+          runId,
+        );
         setRenderBlob(blob);
         setRenderPreviewUrl(URL.createObjectURL(blob));
         setRenderError(null);
         setRenderInfo({
           runId,
           filename: filename || `render-${runId}.mp4`,
-          sizeBytes: meta?.size_bytes ?? (sizeBytes > 0 ? sizeBytes : undefined),
+          sizeBytes:
+            meta?.size_bytes ?? (sizeBytes > 0 ? sizeBytes : undefined),
           durationSeconds:
-            loadCompletedRuns().find((r) => r.id === runId)?.durationSeconds ?? undefined,
+            loadCompletedRuns().find((r) => r.id === runId)?.durationSeconds ??
+            undefined,
           codec: "H.264",
         });
       } catch (err: unknown) {
@@ -249,7 +258,9 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
       .catch((err: unknown) => {
         setInspectState({
           status: "error",
-          error: new Error(safeErrorMessage(err, "Could not inspect the PSD file")),
+          error: new Error(
+            safeErrorMessage(err, "Could not inspect the PSD file"),
+          ),
         });
       });
   }
@@ -296,7 +307,9 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
           // to show verbatim and tell the user what is wrong with the file.
           setInspectState({
             status: "error",
-            error: new Error(validation.errors?.join("; ") || "Invalid PSD file"),
+            error: new Error(
+              validation.errors?.join("; ") || "Invalid PSD file",
+            ),
           });
           return;
         }
@@ -313,7 +326,9 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
               // inspect error state instead of throwing a PANIC.
               setInspectState({
                 status: "error",
-                error: new Error("Upload succeeded but server returned no path"),
+                error: new Error(
+                  "Upload succeeded but server returned no path",
+                ),
               });
               return undefined;
             }
@@ -335,7 +350,9 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
       .catch((err: unknown) => {
         setInspectState({
           status: "error",
-          error: new Error(safeErrorMessage(err, "Could not read the PSD file")),
+          error: new Error(
+            safeErrorMessage(err, "Could not read the PSD file"),
+          ),
         });
       });
   }
@@ -346,7 +363,10 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
     }
   }
 
-  async function handleRender(_settings: { quality: string; resolution: string }) {
+  async function handleRender(_settings: {
+    quality: string;
+    resolution: string;
+  }) {
     if (!client) {
       setInspectState({
         status: "error",
@@ -370,7 +390,9 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
       } catch (err: unknown) {
         setInspectState({
           status: "error",
-          error: new Error(safeErrorMessage(err, "Could not upload the PSD file")),
+          error: new Error(
+            safeErrorMessage(err, "Could not upload the PSD file"),
+          ),
         });
         return;
       }
@@ -443,13 +465,15 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
     if (psdDoc) return psdDoc;
     if (editedInspectDoc) return editedInspectDoc;
     if (inspectState.doc) {
-      const inspectLayers: LayerVO[] = inspectState.doc.layers.map((l, index) => ({
-        id: `layer-${index}`,
-        name: l.name,
-        visible: l.visible,
-        bounds: l.bounds,
-        classification: l.classification,
-      }));
+      const inspectLayers: LayerVO[] = inspectState.doc.layers.map(
+        (l, index) => ({
+          id: `layer-${index}`,
+          name: l.name,
+          visible: l.visible,
+          bounds: l.bounds,
+          classification: l.classification,
+        }),
+      );
       return {
         width: inspectState.doc.width,
         height: inspectState.doc.height,
@@ -501,7 +525,9 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
       if (!isLayerInDocument(currentDoc, layerId)) {
         setInspectState({
           status: "error",
-          error: new Error(`Layer ${layerId} is not part of the active document`),
+          error: new Error(
+            `Layer ${layerId} is not part of the active document`,
+          ),
         });
         return;
       }
@@ -522,7 +548,9 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
       } catch (err: unknown) {
         setInspectState({
           status: "error",
-          error: new Error(safeErrorMessage(err, "Could not toggle layer visibility")),
+          error: new Error(
+            safeErrorMessage(err, "Could not toggle layer visibility"),
+          ),
         });
         // Revert the panel's optimistic visibility flip: re-issue the
         // unchanged document so the panel re-syncs its local hidden set
@@ -537,77 +565,89 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
     [psdDoc, psdAggregate, resolveCurrentDoc],
   );
 
-  const handleRemoveLayer = useCallback(async (layerId: string) => {
-    const currentDoc = resolveCurrentDoc();
-    if (!currentDoc) return;
-    try {
-      const out = await psdAggregate.execute({
-        operation: "remove_layer",
-        document: currentDoc,
-        layerId,
-      });
-      if (out.document) {
-        if (psdDoc) {
-          setPsdDoc(out.document);
-        } else {
-          setEditedInspectDoc(out.document);
-        }
-        setActiveLayerId((prev) => {
-          if (prev === layerId) {
-            return out.document?.layers[0]?.id ?? null;
+  const handleRemoveLayer = useCallback(
+    async (layerId: string) => {
+      const currentDoc = resolveCurrentDoc();
+      if (!currentDoc) return;
+      try {
+        const out = await psdAggregate.execute({
+          operation: "remove_layer",
+          document: currentDoc,
+          layerId,
+        });
+        if (out.document) {
+          if (psdDoc) {
+            setPsdDoc(out.document);
+          } else {
+            setEditedInspectDoc(out.document);
           }
-          return prev;
+          setActiveLayerId((prev) => {
+            if (prev === layerId) {
+              return out.document?.layers[0]?.id ?? null;
+            }
+            return prev;
+          });
+        }
+      } catch (err: unknown) {
+        setInspectState({
+          status: "error",
+          error: new Error(
+            safeErrorMessage(err, "Could not reorder the layers"),
+          ),
         });
       }
-    } catch (err: unknown) {
-      setInspectState({
-        status: "error",
-        error: new Error(safeErrorMessage(err, "Could not reorder the layers")),
-      });
-    }
-  }, [resolveCurrentDoc, psdAggregate, psdDoc]);
+    },
+    [resolveCurrentDoc, psdAggregate, psdDoc],
+  );
 
-  const handleRearrangeLayers = useCallback(async (fromIndex: number, toIndex: number) => {
-    const currentDoc = resolveCurrentDoc();
-    if (!currentDoc) return;
-    try {
-      const activeMoved =
-        activeLayerId !== null &&
-        currentDoc.layers.findIndex((layer) => layer.id === activeLayerId) === fromIndex;
-      const out = await psdAggregate.execute({
-        operation: "rearrange_layers",
-        document: currentDoc,
-        fromIndex,
-        toIndex,
-      });
-      if (out.document) {
-        if (psdDoc) {
-          setPsdDoc(out.document);
-        } else {
-          setEditedInspectDoc(out.document);
+  const handleRearrangeLayers = useCallback(
+    async (fromIndex: number, toIndex: number) => {
+      const currentDoc = resolveCurrentDoc();
+      if (!currentDoc) return;
+      try {
+        const activeMoved =
+          activeLayerId !== null &&
+          currentDoc.layers.findIndex((layer) => layer.id === activeLayerId) ===
+            fromIndex;
+        const out = await psdAggregate.execute({
+          operation: "rearrange_layers",
+          document: currentDoc,
+          fromIndex,
+          toIndex,
+        });
+        if (out.document) {
+          if (psdDoc) {
+            setPsdDoc(out.document);
+          } else {
+            setEditedInspectDoc(out.document);
+          }
+          if (activeMoved) {
+            setActiveLayerId(out.document.layers[toIndex]?.id ?? activeLayerId);
+          }
         }
-        if (activeMoved) {
-          setActiveLayerId(out.document.layers[toIndex]?.id ?? activeLayerId);
-        }
+      } catch (err: unknown) {
+        setInspectState({
+          status: "error",
+          error: new Error(
+            safeErrorMessage(err, "Could not rearrange the layers"),
+          ),
+        });
       }
-    } catch (err: unknown) {
-      setInspectState({
-        status: "error",
-        error: new Error(safeErrorMessage(err, "Could not rearrange the layers")),
-      });
-    }
-  }, [resolveCurrentDoc, psdAggregate, psdDoc, activeLayerId]);
+    },
+    [resolveCurrentDoc, psdAggregate, psdDoc, activeLayerId],
+  );
 
   const fileMeta: StudioFileMeta | undefined = useMemo(() => {
     if (psdDoc) {
-      const name = psdDoc.sourceFile?.name ?? selectedFile?.name ?? "document.psd";
+      const name =
+        psdDoc.sourceFile?.name ?? selectedFile?.name ?? "document.psd";
       const sizeBytes = psdDoc.sourceFile?.sizeBytes ?? selectedFile?.size ?? 0;
-      const sizeLabel = sizeBytes > 0
-        ? `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`
-        : "";
-      const dims = psdDoc.width > 0 && psdDoc.height > 0
-        ? `${psdDoc.width} × ${psdDoc.height}`
-        : "";
+      const sizeLabel =
+        sizeBytes > 0 ? `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB` : "";
+      const dims =
+        psdDoc.width > 0 && psdDoc.height > 0
+          ? `${psdDoc.width} × ${psdDoc.height}`
+          : "";
       return {
         name,
         sizeLabel,
@@ -625,7 +665,8 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
           ? `${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB`
           : "",
         dimensions: `${inspectState.doc.width} × ${inspectState.doc.height}`,
-        layerCount: editedInspectDoc?.layerCount ?? inspectState.doc.layer_count,
+        layerCount:
+          editedInspectDoc?.layerCount ?? inspectState.doc.layer_count,
       };
     }
     if (selectedFile) {
@@ -638,7 +679,8 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
   }, [psdDoc, inspectState.doc, selectedFile, serverPath]);
 
   const progress = useMemo(
-    () => (activeRunId ? { percent: currentPercent, stage: currentStage } : null),
+    () =>
+      activeRunId ? { percent: currentPercent, stage: currentStage } : null,
     [activeRunId, currentPercent, currentStage],
   );
 
@@ -654,7 +696,10 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
     if (!client || !renderInfo) return;
     downloadOutputAggregate(client, renderInfo.runId)
       .then(({ blob, filename }) => {
-        triggerBrowserDownload(blob, filename || renderInfo.filename || `render-${renderInfo.runId}.mp4`);
+        triggerBrowserDownload(
+          blob,
+          filename || renderInfo.filename || `render-${renderInfo.runId}.mp4`,
+        );
       })
       .catch((err: unknown) => {
         console.error(`downloadOutput failed for run ${renderInfo.runId}`, err);
@@ -707,7 +752,10 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
         },
         createElement(
           "span",
-          { className: "material-symbols-outlined", style: { fontSize: "16px" } },
+          {
+            className: "material-symbols-outlined",
+            style: { fontSize: "16px" },
+          },
           "dns",
         ),
         "server path (optional, for manual inspect):",
@@ -719,8 +767,7 @@ export function StudioContainer({ psdAggregate: injectedPsd }: StudioContainerPr
         "aria-label": "server path (optional, for manual inspect)",
         title: "Type or paste the full absolute path to the PSD on the server",
         value: serverPath,
-        onChange: (e) =>
-          setServerPath((e.target as HTMLInputElement).value),
+        onChange: (e) => setServerPath((e.target as HTMLInputElement).value),
         onKeyDown: (e) => {
           if (e.key === "Enter") {
             handleReinspect();

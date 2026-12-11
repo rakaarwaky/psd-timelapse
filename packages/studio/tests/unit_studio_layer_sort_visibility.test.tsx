@@ -17,7 +17,10 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import type { ReactElement } from "react";
 
 import { ClientProvider } from "../../shell/src/surface_client_hook";
-import { StudioContainer, isLayerInDocument } from "../../root_web_studio_container";
+import {
+  StudioContainer,
+  isLayerInDocument,
+} from "../../root_web_studio_container";
 import type { IPsdAggregate } from "../../shared/src/psd/index.js";
 import type {
   PsdExecuteInput,
@@ -36,14 +39,28 @@ function makeDocument(): PsdDocumentVO {
     height: 100,
     layerCount: 2,
     layers: [
-      { id: "layer-0", name: "Base", visible: true, bounds: { x: 0, y: 0, width: 10, height: 10 }, classification: "background" },
-      { id: "layer-1", name: "Overlay", visible: true, bounds: { x: 0, y: 0, width: 10, height: 10 }, classification: "artwork" },
+      {
+        id: "layer-0",
+        name: "Base",
+        visible: true,
+        bounds: { x: 0, y: 0, width: 10, height: 10 },
+        classification: "background",
+      },
+      {
+        id: "layer-1",
+        name: "Overlay",
+        visible: true,
+        bounds: { x: 0, y: 0, width: 10, height: 10 },
+        classification: "artwork",
+      },
     ],
   };
 }
 
 function makePsdAggregate(
-  impl: (input: PsdExecuteInput) => PsdExecuteOutput | Promise<PsdExecuteOutput>,
+  impl: (
+    input: PsdExecuteInput,
+  ) => PsdExecuteOutput | Promise<PsdExecuteOutput>,
 ): IPsdAggregate {
   return {
     execute: vi.fn(async (input: PsdExecuteInput) => impl(input)),
@@ -65,8 +82,20 @@ function makeClient(): IClientAggregate {
               layer_count: 2,
               top_level_count: 2,
               layers: [
-                { name: "Base", classification: "background", reveal_style: "fade", bounds: { x: 0, y: 0, width: 10, height: 10 }, visible: true },
-                { name: "Overlay", classification: "artwork", reveal_style: "fade", bounds: { x: 0, y: 0, width: 10, height: 10 }, visible: true },
+                {
+                  name: "Base",
+                  classification: "background",
+                  reveal_style: "fade",
+                  bounds: { x: 0, y: 0, width: 10, height: 10 },
+                  visible: true,
+                },
+                {
+                  name: "Overlay",
+                  classification: "artwork",
+                  reveal_style: "fade",
+                  bounds: { x: 0, y: 0, width: 10, height: 10 },
+                  visible: true,
+                },
               ],
             },
           };
@@ -90,9 +119,14 @@ async function renderContainerWithDocument(
   psdAggregate: IPsdAggregate,
   client?: IClientAggregate,
 ) {
-  renderWithClient(<StudioContainer psdAggregate={psdAggregate} />, client ?? makeClient());
+  renderWithClient(
+    <StudioContainer psdAggregate={psdAggregate} />,
+    client ?? makeClient(),
+  );
   const input = screen.getByTestId("studio-canvas-file-input");
-  const file = new File(["psd"], "hoodie.psd", { type: "image/vnd.adobe.photoshop" });
+  const file = new File(["psd"], "hoodie.psd", {
+    type: "image/vnd.adobe.photoshop",
+  });
   Object.defineProperty(input, "files", { value: [file] });
   fireEvent.change(input);
   await screen.findByTestId("studio-layer-row-layer-0");
@@ -147,7 +181,9 @@ describe("handleToggleVisibility (Item 1 PR 4)", () => {
           document: {
             ...base,
             layers: base.layers.map((l) =>
-              l.id === input.layerId ? { ...l, visible: input.visible ?? true } : l,
+              l.id === input.layerId
+                ? { ...l, visible: input.visible ?? true }
+                : l,
             ),
           },
         };
@@ -156,7 +192,9 @@ describe("handleToggleVisibility (Item 1 PR 4)", () => {
     });
     await renderContainerWithDocument(psdAggregate);
 
-    fireEvent.click(screen.getByRole("button", { name: "Toggle visibility for layer Base" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Toggle visibility for layer Base" }),
+    );
     await waitFor(() =>
       expect(psdAggregate.execute).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -183,14 +221,19 @@ describe("handleToggleVisibility (Item 1 PR 4)", () => {
     });
     await renderContainerWithDocument(psdAggregate);
 
-    const toggleBtn = screen.getByRole("button", { name: "Toggle visibility for layer Base" });
+    const toggleBtn = screen.getByRole("button", {
+      name: "Toggle visibility for layer Base",
+    });
     fireEvent.click(toggleBtn);
 
     const errorNode = await screen.findByTestId("studio-server-path-error");
     expect(errorNode).toHaveTextContent("Could not toggle layer visibility");
     // Optimistic UI revert: the panel re-syncs from the unchanged document.
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Toggle visibility for layer Base" }).textContent).not.toBe("Ø");
+      expect(
+        screen.getByRole("button", { name: "Toggle visibility for layer Base" })
+          .textContent,
+      ).not.toBe("Ø");
     });
   });
 });
@@ -224,8 +267,12 @@ describe("handleRearrangeLayers (Item 1 PR 4)", () => {
     await renderContainerWithDocument(psdAggregate);
 
     const dt = dataTransferStub();
-    fireEvent.dragStart(screen.getByTestId("studio-layer-row-layer-0"), { dataTransfer: dt });
-    fireEvent.drop(screen.getByTestId("studio-layer-row-layer-1"), { dataTransfer: dt });
+    fireEvent.dragStart(screen.getByTestId("studio-layer-row-layer-0"), {
+      dataTransfer: dt,
+    });
+    fireEvent.drop(screen.getByTestId("studio-layer-row-layer-1"), {
+      dataTransfer: dt,
+    });
 
     await waitFor(() =>
       expect(psdAggregate.execute).toHaveBeenCalledWith(
@@ -238,10 +285,13 @@ describe("handleRearrangeLayers (Item 1 PR 4)", () => {
     );
     // The reordered document re-renders the panel rows in the new order.
     const list = screen.getByRole("list", { name: "Layer stack" });
-    const ids = Array.from(list.querySelectorAll("[data-testid^='studio-layer-row-']")).map(
-      (node) => node.getAttribute("data-testid"),
-    );
-    expect(ids).toEqual(["studio-layer-row-layer-1", "studio-layer-row-layer-0"]);
+    const ids = Array.from(
+      list.querySelectorAll("[data-testid^='studio-layer-row-']"),
+    ).map((node) => node.getAttribute("data-testid"));
+    expect(ids).toEqual([
+      "studio-layer-row-layer-1",
+      "studio-layer-row-layer-0",
+    ]);
   });
 
   it("keeps the active layer selected when it moves", async () => {
@@ -266,8 +316,12 @@ describe("handleRearrangeLayers (Item 1 PR 4)", () => {
     // Select the second layer, then drag it to the top.
     fireEvent.click(screen.getByTestId("studio-layer-row-layer-1"));
     const dt = dataTransferStub();
-    fireEvent.dragStart(screen.getByTestId("studio-layer-row-layer-1"), { dataTransfer: dt });
-    fireEvent.drop(screen.getByTestId("studio-layer-row-layer-0"), { dataTransfer: dt });
+    fireEvent.dragStart(screen.getByTestId("studio-layer-row-layer-1"), {
+      dataTransfer: dt,
+    });
+    fireEvent.drop(screen.getByTestId("studio-layer-row-layer-0"), {
+      dataTransfer: dt,
+    });
 
     await waitFor(() =>
       expect(psdAggregate.execute).toHaveBeenCalledWith(
@@ -294,8 +348,12 @@ describe("handleRearrangeLayers (Item 1 PR 4)", () => {
     await renderContainerWithDocument(psdAggregate);
 
     const dt = dataTransferStub();
-    fireEvent.dragStart(screen.getByTestId("studio-layer-row-layer-0"), { dataTransfer: dt });
-    fireEvent.drop(screen.getByTestId("studio-layer-row-layer-1"), { dataTransfer: dt });
+    fireEvent.dragStart(screen.getByTestId("studio-layer-row-layer-0"), {
+      dataTransfer: dt,
+    });
+    fireEvent.drop(screen.getByTestId("studio-layer-row-layer-1"), {
+      dataTransfer: dt,
+    });
 
     const errorNode = await screen.findByTestId("studio-server-path-error");
     expect(errorNode).toHaveTextContent("Could not rearrange the layers");
@@ -303,9 +361,12 @@ describe("handleRearrangeLayers (Item 1 PR 4)", () => {
 
     // Document unchanged: original row order preserved.
     const list = screen.getByRole("list", { name: "Layer stack" });
-    const ids = Array.from(list.querySelectorAll("[data-testid^='studio-layer-row-']")).map(
-      (node) => node.getAttribute("data-testid"),
-    );
-    expect(ids).toEqual(["studio-layer-row-layer-0", "studio-layer-row-layer-1"]);
+    const ids = Array.from(
+      list.querySelectorAll("[data-testid^='studio-layer-row-']"),
+    ).map((node) => node.getAttribute("data-testid"));
+    expect(ids).toEqual([
+      "studio-layer-row-layer-0",
+      "studio-layer-row-layer-1",
+    ]);
   });
 });

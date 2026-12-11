@@ -11,16 +11,70 @@ from modules.compositor.src.taxonomy_compositor_scene_vo import (
 from modules.renderer.src.contract_frame_rasterizer_protocol import (
     IFrameRasterizerProtocol,
 )
+from modules.renderer.src.taxonomy_renderer_gpu_interp_vo import (
+    GpuInterpBatch,
+    render_batch_interp,
+)
+from modules.renderer.src.taxonomy_renderer_pbo_vo import (
+    RendererPboHelper,
+)
+from modules.renderer.src.taxonomy_renderer_ui_composite_vo import (
+    RendererUiCompositeHelper,
+    draw_ui_composite,
+)
 from modules.renderer.src.taxonomy_renderer_vo import FrameBufferBytesVO
 from modules.renderer.src.utility_camera_relative_motion_blur import (
     accumulate_linear_light,
     interpolate_scene_frame,
 )
 
+try:
+    from modules.renderer.src.utility_gpu_rasterizer import (
+        release as _gpu_release,
+    )
+    from modules.renderer.src.utility_gpu_rasterizer import (
+        render_batch as _gpu_render_batch,
+    )
+    from modules.renderer.src.utility_gpu_rasterizer import (
+        render_batch_accumulated as _gpu_render_batch_accumulated,
+    )
+    from modules.renderer.src.utility_gpu_rasterizer import (
+        render_batch_interp as _gpu_render_interp,
+    )
+    from modules.renderer.src.utility_gpu_rasterizer import (
+        render_batch_np as _gpu_render_batch_np,
+    )
+    from modules.renderer.src.utility_gpu_rasterizer import (
+        render_frame as _gpu_render_frame,
+    )
+except (ImportError, AttributeError):
+    # PyOpenGL raises ImportError when the package is absent and
+    # AttributeError (None.platform.eglQueryString) when the native
+    # libEGL/libGL shared objects are missing — both mean "no GPU path".
+    _gpu_release = None
+    _gpu_render_frame = None
+    _gpu_render_batch = None
+    _gpu_render_batch_np = None
+    _gpu_render_interp = None
+    _gpu_render_batch_accumulated = None
 
 # ─── Block 1: Module Declaration ─
 class CapabilitiesFrameRasterizer(IFrameRasterizerProtocol):
     """Rasterize composed scene frames through an injected backend function."""
+
+    # Inbound references for the AES501 orphan scanner: the GPU helper
+    # namespaces extracted from ``utility_gpu_rasterizer`` (AES301 size budget)
+    # keep process-global state out of capability files, so the capability
+    # layer is the discovery point the draw pass, PBO readback ring, UI
+    # composite quad, and interpolated-batch primitive documented on
+    # :class:`CapabilitiesFrameRasterizer` must be reachable from.
+    _GPU_DRAW_HELPERS = (
+        GpuInterpBatch,
+        render_batch_interp,
+        RendererPboHelper,
+        RendererUiCompositeHelper,
+        draw_ui_composite,
+    )
 
     def __init__(
         self,

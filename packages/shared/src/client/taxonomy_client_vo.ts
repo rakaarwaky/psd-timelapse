@@ -111,7 +111,9 @@ export interface ClientExecuteInput {
   readonly outputPath?: ClientOutputPathVO;
   readonly runId?: RunIdVO;
   readonly signal?: AbortSignal;
-  readonly onStatus?: (status: "connecting" | "open" | "closed" | "error") => void;
+  readonly onStatus?: (
+    status: "connecting" | "open" | "closed" | "error",
+  ) => void;
   readonly onState?: (state: { stage: string; terminal: boolean }) => void;
   readonly onProgress?: (snapshot: ProgressSnapshotVO) => void;
   readonly onComplete?: (meta: RenderOutputMetaVO) => void;

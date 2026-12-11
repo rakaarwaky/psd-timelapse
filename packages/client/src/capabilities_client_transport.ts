@@ -40,8 +40,9 @@ interface TransportOptions {
  * the browser bundle, where secrets are injected at build time instead.
  */
 function readEnv(name: string): string {
-  const proc = (globalThis as { process?: { env?: Record<string, string | undefined> } })
-    .process;
+  const proc = (
+    globalThis as { process?: { env?: Record<string, string | undefined> } }
+  ).process;
   return proc?.env?.[name]?.trim() ?? "";
 }
 
@@ -137,15 +138,11 @@ export class ClientTransport implements IClientTransportProtocol {
         (err instanceof DOMException && err.name === "AbortError") ||
         timeoutSignal.aborted
       ) {
-        throw new NetworkConnectionError(
-          { value: "Request timed out" },
-          cause,
-        );
+        throw new NetworkConnectionError({ value: "Request timed out" }, cause);
       }
       throw new NetworkConnectionError(
         {
-          value:
-            err instanceof Error ? err.message : "Network request failed",
+          value: err instanceof Error ? err.message : "Network request failed",
         },
         cause,
       );

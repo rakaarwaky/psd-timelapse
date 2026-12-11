@@ -20,7 +20,9 @@ describe("HomeWorkflowStep unit", () => {
     render(<HomeWorkflowStep {...PROPS} />);
     expect(screen.getByText("02")).toBeInTheDocument();
     expect(screen.getByText("Order Layers")).toBeInTheDocument();
-    expect(screen.getByText("Reorder layers non-destructively before export.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Reorder layers non-destructively before export."),
+    ).toBeInTheDocument();
   });
 
   it("exposes data-testid=workflow-step-number", () => {
@@ -30,6 +32,8 @@ describe("HomeWorkflowStep unit", () => {
 
   it("has className pt-glass-card", () => {
     render(<HomeWorkflowStep {...PROPS} />);
-    expect(screen.getByTestId("workflow-step-number").closest("li")).toHaveClass("pt-glass-card");
+    expect(
+      screen.getByTestId("workflow-step-number").closest("li"),
+    ).toHaveClass("pt-glass-card");
   });
 });

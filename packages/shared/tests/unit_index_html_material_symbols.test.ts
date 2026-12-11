@@ -25,7 +25,9 @@ const fontPath = resolve(fontDir, "material-symbols-outlined.woff2");
 const commonCss = existsSync(commonStylePath)
   ? readFileSync(commonStylePath, "utf8")
   : "";
-const homeCss = existsSync(homeStylePath) ? readFileSync(homeStylePath, "utf8") : "";
+const homeCss = existsSync(homeStylePath)
+  ? readFileSync(homeStylePath, "utf8")
+  : "";
 const indexHtml = existsSync(indexPath) ? readFileSync(indexPath, "utf8") : "";
 
 /** Extract the body of the first @font-face { ... } block in common_style.css */
@@ -39,9 +41,8 @@ const fontFaceBody = extractFontFaceBlock(commonCss);
 
 describe("Material Symbols font self-hosting", () => {
   it("index.html has no external Material Symbols Google Fonts link", () => {
-    const hasExternal = /fonts\.googleapis\.com\/css2\?family=Material\s*Symbols/.test(
-      indexHtml,
-    );
+    const hasExternal =
+      /fonts\.googleapis\.com\/css2\?family=Material\s*Symbols/.test(indexHtml);
     expect(hasExternal).toBe(false);
   });
 
@@ -54,7 +55,7 @@ describe("Material Symbols font self-hosting", () => {
     expect(fontFaceBody).toContain("font-weight: 100 700");
   });
 
-  it('common_style.css @font-face has font-display: block', () => {
+  it("common_style.css @font-face has font-display: block", () => {
     expect(fontFaceBody).toContain("font-display: block");
   });
 
@@ -99,9 +100,7 @@ describe("Material Symbols font self-hosting", () => {
     // home_style.css should not have a bare .material-symbols-outlined { ... }
     // rule at the top level. Sub-selectors like .pt-brand-badge .material-symbols-outlined
     // are fine and should still be present.
-    const rootLevelMatch = homeCss.match(
-      /^\.material-symbols-outlined\s*\{/m,
-    );
+    const rootLevelMatch = homeCss.match(/^\.material-symbols-outlined\s*\{/m);
     expect(rootLevelMatch).toBeNull();
   });
 });

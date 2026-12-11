@@ -13,7 +13,9 @@ export interface WebDependencies {
   readonly client: IClientAggregate;
 }
 
-export function createWebDependencies(config?: ClientContainerConfig): WebDependencies {
+export function createWebDependencies(
+  config?: ClientContainerConfig,
+): WebDependencies {
   return {
     client: createClientAggregate(config),
   };

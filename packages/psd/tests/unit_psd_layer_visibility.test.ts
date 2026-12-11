@@ -31,7 +31,11 @@ describe("PsdLayerVisibility", () => {
 
   it("toggles an existing layer's visibility immutably", () => {
     const input = doc(["A", "B", "C"]);
-    const result = visibility.toggleVisibility(input, layerId("layer-1"), false);
+    const result = visibility.toggleVisibility(
+      input,
+      layerId("layer-1"),
+      false,
+    );
 
     expect(result.layers[1].visible).toBe(false);
     expect(result.layers[0].visible).toBe(true);
@@ -48,13 +52,21 @@ describe("PsdLayerVisibility", () => {
 
   it("returns the document unchanged for an unknown layerId", () => {
     const input = doc(["A", "B"]);
-    const result = visibility.toggleVisibility(input, layerId("layer-missing"), false);
+    const result = visibility.toggleVisibility(
+      input,
+      layerId("layer-missing"),
+      false,
+    );
     expect(result.layers.map((l) => l.visible)).toEqual([true, true]);
   });
 
   it("handles a single-layer document", () => {
     const input = doc(["Only"]);
-    const result = visibility.toggleVisibility(input, layerId("layer-0"), false);
+    const result = visibility.toggleVisibility(
+      input,
+      layerId("layer-0"),
+      false,
+    );
     expect(result.layers[0].visible).toBe(false);
     expect(result.layerCount).toBe(1);
   });
@@ -66,11 +78,25 @@ describe("PsdLayerVisibility", () => {
       height: 1080,
       layerCount: 99,
       layers: [
-        { id: "layer-0", name: "A", visible: true, bounds: { x: 0, y: 0, width: 100, height: 100 } },
-        { id: "layer-1", name: "B", visible: true, bounds: { x: 0, y: 0, width: 100, height: 100 } },
+        {
+          id: "layer-0",
+          name: "A",
+          visible: true,
+          bounds: { x: 0, y: 0, width: 100, height: 100 },
+        },
+        {
+          id: "layer-1",
+          name: "B",
+          visible: true,
+          bounds: { x: 0, y: 0, width: 100, height: 100 },
+        },
       ],
     } as const;
-    const result = visibility.toggleVisibility(input, layerId("layer-0"), false);
+    const result = visibility.toggleVisibility(
+      input,
+      layerId("layer-0"),
+      false,
+    );
     expect(result.layerCount).toBe(2);
   });
 });

@@ -133,7 +133,10 @@ describe("login helper", () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: false,
       json: async () => ({
-        error: { code: "REQUEST_INVALID", message: "Invalid username or password" },
+        error: {
+          code: "REQUEST_INVALID",
+          message: "Invalid username or password",
+        },
       }),
     });
     globalThis.fetch = fetchMock as unknown as typeof fetch;
@@ -210,7 +213,10 @@ describe("route guard login prompt (redirect to Home opens LoginSurface)", () =>
     const fetchMock = vi.fn().mockResolvedValue({
       ok: false,
       json: async () => ({
-        error: { code: "AUTH_INVALID", message: "Invalid username or password" },
+        error: {
+          code: "AUTH_INVALID",
+          message: "Invalid username or password",
+        },
       }),
     });
     globalThis.fetch = fetchMock as unknown as typeof fetch;
@@ -231,7 +237,9 @@ describe("route guard login prompt (redirect to Home opens LoginSurface)", () =>
     expect(getSessionToken()).toBeNull();
 
     // Dismissing the error clears the alert; the prompt remains usable.
-    await userEvent.click(screen.getByRole("button", { name: "Dismiss error" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Dismiss error" }),
+    );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByTestId("login-form")).toBeInTheDocument();
   });
@@ -247,7 +255,9 @@ describe("route guard login prompt (redirect to Home opens LoginSurface)", () =>
     expect(screen.queryByTestId("login-modal")).not.toBeInTheDocument();
 
     // Reopen via the header login button, then close via backdrop click.
-    await userEvent.click(screen.getAllByRole("button", { name: /log in/i })[0]!);
+    await userEvent.click(
+      screen.getAllByRole("button", { name: /log in/i })[0]!,
+    );
     expect(screen.getByTestId("login-modal")).toBeInTheDocument();
     fireEvent.click(document.querySelector(".pt-login-overlay")!);
     expect(screen.queryByTestId("login-modal")).not.toBeInTheDocument();
@@ -304,7 +314,10 @@ describe("route guard login prompt (redirect to Home opens LoginSurface)", () =>
     const fetchMock = vi.fn().mockResolvedValue({
       ok: false,
       json: async () => ({
-        error: { code: "AUTH_INVALID", message: "Invalid username or password" },
+        error: {
+          code: "AUTH_INVALID",
+          message: "Invalid username or password",
+        },
       }),
     });
     globalThis.fetch = fetchMock as unknown as typeof fetch;
