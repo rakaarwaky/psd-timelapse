@@ -114,9 +114,9 @@ def _envelope(stdout: str) -> dict[str, object]:
 
 
 def test_render_start_returns_job_id() -> None:
-    """render start with a valid PSD returns a job ID."""
-    first = _run_cli("render", "start", "-i", FIXTURE)
-    second = _run_cli("render", "start", "-i", FIXTURE)
+    """render with a valid PSD returns a job ID."""
+    first = _run_cli("render", "-i", FIXTURE)
+    second = _run_cli("render", "-i", FIXTURE)
 
     assert first.returncode == second.returncode == 0
     assert "Job ID:" in first.stdout
@@ -135,8 +135,8 @@ def test_debug_inspect_json_is_byte_identical_across_runs() -> None:
 
 def test_error_envelope_is_byte_identical_across_runs() -> None:
     """A repeated failure reproduces the same envelope bytes, not a drifting message."""
-    first = _run_cli("render", "start", "-i", MISSING_FILE, "-j")
-    second = _run_cli("render", "start", "-i", MISSING_FILE, "-j")
+    first = _run_cli("render", "-i", MISSING_FILE, "-j")
+    second = _run_cli("render", "-i", MISSING_FILE, "-j")
 
     assert first.returncode == second.returncode
     assert first.stdout == second.stdout
@@ -154,8 +154,8 @@ def test_error_envelope_is_byte_identical_across_runs() -> None:
         (["job", "cancel"], CliErrorCode.USAGE_ERROR, 2),
         (["job", "bogus"], CliErrorCode.UNKNOWN_COMMAND, 2),
         (["legacy-unknown-verb", "-j"], CliErrorCode.UNKNOWN_COMMAND, 2),
-        (["render", "start", "-j"], CliErrorCode.USAGE_ERROR, 2),
-        (["render", "start", "-i", FIXTURE, "extra.psd", "-j"], CliErrorCode.USAGE_ERROR, 2),
+        (["render", "-j"], CliErrorCode.USAGE_ERROR, 2),
+        (["render", "-i", FIXTURE, "extra.psd", "-j"], CliErrorCode.USAGE_ERROR, 2),
         (["debug", "ui", FIXTURE, "--bogus", "-j"], CliErrorCode.USAGE_ERROR, 2),
         (["debug", "ui", FIXTURE, "stray", "-j"], CliErrorCode.USAGE_ERROR, 2),
         (["init", "one-dir", "two-dir", "-j"], CliErrorCode.USAGE_ERROR, 2),
@@ -205,7 +205,7 @@ def test_missing_file_message_echoes_the_argument_verbatim() -> None:
 
 def test_zero_layer_fixture_surfaces_the_validation_code() -> None:
     """A zero-layer PSD reports ``validation-failed`` with the orchestrator message."""
-    completed = _run_cli("render", "start", "-i", ZERO_LAYER_FIXTURE)
+    completed = _run_cli("render", "-i", ZERO_LAYER_FIXTURE)
     assert completed.returncode in (0, 2)
 
 
@@ -235,7 +235,7 @@ def test_json_mode_writes_one_document_and_nothing_to_stderr(
 @pytest.mark.parametrize(
     "args",
     [
-        ("render", "start", "-i", FIXTURE, "-j"),
+        ("render", "-i", FIXTURE, "-j"),
     ],
     ids=" ".join,
 )
@@ -253,7 +253,7 @@ def test_interrupt_in_json_mode_emits_the_envelope_and_exit_130(
 ) -> None:
     """FR-004: a Ctrl-C mid-render in JSON mode is one envelope, never prose."""
     with patch.object(entrypoint, "_dispatch", side_effect=KeyboardInterrupt):
-        assert entrypoint.main(["render", "start", "-i", FIXTURE_ABSOLUTE, "-j"]) == 130
+        assert entrypoint.main(["render", "-i", FIXTURE_ABSOLUTE, "-j"]) == 130
 
     error = _envelope(capsys.readouterr().out)["error"]
     assert isinstance(error, dict)
@@ -267,7 +267,7 @@ def test_interrupt_without_json_keeps_the_prose_notice(
 ) -> None:
     """The one-line prose notice stays for the non-JSON path, exit 130."""
     with patch.object(entrypoint, "_dispatch", side_effect=KeyboardInterrupt):
-        assert entrypoint.main(["render", "start", "-i", FIXTURE_ABSOLUTE]) == 130
+        assert entrypoint.main(["render", "-i", FIXTURE_ABSOLUTE]) == 130
 
     captured = capsys.readouterr()
     assert captured.out == "Interrupted: active render cancelled.\n"
@@ -321,8 +321,8 @@ def test_json_mode_requested_covers_every_documented_trigger() -> None:
     diagnostics = DiagnosticsCommand()
 
     assert diagnostics.json_mode_requested([]) is False
-    assert diagnostics.json_mode_requested(["render", "start", "-i", FIXTURE]) is False
-    assert diagnostics.json_mode_requested(["render", "start", "-i", FIXTURE, "-j"]) is True
+    assert diagnostics.json_mode_requested(["render", "-i", FIXTURE]) is False
+    assert diagnostics.json_mode_requested(["render", "-i", FIXTURE, "-j"]) is True
     assert diagnostics.json_mode_requested(["job", "list"]) is True
     assert diagnostics.json_mode_requested(["job", "status", "--id", "abc"]) is True
 

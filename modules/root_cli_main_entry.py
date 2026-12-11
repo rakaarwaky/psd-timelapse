@@ -116,11 +116,11 @@ def _install_signal_handlers() -> None:
 USAGE = """Usage: psd-timelapse <command> [args] [--flags]
 
 Commands:
-  render start -i <input.psd> [-o <output.mp4>] [--wait]
-                                          Start a PSD render; returns the job ID
-                                          immediately. If a render is active the
-                                          new request is queued. Use --wait to
-                                          poll progress in the terminal.
+  render -i <input.psd> [-o <output.mp4>] [--wait]
+                                           Start a PSD render; returns the job ID
+                                           immediately. If a render is active the
+                                           new request is queued. Use --wait to
+                                           poll progress in the terminal.
   job list                                List all active, queued, and terminal
                                           jobs, oldest first.
   job status --id <run-id>               Poll status of one job by ID.
@@ -207,13 +207,8 @@ def _print_json(value: object) -> None:
 
 
 def _cmd_render(args: list[str]) -> int:
-    """Dispatch render subcommands: start."""
-    if not args:
-        raise CliUsageError("Usage: render start -i <input.psd> [-o <output.mp4>] [--wait]")
-    subcommand = args[0]
-    if subcommand == "start":
-        return _render_start(args[1:])
-    raise UnknownCommandError(f"render {subcommand}")
+    """Start a PSD render; queue behind an active job when one is in flight."""
+    return _render_start(args)
 
 
 def _render_start(args: list[str]) -> int:
@@ -237,20 +232,20 @@ def _render_start(args: list[str]) -> int:
             idx += 1
         elif arg.startswith("-"):
             raise CliUsageError(
-                f"Unknown flag: {arg}. Usage: render start -i <input.psd> [-o <output.mp4>] [--wait]"
+                f"Unknown flag: {arg}. Usage: render -i <input.psd> [-o <output.mp4>] [--wait]"
             )
         else:
             if input_path is None:
                 input_path = arg
             else:
                 raise CliUsageError(
-                    f"Extra positional: {arg}. Usage: render start -i <input.psd> [-o <output.mp4>]"
+                    f"Extra positional: {arg}. Usage: render -i <input.psd> [-o <output.mp4>]"
                 )
             idx += 1
 
     if input_path is None:
         raise CliUsageError(
-            "Usage: render start -i <input.psd> [-o <output.mp4>] [--wait]"
+            "Usage: render -i <input.psd> [-o <output.mp4>] [--wait]"
         )
     validated_input = _require_file(input_path)
     if not validated_input.lower().endswith(".psd"):

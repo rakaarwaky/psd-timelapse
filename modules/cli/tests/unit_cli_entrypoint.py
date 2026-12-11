@@ -17,7 +17,7 @@ def test_help_returns_zero_and_contains_actual_commands(capsys) -> None:
     """--help exits 0 and lists available commands."""
     assert entrypoint.main(["--help"]) == 0
     output = capsys.readouterr().out
-    assert "render start" in output
+    assert "render -i" in output
     assert "job list" in output
     assert "job status" in output
     assert "job cancel" in output
@@ -48,13 +48,13 @@ def test_unknown_command_is_deterministic(capsys) -> None:
 
 def test_missing_file_fails_before_dispatch(capsys) -> None:
     """Missing input file reports error before dispatch."""
-    assert entrypoint.main(["render", "start", "-i", "missing.psd"]) == 2
+    assert entrypoint.main(["render", "-i", "missing.psd"]) == 2
     output = capsys.readouterr().out
     assert "missing-file" in output
 
 
 def test_render_dispatch_delegates_to_system_command(monkeypatch) -> None:
-    """Render start args are forwarded to the command surface."""
+    """Render args are forwarded to the command surface."""
     called: list[list[str]] = []
 
     def fake_render(args: list[str]) -> int:
@@ -62,22 +62,22 @@ def test_render_dispatch_delegates_to_system_command(monkeypatch) -> None:
         return 0
 
     monkeypatch.setattr(entrypoint, "_render_start", fake_render)
-    assert entrypoint.main(["render", "start", "-i", "fixture.psd"]) == 0
+    assert entrypoint.main(["render", "-i", "fixture.psd"]) == 0
     assert called == [["-i", "fixture.psd"]]
 
 
 def test_render_start_requires_input(tmp_path: Path, capsys) -> None:
-    """render start without -i is a usage error."""
-    assert entrypoint.main(["render", "start"]) == 2
+    """render without -i is a usage error."""
+    assert entrypoint.main(["render"]) == 2
     output = capsys.readouterr().out
-    assert "Usage: render start" in output
+    assert "Usage: render" in output
 
 
 def test_render_start_rejects_non_psd(tmp_path: Path, capsys) -> None:
-    """render start with a .txt file is a usage error."""
+    """render with a .txt file is a usage error."""
     txt = tmp_path / "doc.txt"
     txt.write_text("hello", encoding="utf-8")
-    assert entrypoint.main(["render", "start", "-i", str(txt)]) == 2
+    assert entrypoint.main(["render", "-i", str(txt)]) == 2
     output = capsys.readouterr().out
     assert ".psd" in output
 
@@ -213,7 +213,7 @@ def test_missing_config_file_reports_missing_file(
     psd.write_bytes(b"")
     assert (
         entrypoint.main(
-            ["render", "start", "-i", str(psd), "--config", str(tmp_path / "nope.json")]
+            ["render", "-i", str(psd), "--config", str(tmp_path / "nope.json")]
         )
         == 2
     )
@@ -221,13 +221,13 @@ def test_missing_config_file_reports_missing_file(
 
 
 def test_render_start_rejects_second_positional(tmp_path: Path, capsys) -> None:
-    """render start with two PSD positionals is a usage error."""
+    """render with two PSD positionals is a usage error."""
     first = tmp_path / "a.psd"
     first.write_bytes(b"")
     second = tmp_path / "b.psd"
     second.write_bytes(b"")
     assert (
-        entrypoint.main(["render", "start", "-i", str(first), str(second)]) == 2
+        entrypoint.main(["render", "-i", str(first), str(second)]) == 2
     )
     output = capsys.readouterr().out
     assert "Extra positional" in output
@@ -269,7 +269,7 @@ def test_locked_field_in_config_is_a_usage_error(
     config_file.write_text('{"fps": 24}', encoding="utf-8")
     assert (
         entrypoint.main(
-            ["render", "start", "-i", str(psd), "--config", str(config_file)]
+            ["render", "-i", str(psd), "--config", str(config_file)]
         )
         == 2
     )

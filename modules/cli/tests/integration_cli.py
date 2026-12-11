@@ -29,8 +29,8 @@ def _run_cli(*args: str) -> subprocess.CompletedProcess[str]:
 
 
 def test_render_start_with_real_fixture_queues_or_starts() -> None:
-    """render start with a real PSD returns a job ID (or queues behind active)."""
-    completed = _run_cli("render", "start", "-i", str(FIXTURE))
+    """render with a real PSD returns a job ID (or queues behind active)."""
+    completed = _run_cli("render", "-i", str(FIXTURE))
     assert completed.returncode == 0
     assert "Job ID:" in completed.stdout
 
