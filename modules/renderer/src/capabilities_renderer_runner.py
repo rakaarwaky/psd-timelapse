@@ -7,6 +7,7 @@ injects this capability's protocol.
 """
 
 import logging
+import shutil
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -339,7 +340,10 @@ class RendererCapability(IRendererProtocol):
         if not self._state.cancel_event.is_set():
             return
         self._safe_encoder_cancel(encoder)
-        output_path.unlink(missing_ok=True)
+        if output_path.is_dir():
+            shutil.rmtree(output_path, ignore_errors=True)
+        else:
+            output_path.unlink(missing_ok=True)
         self._emit_progress(
             PipelineStage.CANCELLED,
             message="Render cancelled",

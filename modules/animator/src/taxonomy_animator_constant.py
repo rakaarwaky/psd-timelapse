@@ -56,6 +56,19 @@ REVEAL_FIRST_FRAME_OPACITY = 0.25
 BG_FADE_OPACITY = 0.05
 BG_FADE_SPAN = 3
 
+# ── Background fade (shot-boundary crossfade) ──
+# When a persistent background layer (animation_type: none, spanning the whole
+# video) sits behind animated artwork, the 1-frame hard pop at each shot start
+# is visible as a UI-mockup texture flicker.  A brief opacity dip centred on
+# each shot boundary turns that pop into a smooth crossfade.
+#
+# BG_FADE_OPACITY is the opacity at the dip centre (the frame where artwork
+# first appears).  BG_FADE_SPAN is the number of frames on either side of the
+# centre over which opacity eases back to 1.0.  3 frames (~0.1 s at 30 fps)
+# is short enough to read as a soft transition rather than a dim pulse.
+BG_FADE_OPACITY = 0.35
+BG_FADE_SPAN = 3
+
 # ── Silk Easing (bezier controls) ──
 SILK_EASE_LOW_CONTROL = 0.45
 SILK_EASE_HIGH_CONTROL = 0.15

@@ -2,6 +2,7 @@
 
 import os
 import subprocess  # nosec B404 - argument-list FFmpeg invocation only, no shell
+from pathlib import Path
 
 import numpy as np
 from PIL import Image
@@ -192,19 +193,32 @@ def build_ffmpeg_command_args(
     codec: str,
     config: EncodingConfig,
     aspect_ratio: str | None = None,
+    png_sequence: bool = False,
 ) -> list[str]:
-    """Build FFmpeg command line arguments for rawvideo stdin streaming."""
+    """Build FFmpeg command line arguments for rawvideo stdin streaming.
+
+    With ``png_sequence`` the encoder writes a lossless PNG image sequence
+    (``frame_%06d.png`` inside the output directory) instead of one video
+    file; the alpha channel survives because both the input and the PNG
+    encoder stay RGBA.
+    """
     is_vaapi = codec in {"h264_vaapi", "hevc_vaapi", "av1_vaapi"}
     cmd = _input_args(ffmpeg_path, size, fps, vaapi_device=is_vaapi)
-    if is_vaapi:
+    if png_sequence:
+        cmd += ["-c:v", "png", "-pix_fmt", "rgba"]
+    elif is_vaapi:
         cmd += _vaapi_output_args(codec)
     else:
         cmd += _codec_output_args(codec, config)
-    if codec in FASTSTART_CODECS:
+    if codec in FASTSTART_CODECS and not png_sequence:
         cmd += ["-movflags", "+faststart"]
-    if aspect_ratio:
+    if aspect_ratio and not png_sequence:
         cmd += ["-aspect", aspect_ratio]
-    cmd.append(output_path)
+    if png_sequence:
+        pattern = str(Path(output_path) / "frame_%06d.png")
+        cmd.append(pattern)
+    else:
+        cmd.append(output_path)
     return cmd
 
 
@@ -273,3 +287,28 @@ def prepare_output_file(output_path: str) -> str:
         except OSError:
             pass
     return abs_output_path
+
+
+def prepare_output_sequence(output_dir: str) -> str:
+    """Create the frames directory and clear stale frame files from it.
+
+    The encoder writes ``frame_%06d.png`` into this directory, so only files
+    matching that pattern are removed: a re-render must not leave higher-index
+    frames from a longer previous run behind, and unrelated files in a
+    user-chosen directory are never touched. Refuses a symlinked directory,
+    mirroring ``prepare_output_file``.
+    """
+    abs_output_dir = os.path.abspath(output_dir)
+    if os.path.islink(abs_output_dir):
+        raise FileNotFoundError(
+            f"Refusing to write into symlink at {abs_output_dir!r}; "
+            "output directory must not be a symlink"
+        )
+    os.makedirs(abs_output_dir, exist_ok=True)
+    for stale in Path(abs_output_dir).glob("frame_*.png"):
+        if stale.is_file() and not stale.is_symlink():
+            try:
+                stale.unlink()
+            except OSError:
+                pass
+    return abs_output_dir
