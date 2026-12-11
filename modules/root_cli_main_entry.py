@@ -251,7 +251,7 @@ def _render_start(args: list[str]) -> int:
 
     if input_path is None:
         raise CliUsageError(
-            "Usage: render -i <input.psd> [-o <output.mp4>] [--wait] [--png]"
+"Usage: render -i <input.psd> [-o <output.mp4>] [--wait] [--png]"
         )
     validated_input = _require_file(input_path)
     if not validated_input.lower().endswith(".psd"):
