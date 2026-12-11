@@ -99,21 +99,20 @@ class DragPathAnimator(IDragPathGeneratorProtocol):
                     source_direction.value,
                 )
             drag_keyframes.append(DragKeyframeVO(frame=frame, x=x, y=y))
-            # The very first on-screen frame of a drag is intentionally dimmed
-            # to 0.25 so the layer glides in from a dim state rather than
-            # popping at full brightness. Subsequent frames stay at full
-            # opacity; the bg-fade on the persistent background layer handles
-            # the dark crossfade around each shot boundary.
+            # The compositor samples keyframes at frame-1, so the lead-in
+            # keyframe (start - 1) is what the first visible frame (start)
+            # actually reads. Dimming the lead-in to REVEAL_FIRST_FRAME_OPACITY
+            # makes the spawn read as a soft ease-in rather than a full-brightness
+            # flash. The first on-screen keyframe stays at OPACITY_FULL so every
+            # frame from start onward reaches the GPU at full opacity; dimming
+            # start too would extend the fade across two frames. The bg-fade on
+            # the persistent background layer handles the shot-boundary crossfade.
             motion_keyframes.append(
                 MotionKeyframeVO(
                     frame=frame,
                     x=x,
                     y=y,
-                    opacity=(
-                        REVEAL_FIRST_FRAME_OPACITY
-                        if frame == frame_range.start.value
-                        else OPACITY_FULL
-                    ),
+                    opacity=OPACITY_FULL,
                 )
             )
         return motion_keyframes, drag_keyframes
