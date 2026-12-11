@@ -244,6 +244,7 @@ class RenderRequestVO:
     output_path: FilePath | None = None
     workspace_path: FilePath | None = None
     png_sequence: bool = False
+    raster_backend: str | None = None
 
     def __post_init__(self) -> None:
         """Require a non-empty PSD input path."""
