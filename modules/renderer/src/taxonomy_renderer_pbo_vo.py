@@ -131,35 +131,27 @@ class RendererPboHelper:
         all-zero (the caller then falls back to the direct
         ``glReadPixels`` path).
 
-        Triple-buffer pattern:
-          * slot ``i``   — the slot the GPU is *writing* right now
-          * slot ``i-1`` — the previous frame, now fully resident; map and copy
-          * slot ``i-2`` — two frames back, already consumed by the caller
+        The caller issues ``glFinish()`` before readback, so the DMA write
+        into the current slot is fully resident by the time this runs:
+        this function maps the slot it just wrote and copies the *current*
+        frame out.  (An earlier revision mapped the previous slot — a
+        one-frame lag that returned stale pixels — and let
+        ``glMapBufferRange`` raise ``GLError`` uncaught; on the surfaceless
+        EGL driver the map fails with ``err 1282``, which killed the whole
+        render instead of falling back.)
 
-        ``glMapBufferRange(GL_MAP_READ_BIT)`` performs an asynchronous DMA
-        without a ``glFinish`` stall, and the data is valid until
-        ``glUnmapBuffer``.  When the driver returns null or the mapped region
-        is all-zero (the known EGL bug), the ring self-disables and the
-        caller takes the fallback path.
-
-        GL state is restored to a clean state (PBO unbound, default FBO
-        bound) before any ``None`` return so the caller's fallback
-        ``glReadPixels`` is safe.
+        GL state is restored to a clean state (PBO unbound) before any
+        ``None`` return so the caller's fallback ``glReadPixels`` is safe.
         """
         global _PBO_INDEX, _PBO_DISABLED
         if not ring_available():
             return None
-        if _PBO_INDEX >= len(_PBO_RING):
-            initialize(width, height)
-            if not ring_available():
-                return None
         write_slot = _PBO_RING[_PBO_INDEX % 3]
-        read_slot = _PBO_RING[(_PBO_INDEX - 1) % 3]
-        # Issue the DMA write into the current slot (async).
+        # Issue the DMA write into the current slot, then map that same slot
+        # to copy this frame out (the caller already issued glFinish()).
         try:
             glBindBuffer(GL_PIXEL_PACK_BUFFER, write_slot["id"])
             glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
-            glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
         except _GLError:
             # The PBO is not compatible with the current FBO (size mismatch
             # after a re-init, or a driver quirk).  Drop to the fallback path.
@@ -167,9 +159,17 @@ class RendererPboHelper:
             glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
             return None
         _PBO_INDEX += 1
-        # Map the previous slot to copy the fully-resident frame out.
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, read_slot["id"])
-        ptr = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, read_slot["bytes"], GL_MAP_READ_BIT)
+        try:
+            ptr = glMapBufferRange(
+                GL_PIXEL_PACK_BUFFER, 0, write_slot["bytes"], GL_MAP_READ_BIT
+            )
+        except _GLError:
+            # Driver rejected the map (err 1282 on surfaceless EGL when the
+            # buffer is still flagged in-use): disable the ring and restore
+            # clean GL state so the caller's fallback readback is safe.
+            _PBO_DISABLED = True
+            glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
+            return None
         if not ptr:
             # Driver returned null (all-zero PBO bug): disable and restore
             # clean GL state so the caller's glReadPixels fallback is safe.
@@ -178,11 +178,11 @@ class RendererPboHelper:
             return None
         try:
             arr = np.ctypeslib.as_array(ptr, shape=(height, width, 4))
+            # The PBO maps bottom-up; flip to top-to-bottom.
+            flipped = arr[::-1].copy()
         finally:
             glUnmapBuffer(GL_PIXEL_PACK_BUFFER)
             glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
-        # The PBO maps bottom-up; flip to top-to-bottom.
-        flipped = arr[::-1].copy()
         # Detect the all-zero driver bug: a legitimate render always has at
         # least one non-zero pixel (the background plane covers the full
         # canvas).  When the PBO returns all-zero, disable the ring so the
