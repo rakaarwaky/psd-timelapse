@@ -53,31 +53,37 @@ def test_mapper_preserves_manifest_order_and_native_centers(tmp_path: Path) -> N
     assert design_mockup_layers[1].kind is SceneLayerKind.DESIGN
     assert design_mockup_layers[1].transform.position.x == 0.0
     assert design_mockup_layers[1].transform.position.y == 30.0
-    # Animated layers snap to the base depth plane (z=0), not their own z.
+    # Animated layers snap to the base plane (z=0) so they share the same
+    # perspective depth as the artwork — no 2.5D double-image displacement.
     assert design_mockup_layers[1].transform.position.z == 0.0
     assert design_mockup_layers[1].image_data is not None
 
 
 def test_animated_layers_snap_to_base_plane_z(tmp_path: Path) -> None:
-    """Brush/drag layers must share the base depth plane to avoid ghosting.
+    """Regression: animated brush/drag layers snap to the base plane (z=0).
 
-    The per-depth anchor+scale in generate_design_mockup would displace an
-    animated layer at its own depth z, producing a doubled, offset ghost
-    against the base artwork. Snapping to the base z keeps it registered.
+    Before the fix, animated layers kept their manifest z-index, placing them
+    on separate 2.5D depth planes. The per-depth anchor+scale in
+    ``generate_design_mockup`` then displaced them relative to the base
+    artwork, producing the "double hoodie" spatial artifact. The fix snaps
+    all animated layers to the base z-plane so they share the same perspective
+    anchor and scale as the artwork.
     """
-    mockup = Image.new("RGBA", (200, 300), (80, 80, 80, 255))
-    brush_src = Image.new("RGBA", (40, 20), (255, 0, 0, 255))
-    drag_src = Image.new("RGBA", (40, 20), (0, 255, 0, 255))
+    base = Image.new("RGBA", (200, 300), (80, 80, 80, 255))
+    brush = Image.new("RGBA", (40, 20), (255, 0, 0, 255))
+    drag = Image.new("RGBA", (40, 20), (0, 255, 0, 255))
+
     layers = {
-        "layer_0_0": ((0, 0, 200, 300), mockup),
-        "layer_0_1": ((80, 100, 120, 140), brush_src),
-        "layer_0_2": ((80, 100, 120, 140), drag_src),
+        "layer_base": ((0, 0, 200, 300), base),
+        "layer_brush": ((80, 100, 120, 140), brush),
+        "layer_drag": ((100, 150, 140, 170), drag),
     }
     manifest = [
-        {"id": "layer_0_0", "name": "mockup only hoodie", "animation_type": "none"},
-        {"id": "layer_0_1", "name": "brush reveal", "animation_type": "brush"},
-        {"id": "layer_0_2", "name": "drag path", "animation_type": "drag"},
+        {"id": "layer_base", "name": "base mockup", "animation_type": "none"},
+        {"id": "layer_brush", "name": "brush reveal", "animation_type": "brush"},
+        {"id": "layer_drag", "name": "drag move", "animation_type": "drag"},
     ]
+
     design_mockup_layers = _builder().map_layers(
         layers,
         manifest,
@@ -85,12 +91,16 @@ def test_animated_layers_snap_to_base_plane_z(tmp_path: Path) -> None:
         tmp_path,
         (0, 0),
     )
-    assert design_mockup_layers[0].transform.position.z == 0.0
-    assert design_mockup_layers[1].transform.position.z == 0.0
-    assert design_mockup_layers[2].transform.position.z == 0.0
-    assert design_mockup_layers[0].kind is SceneLayerKind.MOCKUP
-    assert design_mockup_layers[1].kind is SceneLayerKind.DESIGN
-    assert design_mockup_layers[2].kind is SceneLayerKind.DESIGN
+
+    by_id = {layer.layer_id: layer for layer in design_mockup_layers}
+    # All animated layers must share base plane's z (0.0)
+    assert by_id["layer_base"].transform.position.z == 0.0
+    assert by_id["layer_brush"].transform.position.z == 0.0
+    assert by_id["layer_drag"].transform.position.z == 0.0
+    # But animated layers retain DESIGN kind for reveal/clipping contract
+    assert by_id["layer_base"].kind is SceneLayerKind.MOCKUP
+    assert by_id["layer_brush"].kind is SceneLayerKind.DESIGN
+    assert by_id["layer_drag"].kind is SceneLayerKind.DESIGN
 
 
 def test_mapper_writes_base_texture_png_to_disk(tmp_path: Path) -> None:

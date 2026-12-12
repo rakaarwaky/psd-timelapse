@@ -179,14 +179,15 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
     ) -> int:
         """Depth plane for one layer: FX and animated layers share the base plane.
 
-        FX layers composite on the base artwork, and brush/drag animated layers
-        reveal or drag that same artwork, so both must sit at the base depth.
-        On their own depth plane the per-depth anchor and scale displace them
-        from the base image, which renders as a doubled, offset ghost.
+        FX layers are Photoshop layer effects that composite on the base
+        layer's content. Animated layers (brush/drag) reveal or move on top
+        of the base artwork, so they must stay on the same perspective plane
+        as the base to avoid spatial displacement (the 2.5D "double image").
         """
         if is_fx_layer(str(manifest_layer.get("name", ""))):
             return base_z
-        if animation_type_of(manifest_layer) in ("brush", "drag"):
+        anim_type = animation_type_of(manifest_layer)
+        if anim_type in ("brush", "drag"):
             return base_z
         return z_index
 
