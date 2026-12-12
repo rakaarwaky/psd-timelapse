@@ -66,6 +66,7 @@ def _cpu_fn(
 def _select_raster_backend(
     render_context: IRenderContextProtocol,
     surface_manager: ISurfaceManagerProtocol,
+    raster_backend: str | None = None,
 ) -> tuple[
     Callable[[SceneFrame], Image.Image],
     Callable[[Sequence[SceneFrame]], list[Image.Image]] | None,
@@ -83,6 +84,11 @@ def _select_raster_backend(
     cannot be initialised (headless CI, missing EGL platform, no GPU device),
     degrade to the Pillow CPU software rasterizer so rendering still succeeds.
 
+    Explicit ``raster_backend`` parameter takes precedence:
+    - "cpu": force CPU software rasterizer
+    - "gpu": force GPU; raise if probe fails
+    - None: auto (env var + probe with fallback)
+
     Backend resolution belongs to the render context (FRD-001): the container
     consumes ``probe_backend()`` instead of initializing the pipeline itself,
     so the process-global EGL pipeline is probed exactly once, at the
@@ -91,25 +97,49 @@ def _select_raster_backend(
     Whichever backend wins, the surface manager is bound into it so layer
     pixels are decoded and cached exactly once per frame (FRD-002).
     """
-    if os.environ.get("PSD_RASTER_BACKEND", "").strip().lower() == "cpu":
-        _LOGGER.info("raster backend forced to CPU via PSD_RASTER_BACKEND")
-        return (_cpu_fn(surface_manager), None, None, None, None, None)
+    force_gpu = raster_backend is not None and raster_backend.strip().lower() == "gpu"
+    if raster_backend is not None:
+        normalized = raster_backend.strip().lower()
+        if normalized == "cpu":
+            _LOGGER.info("raster backend forced to CPU via --cpu flag")
+            return (_cpu_fn(surface_manager), None, None, None, None, None)
+        if normalized != "gpu":
+            _LOGGER.warning(
+                "unknown raster_backend value %r; ignoring", raster_backend
+            )
+    else:
+        if os.environ.get("PSD_RASTER_BACKEND", "").strip().lower() == "cpu":
+            _LOGGER.info("raster backend forced to CPU via PSD_RASTER_BACKEND")
+            return (_cpu_fn(surface_manager), None, None, None, None, None)
 
     # Resolve GPU functions through the capability layer (AES205 fix).
     # The module-level _gpu_* sentinels are guaranteed by the capability layer
     # (capabilities_frame_rasterizer.py always binds them, None when PyOpenGL absent).
     if _gpu_render_frame is None:
+        if force_gpu:
+            raise RuntimeError(
+                "GPU rasterizer requested (--gpu) but PyOpenGL/EGL is not available"
+            )
         _LOGGER.warning("PyOpenGL not installed; using CPU software rasterizer")
         return (_cpu_fn(surface_manager), None, None, None, None, None)
 
     try:
         backend = render_context.probe_backend()
-    except (ImportError, RuntimeError, OSError, ValueError):
+    except (ImportError, RuntimeError, OSError, ValueError) as exc:
+        if force_gpu:
+            raise RuntimeError(
+                "GPU rasterizer requested (--gpu) but EGL pipeline initialization failed"
+            ) from exc
         _LOGGER.warning(
             "GPU rasterizer unavailable; using CPU software rasterizer",
             exc_info=True,
         )
         backend = RenderBackendKind.CPU
+
+    if force_gpu and backend is not RenderBackendKind.GPU:
+        raise RuntimeError(
+            "GPU rasterizer requested (--gpu) but EGL pipeline probe returned CPU"
+        )
 
     if backend is RenderBackendKind.GPU:
         _LOGGER.info("raster backend: GPU (EGL/PyOpenGL)")
@@ -156,7 +186,7 @@ def _select_raster_backend(
 class RendererContainer:
     """Wire Renderer capabilities into the renderer aggregate."""
 
-    def __init__(self, ffmpeg_path: str = "ffmpeg") -> None:
+    def __init__(self, ffmpeg_path: str = "ffmpeg", *, raster_backend: str | None = None) -> None:
         self._render_context = CapabilitiesRenderContext()
         self._surface_manager = CapabilitiesSurfaceManager()
         (
@@ -166,7 +196,9 @@ class RendererContainer:
             render_batch_accumulated_fn,
             release_fn,
             render_interp_fn,
-        ) = _select_raster_backend(self._render_context, self._surface_manager)
+        ) = _select_raster_backend(
+            self._render_context, self._surface_manager, raster_backend
+        )
         self._frame_rasterizer = CapabilitiesFrameRasterizer(
             render_fn=render_fn,
             release_fn=release_fn,
@@ -229,9 +261,14 @@ class RendererContainer:
 
 def build_renderer_feature(
     ffmpeg_path: str = "ffmpeg",
+    *,
+    raster_backend: str | None = None,
 ) -> dict[str, object]:
     """Build the Renderer feature graph for an application entry point."""
-    container = RendererContainer(ffmpeg_path=ffmpeg_path)
+    container = RendererContainer(
+        ffmpeg_path=ffmpeg_path,
+        raster_backend=raster_backend,
+    )
     return {
         "capabilities": container.capabilities,
         "renderer_orchestrator": container.orchestrator,

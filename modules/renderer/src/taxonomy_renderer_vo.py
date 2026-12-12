@@ -131,6 +131,7 @@ class RenderResultVO:
     video_path: Path
     total_frames: int
     fps: float
+    png_sequence: bool = False
 
 
 # ── AES402 single-entry-point envelopes ──────────────────────────────────────
@@ -216,6 +217,7 @@ class RecordingParams:
     target_frames: int | None = None
     aspect_ratio: AspectRatio | None = None
     config: EncodingConfig | None = None
+    png_sequence: bool = False
 
 
 @dataclass(frozen=True)

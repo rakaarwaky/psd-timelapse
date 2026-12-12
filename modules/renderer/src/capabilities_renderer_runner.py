@@ -7,6 +7,7 @@ injects this capability's protocol.
 """
 
 import logging
+import shutil
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -217,7 +218,9 @@ class RendererCapability(IRendererProtocol):
                     f"Frame stream yielded {encoded_count} of {total_frames} "
                     "declared frames; refusing to finalize a short output"
                 )
-            self._finalize_encoding(encoder, resolved_output)
+            self._finalize_encoding(
+                encoder, resolved_output, png_sequence=render_config.png_sequence
+            )
             self._emit_progress(
                 PipelineStage.COMPLETED,
                 current=encoded_count,
@@ -228,6 +231,7 @@ class RendererCapability(IRendererProtocol):
                 video_path=resolved_output,
                 total_frames=encoded_count,
                 fps=fps,
+                png_sequence=render_config.png_sequence,
             )
         except PipelineCancelledError:
             self._safe_encoder_cancel(encoder)
@@ -321,14 +325,28 @@ class RendererCapability(IRendererProtocol):
             progress_callback=self._on_encoder_progress,
             target_frames=total_frames,
             aspect_ratio=AspectRatio(),
+            png_sequence=render_config.png_sequence,
         )
 
     def _finalize_encoding(
-        self, encoder: IVideoEncoderProtocol, resolved_output: Path
+        self,
+        encoder: IVideoEncoderProtocol,
+        resolved_output: Path,
+        png_sequence: bool = False,
     ) -> None:
         self._ensure_not_cancelled(encoder, resolved_output)
         encoder.save()
-        if not resolved_output.is_file() or resolved_output.stat().st_size == 0:
+        if png_sequence:
+            if not resolved_output.is_dir():
+                raise VideoEncodingError(
+                    f"FFmpeg did not produce a PNG frames directory: {resolved_output}"
+                )
+            frame_count = sum(1 for _ in resolved_output.glob("frame_*.png"))
+            if frame_count == 0:
+                raise VideoEncodingError(
+                    f"FFmpeg did not produce any PNG frames: {resolved_output}"
+                )
+        elif not resolved_output.is_file() or resolved_output.stat().st_size == 0:
             raise VideoEncodingError(
                 f"FFmpeg did not produce a non-empty video: {resolved_output}"
             )
@@ -339,7 +357,10 @@ class RendererCapability(IRendererProtocol):
         if not self._state.cancel_event.is_set():
             return
         self._safe_encoder_cancel(encoder)
-        output_path.unlink(missing_ok=True)
+        if output_path.is_dir():
+            shutil.rmtree(output_path, ignore_errors=True)
+        else:
+            output_path.unlink(missing_ok=True)
         self._emit_progress(
             PipelineStage.CANCELLED,
             message="Render cancelled",

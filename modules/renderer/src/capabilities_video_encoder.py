@@ -23,6 +23,7 @@ from modules.renderer.src.utility_video_encoder import (
     image_to_raw_bytes,
     normalize_recording_size,
     prepare_output_file,
+    prepare_output_sequence,
     resolve_encoding_config,
     resolve_ffmpeg_codec,
 )
@@ -98,11 +99,16 @@ class CapabilitiesVideoEncoder(IVideoEncoderProtocol):
 
     def cancel(self) -> None:
         """Kill the subprocess and remove the partial output of a live recording."""
+        import shutil as _shutil
+
         was_recording = self._process is not None
         self._terminate_active_process()
         if was_recording and self._output_path and os.path.exists(self._output_path):
             try:
-                os.remove(self._output_path)
+                if os.path.isdir(self._output_path):
+                    _shutil.rmtree(self._output_path, ignore_errors=True)
+                else:
+                    os.remove(self._output_path)
             except OSError:
                 pass
         self._frame_count = 0
@@ -136,7 +142,18 @@ class CapabilitiesVideoEncoder(IVideoEncoderProtocol):
         self, request: RecordingParams
     ) -> tuple[str, tuple[int, int], str, Any]:
         """Resolve codec, normalized size, output path, and encoding config."""
-        codec = resolve_ffmpeg_codec(self._ffmpeg_path, request.codec)
+        if request.png_sequence:
+            # PNG sequence: skip the codec probe entirely and use PNG explicitly.
+            codec = "png"
+        else:
+            codec = resolve_ffmpeg_codec(self._ffmpeg_path, request.codec)
+
+        if request.png_sequence:
+            # Output is a directory of frames.
+            abs_output_path = prepare_output_sequence(str(request.output_path.value))
+        else:
+            abs_output_path = prepare_output_file(str(request.output_path.value))
+
         encoding_config = resolve_encoding_config(
             codec,
             request.config,
@@ -145,7 +162,6 @@ class CapabilitiesVideoEncoder(IVideoEncoderProtocol):
         )
         self._encoding_config = encoding_config
         normalized_size = normalize_recording_size(request.size)
-        abs_output_path = prepare_output_file(str(request.output_path.value))
         return codec, normalized_size, abs_output_path, encoding_config
 
     def _apply_recording_session_state(
@@ -177,6 +193,7 @@ class CapabilitiesVideoEncoder(IVideoEncoderProtocol):
             codec=codec,
             config=encoding_config,
             aspect_ratio=self._aspect_ratio,
+            png_sequence=request.png_sequence,
         )
 
     def _spawn_ffmpeg_process(self, cmd: Sequence[str]) -> Any:

@@ -157,10 +157,17 @@ def shot_boundary_frames(
 def scene_layer_kind(
     manifest_layer: Mapping[str, object], z_index: int
 ) -> SceneLayerKind:
-    """Classify a plane as mockup, canvas, or design artwork."""
-    if z_index == 0 or animation_type_of(manifest_layer) == "none":
-        return SceneLayerKind.MOCKUP if z_index == 0 else SceneLayerKind.CANVAS
-    return SceneLayerKind.DESIGN
+    """Classify a plane as mockup, canvas, or design artwork.
+
+    Animated (brush/drag) layers are design artwork: they reveal or drag the
+    base artwork, so the renderer must clip them to the mockup silhouette
+    even though they share the base depth plane after z-snapping.
+    """
+    if animation_type_of(manifest_layer) in ("brush", "drag"):
+        return SceneLayerKind.DESIGN
+    if z_index == 0:
+        return SceneLayerKind.MOCKUP
+    return SceneLayerKind.CANVAS
 
 
 __all__ = [

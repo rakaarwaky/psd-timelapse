@@ -20,6 +20,7 @@ from modules.renderer.src.root_renderer_container import (
     build_renderer_feature,
 )
 from modules.renderer.src.taxonomy_renderer_vo import (
+    RenderBackendKind,
     RenderDeviceConfigVO,
 )
 
@@ -64,6 +65,62 @@ def test_cpu_backend_override_skips_gpu_probe(
 
     assert probes == []
     assert "render_scene_software" in repr(container.frame_rasterizer)
+
+
+@pytest.mark.parametrize("override", ["cpu", "CPU", "  cpu  "])
+def test_explicit_cpu_backend_skips_gpu_probe(
+    monkeypatch: pytest.MonkeyPatch,
+    override: str,
+) -> None:
+    """An explicit raster_backend='cpu' (from --cpu) skips the EGL probe."""
+    probes: list[tuple[int, int]] = []
+
+    def _spy_init_pipeline(width: int, height: int) -> bool:
+        probes.append((width, height))
+        return True
+
+    monkeypatch.delenv("PSD_RASTER_BACKEND", raising=False)
+    monkeypatch.setattr(utility_gpu_rasterizer, "init_pipeline", _spy_init_pipeline)
+    container = RendererContainer(raster_backend=override)
+
+    assert probes == []
+    assert "render_scene_software" in repr(container.frame_rasterizer)
+
+
+def test_explicit_gpu_backend_fails_without_pyopengl(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """--gpu must fail loudly when the GPU rasterizer is unavailable."""
+    monkeypatch.delenv("PSD_RASTER_BACKEND", raising=False)
+    monkeypatch.setattr(root_renderer_container, "_gpu_render_frame", None)
+    monkeypatch.setattr(root_renderer_container, "_gpu_release", None)
+    monkeypatch.setattr(root_renderer_container, "_gpu_render_batch", None)
+    monkeypatch.setattr(root_renderer_container, "_gpu_render_batch_np", None)
+    monkeypatch.setattr(root_renderer_container, "_gpu_render_interp", None)
+    monkeypatch.setattr(root_renderer_container, "_gpu_render_batch_accumulated", None)
+
+    with pytest.raises(RuntimeError, match="GPU rasterizer requested"):
+        RendererContainer(raster_backend="gpu")
+
+
+def test_explicit_gpu_backend_requires_gpu_probe_result(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """--gpu must fail when the probe degrades to CPU, never fall back."""
+
+    class _CpuProbeContext(CapabilitiesRenderContext):
+        def probe_backend(self) -> RenderBackendKind:
+            return RenderBackendKind.CPU
+
+    monkeypatch.delenv("PSD_RASTER_BACKEND", raising=False)
+    monkeypatch.setattr(
+        root_renderer_container,
+        "CapabilitiesRenderContext",
+        _CpuProbeContext,
+    )
+
+    with pytest.raises(RuntimeError, match="GPU rasterizer requested"):
+        RendererContainer(raster_backend="gpu")
 
 
 def test_backend_fallback_is_logged(

@@ -33,25 +33,17 @@ class TestAcceptanceFR002BrushPathAnimator(unittest.TestCase):
         self.assertEqual(pressures[-1], 1.0)
 
     def test_fr002_opacity_full_after_first_frame(self):
-        """First on-screen frame is dimmed to REVEAL_FIRST_FRAME_OPACITY;
-        all subsequent motion keyframes stay at full opacity."""
-        from modules.animator.src.taxonomy_animator_constant import (
-            REVEAL_FIRST_FRAME_OPACITY,
-        )
-
+        """All on-screen frames are at OPACITY_FULL; only the lead-in
+        keyframe at start-1 carries REVEAL_FIRST_FRAME_OPACITY so the
+        compositor's frame-1 sampling dims the first visible frame."""
         motion, brush = BrushPathAnimator.generate_brush_path(
             self.wide, self.frame_range
         )
         # Brush keyframes keep full opacity throughout.
         self.assertTrue(all(item.opacity == OPACITY_FULL for item in brush))
-        # The very first on-screen frame (frame 0 of this fixture) is dimmed
-        # so the spawn does not flash bright; the rest stay at full opacity.
-        first = motion[0]
-        if first.frame == 0:
-            self.assertEqual(first.opacity, REVEAL_FIRST_FRAME_OPACITY)
-        else:
-            self.assertEqual(first.opacity, OPACITY_FULL)
-        self.assertTrue(all(item.opacity == OPACITY_FULL for item in motion[1:]))
+        # This fixture starts at frame 0, so no lead-in keyframe exists;
+        # every motion keyframe is at full opacity.
+        self.assertTrue(all(item.opacity == OPACITY_FULL for item in motion))
 
     def test_fr002_sweep_follows_longest_axis(self):
         horizontal_motion, _ = BrushPathAnimator.generate_brush_path(

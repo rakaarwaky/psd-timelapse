@@ -328,3 +328,141 @@ def test_prepare_output_file_refuses_symlink(tmp_path: Path) -> None:
         prepare_output_file(str(link))
 
     assert target.is_file(), "symlink target must survive"
+
+
+def _png_encoding_config():
+    """A minimal successful-encoding config for the PNG command builder."""
+    from modules.renderer.src.taxonomy_renderer_vo import EncodingConfig
+
+    return EncodingConfig(
+        codec="png",
+        crf=0,
+        preset="veryfast",
+        pixel_format="rgba",
+    )
+
+
+def test_build_ffmpeg_command_args_png_sequence_uses_png_codec_and_pattern(tmp_path):
+    frames_dir = tmp_path / "frames"
+    """PNG mode must select the png codec, RGBA pixel format, and frame pattern."""
+    from modules.renderer.src.utility_video_encoder import (
+        build_ffmpeg_command_args,
+    )
+
+    args = build_ffmpeg_command_args(
+        ffmpeg_path="ffmpeg",
+        output_path=str(frames_dir),
+        size=(320, 240),
+        fps=30,
+        codec="png",
+        config=_png_encoding_config(),
+        aspect_ratio=None,
+        png_sequence=True,
+    )
+
+    assert "-c:v" in args
+    assert args[args.index("-c:v") + 1] == "png"
+    assert "-pix_fmt" in args
+    assert args[args.index("-pix_fmt") + 1] == "rgba"
+    assert "-movflags" not in args
+    assert "-aspect" not in args
+    assert args[-1].endswith("frame_%06d.png")
+
+
+def test_build_ffmpeg_command_args_png_sequence_ignores_supplied_codec_and_crf(tmp_path):
+    frames_dir = tmp_path / "frames"
+    """The PNG sequence must not inherit the MP4 codec/probe or movflags."""
+    from modules.renderer.src.utility_video_encoder import (
+        build_ffmpeg_command_args,
+    )
+
+    args = build_ffmpeg_command_args(
+        ffmpeg_path="ffmpeg",
+        output_path=str(frames_dir),
+        size=(320, 240),
+        fps=24,
+        codec="libx264",
+        config=_png_encoding_config(),
+        aspect_ratio="16:9",
+        png_sequence=True,
+    )
+
+    assert "-c:v" in args
+    assert args[args.index("-c:v") + 1] == "png"
+    assert "-crf" not in args
+    assert "-preset" not in args
+    assert "-movflags" not in args
+    assert "-aspect" not in args
+
+
+def test_prepare_output_sequence_clears_stale_frames_only(tmp_path):
+    """A re-render clears frame_*.png but never unrelated user files."""
+    from modules.renderer.src.utility_video_encoder import prepare_output_sequence
+
+    frames = tmp_path / "frames"
+    frames.mkdir()
+    (frames / "frame_000001.png").write_bytes(b"old")
+    (frames / "frame_000002.png").write_bytes(b"old")
+    (frames / "notes.txt").write_text("keep me")
+
+    result = prepare_output_sequence(str(frames))
+
+    assert result == str(frames.resolve())
+    assert not (frames / "frame_000001.png").exists()
+    assert not (frames / "frame_000002.png").exists()
+    assert (frames / "notes.txt").is_file()
+
+
+def test_prepare_output_sequence_creates_missing_directory(tmp_path):
+    """A fresh output directory is created for the PNG encoder."""
+    from modules.renderer.src.utility_video_encoder import prepare_output_sequence
+
+    target = tmp_path / "frames" / "nested"
+    prepare_output_sequence(str(target))
+
+    assert target.is_dir()
+
+
+def test_prepare_output_sequence_refuses_symlink(tmp_path):
+    """A symlinked frames directory is not followed for deletion."""
+    target = tmp_path / "target"
+    target.mkdir()
+    (target / "keep.txt").write_text("safe")
+
+    link = tmp_path / "frames"
+    link.symlink_to(target, target_is_directory=True)
+
+    from modules.renderer.src.utility_video_encoder import prepare_output_sequence
+
+    with pytest.raises(FileNotFoundError, match="symlink"):
+        prepare_output_sequence(str(link))
+
+    assert (target / "keep.txt").is_file()
+
+
+def test_capabilities_video_encoder_cancel_removes_frames_directory(tmp_path):
+    """Cancelling a live PNG recording removes the frames directory, not a file."""
+    frames = tmp_path / "frames"
+    frames.mkdir()
+    (frames / "frame_000001.png").write_bytes(b"partial")
+
+    class _FakeProcess:
+        def __init__(self) -> None:
+            self.killed = False
+
+        def kill(self) -> None:
+            self.killed = True
+
+        def wait(self) -> None:
+            return None
+
+    fake_process = _FakeProcess()
+    capability = CapabilitiesVideoEncoder()
+    capability._output_path = str(frames)
+    capability._process = fake_process  # pretend a live FFmpeg child is recording
+
+    capability.cancel()
+
+    assert fake_process.killed
+    assert not frames.exists()
+    assert capability._process is None

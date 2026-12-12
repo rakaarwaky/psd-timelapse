@@ -74,10 +74,18 @@ class CapabilitiesSystemWorkspace(ISystemWorkspaceProtocol):
         workspace_path.mkdir(parents=True, exist_ok=True)
 
         if request.output_path is None:
-            output_path = run_dir / f"{psd_stem}.mp4"
+            if request.png_sequence:
+                output_path = run_dir / f"{psd_stem}_frames"
+                output_path.mkdir(parents=True, exist_ok=True)
+            else:
+                output_path = run_dir / f"{psd_stem}.mp4"
+                output_path.parent.mkdir(parents=True, exist_ok=True)
         else:
             output_path = Path(request.output_path.value).expanduser()
-        output_path.parent.mkdir(parents=True, exist_ok=True)
+            if request.png_sequence:
+                output_path.mkdir(parents=True, exist_ok=True)
+            else:
+                output_path.parent.mkdir(parents=True, exist_ok=True)
 
         log_dir = run_dir / "log"
         log_dir.mkdir(parents=True, exist_ok=True)
@@ -98,7 +106,10 @@ class CapabilitiesSystemWorkspace(ISystemWorkspaceProtocol):
         workspace_path = Path(paths.workspace_path.value)
         output_path = Path(paths.output_path.value)
         if not preserve_debug:
-            output_path.unlink(missing_ok=True)
+            if output_path.is_dir():
+                shutil.rmtree(output_path, ignore_errors=True)
+            else:
+                output_path.unlink(missing_ok=True)
             for child in workspace_path.iterdir():
                 if child.is_dir():
                     shutil.rmtree(child, ignore_errors=True)
