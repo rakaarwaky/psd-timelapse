@@ -316,6 +316,7 @@ def test_render_start_accepts_png_flag(tmp_path: Path, monkeypatch) -> None:
             wait: bool = False,
             progress_callback=None,
             png_sequence: bool = False,
+            raster_backend: str | None = None,
         ) -> int:
             calls.append(
                 {
