@@ -29,13 +29,12 @@ BRUSH_SIZE_PULSE_RATIO = 0.12
 
 # --- Opacity ---
 OPACITY_FULL = 1.0
-# Opacity of the first on-screen frame of a brush or drag reveal. A hard
-# 0 -> 1.0 flash on a single frame is the "spawn flash" the user perceives
-# as a sharp glitch at every shot boundary. Dimming the first frame to 0.25
-# lets the artwork ease in from a dim state instead of popping bright; the
-# bg-fade on the persistent background layer covers the remaining dark
-# crossfade around each boundary.
-REVEAL_FIRST_FRAME_OPACITY = 0.25
+# Opacity of the first on-screen frame of a brush or drag reveal. Set to 1.0
+# so the reveal layer appears at full brightness on its first visible frame;
+# the positional glide-in (lead-in keyframe) already softens the spawn.
+# The bg-fade on the persistent background layer handles the shot-boundary
+# crossfade independently.
+REVEAL_FIRST_FRAME_OPACITY = 1.0
 
 # ── Background fade (shot-boundary crossfade) ──
 # When a persistent background layer (animation_type: none, spanning the whole

@@ -524,6 +524,11 @@ class RendererFboAccumHelper:
                 glDeleteTextures(textures_to_delete)
             return result
         finally:
+            # The accum sample/resolve passes leave the FBO bound to the
+            # sample FBO; restore the default framebuffer so a subsequent
+            # render_frame / render_batch_np draw into it, not the stale
+            # sample image (which would composite over it as a ghost).
+            glBindFramebuffer(GL_FRAMEBUFFER, 0)
             if bind_surface_manager is not None:
                 bind_surface_manager(None)
 
