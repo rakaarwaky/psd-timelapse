@@ -18,6 +18,7 @@ from modules.animator.src.taxonomy_animator_constant import (
     ANIMATION_TYPE_BRUSH,
     ANIMATION_TYPE_DRAG,
     ANIMATION_TYPE_NONE,
+    BG_FADE_ENABLED,
 )
 from modules.animator.src.taxonomy_animator_error import (
     AnimatorError,
@@ -124,8 +125,15 @@ class AnimatorCapability(IAnimatorProtocol):
                     )
                 )
             elif layer.animation_type == ANIMATION_TYPE_NONE:
-                motion_keyframes = generate_bg_fade_keyframes(
-                    manifest, layer.id, full_start, full_end
+                # BG_FADE_ENABLED off: a `none` layer has no keyframes and keeps
+                # its Photoshop opacity on every frame, so shot boundaries are
+                # a hard cut.  See taxonomy_animator_constant for the rationale.
+                motion_keyframes = (
+                    generate_bg_fade_keyframes(
+                        manifest, layer.id, full_start, full_end
+                    )
+                    if BG_FADE_ENABLED
+                    else []
                 )
             else:
                 raise TrajectoryGenerationError(

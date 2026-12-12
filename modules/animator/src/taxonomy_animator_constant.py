@@ -54,6 +54,13 @@ REVEAL_FIRST_FRAME_OPACITY = 1.0
 # read as a soft transition rather than a dim pulse.
 BG_FADE_OPACITY = 0.05
 BG_FADE_SPAN = 3
+# Master switch for the shot-boundary dip.  Off: a `none` layer (the base
+# artwork and its FX stack) carries no motion keyframes and keeps its
+# Photoshop opacity on every frame, so shot boundaries are a hard cut.
+# Measured on fx-hoodie: with the dip ON, frames 34-38 lose 842k-1.5M px of
+# brightness while the bright flash it was written to hide is only 5k-72k px
+# on a single frame — and the darkening lands squarely on the hoodie.
+BG_FADE_ENABLED = False
 
 # ── Silk Easing (bezier controls) ──
 SILK_EASE_LOW_CONTROL = 0.45
