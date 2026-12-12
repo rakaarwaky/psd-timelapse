@@ -114,7 +114,6 @@ crates/scripting/
 │   ├── contract_scripting_protocol.rs
 │   ├── contract_scripting_aggregate.rs
 │   ├── taxonomy_scripting_vo.rs
-│   ├── taxonomy_manifest_vo.rs
 │   ├── taxonomy_scripting_entity.rs
 │   ├── taxonomy_scripting_constant.rs
 │   ├── taxonomy_scripting_error.rs
