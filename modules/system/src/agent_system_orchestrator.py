@@ -375,11 +375,11 @@ class SystemOrchestrator(ISystemAggregate):
             return rs.last_result
 
     def list_runs(self) -> list[ListRunsItemVO]:
-        """Return all runs — queued, active, and terminal — oldest first.
+        """Return all runs — queued, active, and terminal — newest first.
 
         Terminal runs are scanned from on-disk JSONL evidence files. Queued and
         active jobs come from the in-memory queue and run state. The combined
-        list is sorted oldest-first so the caller sees waiting jobs before
+        list is sorted newest-first so the caller sees waiting jobs before
         recently completed ones.
         """
         items = self._terminal_runs()
@@ -400,12 +400,13 @@ class SystemOrchestrator(ISystemAggregate):
         items.sort(
             key=lambda item: item.started_at.epoch_seconds
             if item.started_at
-            else 0.0
+            else 0.0,
+            reverse=True,
         )
         return items
 
     def _terminal_runs(self) -> list[ListRunsItemVO]:
-        """Scan on-disk JSONL evidence files for terminal runs, oldest first."""
+        """Scan on-disk JSONL evidence files for terminal runs, newest first."""
         root = XDGPaths.data_dir()
         if not root.exists():
             return []
@@ -440,11 +441,11 @@ class SystemOrchestrator(ISystemAggregate):
                         ),
                     )
                 )
-        items.sort(key=lambda pair: pair[0])
+        items.sort(key=lambda pair: pair[0], reverse=True)
         return [item for _, item in items]
 
     def _queue_snapshot(self) -> list[ListRunsItemVO]:
-        """Return queued jobs as listing items, oldest first (no lock held)."""
+        """Return queued jobs as listing items, newest first (no lock held)."""
         with self._lock:
             return [
                 ListRunsItemVO(
