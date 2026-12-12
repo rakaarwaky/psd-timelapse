@@ -435,6 +435,72 @@ def _cmd_debug(args: list[str]) -> int:
 
 
 # =============================================================================
+# 3b. SCRIPTING (diagnostics & manifest generation)
+# =============================================================================
+
+
+def _cmd_scripting(args: list[str]) -> int:
+    """Dispatch Scripting diagnostics: parse, validate, classify, run-pipeline."""
+    if not args:
+        raise CliUsageError(
+            "Usage: scripting <parse|validate|classify|run-pipeline> <file.psd>"
+        )
+
+    subcommand = args[0]
+    if subcommand not in {"parse", "validate", "classify", "run-pipeline"}:
+        raise UnknownCommandError(f"scripting {subcommand}")
+    if len(args) < 2:
+        raise CliUsageError(f"Usage: scripting {subcommand} <file.psd>")
+
+    remaining = list(args[1:])
+    _take_config_path(remaining)
+    file_path = _require_file(remaining[0])
+    if not file_path.lower().endswith(".psd"):
+        raise CliUsageError(f"Input must be a .psd file, got: {file_path}")
+
+    scripting = ScriptingCommand(ScriptingContainer().orchestrator)
+    psd_vo = PsdFilePathVO(value=file_path)
+
+    if subcommand == "parse":
+        return scripting.run_parse(psd_vo)
+    if subcommand == "validate":
+        return scripting.run_validate(psd_vo)
+    if subcommand == "classify":
+        return scripting.run_classify(psd_vo)
+    # run-pipeline
+    return scripting.run_pipeline(psd_vo)
+
+
+# =============================================================================
+# 3c. ANIMATOR (manifest diagnostics)
+# =============================================================================
+
+
+def _cmd_animator(args: list[str]) -> int:
+    """Generate an Animator manifest from a PSD or an existing Scripting manifest."""
+    if not args:
+        raise CliUsageError("Usage: animator <file.psd | manifest.json>")
+
+    remaining = list(args)
+    _take_config_path(remaining)
+    file_path = _require_file(remaining[0])
+
+    animator = AnimatorCommand(AnimatorContainer().orchestrator)
+
+    # If the file is a .json manifest, run the Animator pipeline directly
+    if file_path.lower().endswith(".json"):
+        return animator.run_pipeline(FilePath(value=file_path))
+
+    # Otherwise treat as a PSD: run scripting pipeline then animator
+    if not file_path.lower().endswith(".psd"):
+        raise CliUsageError(f"Input must be a .psd or .json file, got: {file_path}")
+
+    return animator.run_psd_pipeline(
+        PsdFilePathVO(value=file_path), ScriptingContainer().orchestrator
+    )
+
+
+# =============================================================================
 # 4. ACCOUNT (backend-only user management)
 # =============================================================================
 
@@ -533,6 +599,8 @@ def _cli_handlers() -> dict[str, Callable[[list[str]], int]]:
         "render": _cmd_render,
         "job": _cmd_job,
         "debug": _cmd_debug,
+        "scripting": _cmd_scripting,
+        "animator": _cmd_animator,
         "account": _cmd_account,
         "init": _cmd_init,
         "studio": lambda _args: run_studio(),
