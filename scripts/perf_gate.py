@@ -153,11 +153,11 @@ def _stage_keyframe_selection() -> Callable[[], None]:
 
 
 def _stage_camera_sampling() -> Callable[[], None]:
+    from modules.animator.src.utility_animator_silk_easing import silk_ease
+    from modules.compositor.src.taxonomy_compositor_vo import CameraTimeline
     from modules.compositor.src.utility_camera_framing import (
         compute_frame_camera_state,
     )
-    from modules.shared.src.taxonomy_compositor_vo import CameraTimeline
-    from modules.shared.src.utility_animator_silk_easing import silk_ease
 
     manifest = [
         {
@@ -192,7 +192,7 @@ def _stage_camera_sampling() -> Callable[[], None]:
 def _stage_texture_store() -> Callable[[], None]:
     from PIL import Image
 
-    from modules.shared.src.utility_texture_registry import store_texture
+    from modules.compositor.src.utility_texture_registry import store_texture
 
     planes = [
         Image.new("RGBA", (256, 256), (index % 255, 64, 128, 255))
