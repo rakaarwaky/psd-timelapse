@@ -623,6 +623,7 @@ def _system_orchestrator_execute(
             state=PipelineStage.COMPLETED,
             input_path=request.input_path,
             video_path=pipeline_result.video_path,
+            png_sequence=pipeline_result.png_sequence,
             scripting_manifest_path=pipeline_result.scripting_manifest_path,
             animator_manifest_path=pipeline_result.animator_manifest_path,
             total_frames=pipeline_result.total_frames,

@@ -110,3 +110,83 @@ def test_unsupported_input_extension_is_rejected(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="accepts only .psd"):
         RenderRequestVO(input_path=PsdFilePathVO(value=str(not_a_psd)))
+
+
+def test_prepare_png_sequence_defaults_to_frames_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without -o the PNG sequence lands in <run_dir>/<stem>_frames/."""
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg-data"))
+
+    config = SystemConfigVO()
+    request = RenderRequestVO(
+        input_path=PsdFilePathVO(value="art/sycan-pants.psd"),
+        png_sequence=True,
+    )
+
+    paths = CapabilitiesSystemWorkspace().prepare(Uuid(), request, config)
+
+    output_path = Path(paths.output_path.value)
+    assert output_path == (
+        output_path.parent / "sycan-pants_frames"
+    ).resolve()
+    assert output_path.name == "sycan-pants_frames"
+    assert output_path.is_dir()
+    assert Path(paths.log_path.value).parent == output_path.parent / "log"
+
+
+def test_prepare_png_sequence_explicit_output_is_a_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An explicit -o with --png names the frames directory, not a file."""
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg-data"))
+    explicit = tmp_path / "my_frames"
+
+    config = SystemConfigVO()
+    request = RenderRequestVO(
+        input_path=PsdFilePathVO(value="art/sycan-pants.psd"),
+        output_path=FilePath(value=str(explicit)),
+        png_sequence=True,
+    )
+
+    paths = CapabilitiesSystemWorkspace().prepare(Uuid(), request, config)
+
+    assert Path(paths.output_path.value) == explicit.resolve()
+    assert explicit.is_dir()
+
+
+def test_prepare_mp4_still_creates_a_file_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The default MP4 run is unchanged: no frames directory is created."""
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg-data"))
+
+    config = SystemConfigVO()
+    request = RenderRequestVO(input_path=PsdFilePathVO(value="art/sycan-pants.psd"))
+
+    paths = CapabilitiesSystemWorkspace().prepare(Uuid(), request, config)
+
+    output_path = Path(paths.output_path.value)
+    assert output_path.suffix == ".mp4"
+    assert output_path.name == "sycan-pants.mp4"
+
+
+def test_cleanup_png_sequence_removes_frames_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Cleanup removes the frames directory on failure rather than a file."""
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg-data"))
+    config = SystemConfigVO()
+    request = RenderRequestVO(
+        input_path=PsdFilePathVO(value="art/sycan-pants.psd"),
+        png_sequence=True,
+    )
+    workspace = CapabilitiesSystemWorkspace()
+    paths = workspace.prepare(Uuid(), request, config)
+
+    frames = Path(paths.output_path.value)
+    (frames / "frame_000001.png").write_bytes(b"partial")
+
+    workspace.cleanup(paths)
+
+    assert not frames.exists()

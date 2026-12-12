@@ -317,7 +317,8 @@ def test_invisible_plane_still_keeps_its_window_metadata(tmp_path: Path) -> None
     drag = planes["layer_0_2"]
     assert drag.kind is not None
     assert drag.opacity == 1.0
-    assert drag.transform.position.z == layers[0].transform.position.z + 2.0
+    # Animated layers snap to the base depth plane (no own-z offset).
+    assert drag.transform.position.z == layers[0].transform.position.z
     assert drag.image_data is not None
 
 

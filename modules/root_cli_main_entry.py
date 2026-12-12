@@ -116,7 +116,7 @@ def _install_signal_handlers() -> None:
 USAGE = """Usage: psd-timelapse <command> [args] [--flags]
 
 Commands:
-  render -i <input.psd> [-o <output.mp4>] [--wait]
+  render -i <input.psd> [-o <output.mp4>] [--cpu|--gpu] [--wait] [--png]
                                            Start a PSD render; returns the job ID
                                            immediately. If a render is active the
                                            new request is queued. Use --wait to
@@ -136,10 +136,13 @@ Commands:
 Flags:
   -i, --input <path>                     PSD input file (required for render)
   -o, --output <path>                    Output destination path (optional)
+  --cpu                                  Force CPU software rasterizer (Pillow)
+  --gpu                                  Force GPU rasterizer (EGL/PyOpenGL); fails if unavailable
   -f, --frame <int>                      Target frame index for debug frame render
       --config <path>                    JSON render configuration (default: auto-discover)
       --contact-sheet                    Generate contact sheet for debug frames
       --wait                             Wait for render completion and stream progress
+      --png                              Export PNG frame sequence (frame_%06d.png) instead of MP4
       --id <run-id>                      Job ID for job status/cancel
   -h, --help                             Show this help message
 
@@ -184,11 +187,18 @@ def _take_config_path(args: list[str]) -> FilePath | None:
     return None
 
 
-def _system_container(config_path: FilePath | None) -> SystemContainer:
+def _system_container(
+    config_path: FilePath | None,
+    *,
+    raster_backend: str | None = None,
+) -> SystemContainer:
     """Compose the system container, reporting configuration faults as usage errors."""
     global _ACTIVE_ORCHESTRATOR
     try:
-        container = SystemContainer(config_path=config_path)
+        container = SystemContainer(
+            config_path=config_path,
+            raster_backend=raster_backend,
+        )
         container.configuration.load()
     except ConfigurationError as error:
         raise CliUsageError(str(error)) from error
@@ -217,6 +227,8 @@ def _render_start(args: list[str]) -> int:
     input_path: str | None = None
     output_path: str | None = None
     wait = False
+    png_sequence = False
+    force_backend: str | None = None
 
     idx = 0
     while idx < len(args):
@@ -230,23 +242,33 @@ def _render_start(args: list[str]) -> int:
         elif arg == "--wait":
             wait = True
             idx += 1
+        elif arg == "--png":
+            png_sequence = True
+            idx += 1
+        elif arg in {"--cpu", "--gpu"}:
+            if force_backend is not None:
+                raise CliUsageError("Cannot specify both --cpu and --gpu")
+            force_backend = arg.lstrip("-").lower()
+            idx += 1
         elif arg.startswith("-"):
             raise CliUsageError(
-                f"Unknown flag: {arg}. Usage: render -i <input.psd> [-o <output.mp4>] [--wait]"
+                f"Unknown flag: {arg}. "
+                "Usage: render -i <input.psd> [-o <output.mp4>] [--cpu|--gpu] [--wait] [--png]"
             )
         else:
             if input_path is None:
                 input_path = arg
             else:
                 raise CliUsageError(
-                    f"Extra positional: {arg}. Usage: render -i <input.psd> [-o <output.mp4>]"
+                    f"Extra positional: {arg}. Usage: render -i <input.psd> [-o <output.mp4>] [--cpu|--gpu]"
                 )
             idx += 1
 
     if input_path is None:
         raise CliUsageError(
-            "Usage: render -i <input.psd> [-o <output.mp4>] [--wait]"
+            "Usage: render -i <input.psd> [-o <output.mp4>] [--cpu|--gpu] [--wait] [--png]"
         )
+
     validated_input = _require_file(input_path)
     if not validated_input.lower().endswith(".psd"):
         raise CliUsageError(
@@ -255,7 +277,11 @@ def _render_start(args: list[str]) -> int:
 
     orchestrator = _system_container(config_path).orchestrator
     return SystemCommand(orchestrator).run_start(
-        validated_input, output_path, wait=wait
+        validated_input,
+        output_path,
+        wait=wait,
+        png_sequence=png_sequence,
+        raster_backend=force_backend,
     )
 
 

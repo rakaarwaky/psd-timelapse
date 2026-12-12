@@ -83,7 +83,7 @@ def test_deferred_pipeline_builds_once_and_caches() -> None:
         def cancel(self) -> ToggleVO:
             return ToggleVO(value=False)
 
-    def _factory() -> _StubPipeline:
+    def _factory(raster_backend: str | None = None) -> _StubPipeline:
         calls.append(1)
         return _StubPipeline()
 

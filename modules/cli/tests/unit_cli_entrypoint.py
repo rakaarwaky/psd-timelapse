@@ -73,6 +73,15 @@ def test_render_start_requires_input(tmp_path: Path, capsys) -> None:
     assert "Usage: render" in output
 
 
+def test_render_start_rejects_both_cpu_and_gpu(tmp_path: Path, capsys) -> None:
+    """--cpu and --gpu are mutually exclusive; the first flag wins."""
+    fixture = tmp_path / "fixture.psd"
+    fixture.write_bytes(b"")
+    assert entrypoint.main(["render", "-i", str(fixture), "--cpu", "--gpu"]) == 2
+    output = capsys.readouterr().out
+    assert "Cannot specify both --cpu and --gpu" in output
+
+
 def test_render_start_rejects_non_psd(tmp_path: Path, capsys) -> None:
     """render with a .txt file is a usage error."""
     txt = tmp_path / "doc.txt"
@@ -289,3 +298,50 @@ def test_job_config_reports_file_overrides(tmp_path: Path, monkeypatch, capsys) 
     assert entrypoint.main(["job", "status", "--config", str(config_file)]) == 2
     output = capsys.readouterr().out
     assert "--id" in output
+
+
+def test_render_start_accepts_png_flag(tmp_path: Path, monkeypatch) -> None:
+    """--png is accepted and png_sequence reaches SystemCommand.run_start."""
+    calls: list[dict[str, object]] = []
+
+    class _FakeSystemCommand:
+        def __init__(self, orchestrator) -> None:
+            self._orchestrator = orchestrator
+
+        def run_start(
+            self,
+            input_path: str,
+            output_path: str | None = None,
+            *,
+            wait: bool = False,
+            progress_callback=None,
+            png_sequence: bool = False,
+            raster_backend: str | None = None,
+        ) -> int:
+            calls.append(
+                {
+                    "input_path": input_path,
+                    "output_path": output_path,
+                    "wait": wait,
+                    "progress_callback": progress_callback,
+                    "png_sequence": png_sequence,
+                }
+            )
+            return 0
+
+    monkeypatch.setattr(entrypoint, "SystemCommand", _FakeSystemCommand)
+    monkeypatch.delenv("PSD_TIMELAPSE_CONFIG", raising=False)
+    import modules.root_cli_main_entry as entrypoint_module
+
+    monkeypatch.setattr(
+        entrypoint_module,
+        "_system_container",
+        lambda config_path: type(
+            "_Container", (), {"orchestrator": object()}
+        )(),
+    )
+    psd = tmp_path / "fixture.psd"
+    psd.write_bytes(b"")
+    assert entrypoint.main(["render", "-i", str(psd), "--png"]) == 0
+    assert calls[0]["png_sequence"] is True
+    assert calls[0]["input_path"] == str(psd)
