@@ -11,7 +11,7 @@ from unittest.mock import MagicMock
 
 from PIL import Image
 
-from modules.compositor.src.contract_rasterizer_protocol import (
+from modules.compositor.src.contract_compositor_protocol import (
     IRasterizerProtocol,
 )
 from modules.compositor.src.taxonomy_compositor_vo import (

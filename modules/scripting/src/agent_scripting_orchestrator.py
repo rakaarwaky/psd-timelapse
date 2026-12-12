@@ -7,9 +7,11 @@ IPsdInputProtocol and IScriptingProtocol).
 
 from collections.abc import Callable
 
-from modules.scripting.src.contract_psd_reader_protocol import IPsdInputProtocol
 from modules.scripting.src.contract_scripting_aggregate import ScriptingAggregate
-from modules.scripting.src.contract_scripting_protocol import IScriptingProtocol
+from modules.scripting.src.contract_scripting_protocol import (
+    IPsdInputProtocol,
+    IScriptingProtocol,
+)
 from modules.scripting.src.taxonomy_scripting_entity import TimelineEntity
 from modules.scripting.src.taxonomy_scripting_error import ScriptingError
 from modules.scripting.src.taxonomy_scripting_vo import (

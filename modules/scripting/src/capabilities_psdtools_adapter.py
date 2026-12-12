@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any, cast
 if TYPE_CHECKING:
     from psd_tools.api.layers import Layer
 
-from modules.scripting.src.contract_psd_reader_protocol import IPsdInputProtocol
+from modules.scripting.src.contract_scripting_protocol import IPsdInputProtocol
 from modules.scripting.src.taxonomy_scripting_error import (
     PsdParseError,
     PsdValidationError,

@@ -16,12 +16,10 @@ from modules.compositor.src.contract_compositor_aggregate import (
     CompositorAggregate,
     CompositorDependencies,
 )
-from modules.compositor.src.contract_compositor_run_planning_protocol import (
+from modules.compositor.src.contract_compositor_protocol import (
     ICompositorRunPlanningProtocol,
-    ManifestPlannerVO,
-)
-from modules.compositor.src.contract_compositor_scene_assembly_protocol import (
     ICompositorSceneAssemblyProtocol,
+    ManifestPlannerVO,
 )
 from modules.compositor.src.taxonomy_compositor_error import (
     CompositorError,

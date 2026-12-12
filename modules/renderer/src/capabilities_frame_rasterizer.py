@@ -8,7 +8,7 @@ from PIL import Image
 from modules.compositor.src.taxonomy_compositor_scene_vo import (
     SceneFrame,
 )
-from modules.renderer.src.contract_frame_rasterizer_protocol import (
+from modules.renderer.src.contract_renderer_protocol import (
     IFrameRasterizerProtocol,
 )
 from modules.renderer.src.taxonomy_renderer_gpu_interp_vo import (

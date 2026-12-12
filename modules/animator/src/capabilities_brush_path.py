@@ -2,7 +2,7 @@
 
 import math
 
-from modules.animator.src.contract_animate_brush_protocol import (
+from modules.animator.src.contract_animator_protocol import (
     IAnimateBrushProtocol,
 )
 from modules.animator.src.taxonomy_animator_constant import (

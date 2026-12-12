@@ -5,13 +5,9 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from modules.compositor.src.contract_canvas_mapping_protocol import (
+from modules.compositor.src.contract_compositor_protocol import (
     ICanvasMappingProtocol,
-)
-from modules.compositor.src.contract_compositor_scene_assembly_protocol import (
     ICompositorSceneAssemblyProtocol,
-)
-from modules.compositor.src.contract_design_mockup_protocol import (
     IDesignMockupProtocol,
 )
 from modules.compositor.src.taxonomy_compositor_constant import (

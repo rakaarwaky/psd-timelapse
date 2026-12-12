@@ -28,32 +28,18 @@ from modules.compositor.src.capabilities_compositor_scene_assembly import (
 from modules.compositor.src.capabilities_design_mockup import CapabilitiesDesignMockup
 from modules.compositor.src.capabilities_interaction_ui import CapabilitiesInteractionUI
 from modules.compositor.src.capabilities_photoshop_ui import CapabilitiesPhotoshopUI
-from modules.compositor.src.contract_camera_projection_protocol import (
-    ICameraProjectionProtocol,
-)
-from modules.compositor.src.contract_canvas_mapping_protocol import (
-    ICanvasMappingProtocol,
-)
 from modules.compositor.src.contract_compositor_aggregate import (
     CompositorAggregate,
     CompositorDependencies,
 )
-from modules.compositor.src.contract_compositor_frame_composition_protocol import (
+from modules.compositor.src.contract_compositor_protocol import (
+    ICameraProjectionProtocol,
+    ICanvasMappingProtocol,
     ICompositorFrameCompositionProtocol,
-)
-from modules.compositor.src.contract_compositor_run_planning_protocol import (
     ICompositorRunPlanningProtocol,
-)
-from modules.compositor.src.contract_compositor_scene_assembly_protocol import (
     ICompositorSceneAssemblyProtocol,
-)
-from modules.compositor.src.contract_design_mockup_protocol import (
     IDesignMockupProtocol,
-)
-from modules.compositor.src.contract_interaction_ui_protocol import (
     IInteractionUIProtocol,
-)
-from modules.compositor.src.contract_photoshop_ui_protocol import (
     IPhotoshopUIProtocol,
 )
 from modules.scripting.src.contract_scripting_aggregate import (

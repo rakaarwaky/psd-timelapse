@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
 
-from modules.animator.src.contract_animator_manifest_writer_protocol import (
+from modules.animator.src.contract_animator_protocol import (
     IManifestWriterProtocol,
 )
 from modules.animator.src.taxonomy_animator_error import AnimatorManifestError

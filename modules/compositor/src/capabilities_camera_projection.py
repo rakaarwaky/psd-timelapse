@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from modules.animator.src.utility_animator_silk_easing import silk_ease
-from modules.compositor.src.contract_camera_projection_protocol import (
+from modules.compositor.src.contract_compositor_protocol import (
     ICameraProjectionProtocol,
 )
 from modules.compositor.src.taxonomy_compositor_constant import (

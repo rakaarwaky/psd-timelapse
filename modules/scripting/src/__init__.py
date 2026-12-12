@@ -9,7 +9,7 @@ from .capabilities_psdtools_adapter import (
 from .capabilities_scripting_manifest_writer import CapabilitiesScriptingManifestWriter
 from .capabilities_scripting_runner import ScriptingCapability
 from .capabilities_timeline_calculator import CapabilitiesTimelineCalculator
-from .contract_scripting_manifest_writer_protocol import IManifestWriterProtocol
+from .contract_scripting_protocol import IManifestWriterProtocol
 from .root_scripting_container import ScriptingContainer
 from .utility_scripting_classification import any_animated, count_animated
 from .utility_scripting_geometry import (

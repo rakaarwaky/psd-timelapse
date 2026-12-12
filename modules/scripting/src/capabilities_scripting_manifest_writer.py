@@ -6,7 +6,7 @@ import os
 from collections.abc import Iterable
 from dataclasses import replace
 
-from modules.scripting.src.contract_scripting_manifest_writer_protocol import (
+from modules.scripting.src.contract_scripting_protocol import (
     IManifestWriterProtocol,
 )
 from modules.scripting.src.taxonomy_manifest_vo import (

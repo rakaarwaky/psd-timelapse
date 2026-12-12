@@ -28,19 +28,13 @@ from modules.renderer.src.capabilities_surface_manager import (
     CapabilitiesSurfaceManager,
 )
 from modules.renderer.src.capabilities_video_encoder import CapabilitiesVideoEncoder
-from modules.renderer.src.contract_frame_rasterizer_protocol import (
-    IFrameRasterizerProtocol,
-)
-from modules.renderer.src.contract_render_context_protocol import (
-    IRenderContextProtocol,
-)
 from modules.renderer.src.contract_renderer_aggregate import (
     RendererAggregate,
 )
-from modules.renderer.src.contract_surface_manager_protocol import (
+from modules.renderer.src.contract_renderer_protocol import (
+    IFrameRasterizerProtocol,
+    IRenderContextProtocol,
     ISurfaceManagerProtocol,
-)
-from modules.renderer.src.contract_video_encoder_protocol import (
     IVideoEncoderProtocol,
 )
 from modules.renderer.src.taxonomy_renderer_vo import (

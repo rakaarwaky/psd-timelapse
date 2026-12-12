@@ -2,7 +2,7 @@
 
 import math
 
-from modules.animator.src.contract_drag_path_protocol import (
+from modules.animator.src.contract_animator_protocol import (
     IDragPathGeneratorProtocol,
 )
 from modules.animator.src.taxonomy_animator_constant import (
