@@ -177,8 +177,17 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
     def _plane_z_index(
         manifest_layer: Mapping[str, object], z_index: int, base_z: int
     ) -> int:
-        """Depth plane for one layer: FX layers share the base plane."""
+        """Depth plane for one layer: FX and animated layers share the base plane.
+
+        FX layers are Photoshop layer effects that composite on the base
+        layer's content. Animated layers (brush/drag) reveal or move on top
+        of the base artwork, so they must stay on the same perspective plane
+        as the base to avoid spatial displacement (the 2.5D "double image").
+        """
         if is_fx_layer(str(manifest_layer.get("name", ""))):
+            return base_z
+        anim_type = animation_type_of(manifest_layer)
+        if anim_type in ("brush", "drag"):
             return base_z
         return z_index
 
