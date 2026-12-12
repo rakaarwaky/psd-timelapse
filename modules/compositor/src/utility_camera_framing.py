@@ -98,6 +98,8 @@ def camera_target_for_layer(
     bounds, _ = layer_data
     center_x = (bounds[0] + bounds[2]) / 2.0
     center_y = (bounds[1] + bounds[3]) / 2.0
+    layer_w = float(bounds[2] - bounds[0])
+    layer_h = float(bounds[3] - bounds[1])
     anim_type = str(manifest_layer.get("animation_type", "none")).lower()
     if anim_type == "none":
         return center_x, center_y, 1.0
@@ -109,16 +111,39 @@ def camera_target_for_layer(
             center_x = as_float(keyframe.get("x"), center_x)
             center_y = as_float(keyframe.get("y"), center_y)
     elif anim_type == "drag":
+        # Camera focus-dive follows the layer's ACTUAL entrance direction so
+        # the camera leads the layer on-screen instead of moving against it.
+        # The layer enters from its `source_direction` edge, settles into the
+        # layer center by the range end; the camera therefore starts framed
+        # on the source edge and glides to the center over the same ease the
+        # layer motion uses. A hardcoded downward bias (+300, pre-fix) made
+        # every shot lead the camera to the BOTTOM edge — matching the layer
+        # only when source_direction was already "bottom" and moving the
+        # camera against the layer for "top" / diagonal entrances.
+        source_dir = str(
+            manifest_layer.get("source_direction", "center")
+        ).lower()
         raw_vr = manifest_layer.get("visible_range")
         if isinstance(raw_vr, (list, tuple)) and len(raw_vr) == 2:
             v_start, v_end = int(raw_vr[0]), int(raw_vr[1])
             duration = max(1, v_end - v_start)
             prog = min(1.0, max(0.0, (frame_index - v_start) / duration))
-            start_focus_y = center_y + 300.0
+            # Match the magnitude of the lead-in offset to the layer's own
+            # height so the offset scales with the layer: small layers get a
+            # small offset (tight follow), large layers get a wide offset
+            # (clear lead). The 0.5 factor keeps the offset inside the layer
+            # footprint so the camera never frames a fully off-canvas point.
+            offset = max(1.0, layer_h * 0.5)
+            if source_dir in {"bottom", "bottom-left", "bottom-right"}:
+                start_focus_y = center_y + offset
+            elif source_dir in {"top", "top-left", "top-right"}:
+                start_focus_y = center_y - offset
+            else:
+                # "center" / "left" / "right" — no vertical lead needed; the
+                # layer settles in place and the camera just holds center.
+                start_focus_y = center_y
             center_y = start_focus_y + (center_y - start_focus_y) * ease(prog)
 
-    layer_w = float(bounds[2] - bounds[0])
-    layer_h = float(bounds[3] - bounds[1])
     diag = math.hypot(layer_w, layer_h)
     scene_diag = math.hypot(float(scene_size[0]), float(scene_size[1]))
     rel_size = diag / max(scene_diag, 1.0)
