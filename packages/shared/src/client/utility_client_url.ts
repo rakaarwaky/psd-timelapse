@@ -9,7 +9,10 @@
  * Replace `:param` placeholders in a route template with values.
  * Values are URL-encoded. Placeholders without a matching param are left unchanged.
  */
-export function formatRoute(template: string, params: Record<string, string>): string {
+export function formatRoute(
+  template: string,
+  params: Record<string, string>,
+): string {
   let result = template;
   for (const [key, value] of Object.entries(params)) {
     result = result.replaceAll(`:${key}`, encodeURIComponent(value));
@@ -26,7 +29,9 @@ export function buildApiUrl(
   endpointTemplate: string,
   params?: Record<string, string>,
 ): string {
-  const resolved = params ? formatRoute(endpointTemplate, params) : endpointTemplate;
+  const resolved = params
+    ? formatRoute(endpointTemplate, params)
+    : endpointTemplate;
   const base = baseUrl.endsWith("/") ? baseUrl.slice(0, -1) : baseUrl;
   if (!resolved) {
     return base;

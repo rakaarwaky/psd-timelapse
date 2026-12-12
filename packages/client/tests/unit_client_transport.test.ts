@@ -7,7 +7,10 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClientTransport } from "../src/capabilities_client_transport.js";
-import { ApiTransportError, NetworkConnectionError } from "../../shared/src/client/taxonomy_client_error.js";
+import {
+  ApiTransportError,
+  NetworkConnectionError,
+} from "../../shared/src/client/taxonomy_client_error.js";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -60,9 +63,13 @@ describe("ClientTransport", () => {
     });
 
     it("parses JSON response body", async () => {
-      fetchMock.mockResolvedValueOnce(jsonResponse({ status: "ok", state: "idle" }));
+      fetchMock.mockResolvedValueOnce(
+        jsonResponse({ status: "ok", state: "idle" }),
+      );
 
-      const result = await transport.get<{ status: string; state: string }>("/health");
+      const result = await transport.get<{ status: string; state: string }>(
+        "/health",
+      );
 
       expect(result).toEqual({ status: "ok", state: "idle" });
     });
@@ -71,7 +78,11 @@ describe("ClientTransport", () => {
   describe("POST requests", () => {
     it("sends JSON body in POST request", async () => {
       fetchMock.mockResolvedValueOnce(
-        jsonResponse({ run_id: "run-1", state: "validating", input_path: "/test.psd" }),
+        jsonResponse({
+          run_id: "run-1",
+          state: "validating",
+          input_path: "/test.psd",
+        }),
       );
 
       await transport.post("/inspect", { input_path: "/test.psd" });
@@ -97,7 +108,9 @@ describe("ClientTransport", () => {
         errorEnvelopeResponse(400, "VALIDATION_FAILED", "Bad input"),
       );
 
-      await expect(transport.get("/inspect")).rejects.toThrow(ApiTransportError);
+      await expect(transport.get("/inspect")).rejects.toThrow(
+        ApiTransportError,
+      );
       try {
         await transport.get("/inspect");
       } catch (err) {
@@ -107,7 +120,9 @@ describe("ClientTransport", () => {
       fetchMock.mockResolvedValueOnce(
         errorEnvelopeResponse(400, "VALIDATION_FAILED", "Bad input"),
       );
-      const err = await transport.get("/inspect").catch((e: unknown) => e) as ApiTransportError;
+      const err = (await transport
+        .get("/inspect")
+        .catch((e: unknown) => e)) as ApiTransportError;
       expect(err.retryable.value).toBe(false);
       expect(err.status?.value).toBe(400);
     });
@@ -117,7 +132,9 @@ describe("ClientTransport", () => {
         errorEnvelopeResponse(404, "NOT_FOUND", "Not found"),
       );
 
-      const err = await transport.get("/renders/missing").catch((e: unknown) => e) as ApiTransportError;
+      const err = (await transport
+        .get("/renders/missing")
+        .catch((e: unknown) => e)) as ApiTransportError;
       expect(err).toBeInstanceOf(ApiTransportError);
       expect(err.retryable.value).toBe(false);
       expect(err.status?.value).toBe(404);
@@ -128,7 +145,9 @@ describe("ClientTransport", () => {
         errorEnvelopeResponse(422, "UNPROCESSABLE", "Validation error"),
       );
 
-      const err = await transport.post("/inspect", {}).catch((e: unknown) => e) as ApiTransportError;
+      const err = (await transport
+        .post("/inspect", {})
+        .catch((e: unknown) => e)) as ApiTransportError;
       expect(err).toBeInstanceOf(ApiTransportError);
       expect(err.retryable.value).toBe(false);
       expect(err.status?.value).toBe(422);
@@ -141,7 +160,9 @@ describe("ClientTransport", () => {
         errorEnvelopeResponse(408, "TIMEOUT", "Request timeout"),
       );
 
-      const err = await transport.get("/health").catch((e: unknown) => e) as ApiTransportError;
+      const err = (await transport
+        .get("/health")
+        .catch((e: unknown) => e)) as ApiTransportError;
       expect(err.retryable.value).toBe(true);
       expect(err.status?.value).toBe(408);
     });
@@ -151,7 +172,9 @@ describe("ClientTransport", () => {
         errorEnvelopeResponse(425, "TOO_EARLY", "Too early"),
       );
 
-      const err = await transport.get("/health").catch((e: unknown) => e) as ApiTransportError;
+      const err = (await transport
+        .get("/health")
+        .catch((e: unknown) => e)) as ApiTransportError;
       expect(err.retryable.value).toBe(true);
     });
 
@@ -160,7 +183,9 @@ describe("ClientTransport", () => {
         errorEnvelopeResponse(429, "RATE_LIMITED", "Slow down"),
       );
 
-      const err = await transport.get("/health").catch((e: unknown) => e) as ApiTransportError;
+      const err = (await transport
+        .get("/health")
+        .catch((e: unknown) => e)) as ApiTransportError;
       expect(err.retryable.value).toBe(true);
       expect(err.status?.value).toBe(429);
     });
@@ -170,7 +195,9 @@ describe("ClientTransport", () => {
         errorEnvelopeResponse(500, "INTERNAL_ERROR", "Server error"),
       );
 
-      const err = await transport.get("/health").catch((e: unknown) => e) as ApiTransportError;
+      const err = (await transport
+        .get("/health")
+        .catch((e: unknown) => e)) as ApiTransportError;
       expect(err.retryable.value).toBe(true);
       expect(err.status?.value).toBe(500);
     });
@@ -180,7 +207,9 @@ describe("ClientTransport", () => {
         errorEnvelopeResponse(502, "BAD_GATEWAY", "Bad gateway"),
       );
 
-      const err = await transport.get("/health").catch((e: unknown) => e) as ApiTransportError;
+      const err = (await transport
+        .get("/health")
+        .catch((e: unknown) => e)) as ApiTransportError;
       expect(err.retryable.value).toBe(true);
       expect(err.status?.value).toBe(502);
     });
@@ -192,8 +221,9 @@ describe("ClientTransport", () => {
         errorEnvelopeResponse(409, "ACTIVE_JOB_CONFLICT", "Job active"),
       );
 
-      const err = await transport.post("/renders", { input_path: "/test.psd" })
-        .catch((e: unknown) => e) as ApiTransportError;
+      const err = (await transport
+        .post("/renders", { input_path: "/test.psd" })
+        .catch((e: unknown) => e)) as ApiTransportError;
       expect(err.retryable.value).toBe(true);
       expect(err.code?.value).toBe("ACTIVE_JOB_CONFLICT");
     });
@@ -203,8 +233,9 @@ describe("ClientTransport", () => {
         errorEnvelopeResponse(409, "FILE_EXISTS_CONFLICT", "File exists"),
       );
 
-      const err = await transport.post("/renders", { input_path: "/test.psd" })
-        .catch((e: unknown) => e) as ApiTransportError;
+      const err = (await transport
+        .post("/renders", { input_path: "/test.psd" })
+        .catch((e: unknown) => e)) as ApiTransportError;
       expect(err.retryable.value).toBe(false);
     });
   });
@@ -212,10 +243,17 @@ describe("ClientTransport", () => {
   describe("stage preservation", () => {
     it("preserves stage from error envelope", async () => {
       fetchMock.mockResolvedValueOnce(
-        errorEnvelopeResponse(500, "RENDER_FAILED", "Encoder crash", "encoding"),
+        errorEnvelopeResponse(
+          500,
+          "RENDER_FAILED",
+          "Encoder crash",
+          "encoding",
+        ),
       );
 
-      const err = await transport.get("/renders/run-1").catch((e: unknown) => e) as ApiTransportError;
+      const err = (await transport
+        .get("/renders/run-1")
+        .catch((e: unknown) => e)) as ApiTransportError;
       expect(err.stage?.value).toBe("encoding");
     });
   });
@@ -224,7 +262,9 @@ describe("ClientTransport", () => {
     it("throws NetworkConnectionError on fetch rejection", async () => {
       fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
 
-      const err = await transport.get("/health").catch((e: unknown) => e) as NetworkConnectionError;
+      const err = (await transport
+        .get("/health")
+        .catch((e: unknown) => e)) as NetworkConnectionError;
       expect(err).toBeInstanceOf(NetworkConnectionError);
       expect(err.retryable.value).toBe(true);
       expect(err.message).toBe("Failed to fetch");
@@ -233,10 +273,15 @@ describe("ClientTransport", () => {
 
   describe("timeout abort", () => {
     it("throws NetworkConnectionError on AbortError", async () => {
-      const abortErr = new DOMException("The operation was aborted", "AbortError");
+      const abortErr = new DOMException(
+        "The operation was aborted",
+        "AbortError",
+      );
       fetchMock.mockRejectedValueOnce(abortErr);
 
-      const err = await transport.get("/health").catch((e: unknown) => e) as NetworkConnectionError;
+      const err = (await transport
+        .get("/health")
+        .catch((e: unknown) => e)) as NetworkConnectionError;
       expect(err).toBeInstanceOf(NetworkConnectionError);
       expect(err.message).toBe("Request timed out");
       expect(err.retryable.value).toBe(true);

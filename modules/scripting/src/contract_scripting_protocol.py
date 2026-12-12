@@ -1,28 +1,91 @@
-"""Capability seam protocol for the Scripting feature.
+"""Contract protocols for the Scripting feature.
 
-AES402 moves every per-stage verb off the single-entry-point
-``ScriptingAggregate.execute`` and onto this named protocol, so the
-concrete orchestrator keeps one dispatch arm that delegates to one
-interface instead of one method per verb.
+One file per member: every protocol class the Scripting boundary publishes
+lives here. ``IScriptingProtocol`` is the capability seam (AES402 moves every
+per-stage verb off the single-entry-point ``ScriptingAggregate.execute`` onto
+it, so the concrete orchestrator keeps one dispatch arm that delegates to one
+interface instead of one method per verb); the remaining classes are the
+per-capability seams the orchestrator injects.
 """
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Sequence
 
-from modules.scripting.src.taxonomy_scripting_entity import (
-    TimelineEntity,
-)
+from modules.scripting.src.taxonomy_manifest_vo import ScriptingManifest
+from modules.scripting.src.taxonomy_scripting_entity import TimelineEntity
 from modules.scripting.src.taxonomy_scripting_vo import (
+    ClassificationResult,
     LayerClassificationVO,
     LayerVO,
+    ManifestContextVO,
     PsdInfoVO,
+    RevealStyleVO,
     TimelineConfigVO,
 )
-from modules.shared.src.taxonomy_common_vo import Rect2D
-from modules.shared.src.taxonomy_path_vo import (
-    ManifestPathVO,
-    PsdFilePathVO,
-)
+from modules.shared.src.taxonomy_common_vo import Duration, FilePath, FrameRate
+from modules.shared.src.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
+
+
+class ILayerClassifierProtocol(ABC):
+    """Contract for extracting and classifying PSD layers (FR-002)."""
+
+    @staticmethod
+    @abstractmethod
+    def classify_layer(layer: LayerVO) -> ClassificationResult:
+        """Classify one PSD layer as static, brush, or drag."""
+        ...
+
+    @staticmethod
+    @abstractmethod
+    def resolve_source_direction(
+        layer: LayerVO, axis: str, previous: str | None
+    ) -> str:
+        """Choose a stable semantic source direction for one artwork layer."""
+        ...
+
+
+class IPsdInputProtocol(ABC):
+    """Protocol for the PSD operations required by the active Scripting agent."""
+
+    @abstractmethod
+    def validate_psd(self, file_path: PsdFilePathVO) -> None:
+        """Validate one PSD path and raise an actionable error on failure."""
+        ...
+
+    @abstractmethod
+    def get_psd_info(self, file_path: PsdFilePathVO) -> PsdInfoVO:
+        """Return dimensions and layer count for one PSD."""
+        ...
+
+    @abstractmethod
+    def load_psd_for_input(self, file_path: PsdFilePathVO) -> Sequence[LayerVO]:
+        """Load ordered top-level layers for the active pipeline."""
+        ...
+
+
+class IManifestWriterProtocol(ABC):
+    """Protocol for building and creating scripting manifest artifacts."""
+
+    @abstractmethod
+    def generate_manifest(
+        self,
+        timeline: TimelineEntity,
+        context: ManifestContextVO,
+        fps: FrameRate | None = None,
+        psd_path: str | None = None,
+    ) -> ScriptingManifest:
+        """Build a scripting manifest from a timeline."""
+        ...
+
+    @abstractmethod
+    def create_scripting_manifest(
+        self,
+        manifest: ScriptingManifest,
+        output_path: FilePath | ManifestPathVO | str | None = None,
+        psd_path: str | None = None,
+    ) -> FilePath:
+        """Create the scripting manifest file on disk and return its written path."""
+        ...
 
 
 class IScriptingProtocol(ABC):
@@ -56,13 +119,9 @@ class IScriptingProtocol(ABC):
     def generate_manifest(
         self,
         timeline: TimelineEntity,
-        layer_bounds: Mapping[str, Rect2D],
+        context: ManifestContextVO,
         output_path: ManifestPathVO | None = None,
         psd_path: PsdFilePathVO | None = None,
-        layer_names: Mapping[str, str] | None = None,
-        layer_visibility: Mapping[str, bool] | None = None,
-        layer_blend_modes: Mapping[str, str] | None = None,
-        layer_mask_paths: Mapping[str, str] | None = None,
     ) -> ManifestPathVO:
         """Serialize one timeline manifest."""
         ...
@@ -79,4 +138,26 @@ class IScriptingProtocol(ABC):
         ...
 
 
-__all__ = ["IScriptingProtocol"]
+class ITimelineCalculatorProtocol(ABC):
+    """Contract for calculating sequential timing (FR-003)."""
+
+    @staticmethod
+    @abstractmethod
+    def calculate_duration(reveal_style: RevealStyleVO) -> Duration:
+        """Calculate the sequential reveal duration based on animation type."""
+        ...
+
+    @staticmethod
+    @abstractmethod
+    def calculate_clip_duration(reveal_style: RevealStyleVO) -> Duration:
+        """Calculate the post-reveal silhouette clip duration internally."""
+        ...
+
+
+__all__ = [
+    "ILayerClassifierProtocol",
+    "IManifestWriterProtocol",
+    "IPsdInputProtocol",
+    "IScriptingProtocol",
+    "ITimelineCalculatorProtocol",
+]

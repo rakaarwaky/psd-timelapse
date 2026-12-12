@@ -7,9 +7,24 @@ describe("acceptance: PSD edits preserve immutability", () => {
     height: 100,
     layerCount: 3,
     layers: [
-      { id: "layer-0", name: "Layer 1", visible: true, bounds: { x: 0, y: 0, width: 100, height: 100 } },
-      { id: "layer-1", name: "Layer 2", visible: true, bounds: { x: 0, y: 0, width: 100, height: 100 } },
-      { id: "layer-2", name: "Layer 3", visible: true, bounds: { x: 0, y: 0, width: 100, height: 100 } },
+      {
+        id: "layer-0",
+        name: "Layer 1",
+        visible: true,
+        bounds: { x: 0, y: 0, width: 100, height: 100 },
+      },
+      {
+        id: "layer-1",
+        name: "Layer 2",
+        visible: true,
+        bounds: { x: 0, y: 0, width: 100, height: 100 },
+      },
+      {
+        id: "layer-2",
+        name: "Layer 3",
+        visible: true,
+        bounds: { x: 0, y: 0, width: 100, height: 100 },
+      },
     ],
   } as const;
 
@@ -29,7 +44,11 @@ describe("acceptance: PSD edits preserve immutability", () => {
 
   it("remove_layer decrements layerCount and returns unchanged original", async () => {
     const aggregate = createPsdAggregate();
-    const out = await aggregate.execute({ operation: "remove_layer", document: doc, layerId: "layer-0" });
+    const out = await aggregate.execute({
+      operation: "remove_layer",
+      document: doc,
+      layerId: "layer-0",
+    });
     expect(out.document?.layerCount).toBe(2);
     expect(out.document?.layers.length).toBe(2);
     expect(out.document?.layers[0].id).toBe("layer-1");

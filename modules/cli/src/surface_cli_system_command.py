@@ -25,6 +25,63 @@ class SystemCommand:
     def __init__(self, orchestrator: ISystemAggregate) -> None:
         self._orchestrator = orchestrator
 
+    def run_start(
+        self,
+        input_path: str,
+        output_path: str | None = None,
+        *,
+        wait: bool = False,
+        progress_callback: Callable[[ProgressSnapshotVO], None] | None = None,
+    ) -> int:
+        """Start one render, print the run ID, and optionally wait for progress.
+
+        When a render is already active the new request is queued; the run ID
+        is returned immediately and the job starts when the active one
+        finishes. With ``wait=True`` the CLI polls progress in the terminal
+        until the run reaches a terminal state.
+        """
+        request = RenderRequestVO(
+            input_path=PsdFilePathVO(value=input_path),
+            output_path=None if output_path is None else FilePath(value=output_path),
+        )
+
+        last_line_len: list[int] = [0]
+
+        def _progress(snapshot: ProgressSnapshotVO) -> None:
+            if progress_callback is not None:
+                progress_callback(snapshot)
+                return
+            line = (
+                f"\r  [{snapshot.progress.stage.value:>11}] "
+                f"{snapshot.percent:5.1f}%  {snapshot.message.value}"
+            )
+            pad = max(0, last_line_len[0] - len(line))
+            print(f"{line}{' ' * pad}", end="", flush=True)
+            last_line_len[0] = len(line)
+
+        response = self._orchestrator.execute(
+            SystemRequestVO(
+                operation=SystemOperationVO.START_RENDER,
+                request=request,
+                progress_callback=_progress,
+            )
+        )
+        if response.handle is None:
+            raise CliExecutionError("no active render to start")
+        handle = response.handle
+        print(f"Job ID: {handle.run_id}")
+        if handle.output_path is not None:
+            print(f"Output: {handle.output_path.value}")
+        if handle.queued:
+            print("Queued: waiting for active job to finish.")
+        elif wait:
+            if progress_callback is None:
+                print()
+            result = self._orchestrator.wait_for_completion(handle.run_id)
+            self._print_result(result)
+            return 0 if result.completed else 1
+        return 0
+
     def run_render(
         self,
         input_path: str,
@@ -40,49 +97,47 @@ class SystemCommand:
         rendering — the interactive studio's ``rich`` bar — passes a callback and
         the inline line is skipped, so the two never fight over the cursor.
         """
-        request = RenderRequestVO(
-            input_path=PsdFilePathVO(value=input_path),
-            output_path=None if output_path is None else FilePath(value=output_path),
+        return self.run_start(
+            input_path,
+            output_path,
+            wait=True,
+            progress_callback=progress_callback,
         )
 
-        last_line_len: list[int] = [0]
-        owns_progress = progress_callback is None
-
-        def _progress(snapshot: ProgressSnapshotVO) -> None:
-            if quiet:
-                return
-            line = (
-                f"\r  [{snapshot.progress.stage.value:>11}] "
-                f"{snapshot.percent:5.1f}%  {snapshot.message.value}"
-            )
-            pad = max(0, last_line_len[0] - len(line))
-            print(f"{line}{' ' * pad}", end="", flush=True)
-            last_line_len[0] = len(line)
-
+    def run_job_list(self) -> int:
+        """List all active, queued, and terminal jobs, oldest first."""
         response = self._orchestrator.execute(
-            SystemRequestVO(
-                operation=SystemOperationVO.START_RENDER,
-                request=request,
-                progress_callback=_progress if owns_progress else progress_callback,
-            )
+            SystemRequestVO(operation=SystemOperationVO.LIST_RUNS)
         )
-        if response.handle is None:
-            raise CliExecutionError("no active render to start")
-        handle = response.handle
-        result = self._orchestrator.wait_for_completion(handle.run_id)
-        if owns_progress and not quiet:
-            print()
-        self._print_result(result)
-        return 0 if result.completed else 1
+        items = response.runs_list or []
+        rows = [
+            {
+                "id": item.run_id,
+                "state": item.state,
+                "input": item.input_path,
+                "started_at": (
+                    item.started_at.value.isoformat() if item.started_at else ""
+                ),
+            }
+            for item in items
+        ]
+        print(json.dumps(rows, indent=2))
+        return 0
 
-    def run_status(self) -> int:
-        """Print the current controller state and progress."""
+    def run_status(self, run_id: str | None = None) -> int:
+        """Print the current controller state and progress for one run."""
         state_response = self._orchestrator.execute(
-            SystemRequestVO(operation=SystemOperationVO.GET_STATE)
+            SystemRequestVO(
+                operation=SystemOperationVO.GET_STATE,
+                run_id=None if run_id is None else _uuid(run_id),
+            )
         )
         state = state_response.state
         progress_response = self._orchestrator.execute(
-            SystemRequestVO(operation=SystemOperationVO.GET_PROGRESS)
+            SystemRequestVO(
+                operation=SystemOperationVO.GET_PROGRESS,
+                run_id=None if run_id is None else _uuid(run_id),
+            )
         )
         progress = progress_response.progress
         if progress is None:
@@ -90,6 +145,7 @@ class SystemCommand:
         print(
             json.dumps(
                 {
+                    "run_id": str(progress.run_id),
                     "state": state.value,
                     "percent": progress.percent,
                     "stage": progress.progress.stage.value,

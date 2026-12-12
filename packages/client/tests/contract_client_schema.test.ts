@@ -58,7 +58,15 @@ interface OpenApiSchema {
     schemas: Record<
       string,
       {
-        properties?: Record<string, { type?: string; additionalProperties?: unknown; anyOf?: unknown[]; items?: { $ref?: string } }>;
+        properties?: Record<
+          string,
+          {
+            type?: string;
+            additionalProperties?: unknown;
+            anyOf?: unknown[];
+            items?: { $ref?: string };
+          }
+        >;
         required?: string[];
       }
     >;
@@ -229,23 +237,29 @@ describe("Client contract: OpenAPI schema parity", () => {
 
   it("validates nested types and nullability constraints", () => {
     // InspectLayerResponse.bounds is an object with number values
-    const boundsProp = schema.components.schemas.InspectLayerResponse?.properties?.bounds;
+    const boundsProp =
+      schema.components.schemas.InspectLayerResponse?.properties?.bounds;
     expect(boundsProp?.type).toBe("object");
     expect(boundsProp?.additionalProperties).toEqual({ type: "number" });
 
     // InspectResponse.layers items reference InspectLayerResponse
-    const layersProp = schema.components.schemas.InspectResponse?.properties?.layers;
+    const layersProp =
+      schema.components.schemas.InspectResponse?.properties?.layers;
     expect(layersProp?.type).toBe("array");
-    expect(layersProp?.items?.$ref).toBe("#/components/schemas/InspectLayerResponse");
+    expect(layersProp?.items?.$ref).toBe(
+      "#/components/schemas/InspectLayerResponse",
+    );
 
     // RunResultResponse nullable and referenced fields
-    const errorProp = schema.components.schemas.RunResultResponse?.properties?.error;
+    const errorProp =
+      schema.components.schemas.RunResultResponse?.properties?.error;
     expect(errorProp?.anyOf).toEqual([
       { $ref: "#/components/schemas/RunErrorDetail" },
       { type: "null" },
     ]);
 
-    const videoPathProp = schema.components.schemas.RunResultResponse?.properties?.video_path;
+    const videoPathProp =
+      schema.components.schemas.RunResultResponse?.properties?.video_path;
     expect(videoPathProp?.anyOf).toEqual([
       { type: "string" },
       { type: "null" },

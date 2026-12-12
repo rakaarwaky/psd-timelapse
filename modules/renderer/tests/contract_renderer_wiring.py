@@ -6,19 +6,13 @@ from modules.renderer.src import root_renderer_container, utility_gpu_rasterizer
 from modules.renderer.src.capabilities_render_context import (
     CapabilitiesRenderContext,
 )
-from modules.renderer.src.contract_frame_rasterizer_protocol import (
-    IFrameRasterizerProtocol,
-)
-from modules.renderer.src.contract_render_context_protocol import (
-    IRenderContextProtocol,
-)
 from modules.renderer.src.contract_renderer_aggregate import (
     RendererAggregate,
 )
-from modules.renderer.src.contract_surface_manager_protocol import (
+from modules.renderer.src.contract_renderer_protocol import (
+    IFrameRasterizerProtocol,
+    IRenderContextProtocol,
     ISurfaceManagerProtocol,
-)
-from modules.renderer.src.contract_video_encoder_protocol import (
     IVideoEncoderProtocol,
 )
 from modules.renderer.src.root_renderer_container import (

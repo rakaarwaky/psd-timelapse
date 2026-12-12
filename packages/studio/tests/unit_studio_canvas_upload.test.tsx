@@ -30,7 +30,9 @@ describe("StudioCanvas — upload button", () => {
 
   it("upload button triggers file input click", () => {
     renderCanvas({ hasDocument: true });
-    const fileInput = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+    const fileInput = screen.getByTestId(
+      "studio-canvas-file-input",
+    ) as HTMLInputElement;
     const clickSpy = vi.spyOn(fileInput, "click");
 
     fireEvent.click(screen.getByTestId("studio-upload-btn"));
@@ -41,27 +43,35 @@ describe("StudioCanvas — upload button", () => {
 describe("StudioCanvas — render button empty state", () => {
   it("applies pt-studio-bottom-render--empty class when hasDocument is false", () => {
     renderCanvas({ hasDocument: false });
-    const renderBtn = screen.getByRole("button", { name: /play_arrow RENDER/i });
+    const renderBtn = screen.getByRole("button", {
+      name: /play_arrow RENDER/i,
+    });
     expect(renderBtn).toHaveClass("pt-studio-bottom-render--empty");
     expect(renderBtn).not.toBeDisabled();
   });
 
   it("does not apply --empty class when hasDocument is true", () => {
     renderCanvas({ hasDocument: true });
-    const renderBtn = screen.getByRole("button", { name: /play_arrow RENDER/i });
+    const renderBtn = screen.getByRole("button", {
+      name: /play_arrow RENDER/i,
+    });
     expect(renderBtn).not.toHaveClass("pt-studio-bottom-render--empty");
   });
 
   it("is clickable but not disabled when hasDocument is false", () => {
     renderCanvas({ hasDocument: false });
-    const renderBtn = screen.getByRole("button", { name: /play_arrow RENDER/i });
+    const renderBtn = screen.getByRole("button", {
+      name: /play_arrow RENDER/i,
+    });
     expect(renderBtn).not.toBeDisabled();
     expect(renderBtn).toBeInTheDocument();
   });
 
   it("renders RENDER normally when hasDocument is true", () => {
     renderCanvas({ hasDocument: true });
-    const renderBtn = screen.getByRole("button", { name: /play_arrow RENDER/i });
+    const renderBtn = screen.getByRole("button", {
+      name: /play_arrow RENDER/i,
+    });
     expect(renderBtn).not.toBeDisabled();
   });
 });
@@ -77,12 +87,16 @@ describe("StudioCanvas — empty state dropzone", () => {
 
   it("does not render dropzone when hasDocument is true", () => {
     renderCanvas({ hasDocument: true });
-    expect(screen.queryByTestId("studio-canvas-empty-dropzone")).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("studio-canvas-empty-dropzone"),
+    ).not.toBeInTheDocument();
   });
 
   it("clicking dropzone triggers file input click", () => {
     renderCanvas({ hasDocument: false });
-    const fileInput = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+    const fileInput = screen.getByTestId(
+      "studio-canvas-file-input",
+    ) as HTMLInputElement;
     const clickSpy = vi.spyOn(fileInput, "click");
 
     fireEvent.click(screen.getByTestId("studio-canvas-empty-dropzone"));
@@ -91,11 +105,17 @@ describe("StudioCanvas — empty state dropzone", () => {
 
   it("pressing Enter on dropzone triggers file input click and preventDefault", () => {
     renderCanvas({ hasDocument: false });
-    const fileInput = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+    const fileInput = screen.getByTestId(
+      "studio-canvas-file-input",
+    ) as HTMLInputElement;
     const clickSpy = vi.spyOn(fileInput, "click");
 
     const dropzone = screen.getByTestId("studio-canvas-empty-dropzone");
-    const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    const event = new KeyboardEvent("keydown", {
+      key: "Enter",
+      bubbles: true,
+      cancelable: true,
+    });
     dropzone.dispatchEvent(event);
     expect(clickSpy).toHaveBeenCalledTimes(1);
     expect(event.defaultPrevented).toBe(true);
@@ -103,11 +123,17 @@ describe("StudioCanvas — empty state dropzone", () => {
 
   it("pressing Space on dropzone triggers file input click and preventDefault", () => {
     renderCanvas({ hasDocument: false });
-    const fileInput = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+    const fileInput = screen.getByTestId(
+      "studio-canvas-file-input",
+    ) as HTMLInputElement;
     const clickSpy = vi.spyOn(fileInput, "click");
 
     const dropzone = screen.getByTestId("studio-canvas-empty-dropzone");
-    const event = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+    const event = new KeyboardEvent("keydown", {
+      key: " ",
+      bubbles: true,
+      cancelable: true,
+    });
     dropzone.dispatchEvent(event);
     expect(clickSpy).toHaveBeenCalledTimes(1);
     expect(event.defaultPrevented).toBe(true);
@@ -239,21 +265,28 @@ describe("StudioCanvas — drag-and-drop", () => {
     expect(screen.getByText("Drop new .PSD to replace")).toBeInTheDocument();
 
     fireEvent.dragLeave(stage);
-    expect(screen.queryByText("Drop new .PSD to replace")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Drop new .PSD to replace"),
+    ).not.toBeInTheDocument();
   });
 });
 
 describe("StudioCanvas — re-inspect button", () => {
   it("does not show re-inspect button when hasDocument is false", () => {
     renderCanvas({ hasDocument: false });
-    expect(screen.queryByTestId("studio-reinspect-btn")).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("studio-reinspect-btn"),
+    ).not.toBeInTheDocument();
   });
 
   it("shows re-inspect button when hasDocument is true", () => {
     renderCanvas({ hasDocument: true });
     const reinspectBtn = screen.getByTestId("studio-reinspect-btn");
     expect(reinspectBtn).toBeInTheDocument();
-    expect(reinspectBtn).toHaveAttribute("aria-label", "Re-inspect PSD document");
+    expect(reinspectBtn).toHaveAttribute(
+      "aria-label",
+      "Re-inspect PSD document",
+    );
   });
 
   it("re-inspect button calls onReinspect when clicked", () => {
@@ -270,7 +303,9 @@ describe("StudioCanvas — file input", () => {
     const onPickFile = vi.fn();
     renderCanvas({ onPickFile });
 
-    const input = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+    const input = screen.getByTestId(
+      "studio-canvas-file-input",
+    ) as HTMLInputElement;
     const fakeFile = new File(["psd"], "reset.psd", {
       type: "application/octet-stream",
     });
@@ -285,7 +320,9 @@ describe("StudioCanvas — file input", () => {
     const onPickFile = vi.fn();
     renderCanvas({ onPickFile });
 
-    const input = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+    const input = screen.getByTestId(
+      "studio-canvas-file-input",
+    ) as HTMLInputElement;
     const fakeFile = new File(["psd"], "repeat.psd", {
       type: "application/octet-stream",
     });
@@ -303,7 +340,9 @@ describe("StudioCanvas — file input", () => {
     const onPickFile = vi.fn();
     renderCanvas({ onPickFile });
 
-    const input = screen.getByTestId("studio-canvas-file-input") as HTMLInputElement;
+    const input = screen.getByTestId(
+      "studio-canvas-file-input",
+    ) as HTMLInputElement;
 
     fireEvent.change(input, { target: { files: [] } });
     expect(onPickFile).not.toHaveBeenCalled();

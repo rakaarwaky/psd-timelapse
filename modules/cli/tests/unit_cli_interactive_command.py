@@ -62,7 +62,7 @@ def test_help_option_lists_cli_equivalents(monkeypatch) -> None:
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
         assert run_studio() == 0
-    assert "psd-timelapse system run" in buffer.getvalue()
+    assert "psd-timelapse render -i" in buffer.getvalue()
 
 
 def test_scripting_manifest_flow_writes_file(monkeypatch, tmp_path: Path) -> None:
@@ -176,7 +176,7 @@ def test_letter_mnemonic_and_number_reach_the_same_action(monkeypatch) -> None:
     with contextlib.redirect_stdout(buffer):
         assert studio.run_once("h") == studio.run_once("7") == 0
     out = buffer.getvalue()
-    assert out.count("psd-timelapse system run") == 2
+    assert out.count("psd-timelapse render -i") == 2
 
 
 def test_unknown_option_via_letter_still_reports(monkeypatch) -> None:

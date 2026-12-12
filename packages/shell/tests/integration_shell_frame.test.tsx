@@ -18,7 +18,6 @@ const NAV_LINKS = [
   { id: "gallery", label: "Gallery", href: "#gallery" },
 ];
 
-
 describe("ShellLayout integration — app page frame", () => {
   it("renders header, hero, content, footer in document order", () => {
     const { container } = render(
@@ -68,12 +67,20 @@ describe("ShellLayout integration — app page frame", () => {
     const shellEl = container.firstElementChild as HTMLElement;
     const children = Array.from(shellEl.children);
     const indexOf = (el: HTMLElement) => children.indexOf(el);
-    expect(indexOf(header as HTMLElement)).toBeLessThan(indexOf(hero as HTMLElement));
-    expect(indexOf(hero as HTMLElement)).toBeLessThan(indexOf(main as HTMLElement));
-    expect(indexOf(main as HTMLElement)).toBeLessThan(indexOf(footer as HTMLElement));
+    expect(indexOf(header as HTMLElement)).toBeLessThan(
+      indexOf(hero as HTMLElement),
+    );
+    expect(indexOf(hero as HTMLElement)).toBeLessThan(
+      indexOf(main as HTMLElement),
+    );
+    expect(indexOf(main as HTMLElement)).toBeLessThan(
+      indexOf(footer as HTMLElement),
+    );
 
     // Header nav renders inside shell
-    expect(screen.getByRole("navigation", { name: "Main navigation" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("navigation", { name: "Main navigation" }),
+    ).toBeInTheDocument();
     // Footer quick links render inside shell
     expect(screen.getByRole("link", { name: "Docs" })).toBeInTheDocument();
   });
@@ -101,9 +108,17 @@ describe("ShellLayout integration — app page frame", () => {
         <main aria-label="Studio content">Studio</main>
       </ShellLayout>,
     );
-    expect(screen.queryByRole("region", { name: "Hero" })).not.toBeInTheDocument();
-    expect(screen.getByRole("main", { name: "Studio content" })).toBeInTheDocument();
-    expect(screen.getByRole("banner", { name: "Site header" })).toBeInTheDocument();
-    expect(screen.getByRole("contentinfo", { name: "Site footer" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "Hero" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("main", { name: "Studio content" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("banner", { name: "Site header" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("contentinfo", { name: "Site footer" }),
+    ).toBeInTheDocument();
   });
 });

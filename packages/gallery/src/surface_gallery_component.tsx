@@ -341,7 +341,14 @@ function GalleryError({
       role="alert"
       aria-label="Gallery load error"
     >
-      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", justifyContent: "center" }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "0.5rem",
+          justifyContent: "center",
+        }}
+      >
         <span
           className="material-symbols-outlined"
           style={{ color: "var(--pt-error, #ff6b6b)", fontSize: "22px" }}
@@ -349,7 +356,10 @@ function GalleryError({
         >
           error_outline
         </span>
-        <p className="pt-gallery-panel-title" style={{ color: "var(--pt-error, #ff6b6b)" }}>
+        <p
+          className="pt-gallery-panel-title"
+          style={{ color: "var(--pt-error, #ff6b6b)" }}
+        >
           Could not load renders
         </p>
       </div>
@@ -479,14 +489,18 @@ function VideoPlayerModal({
             borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+          <div
+            style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}
+          >
             <span
               className="material-symbols-outlined"
               style={{ color: "var(--pt-primary, #6366f1)" }}
             >
               movie
             </span>
-            <span style={{ fontWeight: 600, fontSize: "14px", color: "#ffffff" }}>
+            <span
+              style={{ fontWeight: 600, fontSize: "14px", color: "#ffffff" }}
+            >
               {title}
             </span>
             <span className="pt-gallery-badge">1080p 60fps</span>
@@ -634,7 +648,15 @@ function VideoPlayerModal({
  * transient client state.
  */
 export function GallerySurface(props: GallerySurfaceProps) {
-  const { featured, recent, completedCount, loading, error, onDownloadError, initialActiveModalId } = props;
+  const {
+    featured,
+    recent,
+    completedCount,
+    loading,
+    error,
+    onDownloadError,
+    initialActiveModalId,
+  } = props;
   const { onPlay, onDownload, onRefresh, onClose } = props;
   const [query, setQuery] = useState("");
   const [view, setView] = useState<"grid" | "list">("grid");
@@ -668,7 +690,7 @@ export function GallerySurface(props: GallerySurfaceProps) {
     const title =
       featured?.id === id
         ? featured.title
-        : recent.find((r) => r.id === id)?.title ?? "Render";
+        : (recent.find((r) => r.id === id)?.title ?? "Render");
     setDownloadError(false);
     setDownloadToast(`Downloading ${title}.mp4`);
     if (toastTimerRef.current !== null) {
@@ -686,15 +708,14 @@ export function GallerySurface(props: GallerySurfaceProps) {
   const activeModalItem = activeModalId
     ? featured?.id === activeModalId
       ? featured
-      : recent.find((r) => r.id === activeModalId) ?? null
+      : (recent.find((r) => r.id === activeModalId) ?? null)
     : null;
 
   const needle = query.trim().toLowerCase();
   const visibleRecent = useMemo(
     () =>
       recent.filter(
-        (item) =>
-          needle === "" || item.title.toLowerCase().includes(needle),
+        (item) => needle === "" || item.title.toLowerCase().includes(needle),
       ),
     [recent, needle],
   );
@@ -750,7 +771,9 @@ export function GallerySurface(props: GallerySurfaceProps) {
             position: "fixed",
             bottom: "2rem",
             right: "2rem",
-            background: downloadError ? "rgba(180, 40, 40, 0.95)" : "rgba(16, 24, 38, 0.95)",
+            background: downloadError
+              ? "rgba(180, 40, 40, 0.95)"
+              : "rgba(16, 24, 38, 0.95)",
             border: downloadError
               ? "1px solid rgba(255, 100, 100, 0.3)"
               : "1px solid var(--pt-outline-variant, rgba(255, 255, 255, 0.15))",
@@ -769,7 +792,10 @@ export function GallerySurface(props: GallerySurfaceProps) {
         >
           <span
             className="material-symbols-outlined"
-            style={{ color: downloadError ? "#ff6b6b" : "#10b981", fontSize: "18px" }}
+            style={{
+              color: downloadError ? "#ff6b6b" : "#10b981",
+              fontSize: "18px",
+            }}
           >
             {downloadError ? "error" : "download_done"}
           </span>
@@ -784,7 +810,14 @@ export function GallerySurface(props: GallerySurfaceProps) {
             role="status"
             aria-label="Loading renders"
           >
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "0.5rem" }}>
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: "0.5rem",
+              }}
+            >
               <span
                 className="material-symbols-outlined"
                 style={{
@@ -795,7 +828,9 @@ export function GallerySurface(props: GallerySurfaceProps) {
               >
                 autorenew
               </span>
-              <p className="pt-gallery-panel-title" style={{ margin: 0 }}>Loading renders...</p>
+              <p className="pt-gallery-panel-title" style={{ margin: 0 }}>
+                Loading renders...
+              </p>
             </div>
           </section>
         ) : error ? (

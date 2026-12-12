@@ -6,9 +6,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import type {
-  IClientAggregate,
-} from "../../shared/src/client/contract_client_aggregate.js";
+import type { IClientAggregate } from "../../shared/src/client/contract_client_aggregate.js";
 import type {
   IClientInspectProtocol,
   IClientRenderProtocol,
@@ -76,7 +74,10 @@ class MockRenderProtocol implements IClientRenderProtocol {
   ): Promise<RunHandleResponsePayload> {
     return { run_id: "test-run", state: "validating", input_path: "/test.psd" };
   }
-  async getProgress(_runId: RunIdVO, _signal?: AbortSignal): Promise<ProgressResponsePayload> {
+  async getProgress(
+    _runId: RunIdVO,
+    _signal?: AbortSignal,
+  ): Promise<ProgressResponsePayload> {
     return {
       run_id: "test-run",
       stage: "planning",
@@ -86,7 +87,10 @@ class MockRenderProtocol implements IClientRenderProtocol {
       message: "planning",
     };
   }
-  async getResult(_runId: RunIdVO, _signal?: AbortSignal): Promise<RunResultResponsePayload> {
+  async getResult(
+    _runId: RunIdVO,
+    _signal?: AbortSignal,
+  ): Promise<RunResultResponsePayload> {
     return {
       run_id: "test-run",
       state: "completed",
@@ -99,7 +103,10 @@ class MockRenderProtocol implements IClientRenderProtocol {
       error: null,
     };
   }
-  async getView(_runId: RunIdVO, _signal?: AbortSignal): Promise<RunViewResponsePayload> {
+  async getView(
+    _runId: RunIdVO,
+    _signal?: AbortSignal,
+  ): Promise<RunViewResponsePayload> {
     return {
       run_id: "test-run",
       stage: "completed",
@@ -108,7 +115,10 @@ class MockRenderProtocol implements IClientRenderProtocol {
       error: null,
     };
   }
-  async getOutputMeta(_runId: RunIdVO, _signal?: AbortSignal): Promise<OutputMetaResponsePayload> {
+  async getOutputMeta(
+    _runId: RunIdVO,
+    _signal?: AbortSignal,
+  ): Promise<OutputMetaResponsePayload> {
     return {
       available: true,
       video_path: "/test.mp4",
@@ -116,21 +126,35 @@ class MockRenderProtocol implements IClientRenderProtocol {
       state: "completed",
     };
   }
-  async cancelRender(_runId: RunIdVO, _signal?: AbortSignal): Promise<CancelResponsePayload> {
+  async cancelRender(
+    _runId: RunIdVO,
+    _signal?: AbortSignal,
+  ): Promise<CancelResponsePayload> {
     return { cancelled: true };
   }
   async retryRender(
     _runId: RunIdVO,
     _signal?: AbortSignal,
   ): Promise<RunHandleResponsePayload> {
-    return { run_id: "test-run-2", state: "validating", input_path: "/test.psd" };
+    return {
+      run_id: "test-run-2",
+      state: "validating",
+      input_path: "/test.psd",
+    };
   }
   async getOutput(_runId: RunIdVO, _signal?: AbortSignal): Promise<Blob> {
     return new Blob(["fake-mp4-bytes"], { type: "video/mp4" });
   }
-  async listCompletedRuns(_signal?: AbortSignal): Promise<readonly ListRunsItemResponse[]> {
+  async listCompletedRuns(
+    _signal?: AbortSignal,
+  ): Promise<readonly ListRunsItemResponse[]> {
     return [
-      { run_id: "run-completed-1", state: "completed", input_path: "design.psd", duration_s: 12.5 },
+      {
+        run_id: "run-completed-1",
+        state: "completed",
+        input_path: "design.psd",
+        duration_s: 12.5,
+      },
     ];
   }
 }
@@ -168,7 +192,10 @@ class MockSystemProtocol implements IClientSystemProtocol {
 }
 
 class MockUpload implements IClientUploadProtocol {
-  async uploadFile(_file: File, _signal?: AbortSignal): Promise<UploadFileResponsePayload> {
+  async uploadFile(
+    _file: File,
+    _signal?: AbortSignal,
+  ): Promise<UploadFileResponsePayload> {
     return { path: "/ws/uploads/mock.psd" };
   }
 }
@@ -200,7 +227,10 @@ class MockClientAggregate implements IClientAggregate {
         return { operation: "watch_progress", unsubscribe: () => {} };
 
       case "upload_file":
-        return { operation: "upload_file", uploadPath: { value: "/ws/uploads/mock.psd" } };
+        return {
+          operation: "upload_file",
+          uploadPath: { value: "/ws/uploads/mock.psd" },
+        };
       default:
         return { operation: "probe_health" };
     }
@@ -217,7 +247,9 @@ describe("Protocol and Aggregate conformance", () => {
 
     const controller = new AbortController();
 
-    await expect(transport.get({ value: "/test" }, controller.signal)).resolves.toEqual({});
+    await expect(
+      transport.get({ value: "/test" }, controller.signal),
+    ).resolves.toEqual({});
     await expect(
       inspectProto.inspectPsd({ input_path: "/test.psd" }, controller.signal),
     ).resolves.toHaveProperty("valid", true);
@@ -241,7 +273,10 @@ describe("Protocol and Aggregate conformance", () => {
     expect(health.status).toBe("ok");
 
     const upload = new MockUpload();
-    const uploaded = await upload.uploadFile(new File(["psd"], "design.psd"), controller.signal);
+    const uploaded = await upload.uploadFile(
+      new File(["psd"], "design.psd"),
+      controller.signal,
+    );
     expect(uploaded.path).toBe("/ws/uploads/mock.psd");
   });
 
@@ -249,16 +284,31 @@ describe("Protocol and Aggregate conformance", () => {
     const aggregate: IClientAggregate = new MockClientAggregate();
     const controller = new AbortController();
 
-    const doc = await aggregate.execute({ operation: "inspect", inputPath: { value: "/test.psd" }, signal: controller.signal });
+    const doc = await aggregate.execute({
+      operation: "inspect",
+      inputPath: { value: "/test.psd" },
+      signal: controller.signal,
+    });
     expect(doc.info!.has_layers).toBe(true);
 
-    const handle = await aggregate.execute({ operation: "start_render", inputPath: { value: "/test.psd" }, signal: controller.signal });
+    const handle = await aggregate.execute({
+      operation: "start_render",
+      inputPath: { value: "/test.psd" },
+      signal: controller.signal,
+    });
     expect(handle.handle!.runId.value).toBe("run-1");
 
-    const unsub = await aggregate.execute({ operation: "watch_progress", runId: { value: "run-1" } });
+    const unsub = await aggregate.execute({
+      operation: "watch_progress",
+      runId: { value: "run-1" },
+    });
     expect(typeof unsub.unsubscribe).toBe("function");
 
-    const uploadResult = await aggregate.execute({ operation: "upload_file", file: new File(["psd"], "design.psd"), signal: controller.signal });
+    const uploadResult = await aggregate.execute({
+      operation: "upload_file",
+      file: new File(["psd"], "design.psd"),
+      signal: controller.signal,
+    });
     expect(uploadResult.uploadPath!.value).toBe("/ws/uploads/mock.psd");
   });
 });

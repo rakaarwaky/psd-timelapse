@@ -38,7 +38,7 @@ function renderFeatures() {
       heading="Engineered for Apparel Designers"
       description="Three core capabilities power the PSD to MP4 pipeline."
       cards={cards}
-    />
+    />,
   );
 }
 
@@ -46,9 +46,13 @@ describe("HomeFeatures integration", () => {
   it("renders eyebrow, heading, and description", () => {
     renderFeatures();
     expect(screen.getByText("Core Architecture")).toBeInTheDocument();
-    expect(screen.getByText("Engineered for Apparel Designers")).toBeInTheDocument();
     expect(
-      screen.getByText("Three core capabilities power the PSD to MP4 pipeline.")
+      screen.getByText("Engineered for Apparel Designers"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Three core capabilities power the PSD to MP4 pipeline.",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -85,12 +89,16 @@ describe("HomeFeatures integration", () => {
         heading="Engineered for Apparel Designers"
         description="Three core capabilities power the PSD to MP4 pipeline."
         cards={[]}
-      />
+      />,
     );
     expect(screen.queryAllByRole("article")).toHaveLength(0);
-    expect(screen.getByText("Engineered for Apparel Designers")).toBeInTheDocument();
     expect(
-      screen.getByText("Three core capabilities power the PSD to MP4 pipeline.")
+      screen.getByText("Engineered for Apparel Designers"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Three core capabilities power the PSD to MP4 pipeline.",
+      ),
     ).toBeInTheDocument();
   });
 });

@@ -8,12 +8,14 @@ import { describe, expect, it, vi } from "vitest";
 
 import { LoginSurface } from "../src/surface_login_component";
 
-function renderLogin(props: {
-  onLogin?: () => Promise<void>;
-  error?: string | null;
-  loading?: boolean;
-  onDismissError?: () => void;
-} = {}) {
+function renderLogin(
+  props: {
+    onLogin?: () => Promise<void>;
+    error?: string | null;
+    loading?: boolean;
+    onDismissError?: () => void;
+  } = {},
+) {
   const onLogin = props.onLogin ?? vi.fn();
   return {
     ...render(
@@ -32,10 +34,10 @@ describe("LoginSurface", () => {
   it("renders username and password fields plus a submit button", () => {
     renderLogin();
 
-    expect(screen.getByRole("heading", { name: /log in/i })).toBeInTheDocument();
     expect(
-      screen.getByLabelText(/username/i),
+      screen.getByRole("heading", { name: /log in/i }),
     ).toBeInTheDocument();
+    expect(screen.getByLabelText(/username/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/password/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /log in/i })).toBeInTheDocument();
   });

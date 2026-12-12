@@ -12,7 +12,13 @@
  * AES103 prefix: unit_
  */
 
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import {
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  act,
+} from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import type { ReactElement } from "react";
 
@@ -76,11 +82,16 @@ describe("StudioCanvas — render wiring (PR-4)", () => {
     render(<StudioCanvas onRender={onRender} />);
 
     // Default: High quality, 1080p
-    const renderBtn = screen.getByRole("button", { name: /play_arrow RENDER/i });
+    const renderBtn = screen.getByRole("button", {
+      name: /play_arrow RENDER/i,
+    });
     fireEvent.click(renderBtn);
 
     expect(onRender).toHaveBeenCalledTimes(1);
-    expect(onRender).toHaveBeenCalledWith({ quality: "High", resolution: "1080p" });
+    expect(onRender).toHaveBeenCalledWith({
+      quality: "High",
+      resolution: "1080p",
+    });
   });
 
   it("passes changed quality/resolution to onRender", () => {
@@ -94,13 +105,18 @@ describe("StudioCanvas — render wiring (PR-4)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /play_arrow RENDER/i }));
 
-    expect(onRender).toHaveBeenCalledWith({ quality: "Low", resolution: "720p" });
+    expect(onRender).toHaveBeenCalledWith({
+      quality: "Low",
+      resolution: "720p",
+    });
   });
 
   it("does not throw when onRender is undefined (passive safety)", () => {
     render(<StudioCanvas />);
     expect(() => {
-      fireEvent.click(screen.getByRole("button", { name: /play_arrow RENDER/i }));
+      fireEvent.click(
+        screen.getByRole("button", { name: /play_arrow RENDER/i }),
+      );
     }).not.toThrow();
   });
 
@@ -114,7 +130,9 @@ describe("StudioCanvas — render wiring (PR-4)", () => {
       />,
     );
 
-    const renderBtn = screen.getByRole("button", { name: /hourglass_empty RENDERING/i });
+    const renderBtn = screen.getByRole("button", {
+      name: /hourglass_empty RENDERING/i,
+    });
     expect(renderBtn).toBeDisabled();
 
     fireEvent.click(renderBtn);
@@ -131,7 +149,9 @@ describe("StudioCanvas — render with live pipeline state", () => {
       />,
     );
     expect(screen.getByRole("status")).toHaveTextContent("Rendering timelapse");
-    expect(screen.getByRole("progressbar", { name: "Render progress" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("progressbar", { name: "Render progress" }),
+    ).toBeInTheDocument();
   });
 
   it("shows complete state at 100%", () => {
@@ -153,7 +173,10 @@ describe("Bottom-bar orphan stub removal (AES704)", () => {
   it("surface_studio_bottom_bar_component.tsx is removed from src/", async () => {
     const { stat } = await import("node:fs/promises");
     const path = await import("node:path");
-    const stubPath = path.resolve(__dirname, "../src/surface_studio_bottom_bar_component.tsx");
+    const stubPath = path.resolve(
+      __dirname,
+      "../src/surface_studio_bottom_bar_component.tsx",
+    );
     await expect(stat(stubPath)).rejects.toThrow();
   });
 
@@ -299,7 +322,9 @@ describe("StudioContainer — handleRender wiring (PR-4)", () => {
   it("prefills the server path field from the persisted inputPath on mount", () => {
     persistActiveRun("r42", "/psd/art.psd");
     renderWithClient(<StudioContainer />, createMockClient());
-    const input = screen.getByTestId("studio-server-path-input") as HTMLInputElement;
+    const input = screen.getByTestId(
+      "studio-server-path-input",
+    ) as HTMLInputElement;
     expect(input.value).toBe("/psd/art.psd");
   });
 });
@@ -322,7 +347,9 @@ describe("QueueContainer — persistence integration (PR-4)", () => {
     const client = createMockClient();
     renderWithClient(<QueueContainer />, client);
     // ActiveProcessing renders the basename of input_path as the filename.
-    expect(screen.getByRole("heading", { name: "hoodie.psd" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "hoodie.psd" }),
+    ).toBeInTheDocument();
   });
 
   it("shows the idle state when no active run is stored", () => {
@@ -369,7 +396,9 @@ function createPreviewMockClient(options: {
           }
           return {
             download: {
-              blob: options.downloadBlob ?? new Blob(["mp4-bytes"], { type: "video/mp4" }),
+              blob:
+                options.downloadBlob ??
+                new Blob(["mp4-bytes"], { type: "video/mp4" }),
               filename: options.downloadFilename ?? "hoodie.mp4",
               sizeBytes: 9,
             },
@@ -392,9 +421,13 @@ describe("StudioContainer — completed-run preview path (Item 1 PR 3)", () => {
     window.location.hash = "#studio";
     createObjectURL = vi.fn(() => "blob:render-preview");
     revokeObjectURL = vi.fn();
-    URL.createObjectURL = createObjectURL as unknown as typeof URL.createObjectURL;
-    URL.revokeObjectURL = revokeObjectURL as unknown as typeof URL.revokeObjectURL;
-    clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    URL.createObjectURL =
+      createObjectURL as unknown as typeof URL.createObjectURL;
+    URL.revokeObjectURL =
+      revokeObjectURL as unknown as typeof URL.revokeObjectURL;
+    clickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => {});
   });
 
   afterEach(() => {
@@ -419,9 +452,7 @@ describe("StudioContainer — completed-run preview path (Item 1 PR 3)", () => {
       state: "completed",
     });
 
-    await waitFor(() =>
-      expect(createObjectURL).toHaveBeenCalledTimes(1),
-    );
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1));
     // pt-active-run survives completion so Studio can consume it on mount.
     expect(loadActiveRun()?.runId).toBe("r9");
   });
@@ -443,11 +474,17 @@ describe("StudioContainer — completed-run preview path (Item 1 PR 3)", () => {
     });
     await waitFor(() => expect(createObjectURL).toHaveBeenCalled());
 
-    fireEvent.click(screen.getByRole("button", { name: /Preview rendered result/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /Preview rendered result/i }),
+    );
     const video = await screen.findByTestId("studio-render-video");
     expect(video).toHaveAttribute("src", "blob:render-preview");
-    expect(screen.getByTestId("studio-render-caption")).toHaveTextContent("hoodie.mp4");
-    expect(screen.getByTestId("studio-render-caption")).toHaveTextContent("H.264");
+    expect(screen.getByTestId("studio-render-caption")).toHaveTextContent(
+      "hoodie.mp4",
+    );
+    expect(screen.getByTestId("studio-render-caption")).toHaveTextContent(
+      "H.264",
+    );
 
     const downloadBtn = screen.getByTestId("studio-render-download");
     expect(downloadBtn).toBeEnabled();
@@ -461,7 +498,14 @@ describe("StudioContainer — completed-run preview path (Item 1 PR 3)", () => {
     persistActiveRun("r8", "/psd/hoodie.psd");
     window.localStorage.setItem(
       "pt-completed-runs",
-      JSON.stringify([{ id: "r8", outputPath: "/out/hoodie.mp4", sizeBytes: 9, durationSeconds: 5 }]),
+      JSON.stringify([
+        {
+          id: "r8",
+          outputPath: "/out/hoodie.mp4",
+          sizeBytes: 9,
+          durationSeconds: 5,
+        },
+      ]),
     );
     renderWithClient(<StudioContainer />, client);
 
@@ -471,7 +515,9 @@ describe("StudioContainer — completed-run preview path (Item 1 PR 3)", () => {
     );
     await waitFor(() => expect(loadActiveRun()).toBeNull());
 
-    fireEvent.click(screen.getByRole("button", { name: /Preview rendered result/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /Preview rendered result/i }),
+    );
     expect(await screen.findByTestId("studio-render-video")).toHaveAttribute(
       "src",
       "blob:render-preview",
@@ -480,7 +526,10 @@ describe("StudioContainer — completed-run preview path (Item 1 PR 3)", () => {
 
   it("sets renderError and keeps download disabled when downloadOutputAggregate fails", async () => {
     const watchCallbacks: WatchInput[] = [];
-    const client = createPreviewMockClient({ watchCallbacks, downloadRejects: true });
+    const client = createPreviewMockClient({
+      watchCallbacks,
+      downloadRejects: true,
+    });
     persistActiveRun("r9", "/psd/hoodie.psd");
     renderWithClient(<StudioContainer />, client);
     await waitFor(() => expect(watchCallbacks.length).toBe(1));
@@ -497,8 +546,12 @@ describe("StudioContainer — completed-run preview path (Item 1 PR 3)", () => {
       ),
     );
     await act(async () => {});
-    fireEvent.click(screen.getByRole("button", { name: /Preview rendered result/i }));
-    expect(await screen.findByTestId("studio-render-error")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: /Preview rendered result/i }),
+    );
+    expect(
+      await screen.findByTestId("studio-render-error"),
+    ).toBeInTheDocument();
     expect(screen.getByTestId("studio-render-download")).toBeDisabled();
     expect(screen.queryByTestId("studio-render-video")).not.toBeInTheDocument();
   });
@@ -509,30 +562,49 @@ describe("StudioCanvas — preview modal guard and revoke lifecycle (Item 1 PR 3
 
   beforeEach(() => {
     revokeObjectURL = vi.fn();
-    URL.createObjectURL = vi.fn(() => "blob:x") as unknown as typeof URL.createObjectURL;
-    URL.revokeObjectURL = revokeObjectURL as unknown as typeof URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn(
+      () => "blob:x",
+    ) as unknown as typeof URL.createObjectURL;
+    URL.revokeObjectURL =
+      revokeObjectURL as unknown as typeof URL.revokeObjectURL;
   });
 
   it("renders the real MP4 through the sanitize guard and revokes on modal close", () => {
     render(
       <StudioCanvas
         renderPreviewUrl="blob:render-1"
-        renderInfo={{ runId: "r1", filename: "hoodie.mp4", sizeBytes: 9, codec: "H.264" }}
+        renderInfo={{
+          runId: "r1",
+          filename: "hoodie.mp4",
+          sizeBytes: 9,
+          codec: "H.264",
+        }}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: /Preview rendered result/i }));
-    expect(screen.getByTestId("studio-render-video")).toHaveAttribute("src", "blob:render-1");
+    fireEvent.click(
+      screen.getByRole("button", { name: /Preview rendered result/i }),
+    );
+    expect(screen.getByTestId("studio-render-video")).toHaveAttribute(
+      "src",
+      "blob:render-1",
+    );
 
-    fireEvent.click(screen.getByRole("button", { name: "Close preview modal" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Close preview modal" }),
+    );
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:render-1");
   });
 
   it("blocks a hostile renderPreviewUrl scheme (no video, no modal)", () => {
     render(<StudioCanvas renderPreviewUrl="javascript:alert(1)" />);
-    fireEvent.click(screen.getByRole("button", { name: /Preview rendered result/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /Preview rendered result/i }),
+    );
     expect(screen.queryByTestId("studio-render-video")).not.toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("No render output yet");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "No render output yet",
+    );
   });
 
   it("delegates the modal download to onDownloadRender", () => {
@@ -544,7 +616,9 @@ describe("StudioCanvas — preview modal guard and revoke lifecycle (Item 1 PR 3
         onDownloadRender={onDownloadRender}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: /Preview rendered result/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /Preview rendered result/i }),
+    );
     fireEvent.click(screen.getByTestId("studio-render-download"));
     expect(onDownloadRender).toHaveBeenCalledTimes(1);
   });

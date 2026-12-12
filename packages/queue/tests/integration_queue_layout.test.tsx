@@ -9,14 +9,22 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 
-import type { ProgressSnapshot, RunHandle } from "../src/surface_queue_component";
+import type {
+  ProgressSnapshot,
+  RunHandle,
+} from "../src/surface_queue_component";
 import { QueueSurface } from "../src/surface_queue_component";
 import { makeOnCancel, makeProgress, makeRun } from "./unit_queue_test_helpers";
 
 function renderQueue(props: {
   active: { run: RunHandle | null; progress: ProgressSnapshot | null };
   queued: { id: string; inputPath: string; position: number }[];
-  completed: { id: string; inputPath: string; durationSeconds: number; outputPath?: string }[];
+  completed: {
+    id: string;
+    inputPath: string;
+    durationSeconds: number;
+    outputPath?: string;
+  }[];
   onPause?: (runId: string) => void;
   onCancel?: (runId: string) => void;
 }) {
@@ -35,19 +43,39 @@ describe("QueueSurface integration — layout composition", () => {
     renderQueue({
       active: { run: makeRun(), progress: makeProgress() },
       queued: [{ id: "q1", inputPath: "/data/input/first.psd", position: 1 }],
-      completed: [{ id: "c1", inputPath: "/data/input/done.psd", durationSeconds: 120, outputPath: "/data/out/done.mp4" }],
+      completed: [
+        {
+          id: "c1",
+          inputPath: "/data/input/done.psd",
+          durationSeconds: 120,
+          outputPath: "/data/out/done.mp4",
+        },
+      ],
     });
 
-    expect(screen.getByRole("region", { name: "Active processing" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Queued renders" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Completed renders" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Active processing" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Queued renders" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Completed renders" }),
+    ).toBeInTheDocument();
   });
 
   it("renders kanban banners in DOM order: Queued -> Active -> Completed", () => {
     renderQueue({
       active: { run: makeRun(), progress: makeProgress() },
       queued: [{ id: "q1", inputPath: "/data/input/first.psd", position: 1 }],
-      completed: [{ id: "c1", inputPath: "/data/input/done.psd", durationSeconds: 120, outputPath: "/data/out/done.mp4" }],
+      completed: [
+        {
+          id: "c1",
+          inputPath: "/data/input/done.psd",
+          durationSeconds: 120,
+          outputPath: "/data/out/done.mp4",
+        },
+      ],
     });
 
     const banners = screen.getAllByRole("region");
@@ -62,7 +90,14 @@ describe("QueueSurface integration — layout composition", () => {
     renderQueue({
       active: { run: makeRun(), progress: makeProgress() },
       queued: [{ id: "q1", inputPath: "/data/input/first.psd", position: 1 }],
-      completed: [{ id: "c1", inputPath: "/data/input/done.psd", durationSeconds: 120, outputPath: "/data/out/done.mp4" }],
+      completed: [
+        {
+          id: "c1",
+          inputPath: "/data/input/done.psd",
+          durationSeconds: 120,
+          outputPath: "/data/out/done.mp4",
+        },
+      ],
     });
 
     expect(screen.getByText("art.psd")).toBeInTheDocument();
@@ -79,20 +114,36 @@ describe("QueueSurface integration — layout composition", () => {
     // S5: completed duration
     expect(screen.getByText("2:00")).toBeInTheDocument();
     // S5: download button present
-    expect(screen.getByRole("button", { name: /Download done\.psd/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Download done\.psd/i }),
+    ).toBeInTheDocument();
   });
 
   it("renders idle placeholders when queue is empty", () => {
-    renderQueue({ active: { run: null, progress: null }, queued: [], completed: [] });
+    renderQueue({
+      active: { run: null, progress: null },
+      queued: [],
+      completed: [],
+    });
 
-    expect(screen.getByRole("region", { name: "Active processing" })).toHaveTextContent("No active render");
-    expect(screen.getByRole("region", { name: "Queued renders" })).toHaveTextContent("No queued renders");
-    expect(screen.getByRole("region", { name: "Completed renders" })).toHaveTextContent("No completed renders");
+    expect(
+      screen.getByRole("region", { name: "Active processing" }),
+    ).toHaveTextContent("No active render");
+    expect(
+      screen.getByRole("region", { name: "Queued renders" }),
+    ).toHaveTextContent("No queued renders");
+    expect(
+      screen.getByRole("region", { name: "Completed renders" }),
+    ).toHaveTextContent("No completed renders");
   });
 
   // S7: active run with null progress renders processing card with default 0% and filename
   it("renders active run with null progress at 0% without crashing", () => {
-    renderQueue({ active: { run: makeRun(), progress: null }, queued: [], completed: [] });
+    renderQueue({
+      active: { run: makeRun(), progress: null },
+      queued: [],
+      completed: [],
+    });
 
     const section = screen.getByRole("region", { name: "Active processing" });
     expect(section).toHaveTextContent("PROCESSING");
@@ -110,7 +161,9 @@ describe("QueueSurface integration — layout composition", () => {
       completed: [],
     });
     expect(screen.getByText("Idle")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Active processing" })).toHaveTextContent("No active render");
+    expect(
+      screen.getByRole("region", { name: "Active processing" }),
+    ).toHaveTextContent("No active render");
 
     rerender(
       createElement(QueueSurface, {
@@ -141,38 +194,54 @@ describe("QueueSurface integration — layout composition", () => {
 // B3: callback wiring onPause/onCancel -> cancel / execute({operation:"cancel"})
 describe("QueueSurface integration — callback wiring", () => {
   it("invokes execute({ operation: 'cancel' }) when Pause or Cancel is clicked", async () => {
-    const execute = vi.fn((_req: { operation: string }) => ({ ok: true, state: null, error: null }));
+    const execute = vi.fn((_req: { operation: string }) => ({
+      ok: true,
+      state: null,
+      error: null,
+    }));
     const activeRun = makeRun({ run_id: "r42" });
 
-    render(createElement(QueueSurface, {
-      active: { run: activeRun, progress: makeProgress() },
-      queued: [],
-      completed: [],
-      onPause: () => void execute({ operation: "cancel" }),
-      onCancel: makeOnCancel(execute, activeRun),
-    }));
+    render(
+      createElement(QueueSurface, {
+        active: { run: activeRun, progress: makeProgress() },
+        queued: [],
+        completed: [],
+        onPause: () => void execute({ operation: "cancel" }),
+        onCancel: makeOnCancel(execute, activeRun),
+      }),
+    );
 
     await userEvent.click(screen.getByRole("button", { name: "Pause render" }));
     expect(execute).toHaveBeenCalledWith({ operation: "cancel" });
 
     execute.mockClear();
-    await userEvent.click(screen.getByRole("button", { name: "Cancel render" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Cancel render" }),
+    );
     expect(execute).toHaveBeenCalledWith({ operation: "cancel" });
   });
 
   it("does not cancel when cancel runId does not match active run", async () => {
-    const execute = vi.fn((_req: { operation: string }) => ({ ok: true, state: null, error: null }));
+    const execute = vi.fn((_req: { operation: string }) => ({
+      ok: true,
+      state: null,
+      error: null,
+    }));
     // Guard keyed to runId "r99" while the active run is "r42" — a mismatch.
 
-    render(createElement(QueueSurface, {
-      active: { run: makeRun({ run_id: "r42" }), progress: makeProgress() },
-      queued: [],
-      completed: [],
-      onPause: () => void execute({ operation: "cancel" }),
-      onCancel: makeOnCancel(execute, makeRun({ run_id: "r99" })),
-    }));
+    render(
+      createElement(QueueSurface, {
+        active: { run: makeRun({ run_id: "r42" }), progress: makeProgress() },
+        queued: [],
+        completed: [],
+        onPause: () => void execute({ operation: "cancel" }),
+        onCancel: makeOnCancel(execute, makeRun({ run_id: "r99" })),
+      }),
+    );
 
-    await userEvent.click(screen.getByRole("button", { name: "Cancel render" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Cancel render" }),
+    );
     expect(execute).not.toHaveBeenCalled();
   });
 });
@@ -188,7 +257,9 @@ describe("QueueSurface integration — standalone render", () => {
       onCancel: () => {},
     });
 
-    expect(screen.getByRole("region", { name: "Active processing" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Active processing" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("art.psd")).toBeInTheDocument();
   });
 });

@@ -11,7 +11,7 @@ from collections.abc import Mapping, Sequence
 
 from PIL import Image
 
-from modules.compositor.src.contract_photoshop_ui_protocol import (
+from modules.compositor.src.contract_compositor_protocol import (
     IPhotoshopUIProtocol,
 )
 from modules.compositor.src.taxonomy_compositor_cache_vo import (

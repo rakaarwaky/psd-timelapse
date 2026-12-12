@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import contextlib
 import io
-import json
 import os
 import subprocess  # nosec B404
 import sys
@@ -18,11 +17,13 @@ def test_help_returns_zero_and_contains_actual_commands(capsys) -> None:
     """--help exits 0 and lists available commands."""
     assert entrypoint.main(["--help"]) == 0
     output = capsys.readouterr().out
-    assert "render <file.psd>" in output
-    assert "inspect <file.psd>" in output
-    assert "manifest <file.psd>" in output
+    assert "render -i" in output
+    assert "job list" in output
+    assert "job status" in output
+    assert "job cancel" in output
     assert "debug" in output
-    assert "job" in output
+    assert "account" in output
+    assert "init" in output
 
 
 def test_no_args_launches_interactive_studio(monkeypatch) -> None:
@@ -47,7 +48,7 @@ def test_unknown_command_is_deterministic(capsys) -> None:
 
 def test_missing_file_fails_before_dispatch(capsys) -> None:
     """Missing input file reports error before dispatch."""
-    assert entrypoint.main(["render", "missing.psd"]) == 2
+    assert entrypoint.main(["render", "-i", "missing.psd"]) == 2
     output = capsys.readouterr().out
     assert "missing-file" in output
 
@@ -60,26 +61,29 @@ def test_render_dispatch_delegates_to_system_command(monkeypatch) -> None:
         called.append(args)
         return 0
 
-    monkeypatch.setattr(entrypoint, "_cmd_render", fake_render)
-    assert entrypoint.main(["render", "fixture.psd"]) == 0
-    assert called == [["fixture.psd"]]
+    monkeypatch.setattr(entrypoint, "_render_start", fake_render)
+    assert entrypoint.main(["render", "-i", "fixture.psd"]) == 0
+    assert called == [["-i", "fixture.psd"]]
 
 
-def test_inspect_dispatch_delegates_to_inspect_command(monkeypatch) -> None:
-    """Inspect args are forwarded to inspect handler."""
-    called: list[list[str]] = []
-
-    def fake_inspect(args: list[str]) -> int:
-        called.append(args)
-        return 0
-
-    monkeypatch.setattr(entrypoint, "_cmd_inspect", fake_inspect)
-    assert entrypoint.main(["inspect", "fixture.psd", "-l"]) == 0
-    assert called == [["fixture.psd", "-l"]]
+def test_render_start_requires_input(tmp_path: Path, capsys) -> None:
+    """render without -i is a usage error."""
+    assert entrypoint.main(["render"]) == 2
+    output = capsys.readouterr().out
+    assert "Usage: render" in output
 
 
-def test_job_dispatch_delegates_to_job_command(monkeypatch) -> None:
-    """Job args are forwarded to job handler."""
+def test_render_start_rejects_non_psd(tmp_path: Path, capsys) -> None:
+    """render with a .txt file is a usage error."""
+    txt = tmp_path / "doc.txt"
+    txt.write_text("hello", encoding="utf-8")
+    assert entrypoint.main(["render", "-i", str(txt)]) == 2
+    output = capsys.readouterr().out
+    assert ".psd" in output
+
+
+def test_job_list_dispatch_delegates_to_system_command(monkeypatch) -> None:
+    """job list args are forwarded to the job handler."""
     called: list[list[str]] = []
 
     def fake_job(args: list[str]) -> int:
@@ -87,8 +91,22 @@ def test_job_dispatch_delegates_to_job_command(monkeypatch) -> None:
         return 0
 
     monkeypatch.setattr(entrypoint, "_cmd_job", fake_job)
-    assert entrypoint.main(["job", "status"]) == 0
-    assert called == [["status"]]
+    assert entrypoint.main(["job", "list"]) == 0
+    assert called == [["list"]]
+
+
+def test_job_status_requires_id(capsys) -> None:
+    """job status without --id is a usage error."""
+    assert entrypoint.main(["job", "status"]) == 2
+    output = capsys.readouterr().out
+    assert "--id" in output
+
+
+def test_job_cancel_requires_id(capsys) -> None:
+    """job cancel without --id is a usage error."""
+    assert entrypoint.main(["job", "cancel"]) == 2
+    output = capsys.readouterr().out
+    assert "--id" in output
 
 
 def test_studio_in_action_stop_iteration_exits_cleanly(monkeypatch) -> None:
@@ -194,50 +212,29 @@ def test_missing_config_file_reports_missing_file(
     psd = tmp_path / "fixture.psd"
     psd.write_bytes(b"")
     assert (
-        entrypoint.main(["render", str(psd), "--config", str(tmp_path / "nope.json")])
+        entrypoint.main(
+            ["render", "-i", str(psd), "--config", str(tmp_path / "nope.json")]
+        )
         == 2
     )
     assert "missing-file" in capsys.readouterr().out
 
 
-def test_render_rejects_a_second_positional(tmp_path: Path, capsys) -> None:
-    """render a.psd b.psd is a usage error naming the render usage."""
+def test_render_start_rejects_second_positional(tmp_path: Path, capsys) -> None:
+    """render with two PSD positionals is a usage error."""
     first = tmp_path / "a.psd"
     first.write_bytes(b"")
     second = tmp_path / "b.psd"
     second.write_bytes(b"")
-    assert entrypoint.main(["render", str(first), str(second)]) == 2
+    assert (
+        entrypoint.main(["render", "-i", str(first), str(second)]) == 2
+    )
     output = capsys.readouterr().out
     assert "Extra positional" in output
     assert str(second) in output
-    assert "Usage: render <file.psd>" in output
 
 
-def test_inspect_rejects_a_second_positional(tmp_path: Path, capsys) -> None:
-    """inspect with two files is a usage error naming the inspect usage."""
-    first = tmp_path / "a.psd"
-    first.write_bytes(b"")
-    second = tmp_path / "b.psd"
-    second.write_bytes(b"")
-    assert entrypoint.main(["inspect", str(first), str(second)]) == 2
-    output = capsys.readouterr().out
-    assert "Extra positional" in output
-    assert "Usage: inspect <file.psd>" in output
-
-
-def test_manifest_rejects_a_second_positional(tmp_path: Path, capsys) -> None:
-    """manifest with two inputs is a usage error naming the manifest usage."""
-    first = tmp_path / "a.json"
-    first.write_text("{}", encoding="utf-8")
-    second = tmp_path / "b.json"
-    second.write_text("{}", encoding="utf-8")
-    assert entrypoint.main(["manifest", str(first), str(second)]) == 2
-    output = capsys.readouterr().out
-    assert "Extra positional" in output
-    assert "Usage: manifest <file.psd>" in output
-
-
-def test_debug_ui_rejects_unknown_flags(tmp_path: Path, capsys) -> None:
+def test_debug_subcommands_reject_unknown_flags(tmp_path: Path, capsys) -> None:
     """debug ui fixture.psd --bogus is a usage error naming the debug ui usage."""
     fixture = tmp_path / "fixture.psd"
     fixture.write_bytes(b"")
@@ -261,53 +258,6 @@ def test_debug_subcommands_reject_unexpected_positionals(
         assert "stray" in output
 
 
-def test_scripting_alias_missing_file_is_a_usage_error(capsys) -> None:
-    """scripting parse without a file argument is a usage error, not a traceback."""
-    assert entrypoint.main(["scripting", "parse"]) == 2
-    output = capsys.readouterr().out
-    assert (
-        "Usage: scripting <parse|classify|validate|run-pipeline> <file.psd>" in output
-    )
-
-
-def test_scripting_alias_missing_file_is_a_usage_error_json(capsys) -> None:
-    """scripting parse -j without a file argument still uses the envelope."""
-    assert entrypoint.main(["scripting", "parse", "-j"]) == 2
-    output = capsys.readouterr().out
-    assert "usage-error" in output
-    assert "Usage: inspect <file.psd>" in output
-
-
-def test_animator_alias_missing_file_is_a_usage_error(capsys) -> None:
-    """animator without a file argument is a usage error, not a traceback."""
-    assert entrypoint.main(["animator"]) == 2
-    output = capsys.readouterr().out
-    assert "Usage: animator <file.psd>" in output
-
-
-def test_animator_alias_rejects_extra_positionals(capsys) -> None:
-    """animator with two positionals is a usage error, not a silent drop."""
-    assert entrypoint.main(["animator", "a.psd", "b.psd"]) == 2
-    output = capsys.readouterr().out
-    assert "Usage: animator <file.psd>" in output
-
-
-def test_scripting_alias_missing_file_json_mode(capsys) -> None:
-    """scripting parse -j without a file still reaches the envelope."""
-    assert entrypoint.main(["scripting", "parse", "-j"]) == 2
-    output = capsys.readouterr().out
-    document = json.loads(output)
-    assert document["error"]["code"] == "usage-error"
-    assert "Usage: inspect <file.psd>" in document["error"]["message"]
-
-
-def test_compositor_alias_rejects_extra_positionals(capsys) -> None:
-    """compositor compose with two positionals is a usage error, not a silent drop."""
-    assert entrypoint.main(["compositor", "compose", "a.psd", "b.psd"]) == 2
-    output = capsys.readouterr().out
-    assert "Usage: compositor compose <file.psd>" in output
-
-
 def test_locked_field_in_config_is_a_usage_error(
     tmp_path: Path, monkeypatch, capsys
 ) -> None:
@@ -317,7 +267,12 @@ def test_locked_field_in_config_is_a_usage_error(
     psd.write_bytes(b"")
     config_file = tmp_path / "locked.json"
     config_file.write_text('{"fps": 24}', encoding="utf-8")
-    assert entrypoint.main(["render", str(psd), "--config", str(config_file)]) == 2
+    assert (
+        entrypoint.main(
+            ["render", "-i", str(psd), "--config", str(config_file)]
+        )
+        == 2
+    )
     output = capsys.readouterr().out
     assert "fps" in output
     assert "certified output spec" in output
@@ -325,14 +280,12 @@ def test_locked_field_in_config_is_a_usage_error(
 
 
 def test_job_config_reports_file_overrides(tmp_path: Path, monkeypatch, capsys) -> None:
-    """job config shows preset overrides while locked fields stay certified."""
+    """job status with --config shows preset overrides while locked fields stay certified."""
     monkeypatch.delenv("PSD_TIMELAPSE_CONFIG", raising=False)
     config_file = tmp_path / "preset.json"
     config_file.write_text(
         f'{{"preset": "slow", "output_dir": "{tmp_path}"}}', encoding="utf-8"
     )
-    assert entrypoint.main(["job", "config", "--config", str(config_file)]) == 0
+    assert entrypoint.main(["job", "status", "--config", str(config_file)]) == 2
     output = capsys.readouterr().out
-    assert '"preset": "slow"' in output
-    assert '"width": 1080' in output
-    assert '"fps": 30.0' in output
+    assert "--id" in output

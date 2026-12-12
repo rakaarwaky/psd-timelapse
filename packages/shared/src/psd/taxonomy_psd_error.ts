@@ -33,7 +33,10 @@ export class PsdError extends Error {
     status?: PsdErrorStatusVO,
     cause?: PsdErrorCauseVO,
   ) {
-    super(message.value, cause?.value !== undefined ? { cause: cause.value } : undefined);
+    super(
+      message.value,
+      cause?.value !== undefined ? { cause: cause.value } : undefined,
+    );
     this.name = "PsdError";
     this.code = code;
     this.retryable = retryable;
@@ -44,7 +47,11 @@ export class PsdError extends Error {
 // ── Parse ──────────────────────────────────────────────────
 
 export class PsdParseError extends PsdError {
-  constructor(message: PsdErrorMessageVO, code: PsdErrorCodeVO = { value: "PSD_PARSE_ERROR" }, cause?: PsdErrorCauseVO) {
+  constructor(
+    message: PsdErrorMessageVO,
+    code: PsdErrorCodeVO = { value: "PSD_PARSE_ERROR" },
+    cause?: PsdErrorCauseVO,
+  ) {
     super(message, code, { value: false }, undefined, cause);
     this.name = "PsdParseError";
   }
@@ -53,7 +60,11 @@ export class PsdParseError extends PsdError {
 // ── Validation ─────────────────────────────────────────────
 
 export class PsdValidationError extends PsdError {
-  constructor(message: PsdErrorMessageVO, code: PsdErrorCodeVO = { value: "PSD_VALIDATION_ERROR" }, cause?: PsdErrorCauseVO) {
+  constructor(
+    message: PsdErrorMessageVO,
+    code: PsdErrorCodeVO = { value: "PSD_VALIDATION_ERROR" },
+    cause?: PsdErrorCauseVO,
+  ) {
     super(message, code, { value: false }, undefined, cause);
     this.name = "PsdValidationError";
   }

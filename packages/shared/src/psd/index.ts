@@ -84,9 +84,7 @@ export {
 } from "./utility_psd_parser.js";
 
 // ── Taxonomy contracts ───────────────────────────────────
-export type {
-  IPsdAggregate,
-} from "./contract_psd_aggregate.js";
+export type { IPsdAggregate } from "./contract_psd_aggregate.js";
 export type {
   IPsdValidateProtocol,
   IPsdLayerRearrangeProtocol,

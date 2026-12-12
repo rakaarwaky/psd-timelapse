@@ -6,11 +6,7 @@
  */
 
 import { ApiTransportError } from "./taxonomy_client_error.js";
-import type {
-  BooleanVO,
-  ErrorCodeVO,
-  StageVO,
-} from "./taxonomy_client_vo.js";
+import type { BooleanVO, ErrorCodeVO, StageVO } from "./taxonomy_client_vo.js";
 
 /**
  * Parse an SSE chunk into individual event frames.
@@ -74,7 +70,10 @@ export function parseSseChunk(
 /**
  * Parse a JSON string safely, returning a fallback on failure instead of throwing.
  */
-export function parseJsonSafely<T = unknown>(text: string, fallback: T = null as unknown as T): T {
+export function parseJsonSafely<T = unknown>(
+  text: string,
+  fallback: T = null as unknown as T,
+): T {
   try {
     return JSON.parse(text) as T;
   } catch {
@@ -89,9 +88,14 @@ export function parseJsonSafely<T = unknown>(text: string, fallback: T = null as
  * - 409: retryable = true only when code === "ACTIVE_JOB_CONFLICT"
  * - 400, 404, 422, and other 4xx: retryable = false
  */
-export function normalizeErrorEnvelope(status: number, json: unknown): ApiTransportError {
+export function normalizeErrorEnvelope(
+  status: number,
+  json: unknown,
+): ApiTransportError {
   let code: ErrorCodeVO = { value: `HTTP_${status}` };
-  let message: { value: string } = { value: `Request failed with status ${status}` };
+  let message: { value: string } = {
+    value: `Request failed with status ${status}`,
+  };
   let stage: StageVO | undefined;
 
   if (typeof json === "object" && json !== null && "error" in json) {
@@ -99,7 +103,8 @@ export function normalizeErrorEnvelope(status: number, json: unknown): ApiTransp
     if (typeof err === "object" && err !== null) {
       const errObj = err as Record<string, unknown>;
       if (typeof errObj.code === "string") code = { value: errObj.code };
-      if (typeof errObj.message === "string") message = { value: errObj.message };
+      if (typeof errObj.message === "string")
+        message = { value: errObj.message };
       if (typeof errObj.stage === "string") stage = { value: errObj.stage };
     }
   }

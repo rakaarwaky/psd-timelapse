@@ -7,7 +7,13 @@
  * AES103 prefix: unit_
  */
 
-import { act, fireEvent, render, waitFor, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  waitFor,
+  screen,
+} from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import type { ReactElement } from "react";
 
@@ -21,7 +27,9 @@ function renderWithClient(ui: ReactElement, client: IClientAggregate | null) {
   return render(<ClientProvider client={client}>{ui}</ClientProvider>);
 }
 
-function makeClient(overrides: Partial<IClientAggregate> = {}): IClientAggregate {
+function makeClient(
+  overrides: Partial<IClientAggregate> = {},
+): IClientAggregate {
   return {
     execute: vi.fn(async (input: { operation: string }) => {
       if (input.operation === "list_completed_runs") {
@@ -80,8 +88,12 @@ function makeQueueClient(options: {
             uploadPath: { value: `/uploads/${(input.file as File).name}` },
           };
         case "start_render":
-          options.startCalls?.push((input.inputPath as { value: string }).value);
-          return { handle: { runId: { value: `run-${options.startCalls!.length}` } } };
+          options.startCalls?.push(
+            (input.inputPath as { value: string }).value,
+          );
+          return {
+            handle: { runId: { value: `run-${options.startCalls!.length}` } },
+          };
         case "watch_progress":
           options.watchCallbacks?.push(input as never);
           return { unsubscribe: () => undefined };
@@ -118,7 +130,10 @@ describe("QueueContainer — handleAddPsd dispatch (Item 2 PR 6)", () => {
     addPsdFile("a.psd");
     await waitFor(() => expect(startCalls).toEqual(["/uploads/a.psd"]));
 
-    expect(loadActiveRun()).toEqual({ runId: "run-1", inputPath: "/uploads/a.psd" });
+    expect(loadActiveRun()).toEqual({
+      runId: "run-1",
+      inputPath: "/uploads/a.psd",
+    });
     expect(
       await screen.findByRole("heading", { name: "a.psd" }),
     ).toBeInTheDocument();
@@ -134,12 +149,17 @@ describe("QueueContainer — handleAddPsd dispatch (Item 2 PR 6)", () => {
 
     addPsdFile("b.psd");
     await waitFor(() =>
-      expect(loadQueuedRuns().map((r) => r.inputPath)).toEqual(["/uploads/b.psd"]),
+      expect(loadQueuedRuns().map((r) => r.inputPath)).toEqual([
+        "/uploads/b.psd",
+      ]),
     );
     // No second render started; the active run is untouched.
     await waitFor(() => expect(screen.getByText("b.psd")).toBeInTheDocument());
     expect(startCalls).toEqual(["/uploads/a.psd"]);
-    expect(loadActiveRun()).toEqual({ runId: "run-1", inputPath: "/uploads/a.psd" });
+    expect(loadActiveRun()).toEqual({
+      runId: "run-1",
+      inputPath: "/uploads/a.psd",
+    });
     expect(screen.getByRole("heading", { name: "a.psd" })).toBeInTheDocument();
   });
 
@@ -188,14 +208,24 @@ describe("QueueContainer — handleAddPsd dispatch (Item 2 PR 6)", () => {
       });
     });
 
-    await waitFor(() => expect(startCalls).toEqual(["/uploads/a.psd", "/uploads/b.psd"]));
-    expect(loadActiveRun()).toEqual({ runId: "run-2", inputPath: "/uploads/b.psd" });
+    await waitFor(() =>
+      expect(startCalls).toEqual(["/uploads/a.psd", "/uploads/b.psd"]),
+    );
+    expect(loadActiveRun()).toEqual({
+      runId: "run-2",
+      inputPath: "/uploads/b.psd",
+    });
     expect(loadQueuedRuns()).toEqual([]);
     expect(screen.getByRole("heading", { name: "b.psd" })).toBeInTheDocument();
     // The completed run commits with the real server outputPath (Item 3 PR 8).
     await waitFor(() => {
       const stored = JSON.parse(localStorage.getItem("pt-completed-runs")!);
-      expect(stored.some((c: { id: string; outputPath?: string }) => c.id === "run-1" && c.outputPath === "/out/a.mp4")).toBe(true);
+      expect(
+        stored.some(
+          (c: { id: string; outputPath?: string }) =>
+            c.id === "run-1" && c.outputPath === "/out/a.mp4",
+        ),
+      ).toBe(true);
     });
   });
 
@@ -212,8 +242,12 @@ describe("QueueContainer — handleAddPsd dispatch (Item 2 PR 6)", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: "Cancel queued item b.psd" }),
     );
-    await waitFor(() => expect(loadQueuedRuns()).toEqual([]), { timeout: 2000 });
-    await waitFor(() => expect(screen.queryByText("b.psd")).not.toBeInTheDocument());
+    await waitFor(() => expect(loadQueuedRuns()).toEqual([]), {
+      timeout: 2000,
+    });
+    await waitFor(() =>
+      expect(screen.queryByText("b.psd")).not.toBeInTheDocument(),
+    );
   });
 
   it("completed card view-in-gallery stores the run id and navigates to #gallery", async () => {

@@ -48,7 +48,10 @@ describe("GalleryContainer", () => {
           case "download_output":
             return { operation: "download_output", download: undefined };
           case "watch_progress":
-            return { operation: "watch_progress", unsubscribe: () => undefined };
+            return {
+              operation: "watch_progress",
+              unsubscribe: () => undefined,
+            };
           default:
             return { operation: input.operation };
         }
@@ -62,43 +65,64 @@ describe("GalleryContainer", () => {
 
   function renderWithClient(client?: IClientAggregate) {
     return render(
-      createElement(
-        ClientProvider,
-        { client: client ?? mockClient, children: createElement(GalleryContainer) },
-      ),
+      createElement(ClientProvider, {
+        client: client ?? mockClient,
+        children: createElement(GalleryContainer),
+      }),
     );
   }
 
   it("renders empty state when no client is provided", async () => {
     render(createElement(GalleryContainer));
     await waitFor(() => {
-      expect(screen.getByRole("status", { name: "No completed renders" })).toBeInTheDocument();
+      expect(
+        screen.getByRole("status", { name: "No completed renders" }),
+      ).toBeInTheDocument();
     });
   });
 
   it("loads completed runs, maps featured and recent without duplicating featured in recent", async () => {
     const runs = [
-      makeCompletedRun({ runId: "run-1", inputPath: "/workspace/hoodie.psd", durationSeconds: 12 }),
-      makeCompletedRun({ runId: "run-2", inputPath: "/workspace/bomber.psd", durationSeconds: 18 }),
+      makeCompletedRun({
+        runId: "run-1",
+        inputPath: "/workspace/hoodie.psd",
+        durationSeconds: 12,
+      }),
+      makeCompletedRun({
+        runId: "run-2",
+        inputPath: "/workspace/bomber.psd",
+        durationSeconds: 18,
+      }),
     ];
-    vi.mocked(mockClient.execute).mockResolvedValueOnce({ operation: "list_completed_runs", completedRuns: runs });
+    vi.mocked(mockClient.execute).mockResolvedValueOnce({
+      operation: "list_completed_runs",
+      completedRuns: runs,
+    });
 
     renderWithClient();
 
     // Featured section shows hoodie
     await waitFor(() => {
-      expect(screen.getByRole("region", { name: "Featured render" })).toHaveTextContent("hoodie");
+      expect(
+        screen.getByRole("region", { name: "Featured render" }),
+      ).toHaveTextContent("hoodie");
     });
 
     // Recent section shows bomber
     expect(screen.getByText("bomber")).toBeInTheDocument();
 
     // Verify hoodie is in featured and bomber is in recent
-    const featuredSection = screen.getByRole("region", { name: "Featured render" });
+    const featuredSection = screen.getByRole("region", {
+      name: "Featured render",
+    });
     expect(within(featuredSection).getByText("hoodie")).toBeInTheDocument();
-    expect(within(featuredSection).queryByText("bomber")).not.toBeInTheDocument();
+    expect(
+      within(featuredSection).queryByText("bomber"),
+    ).not.toBeInTheDocument();
 
-    const recentSection = screen.getByRole("region", { name: "Recent renders" });
+    const recentSection = screen.getByRole("region", {
+      name: "Recent renders",
+    });
     expect(within(recentSection).getByText("bomber")).toBeInTheDocument();
     expect(within(recentSection).queryByText("hoodie")).not.toBeInTheDocument();
 
@@ -108,20 +132,31 @@ describe("GalleryContainer", () => {
   });
 
   it("handles listCompletedRuns rejection by showing error panel", async () => {
-    vi.mocked(mockClient.execute).mockRejectedValueOnce(new Error("Network error"));
+    vi.mocked(mockClient.execute).mockRejectedValueOnce(
+      new Error("Network error"),
+    );
     renderWithClient();
 
     await waitFor(() => {
-      expect(screen.getByRole("alert", { name: "Gallery load error" })).toBeInTheDocument();
+      expect(
+        screen.getByRole("alert", { name: "Gallery load error" }),
+      ).toBeInTheDocument();
     });
   });
 
   it("lazily downloads output on play and resolves videoUrl", async () => {
     const runs = [
-      makeCompletedRun({ runId: "run-1", inputPath: "/workspace/hoodie.psd", durationSeconds: 10 }),
+      makeCompletedRun({
+        runId: "run-1",
+        inputPath: "/workspace/hoodie.psd",
+        durationSeconds: 10,
+      }),
     ];
     vi.mocked(mockClient.execute)
-      .mockResolvedValueOnce({ operation: "list_completed_runs", completedRuns: runs })
+      .mockResolvedValueOnce({
+        operation: "list_completed_runs",
+        completedRuns: runs,
+      })
       .mockResolvedValueOnce({
         operation: "download_output",
         download: {
@@ -134,38 +169,54 @@ describe("GalleryContainer", () => {
     renderWithClient();
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /Play Video/i })).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /Play Video/i }),
+      ).toBeInTheDocument();
     });
 
     await userEvent.click(screen.getByRole("button", { name: /Play Video/i }));
 
     await waitFor(() => {
-      const video = screen.getByRole("dialog").querySelector("video") as HTMLVideoElement;
+      const video = screen
+        .getByRole("dialog")
+        .querySelector("video") as HTMLVideoElement;
       expect(video).toBeInTheDocument();
       expect(video.src).toBe(createdUrls[0]);
     });
 
-    const downloadCalls = vi.mocked(mockClient.execute).mock.calls.filter(
-      (c) => c[0].operation === "download_output",
-    );
+    const downloadCalls = vi
+      .mocked(mockClient.execute)
+      .mock.calls.filter((c) => c[0].operation === "download_output");
     expect(downloadCalls).toHaveLength(1);
     expect(downloadCalls[0][0]).toEqual(
-      expect.objectContaining({ operation: "download_output", runId: { value: "run-1" } }),
+      expect.objectContaining({
+        operation: "download_output",
+        runId: { value: "run-1" },
+      }),
     );
   });
 
   it("handles downloadOutput error gracefully without crashing", async () => {
     const runs = [
-      makeCompletedRun({ runId: "run-1", inputPath: "/workspace/hoodie.psd", durationSeconds: 10 }),
+      makeCompletedRun({
+        runId: "run-1",
+        inputPath: "/workspace/hoodie.psd",
+        durationSeconds: 10,
+      }),
     ];
     vi.mocked(mockClient.execute)
-      .mockResolvedValueOnce({ operation: "list_completed_runs", completedRuns: runs })
+      .mockResolvedValueOnce({
+        operation: "list_completed_runs",
+        completedRuns: runs,
+      })
       .mockRejectedValueOnce(new Error("Download failed"));
 
     renderWithClient();
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /Play Video/i })).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /Play Video/i }),
+      ).toBeInTheDocument();
     });
 
     await userEvent.click(screen.getByRole("button", { name: /Play Video/i }));
@@ -178,10 +229,17 @@ describe("GalleryContainer", () => {
 
   it("revokes object-URLs when modal is closed", async () => {
     const runs = [
-      makeCompletedRun({ runId: "run-1", inputPath: "/workspace/hoodie.psd", durationSeconds: 10 }),
+      makeCompletedRun({
+        runId: "run-1",
+        inputPath: "/workspace/hoodie.psd",
+        durationSeconds: 10,
+      }),
     ];
     vi.mocked(mockClient.execute)
-      .mockResolvedValueOnce({ operation: "list_completed_runs", completedRuns: runs })
+      .mockResolvedValueOnce({
+        operation: "list_completed_runs",
+        completedRuns: runs,
+      })
       .mockResolvedValueOnce({
         operation: "download_output",
         download: {
@@ -194,43 +252,72 @@ describe("GalleryContainer", () => {
     renderWithClient();
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /Play Video/i })).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /Play Video/i }),
+      ).toBeInTheDocument();
     });
 
     await userEvent.click(screen.getByRole("button", { name: /Play Video/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole("dialog").querySelector("video")).toBeInTheDocument();
+      expect(
+        screen.getByRole("dialog").querySelector("video"),
+      ).toBeInTheDocument();
     });
 
     expect(createdUrls).toHaveLength(1);
     expect(revokedUrls).toHaveLength(0);
 
     // Close the modal
-    await userEvent.click(screen.getByRole("button", { name: "Close video player" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Close video player" }),
+    );
 
     expect(revokedUrls).toContain(createdUrls[0]);
   });
 
   it("bounds concurrent object-URLs to 2 and evicts the oldest", async () => {
     const runs = [
-      makeCompletedRun({ runId: "r1", inputPath: "/a.psd", durationSeconds: 5 }),
-      makeCompletedRun({ runId: "r2", inputPath: "/b.psd", durationSeconds: 5 }),
-      makeCompletedRun({ runId: "r3", inputPath: "/c.psd", durationSeconds: 5 }),
+      makeCompletedRun({
+        runId: "r1",
+        inputPath: "/a.psd",
+        durationSeconds: 5,
+      }),
+      makeCompletedRun({
+        runId: "r2",
+        inputPath: "/b.psd",
+        durationSeconds: 5,
+      }),
+      makeCompletedRun({
+        runId: "r3",
+        inputPath: "/c.psd",
+        durationSeconds: 5,
+      }),
     ];
-    vi.mocked(mockClient.execute).mockResolvedValueOnce({ operation: "list_completed_runs", completedRuns: runs });
+    vi.mocked(mockClient.execute).mockResolvedValueOnce({
+      operation: "list_completed_runs",
+      completedRuns: runs,
+    });
 
     // Each download_output returns a distinct blob per runId
-    const downloadImpl = vi.fn(async (_input: ClientExecuteInput): Promise<ClientExecuteOutput> => ({
-      operation: "download_output",
-      download: { blob: new Blob(["video"]), filename: "x.mp4", sizeBytes: 10 },
-    }));
+    const downloadImpl = vi.fn(
+      async (_input: ClientExecuteInput): Promise<ClientExecuteOutput> => ({
+        operation: "download_output",
+        download: {
+          blob: new Blob(["video"]),
+          filename: "x.mp4",
+          sizeBytes: 10,
+        },
+      }),
+    );
     vi.mocked(mockClient.execute).mockImplementation(downloadImpl);
 
     renderWithClient();
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Play b" })).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Play b" }),
+      ).toBeInTheDocument();
     });
 
     // Play r1
@@ -250,19 +337,32 @@ describe("GalleryContainer", () => {
 
   it("revokes all active object-URLs on unmount", async () => {
     const runs = [
-      makeCompletedRun({ runId: "r1", inputPath: "/a.psd", durationSeconds: 5 }),
+      makeCompletedRun({
+        runId: "r1",
+        inputPath: "/a.psd",
+        durationSeconds: 5,
+      }),
     ];
     vi.mocked(mockClient.execute)
-      .mockResolvedValueOnce({ operation: "list_completed_runs", completedRuns: runs })
+      .mockResolvedValueOnce({
+        operation: "list_completed_runs",
+        completedRuns: runs,
+      })
       .mockResolvedValueOnce({
         operation: "download_output",
-        download: { blob: new Blob(["video"]), filename: "a.mp4", sizeBytes: 5 },
+        download: {
+          blob: new Blob(["video"]),
+          filename: "a.mp4",
+          sizeBytes: 5,
+        },
       });
 
     const { unmount } = renderWithClient();
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /Play Video/i })).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /Play Video/i }),
+      ).toBeInTheDocument();
     });
 
     await userEvent.click(screen.getByRole("button", { name: /Play Video/i }));
@@ -303,7 +403,10 @@ describe("GalleryContainer — initialActiveModalId auto-open (Item 3 PR 12)", (
           return {
             operation: "list_completed_runs",
             completedRuns: [
-              makeCompletedRun({ runId: "run-9", inputPath: "/workspace/auto.psd" }),
+              makeCompletedRun({
+                runId: "run-9",
+                inputPath: "/workspace/auto.psd",
+              }),
             ],
           };
         }
@@ -330,10 +433,10 @@ describe("GalleryContainer — initialActiveModalId auto-open (Item 3 PR 12)", (
     sessionStorage.setItem("gallery:selectedRunId", "run-9");
 
     render(
-      createElement(
-        ClientProvider,
-        { client: mockClient, children: createElement(GalleryContainer) },
-      ),
+      createElement(ClientProvider, {
+        client: mockClient,
+        children: createElement(GalleryContainer),
+      }),
     );
 
     await waitFor(() => {
@@ -347,12 +450,15 @@ describe("GalleryContainer — initialActiveModalId auto-open (Item 3 PR 12)", (
       expect(video?.getAttribute("src")).toBe(createdUrls[0]);
     });
 
-    const downloadCalls = vi.mocked(mockClient.execute).mock.calls.filter(
-      (c) => c[0].operation === "download_output",
-    );
+    const downloadCalls = vi
+      .mocked(mockClient.execute)
+      .mock.calls.filter((c) => c[0].operation === "download_output");
     expect(downloadCalls).toHaveLength(1);
     expect(downloadCalls[0][0]).toEqual(
-      expect.objectContaining({ operation: "download_output", runId: { value: "run-9" } }),
+      expect.objectContaining({
+        operation: "download_output",
+        runId: { value: "run-9" },
+      }),
     );
 
     // Single-use: the key is consumed on mount.
@@ -361,20 +467,22 @@ describe("GalleryContainer — initialActiveModalId auto-open (Item 3 PR 12)", (
 
   it("does not auto-open any modal when the key is absent", async () => {
     render(
-      createElement(
-        ClientProvider,
-        { client: mockClient, children: createElement(GalleryContainer) },
-      ),
+      createElement(ClientProvider, {
+        client: mockClient,
+        children: createElement(GalleryContainer),
+      }),
     );
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /Play Video/i })).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /Play Video/i }),
+      ).toBeInTheDocument();
     });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(
-      vi.mocked(mockClient.execute).mock.calls.filter(
-        (c) => c[0].operation === "download_output",
-      ),
+      vi
+        .mocked(mockClient.execute)
+        .mock.calls.filter((c) => c[0].operation === "download_output"),
     ).toHaveLength(0);
   });
 });

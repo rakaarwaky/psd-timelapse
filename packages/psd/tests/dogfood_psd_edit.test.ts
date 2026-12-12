@@ -17,14 +17,38 @@ describe("PSD dogfood edit", () => {
       height: 1080,
       layerCount: 3,
       layers: [
-        { id: "layer-0", name: "A", visible: true, bounds: { x: 0, y: 0, width: 100, height: 100 } },
-        { id: "layer-1", name: "B", visible: true, bounds: { x: 0, y: 0, width: 100, height: 100 } },
-        { id: "layer-2", name: "C", visible: true, bounds: { x: 0, y: 0, width: 100, height: 100 } },
+        {
+          id: "layer-0",
+          name: "A",
+          visible: true,
+          bounds: { x: 0, y: 0, width: 100, height: 100 },
+        },
+        {
+          id: "layer-1",
+          name: "B",
+          visible: true,
+          bounds: { x: 0, y: 0, width: 100, height: 100 },
+        },
+        {
+          id: "layer-2",
+          name: "C",
+          visible: true,
+          bounds: { x: 0, y: 0, width: 100, height: 100 },
+        },
       ],
     };
 
-    const rearranged = await aggregate.execute({ operation: "rearrange_layers", document: doc, fromIndex: 0, toIndex: 2 });
-    expect(rearranged.document?.layers.map((l) => l.name)).toEqual(["B", "C", "A"]);
+    const rearranged = await aggregate.execute({
+      operation: "rearrange_layers",
+      document: doc,
+      fromIndex: 0,
+      toIndex: 2,
+    });
+    expect(rearranged.document?.layers.map((l) => l.name)).toEqual([
+      "B",
+      "C",
+      "A",
+    ]);
 
     const hidden = await aggregate.execute({
       operation: "toggle_visibility",
@@ -32,7 +56,9 @@ describe("PSD dogfood edit", () => {
       layerId: "layer-1",
       visible: false,
     });
-    expect(hidden.document?.layers.find((l) => l.id === "layer-1")?.visible).toBe(false);
+    expect(
+      hidden.document?.layers.find((l) => l.id === "layer-1")?.visible,
+    ).toBe(false);
 
     const removed = await aggregate.execute({
       operation: "remove_layer",

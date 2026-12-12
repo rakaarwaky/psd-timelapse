@@ -71,10 +71,7 @@ export function HeaderMenuHero({
                 className="pt-btn pt-btn-white"
                 style={ctaStyle(primaryCta.variant)}
               >
-                <span
-                  className="material-symbols-outlined"
-                  aria-hidden="true"
-                >
+                <span className="material-symbols-outlined" aria-hidden="true">
                   {primaryCta.icon}
                 </span>
                 {primaryCta.label}

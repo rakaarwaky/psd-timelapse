@@ -87,6 +87,94 @@ def test_subframe_interpolates_object_and_camera_together() -> None:
     assert midpoint.camera.target.x == 50.0
 
 
+def test_static_layer_keeps_end_opacity_under_temporal_blend() -> None:
+    """A layer whose transform is unchanged is not smeared by the shutter.
+
+    The compositor emits per-frame opacity dips for the persistent
+    background layer (bg-fade). Those dips live on a layer whose transform
+    never changes between shutter samples, so the temporal blend must take
+    the end-frame opacity verbatim instead of mixing it with the start
+    frame. Otherwise the dip gets diluted and the glitch returns.
+    """
+    start = SceneFrame(
+        layers=(
+            SceneLayer(
+                layer_id="bg",
+                name="bg",
+                kind=SceneLayerKind.CANVAS,
+                texture_path="bg.png",
+                transform=SceneTransform(position=Vector3(0.0, 0.0, 0.0)),
+                opacity=1.0,
+            ),
+        ),
+        camera=CameraState(
+            position=Vector3(0.0, 0.0, 1800.0),
+            target=Vector3(0.0, 0.0, 0.0),
+        ),
+        output_size=(1080, 1920),
+        frame_index=35,
+    )
+    end = SceneFrame(
+        layers=(
+            SceneLayer(
+                layer_id="bg",
+                name="bg",
+                kind=SceneLayerKind.CANVAS,
+                texture_path="bg.png",
+                transform=SceneTransform(position=Vector3(0.0, 0.0, 0.0)),
+                opacity=0.05,  # bg-fade dip at the boundary frame
+            ),
+        ),
+        camera=CameraState(
+            position=Vector3(0.0, 0.0, 1800.0),
+            target=Vector3(0.0, 0.0, 0.0),
+        ),
+        output_size=(1080, 1920),
+        frame_index=36,
+    )
+    mid = interpolate_scene_frame(start, end, 0.5)
+    assert mid.layers[0].opacity == 0.05
+    # The moving artwork layer DOES interpolate opacity.
+    moving_start = SceneFrame(
+        layers=(
+            SceneLayer(
+                layer_id="art",
+                name="art",
+                kind=SceneLayerKind.DESIGN,
+                texture_path="art.png",
+                transform=SceneTransform(position=Vector3(0.0, 0.0, 0.0)),
+                opacity=1.0,
+            ),
+        ),
+        camera=CameraState(
+            position=Vector3(0.0, 0.0, 1800.0),
+            target=Vector3(0.0, 0.0, 0.0),
+        ),
+        output_size=(1080, 1920),
+        frame_index=35,
+    )
+    moving_end = SceneFrame(
+        layers=(
+            SceneLayer(
+                layer_id="art",
+                name="art",
+                kind=SceneLayerKind.DESIGN,
+                texture_path="art.png",
+                transform=SceneTransform(position=Vector3(100.0, 0.0, 0.0)),
+                opacity=0.25,
+            ),
+        ),
+        camera=CameraState(
+            position=Vector3(0.0, 0.0, 1800.0),
+            target=Vector3(0.0, 0.0, 0.0),
+        ),
+        output_size=(1080, 1920),
+        frame_index=36,
+    )
+    mid_moving = interpolate_scene_frame(moving_start, moving_end, 0.5)
+    assert mid_moving.layers[0].opacity == 0.625
+
+
 def test_weighted_linear_light_is_brighter_than_srgb_average() -> None:
     black = np.array([[[0, 0, 0, 255]]], dtype=np.uint8).tobytes()
     white = np.array([[[255, 255, 255, 255]]], dtype=np.uint8).tobytes()

@@ -57,9 +57,9 @@ describe("ClientInspect", () => {
       const transport = createMockTransport();
       const inspect = new ClientInspect({ transport });
 
-      await expect(
-        inspect.inspectPsd({ input_path: "" }),
-      ).rejects.toThrow(ClientError);
+      await expect(inspect.inspectPsd({ input_path: "" })).rejects.toThrow(
+        ClientError,
+      );
 
       expect(transport.post).not.toHaveBeenCalled();
     });
@@ -68,9 +68,9 @@ describe("ClientInspect", () => {
       const transport = createMockTransport();
       const inspect = new ClientInspect({ transport });
 
-      await expect(
-        inspect.inspectPsd({ input_path: "   " }),
-      ).rejects.toThrow(ClientError);
+      await expect(inspect.inspectPsd({ input_path: "   " })).rejects.toThrow(
+        ClientError,
+      );
 
       expect(transport.post).not.toHaveBeenCalled();
     });
@@ -79,8 +79,9 @@ describe("ClientInspect", () => {
       const transport = createMockTransport();
       const inspect = new ClientInspect({ transport });
 
-      const err = await inspect.inspectPsd({ input_path: "" })
-        .catch((e: unknown) => e) as ClientError;
+      const err = (await inspect
+        .inspectPsd({ input_path: "" })
+        .catch((e: unknown) => e)) as ClientError;
       expect(err.code?.value).toBe("INVALID_INPUT");
       expect(err.retryable.value).toBe(false);
     });
@@ -110,7 +111,11 @@ describe("ClientInspect", () => {
 
       await inspect.inspectPsd({ input_path: "/test.psd" }, controller.signal);
 
-      const [, , signal] = transport.post.mock.calls[0] as [string, unknown, AbortSignal];
+      const [, , signal] = transport.post.mock.calls[0] as [
+        string,
+        unknown,
+        AbortSignal,
+      ];
       expect(signal).toBe(controller.signal);
     });
 
@@ -133,9 +138,24 @@ describe("ClientInspect", () => {
 
       const result = await inspect.inspectPsd({ input_path: "/test.psd" });
 
-      expect(result.layers[0]!.bounds).toEqual({ x: 0, y: 0, width: 1920, height: 1080 });
-      expect(result.layers[1]!.bounds).toEqual({ x: 100, y: 200, width: 800, height: 600 });
-      expect(result.layers[2]!.bounds).toEqual({ x: 50, y: 50, width: 400, height: 300 });
+      expect(result.layers[0]!.bounds).toEqual({
+        x: 0,
+        y: 0,
+        width: 1920,
+        height: 1080,
+      });
+      expect(result.layers[1]!.bounds).toEqual({
+        x: 100,
+        y: 200,
+        width: 800,
+        height: 600,
+      });
+      expect(result.layers[2]!.bounds).toEqual({
+        x: 50,
+        y: 50,
+        width: 400,
+        height: 300,
+      });
     });
 
     it("handles response with empty layers array", async () => {

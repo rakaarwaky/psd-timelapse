@@ -101,9 +101,7 @@ export {
 } from "./utility_client_url.js";
 
 // ── Taxonomy contracts ───────────────────────────────────
-export type {
-  IClientAggregate,
-} from "./contract_client_aggregate.js";
+export type { IClientAggregate } from "./contract_client_aggregate.js";
 export type {
   IClientTransportProtocol,
   IClientInspectProtocol,

@@ -1,170 +1,111 @@
 """Dependency-aware agent driving the single Scripting main stream.
 
-The agent owns only the aggregate surface (AES402 single ``execute`` entry
-point). Per-stage verbs live on the injected ``ScriptingCapability`` which
-implements ``IScriptingProtocol``.
+The agent owns the aggregate surface and delegates per-stage verbs to
+injected subsystem protocols (AES405-11: injects 2 capability subsystems:
+IPsdInputProtocol and IScriptingProtocol).
 """
 
-from collections.abc import Callable, Mapping
-from typing import cast
+from collections.abc import Callable
 
-from modules.scripting.src.contract_layer_classifier_protocol import (
-    ILayerClassifierProtocol,
-)
-from modules.scripting.src.contract_psd_reader_protocol import IPsdInputProtocol
 from modules.scripting.src.contract_scripting_aggregate import ScriptingAggregate
-from modules.scripting.src.contract_scripting_manifest_writer_protocol import (
-    IManifestWriterProtocol,
-)
 from modules.scripting.src.contract_scripting_protocol import (
+    IPsdInputProtocol,
     IScriptingProtocol,
 )
-from modules.scripting.src.contract_timeline_calculator_protocol import (
-    ITimelineCalculatorProtocol,
-)
 from modules.scripting.src.taxonomy_scripting_entity import TimelineEntity
-from modules.scripting.src.taxonomy_scripting_error import PsdValidationError
+from modules.scripting.src.taxonomy_scripting_error import ScriptingError
 from modules.scripting.src.taxonomy_scripting_vo import (
-    ClassificationResult,
     LayerClassificationVO,
     LayerVO,
+    ManifestContextVO,
     PsdInfoVO,
     ScriptingOperationVO,
     ScriptingRequestVO,
     ScriptingResponseVO,
     TimelineConfigVO,
 )
-from modules.shared.src.taxonomy_common_vo import FrameRate, Rect2D
 from modules.shared.src.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
-
-_StageProgressCallback = Callable[[str], None]
 
 
 class ScriptingOrchestrator(ScriptingAggregate):
-    """Coordinate the only supported PSD-to-manifest Scripting pipeline.
+    """Coordinate the Scripting pipeline through injected subsystem protocols.
 
-    AES405-11: injects 4 protocol subsystems:
-    - IPsdInputProtocol (PSD read/validate seam)
-    - ILayerClassifierProtocol (layer classification)
-    - ITimelineCalculatorProtocol (sequential timing)
-    - IManifestWriterProtocol (manifest persistence)
+    AES405-11: injects 2 capability subsystems:
+    - IPsdInputProtocol (PSD parse + validate)
+    - IScriptingProtocol (classify, timeline, manifest, orchestrate)
     """
 
     # ─── Block 1: Module Declaration ──────────────
     def __init__(
         self,
+        psd_input: IPsdInputProtocol,
         capability: IScriptingProtocol,
-        psd_adapter: IPsdInputProtocol,
-        layer_classifier: ILayerClassifierProtocol,
-        timeline_calculator: ITimelineCalculatorProtocol,
-        manifest_writer: IManifestWriterProtocol,
     ) -> None:
+        self._psd_input = psd_input
         self._capability = capability
-        self._psd_adapter = psd_adapter
-        self._layer_classifier = layer_classifier
-        self._timeline_calculator = timeline_calculator
-        self._manifest_writer = manifest_writer
 
-    # ─── Block 2: Module Contract ─────────────
+    # ─── Block 2: Module Contract ─────────────────
     def execute(self, request: ScriptingRequestVO) -> ScriptingResponseVO:
         """Dispatch one requested Scripting verb and return its envelope."""
         cap = self._capability
         op = request.operation
         if op is ScriptingOperationVO.PARSE_PSD:
-            layers = cap.parse_psd(
-                cast(PsdFilePathVO, request.psd_path), request.config
-            )
+            if request.psd_path is None:
+                raise ScriptingError("parse_psd requires psd_path")
+            layers = self._psd_input.load_psd_for_input(request.psd_path)
             return ScriptingResponseVO(operation=op, layers=layers)
         if op is ScriptingOperationVO.VALIDATE_PSD:
-            info = cap.validate_psd(cast(PsdFilePathVO, request.psd_path))
+            if request.psd_path is None:
+                raise ScriptingError("validate_psd requires psd_path")
+            info = cap.validate_psd(request.psd_path)
             return ScriptingResponseVO(operation=op, psd_info=info)
         if op is ScriptingOperationVO.CLASSIFY_LAYERS:
-            classifications = cap.classify_layers(cast(list[LayerVO], request.layers))
+            if request.layers is None:
+                raise ScriptingError("classify_layers requires layers")
+            classifications = cap.classify_layers(request.layers)
             return ScriptingResponseVO(operation=op, classifications=classifications)
         if op is ScriptingOperationVO.GENERATE_TIMELINE:
-            timeline = cap.generate_timeline(
-                cast(list[LayerVO], request.layers), request.config
-            )
+            if request.layers is None:
+                raise ScriptingError("generate_timeline requires layers")
+            timeline = cap.generate_timeline(request.layers, request.config)
             return ScriptingResponseVO(operation=op, timeline=timeline)
         if op is ScriptingOperationVO.GENERATE_MANIFEST:
-            # AES402 protocol note: the single-entry-point execute arm does not
-            # accept the optional layer_blend_modes / layer_mask_paths mappings
-            # (ScriptingRequestVO carries no fields for them); use orchestrate
-            # or the direct generate_manifest method to thread them through.
+            if request.timeline is None:
+                raise ScriptingError("generate_manifest requires timeline")
+            if request.layer_bounds is None:
+                raise ScriptingError("generate_manifest requires layer_bounds")
             manifest_path = cap.generate_manifest(
-                cast(TimelineEntity, request.timeline),
-                cast(Mapping[str, Rect2D], request.layer_bounds),
+                request.timeline,
+                ManifestContextVO(layer_bounds=request.layer_bounds),
                 request.output_path,
-                cast(PsdFilePathVO, request.psd_path),
+                request.psd_path,
             )
             return ScriptingResponseVO(operation=op, manifest_path=manifest_path)
-        # ORCHESTRATE (default)
+        if request.psd_path is None:
+            raise ScriptingError("orchestrate requires psd_path")
         orch_path = cap.orchestrate(
-            cast(PsdFilePathVO, request.psd_path),
+            request.psd_path,
             request.config,
             request.output_path,
-            cast(_StageProgressCallback, request.stage_progress),
+            request.stage_progress,
         )
         return ScriptingResponseVO(operation=op, manifest_path=orch_path)
 
-    # ─── Delegated protocol verbs ─────────────
+    # ─── Capability seam verbs (delegated by execute) ────────
     def parse_psd(
         self, file_path: PsdFilePathVO, options: TimelineConfigVO | None = None
     ) -> list[LayerVO]:
         """Read the ordered top-level layers from one PSD."""
         del options
-        return list(self._psd_adapter.load_psd_for_input(file_path))
+        return list(self._psd_input.load_psd_for_input(file_path))
 
     def validate_psd(self, file_path: PsdFilePathVO) -> PsdInfoVO:
         """Validate the input path and return PSD metadata before planning."""
-        self._psd_adapter.validate_psd(file_path)
-        info = self._psd_adapter.get_psd_info(file_path)
-        if not info.has_layers:
-            raise PsdValidationError(f"PSD contains no usable layers: {file_path.value}")
-        return info
+        return self._capability.validate_psd(file_path)
 
     def classify_layers(self, layers: list[LayerVO]) -> list[LayerClassificationVO]:
         """Classify ordered layers and attach deterministic semantic directions."""
-        last_source: dict[str, str] = {}
-        results: list[LayerClassificationVO] = []
-        for layer in layers:
-            classification = self._layer_classifier.classify_layer(layer)
-            if classification.reveal_style.value == "none":
-                results.append(self._empty_direction_result(classification))
-                continue
-            motion = classification.motion or "vertical"
-            axis = motion if motion in {"horizontal", "vertical", "diagonal"} else "vertical"
-            previous = last_source.get(axis)
-            source_direction = (
-                classification.source_direction
-                or self._layer_classifier.resolve_source_direction(
-                    layer, axis, previous
-                )
-            )
-            last_source[axis] = source_direction
-            results.append(
-                LayerClassificationVO(
-                    category=classification.category,
-                    reveal_style=classification.reveal_style,
-                    reason=classification.reason,
-                    motion=motion,
-                    source_direction=source_direction,
-                )
-            )
-        return results
-
-    @staticmethod
-    def _empty_direction_result(
-        classification: ClassificationResult,
-    ) -> LayerClassificationVO:
-        """Build a classification result without any directional metadata."""
-        return LayerClassificationVO(
-            category=classification.category,
-            reveal_style=classification.reveal_style,
-            reason=classification.reason,
-            motion="",
-            source_direction="",
-        )
+        return self._capability.classify_layers(layers)
 
     def generate_timeline(
         self, layers: list[LayerVO], config: TimelineConfigVO | None = None
@@ -175,32 +116,13 @@ class ScriptingOrchestrator(ScriptingAggregate):
     def generate_manifest(
         self,
         timeline: TimelineEntity,
-        layer_bounds: Mapping[str, Rect2D],
+        context: ManifestContextVO,
         output_path: ManifestPathVO | None = None,
         psd_path: PsdFilePathVO | None = None,
-        layer_names: Mapping[str, str] | None = None,
-        layer_visibility: Mapping[str, bool] | None = None,
-        layer_blend_modes: Mapping[str, str] | None = None,
-        layer_mask_paths: Mapping[str, str] | None = None,
     ) -> ManifestPathVO:
         """Serialize one timeline manifest for Animator."""
-        resolved_psd_path = psd_path.value if psd_path is not None else None
-        manifest = self._manifest_writer.generate_manifest(
-            timeline,
-            layer_bounds=layer_bounds,
-            fps=FrameRate(fps=timeline.frame_rate),
-            layer_names=layer_names,
-            layer_visibility=layer_visibility,
-            layer_blend_modes=layer_blend_modes,
-            layer_mask_paths=layer_mask_paths,
-            psd_path=resolved_psd_path,
-        )
-        return ManifestPathVO(
-            value=self._manifest_writer.create_scripting_manifest(
-                manifest,
-                output_path,
-                psd_path=resolved_psd_path,
-            ).value
+        return self._capability.generate_manifest(
+            timeline, context, output_path, psd_path
         )
 
     def orchestrate(

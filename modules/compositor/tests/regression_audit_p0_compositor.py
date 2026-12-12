@@ -34,7 +34,7 @@ from modules.compositor.src.capabilities_compositor_scene_assembly import (
     CapabilitiesCompositorSceneAssembly,
 )
 from modules.compositor.src.capabilities_interaction_ui import CapabilitiesInteractionUI
-from modules.compositor.src.contract_rasterizer_protocol import IRasterizerProtocol
+from modules.compositor.src.contract_compositor_protocol import IRasterizerProtocol
 from modules.compositor.src.taxonomy_compositor_error import CompositorError
 from modules.compositor.src.taxonomy_compositor_preparation_vo import (
     CompositorManifestsVO,

@@ -8,14 +8,12 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import {
-  ShowcaseGrid,
-} from "../src/surface_home_showcase_grid_component";
-import {
-  type HomeShowcaseCard,
-} from "../src/surface_home_showcase_card_component";
+import { ShowcaseGrid } from "../src/surface_home_showcase_grid_component";
+import { type HomeShowcaseCard } from "../src/surface_home_showcase_card_component";
 
-function card(overrides: Partial<HomeShowcaseCard> & { id: string }): HomeShowcaseCard {
+function card(
+  overrides: Partial<HomeShowcaseCard> & { id: string },
+): HomeShowcaseCard {
   return {
     imageSrc: `https://example.com/${overrides.id}.jpg`,
     imageAlt: `${overrides.id} timelapse render`,

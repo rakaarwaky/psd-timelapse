@@ -15,7 +15,10 @@ import {
   useRenderProgress,
 } from "../src/surface_client_hook";
 import type { IClientAggregate } from "../../client/src/index";
-import type { ClientExecuteInput, ClientExecuteOutput } from "../../shared/src/client/taxonomy_client_vo";
+import type {
+  ClientExecuteInput,
+  ClientExecuteOutput,
+} from "../../shared/src/client/taxonomy_client_vo";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -28,19 +31,25 @@ function Harness({ children }: { children: React.ReactNode }) {
 
 const unsubscribe = vi.fn();
 const mockClient = vi.mocked({
-  execute: vi.fn(async (input: ClientExecuteInput): Promise<ClientExecuteOutput> => {
-    if (input.operation === "watch_progress") {
-      return { operation: "watch_progress", unsubscribe };
-    }
-    return { operation: input.operation };
-  }),
+  execute: vi.fn(
+    async (input: ClientExecuteInput): Promise<ClientExecuteOutput> => {
+      if (input.operation === "watch_progress") {
+        return { operation: "watch_progress", unsubscribe };
+      }
+      return { operation: input.operation };
+    },
+  ),
 } as unknown as IClientAggregate);
 
 function consumeOptional() {
   // render a tiny component that calls useOptionalClient so we can assert
   function Reader() {
     const c = useOptionalClient();
-    return createElement("span", { "data-testid": "reader" }, c ? "has-client" : "no-client");
+    return createElement(
+      "span",
+      { "data-testid": "reader" },
+      c ? "has-client" : "no-client",
+    );
   }
   return Reader;
 }
@@ -99,11 +108,16 @@ describe("surface_client_hook", () => {
       const s = useRenderProgress("run-42");
       return createElement("span", null, `status=${s.status}`);
     }
-    const { unmount } = render(createElement(Harness, null, createElement(ProgressReader)));
+    const { unmount } = render(
+      createElement(Harness, null, createElement(ProgressReader)),
+    );
 
     await waitFor(() => {
       expect(mockClient.execute).toHaveBeenCalledWith(
-        expect.objectContaining({ operation: "watch_progress", runId: { value: "run-42" } }),
+        expect.objectContaining({
+          operation: "watch_progress",
+          runId: { value: "run-42" },
+        }),
       );
     });
     const signal = mockClient.execute.mock.calls[0]?.[0].signal;

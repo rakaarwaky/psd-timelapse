@@ -12,22 +12,14 @@ from typing import cast
 from modules.compositor.src.taxonomy_compositor_scene_vo import (
     SceneFrame,
 )
-from modules.renderer.src.contract_frame_rasterizer_protocol import (
-    IFrameRasterizerProtocol,
-)
-from modules.renderer.src.contract_render_context_protocol import (
-    IRenderContextProtocol,
-)
 from modules.renderer.src.contract_renderer_aggregate import (
     RendererAggregate,
 )
 from modules.renderer.src.contract_renderer_protocol import (
+    IFrameRasterizerProtocol,
+    IRenderContextProtocol,
     IRendererProtocol,
-)
-from modules.renderer.src.contract_surface_manager_protocol import (
     ISurfaceManagerProtocol,
-)
-from modules.renderer.src.contract_video_encoder_protocol import (
     IVideoEncoderProtocol,
 )
 from modules.renderer.src.taxonomy_renderer_error import (

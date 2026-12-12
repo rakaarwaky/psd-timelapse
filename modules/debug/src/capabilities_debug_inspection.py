@@ -10,7 +10,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from modules.compositor.src.contract_rasterizer_protocol import (
+from modules.compositor.src.contract_compositor_protocol import (
     IRasterizerProtocol,
 )
 from modules.compositor.src.taxonomy_compositor_scene_vo import (

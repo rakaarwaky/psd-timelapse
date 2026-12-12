@@ -16,6 +16,7 @@ from modules.scripting.src.taxonomy_scripting_entity import TimelineEntity
 from modules.scripting.src.taxonomy_scripting_vo import (
     LayerId,
     LayerVO,
+    ManifestContextVO,
     RevealStyleVO,
     TimelineAction,
 )
@@ -29,13 +30,13 @@ class TestInfrastructureManifestWriter(unittest.TestCase):
     def setUp(self):
         self.writer = CapabilitiesScriptingManifestWriter()
         self.timeline = TimelineEntity(actions=[])
-        self.layer_bounds = {}
+        self.context = ManifestContextVO()
 
     def test_generate_manifest_with_psd_path(self):
         """Should populate psd_path in ScriptingManifest."""
         psd_path = "/path/to/my_artwork.psd"
         manifest = self.writer.generate_manifest(
-            self.timeline, layer_bounds=self.layer_bounds, psd_path=psd_path
+            self.timeline, context=self.context, psd_path=psd_path
         )
         self.assertEqual(manifest.psd_path, psd_path)
 
@@ -50,7 +51,7 @@ class TestInfrastructureManifestWriter(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             psd_path = "/some/directory/cool_drawing.psd"
             manifest = self.writer.generate_manifest(
-                self.timeline, layer_bounds=self.layer_bounds, psd_path=psd_path
+                self.timeline, context=self.context, psd_path=psd_path
             )
 
             # Save manifest using directory as output_path
@@ -104,8 +105,10 @@ class TestManifestNameIsCanonical(unittest.TestCase):
         )
         manifest = CapabilitiesScriptingManifestWriter().generate_manifest(
             timeline,
-            layer_bounds={"l1": Rect2D(x=0.0, y=0.0, width=100.0, height=80.0)},
-            layer_names={"l1": long_name},
+            context=ManifestContextVO(
+                layer_bounds={"l1": Rect2D(x=0.0, y=0.0, width=100.0, height=80.0)},
+                names={"l1": long_name},
+            ),
         )
         self.assertEqual(manifest.layers[0].name, long_name)
 
@@ -137,7 +140,9 @@ class TestManifestBlendsAndMasks(unittest.TestCase):
     def test_manifest_defaults_when_mappings_absent(self):
         manifest = self.writer.generate_manifest(
             self._one_action_timeline(),
-            layer_bounds={"l1": Rect2D(x=0.0, y=0.0, width=10.0, height=10.0)},
+            context=ManifestContextVO(
+                layer_bounds={"l1": Rect2D(x=0.0, y=0.0, width=10.0, height=10.0)}
+            ),
         )
         self.assertEqual(manifest.layers[0].blend_mode, "normal")
         self.assertIsNone(manifest.layers[0].mask_texture_path)
@@ -145,9 +150,11 @@ class TestManifestBlendsAndMasks(unittest.TestCase):
     def test_manifest_carries_mappings_when_supplied(self):
         manifest = self.writer.generate_manifest(
             self._one_action_timeline(),
-            layer_bounds={"l1": Rect2D(x=0.0, y=0.0, width=10.0, height=10.0)},
-            layer_blend_modes={"l1": "multiply"},
-            layer_mask_paths={"l1": "l1-mask.png"},
+            context=ManifestContextVO(
+                layer_bounds={"l1": Rect2D(x=0.0, y=0.0, width=10.0, height=10.0)},
+                blend_modes={"l1": "multiply"},
+                mask_paths={"l1": "l1-mask.png"},
+            ),
         )
         self.assertEqual(manifest.layers[0].blend_mode, "multiply")
         self.assertEqual(manifest.layers[0].mask_texture_path, "l1-mask.png")
@@ -155,14 +162,18 @@ class TestManifestBlendsAndMasks(unittest.TestCase):
         # to_json() / json.loads so the animator deserializer can read them.
         payload = json.loads(manifest.to_json())
         self.assertEqual(payload["layers"][0]["blend_mode"], "multiply")
-        self.assertEqual(payload["layers"][0]["mask_texture_path"], "l1-mask.png")
+        self.assertEqual(
+            payload["layers"][0]["mask_texture_path"], "l1-mask.png"
+        )
 
     def test_missing_mapping_key_uses_defaults(self):
         manifest = self.writer.generate_manifest(
             self._one_action_timeline(),
-            layer_bounds={"l1": Rect2D(x=0.0, y=0.0, width=10.0, height=10.0)},
-            layer_blend_modes={"l2": "screen"},
-            layer_mask_paths={"l2": "l2-mask.png"},
+            context=ManifestContextVO(
+                layer_bounds={"l1": Rect2D(x=0.0, y=0.0, width=10.0, height=10.0)},
+                blend_modes={"l2": "screen"},
+                mask_paths={"l2": "l2-mask.png"},
+            ),
         )
         self.assertEqual(manifest.layers[0].blend_mode, "normal")
         self.assertIsNone(manifest.layers[0].mask_texture_path)
@@ -193,12 +204,14 @@ class TestManifestBlendsAndMasks(unittest.TestCase):
         )
         manifest = self.writer.generate_manifest(
             timeline,
-            layer_bounds={
-                "l1": Rect2D(x=0.0, y=0.0, width=10.0, height=10.0),
-                "l2": Rect2D(x=0.0, y=0.0, width=10.0, height=10.0),
-            },
-            layer_blend_modes={"l1": "multiply"},
-            layer_mask_paths={"l2": "l2-mask.png"},
+            context=ManifestContextVO(
+                layer_bounds={
+                    "l1": Rect2D(x=0.0, y=0.0, width=10.0, height=10.0),
+                    "l2": Rect2D(x=0.0, y=0.0, width=10.0, height=10.0),
+                },
+                blend_modes={"l1": "multiply"},
+                mask_paths={"l2": "l2-mask.png"},
+            ),
         )
         by_id = {layer.id: layer for layer in manifest.layers}
         self.assertEqual(by_id["l1"].blend_mode, "multiply")

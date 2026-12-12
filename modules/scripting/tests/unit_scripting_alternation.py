@@ -46,12 +46,13 @@ class TestDeterministicDirections(unittest.TestCase):
             timeline_calculator=timeline_calculator,
             manifest_writer=MagicMock(),
         )
+        psd_input = MagicMock()
+        psd_input.load_psd_for_input.return_value = []
+        psd_input.validate_psd.return_value = None
+        psd_input.get_psd_info.return_value = {"width": 0, "height": 0, "has_layers": False}
         self.agent = ScriptingOrchestrator(
+            psd_input=psd_input,
             capability=capability,
-            psd_adapter=capability._psd_adapter,
-            layer_classifier=layer_classifier,
-            timeline_calculator=timeline_calculator,
-            manifest_writer=capability._manifest_writer,
         )
 
     def test_background_is_static_and_semantic_directions_are_stable(self):

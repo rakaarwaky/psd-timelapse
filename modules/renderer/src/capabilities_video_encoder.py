@@ -6,7 +6,7 @@ import os
 from collections.abc import Callable, Sequence
 from typing import Any, Final, cast
 
-from modules.renderer.src.contract_video_encoder_protocol import (
+from modules.renderer.src.contract_renderer_protocol import (
     IVideoEncoderProtocol,
 )
 from modules.renderer.src.taxonomy_renderer_constant import (

@@ -2,7 +2,7 @@
 
 import math
 
-from modules.animator.src.contract_animate_brush_protocol import (
+from modules.animator.src.contract_animator_protocol import (
     IAnimateBrushProtocol,
 )
 from modules.animator.src.taxonomy_animator_constant import (
@@ -12,6 +12,7 @@ from modules.animator.src.taxonomy_animator_constant import (
     BRUSH_WOBBLE_RATIO,
     MIN_REVEAL_FRAME_SPAN,
     OPACITY_FULL,
+    REVEAL_FIRST_FRAME_OPACITY,
 )
 from modules.animator.src.taxonomy_animator_error import BrushPathError
 from modules.animator.src.taxonomy_animator_vo import (
@@ -43,6 +44,33 @@ class BrushPathAnimator(IAnimateBrushProtocol):
         )
         motion_keyframes: list[MotionKeyframeVO] = []
         brush_keyframes: list[BrushKeyframeVO] = []
+
+        # Lead-in frame: hold the layer at rest (zero pressure) one frame
+        # before the reveal starts so the first visible frame glides in from
+        # the layer's native position instead of teleporting onto screen.
+        # The compositor samples keyframes at frame-1, so the lead-in
+        # keyframe (start - 1) is what the first visible frame (start)
+        # actually reads.  Dimming it to REVEAL_FIRST_FRAME_OPACITY makes
+        # the spawn read as a soft ease-in rather than a full-brightness
+        # flash; the second visible frame (start + 1) samples the first
+        # on-screen keyframe and returns to full opacity.
+        if frame_range.start.value > 0:
+            motion_keyframes.append(
+                MotionKeyframeVO(
+                    frame=frame_range.start.value - 1,
+                    x=start_x,
+                    y=start_y,
+                    opacity=REVEAL_FIRST_FRAME_OPACITY,
+                )
+            )
+            brush_keyframes.append(
+                BrushKeyframeVO(
+                    frame=frame_range.start.value - 1,
+                    pressure=0.0,
+                    size=BRUSH_SIZE_BASE,
+                    opacity=REVEAL_FIRST_FRAME_OPACITY,
+                )
+            )
 
         for frame in range(frame_range.start.value, frame_range.end.value + 1):
             if frame == frame_range.end.value:
@@ -78,8 +106,24 @@ class BrushPathAnimator(IAnimateBrushProtocol):
                     opacity=OPACITY_FULL,
                 )
             )
+            # The very first on-screen frame of a brush reveal is intentionally
+            # dimmed to 0.25 so the artwork glides in from a dim state rather
+            # than flashing bright. The motion keyframe that mirrors this
+            # frame carries the same opacity so the compositor samples it via
+            # ``keyframed_motion`` without a second lookup. Subsequent frames
+            # stay at full opacity; the bg-fade on the persistent background
+            # layer handles the dark crossfade around each shot boundary.
             motion_keyframes.append(
-                MotionKeyframeVO(frame=frame, x=x, y=y, opacity=OPACITY_FULL)
+                MotionKeyframeVO(
+                    frame=frame,
+                    x=x,
+                    y=y,
+                    opacity=(
+                        REVEAL_FIRST_FRAME_OPACITY
+                        if frame == frame_range.start.value
+                        else OPACITY_FULL
+                    ),
+                )
             )
         return motion_keyframes, brush_keyframes
 

@@ -20,9 +20,15 @@ describe("ShellLayout unit", () => {
         {content}
       </ShellLayout>,
     );
-    expect(screen.getByRole("banner", { name: "Site header" })).toBeInTheDocument();
-    expect(screen.getByRole("contentinfo", { name: "Site footer" })).toBeInTheDocument();
-    expect(screen.getByRole("main", { name: "Page content" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("banner", { name: "Site header" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("contentinfo", { name: "Site footer" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("main", { name: "Page content" }),
+    ).toBeInTheDocument();
   });
 
   it("renders optional hero slot between header and content", () => {
@@ -32,7 +38,9 @@ describe("ShellLayout unit", () => {
       </ShellLayout>,
     );
     expect(screen.getByRole("region", { name: "Hero" })).toBeInTheDocument();
-    expect(screen.getByRole("main", { name: "Page content" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("main", { name: "Page content" }),
+    ).toBeInTheDocument();
   });
 
   it("omits hero slot when not provided", () => {
@@ -41,7 +49,9 @@ describe("ShellLayout unit", () => {
         {content}
       </ShellLayout>,
     );
-    expect(screen.queryByRole("region", { name: "Hero" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "Hero" }),
+    ).not.toBeInTheDocument();
   });
 
   it("applies pt-shell and pt-app-page classes", () => {

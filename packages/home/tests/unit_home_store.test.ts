@@ -7,10 +7,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { act } from "@testing-library/react";
 
-import {
-  homeStore,
-  type HomeStoreState,
-} from "../src/surface_home_store";
+import { homeStore, type HomeStoreState } from "../src/surface_home_store";
 
 const initialState: HomeStoreState = {
   queueCount: 0,

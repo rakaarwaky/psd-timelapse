@@ -26,9 +26,6 @@ class TestScriptingMainStream(unittest.TestCase):
         """Verify the container exposes exactly the P0 collaborators."""
         container = ScriptingContainer()
         self.assertIsNotNone(container.orchestrator)
-        self.assertIsNotNone(container.psd_adapter)
-        self.assertIsNotNone(container.classify_layer)
-        self.assertIsNotNone(container.create_scripting_manifest)
         self.assertFalse(hasattr(container, "create_timeline"))
 
     def test_fixture_manifest_preserves_order_and_sequential_ranges(self):

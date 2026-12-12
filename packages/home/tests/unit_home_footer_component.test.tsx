@@ -48,7 +48,9 @@ describe("HomeFooter unit", () => {
 
   it("renders empty quick links when none provided", () => {
     renderFooter({ quickLinks: [] });
-    expect(screen.queryByRole("link", { name: "Docs" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Docs" }),
+    ).not.toBeInTheDocument();
   });
 
   it("renders custom status label", () => {

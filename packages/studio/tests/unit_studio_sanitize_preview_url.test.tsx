@@ -41,7 +41,9 @@ describe("sanitizePreviewUrl — XSS guard (G1)", () => {
   });
 
   it("drops a data:text/html URL (XSS via HTML payload)", () => {
-    expect(sanitizePreviewUrl("data:text/html,<script>alert(1)</script>")).toBeUndefined();
+    expect(
+      sanitizePreviewUrl("data:text/html,<script>alert(1)</script>"),
+    ).toBeUndefined();
   });
 
   it("drops a bare relative path (could be hijacked)", () => {

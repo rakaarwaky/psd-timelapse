@@ -27,7 +27,9 @@ type ResolutionOption = (typeof RESOLUTION_OPTIONS)[number];
  * Exported so the XSS guard can be unit-tested directly without rendering
  * the whole canvas (defect G1).
  */
-export function sanitizePreviewUrl(url: string | undefined): string | undefined {
+export function sanitizePreviewUrl(
+  url: string | undefined,
+): string | undefined {
   if (!url) return undefined;
   const trimmed = url.trim();
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
@@ -113,7 +115,9 @@ export function StudioCanvas({
   const [resolution, setResolution] = useState<ResolutionOption>("1080p");
   const [hasRendered, setHasRendered] = useState(false);
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
-  const [localNotification, setLocalNotification] = useState<string | null>(null);
+  const [localNotification, setLocalNotification] = useState<string | null>(
+    null,
+  );
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -161,7 +165,11 @@ export function StudioCanvas({
     setIsDragging(false);
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       const file = e.dataTransfer.files[0];
-      if (file && (file.type.startsWith("image/") || file.name.toLowerCase().endsWith(".psd"))) {
+      if (
+        file &&
+        (file.type.startsWith("image/") ||
+          file.name.toLowerCase().endsWith(".psd"))
+      ) {
         onPickFile?.(file);
       }
     }
@@ -199,7 +207,9 @@ export function StudioCanvas({
       return;
     }
     if (!safeUrl && !renderError) {
-      setLocalNotification("No render output yet. Click RENDER first to generate video.");
+      setLocalNotification(
+        "No render output yet. Click RENDER first to generate video.",
+      );
       setTimeout(() => setLocalNotification(null), 4000);
       return;
     }
@@ -226,7 +236,10 @@ export function StudioCanvas({
 
   // Mark the local "rendered" flag when the live pipeline reports completion.
   useEffect(() => {
-    if (activeRun && (progress.percent >= 100 || progress.stage === "completed")) {
+    if (
+      activeRun &&
+      (progress.percent >= 100 || progress.stage === "completed")
+    ) {
       setHasRendered(true);
     }
   }, [activeRun, progress]);
@@ -296,7 +309,10 @@ export function StudioCanvas({
           >
             {zoom}%
           </button>
-          <span className="pt-studio-canvas-toolbar-spacer" aria-hidden="true" />
+          <span
+            className="pt-studio-canvas-toolbar-spacer"
+            aria-hidden="true"
+          />
           {hasDocument ? (
             <>
               <button
@@ -307,9 +323,7 @@ export function StudioCanvas({
                 title="Replace PSD document"
                 data-testid="studio-upload-btn"
               >
-                <span className="material-symbols-outlined">
-                  upload
-                </span>
+                <span className="material-symbols-outlined">upload</span>
                 Replace
               </button>
               <button
@@ -353,7 +367,12 @@ export function StudioCanvas({
                     src={previewUrl}
                     alt="PSD composite"
                     title={fileMeta?.name ?? "PSD document"}
-                    style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      objectFit: "contain",
+                      display: "block",
+                    }}
                     data-testid="studio-canvas-preview-img"
                   />
                 ) : (
@@ -423,7 +442,9 @@ export function StudioCanvas({
               cloud_upload
             </span>
             <span className="pt-studio-canvas-dropzone-label">
-              {isDragging ? "Drop PSD file to inspect" : "Click or drag new .PSD to replace"}
+              {isDragging
+                ? "Drop PSD file to inspect"
+                : "Click or drag new .PSD to replace"}
             </span>
             <span className="pt-studio-canvas-dropzone-hint">
               Photoshop CC 2024+ · Max 500 MB
@@ -438,7 +459,8 @@ export function StudioCanvas({
               top: "1rem",
               right: "1rem",
               background: "rgba(16, 24, 38, 0.9)",
-              border: "1px solid var(--pt-outline-variant, rgba(255, 255, 255, 0.15))",
+              border:
+                "1px solid var(--pt-outline-variant, rgba(255, 255, 255, 0.15))",
               backdropFilter: "blur(12px)",
               color: "#ffffff",
               padding: "0.5rem 1rem",
@@ -473,7 +495,9 @@ export function StudioCanvas({
                 }}
                 role="progressbar"
                 aria-label="Render progress"
-                aria-valuenow={Math.round(Math.max(0, Math.min(100, progress.percent)))}
+                aria-valuenow={Math.round(
+                  Math.max(0, Math.min(100, progress.percent)),
+                )}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuetext={`${Math.round(progress.percent)}%: ${progress.stage}`}
@@ -503,7 +527,9 @@ export function StudioCanvas({
               >
                 <span
                   className="pt-studio-quality-slider-thumb"
-                  style={{ transform: `translateX(${QUALITY_OPTIONS.indexOf(quality) * 100}%)` }}
+                  style={{
+                    transform: `translateX(${QUALITY_OPTIONS.indexOf(quality) * 100}%)`,
+                  }}
                   aria-hidden="true"
                 />
                 {QUALITY_OPTIONS.map((q) => (
@@ -523,14 +549,18 @@ export function StudioCanvas({
 
           <div className="pt-studio-bottom-section">
             <div className="pt-studio-resolution-slider">
-              <span className="pt-studio-resolution-slider-label">RESOLUTION</span>
+              <span className="pt-studio-resolution-slider-label">
+                RESOLUTION
+              </span>
               <div
                 className="pt-studio-resolution-slider-options"
                 style={{ gridTemplateColumns: `repeat(2, 1fr)` }}
               >
                 <span
                   className="pt-studio-resolution-slider-thumb"
-                  style={{ transform: `translateX(${RESOLUTION_OPTIONS.indexOf(resolution) * 100}%)` }}
+                  style={{
+                    transform: `translateX(${RESOLUTION_OPTIONS.indexOf(resolution) * 100}%)`,
+                  }}
                   aria-hidden="true"
                 />
                 {RESOLUTION_OPTIONS.map((res) => (
@@ -556,7 +586,9 @@ export function StudioCanvas({
               aria-label="Preview rendered result"
               title="Preview rendered result"
               style={{
-                borderColor: hasRendered ? "rgba(255, 255, 255, 0.35)" : undefined,
+                borderColor: hasRendered
+                  ? "rgba(255, 255, 255, 0.35)"
+                  : undefined,
                 color: hasRendered ? "#ffffff" : "#e2e6ee",
               }}
             >
@@ -628,11 +660,18 @@ export function StudioCanvas({
                 borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
               }}
             >
-              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                <span className="material-symbols-outlined" style={{ color: "#10b981", fontSize: "20px" }}>
+              <div
+                style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}
+              >
+                <span
+                  className="material-symbols-outlined"
+                  style={{ color: "#10b981", fontSize: "20px" }}
+                >
                   check_circle
                 </span>
-                <span style={{ fontWeight: 600, color: "#fff", fontSize: "14px" }}>
+                <span
+                  style={{ fontWeight: 600, color: "#fff", fontSize: "14px" }}
+                >
                   Render Output Preview
                 </span>
                 <span
@@ -681,7 +720,11 @@ export function StudioCanvas({
                   autoPlay
                   controls
                   data-testid="studio-render-video"
-                  style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    objectFit: "contain",
+                  }}
                 />
               ) : renderError ? (
                 <div
@@ -695,7 +738,10 @@ export function StudioCanvas({
                     fontSize: "13px",
                   }}
                 >
-                  <span className="material-symbols-outlined" style={{ fontSize: "40px", color: "#ef4444" }}>
+                  <span
+                    className="material-symbols-outlined"
+                    style={{ fontSize: "40px", color: "#ef4444" }}
+                  >
                     error
                   </span>
                   {renderError}
@@ -714,7 +760,10 @@ export function StudioCanvas({
                 >
                   <span
                     className="material-symbols-outlined"
-                    style={{ fontSize: "40px", animation: "spin 1s linear infinite" }}
+                    style={{
+                      fontSize: "40px",
+                      animation: "spin 1s linear infinite",
+                    }}
                   >
                     progress_activity
                   </span>
@@ -742,7 +791,8 @@ export function StudioCanvas({
               >
                 {renderInfo
                   ? `${renderInfo.filename ?? `render-${renderInfo.runId}.mp4`} · ${
-                      renderInfo.durationSeconds != null && renderInfo.durationSeconds > 0
+                      renderInfo.durationSeconds != null &&
+                      renderInfo.durationSeconds > 0
                         ? `${Math.floor(renderInfo.durationSeconds / 60)}:${String(
                             Math.round(renderInfo.durationSeconds % 60),
                           ).padStart(2, "0")}`
@@ -774,7 +824,10 @@ export function StudioCanvas({
                     opacity: safeUrl ? 1 : 0.5,
                   }}
                 >
-                  <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>
+                  <span
+                    className="material-symbols-outlined"
+                    style={{ fontSize: "14px" }}
+                  >
                     download
                   </span>
                   Download MP4

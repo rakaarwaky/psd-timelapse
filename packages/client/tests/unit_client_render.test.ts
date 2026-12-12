@@ -54,24 +54,42 @@ describe("ClientRender", () => {
 
     it("forwards AbortSignal to transport", async () => {
       const transport = createMockTransport();
-      transport.post.mockResolvedValueOnce({ run_id: "run-1", state: "validating", input_path: "/t.psd" });
+      transport.post.mockResolvedValueOnce({
+        run_id: "run-1",
+        state: "validating",
+        input_path: "/t.psd",
+      });
       const render = new ClientRender({ transport });
       const controller = new AbortController();
 
       await render.startRender({ input_path: "/t.psd" }, controller.signal);
 
-      const [, , signal] = transport.post.mock.calls[0] as [string, unknown, AbortSignal];
+      const [, , signal] = transport.post.mock.calls[0] as [
+        string,
+        unknown,
+        AbortSignal,
+      ];
       expect(signal).toBe(controller.signal);
     });
 
     it("includes output_path when provided", async () => {
       const transport = createMockTransport();
-      transport.post.mockResolvedValueOnce({ run_id: "run-2", state: "validating", input_path: "/t.psd" });
+      transport.post.mockResolvedValueOnce({
+        run_id: "run-2",
+        state: "validating",
+        input_path: "/t.psd",
+      });
       const render = new ClientRender({ transport });
 
-      await render.startRender({ input_path: "/t.psd", output_path: "/out.mp4" });
+      await render.startRender({
+        input_path: "/t.psd",
+        output_path: "/out.mp4",
+      });
 
-      const [, body] = transport.post.mock.calls[0] as [string, { input_path: string; output_path?: string }];
+      const [, body] = transport.post.mock.calls[0] as [
+        string,
+        { input_path: string; output_path?: string },
+      ];
       expect(body.output_path).toBe("/out.mp4");
     });
   });
@@ -92,7 +110,10 @@ describe("ClientRender", () => {
 
       const result = await render.getProgress("run-1");
 
-      expect(transport.get).toHaveBeenCalledWith({ value: "/renders/run-1/progress" }, undefined);
+      expect(transport.get).toHaveBeenCalledWith(
+        { value: "/renders/run-1/progress" },
+        undefined,
+      );
       expect(result).toEqual(progress);
     });
   });
@@ -116,7 +137,10 @@ describe("ClientRender", () => {
 
       const result = await render.getResult("run-1");
 
-      expect(transport.get).toHaveBeenCalledWith({ value: "/renders/run-1" }, undefined);
+      expect(transport.get).toHaveBeenCalledWith(
+        { value: "/renders/run-1" },
+        undefined,
+      );
       expect(result).toEqual(runResult);
     });
   });
@@ -136,7 +160,10 @@ describe("ClientRender", () => {
 
       const result = await render.getView("run-1");
 
-      expect(transport.get).toHaveBeenCalledWith({ value: "/renders/run-1/view" }, undefined);
+      expect(transport.get).toHaveBeenCalledWith(
+        { value: "/renders/run-1/view" },
+        undefined,
+      );
       expect(result).toEqual(view);
     });
   });
@@ -155,7 +182,10 @@ describe("ClientRender", () => {
 
       const result = await render.getOutputMeta("run-1");
 
-      expect(transport.get).toHaveBeenCalledWith({ value: "/renders/run-1/output/meta" }, undefined);
+      expect(transport.get).toHaveBeenCalledWith(
+        { value: "/renders/run-1/output/meta" },
+        undefined,
+      );
       expect(result).toEqual(meta);
     });
 
@@ -228,13 +258,21 @@ describe("ClientRender", () => {
 
     it("forwards AbortSignal to transport", async () => {
       const transport = createMockTransport();
-      transport.post.mockResolvedValueOnce({ run_id: "run-2", state: "validating", input_path: "/t.psd" });
+      transport.post.mockResolvedValueOnce({
+        run_id: "run-2",
+        state: "validating",
+        input_path: "/t.psd",
+      });
       const render = new ClientRender({ transport });
       const controller = new AbortController();
 
       await render.retryRender("run-1", controller.signal);
 
-      const [, , signal] = transport.post.mock.calls[0] as [string, unknown, AbortSignal];
+      const [, , signal] = transport.post.mock.calls[0] as [
+        string,
+        unknown,
+        AbortSignal,
+      ];
       expect(signal).toBe(controller.signal);
     });
   });
@@ -258,12 +296,16 @@ describe("ClientRender", () => {
       // The mock server always returns 200 for /renders/:id/output,
       // so use a stubbed fetch that returns 404 to cover the error path.
       const originalFetch = globalThis.fetch;
-      globalThis.fetch = (() => Promise.resolve(
-        new Response("not found", { status: 404, statusText: "Not Found" }),
-      )) as typeof fetch;
+      globalThis.fetch = (() =>
+        Promise.resolve(
+          new Response("not found", { status: 404, statusText: "Not Found" }),
+        )) as typeof fetch;
       try {
         const transport = createMockTransport();
-        const render = new ClientRender({ transport, baseUrl: "http://127.0.0.1:1/api" });
+        const render = new ClientRender({
+          transport,
+          baseUrl: "http://127.0.0.1:1/api",
+        });
         let caught: unknown;
         try {
           await render.getOutput("nonexistent");
@@ -280,15 +322,28 @@ describe("ClientRender", () => {
 
     it("throws ApiTransportError with retryable=true on 409 ACTIVE_JOB_CONFLICT", async () => {
       const originalFetch = globalThis.fetch;
-      globalThis.fetch = (() => Promise.resolve(
-        new Response(
-          JSON.stringify({ error: { code: "ACTIVE_JOB_CONFLICT", message: "Job already active" } }),
-          { status: 409, statusText: "Conflict", headers: { "Content-Type": "application/json" } },
-        ),
-      )) as typeof fetch;
+      globalThis.fetch = (() =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify({
+              error: {
+                code: "ACTIVE_JOB_CONFLICT",
+                message: "Job already active",
+              },
+            }),
+            {
+              status: 409,
+              statusText: "Conflict",
+              headers: { "Content-Type": "application/json" },
+            },
+          ),
+        )) as typeof fetch;
       try {
         const transport = createMockTransport();
-        const render = new ClientRender({ transport, baseUrl: "http://127.0.0.1:1/api" });
+        const render = new ClientRender({
+          transport,
+          baseUrl: "http://127.0.0.1:1/api",
+        });
         let caught: unknown;
         try {
           await render.getOutput("active-run");
@@ -298,7 +353,9 @@ describe("ClientRender", () => {
         expect(caught).toBeInstanceOf(ApiTransportError);
         expect((caught as ApiTransportError).status?.value).toBe(409);
         expect((caught as ApiTransportError).retryable.value).toBe(true);
-        expect((caught as ApiTransportError).code?.value).toBe("ACTIVE_JOB_CONFLICT");
+        expect((caught as ApiTransportError).code?.value).toBe(
+          "ACTIVE_JOB_CONFLICT",
+        );
       } finally {
         globalThis.fetch = originalFetch;
       }
@@ -307,12 +364,18 @@ describe("ClientRender", () => {
     it("forwards AbortSignal to fetch", async () => {
       const originalFetch = globalThis.fetch;
       const fetchSpy = vi.fn().mockResolvedValue(
-        new Response("x", { status: 200, headers: { "Content-Type": "video/mp4" } }),
+        new Response("x", {
+          status: 200,
+          headers: { "Content-Type": "video/mp4" },
+        }),
       );
       globalThis.fetch = fetchSpy as unknown as typeof fetch;
       try {
         const transport = createMockTransport();
-        const render = new ClientRender({ transport, baseUrl: "http://127.0.0.1:1/api" });
+        const render = new ClientRender({
+          transport,
+          baseUrl: "http://127.0.0.1:1/api",
+        });
         const controller = new AbortController();
         await render.getOutput("run-1", controller.signal);
         const [, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
@@ -328,8 +391,18 @@ describe("ClientRender", () => {
       const transport = createMockTransport();
       const body: { items: ListRunsItemResponse[] } = {
         items: [
-          { run_id: "run-completed-1", state: "completed", input_path: "design.psd", duration_s: 12.5 },
-          { run_id: "run-failed-1", state: "failed", input_path: "broken.psd", duration_s: 3.0 },
+          {
+            run_id: "run-completed-1",
+            state: "completed",
+            input_path: "design.psd",
+            duration_s: 12.5,
+          },
+          {
+            run_id: "run-failed-1",
+            state: "failed",
+            input_path: "broken.psd",
+            duration_s: 3.0,
+          },
         ],
       };
       transport.get.mockResolvedValueOnce(body);
@@ -337,7 +410,10 @@ describe("ClientRender", () => {
 
       const result = await render.listCompletedRuns();
 
-      expect(transport.get).toHaveBeenCalledWith({ value: "/renders" }, undefined);
+      expect(transport.get).toHaveBeenCalledWith(
+        { value: "/renders" },
+        undefined,
+      );
       expect(result).toEqual(body.items);
       expect(result.length).toBe(2);
       expect(result[0]!.run_id).toBe("run-completed-1");

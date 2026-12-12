@@ -6,19 +6,13 @@ arm delegates to. The agent keeps only the aggregate surface (AES402
 single-entry-point) and injects this capability's protocol.
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 
-from modules.scripting.src.contract_layer_classifier_protocol import (
-    ILayerClassifierProtocol,
-)
-from modules.scripting.src.contract_psd_reader_protocol import IPsdInputProtocol
-from modules.scripting.src.contract_scripting_manifest_writer_protocol import (
-    IManifestWriterProtocol,
-)
 from modules.scripting.src.contract_scripting_protocol import (
+    ILayerClassifierProtocol,
+    IManifestWriterProtocol,
+    IPsdInputProtocol,
     IScriptingProtocol,
-)
-from modules.scripting.src.contract_timeline_calculator_protocol import (
     ITimelineCalculatorProtocol,
 )
 from modules.scripting.src.taxonomy_scripting_constant import (
@@ -32,7 +26,9 @@ from modules.scripting.src.taxonomy_scripting_vo import (
     ClassificationResult,
     LayerClassificationVO,
     LayerVO,
+    ManifestContextVO,
     PsdInfoVO,
+    RevealStyleVO,
     TimelineAction,
     TimelineConfigVO,
 )
@@ -95,7 +91,7 @@ class ScriptingCapability(IScriptingProtocol):
             classification: ClassificationResult = (
                 self._layer_classifier.classify_layer(layer)
             )
-            if classification.reveal_style.value == "none":
+            if classification.reveal_style is RevealStyleVO.NONE:
                 results.append(self._empty_direction_result(classification))
                 continue
 
@@ -174,7 +170,7 @@ class ScriptingCapability(IScriptingProtocol):
         for layer, classification in zip(ordered_layers, classifications):
             duration = 0.0
             clip_duration = 0.0
-            if classification.reveal_style.value != "none":
+            if classification.reveal_style is not RevealStyleVO.NONE:
                 duration = self._timeline_calculator.calculate_duration(
                     classification.reveal_style
                 ).seconds
@@ -210,24 +206,16 @@ class ScriptingCapability(IScriptingProtocol):
     def generate_manifest(
         self,
         timeline: TimelineEntity,
-        layer_bounds: Mapping[str, Rect2D],
+        context: ManifestContextVO,
         output_path: ManifestPathVO | None = None,
         psd_path: PsdFilePathVO | None = None,
-        layer_names: Mapping[str, str] | None = None,
-        layer_visibility: Mapping[str, bool] | None = None,
-        layer_blend_modes: Mapping[str, str] | None = None,
-        layer_mask_paths: Mapping[str, str] | None = None,
     ) -> ManifestPathVO:
         """Serialize one timeline manifest for Animator."""
         resolved_psd_path = psd_path.value if psd_path is not None else None
         manifest = self._manifest_writer.generate_manifest(
             timeline,
-            layer_bounds=layer_bounds,
+            context=context,
             fps=FrameRate(fps=timeline.frame_rate),
-            layer_names=layer_names,
-            layer_visibility=layer_visibility,
-            layer_blend_modes=layer_blend_modes,
-            layer_mask_paths=layer_mask_paths,
             psd_path=resolved_psd_path,
         )
         return ManifestPathVO(
@@ -281,15 +269,18 @@ class ScriptingCapability(IScriptingProtocol):
             for layer in layers
             if layer.mask_texture_path is not None
         }
+        context = ManifestContextVO(
+            names=layer_names,
+            visibility=layer_visibility,
+            layer_bounds=layer_bounds,
+            blend_modes=layer_blend_modes,
+            mask_paths=layer_mask_paths,
+        )
         return self.generate_manifest(
             timeline,
-            layer_bounds=layer_bounds,
+            context=context,
             output_path=output_path,
             psd_path=file_path,
-            layer_names=layer_names,
-            layer_visibility=layer_visibility,
-            layer_blend_modes=layer_blend_modes,
-            layer_mask_paths=layer_mask_paths,
         )
 
     # ─── Block 3: Module Helpers ───

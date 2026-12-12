@@ -40,7 +40,7 @@ export interface LayerIndexVO {
 // ── Layer ──────────────────────────────────────────────────
 
 export interface LayerVO {
-  readonly id: string;            // synthetic stable id, e.g. "layer-0"
+  readonly id: string; // synthetic stable id, e.g. "layer-0"
   readonly name: string;
   readonly visible: boolean;
   readonly bounds: LayerBoundsVO;

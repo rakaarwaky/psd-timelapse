@@ -65,7 +65,8 @@ export function Footer({
                             (opens in new tab)
                           </span>
                           <span aria-hidden="true" className="quick-link-ext">
-                            {" "}↗
+                            {" "}
+                            ↗
                           </span>
                         </>
                       ) : null}
@@ -78,14 +79,8 @@ export function Footer({
         ) : null}
 
         {hasStatus ? (
-          <div
-            className="pt-footer-status"
-            aria-label="System status"
-          >
-            <span
-              className="pt-status-dot"
-              aria-hidden="true"
-            />
+          <div className="pt-footer-status" aria-label="System status">
+            <span className="pt-status-dot" aria-hidden="true" />
             <span>{statusLabel}</span>
           </div>
         ) : null}

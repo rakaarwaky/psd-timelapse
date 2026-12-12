@@ -7,7 +7,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from modules.compositor.src.contract_compositor_run_planning_protocol import (
+from modules.compositor.src.contract_compositor_protocol import (
     ICompositorRunPlanningProtocol,
     ManifestPlannerVO,
 )

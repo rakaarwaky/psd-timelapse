@@ -27,6 +27,7 @@ WorkspaceInitResult = dict[str, str]
 # ── Pipeline Progress ──
 STAGE_INDEX: Final = {
     PipelineStage.IDLE: 0,
+    PipelineStage.QUEUED: 0,
     PipelineStage.VALIDATING: 1,
     PipelineStage.PLANNING: 2,
     PipelineStage.ANIMATING: 3,

@@ -6,7 +6,12 @@
  * Zero new dependencies — uses Node's built-in `node:http` only.
  */
 
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import {
+  createServer,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from "node:http";
 import type { AddressInfo } from "node:net";
 
 // ── Response types ──────────────────────────────────────
@@ -29,11 +34,23 @@ function stateFrame(stage: string, runId: string, terminal: boolean): string {
   return `id: 1\nevent: state\ndata: ${JSON.stringify({ stage, run_id: runId, terminal })}\n\n`;
 }
 
-function progressFrame(runId: string, stage: string, current: number, total: number, percent: number, message: string): string {
+function progressFrame(
+  runId: string,
+  stage: string,
+  current: number,
+  total: number,
+  percent: number,
+  message: string,
+): string {
   return `id: 2\nevent: progress\ndata: ${JSON.stringify({ run_id: runId, stage, current, total, percent, message })}\n\n`;
 }
 
-function terminalFrame(runId: string, state: string, inputPath: string, videoPath: string | null): string {
+function terminalFrame(
+  runId: string,
+  state: string,
+  inputPath: string,
+  videoPath: string | null,
+): string {
   return `id: 3\nevent: terminal\ndata: ${JSON.stringify({ run_id: runId, state, input_path: inputPath, video_path: videoPath, scripting_manifest_path: null, animator_manifest_path: null, total_frames: 100, fps: 30, error: null })}\n\n`;
 }
 
@@ -50,7 +67,13 @@ function sse(res: ServerResponse, frames: string): void {
   res.end(frames);
 }
 
-function errorEnvelope(res: ServerResponse, status: number, code: string, message: string, stage?: string): void {
+function errorEnvelope(
+  res: ServerResponse,
+  status: number,
+  code: string,
+  message: string,
+  stage?: string,
+): void {
   json(res, status, { error: { code, message, ...(stage ? { stage } : {}) } });
 }
 
@@ -164,15 +187,32 @@ export function createMockServer(): Promise<MockServerHandle> {
           const body = await readBody(req);
           const parsed = JSON.parse(body) as { input_path: string };
           if (!parsed.input_path) {
-            return errorEnvelope(res, 400, "INVALID_INPUT", "input_path must be a non-empty string");
+            return errorEnvelope(
+              res,
+              400,
+              "INVALID_INPUT",
+              "input_path must be a non-empty string",
+            );
           }
           return json(res, 200, {
             valid: true,
             summary: { width: 1920, height: 1080 },
             layer_count: 2,
             layers: [
-              { name: "Background", classification: "background", reveal_style: "cut", bounds: { x: 0, y: 0, width: 1920, height: 1080 }, visible: true },
-              { name: "Subject", classification: "subject", reveal_style: "fade", bounds: { x: 100, y: 200, width: 800, height: 600 }, visible: true },
+              {
+                name: "Background",
+                classification: "background",
+                reveal_style: "cut",
+                bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+                visible: true,
+              },
+              {
+                name: "Subject",
+                classification: "subject",
+                reveal_style: "fade",
+                bounds: { x: 100, y: 200, width: 800, height: 600 },
+                visible: true,
+              },
             ],
           });
         }
@@ -181,15 +221,33 @@ export function createMockServer(): Promise<MockServerHandle> {
           if (req.method === "GET") {
             return json(res, 200, {
               items: [
-                { run_id: "run-completed-1", state: "completed", input_path: "design.psd", duration_s: 12.5 },
-                { run_id: "run-failed-1", state: "failed", input_path: "broken.psd", duration_s: 3.0 },
+                {
+                  run_id: "run-completed-1",
+                  state: "completed",
+                  input_path: "design.psd",
+                  duration_s: 12.5,
+                },
+                {
+                  run_id: "run-failed-1",
+                  state: "failed",
+                  input_path: "broken.psd",
+                  duration_s: 3.0,
+                },
               ],
             });
           }
           const body = await readBody(req);
-          const parsed = JSON.parse(body) as { input_path: string; output_path?: string | null };
+          const parsed = JSON.parse(body) as {
+            input_path: string;
+            output_path?: string | null;
+          };
           if (!parsed.input_path) {
-            return errorEnvelope(res, 400, "INVALID_INPUT", "input_path is required");
+            return errorEnvelope(
+              res,
+              400,
+              "INVALID_INPUT",
+              "input_path is required",
+            );
           }
           const id = nextRunId();
           const run: RunState = {
@@ -204,7 +262,11 @@ export function createMockServer(): Promise<MockServerHandle> {
             cancelled: false,
           };
           runs.set(id, run);
-          return json(res, 200, { run_id: id, state: "validating", input_path: parsed.input_path });
+          return json(res, 200, {
+            run_id: id,
+            state: "validating",
+            input_path: parsed.input_path,
+          });
         }
 
         case "output": {
@@ -220,9 +282,11 @@ export function createMockServer(): Promise<MockServerHandle> {
         }
 
         case "detail": {
-          if (!runId) return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
+          if (!runId)
+            return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
           const run = runs.get(runId);
-          if (!run) return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
+          if (!run)
+            return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
           return json(res, 200, {
             run_id: run.runId,
             state: run.state,
@@ -237,9 +301,11 @@ export function createMockServer(): Promise<MockServerHandle> {
         }
 
         case "progress": {
-          if (!runId) return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
+          if (!runId)
+            return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
           const run = runs.get(runId);
-          if (!run) return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
+          if (!run)
+            return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
           return json(res, 200, {
             run_id: run.runId,
             stage: run.stage,
@@ -251,9 +317,11 @@ export function createMockServer(): Promise<MockServerHandle> {
         }
 
         case "view": {
-          if (!runId) return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
+          if (!runId)
+            return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
           const run = runs.get(runId);
-          if (!run) return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
+          if (!run)
+            return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
           return json(res, 200, {
             run_id: run.runId,
             stage: run.stage,
@@ -264,9 +332,11 @@ export function createMockServer(): Promise<MockServerHandle> {
         }
 
         case "output-meta": {
-          if (!runId) return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
+          if (!runId)
+            return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
           const run = runs.get(runId);
-          if (!run) return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
+          if (!run)
+            return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
           return json(res, 200, {
             available: run.videoPath !== null,
             video_path: run.videoPath,
@@ -276,9 +346,11 @@ export function createMockServer(): Promise<MockServerHandle> {
         }
 
         case "cancel": {
-          if (!runId) return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
+          if (!runId)
+            return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
           const run = runs.get(runId);
-          if (!run) return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
+          if (!run)
+            return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
           if (run.state === "completed" || run.state === "failed") {
             return json(res, 200, { cancelled: false });
           }
@@ -289,11 +361,22 @@ export function createMockServer(): Promise<MockServerHandle> {
         }
 
         case "retry": {
-          if (!runId) return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
+          if (!runId)
+            return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
           const existing = runs.get(runId);
-          if (!existing) return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
-          if (existing.state !== "failed" && existing.state !== "cancelled" && existing.state !== "completed") {
-            return errorEnvelope(res, 409, "ACTIVE_JOB_CONFLICT", "Run is active, cannot retry");
+          if (!existing)
+            return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
+          if (
+            existing.state !== "failed" &&
+            existing.state !== "cancelled" &&
+            existing.state !== "completed"
+          ) {
+            return errorEnvelope(
+              res,
+              409,
+              "ACTIVE_JOB_CONFLICT",
+              "Run is active, cannot retry",
+            );
           }
           const newId = nextRunId();
           const newRun: RunState = {
@@ -308,13 +391,19 @@ export function createMockServer(): Promise<MockServerHandle> {
             cancelled: false,
           };
           runs.set(newId, newRun);
-          return json(res, 200, { run_id: newId, state: "validating", input_path: newRun.inputPath });
+          return json(res, 200, {
+            run_id: newId,
+            state: "validating",
+            input_path: newRun.inputPath,
+          });
         }
 
         case "events": {
-          if (!runId) return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
+          if (!runId)
+            return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
           const run = runs.get(runId);
-          if (!run) return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
+          if (!run)
+            return errorEnvelope(res, 404, "RUN_NOT_FOUND", "Run not found");
 
           // Simulate a complete render lifecycle via SSE
           run.stage = "validating";
@@ -326,9 +415,30 @@ export function createMockServer(): Promise<MockServerHandle> {
           const frames =
             `retry: 1000\n\n` +
             stateFrame("validating", run.runId, false) +
-            progressFrame(run.runId, "validating", 0, 100, 0, "Starting render") +
-            progressFrame(run.runId, "animating", 50, 100, 50, "Animating layers") +
-            progressFrame(run.runId, "encoding", 90, 100, 90, "Encoding video") +
+            progressFrame(
+              run.runId,
+              "validating",
+              0,
+              100,
+              0,
+              "Starting render",
+            ) +
+            progressFrame(
+              run.runId,
+              "animating",
+              50,
+              100,
+              50,
+              "Animating layers",
+            ) +
+            progressFrame(
+              run.runId,
+              "encoding",
+              90,
+              100,
+              90,
+              "Encoding video",
+            ) +
             stateFrame("completed", run.runId, true) +
             terminalFrame(run.runId, "completed", run.inputPath, run.videoPath);
 
@@ -344,7 +454,8 @@ export function createMockServer(): Promise<MockServerHandle> {
           return errorEnvelope(res, 404, "NOT_FOUND", "Route not found");
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Internal server error";
+      const message =
+        err instanceof Error ? err.message : "Internal server error";
       return errorEnvelope(res, 500, "INTERNAL_ERROR", message);
     }
   });

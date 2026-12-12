@@ -12,7 +12,10 @@ import type {
   ConfigResponsePayload,
   HealthResponsePayload,
 } from "../../shared/src/client/taxonomy_client_response.js";
-import { ROUTE_CONFIG, ROUTE_HEALTH } from "../../shared/src/client/taxonomy_client_constant.js";
+import {
+  ROUTE_CONFIG,
+  ROUTE_HEALTH,
+} from "../../shared/src/client/taxonomy_client_constant.js";
 
 function createMockTransport(): IClientTransportProtocol & {
   get: ReturnType<typeof vi.fn>;
@@ -28,13 +31,19 @@ describe("ClientSystem", () => {
   describe("getHealth", () => {
     it("GETs /health via transport", async () => {
       const transport = createMockTransport();
-      const healthResponse: HealthResponsePayload = { status: "ok", state: "idle" };
+      const healthResponse: HealthResponsePayload = {
+        status: "ok",
+        state: "idle",
+      };
       transport.get.mockResolvedValueOnce(healthResponse);
       const system = new ClientSystem({ transport });
 
       const result = await system.getHealth();
 
-      expect(transport.get).toHaveBeenCalledWith({ value: ROUTE_HEALTH }, undefined);
+      expect(transport.get).toHaveBeenCalledWith(
+        { value: ROUTE_HEALTH },
+        undefined,
+      );
       expect(result).toEqual({ status: "ok", state: "idle" });
     });
 
@@ -52,7 +61,10 @@ describe("ClientSystem", () => {
 
     it("returns degraded service state", async () => {
       const transport = createMockTransport();
-      const degradedResponse: HealthResponsePayload = { status: "degraded", state: "rendering" };
+      const degradedResponse: HealthResponsePayload = {
+        status: "degraded",
+        state: "rendering",
+      };
       transport.get.mockResolvedValueOnce(degradedResponse);
       const system = new ClientSystem({ transport });
 
@@ -83,16 +95,26 @@ describe("ClientSystem", () => {
 
       const result = await system.getConfig();
 
-      expect(transport.get).toHaveBeenCalledWith({ value: ROUTE_CONFIG }, undefined);
+      expect(transport.get).toHaveBeenCalledWith(
+        { value: ROUTE_CONFIG },
+        undefined,
+      );
       expect(result).toEqual(configResponse);
     });
 
     it("forwards AbortSignal to transport", async () => {
       const transport = createMockTransport();
       transport.get.mockResolvedValueOnce({
-        width: 1920, height: 1080, fps: 30, codec: "libx264",
-        crf: 23, preset: "medium", pixel_format: "yuv420p",
-        output_dir: "/out", workspace_dir: "/ws", cleanup_on_failure: false,
+        width: 1920,
+        height: 1080,
+        fps: 30,
+        codec: "libx264",
+        crf: 23,
+        preset: "medium",
+        pixel_format: "yuv420p",
+        output_dir: "/out",
+        workspace_dir: "/ws",
+        cleanup_on_failure: false,
       });
       const system = new ClientSystem({ transport });
       const controller = new AbortController();

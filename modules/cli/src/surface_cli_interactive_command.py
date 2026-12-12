@@ -296,11 +296,11 @@ class InteractiveStudio:
     def action_help(self) -> int:
         self._console.print(
             "\nClassic CLI equivalents:\n"
-            "  Full render        -> psd-timelapse system run <file.psd>\n"
-            "  Scripting manifest -> psd-timelapse scripting run-pipeline <file.psd>\n"
-            "  Animator manifest  -> psd-timelapse animator <file.psd|manifest.json>\n"
-            "  Validate           -> psd-timelapse scripting validate <file.psd>\n"
-            "  Classify           -> psd-timelapse scripting classify <file.psd>\n"
+            "  Full render        -> psd-timelapse render -i <file.psd>\n"
+            "  Scripting manifest -> psd-timelapse manifest <file.psd>\n"
+            "  Animator manifest  -> psd-timelapse manifest <file.psd> -s animator\n"
+            "  Validate           -> psd-timelapse inspect <file.psd>\n"
+            "  Classify           -> psd-timelapse inspect <file.psd> -c\n"
             "\nOutputs follow the per-PSD XDG layout:\n"
             "  ~/.local/share/psd-timelapse/<psd-name>/{manifest/, log/, <name>.mp4}\n"
         )

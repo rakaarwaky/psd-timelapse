@@ -9,6 +9,7 @@ AES405 scanner gaps in this file:
 
 import json
 import logging
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import datetime
@@ -61,6 +62,7 @@ from modules.system.src.taxonomy_system_vo import (
     ListRunsItemVO,
     MessageVO,
     ProgressSnapshotVO,
+    QueuedJobVO,
     RenderRequestVO,
     RunErrorVO,
     RunHandleVO,
@@ -106,6 +108,8 @@ class RunState:
     state: PipelineStage = PipelineStage.IDLE
     stage_started_at: float = field(default_factory=monotonic)
     budget_stage: PipelineStage | None = None
+    queue: deque[QueuedJobVO] = field(default_factory=deque)
+    results: dict[Uuid, RunResultVO] = field(default_factory=dict)
 
 
 # ─── Block 2: Module Contract ────────────────────────────────────────────────────────
@@ -190,6 +194,11 @@ class SystemOrchestrator(ISystemAggregate):
             )
         if op is SystemOperationVO.LIST_RUNS:
             return SystemResponseVO(operation=op, runs_list=self.list_runs())
+        if op is SystemOperationVO.GET_QUEUED_COUNT:
+            with self._lock:
+                return SystemResponseVO(
+                    operation=op, runs_list=self._queue_snapshot()
+                )
         raise SystemControllerError(
             SystemErrorCode.VALIDATION_FAILED,
             MessageVO(value=f"Unknown System operation: {op}"),
@@ -205,15 +214,14 @@ class SystemOrchestrator(ISystemAggregate):
         request: RenderRequestVO,
         progress_callback: Callable[[ProgressSnapshotVO], None] | None = None,
     ) -> RunHandleVO:
-        """Accept one request and execute it asynchronously through the pipeline."""
+        """Accept one request and execute it asynchronously through the pipeline.
+
+        When a render is already active the request is appended to the queue
+        and a queued handle is returned; the worker drains the queue on
+        completion.
+        """
         with self._lock:
             rs = self._run_state
-            if rs.active_run_id is not None:
-                raise SystemControllerError(
-                    SystemErrorCode.ACTIVE_JOB_CONFLICT,
-                    MessageVO(value="A render is already active"),
-                    self._run_state.state,
-                )
             run_id = Uuid()
             request_id = current_request_id()
             try:
@@ -225,6 +233,24 @@ class SystemOrchestrator(ISystemAggregate):
                     exc,
                 ) from exc
             self._validate_input(request)
+            if rs.active_run_id is not None:
+                rs.queue.append(
+                    QueuedJobVO(
+                        run_id=run_id,
+                        request=request,
+                        progress_callback=progress_callback,
+                        queued_at=Timestamp.now(),
+                    )
+                )
+                self._logger.info(
+                    "render %s queued behind active %s", run_id, rs.active_run_id
+                )
+                return RunHandleVO(
+                    run_id=run_id,
+                    state=PipelineStage.QUEUED,
+                    input_path=request.input_path,
+                    queued=True,
+                )
             try:
                 paths = self._workspace.prepare(run_id, request, config)
                 self._evidence.initialize(paths)
@@ -293,6 +319,7 @@ class SystemOrchestrator(ISystemAggregate):
                 run_id=run_id,
                 state=PipelineStage.VALIDATING,
                 input_path=request.input_path,
+                output_path=paths.output_path,
             )
 
     def get_state(self, run_id: Uuid | None = None) -> PipelineStage:
@@ -321,8 +348,14 @@ class SystemOrchestrator(ISystemAggregate):
             raise KeyError(f"Unknown render run: {run_id}")
 
     def cancel_render(self, run_id: Uuid | None = None) -> ToggleVO:
-        """Signal cancellation and propagate it to the active Compositor pipeline."""
+        """Signal cancellation and propagate it to the active or queued job."""
         with self._lock:
+            if run_id is not None:
+                for i, job in enumerate(self._run_state.queue):
+                    if job.run_id == run_id:
+                        del self._run_state.queue[i]
+                        self._logger.info("cancelled queued job %s", run_id)
+                        return ToggleVO(value=True)
             if self._run_state.active_run_id is None:
                 return ToggleVO(value=False)
             if run_id is not None and run_id != self._run_state.active_run_id:
@@ -334,28 +367,49 @@ class SystemOrchestrator(ISystemAggregate):
     def get_run_result(self, run_id: Uuid | None = None) -> RunResultVO | None:
         """Return terminal evidence for the requested or most recent run."""
         with self._lock:
-            if self._run_state.last_result is None:
+            rs = self._run_state
+            if run_id is not None:
+                return rs.results.get(run_id)
+            if rs.last_result is None:
                 return None
-            if run_id is not None and run_id != self._run_state.last_result.run_id:
-                return None
-            return self._run_state.last_result
+            return rs.last_result
 
     def list_runs(self) -> list[ListRunsItemVO]:
-        """Return the terminal runs recorded on disk, newest first.
+        """Return all runs — queued, active, and terminal — oldest first.
 
-        RunResultVO is memory-only, so the only on-disk record of a finished
-        run is its JSONL evidence file at ``<run_dir>/log/<run_id>.jsonl``.
-        This scans those files and reduces each to a single listing item,
-        skipping interrupted runs whose evidence never reached a terminal
-        status. Reads are best-effort: a missing or malformed file is skipped,
-        and an absent data dir yields an empty listing rather than raising.
+        Terminal runs are scanned from on-disk JSONL evidence files. Queued and
+        active jobs come from the in-memory queue and run state. The combined
+        list is sorted oldest-first so the caller sees waiting jobs before
+        recently completed ones.
         """
+        items = self._terminal_runs()
+        items.extend(self._queue_snapshot())
+        with self._lock:
+            rs = self._run_state
+            if rs.active_run_id is not None and rs.last_paths is not None:
+                items.append(
+                    ListRunsItemVO(
+                        run_id=str(rs.active_run_id),
+                        state=rs.state.value,
+                        input_path=rs.last_request.input_path.value
+                        if rs.last_request
+                        else "unknown",
+                        started_at=Timestamp.now(),
+                    )
+                )
+        items.sort(
+            key=lambda item: item.started_at.epoch_seconds
+            if item.started_at
+            else 0.0
+        )
+        return items
+
+    def _terminal_runs(self) -> list[ListRunsItemVO]:
+        """Scan on-disk JSONL evidence files for terminal runs, oldest first."""
         root = XDGPaths.data_dir()
         if not root.exists():
             return []
         suffix = datetime.now().astimezone().strftime(RUN_FOLDER_TIMESTAMP_FORMAT)
-        # The timestamp suffix carries a fixed width; longer only if a field
-        # exceeds its pad, which the directory-name parse below tolerates.
         suffix_width = len(suffix)
         items: list[tuple[float, ListRunsItemVO]] = []
         for entry in root.iterdir():
@@ -382,25 +436,36 @@ class SystemOrchestrator(ISystemAggregate):
                             state=state,
                             input_path=input_path,
                             duration_s=duration_s,
+                            started_at=Timestamp(epoch_seconds=mtime),
                         ),
                     )
                 )
-        items.sort(key=lambda pair: pair[0], reverse=True)
+        items.sort(key=lambda pair: pair[0])
         return [item for _, item in items]
+
+    def _queue_snapshot(self) -> list[ListRunsItemVO]:
+        """Return queued jobs as listing items, oldest first (no lock held)."""
+        with self._lock:
+            return [
+                ListRunsItemVO(
+                    run_id=str(job.run_id),
+                    state="queued",
+                    input_path=job.request.input_path.value,
+                    started_at=job.queued_at,
+                )
+                for job in self._run_state.queue
+            ]
 
     def retry_render(
         self,
         run_id: Uuid | None = None,
         progress_callback: Callable[[ProgressSnapshotVO], None] | None = None,
     ) -> RunHandleVO:
-        """Start a clean new run using the most recent terminal request."""
+        """Start a clean new run using the most recent terminal request.
+
+        Queued behind an active render when one is in flight.
+        """
         with self._lock:
-            if self._run_state.active_run_id is not None:
-                raise SystemControllerError(
-                    SystemErrorCode.ACTIVE_JOB_CONFLICT,
-                    MessageVO(value="A render is already active"),
-                    self._run_state.state,
-                )
             request = self._run_state.last_request
             if request is None or (
                 run_id is not None and run_id != self._run_state.last_run_id
@@ -408,6 +473,71 @@ class SystemOrchestrator(ISystemAggregate):
                 raise KeyError(f"Unknown render run: {run_id}")
             self._validate_input(request)
         return self.start_render(request, progress_callback)
+
+    def _drain_queue(self) -> None:
+        """Start the next queued job when the slot is free.
+
+        Called from ``_publish_terminal`` after the active run finishes.
+        The caller must hold the orchestrator lock.
+        """
+        rs = self._run_state
+        while rs.queue:
+            job = rs.queue.popleft()
+            if job.request is None:
+                continue
+            request = job.request
+            config = self._configuration.load()
+            try:
+                paths = self._workspace.prepare(job.run_id, request, config)
+                self._evidence.initialize(paths)
+            except (OSError, TypeError, ValueError) as exc:
+                self._logger.warning(
+                    "queued job %s failed workspace preparation: %s",
+                    job.run_id,
+                    exc,
+                )
+                continue
+            rs.active_run_id = job.run_id
+            rs.last_run_id = job.run_id
+            rs.last_request = request
+            rs.last_paths = paths
+            rs.last_result = None
+            self._cancel_event.clear()
+            self._done_event.clear()
+            rs.state = PipelineStage.VALIDATING
+            rs.stage_started_at = monotonic()
+            self._emit_progress(
+                job.run_id,
+                PipelineProgress(
+                    stage=PipelineStage.VALIDATING,
+                    message="Validating PSD input",
+                ),
+                job.progress_callback,
+            )
+            request_id = current_request_id()
+            rs.thread = Thread(
+                target=self._execute,
+                args=(
+                    job.run_id,
+                    request,
+                    paths,
+                    config,
+                    job.progress_callback,
+                    request_id,
+                ),
+                name=f"psd-timelapse-{job.run_id}",
+                daemon=False,
+            )
+            try:
+                rs.thread.start()
+            except RuntimeError:
+                self._logger.error(
+                    "queued job %s failed to start thread", job.run_id
+                )
+                rs.active_run_id = None
+                rs.thread = None
+                break
+            break
 
     def init_workspace(self, target_dir: FilePath | None = None) -> WorkspaceInitResult:
         """Initialize local .psdtimelapse workspace with XDG symlinks."""
@@ -544,8 +674,10 @@ def _system_orchestrator_publish_terminal(
         rs.state = stage
         rs.last_snapshot = snapshot
         rs.last_result = result
+        rs.results[result.run_id] = result
         rs.active_run_id = None
         rs.thread = None
+        self._drain_queue()
     self._done_event.set()
     self._evidence.record_progress(snapshot)
     self._evidence.flush(result.run_id)

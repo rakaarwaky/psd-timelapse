@@ -7,10 +7,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { Footer } from "../src/surface_footer_component";
-import type {
-  FooterLink,
-  FooterProps,
-} from "../src/surface_footer_component";
+import type { FooterLink, FooterProps } from "../src/surface_footer_component";
 
 const defaultLinks: FooterLink[] = [
   { label: "Docs", href: "#docs" },
@@ -62,7 +59,9 @@ describe("Footer unit", () => {
 
   it("renders empty quick links when none provided", () => {
     renderFooter({ quickLinks: [] });
-    expect(screen.queryByRole("link", { name: "Docs" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Docs" }),
+    ).not.toBeInTheDocument();
   });
 
   it("renders custom status label", () => {

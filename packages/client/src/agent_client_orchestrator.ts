@@ -11,9 +11,7 @@
  * protocol, mapping wire payloads to domain VOs in the output.
  */
 
-import type {
-  IClientAggregate,
-} from "../../shared/src/client/contract_client_aggregate.js";
+import type { IClientAggregate } from "../../shared/src/client/contract_client_aggregate.js";
 import type {
   IClientInspectProtocol,
   IClientRenderProtocol,
@@ -109,7 +107,9 @@ export class ClientOrchestrator implements IClientAggregate {
 
   // ─── Dispatch cases ───
 
-  private async doInspect(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+  private async doInspect(
+    input: ClientExecuteInput,
+  ): Promise<ClientExecuteOutput> {
     const inputPath = input.inputPath?.value ?? "";
     const signal = input.signal;
     const payload = await this.inspectCapability.inspectPsd(
@@ -122,7 +122,9 @@ export class ClientOrchestrator implements IClientAggregate {
     };
   }
 
-  private async doInspectFull(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+  private async doInspectFull(
+    input: ClientExecuteInput,
+  ): Promise<ClientExecuteOutput> {
     const inputPath = input.inputPath?.value ?? "";
     const payload = await this.inspectCapability.inspectPsd(
       { input_path: inputPath },
@@ -137,21 +139,28 @@ export class ClientOrchestrator implements IClientAggregate {
     };
   }
 
-  private async doStartRender(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+  private async doStartRender(
+    input: ClientExecuteInput,
+  ): Promise<ClientExecuteOutput> {
     const inputPath = input.inputPath?.value ?? "";
     const outputPath = input.outputPath?.value ?? null;
     const request =
       outputPath !== undefined && outputPath !== null
         ? { input_path: inputPath, output_path: outputPath }
         : { input_path: inputPath };
-    const payload = await this.renderCapability.startRender(request, input.signal);
+    const payload = await this.renderCapability.startRender(
+      request,
+      input.signal,
+    );
     return {
       operation: "start_render",
       handle: this.mapRunHandleToHandle(payload),
     };
   }
 
-  private async doCheckProgress(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+  private async doCheckProgress(
+    input: ClientExecuteInput,
+  ): Promise<ClientExecuteOutput> {
     const runId = input.runId ?? { value: "" };
     const payload = await this.renderCapability.getView(runId, input.signal);
     return {
@@ -160,27 +169,42 @@ export class ClientOrchestrator implements IClientAggregate {
     };
   }
 
-  private async doFetchResult(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+  private async doFetchResult(
+    input: ClientExecuteInput,
+  ): Promise<ClientExecuteOutput> {
     const runId = input.runId ?? { value: "" };
-    const payload = await this.renderCapability.getOutputMeta(runId, input.signal);
+    const payload = await this.renderCapability.getOutputMeta(
+      runId,
+      input.signal,
+    );
     return {
       operation: "fetch_result",
       outputMeta: this.mapOutputMetaToVO(payload),
     };
   }
 
-  private async doCancel(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+  private async doCancel(
+    input: ClientExecuteInput,
+  ): Promise<ClientExecuteOutput> {
     const runId = input.runId ?? { value: "" };
-    const payload = await this.renderCapability.cancelRender(runId, input.signal);
+    const payload = await this.renderCapability.cancelRender(
+      runId,
+      input.signal,
+    );
     return {
       operation: "cancel",
       cancelled: { value: payload.cancelled },
     };
   }
 
-  private async doRetry(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+  private async doRetry(
+    input: ClientExecuteInput,
+  ): Promise<ClientExecuteOutput> {
     const runId = input.runId ?? { value: "" };
-    const payload = await this.renderCapability.retryRender(runId, input.signal);
+    const payload = await this.renderCapability.retryRender(
+      runId,
+      input.signal,
+    );
     return {
       operation: "retry",
       handle: this.mapRunHandleToHandle(payload),
@@ -241,7 +265,9 @@ export class ClientOrchestrator implements IClientAggregate {
     };
   }
 
-  private async doProbeHealth(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+  private async doProbeHealth(
+    input: ClientExecuteInput,
+  ): Promise<ClientExecuteOutput> {
     const payload = await this.systemCapability.getHealth(input.signal);
     return {
       operation: "probe_health",
@@ -249,7 +275,9 @@ export class ClientOrchestrator implements IClientAggregate {
     };
   }
 
-  private async doLoadConfig(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+  private async doLoadConfig(
+    input: ClientExecuteInput,
+  ): Promise<ClientExecuteOutput> {
     const payload = await this.systemCapability.getConfig(input.signal);
     return {
       operation: "load_config",
@@ -257,7 +285,9 @@ export class ClientOrchestrator implements IClientAggregate {
     };
   }
 
-  private async doDownloadOutput(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+  private async doDownloadOutput(
+    input: ClientExecuteInput,
+  ): Promise<ClientExecuteOutput> {
     const runId = input.runId ?? { value: "" };
     const blob = await this.renderCapability.getOutput(runId, input.signal);
     return {
@@ -270,7 +300,9 @@ export class ClientOrchestrator implements IClientAggregate {
     };
   }
 
-  private async doListCompletedRuns(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+  private async doListCompletedRuns(
+    input: ClientExecuteInput,
+  ): Promise<ClientExecuteOutput> {
     const items = await this.renderCapability.listCompletedRuns(input.signal);
     return {
       operation: "list_completed_runs",
@@ -283,7 +315,9 @@ export class ClientOrchestrator implements IClientAggregate {
     };
   }
 
-  private async doUploadFile(input: ClientExecuteInput): Promise<ClientExecuteOutput> {
+  private async doUploadFile(
+    input: ClientExecuteInput,
+  ): Promise<ClientExecuteOutput> {
     const file = input.file;
     if (!file) {
       return { operation: "upload_file", uploadPath: { value: "" } };
@@ -302,7 +336,10 @@ export class ClientOrchestrator implements IClientAggregate {
   // ─── Block 2: Module Contract ───
   // These delegate to execute() and unwrap the relevant output field.
 
-  async inspect(inputPath: string, signal?: AbortSignal): Promise<PsdDocumentInfoVO> {
+  async inspect(
+    inputPath: string,
+    signal?: AbortSignal,
+  ): Promise<PsdDocumentInfoVO> {
     const result = await this.execute({
       operation: "inspect",
       inputPath: { value: inputPath },
@@ -311,7 +348,10 @@ export class ClientOrchestrator implements IClientAggregate {
     return result.info!;
   }
 
-  async inspectFull(inputPath: string, signal?: AbortSignal): Promise<InspectFullVO> {
+  async inspectFull(
+    inputPath: string,
+    signal?: AbortSignal,
+  ): Promise<InspectFullVO> {
     const result = await this.execute({
       operation: "inspect_full",
       inputPath: { value: inputPath },
@@ -334,7 +374,10 @@ export class ClientOrchestrator implements IClientAggregate {
     return result.handle!;
   }
 
-  async checkProgress(runId: string, signal?: AbortSignal): Promise<ProgressSnapshotVO> {
+  async checkProgress(
+    runId: string,
+    signal?: AbortSignal,
+  ): Promise<ProgressSnapshotVO> {
     const result = await this.execute({
       operation: "check_progress",
       runId: { value: runId },
@@ -343,7 +386,10 @@ export class ClientOrchestrator implements IClientAggregate {
     return result.progress!;
   }
 
-  async fetchResult(runId: string, signal?: AbortSignal): Promise<RenderOutputMetaVO> {
+  async fetchResult(
+    runId: string,
+    signal?: AbortSignal,
+  ): Promise<RenderOutputMetaVO> {
     const result = await this.execute({
       operation: "fetch_result",
       runId: { value: runId },
@@ -361,7 +407,10 @@ export class ClientOrchestrator implements IClientAggregate {
     return result.cancelled?.value ?? false;
   }
 
-  async retry(runId: string, signal?: AbortSignal): Promise<RenderExecutionHandle> {
+  async retry(
+    runId: string,
+    signal?: AbortSignal,
+  ): Promise<RenderExecutionHandle> {
     const result = await this.execute({
       operation: "retry",
       runId: { value: runId },
@@ -417,25 +466,40 @@ export class ClientOrchestrator implements IClientAggregate {
     };
   }
 
-  async listCompletedRuns(signal?: AbortSignal): Promise<readonly RenderCompletedVO[]> {
-    const result = await this.execute({ operation: "list_completed_runs", signal });
+  async listCompletedRuns(
+    signal?: AbortSignal,
+  ): Promise<readonly RenderCompletedVO[]> {
+    const result = await this.execute({
+      operation: "list_completed_runs",
+      signal,
+    });
     return result.completedRuns!;
   }
 
-  async uploadFile(file: File, signal?: AbortSignal): Promise<{ path: string }> {
-    const result = await this.execute({ operation: "upload_file", file, signal });
+  async uploadFile(
+    file: File,
+    signal?: AbortSignal,
+  ): Promise<{ path: string }> {
+    const result = await this.execute({
+      operation: "upload_file",
+      file,
+      signal,
+    });
     return { path: result.uploadPath?.value ?? "" };
   }
 
   // ─── Block 3: Module Helpers ───
 
-  private mapInspectResponse(payload: InspectResponsePayload): PsdDocumentInfoVO {
+  private mapInspectResponse(
+    payload: InspectResponsePayload,
+  ): PsdDocumentInfoVO {
     const summary = payload.summary;
     const width = typeof summary.width === "number" ? summary.width : 0;
     const height = typeof summary.height === "number" ? summary.height : 0;
-    const topLevel = typeof summary.top_level_count === "number"
-      ? summary.top_level_count
-      : payload.layer_count;
+    const topLevel =
+      typeof summary.top_level_count === "number"
+        ? summary.top_level_count
+        : payload.layer_count;
 
     return {
       has_layers: payload.layer_count > 0,
@@ -446,7 +510,9 @@ export class ClientOrchestrator implements IClientAggregate {
     };
   }
 
-  private mapRunHandleToHandle(payload: RunHandleResponsePayload): RenderExecutionHandle {
+  private mapRunHandleToHandle(
+    payload: RunHandleResponsePayload,
+  ): RenderExecutionHandle {
     return {
       runId: { value: payload.run_id },
       state: payload.state as PipelineStageVO,
@@ -454,7 +520,9 @@ export class ClientOrchestrator implements IClientAggregate {
     };
   }
 
-  private mapViewToProgressSnapshot(payload: RunViewResponsePayload): ProgressSnapshotVO {
+  private mapViewToProgressSnapshot(
+    payload: RunViewResponsePayload,
+  ): ProgressSnapshotVO {
     return {
       run_id: payload.run_id,
       stage: payload.stage as PipelineStageVO,
@@ -465,7 +533,9 @@ export class ClientOrchestrator implements IClientAggregate {
     };
   }
 
-  private mapProgressPayloadToSnapshot(payload: ProgressResponsePayload): ProgressSnapshotVO {
+  private mapProgressPayloadToSnapshot(
+    payload: ProgressResponsePayload,
+  ): ProgressSnapshotVO {
     return {
       run_id: payload.run_id,
       stage: payload.stage,
@@ -476,7 +546,9 @@ export class ClientOrchestrator implements IClientAggregate {
     };
   }
 
-  private mapOutputMetaToVO(payload: OutputMetaResponsePayload): RenderOutputMetaVO {
+  private mapOutputMetaToVO(
+    payload: OutputMetaResponsePayload,
+  ): RenderOutputMetaVO {
     return {
       available: payload.available,
       video_path: payload.video_path,

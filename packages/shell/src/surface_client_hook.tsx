@@ -19,7 +19,10 @@ import {
   type ReactNode,
 } from "react";
 import type { IClientAggregate } from "@shared/client/contract_client_aggregate";
-import type { ProgressSnapshotVO, RenderOutputMetaVO } from "@shared/client/taxonomy_client_vo";
+import type {
+  ProgressSnapshotVO,
+  RenderOutputMetaVO,
+} from "@shared/client/taxonomy_client_vo";
 
 /**
  * Error thrown when a hook requires a `ClientProvider` ancestor but none
@@ -40,12 +43,17 @@ export interface ClientProviderProps {
 }
 
 export function ClientProvider({ client, children }: ClientProviderProps) {
-  return <ClientContext.Provider value={client}>{children}</ClientContext.Provider>;
+  return (
+    <ClientContext.Provider value={client}>{children}</ClientContext.Provider>
+  );
 }
 
 export function useClient(): IClientAggregate {
   const client = useContext(ClientContext);
-  if (!client) throw new ClientProviderMissingError("useClient must be used within a ClientProvider");
+  if (!client)
+    throw new ClientProviderMissingError(
+      "useClient must be used within a ClientProvider",
+    );
   return client;
 }
 
@@ -83,41 +91,50 @@ export function useRenderProgress(
     let unsubscribe: (() => void) | undefined;
     const controller = new AbortController();
 
-    void aggregate.execute({
-      operation: "watch_progress",
-      runId: { value: runId },
-      signal: controller.signal,
-      onStatus: (status) => setState((prev) => ({ ...prev, status })),
-      onState: (stageObj) => setState((prev) => ({ ...prev, stage: stageObj.stage })),
-      onProgress: (snapshot) => {
-        setState((prev) => ({ ...prev, progress: snapshot, error: null }));
-      },
-      onComplete: (meta) => {
-        setState((prev) => ({ ...prev, result: meta, error: null, status: "closed" }));
-      },
-      onError: (err) => {
+    void aggregate
+      .execute({
+        operation: "watch_progress",
+        runId: { value: runId },
+        signal: controller.signal,
+        onStatus: (status) => setState((prev) => ({ ...prev, status })),
+        onState: (stageObj) =>
+          setState((prev) => ({ ...prev, stage: stageObj.stage })),
+        onProgress: (snapshot) => {
+          setState((prev) => ({ ...prev, progress: snapshot, error: null }));
+        },
+        onComplete: (meta) => {
+          setState((prev) => ({
+            ...prev,
+            result: meta,
+            error: null,
+            status: "closed",
+          }));
+        },
+        onError: (err) => {
+          setState((prev) => ({
+            ...prev,
+            error: err,
+            progress: null,
+            stage: null,
+            status: "error",
+          }));
+        },
+      })
+      .then((output) => {
+        if (disposed) {
+          output.unsubscribe?.();
+        } else {
+          unsubscribe = output.unsubscribe;
+        }
+      })
+      .catch((err: unknown) => {
+        if (disposed) return;
         setState((prev) => ({
           ...prev,
-          error: err,
-          progress: null,
-          stage: null,
+          error: err instanceof Error ? err : new Error(String(err)),
           status: "error",
         }));
-      },
-    }).then((output) => {
-      if (disposed) {
-        output.unsubscribe?.();
-      } else {
-        unsubscribe = output.unsubscribe;
-      }
-    }).catch((err: unknown) => {
-      if (disposed) return;
-      setState((prev) => ({
-        ...prev,
-        error: err instanceof Error ? err : new Error(String(err)),
-        status: "error",
-      }));
-    });
+      });
 
     return () => {
       disposed = true;

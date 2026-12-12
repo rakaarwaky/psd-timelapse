@@ -3,13 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import cast
 
 from modules.scripting.src.contract_scripting_aggregate import ScriptingAggregate
 from modules.scripting.src.taxonomy_scripting_vo import (
-    LayerClassificationVO,
-    LayerVO,
-    PsdInfoVO,
     ScriptingOperationVO,
     ScriptingRequestVO,
     TimelineConfigVO,
@@ -34,7 +30,9 @@ class ScriptingCommand:
                 psd_path=file_path,
             )
         )
-        layers = cast(list[LayerVO], response.layers)
+        layers = response.layers
+        if layers is None:
+            raise RuntimeError("parse_psd returned no layers")
         print(f"Parsed {len(layers)} layers from {file_path.value}:")
         for index, layer in enumerate(layers, start=1):
             print(f"  {index}. {layer.display_name}")
@@ -48,7 +46,9 @@ class ScriptingCommand:
                 psd_path=file_path,
             )
         )
-        info = cast(PsdInfoVO, response.psd_info)
+        info = response.psd_info
+        if info is None:
+            raise RuntimeError("validate_psd returned no PSD info")
         print(f"Validated {file_path.value}")
         print(f"  Canvas : {info.width} x {info.height} px")
         print(
@@ -65,16 +65,18 @@ class ScriptingCommand:
                 psd_path=file_path,
             )
         )
-        layers = cast(list[LayerVO], parse_response.layers)
+        layers = parse_response.layers
+        if layers is None:
+            raise RuntimeError("parse_psd returned no layers")
         classify_response = self._orchestrator.execute(
             ScriptingRequestVO(
                 operation=ScriptingOperationVO.CLASSIFY_LAYERS,
                 layers=layers,
             )
         )
-        classifications = cast(
-            list[LayerClassificationVO], classify_response.classifications
-        )
+        classifications = classify_response.classifications
+        if classifications is None:
+            raise RuntimeError("classify_layers returned no classifications")
         print(f"Classified {len(classifications)} layers:")
         for index, classification in enumerate(classifications, start=1):
             print(

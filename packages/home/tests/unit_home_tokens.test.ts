@@ -100,10 +100,7 @@ describe("PT design tokens in styles.css", () => {
     // (the dashboard block precedes it); target it via its comment marker.
     const marker = css.indexOf("/* Design tokens: pt");
     const start = css.indexOf(":root", marker);
-    const rootBlock = css.slice(
-      start,
-      css.indexOf("}", start),
-    );
+    const rootBlock = css.slice(start, css.indexOf("}", start));
     for (const t of TOKENS) {
       expect(rootBlock, `token ${t} missing from :root`).toContain(t);
     }

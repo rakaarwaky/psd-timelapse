@@ -33,13 +33,23 @@ describe("HeaderMenu passive surface", () => {
   it("renders the brand and navigation from props", () => {
     renderHeader();
 
-    expect(screen.getByRole("banner", { name: "Site header" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("banner", { name: "Site header" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("PSD Timelapse")).toBeInTheDocument();
     expect(screen.getByText("motion_photos_on")).toBeInTheDocument();
-    const navigation = screen.getByRole("navigation", { name: "Main navigation" });
-    expect(within(navigation).getByRole("link", { name: /Studio/ })).toHaveAttribute("href", "#studio");
-    expect(within(navigation).getByRole("link", { name: /Queue/ })).toHaveAttribute("href", "#queue");
-    expect(within(navigation).getByRole("link", { name: /Gallery/ })).toHaveAttribute("href", "#gallery");
+    const navigation = screen.getByRole("navigation", {
+      name: "Main navigation",
+    });
+    expect(
+      within(navigation).getByRole("link", { name: /Studio/ }),
+    ).toHaveAttribute("href", "#studio");
+    expect(
+      within(navigation).getByRole("link", { name: /Queue/ }),
+    ).toHaveAttribute("href", "#queue");
+    expect(
+      within(navigation).getByRole("link", { name: /Gallery/ }),
+    ).toHaveAttribute("href", "#gallery");
   });
 
   it("shows a plural queue badge and hides it when the queue is empty", () => {
@@ -64,10 +74,18 @@ describe("HeaderMenu passive surface", () => {
       ],
     });
 
-    const navigation = screen.getByRole("navigation", { name: "Main navigation" });
-    expect(within(navigation).getByRole("link", { name: /Gallery/ })).toHaveAttribute("aria-current", "page");
-    expect(within(navigation).getByRole("link", { name: "Help" })).toHaveAttribute("aria-current", "page");
-    expect(within(navigation).getByRole("link", { name: /Studio/ })).not.toHaveAttribute("aria-current");
+    const navigation = screen.getByRole("navigation", {
+      name: "Main navigation",
+    });
+    expect(
+      within(navigation).getByRole("link", { name: /Gallery/ }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(
+      within(navigation).getByRole("link", { name: "Help" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(
+      within(navigation).getByRole("link", { name: /Studio/ }),
+    ).not.toHaveAttribute("aria-current");
   });
 
   it("does not render a user profile chip even when `user` is supplied", () => {
@@ -86,7 +104,9 @@ describe("HeaderMenu passive surface", () => {
     );
     // Profile chip removed; only the glass login/logout action is rendered.
     expect(screen.queryByText("Ada Lovelace")).not.toBeInTheDocument();
-    expect(screen.queryByText("Studio", { selector: ".pt-header-user-plan" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Studio", { selector: ".pt-header-user-plan" }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText("AL")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /log in/i })).toBeInTheDocument();
   });
@@ -94,9 +114,16 @@ describe("HeaderMenu passive surface", () => {
   it("exposes mobile menu state and the mobile navigation when open", () => {
     renderHeader({ isMobileMenuOpen: true });
 
-    expect(screen.getByRole("banner", { name: "Site header" })).toHaveAttribute("data-mobile-menu", "open");
-    const navigation = screen.getByRole("navigation", { name: "Mobile navigation" });
-    expect(within(navigation).getByRole("link", { name: /Gallery/ })).toHaveAttribute("href", "#gallery");
+    expect(screen.getByRole("banner", { name: "Site header" })).toHaveAttribute(
+      "data-mobile-menu",
+      "open",
+    );
+    const navigation = screen.getByRole("navigation", {
+      name: "Mobile navigation",
+    });
+    expect(
+      within(navigation).getByRole("link", { name: /Gallery/ }),
+    ).toHaveAttribute("href", "#gallery");
     expect(screen.getAllByLabelText("2 items in queue")).toHaveLength(2);
   });
 
@@ -113,20 +140,30 @@ describe("HeaderMenu passive surface", () => {
   it("reflects the open state on the toggle and header when the menu is open", () => {
     renderHeader({ isMobileMenuOpen: true, onMenuToggle: vi.fn() });
 
-    expect(screen.getByRole("button", { name: /close menu/i })).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("banner", { name: "Site header" })).toHaveAttribute("data-mobile-menu", "open");
+    expect(screen.getByRole("button", { name: /close menu/i })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(screen.getByRole("banner", { name: "Site header" })).toHaveAttribute(
+      "data-mobile-menu",
+      "open",
+    );
   });
 
   it("renders without a toggle control when no callback is supplied", () => {
     renderHeader();
-    expect(screen.queryByRole("button", { name: /menu/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /menu/i }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows a glass 'Log in' when logged out and switches to 'Log out' when logged in (no profile chip)", () => {
     const { rerender } = renderHeader({ isLoggedIn: false });
     const loginBtn = screen.getByRole("button", { name: /log in/i });
     expect(loginBtn).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /log out/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /log out/i }),
+    ).not.toBeInTheDocument();
     // Glass styling applied; hardcoded profile chip removed.
     expect(loginBtn.className).toContain("pt-header-login");
     expect(loginBtn.className).toContain("pt-glass");
@@ -147,7 +184,9 @@ describe("HeaderMenu passive surface", () => {
     );
     const logoutBtn = screen.getByRole("button", { name: /log out/i });
     expect(logoutBtn).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /log in/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /log in/i }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText("Devin Atelier")).not.toBeInTheDocument();
     expect(logoutBtn.className).toContain("pt-header-login");
     expect(logoutBtn.className).toContain("pt-glass");
@@ -174,8 +213,12 @@ describe("HeaderMenu passive surface", () => {
     // styles.css (out of scope). This is a render-smoke test across open/closed states.
     for (const isMobileMenuOpen of [false, true]) {
       const { unmount } = renderHeader({ isMobileMenuOpen });
-      expect(screen.getByRole("banner", { name: "Site header" })).toBeInTheDocument();
-      expect(screen.getByRole("navigation", { name: "Main navigation" })).toBeInTheDocument();
+      expect(
+        screen.getByRole("banner", { name: "Site header" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("navigation", { name: "Main navigation" }),
+      ).toBeInTheDocument();
       unmount();
     }
   });

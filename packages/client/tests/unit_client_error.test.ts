@@ -154,14 +154,19 @@ describe("NetworkConnectionError", () => {
 
   it("preserves optional cause parameter", () => {
     const cause = new TypeError("Failed to fetch");
-    const error = new NetworkConnectionError({ value: "Fetch failure" }, { value: cause });
+    const error = new NetworkConnectionError(
+      { value: "Fetch failure" },
+      { value: cause },
+    );
     expect(error.cause).toBe(cause);
   });
 });
 
 describe("ServerStreamError", () => {
   it("inherits from ClientError and sets retryable to true", () => {
-    const error = new ServerStreamError({ value: "SSE connection closed unexpectedly" });
+    const error = new ServerStreamError({
+      value: "SSE connection closed unexpectedly",
+    });
     expect(error).toBeInstanceOf(Error);
     expect(error).toBeInstanceOf(ClientError);
     expect(error).toBeInstanceOf(ServerStreamError);
@@ -173,7 +178,10 @@ describe("ServerStreamError", () => {
 
   it("preserves optional cause parameter", () => {
     const cause = new Error("Stream aborted");
-    const error = new ServerStreamError({ value: "Stream failure" }, { value: cause });
+    const error = new ServerStreamError(
+      { value: "Stream failure" },
+      { value: cause },
+    );
     expect(error.cause).toBe(cause);
   });
 });

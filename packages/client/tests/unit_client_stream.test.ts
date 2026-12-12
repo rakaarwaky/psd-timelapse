@@ -7,7 +7,10 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClientStream } from "../src/capabilities_client_stream.js";
-import { ApiTransportError, ServerStreamError } from "../../shared/src/client/taxonomy_client_error.js";
+import {
+  ApiTransportError,
+  ServerStreamError,
+} from "../../shared/src/client/taxonomy_client_error.js";
 
 function sseText(frames: string): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
@@ -26,7 +29,11 @@ function sseResponse(frames: string, status = 200): Response {
   });
 }
 
-function errorJsonResponse(status: number, code: string, message: string): Response {
+function errorJsonResponse(
+  status: number,
+  code: string,
+  message: string,
+): Response {
   return new Response(JSON.stringify({ error: { code, message } }), {
     status,
     headers: { "Content-Type": "application/json" },
@@ -247,7 +254,9 @@ describe("ClientStream", () => {
       await waitMicrotask();
 
       const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-      expect((init.headers as Record<string, string>).Accept).toBe("text/event-stream");
+      expect((init.headers as Record<string, string>).Accept).toBe(
+        "text/event-stream",
+      );
     });
 
     it("builds correct URL with run_id", async () => {

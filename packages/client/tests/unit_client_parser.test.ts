@@ -20,7 +20,7 @@ describe("parseSseChunk", () => {
   });
 
   it("parses event, id, and data fields", () => {
-    const chunk = "event: progress\nid: evt-123\ndata: {\"percent\":50}\n\n";
+    const chunk = 'event: progress\nid: evt-123\ndata: {"percent":50}\n\n';
     const result = parseSseChunk(chunk);
     expect(result).toEqual([
       {
@@ -98,7 +98,9 @@ describe("parseJsonSafely", () => {
   });
 
   it("returns fallback on invalid or truncated JSON syntax", () => {
-    expect(parseJsonSafely('{"truncated":', { fallback: true })).toEqual({ fallback: true });
+    expect(parseJsonSafely('{"truncated":', { fallback: true })).toEqual({
+      fallback: true,
+    });
     expect(parseJsonSafely("{invalid: json}", null)).toBeNull();
     expect(parseJsonSafely("", "default")).toBe("default");
   });
@@ -142,13 +144,19 @@ describe("normalizeErrorEnvelope", () => {
   });
 
   it("maps retryable statuses 408, 425, and 429 to retryable=true", () => {
-    const err408 = normalizeErrorEnvelope(408, { error: { code: "TIMEOUT", message: "Timeout" } });
+    const err408 = normalizeErrorEnvelope(408, {
+      error: { code: "TIMEOUT", message: "Timeout" },
+    });
     expect(err408.retryable.value).toBe(true);
 
-    const err425 = normalizeErrorEnvelope(425, { error: { code: "TOO_EARLY", message: "Too early" } });
+    const err425 = normalizeErrorEnvelope(425, {
+      error: { code: "TOO_EARLY", message: "Too early" },
+    });
     expect(err425.retryable.value).toBe(true);
 
-    const err429 = normalizeErrorEnvelope(429, { error: { code: "RATE_LIMITED", message: "Slow down" } });
+    const err429 = normalizeErrorEnvelope(429, {
+      error: { code: "RATE_LIMITED", message: "Slow down" },
+    });
     expect(err429.retryable.value).toBe(true);
   });
 

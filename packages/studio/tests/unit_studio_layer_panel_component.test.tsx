@@ -28,7 +28,9 @@ const REAL_LAYERS: readonly StudioLayerRow[] = [
   },
 ];
 
-function renderPanel(props: Partial<Parameters<typeof StudioLayerPanel>[0]> = {}) {
+function renderPanel(
+  props: Partial<Parameters<typeof StudioLayerPanel>[0]> = {},
+) {
   const base = {
     layers: REAL_LAYERS,
     ...props,
@@ -55,12 +57,12 @@ describe("StudioLayerPanel — real layer rows", () => {
 describe("StudioLayerPanel — empty state when no PSD imported", () => {
   it("shows the empty-state message and no fake layers when no layers provided", () => {
     renderPanel({ layers: undefined });
-    expect(
-      screen.getByText(/No PSD imported yet/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/No PSD imported yet/)).toBeInTheDocument();
     // No placeholder layer rows are rendered without a live payload.
     expect(screen.queryByText("Collar & Neck Ribbing")).not.toBeInTheDocument();
-    expect(screen.queryByText("Base Fabric Body Silhouette")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Base Fabric Body Silhouette"),
+    ).not.toBeInTheDocument();
     // Layer count badge reflects zero layers.
     expect(screen.getByText("0")).toBeInTheDocument();
   });
@@ -119,7 +121,9 @@ describe("StudioLayerPanel — layer action menu and drag-and-drop (Issue #309)"
 
     const menu = screen.getByRole("menu");
     expect(menu).toBeInTheDocument();
-    expect(screen.getByTestId("studio-layer-remove-layer-0")).toHaveTextContent("Remove");
+    expect(screen.getByTestId("studio-layer-remove-layer-0")).toHaveTextContent(
+      "Remove",
+    );
   });
 
   it("clicking Remove invokes onRemoveLayer with layer ID, stops propagation, and closes menu", () => {

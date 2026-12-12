@@ -23,13 +23,9 @@ from modules.animator.src.contract_animator_protocol import (
     IAnimatorProtocol,
 )
 from modules.animator.src.utility_animator_silk_easing import silk_ease
-from modules.compositor.src.contract_design_mockup_protocol import (
+from modules.compositor.src.contract_compositor_protocol import (
     IDesignMockupProtocol,
-)
-from modules.compositor.src.contract_interaction_ui_protocol import (
     IInteractionUIProtocol,
-)
-from modules.compositor.src.contract_photoshop_ui_protocol import (
     IPhotoshopUIProtocol,
 )
 from modules.compositor.src.taxonomy_compositor_constant import (

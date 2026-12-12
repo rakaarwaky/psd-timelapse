@@ -3,7 +3,7 @@
 import logging
 from typing import Any, Final
 
-from modules.renderer.src.contract_render_context_protocol import (
+from modules.renderer.src.contract_renderer_protocol import (
     IRenderContextProtocol,
 )
 from modules.renderer.src.taxonomy_renderer_vo import (

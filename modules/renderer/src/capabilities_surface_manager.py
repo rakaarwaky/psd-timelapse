@@ -17,7 +17,7 @@ from modules.compositor.src.taxonomy_compositor_constant import (
 from modules.compositor.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
 )
-from modules.renderer.src.contract_surface_manager_protocol import (
+from modules.renderer.src.contract_renderer_protocol import (
     ISurfaceManagerProtocol,
 )
 from modules.renderer.src.taxonomy_renderer_constant import (

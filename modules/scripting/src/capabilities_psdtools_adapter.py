@@ -10,10 +10,9 @@ from collections.abc import Iterable, Sized
 from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
-    import numpy as np
     from psd_tools.api.layers import Layer
 
-from modules.scripting.src.contract_psd_reader_protocol import IPsdInputProtocol
+from modules.scripting.src.contract_scripting_protocol import IPsdInputProtocol
 from modules.scripting.src.taxonomy_scripting_error import (
     PsdParseError,
     PsdValidationError,
@@ -233,7 +232,7 @@ class CapabilitiesPsdToolsAdapter(IPsdInputProtocol):
         for index, layer in enumerate(parent_node):
             logger.debug("Parsed layer %d/%d: %s", index, total, layer.name)
             layer_id = self._generate_layer_id(layer, index, depth)
-            left, top, width, height = self._extract_bbox(layer.bbox)
+            left, top, width, height = extract_bbox(layer.bbox)
             if width == 0 or height == 0:
                 raise PsdValidationError(
                     f"Layer '{layer.name or layer_id}' has no usable bounds "
@@ -241,9 +240,9 @@ class CapabilitiesPsdToolsAdapter(IPsdInputProtocol):
                 )
             # Rasterize the alpha channel ONCE and share it between both
             # geometry passes (was: topil() up to twice per layer).
-            alpha = self._layer_alpha(layer)
+            alpha = layer_alpha(layer)
             content_left, content_top, content_width, content_height = (
-                self._tight_content_bbox(layer, alpha)
+                tight_content_bbox(layer, alpha=alpha)
             )
             if content_width == 0 or content_height == 0:
                 content_left, content_top, content_width, content_height = (
@@ -252,8 +251,8 @@ class CapabilitiesPsdToolsAdapter(IPsdInputProtocol):
                     width,
                     height,
                 )
-            oriented_major, oriented_minor, oriented_angle = self._oriented_extent(
-                layer, alpha
+            oriented_major, oriented_minor, oriented_angle = oriented_extent(
+                layer, alpha=alpha
             )
             if oriented_major == 0 or oriented_minor == 0:
                 oriented_major, oriented_minor, oriented_angle = (
@@ -263,7 +262,7 @@ class CapabilitiesPsdToolsAdapter(IPsdInputProtocol):
                 )
 
             dto = PsdLayerDataVO(
-                name=self._sanitize_name(layer.name) or f"Layer_{layer_id}",
+                name=sanitize_name(layer.name) or f"Layer_{layer_id}",
                 layer_id=layer_id,
                 is_visible=bool(layer.visible),
                 left=left,
@@ -302,18 +301,12 @@ class CapabilitiesPsdToolsAdapter(IPsdInputProtocol):
         mask = getattr(layer, "mask", None)
         if mask is None:
             return None
-        # psd-tools Mask.has_real is a method (Mask.has_real() -> bool); a
-        # stand-in modeling the mirror slip exposes it as a property. Read it
-        # as a bool either way; missing or a property resolving to False both
-        # mean "no real mask".
         has_real = getattr(mask, "has_real", None)
         if has_real is None:
             return None
-        if callable(has_real):
-            has_real = has_real()
-        if not has_real:
+        if not has_real():
             return None
-        if mask.disabled:
+        if getattr(mask, "disabled", False):
             return None
         return f"{layer_id}-mask.png"
 
@@ -324,32 +317,6 @@ class CapabilitiesPsdToolsAdapter(IPsdInputProtocol):
         if isinstance(layer_id, int) and layer_id >= 0:
             return f"layer_{layer_id}"
         return f"layer_{depth}_{index}"
-
-    @staticmethod
-    def _sanitize_name(raw: object) -> str:
-        return sanitize_name(raw)
-
-    @staticmethod
-    def _extract_bbox(
-        bbox: tuple[int, int, int, int] | None,
-    ) -> tuple[int, int, int, int]:
-        return extract_bbox(bbox)
-
-    @staticmethod
-    def _layer_alpha(layer: Layer) -> np.ndarray | None:
-        return layer_alpha(layer)
-
-    @staticmethod
-    def _tight_content_bbox(
-        layer: Layer, alpha: np.ndarray | None = None
-    ) -> tuple[int, int, int, int]:
-        return tight_content_bbox(layer, alpha=alpha)
-
-    @staticmethod
-    def _oriented_extent(
-        layer: Layer, alpha: np.ndarray | None = None
-    ) -> tuple[float, float, float]:
-        return oriented_extent(layer, alpha=alpha)
 
 
 __all__ = ["CapabilitiesPsdToolsAdapter"]

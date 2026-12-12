@@ -6,13 +6,7 @@
  * downloadOutputAggregate, and revokes on close.
  */
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  createElement,
-} from "react";
+import { useCallback, useEffect, useRef, useState, createElement } from "react";
 
 import type {
   GalleryFeatured,
@@ -57,7 +51,11 @@ export function GalleryContainer() {
     try {
       const runs = await listCompletedRunsAggregate(client);
       const mapped: GalleryItem[] = runs.map((r) => {
-        const stem = r.inputPath.split("/").pop()?.replace(/\.psd$/i, "") ?? r.runId;
+        const stem =
+          r.inputPath
+            .split("/")
+            .pop()
+            ?.replace(/\.psd$/i, "") ?? r.runId;
         return {
           id: r.runId,
           title: stem,
@@ -79,7 +77,11 @@ export function GalleryContainer() {
       setState({ status: "ready", items: mapped, featured });
     } catch (e) {
       const message = e instanceof Error ? e.message : "Unknown error";
-      setState({ status: "error", items: [], error: { code: "LOAD_FAILED", message } });
+      setState({
+        status: "error",
+        items: [],
+        error: { code: "LOAD_FAILED", message },
+      });
     }
   }, [client]);
 
@@ -108,7 +110,8 @@ export function GalleryContainer() {
         setState((prev) => {
           const items = prev.items.map((item) => {
             if (item.id === id) return { ...item, videoUrl: url };
-            if (evictedId && item.id === evictedId) return { ...item, videoUrl: undefined };
+            if (evictedId && item.id === evictedId)
+              return { ...item, videoUrl: undefined };
             return item;
           });
           let featured = prev.featured;

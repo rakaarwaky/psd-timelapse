@@ -25,11 +25,14 @@ const STEP_C: HomeWorkflowStepProps = {
   body: "Encode H.264 timelapse to MP4.",
 };
 
-function renderWorkflow(props: Partial<{ steps: HomeWorkflowStepProps[] }> = {}) {
+function renderWorkflow(
+  props: Partial<{ steps: HomeWorkflowStepProps[] }> = {},
+) {
   const base = {
     eyebrow: "Workflow",
     heading: "PSD to Video",
-    description: "Render your layered Photoshop document into an MP4 timelapse.",
+    description:
+      "Render your layered Photoshop document into an MP4 timelapse.",
     steps: [STEP_A, STEP_B, STEP_C],
     ...props,
   };
@@ -47,8 +50,14 @@ describe("HomeWorkflow unit", () => {
   it("renders eyebrow, heading, description, and all steps", () => {
     renderWorkflow();
     expect(screen.getByText("Workflow")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "PSD to Video" })).toBeInTheDocument();
-    expect(screen.getByText("Render your layered Photoshop document into an MP4 timelapse.")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "PSD to Video" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Render your layered Photoshop document into an MP4 timelapse.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByText("01")).toBeInTheDocument();
     expect(screen.getByText("02")).toBeInTheDocument();
     expect(screen.getByText("03")).toBeInTheDocument();
@@ -57,14 +66,22 @@ describe("HomeWorkflow unit", () => {
     expect(screen.getByText("Render & Export")).toBeInTheDocument();
 
     // Step bodies rendered
-    expect(screen.getByText("Open layered Photoshop documents directly.")).toBeInTheDocument();
-    expect(screen.getByText("Reorder layers non-destructively before export.")).toBeInTheDocument();
-    expect(screen.getByText("Encode H.264 timelapse to MP4.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Open layered Photoshop documents directly."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Reorder layers non-destructively before export."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Encode H.264 timelapse to MP4."),
+    ).toBeInTheDocument();
   });
 
   it("renders heading but zero step items when steps is empty", () => {
     renderWorkflow({ steps: [] });
-    expect(screen.getByRole("heading", { name: "PSD to Video" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "PSD to Video" }),
+    ).toBeInTheDocument();
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
   });
 });

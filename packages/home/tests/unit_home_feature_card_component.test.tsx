@@ -2,9 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { HomeFeatureCard } from "../src/surface_home_feature_card_component";
-import type {
-  HomeFeatureCard as HomeFeatureCardData,
-} from "../src/surface_home_feature_card_component";
+import type { HomeFeatureCard as HomeFeatureCardData } from "../src/surface_home_feature_card_component";
 
 interface HomeFeatureCardProps {
   card: HomeFeatureCardData;
@@ -31,8 +29,8 @@ describe("HomeFeatureCard unit", () => {
     expect(screen.getByText("Native .PSD Upload")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Open layered Photoshop documents directly — no conversion or flattening."
-      )
+        "Open layered Photoshop documents directly — no conversion or flattening.",
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText("Direct .PSD Upload")).toBeInTheDocument();
     expect(screen.getByText("Photoshop Native")).toBeInTheDocument();
@@ -62,7 +60,7 @@ describe("HomeFeatureCard unit", () => {
     });
     expect(screen.getByText("Smart Layer Ordering")).toBeInTheDocument();
     expect(
-      screen.getByText("Reorder layers non-destructively before export.")
+      screen.getByText("Reorder layers non-destructively before export."),
     ).toBeInTheDocument();
     expect(screen.getByText("Layer Control")).toBeInTheDocument();
     expect(screen.getByText("Non-destructive")).toBeInTheDocument();

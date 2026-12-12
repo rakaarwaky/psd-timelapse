@@ -10,7 +10,15 @@
  * AES103 prefix: unit_
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from "vitest";
 
 import {
   loadActiveRun,
@@ -31,7 +39,14 @@ import {
 import type { CompletedItem } from "../../queue/src/surface_queue_component";
 
 function makeCompleted(overrides: Partial<CompletedItem> = {}): CompletedItem {
-  return { id: "c1", inputPath: "/data/input/ok.psd", durationSeconds: 60, outputPath: "/o/ok.mp4", sizeBytes: 1024, ...overrides };
+  return {
+    id: "c1",
+    inputPath: "/data/input/ok.psd",
+    durationSeconds: 60,
+    outputPath: "/o/ok.mp4",
+    sizeBytes: 1024,
+    ...overrides,
+  };
 }
 
 describe("QueueContainer — active-run storage", () => {
@@ -85,20 +100,43 @@ describe("QueueContainer — completed-run persistence", () => {
 
 describe("QueueContainer — storage record mapping", () => {
   it("completedItemFromStorage maps null outputPath/sizeBytes to undefined", () => {
-    const item = completedItemFromStorage({ id: "c1", outputPath: null, sizeBytes: null });
+    const item = completedItemFromStorage({
+      id: "c1",
+      outputPath: null,
+      sizeBytes: null,
+    });
     expect(item.outputPath).toBeUndefined();
     expect(item.sizeBytes).toBeUndefined();
     expect(item.durationSeconds).toBe(0);
   });
 
   it("completedItemFromStorage preserves provided fields", () => {
-    const item = completedItemFromStorage({ id: "c1", outputPath: "/o/a.mp4", sizeBytes: 42, durationSeconds: 12 });
-    expect(item).toEqual({ id: "c1", inputPath: "", outputPath: "/o/a.mp4", sizeBytes: 42, durationSeconds: 12, imageSrc: undefined });
+    const item = completedItemFromStorage({
+      id: "c1",
+      outputPath: "/o/a.mp4",
+      sizeBytes: 42,
+      durationSeconds: 12,
+    });
+    expect(item).toEqual({
+      id: "c1",
+      inputPath: "",
+      outputPath: "/o/a.mp4",
+      sizeBytes: 42,
+      durationSeconds: 12,
+      imageSrc: undefined,
+    });
   });
 
   it("serializeCompletedItem maps undefined fields to null", () => {
-    const rec = serializeCompletedItem(makeCompleted({ outputPath: undefined, sizeBytes: undefined }));
-    expect(rec).toEqual({ id: "c1", outputPath: null, sizeBytes: null, durationSeconds: 60 });
+    const rec = serializeCompletedItem(
+      makeCompleted({ outputPath: undefined, sizeBytes: undefined }),
+    );
+    expect(rec).toEqual({
+      id: "c1",
+      outputPath: null,
+      sizeBytes: null,
+      durationSeconds: 60,
+    });
   });
 
   it("completedItemFromStorage and serializeCompletedItem round-trip", () => {
@@ -114,15 +152,29 @@ describe("QueueContainer — storage record mapping", () => {
 describe("QueueContainer — mergeCompletedRuns (server truth)", () => {
   it("appends server items not present locally", () => {
     const prev = [makeCompleted({ id: "local-1" })];
-    const server = [makeCompleted({ id: "server-1", inputPath: "/data/input/s.psd" })];
+    const server = [
+      makeCompleted({ id: "server-1", inputPath: "/data/input/s.psd" }),
+    ];
     const merged = mergeCompletedRuns(prev, server);
     expect(merged).toHaveLength(2);
     expect(merged.map((c) => c.id)).toEqual(["local-1", "server-1"]);
   });
 
   it("server data wins for duplicate ids", () => {
-    const prev = [makeCompleted({ id: "dup", durationSeconds: 0, inputPath: "/data/input/old.psd" })];
-    const server = [makeCompleted({ id: "dup", durationSeconds: 99, inputPath: "/data/input/new.psd" })];
+    const prev = [
+      makeCompleted({
+        id: "dup",
+        durationSeconds: 0,
+        inputPath: "/data/input/old.psd",
+      }),
+    ];
+    const server = [
+      makeCompleted({
+        id: "dup",
+        durationSeconds: 99,
+        inputPath: "/data/input/new.psd",
+      }),
+    ];
     const merged = mergeCompletedRuns(prev, server);
     expect(merged).toHaveLength(1);
     expect(merged[0]!.durationSeconds).toBe(99);
@@ -138,7 +190,9 @@ describe("QueueContainer — mergeCompletedRuns (server truth)", () => {
 });
 
 describe("QueueContainer — triggerDownload", () => {
-  const createObjectURL = vi.fn((_obj: Blob | MediaSource): string => "blob:mock");
+  const createObjectURL = vi.fn(
+    (_obj: Blob | MediaSource): string => "blob:mock",
+  );
   const revokeObjectURL = vi.fn((_url: string): void => {});
   let clickSpy: MockInstance<() => void>;
 
@@ -177,9 +231,11 @@ describe("QueueContainer — triggerDownload", () => {
 
 describe("QueueContainer — loadCompletedRuns error resilience", () => {
   it("returns [] when localStorage throws on read", () => {
-    const spy = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
-      throw new Error("storage blocked");
-    });
+    const spy = vi
+      .spyOn(Storage.prototype, "getItem")
+      .mockImplementation(() => {
+        throw new Error("storage blocked");
+      });
     expect(loadCompletedRuns()).toEqual([]);
     spy.mockRestore();
   });

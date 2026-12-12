@@ -17,6 +17,7 @@ from modules.renderer.src.taxonomy_renderer_constant import (
     MOTION_BLUR_CHUNK_ROWS,
     MOTION_BLUR_GAMMA,
     MOTION_BLUR_HIGH_VELOCITY_PX,
+    MOTION_BLUR_KEYFRAME_BOUNDARY_RATIO,
     MOTION_BLUR_LOW_VELOCITY_PX,
 )
 from modules.renderer.src.taxonomy_renderer_vo import look_at, perspective
@@ -77,6 +78,21 @@ def interpolate_scene_frame(
         if start_layer is None:
             layers.append(end_layer)
             continue
+        # Opacity is a content property, not a motion property: a layer whose
+        # transform is unchanged between the two shutter frames is static, and
+        # its opacity must not be smeared by the temporal blend (which would
+        # dilute a short opacity dip centred on this frame).  Only interpolate
+        # opacity when the layer actually moved.
+        moved = (
+            start_layer.transform.position.x != end_layer.transform.position.x
+            or start_layer.transform.position.y != end_layer.transform.position.y
+            or start_layer.transform.position.z != end_layer.transform.position.z
+        )
+        opacity = (
+            _mix(start_layer.opacity, end_layer.opacity, clamped)
+            if moved
+            else end_layer.opacity
+        )
         layers.append(
             SceneLayer(
                 layer_id=end_layer.layer_id,
@@ -86,7 +102,7 @@ def interpolate_scene_frame(
                 transform=_transform(
                     start_layer.transform, end_layer.transform, clamped
                 ),
-                opacity=_mix(start_layer.opacity, end_layer.opacity, clamped),
+                opacity=opacity,
                 blend_mode=end_layer.blend_mode,
                 mask_texture_path=end_layer.mask_texture_path,
                 visible=end_layer.visible,
@@ -151,6 +167,27 @@ def _relative_screen_velocity(start: SceneFrame, end: SceneFrame) -> float:
     return maximum
 
 
+def _has_keyframe_boundary(
+    previous: SceneFrame, current: SceneFrame, following: SceneFrame
+) -> bool:
+    """Detect a pose discontinuity (keyframe start/stop) inside the shutter.
+
+    A centered shutter blends three real frames, so a keyframe that begins or
+    ends *between* them smears the just-before pose into the frame at the
+    boundary. Brush-reveal layers hold their resting pose at the keyframe and
+    only start moving on the next frame, so one adjacent segment is near-zero
+    while the other moves — the per-segment velocity ratio is discontinuous.
+    A genuine uniform pan moves both segments about equally, so the ratio
+    stays near 1 and the shutter keeps sampling.
+    """
+    prev_vel = _relative_screen_velocity(previous, current)
+    next_vel = _relative_screen_velocity(current, following)
+    slower, faster = (prev_vel, next_vel) if prev_vel <= next_vel else (next_vel, prev_vel)
+    if slower <= MOTION_BLUR_LOW_VELOCITY_PX:
+        return faster >= MOTION_BLUR_LOW_VELOCITY_PX
+    return faster / slower >= MOTION_BLUR_KEYFRAME_BOUNDARY_RATIO
+
+
 def centered_shutter_samples(
     previous: SceneFrame | None,
     current: SceneFrame,
@@ -164,6 +201,7 @@ def centered_shutter_samples(
         or following.output_size != current.output_size
         or _has_temporal_discontinuity(previous, current)
         or _has_temporal_discontinuity(current, following)
+        or _has_keyframe_boundary(previous, current, following)
     ):
         return (current,), (1.0,)
 

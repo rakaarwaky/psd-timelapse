@@ -217,9 +217,13 @@ _SURFACE_MANAGER: SurfaceImageResolver | None = None
 # The ring state is process-global and owned by
 # ``taxonomy_renderer_pbo_vo``; the aliases below keep the rasterizer's
 # call sites and tests pointing at the same functions the module owns.
-from modules.renderer.src import taxonomy_renderer_gpu_interp_vo as _gpu_interp
-from modules.renderer.src import taxonomy_renderer_pbo_vo as _pbo
-from modules.renderer.src.taxonomy_renderer_gpu_interp_vo import GpuInterpBatch
+from modules.renderer.src.taxonomy_renderer_gpu_interp_vo import (
+    GpuInterpBatch,
+)
+from modules.renderer.src.taxonomy_renderer_gpu_interp_vo import (
+    render_batch_interp as _render_batch_interp_impl,
+)
+from modules.renderer.src.taxonomy_renderer_pbo_vo import RendererPboHelper as _pbo
 
 _init_pbo_ring = _pbo.initialize
 _pbo_read_frame = _pbo.read_frame
@@ -811,7 +815,7 @@ def render_batch_interp(
     leaks into that module.
     """
     ctx = _gpu_interp_ctx()
-    return _gpu_interp.render_batch_interp(
+    return _render_batch_interp_impl(
         start_frame,
         end_frame,
         progress,

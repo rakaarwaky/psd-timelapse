@@ -4,7 +4,7 @@ from collections.abc import Mapping
 
 from PIL import Image, ImageDraw
 
-from modules.compositor.src.contract_interaction_ui_protocol import (
+from modules.compositor.src.contract_compositor_protocol import (
     IInteractionUIProtocol,
 )
 from modules.compositor.src.taxonomy_compositor_cache_vo import (

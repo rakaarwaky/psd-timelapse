@@ -5,19 +5,11 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
-from modules.compositor.src.contract_camera_projection_protocol import (
+from modules.compositor.src.contract_compositor_protocol import (
     ICameraProjectionProtocol,
-)
-from modules.compositor.src.contract_compositor_frame_composition_protocol import (
     ICompositorFrameCompositionProtocol,
-)
-from modules.compositor.src.contract_design_mockup_protocol import (
     IDesignMockupProtocol,
-)
-from modules.compositor.src.contract_interaction_ui_protocol import (
     IInteractionUIProtocol,
-)
-from modules.compositor.src.contract_photoshop_ui_protocol import (
     IPhotoshopUIProtocol,
 )
 from modules.compositor.src.taxonomy_compositor_constant import (

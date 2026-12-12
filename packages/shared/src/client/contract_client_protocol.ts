@@ -33,32 +33,66 @@ import type {
 /** Low-level HTTP transport protocol. */
 export interface IClientTransportProtocol {
   get<T>(path: ClientRoutePathVO, signal?: AbortSignal): Promise<T>;
-  post<T, B = unknown>(path: ClientRoutePathVO, body?: B, signal?: AbortSignal): Promise<T>;
+  post<T, B = unknown>(
+    path: ClientRoutePathVO,
+    body?: B,
+    signal?: AbortSignal,
+  ): Promise<T>;
 }
 
 /** PSD inspection capability protocol. */
 export interface IClientInspectProtocol {
-  inspectPsd(request: InspectInputRequest, signal?: AbortSignal): Promise<InspectResponsePayload>;
+  inspectPsd(
+    request: InspectInputRequest,
+    signal?: AbortSignal,
+  ): Promise<InspectResponsePayload>;
 }
 
 /** Render lifecycle capability protocol. */
 export interface IClientRenderProtocol {
-  startRender(request: StartRenderRequest, signal?: AbortSignal): Promise<RunHandleResponsePayload>;
-  getProgress(runId: RunIdVO, signal?: AbortSignal): Promise<ProgressResponsePayload>;
-  getResult(runId: RunIdVO, signal?: AbortSignal): Promise<RunResultResponsePayload>;
-  getView(runId: RunIdVO, signal?: AbortSignal): Promise<RunViewResponsePayload>;
-  getOutputMeta(runId: RunIdVO, signal?: AbortSignal): Promise<OutputMetaResponsePayload>;
-  cancelRender(runId: RunIdVO, signal?: AbortSignal): Promise<CancelResponsePayload>;
-  retryRender(runId: RunIdVO, signal?: AbortSignal): Promise<RunHandleResponsePayload>;
+  startRender(
+    request: StartRenderRequest,
+    signal?: AbortSignal,
+  ): Promise<RunHandleResponsePayload>;
+  getProgress(
+    runId: RunIdVO,
+    signal?: AbortSignal,
+  ): Promise<ProgressResponsePayload>;
+  getResult(
+    runId: RunIdVO,
+    signal?: AbortSignal,
+  ): Promise<RunResultResponsePayload>;
+  getView(
+    runId: RunIdVO,
+    signal?: AbortSignal,
+  ): Promise<RunViewResponsePayload>;
+  getOutputMeta(
+    runId: RunIdVO,
+    signal?: AbortSignal,
+  ): Promise<OutputMetaResponsePayload>;
+  cancelRender(
+    runId: RunIdVO,
+    signal?: AbortSignal,
+  ): Promise<CancelResponsePayload>;
+  retryRender(
+    runId: RunIdVO,
+    signal?: AbortSignal,
+  ): Promise<RunHandleResponsePayload>;
   getOutput(runId: RunIdVO, signal?: AbortSignal): Promise<Blob>;
-  listCompletedRuns(signal?: AbortSignal): Promise<readonly ListRunsItemResponse[]>;
+  listCompletedRuns(
+    signal?: AbortSignal,
+  ): Promise<readonly ListRunsItemResponse[]>;
 }
 
 /** Server-Sent Events stream capability protocol. */
 export interface IClientStreamProtocol {
   subscribeEvents(
     runId: RunIdVO,
-    onState: (state: { stage: StageVO; runId: RunIdVO; terminal: BooleanVO }) => void,
+    onState: (state: {
+      stage: StageVO;
+      runId: RunIdVO;
+      terminal: BooleanVO;
+    }) => void,
     onProgress: (progress: ProgressResponsePayload) => void,
     onTerminal: (result: RunResultResponsePayload) => void,
     onError: (error: Error) => void,
@@ -73,5 +107,8 @@ export interface IClientSystemProtocol {
 
 /** PSD upload capability protocol. */
 export interface IClientUploadProtocol {
-  uploadFile(file: File, signal?: AbortSignal): Promise<UploadFileResponsePayload>;
+  uploadFile(
+    file: File,
+    signal?: AbortSignal,
+  ): Promise<UploadFileResponsePayload>;
 }

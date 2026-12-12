@@ -8,17 +8,11 @@ dispatch arm delegates to. The agent keeps only the aggregate surface
 from collections.abc import Callable
 from typing import Final
 
-from modules.animator.src.contract_animate_brush_protocol import (
-    IAnimateBrushProtocol,
-)
-from modules.animator.src.contract_animator_manifest_writer_protocol import (
-    IManifestWriterProtocol,
-)
 from modules.animator.src.contract_animator_protocol import (
+    IAnimateBrushProtocol,
     IAnimatorProtocol,
-)
-from modules.animator.src.contract_drag_path_protocol import (
     IDragPathGeneratorProtocol,
+    IManifestWriterProtocol,
 )
 from modules.animator.src.taxonomy_animator_constant import (
     ANIMATION_TYPE_BRUSH,
@@ -39,6 +33,7 @@ from modules.animator.src.taxonomy_animator_vo import (
     MotionKeyframeVO,
     SourceDirectionVO,
 )
+from modules.animator.src.utility_animator_bg_fade import generate_bg_fade_keyframes
 from modules.animator.src.utility_animator_clip_warning import warn_clip_clamped
 from modules.animator.src.utility_animator_timeline import (
     compute_reveal_frame_range,
@@ -129,7 +124,9 @@ class AnimatorCapability(IAnimatorProtocol):
                     )
                 )
             elif layer.animation_type == ANIMATION_TYPE_NONE:
-                pass
+                motion_keyframes = generate_bg_fade_keyframes(
+                    manifest, layer.id, full_start, full_end
+                )
             else:
                 raise TrajectoryGenerationError(
                     f"Unsupported animation type for layer {layer.id}: "

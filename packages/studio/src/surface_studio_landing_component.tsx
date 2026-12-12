@@ -31,7 +31,10 @@ export interface StudioLandingProps {
   readonly onRearrangeLayers?: (fromIndex: number, toIndex: number) => void;
   readonly onToggleVisibility?: (layerId: string, visible: boolean) => void;
   readonly onReinspect?: () => void;
-  readonly onRender?: (settings: { quality: string; resolution: string }) => void;
+  readonly onRender?: (settings: {
+    quality: string;
+    resolution: string;
+  }) => void;
   readonly layers?: readonly StudioLayerRow[];
   readonly activeLayerId?: string;
   readonly fileMeta?: StudioFileMeta;

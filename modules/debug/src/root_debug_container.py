@@ -8,13 +8,9 @@ from typing import cast
 
 from modules.animator.src.contract_animator_protocol import IAnimatorProtocol
 from modules.animator.src.root_animator_container import AnimatorContainer
-from modules.compositor.src.contract_design_mockup_protocol import (
+from modules.compositor.src.contract_compositor_protocol import (
     IDesignMockupProtocol,
-)
-from modules.compositor.src.contract_interaction_ui_protocol import (
     IInteractionUIProtocol,
-)
-from modules.compositor.src.contract_photoshop_ui_protocol import (
     IPhotoshopUIProtocol,
 )
 from modules.debug.src.agent_debug_orchestrator import DebugOrchestrator
@@ -38,9 +34,7 @@ class DebugContainer:
         scripting: IScriptingProtocol | None = None,
         animator: IAnimatorProtocol | None = None,
     ) -> None:
-        scripting_aggregate = cast(
-            IScriptingProtocol, scripting or ScriptingContainer().orchestrator
-        )
+        scripting_aggregate = scripting or ScriptingContainer().orchestrator
         animator_aggregate = cast(
             IAnimatorProtocol, animator or AnimatorContainer().orchestrator
         )
@@ -58,7 +52,7 @@ class DebugContainer:
         self._photoshop_ui = photoshop_ui
         self._interaction_ui = interaction_ui
         self._capability = DebugAggregateImpl(
-            scripting=cast(IScriptingProtocol, scripting_aggregate),
+            scripting=scripting_aggregate,
             animator=cast(IAnimatorProtocol, animator_aggregate),
             design_mockup=design_mockup,
             photoshop_ui=photoshop_ui,

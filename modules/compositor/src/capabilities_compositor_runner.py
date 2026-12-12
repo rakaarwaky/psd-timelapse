@@ -20,16 +20,10 @@ from modules.animator.src.taxonomy_animator_vo import (
     AnimatorOperationVO,
     AnimatorRequestVO,
 )
-from modules.compositor.src.contract_compositor_frame_composition_protocol import (
-    ICompositorFrameCompositionProtocol,
-)
 from modules.compositor.src.contract_compositor_protocol import (
+    ICompositorFrameCompositionProtocol,
     ICompositorProtocol,
-)
-from modules.compositor.src.contract_compositor_run_planning_protocol import (
     ICompositorRunPlanningProtocol,
-)
-from modules.compositor.src.contract_compositor_scene_assembly_protocol import (
     ICompositorSceneAssemblyProtocol,
 )
 from modules.compositor.src.taxonomy_compositor_error import (

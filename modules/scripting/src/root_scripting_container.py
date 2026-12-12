@@ -1,7 +1,5 @@
 """Dependency wiring for the single Scripting main-stream pipeline."""
 
-from collections.abc import Callable
-
 from modules.scripting.src.agent_scripting_orchestrator import ScriptingOrchestrator
 from modules.scripting.src.capabilities_layer_classifier import (
     CapabilitiesLayerClassifier,
@@ -16,14 +14,10 @@ from modules.scripting.src.capabilities_scripting_runner import ScriptingCapabil
 from modules.scripting.src.capabilities_timeline_calculator import (
     CapabilitiesTimelineCalculator,
 )
-from modules.scripting.src.contract_layer_classifier_protocol import (
+from modules.scripting.src.contract_scripting_protocol import (
     ILayerClassifierProtocol,
-)
-from modules.scripting.src.contract_psd_reader_protocol import IPsdInputProtocol
-from modules.scripting.src.contract_scripting_manifest_writer_protocol import (
     IManifestWriterProtocol,
-)
-from modules.scripting.src.contract_timeline_calculator_protocol import (
+    IPsdInputProtocol,
     ITimelineCalculatorProtocol,
 )
 
@@ -42,11 +36,8 @@ def build_scripting_orchestrator(
         manifest_writer=manifest_writer,
     )
     return ScriptingOrchestrator(
+        psd_input=psd_adapter,
         capability=capability,
-        psd_adapter=psd_adapter,
-        layer_classifier=layer_classifier,
-        timeline_calculator=timeline_calculator,
-        manifest_writer=manifest_writer,
     )
 
 
@@ -69,23 +60,3 @@ class ScriptingContainer:
     def orchestrator(self) -> ScriptingOrchestrator:
         """Return the only Scripting agent."""
         return self._orchestrator
-
-    @property
-    def psd_adapter(self) -> CapabilitiesPsdToolsAdapter:
-        """Return the PSD input adapter used by the main stream."""
-        return self._psd_adapter
-
-    @property
-    def manifest_writer(self) -> CapabilitiesScriptingManifestWriter:
-        """Return the manifest writer used by the main stream."""
-        return self._manifest_writer
-
-    @property
-    def classify_layer(self) -> Callable[..., object]:
-        """Return the active single-layer classification capability."""
-        return self._layer_classifier.classify_layer
-
-    @property
-    def create_scripting_manifest(self) -> Callable[..., object]:
-        """Return the active manifest persistence operation."""
-        return self._manifest_writer.create_scripting_manifest

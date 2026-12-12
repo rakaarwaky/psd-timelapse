@@ -79,7 +79,9 @@ export class PsdOrchestrator implements IPsdAggregate {
   private async doValidate(input: PsdExecuteInput): Promise<PsdExecuteOutput> {
     let validation: PsdValidationVO;
     if (input.file !== undefined) {
-      validation = await this.runValidate(() => this.validateCapability.validatePsdFile(input.file!));
+      validation = await this.runValidate(() =>
+        this.validateCapability.validatePsdFile(input.file!),
+      );
     } else if (input.document !== undefined) {
       validation = this.validateCapability.validatePsdDocument(input.document);
     } else {
@@ -97,7 +99,11 @@ export class PsdOrchestrator implements IPsdAggregate {
     if (input.file === undefined) {
       return {
         operation: "parse",
-        editResult: { ok: false, layerCount: 0, errors: ["parse requires a file"] },
+        editResult: {
+          ok: false,
+          layerCount: 0,
+          errors: ["parse requires a file"],
+        },
       };
     }
     try {
@@ -106,19 +112,29 @@ export class PsdOrchestrator implements IPsdAggregate {
     } catch (err) {
       return {
         operation: "parse",
-        editResult: { ok: false, layerCount: 0, errors: [this.errorMessage(err)] },
+        editResult: {
+          ok: false,
+          layerCount: 0,
+          errors: [this.errorMessage(err)],
+        },
       };
     }
   }
 
   private async doRearrange(input: PsdExecuteInput): Promise<PsdExecuteOutput> {
-    if (input.document === undefined || input.fromIndex === undefined || input.toIndex === undefined) {
+    if (
+      input.document === undefined ||
+      input.fromIndex === undefined ||
+      input.toIndex === undefined
+    ) {
       return {
         operation: "rearrange_layers",
         editResult: {
           ok: false,
           layerCount: 0,
-          errors: ["rearrange_layers requires a document, fromIndex, and toIndex"],
+          errors: [
+            "rearrange_layers requires a document, fromIndex, and toIndex",
+          ],
         },
       };
     }
@@ -130,18 +146,30 @@ export class PsdOrchestrator implements IPsdAggregate {
     return {
       operation: "rearrange_layers",
       document,
-      editResult: { ok: true, editedLayerId: undefined, layerCount: document.layerCount },
+      editResult: {
+        ok: true,
+        editedLayerId: undefined,
+        layerCount: document.layerCount,
+      },
     };
   }
 
-  private async doToggleVisibility(input: PsdExecuteInput): Promise<PsdExecuteOutput> {
-    if (input.document === undefined || input.layerId === undefined || input.visible === undefined) {
+  private async doToggleVisibility(
+    input: PsdExecuteInput,
+  ): Promise<PsdExecuteOutput> {
+    if (
+      input.document === undefined ||
+      input.layerId === undefined ||
+      input.visible === undefined
+    ) {
       return {
         operation: "toggle_visibility",
         editResult: {
           ok: false,
           layerCount: 0,
-          errors: ["toggle_visibility requires a document, layerId, and visible"],
+          errors: [
+            "toggle_visibility requires a document, layerId, and visible",
+          ],
         },
       };
     }
@@ -161,14 +189,22 @@ export class PsdOrchestrator implements IPsdAggregate {
     };
   }
 
-  private async doRemoveLayer(input: PsdExecuteInput): Promise<PsdExecuteOutput> {
+  private async doRemoveLayer(
+    input: PsdExecuteInput,
+  ): Promise<PsdExecuteOutput> {
     if (input.document === undefined || input.layerId === undefined) {
       return {
         operation: "remove_layer",
-        editResult: { ok: false, layerCount: 0, errors: ["remove_layer requires a document and layerId"] },
+        editResult: {
+          ok: false,
+          layerCount: 0,
+          errors: ["remove_layer requires a document and layerId"],
+        },
       };
     }
-    const document = this.removeCapability.removeLayer(input.document, { value: input.layerId });
+    const document = this.removeCapability.removeLayer(input.document, {
+      value: input.layerId,
+    });
     return {
       operation: "remove_layer",
       document,
@@ -182,7 +218,9 @@ export class PsdOrchestrator implements IPsdAggregate {
 
   // ─── Inherent helpers ───
 
-  private async runValidate(run: () => Promise<PsdValidationVO>): Promise<PsdValidationVO> {
+  private async runValidate(
+    run: () => Promise<PsdValidationVO>,
+  ): Promise<PsdValidationVO> {
     try {
       return await run();
     } catch (err) {

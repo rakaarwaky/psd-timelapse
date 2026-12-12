@@ -19,7 +19,9 @@ describe("HeaderMenuHero passive surface", () => {
 
     expect(screen.getByRole("region", { name: "Hero" })).toBeInTheDocument();
     expect(screen.getByTestId("hero-tag")).toHaveTextContent("PSD TIMELAPSE");
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Bring your layers to life");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Bring your layers to life",
+    );
     expect(screen.getByTestId("hero-subhead")).toHaveTextContent(
       "Turn a layered document into a polished reveal video.",
     );
@@ -36,14 +38,28 @@ describe("HeaderMenuHero passive surface", () => {
     render(
       <HeaderMenuHero
         {...content}
-        primaryCta={{ label: "Open studio", icon: "movie", href: "#studio", variant: "white" }}
-        secondaryCta={{ label: "See examples", icon: "play_arrow", href: "#gallery", variant: "subtle" }}
+        primaryCta={{
+          label: "Open studio",
+          icon: "movie",
+          href: "#studio",
+          variant: "white",
+        }}
+        secondaryCta={{
+          label: "See examples",
+          icon: "play_arrow",
+          href: "#gallery",
+          variant: "subtle",
+        }}
       />,
     );
 
     const ctas = screen.getByTestId("hero-ctas");
-    expect(within(ctas).getByRole("button", { name: "Open studio" })).toHaveAttribute("href", "#studio");
-    expect(within(ctas).getByRole("button", { name: "See examples" })).toHaveAttribute("href", "#gallery");
+    expect(
+      within(ctas).getByRole("button", { name: "Open studio" }),
+    ).toHaveAttribute("href", "#studio");
+    expect(
+      within(ctas).getByRole("button", { name: "See examples" }),
+    ).toHaveAttribute("href", "#gallery");
   });
 
   it("renders metrics in the provided order", () => {
@@ -70,29 +86,48 @@ describe("HeaderMenuHero passive surface", () => {
     render(
       <HeaderMenuHero
         {...content}
-        primaryCta={{ label: "Open studio", icon: "movie", href: "#studio", variant: "white" }}
+        primaryCta={{
+          label: "Open studio",
+          icon: "movie",
+          href: "#studio",
+          variant: "white",
+        }}
       />,
     );
 
-    expect(screen.getByTestId("hero-primary-cta")).toHaveStyle(ctaStyle("white"));
+    expect(screen.getByTestId("hero-primary-cta")).toHaveStyle(
+      ctaStyle("white"),
+    );
   });
 
   it("applies the subtle variant style to the primary CTA", () => {
     render(
       <HeaderMenuHero
         {...content}
-        primaryCta={{ label: "See examples", icon: "play_arrow", href: "#gallery", variant: "subtle" }}
+        primaryCta={{
+          label: "See examples",
+          icon: "play_arrow",
+          href: "#gallery",
+          variant: "subtle",
+        }}
       />,
     );
 
-    expect(screen.getByTestId("hero-primary-cta")).toHaveStyle(ctaStyle("subtle"));
+    expect(screen.getByTestId("hero-primary-cta")).toHaveStyle(
+      ctaStyle("subtle"),
+    );
   });
 
   it("renders only the primary CTA and omits the secondary when absent", () => {
     render(
       <HeaderMenuHero
         {...content}
-        primaryCta={{ label: "Open studio", icon: "movie", href: "#studio", variant: "white" }}
+        primaryCta={{
+          label: "Open studio",
+          icon: "movie",
+          href: "#studio",
+          variant: "white",
+        }}
       />,
     );
 

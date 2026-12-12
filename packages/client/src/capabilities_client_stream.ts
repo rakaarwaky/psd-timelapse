@@ -27,7 +27,10 @@ import {
   parseJsonSafely,
   parseSseChunk,
 } from "../../shared/src/client/utility_client_parser.js";
-import { buildApiUrl, formatRoute } from "../../shared/src/client/utility_client_url.js";
+import {
+  buildApiUrl,
+  formatRoute,
+} from "../../shared/src/client/utility_client_url.js";
 
 function resolveRunId(runId: RunIdParam): string {
   return typeof runId === "string" ? runId : runId.value;
@@ -52,7 +55,14 @@ export class ClientStream implements IClientStreamProtocol {
     onError: (error: Error) => void,
   ): () => void {
     const controller = new AbortController();
-    this.consumeStream(resolveRunId(runId), controller, onState, onProgress, onTerminal, onError);
+    this.consumeStream(
+      resolveRunId(runId),
+      controller,
+      onState,
+      onProgress,
+      onTerminal,
+      onError,
+    );
     return () => controller.abort();
   }
 
@@ -81,7 +91,10 @@ export class ClientStream implements IClientStreamProtocol {
         err instanceof Error ? { value: err } : undefined;
       onError(
         new ServerStreamError(
-          { value: err instanceof Error ? err.message : "Stream connection failed" },
+          {
+            value:
+              err instanceof Error ? err.message : "Stream connection failed",
+          },
           cause,
         ),
       );
@@ -146,7 +159,11 @@ export class ClientStream implements IClientStreamProtocol {
     }
 
     if (!receivedTerminal && !controller.signal.aborted) {
-      onError(new ServerStreamError({ value: "Stream closed without terminal event" }));
+      onError(
+        new ServerStreamError({
+          value: "Stream closed without terminal event",
+        }),
+      );
     }
   }
 
