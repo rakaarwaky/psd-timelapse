@@ -35,6 +35,7 @@ try:
         GL_FLOAT,
         GL_FRAGMENT_SHADER,
         GL_FRAMEBUFFER,
+        GL_LEQUAL,
         GL_LINEAR,
         GL_ONE_MINUS_SRC_ALPHA,
         GL_ONE_MINUS_SRC_COLOR,
@@ -63,6 +64,7 @@ try:
         glBindFramebuffer,
         glBindTexture,
         glBindVertexArray,
+        glBlendFunc,
         glBlitFramebuffer,
         glBufferData,
         glClear,
@@ -71,9 +73,11 @@ try:
         glDeleteFramebuffers,
         glDeleteShader,
         glDeleteTextures,
+        glDepthFunc,
         glDetachShader,
         glDisable,
         glDrawElements,
+        glEnable,
         glEnableVertexAttribArray,
         glFinish,
         glFramebufferTexture2D,
@@ -105,6 +109,7 @@ except (ImportError, AttributeError):
     GL_DRAW_FRAMEBUFFER = None
     GL_ELEMENT_ARRAY_BUFFER = None
     GL_FLOAT = GL_FRAGMENT_SHADER = GL_FRAMEBUFFER = None
+    GL_LEQUAL = None
     GL_LINEAR = None
     GL_ONE_MINUS_SRC_ALPHA = GL_ONE_MINUS_SRC_COLOR = None
     GL_READ_FRAMEBUFFER = None
@@ -121,10 +126,13 @@ except (ImportError, AttributeError):
     glBindBuffer = glBindFramebuffer = None
     glBindTexture = glBindVertexArray = None
     glBlitFramebuffer = None
+    glBlendFunc = None
     glBufferData = glClear = glClearColor = None
     glCreateProgram = glDeleteFramebuffers = None
     glDeleteShader = glDeleteTextures = None
     glDetachShader = glDisable = glDrawElements = None
+    glDepthFunc = None
+    glEnable = None
     glEnableVertexAttribArray = glFinish = None
     glFramebufferTexture2D = glGenBuffers = None
     glGenFramebuffers = glGenTextures = None
@@ -630,6 +638,11 @@ class RendererFboHelper:
         The VAO is the pipeline VAO (layer quad geometry); its attributes are
         already bound so no re-link is needed.
         """
+        # Stash the caller's render target: the accum path runs this pass
+        # inside a sample/blend FBO and deliberately re-binds it afterwards,
+        # while the main pipeline pass draws into the default framebuffer
+        # and must leave it bound for the next layer.
+        caller_fbo = dest_fbo
         glDisable(GL_BLEND)
         glDisable(GL_DEPTH_TEST)
         glUseProgram(prog)
@@ -666,6 +679,14 @@ class RendererFboHelper:
         glBindFramebuffer(GL_FRAMEBUFFER, dest_fbo)
         glViewport(0, 0, width, height)
         glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, None)
+        # Restore deterministic draw state so a subsequent pass (the next
+        # layer of the same frame, or the next frame's draw) does not
+        # inherit disabled blend/depth state from this shader pass.
+        glBindFramebuffer(GL_FRAMEBUFFER, caller_fbo)
+        glEnable(GL_BLEND)
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+        glEnable(GL_DEPTH_TEST)
+        glDepthFunc(GL_LEQUAL)
 
 
 # Module-level aliases so existing call sites keep working unchanged.
