@@ -396,6 +396,49 @@ def test_compute_frame_camera_state_zooms_in_for_small_action_layers() -> None:
     assert state.position.z < 1400.0
 
 
+def test_camera_focus_dive_follows_drag_entrance_direction() -> None:
+    """The camera's lead-in focus must sit on the drag layer's SOURCE edge,
+    not a fixed downward bias, so the camera leads the layer on-screen
+    instead of moving against it (the top->bottom drag bug)."""
+    scene_size = (1500, 1500)
+    # A tall layer so the source-edge offset (layer_h * 0.5) is clearly
+    # distinguishable from the layer center on either side.
+    images = {"hero": ((400, 400, 600, 800), None)}
+
+    def focus_y(source_direction: str, frame_index: int = 31) -> float:
+        layer = {
+            "id": "hero",
+            "name": "hero",
+            "animation_type": "drag",
+            "source_direction": source_direction,
+            "visible_range": [30, 120],
+        }
+        _, fy, _ = camera_target_for_layer(
+            layer,
+            images,
+            {},
+            frame_index,
+            scene_size,
+            ease=silk_ease,
+        )
+        return fy
+
+    center_y = (400.0 + 800.0) / 2.0  # 600
+    early_top = focus_y("top")
+    early_bottom = focus_y("bottom")
+    # Early in the shot (frame 31 of [30, 120]) the camera still leads on the
+    # source edge: a "top" entrance frames ABOVE the layer center, a "bottom"
+    # entrance frames BELOW it — the two are opposite sides of the center.
+    assert early_top < center_y
+    assert early_bottom > center_y
+    assert early_top != early_bottom
+    # By the range end the focus has settled exactly on the layer center for
+    # every entrance direction.
+    assert focus_y("top", 120) == pytest.approx(center_y)
+    assert focus_y("bottom", 120) == pytest.approx(center_y)
+    assert focus_y("center", 120) == pytest.approx(center_y)
+
+
 def test_capability_injects_canonical_silk_ease_into_framing() -> None:
     """AES201 wiring lock: the framing utility no longer owns a curve copy, so
     the capability must inject the shared silk curve. A drag layer's mid-window
