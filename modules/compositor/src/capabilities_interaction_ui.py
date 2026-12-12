@@ -284,22 +284,33 @@ class CapabilitiesInteractionUI(IInteractionUIProtocol):
         )
 
         visible_radius = max(radius, BRUSH_MIN_RADIUS)
-        size = int(visible_radius * 2) + 8
+        size = int(visible_radius * 2) + 16
         sprite = Image.new("RGBA", (size, size), (0, 0, 0, 0))
         draw = ImageDraw.Draw(sprite, "RGBA")
         cx = size // 2
         cy = size // 2
-        bounds = (
-            int(cx - visible_radius),
-            int(cy - visible_radius),
-            int(cx + visible_radius),
-            int(cy + visible_radius),
+        ring_width = max(3, int(visible_radius // 6))
+        ring_outer = int(cx - visible_radius)
+        ring_center = int(cx + visible_radius // 3)
+        ring_bounds = (
+            ring_outer,
+            ring_outer,
+            ring_outer + int(visible_radius * 2),
+            ring_outer + int(visible_radius * 2),
         )
-        draw.ellipse(bounds, outline=(0, 0, 0, 220), width=4)
-        draw.ellipse(bounds, outline=(255, 255, 255, 235), width=2)
+        ring_center_bounds = (
+            int(cx - ring_center),
+            int(cy - ring_center),
+            int(cx + ring_center),
+            int(cy + ring_center),
+        )
+        # Draw a single crisp circle outline (no filled interior) so the ring
+        # reads as the brush frontier rather than a solid disc.
+        draw.ellipse(ring_bounds, outline=(0, 0, 0, 255), width=ring_width)
+        draw.ellipse(ring_center_bounds, outline=(255, 255, 255, 255), width=ring_width)
         draw.ellipse(
-            (cx - 2, cy - 2, cx + 2, cy + 2),
-            fill=(255, 255, 255, 235),
+            (cx - 3, cy - 3, cx + 3, cy + 3),
+            fill=(255, 255, 255, 255),
         )
         return sprite
 
