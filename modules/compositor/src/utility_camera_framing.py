@@ -128,20 +128,26 @@ def camera_target_for_layer(
             v_start, v_end = int(raw_vr[0]), int(raw_vr[1])
             duration = max(1, v_end - v_start)
             prog = min(1.0, max(0.0, (frame_index - v_start) / duration))
-            # Match the magnitude of the lead-in offset to the layer's own
-            # height so the offset scales with the layer: small layers get a
-            # small offset (tight follow), large layers get a wide offset
-            # (clear lead). The 0.5 factor keeps the offset inside the layer
-            # footprint so the camera never frames a fully off-canvas point.
-            offset = max(1.0, layer_h * 0.5)
-            if source_dir in {"bottom", "bottom-left", "bottom-right"}:
-                start_focus_y = center_y + offset
-            elif source_dir in {"top", "top-left", "top-right"}:
-                start_focus_y = center_y - offset
-            else:
-                # "center" / "left" / "right" — no vertical lead needed; the
-                # layer settles in place and the camera just holds center.
-                start_focus_y = center_y
+            # Lead the camera toward the layer's source edge so the camera
+            # travels with the layer instead of feeling "stuck" near center.
+            # Offset scales with the layer footprint (not a fixed px constant),
+            # so small layers get a small lead and large layers a clear one.
+            # 1.0 = one full layer-size lead (stronger travel); keep it tied to
+            # layer size so the framing stays proportional to the subject.
+            offset_y = max(1.0, layer_h * 1.0)
+            offset_x = max(1.0, layer_w * 1.0)
+            start_focus_x = center_x
+            start_focus_y = center_y
+            if "bottom" in source_dir:
+                start_focus_y = center_y + offset_y
+            elif "top" in source_dir:
+                start_focus_y = center_y - offset_y
+            if "right" in source_dir:
+                start_focus_x = center_x + offset_x
+            elif "left" in source_dir:
+                start_focus_x = center_x - offset_x
+            # "center" keeps both axes at the layer center (no lead).
+            center_x = start_focus_x + (center_x - start_focus_x) * ease(prog)
             center_y = start_focus_y + (center_y - start_focus_y) * ease(prog)
 
     diag = math.hypot(layer_w, layer_h)
