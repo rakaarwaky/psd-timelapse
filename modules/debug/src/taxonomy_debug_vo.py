@@ -12,7 +12,7 @@ carries the operands, and the response envelope wraps the concrete result.
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import TYPE_CHECKING, Final
+from typing import Final
 
 from modules.compositor.src.taxonomy_compositor_scene_vo import (
     CameraState,
