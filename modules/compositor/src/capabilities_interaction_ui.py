@@ -289,28 +289,21 @@ class CapabilitiesInteractionUI(IInteractionUIProtocol):
         draw = ImageDraw.Draw(sprite, "RGBA")
         cx = size // 2
         cy = size // 2
-        ring_width = max(3, int(visible_radius // 6))
+        # Thin gray ring, scaled to layer/object size
+        ring_width = max(1, int(visible_radius // 10))
         ring_outer = int(cx - visible_radius)
-        ring_center = int(cx + visible_radius // 3)
         ring_bounds = (
             ring_outer,
             ring_outer,
             ring_outer + int(visible_radius * 2),
             ring_outer + int(visible_radius * 2),
         )
-        ring_center_bounds = (
-            int(cx - ring_center),
-            int(cy - ring_center),
-            int(cx + ring_center),
-            int(cy + ring_center),
-        )
-        # Draw a single crisp circle outline (no filled interior) so the ring
-        # reads as the brush frontier rather than a solid disc.
-        draw.ellipse(ring_bounds, outline=(0, 0, 0, 255), width=ring_width)
-        draw.ellipse(ring_center_bounds, outline=(255, 255, 255, 255), width=ring_width)
+        draw.ellipse(ring_bounds, outline=(180, 180, 180, 255), width=ring_width)
+        # Small center dot to indicate the cursor tip
+        dot_r = max(1, ring_width)
         draw.ellipse(
-            (cx - 3, cy - 3, cx + 3, cy + 3),
-            fill=(255, 255, 255, 255),
+            (cx - dot_r, cy - dot_r, cx + dot_r, cy + dot_r),
+            fill=(180, 180, 180, 255),
         )
         return sprite
 

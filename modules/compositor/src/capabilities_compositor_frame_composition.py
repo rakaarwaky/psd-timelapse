@@ -33,6 +33,9 @@ from modules.compositor.src.taxonomy_compositor_vo import (
 from modules.compositor.src.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
+from modules.compositor.src.utility_camera_framing import (
+    world_anchor_for_output_point,
+)
 from modules.compositor.src.utility_texture_registry import (
     with_inline_pixels,
 )
@@ -337,16 +340,18 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
         The GPU rasterizer draws them as small quads; the CPU software
         rasterizer composites them onto the canvas in memory.
 
-        The world position is derived from the screen-space position: at
-        ``z=100`` with the ``output_plane_world_scale`` the plane maps one
-        world unit to ``scale`` screen pixels at the frame center, so a
-        screen offset of ``(sx, sy)`` from the origin is
-        ``(sx / scale, sy / scale)`` in world units.
+        ``world_anchor_for_output_point`` projects the sprite's screen-space
+        position back onto the z=100 plane using the *current* camera, so the
+        sprite moves with the camera and artwork instead of staying fixed to
+        the frame origin.
         """
         layers: list[SceneLayer] = []
         scale = scene.mapping.output_plane_world_scale(camera_state, plane_z=100.0)
         if sprites.cursor_image is not None:
             cursor_x, cursor_y = sprites.cursor_position
+            world_pos = world_anchor_for_output_point(
+                scene.output_size, (cursor_x, cursor_y), camera_state, plane_z=100.0
+            )
             layers.append(
                 SceneLayer(
                     layer_id="interaction-cursor",
@@ -355,11 +360,7 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
                     texture_path="",
                     image_data=sprites.cursor_image,
                     transform=SceneTransform(
-                        position=Vector3(
-                            cursor_x / scale,
-                            cursor_y / scale,
-                            100.0,
-                        ),
+                        position=world_pos,
                         scale=Scale3(scale, scale, 1.0),
                     ),
                     visible=True,
@@ -367,6 +368,9 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
             )
         if sprites.brush_image is not None:
             brush_x, brush_y = sprites.brush_position
+            world_pos = world_anchor_for_output_point(
+                scene.output_size, (brush_x, brush_y), camera_state, plane_z=100.0
+            )
             layers.append(
                 SceneLayer(
                     layer_id="interaction-brush",
@@ -375,11 +379,7 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
                     texture_path="",
                     image_data=sprites.brush_image,
                     transform=SceneTransform(
-                        position=Vector3(
-                            brush_x / scale,
-                            brush_y / scale,
-                            100.0,
-                        ),
+                        position=world_pos,
                         scale=Scale3(scale, scale, 1.0),
                     ),
                     visible=True,
