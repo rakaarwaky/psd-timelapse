@@ -2,37 +2,24 @@
 //!
 //! Mirrors `modules/renderer/src/capabilities_surface_manager.py`.
 
-use std::num::NonZeroUsize;
 use std::path::Path;
 use std::sync::Mutex;
 
-use lru::LruCache;
-use psd_compositor::taxonomy_compositor_constant::{TEXTURE_STORE_LIMIT, TEXTURE_STORE_MAX_BYTES};
+use psd_compositor::taxonomy_compositor_constant::TEXTURE_STORE_LIMIT;
 use psd_compositor::taxonomy_compositor_scene_vo::{SceneLayer, SurfaceImageResolver};
 
 use crate::contract_renderer_protocol::ISurfaceManagerProtocol;
 use crate::taxonomy_renderer_constant::MAX_TEXTURE_PIXELS;
 use crate::taxonomy_renderer_error::RendererError;
 use crate::taxonomy_renderer_vo::{
-    SurfaceHandleVO, blank_texture, layer_cache_key, resolve_layer_pixels,
+    ByteBoundedImageCache, SurfaceHandleVO, blank_texture, layer_cache_key, resolve_layer_pixels,
 };
 
 // ─── Block 1: Module Declaration ───
 
-struct CachedSurface {
-    image: image::RgbaImage,
-    bytes: usize,
-}
-
-struct SurfaceCacheInner {
-    entries: LruCache<String, CachedSurface>,
-    total_bytes: usize,
-    max_entries: usize,
-}
-
 /// Resolve layer textures into RGBA pixels with a byte-bounded LRU surface cache.
 pub struct CapabilitiesSurfaceManager {
-    cache: Mutex<SurfaceCacheInner>,
+    cache: Mutex<ByteBoundedImageCache>,
 }
 
 // ─── Block 2: Module Contract ───
@@ -119,7 +106,7 @@ impl CapabilitiesSurfaceManager {
     #[must_use]
     pub fn new(cache_limit: usize) -> Self {
         Self {
-            cache: Mutex::new(SurfaceCacheInner::new(cache_limit)),
+            cache: Mutex::new(ByteBoundedImageCache::new(cache_limit)),
         }
     }
 
@@ -127,7 +114,7 @@ impl CapabilitiesSurfaceManager {
     #[must_use]
     pub fn cache_stats(&self) -> (usize, usize) {
         match self.cache.lock() {
-            Ok(guard) => (guard.entries.len(), guard.total_bytes),
+            Ok(guard) => (guard.len(), guard.total_bytes()),
             Err(_) => (0, 0),
         }
     }
@@ -159,55 +146,5 @@ impl CapabilitiesSurfaceManager {
             }
         }
         None
-    }
-}
-
-impl SurfaceCacheInner {
-    fn new(max_entries: usize) -> Self {
-        let cap = NonZeroUsize::new(max_entries.max(1)).unwrap_or(NonZeroUsize::MIN);
-        Self {
-            entries: LruCache::new(cap),
-            total_bytes: 0,
-            max_entries: max_entries.max(1),
-        }
-    }
-
-    fn get(&mut self, key: &str) -> Option<image::RgbaImage> {
-        self.entries.get(key).map(|entry| entry.image.clone())
-    }
-
-    fn contains(&self, key: &str) -> bool {
-        self.entries.contains(key)
-    }
-
-    fn put(&mut self, key: String, image: image::RgbaImage) {
-        let bytes = image.as_raw().len();
-        if bytes > TEXTURE_STORE_MAX_BYTES {
-            return;
-        }
-        if let Some(prev) = self.entries.pop(&key) {
-            self.total_bytes = self.total_bytes.saturating_sub(prev.bytes);
-        }
-        while self.total_bytes.saturating_add(bytes) > TEXTURE_STORE_MAX_BYTES {
-            if let Some((_, evicted)) = self.entries.pop_lru() {
-                self.total_bytes = self.total_bytes.saturating_sub(evicted.bytes);
-            } else {
-                break;
-            }
-        }
-        while self.entries.len() >= self.max_entries {
-            if let Some((_, evicted)) = self.entries.pop_lru() {
-                self.total_bytes = self.total_bytes.saturating_sub(evicted.bytes);
-            } else {
-                break;
-            }
-        }
-        self.total_bytes = self.total_bytes.saturating_add(bytes);
-        self.entries.put(key, CachedSurface { image, bytes });
-    }
-
-    fn clear(&mut self) {
-        self.entries.clear();
-        self.total_bytes = 0;
     }
 }

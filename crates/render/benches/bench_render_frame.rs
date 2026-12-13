@@ -23,10 +23,20 @@ fn main() {
     };
 
     let rasterizer = CapabilitiesFrameRasterizer::default();
+    for _ in 0..3 {
+        let warmup = rasterizer
+            .rasterize(std::hint::black_box(&frame))
+            .expect("warmup rasterize");
+        std::hint::black_box(warmup);
+    }
+
     let start = Instant::now();
     let iterations = 10;
     for _ in 0..iterations {
-        let _ = rasterizer.rasterize(&frame);
+        let out = rasterizer
+            .rasterize(std::hint::black_box(&frame))
+            .expect("rasterize");
+        std::hint::black_box(out);
     }
     let elapsed = start.elapsed();
     println!(

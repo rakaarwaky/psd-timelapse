@@ -26,7 +26,7 @@ use crate::contract_renderer_protocol::{
     IFrameRasterizerProtocol, IRenderContextProtocol, ISurfaceManagerProtocol,
     IVideoEncoderProtocol,
 };
-use crate::taxonomy_renderer_vo::{RenderBackendKind, RenderDeviceConfigVO};
+use crate::taxonomy_renderer_vo::RenderBackendKind;
 
 /// Wired Render feature container exposing capabilities and the aggregate orchestrator.
 pub struct RenderContainer {
@@ -46,13 +46,34 @@ pub struct RenderContainer {
     pub orchestrator: Arc<RendererOrchestrator>,
 }
 
+impl Default for RenderContainer {
+    fn default() -> Self {
+        Self::new("ffmpeg", None)
+    }
+}
+
 impl RenderContainer {
-    /// Construct a new `RenderContainer` with optional backend override (`"cpu"`, `"gpu"`, or `None`).
+    /// Construct a `RenderContainer` using automatic backend probing.
+    #[must_use]
+    pub fn auto() -> Self {
+        Self::default()
+    }
+
+    /// Construct a `RenderContainer` with an explicit optional `RenderBackendKind`.
+    #[must_use]
+    pub fn with_backend(backend: Option<RenderBackendKind>) -> Self {
+        let label = match backend {
+            Some(RenderBackendKind::Cpu) => Some("cpu"),
+            Some(RenderBackendKind::Gpu) => Some("gpu"),
+            None => None,
+        };
+        Self::new("ffmpeg", label)
+    }
+
+    /// Construct a new `RenderContainer` with optional backend override (`"cpu"`, `"gpu"`, `"auto"`, or `None`).
     #[must_use]
     pub fn new(ffmpeg_path: impl Into<String>, raster_backend: Option<&str>) -> Self {
-        let render_context = Arc::new(CapabilitiesRenderContext::new(
-            RenderDeviceConfigVO::default(),
-        ));
+        let render_context = Arc::new(CapabilitiesRenderContext::new());
         let surface_manager = Arc::new(CapabilitiesSurfaceManager::new(TEXTURE_STORE_LIMIT));
 
         let use_gpu = match raster_backend
@@ -61,7 +82,14 @@ impl RenderContainer {
         {
             Some("cpu") => false,
             Some("gpu") => true,
-            _ => render_context.probe_backend() == RenderBackendKind::Gpu,
+            Some("auto") | None => render_context.probe_backend() == RenderBackendKind::Gpu,
+            Some(other) => {
+                tracing::warn!(
+                    raster_backend = %other,
+                    "Unrecognized raster_backend; falling back to auto probe"
+                );
+                render_context.probe_backend() == RenderBackendKind::Gpu
+            }
         };
 
         let frame_rasterizer = Arc::new(CapabilitiesFrameRasterizer::new(

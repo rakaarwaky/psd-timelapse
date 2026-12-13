@@ -12,17 +12,15 @@ use craft_gpu_null::NullContext;
 use craft_gpu_wgpu::WgpuContext;
 use psd_compositor::taxonomy_compositor_scene_vo::{SceneFrame, SceneLayer, SurfaceImageResolver};
 use psd_compositor::taxonomy_compositor_warp_vo::{
-    cached_perspective_coeffs, layer_bounding_box, project_layer_corners,
+    cached_perspective_coeffs, layer_bounding_box, layer_model_matrix, look_at, perspective,
+    project_layer_corners,
 };
 
-use crate::taxonomy_renderer_blend_vo::composite_layer_rgba;
 use crate::taxonomy_renderer_egl_vo::EglPipelineState;
 use crate::taxonomy_renderer_error::RendererError;
-use crate::taxonomy_renderer_fbo_accum_vo::accumulate_rgba_linear_light;
-use crate::taxonomy_renderer_gpu_interp_vo::{lerp_layer_matrix, lerp_view_projection};
 use crate::taxonomy_renderer_vo::{
-    Mat4, RenderBackendKind, layer_model_matrix_mat4, look_at_mat4, mat4_mul, perspective_mat4,
-    resolve_layer_pixels,
+    Mat4, RenderBackendKind, accumulate_rgba_linear_light, composite_layer_rgba, lerp_layer_matrix,
+    lerp_view_projection, mat4_mul, resolve_layer_pixels,
 };
 
 static GPU_PIPELINE_STATE: LazyLock<Mutex<EglPipelineState>> =
@@ -62,7 +60,7 @@ pub fn init_gpu_pipeline(width: usize, height: usize) -> Result<RenderBackendKin
         .map_err(|_| RendererError::GpuInitialization("GPU pipeline lock poisoned".to_owned()))?;
 
     let backend = probe_gpu_backend();
-    let _providers_count = craft_gpu_providers::register_all().len();
+    let _ = craft_gpu_providers::register_all();
     match backend {
         RenderBackendKind::Gpu => {
             let ctx = WgpuContext::new(WorkerKind::Main);
@@ -115,16 +113,16 @@ fn warp_rgba_perspective(
     let [a, b, c, d, e, f, g, h] = coeffs;
 
     for dy in y0..y1 {
-        let fy = dy as f32 + 0.5;
+        let fy = dy as f32;
         for dx in x0..x1 {
-            let fx = dx as f32 + 0.5;
+            let fx = dx as f32;
             let denom = g * fx + h * fy + 1.0;
             if denom.abs() <= 1e-8 {
                 continue;
             }
             let sx = (a * fx + b * fy + c) / denom;
             let sy = (d * fx + e * fy + f) / denom;
-            if sx < 0.0 || sx >= sw || sy < 0.0 || sy >= sh {
+            if sx < -0.5 || sx > sw + 0.5 || sy < -0.5 || sy > sh + 0.5 {
                 continue;
             }
             let px = bilinear_sample(src, sx, sy);
@@ -192,7 +190,7 @@ fn draw_layer_onto_canvas(
     ];
     let sw = pixels.width() as f32;
     let sh = pixels.height() as f32;
-    let src_corners = [(0.0, sh), (sw, sh), (sw, 0.0), (0.0, 0.0)];
+    let src_corners = [(0.0, 0.0), (0.0, sh), (sw, sh), (sw, 0.0)];
     let Some(coeffs) = cached_perspective_coeffs(src_corners, dst_arr) else {
         return;
     };
@@ -226,8 +224,8 @@ pub fn render_frame_gpu(
         ));
     }
     let mut canvas = image::RgbaImage::new(out_w, out_h);
-    let view = look_at_mat4(&scene_frame.camera);
-    let proj = perspective_mat4(&scene_frame.camera, (out_w as usize, out_h as usize));
+    let view = look_at(&scene_frame.camera);
+    let proj = perspective(&scene_frame.camera, (out_w as usize, out_h as usize));
     let pv = mat4_mul(&proj, &view);
 
     for layer in &scene_frame.layers {
@@ -235,10 +233,10 @@ pub fn render_frame_gpu(
             continue;
         }
         let pixels = resolve_layer_image_with(layer, resolver)?;
-        if pixels.width() <= 1 && pixels.height() <= 1 && pixels.get_pixel(0, 0)[3] == 0 {
+        if is_blank_or_empty(&pixels) {
             continue;
         }
-        let model = layer_model_matrix_mat4(layer, pixels.width(), pixels.height());
+        let model = layer_model_matrix(layer, pixels.width() as f32, pixels.height() as f32);
         let mvp = mat4_mul(&pv, &model);
         draw_layer_onto_canvas(&mut canvas, layer, &pixels, &mvp);
     }
@@ -286,7 +284,7 @@ pub fn render_interp_gpu(
             continue;
         }
         let pixels = resolve_layer_image_with(end_layer, resolver)?;
-        if pixels.width() <= 1 && pixels.height() <= 1 && pixels.get_pixel(0, 0)[3] == 0 {
+        if is_blank_or_empty(&pixels) {
             continue;
         }
         let start_layer = start_frame
@@ -295,7 +293,7 @@ pub fn render_interp_gpu(
             .find(|l| l.layer_id == end_layer.layer_id);
         let model = match start_layer {
             Some(sl) => lerp_layer_matrix(sl, end_layer, pixels.width(), pixels.height(), progress),
-            None => layer_model_matrix_mat4(end_layer, pixels.width(), pixels.height()),
+            None => layer_model_matrix(end_layer, pixels.width() as f32, pixels.height() as f32),
         };
         let mvp = mat4_mul(&pv, &model);
         draw_layer_onto_canvas(&mut canvas, end_layer, &pixels, &mvp);
@@ -324,4 +322,10 @@ pub fn render_batch_accumulated_gpu(
     image::RgbaImage::from_raw(width, height, accumulated).ok_or_else(|| {
         RendererError::Rasterization("Accumulated buffer dimensions mismatch".to_owned())
     })
+}
+
+fn is_blank_or_empty(pixels: &image::RgbaImage) -> bool {
+    pixels.width() == 0
+        || pixels.height() == 0
+        || (pixels.width() == 1 && pixels.height() == 1 && pixels.get_pixel(0, 0)[3] == 0)
 }

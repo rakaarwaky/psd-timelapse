@@ -62,31 +62,36 @@ pub fn resolve_encoding_config(
     }
 }
 
-/// Create parent directories and clear any stale non-symlink output file.
-///
-/// # Errors
-///
-/// Returns `RendererError::VideoEncoding` if `output_path` is a symlink or directory creation fails.
-pub fn prepare_output_file(output_path: &Path) -> Result<PathBuf, RendererError> {
-    let abs = if output_path.is_absolute() {
-        output_path.to_path_buf()
+fn resolve_non_symlink_path(path: &Path, kind_label: &str) -> Result<PathBuf, RendererError> {
+    let abs = if path.is_absolute() {
+        path.to_path_buf()
     } else {
-        std::env::current_dir()?.join(output_path)
+        std::env::current_dir()?.join(path)
     };
-    if let Some(parent) = abs.parent()
-        && !parent.as_os_str().is_empty()
-    {
-        std::fs::create_dir_all(parent)?;
-    }
     if abs
         .symlink_metadata()
         .map(|m| m.file_type().is_symlink())
         .unwrap_or(false)
     {
         return Err(RendererError::VideoEncoding(format!(
-            "Refusing to remove symlink at '{}'; output path must not be a symlink",
+            "Refusing to use symlink at '{}'; {kind_label} must not be a symlink",
             abs.display()
         )));
+    }
+    Ok(abs)
+}
+
+/// Create parent directories and clear any stale non-symlink output file.
+///
+/// # Errors
+///
+/// Returns `RendererError::VideoEncoding` if `output_path` is a symlink or directory creation fails.
+pub fn prepare_output_file(output_path: &Path) -> Result<PathBuf, RendererError> {
+    let abs = resolve_non_symlink_path(output_path, "output path")?;
+    if let Some(parent) = abs.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent)?;
     }
     if abs.exists() {
         let _ = std::fs::remove_file(&abs);
@@ -100,21 +105,7 @@ pub fn prepare_output_file(output_path: &Path) -> Result<PathBuf, RendererError>
 ///
 /// Returns `RendererError::VideoEncoding` if `output_dir` is a symlink or I/O fails.
 pub fn prepare_output_sequence(output_dir: &Path) -> Result<PathBuf, RendererError> {
-    let abs = if output_dir.is_absolute() {
-        output_dir.to_path_buf()
-    } else {
-        std::env::current_dir()?.join(output_dir)
-    };
-    if abs
-        .symlink_metadata()
-        .map(|m| m.file_type().is_symlink())
-        .unwrap_or(false)
-    {
-        return Err(RendererError::VideoEncoding(format!(
-            "Refusing to write into symlink at '{}'; output directory must not be a symlink",
-            abs.display()
-        )));
-    }
+    let abs = resolve_non_symlink_path(output_dir, "output directory")?;
     std::fs::create_dir_all(&abs)?;
     for entry in std::fs::read_dir(&abs)? {
         let entry = entry?;

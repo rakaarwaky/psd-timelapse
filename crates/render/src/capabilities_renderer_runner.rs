@@ -21,6 +21,7 @@ use crate::taxonomy_renderer_vo::{
     RenderResultVO, RendererProgressCallback, invalidate_digest_cache,
 };
 use crate::utility_camera_relative_motion_blur::centered_shutter_samples;
+use crate::utility_encode_args::normalize_video_dimensions;
 
 // ─── Block 1: Module Declaration ───
 
@@ -168,7 +169,36 @@ impl CapabilitiesRendererRunner {
             self.set_progress_callback(cb);
         }
 
-        let render_cfg = config.cloned().unwrap_or_default();
+        let Some(first_frame) = frames.next() else {
+            return Err(RendererError::Validation(format!(
+                "Frame stream yielded 0 of {total_frames} declared frames; refusing to finalize a short output"
+            )));
+        };
+
+        let render_cfg = match config {
+            Some(cfg) => cfg.clone(),
+            None => {
+                let mut cfg = PsdToMp4Config::default();
+                if first_frame.output_size.0 > 0 && first_frame.output_size.1 > 0 {
+                    cfg.width = first_frame.output_size.0;
+                    cfg.height = first_frame.output_size.1;
+                }
+                cfg
+            }
+        };
+        let norm_size =
+            normalize_video_dimensions((render_cfg.width as usize, render_cfg.height as usize));
+        let first_size = (
+            first_frame.output_size.0 as usize,
+            first_frame.output_size.1 as usize,
+        );
+        if first_size != norm_size {
+            return Err(RendererError::Validation(format!(
+                "Frame output_size {}x{} does not match normalized encoder dimensions {}x{}",
+                first_size.0, first_size.1, norm_size.0, norm_size.1
+            )));
+        }
+
         self.emit_progress(
             PipelineStage::Encoding,
             0,
@@ -219,16 +249,18 @@ impl CapabilitiesRendererRunner {
             return Err(err);
         }
 
-        let encoded_count = match self.stream_frames(frames, total_frames, output_path) {
-            Ok(n) => n,
-            Err(err) => {
-                self.video_encoder.cancel();
-                if !matches!(err, RendererError::Cancelled(_)) {
-                    self.fail_cleanup(&err.to_string());
+        let mut chained = std::iter::once(first_frame).chain(frames);
+        let encoded_count =
+            match self.stream_frames(&mut chained, total_frames, norm_size, output_path) {
+                Ok(n) => n,
+                Err(err) => {
+                    self.video_encoder.cancel();
+                    if !matches!(err, RendererError::Cancelled(_)) {
+                        self.fail_cleanup(&err.to_string());
+                    }
+                    return Err(err);
                 }
-                return Err(err);
-            }
-        };
+            };
 
         if encoded_count != total_frames {
             self.video_encoder.cancel();
@@ -247,18 +279,22 @@ impl CapabilitiesRendererRunner {
 
         if render_cfg.png_sequence {
             if !output_path.is_dir() {
-                return Err(RendererError::VideoEncoding(format!(
+                let err = RendererError::VideoEncoding(format!(
                     "Encoder did not produce a PNG frames directory: {}",
                     output_path.display()
-                )));
+                ));
+                self.fail_cleanup(&err.to_string());
+                return Err(err);
             }
         } else if !output_path.is_file()
             || std::fs::metadata(output_path).map(|m| m.len()).unwrap_or(0) == 0
         {
-            return Err(RendererError::VideoEncoding(format!(
+            let err = RendererError::VideoEncoding(format!(
                 "Encoder did not produce a non-empty video: {}",
                 output_path.display()
-            )));
+            ));
+            self.fail_cleanup(&err.to_string());
+            return Err(err);
         }
 
         self.emit_progress(
@@ -280,6 +316,7 @@ impl CapabilitiesRendererRunner {
         &self,
         frames: &mut dyn Iterator<Item = SceneFrame>,
         total_frames: usize,
+        expected_size: (usize, usize),
         output_path: &Path,
     ) -> Result<usize, RendererError> {
         let mut encoded_count = 0usize;
@@ -289,6 +326,13 @@ impl CapabilitiesRendererRunner {
 
         while let Some(curr) = current {
             self.ensure_not_cancelled(output_path)?;
+            let curr_size = (curr.output_size.0 as usize, curr.output_size.1 as usize);
+            if curr_size != expected_size {
+                return Err(RendererError::Validation(format!(
+                    "Frame {} output_size {}x{} does not match normalized encoder dimensions {}x{}",
+                    curr.frame_index, curr_size.0, curr_size.1, expected_size.0, expected_size.1
+                )));
+            }
             let (samples, weights) =
                 centered_shutter_samples(previous.as_ref(), &curr, following.as_ref());
             let buf = if samples.len() > 1 {

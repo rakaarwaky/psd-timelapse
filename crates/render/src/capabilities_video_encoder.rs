@@ -3,17 +3,22 @@
 //! Replaces the Python `ffmpeg` subprocess pipe (§11), while preserving the
 //! `ffmpeg-h264` fallback feature and argument builder in `utility_encode_args.rs`.
 
+#[cfg(not(feature = "ffmpeg-h264"))]
 use std::fs::File;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
+#[cfg(not(feature = "ffmpeg-h264"))]
 use craft_gpu_yuv::cpu::convert as rgba_to_yuv_cpu;
-use craft_gpu_yuv::{Conversion, Format, FrameLayout, Matrix, Range};
+#[cfg(not(feature = "ffmpeg-h264"))]
+use craft_gpu_yuv::{Conversion, Format, Matrix, Range};
+#[cfg(not(feature = "ffmpeg-h264"))]
 use craft_media::isobmff::{
     AvcConfig, Brand, Mp4Writer, SampleEntry, TrackConfig, WriteSample, WriterOptions,
 };
+#[cfg(not(feature = "ffmpeg-h264"))]
 use craft_video::h264::{
-    Encoder as H264Encoder, EncoderConfig as H264Config, PacketFormat, Preset, Profile,
+    Encoder as H264Encoder, EncoderConfig as H264Config, Packet, PacketFormat, Preset, Profile,
     RateControl, YuvFrame,
 };
 use psd_shared::taxonomy_common_vo::{FilePath, FrameCount};
@@ -21,17 +26,20 @@ use psd_shared::taxonomy_common_vo::{FilePath, FrameCount};
 use crate::contract_renderer_protocol::IVideoEncoderProtocol;
 use crate::taxonomy_renderer_constant::PROGRESS_REPORT_INTERVAL;
 use crate::taxonomy_renderer_error::RendererError;
-use crate::taxonomy_renderer_vo::{
-    EncoderProgressCallback, EncoderProgressVO, EncodingConfig, RecordingParams,
-};
+#[cfg(not(feature = "ffmpeg-h264"))]
+use crate::taxonomy_renderer_vo::EncodingConfig;
+use crate::taxonomy_renderer_vo::{EncoderProgressCallback, EncoderProgressVO, RecordingParams};
+#[cfg(feature = "ffmpeg-h264")]
+use crate::utility_encode_args::build_ffmpeg_command_args;
 use crate::utility_encode_args::{
-    build_ffmpeg_command_args, normalize_video_dimensions, prepare_output_file,
-    prepare_output_sequence, resolve_encoding_config,
+    normalize_video_dimensions, prepare_output_file, prepare_output_sequence,
+    resolve_encoding_config,
 };
 
 // ─── Block 1: Module Declaration ───
 
 enum SessionBackend {
+    #[cfg(not(feature = "ffmpeg-h264"))]
     Mp4 {
         encoder: Box<H264Encoder>,
         writer: Box<Mp4Writer<File>>,
@@ -60,6 +68,7 @@ struct EncoderState {
 
 /// Sequential video encoder backed by `craft-gpu-yuv` + `craft-video` + `craft-media`.
 pub struct CapabilitiesVideoEncoder {
+    #[cfg(feature = "ffmpeg-h264")]
     ffmpeg_path: String,
     state: Mutex<EncoderState>,
 }
@@ -78,12 +87,6 @@ impl IVideoEncoderProtocol for CapabilitiesVideoEncoder {
         }
 
         let norm_size = normalize_video_dimensions(request.size);
-        let raw_path = PathBuf::from(&request.output_path.value);
-        let abs_path = if request.png_sequence {
-            prepare_output_sequence(&raw_path)?
-        } else {
-            prepare_output_file(&raw_path)?
-        };
         let enc_cfg = resolve_encoding_config(
             if request.png_sequence {
                 "png"
@@ -94,6 +97,23 @@ impl IVideoEncoderProtocol for CapabilitiesVideoEncoder {
             Some(request.crf),
             Some(&request.preset),
         );
+        #[cfg(not(feature = "ffmpeg-h264"))]
+        if !request.png_sequence {
+            let codec_key = enc_cfg.codec.trim().to_ascii_lowercase();
+            if !matches!(codec_key.as_str(), "libx264" | "h264" | "avc") {
+                return Err(RendererError::CodecSelection(format!(
+                    "Unsupported codec '{}' in rust-h264 mode; supported codecs: libx264, h264, avc",
+                    enc_cfg.codec
+                )));
+            }
+        }
+
+        let raw_path = PathBuf::from(&request.output_path.value);
+        let abs_path = if request.png_sequence {
+            prepare_output_sequence(&raw_path)?
+        } else {
+            prepare_output_file(&raw_path)?
+        };
 
         let backend = if request.png_sequence {
             SessionBackend::Png {
@@ -147,7 +167,11 @@ impl IVideoEncoderProtocol for CapabilitiesVideoEncoder {
         guard.frame_count = 0;
         guard.target_frames = request.target_frames;
         guard.progress_callback = request.progress_callback.clone();
-        Self::emit_progress_from_state(&guard, "started");
+        let event = Self::prepare_progress(&guard, "started");
+        drop(guard);
+        if let Some((cb, snap)) = event {
+            cb(snap);
+        }
         Ok(())
     }
 
@@ -174,6 +198,7 @@ impl IVideoEncoderProtocol for CapabilitiesVideoEncoder {
         })?;
 
         match backend {
+            #[cfg(not(feature = "ffmpeg-h264"))]
             SessionBackend::Mp4 {
                 encoder,
                 writer,
@@ -188,15 +213,18 @@ impl IVideoEncoderProtocol for CapabilitiesVideoEncoder {
                     RendererError::VideoEncoding(format!("YUV convert failed: {err}"))
                 })?;
 
-                let layout = FrameLayout::new(Format::I420, w as u32, h as u32).map_err(|err| {
-                    RendererError::VideoEncoding(format!("YUV layout failed: {err}"))
-                })?;
                 let y_len = w * h;
                 let uv_len = (w / 2) * (h / 2);
+                let required_len = y_len + 2 * uv_len;
+                if yuv_bytes.len() < required_len {
+                    return Err(RendererError::VideoEncoding(format!(
+                        "YUV buffer length {} is smaller than expected {required_len}",
+                        yuv_bytes.len()
+                    )));
+                }
                 let y_plane = &yuv_bytes[..y_len];
                 let u_plane = &yuv_bytes[y_len..y_len + uv_len];
-                let v_plane = &yuv_bytes[y_len + uv_len..y_len + 2 * uv_len];
-                let _ = layout;
+                let v_plane = &yuv_bytes[y_len + uv_len..required_len];
 
                 let yuv_frame = YuvFrame {
                     y: y_plane,
@@ -210,22 +238,13 @@ impl IVideoEncoderProtocol for CapabilitiesVideoEncoder {
                     .map_err(|err| {
                         RendererError::VideoEncoding(format!("H.264 encode failed: {err}"))
                     })?;
-                for pkt in packets {
-                    let comp_offset = i32::try_from(pkt.pts - pkt.dts).unwrap_or(0);
-                    writer
-                        .write_sample(
-                            *track_id,
-                            WriteSample {
-                                data: &pkt.data,
-                                duration: *frame_duration,
-                                composition_offset: comp_offset,
-                                is_sync: pkt.keyframe,
-                            },
-                        )
-                        .map_err(|err| {
-                            RendererError::VideoEncoding(format!("MP4 write_sample failed: {err}"))
-                        })?;
-                }
+                Self::write_h264_packets(
+                    writer,
+                    *track_id,
+                    *frame_duration,
+                    &packets,
+                    "MP4 write_sample failed",
+                )?;
             }
             SessionBackend::Png { output_dir } => {
                 let img = image::RgbaImage::from_raw(w as u32, h as u32, raw_bytes.to_vec())
@@ -246,8 +265,14 @@ impl IVideoEncoderProtocol for CapabilitiesVideoEncoder {
         }
 
         guard.frame_count += 1;
-        if guard.frame_count.is_multiple_of(PROGRESS_REPORT_INTERVAL) {
-            Self::emit_progress_from_state(&guard, "encoding");
+        let event = if guard.frame_count.is_multiple_of(PROGRESS_REPORT_INTERVAL) {
+            Self::prepare_progress(&guard, "encoding")
+        } else {
+            None
+        };
+        drop(guard);
+        if let Some((cb, snap)) = event {
+            cb(snap);
         }
         Ok(())
     }
@@ -260,10 +285,17 @@ impl IVideoEncoderProtocol for CapabilitiesVideoEncoder {
             .backend
             .take()
             .ok_or_else(|| RendererError::VideoEncoding("No recording in progress.".to_owned()))?;
+        let output_path = guard.output_path.clone();
+        let finalizing_event = Self::prepare_progress(&guard, "finalizing");
+        let completed_event = Self::prepare_progress(&guard, "completed");
+        drop(guard);
 
-        Self::emit_progress_from_state(&guard, "finalizing");
+        if let Some((cb, snap)) = finalizing_event {
+            cb(snap);
+        }
 
         match backend {
+            #[cfg(not(feature = "ffmpeg-h264"))]
             SessionBackend::Mp4 {
                 mut encoder,
                 mut writer,
@@ -271,22 +303,13 @@ impl IVideoEncoderProtocol for CapabilitiesVideoEncoder {
                 frame_duration,
             } => {
                 let flushed = encoder.flush();
-                for pkt in flushed {
-                    let comp_offset = i32::try_from(pkt.pts - pkt.dts).unwrap_or(0);
-                    writer
-                        .write_sample(
-                            track_id,
-                            WriteSample {
-                                data: &pkt.data,
-                                duration: frame_duration,
-                                composition_offset: comp_offset,
-                                is_sync: pkt.keyframe,
-                            },
-                        )
-                        .map_err(|err| {
-                            RendererError::VideoEncoding(format!("MP4 flush write failed: {err}"))
-                        })?;
-                }
+                Self::write_h264_packets(
+                    &mut writer,
+                    track_id,
+                    frame_duration,
+                    &flushed,
+                    "MP4 flush write failed",
+                )?;
                 writer.finish_faststart().map_err(|err| {
                     RendererError::VideoEncoding(format!("MP4 finish_faststart failed: {err}"))
                 })?;
@@ -305,12 +328,14 @@ impl IVideoEncoderProtocol for CapabilitiesVideoEncoder {
             }
         }
 
-        Self::emit_progress_from_state(&guard, "completed");
-        Ok(FilePath::new(guard.output_path.display().to_string()))
+        if let Some((cb, snap)) = completed_event {
+            cb(snap);
+        }
+        Ok(FilePath::new(output_path.display().to_string()))
     }
 
     fn cancel(&self) {
-        if let Ok(mut guard) = self.state.lock() {
+        let event = if let Ok(mut guard) = self.state.lock() {
             let was_recording = guard.backend.is_some();
             if let Some(backend) = guard.backend.take() {
                 #[cfg(feature = "ffmpeg-h264")]
@@ -329,7 +354,12 @@ impl IVideoEncoderProtocol for CapabilitiesVideoEncoder {
                 }
             }
             guard.frame_count = 0;
-            Self::emit_progress_from_state(&guard, "cancelled");
+            Self::prepare_progress(&guard, "cancelled")
+        } else {
+            None
+        };
+        if let Some((cb, snap)) = event {
+            cb(snap);
         }
     }
 
@@ -373,12 +403,16 @@ impl CapabilitiesVideoEncoder {
     /// Create a new video encoder capability.
     #[must_use]
     pub fn new(ffmpeg_path: impl Into<String>) -> Self {
+        #[cfg(not(feature = "ffmpeg-h264"))]
+        let _ = ffmpeg_path.into();
         Self {
+            #[cfg(feature = "ffmpeg-h264")]
             ffmpeg_path: ffmpeg_path.into(),
             state: Mutex::new(EncoderState::default()),
         }
     }
 
+    #[cfg(not(feature = "ffmpeg-h264"))]
     fn map_preset(preset: &str) -> Preset {
         match preset.trim().to_ascii_lowercase().as_str() {
             "ultrafast" | "superfast" | "veryfast" | "faster" | "fast" => Preset::Speed,
@@ -387,6 +421,7 @@ impl CapabilitiesVideoEncoder {
         }
     }
 
+    #[cfg(not(feature = "ffmpeg-h264"))]
     fn build_h264_encoder(
         width: usize,
         height: usize,
@@ -406,6 +441,7 @@ impl CapabilitiesVideoEncoder {
         })
     }
 
+    #[cfg(not(feature = "ffmpeg-h264"))]
     fn build_mp4_writer(
         output_path: &PathBuf,
         encoder: &H264Encoder,
@@ -435,12 +471,38 @@ impl CapabilitiesVideoEncoder {
         Ok((writer, track_id))
     }
 
-    fn emit_progress_from_state(state: &EncoderState, status: &str) {
-        let Some(ref cb) = state.progress_callback else {
-            return;
-        };
+    #[cfg(not(feature = "ffmpeg-h264"))]
+    fn write_h264_packets(
+        writer: &mut Mp4Writer<File>,
+        track_id: usize,
+        frame_duration: u32,
+        packets: &[Packet],
+        context: &str,
+    ) -> Result<(), RendererError> {
+        for pkt in packets {
+            let comp_offset = i32::try_from(pkt.pts - pkt.dts).unwrap_or(0);
+            writer
+                .write_sample(
+                    track_id,
+                    WriteSample {
+                        data: &pkt.data,
+                        duration: frame_duration,
+                        composition_offset: comp_offset,
+                        is_sync: pkt.keyframe,
+                    },
+                )
+                .map_err(|err| RendererError::VideoEncoding(format!("{context}: {err}")))?;
+        }
+        Ok(())
+    }
+
+    fn prepare_progress(
+        state: &EncoderState,
+        status: &str,
+    ) -> Option<(EncoderProgressCallback, EncoderProgressVO)> {
+        let cb = state.progress_callback.as_ref()?.clone();
         let snapshot = Self::snapshot_from_state(state, status);
-        cb(snapshot);
+        Some((cb, snapshot))
     }
 
     fn snapshot_from_state(state: &EncoderState, status: &str) -> EncoderProgressVO {
@@ -468,24 +530,5 @@ impl CapabilitiesVideoEncoder {
             progress_percent,
             status: status.to_owned(),
         }
-    }
-
-    /// Build the fallback FFmpeg command arguments for the current encoder configuration.
-    #[must_use]
-    pub fn fallback_ffmpeg_args(&self, request: &RecordingParams) -> Vec<String> {
-        let cfg = resolve_encoding_config(
-            &request.codec,
-            request.config.as_ref(),
-            Some(request.crf),
-            Some(&request.preset),
-        );
-        let norm_size = normalize_video_dimensions(request.size);
-        build_ffmpeg_command_args(
-            &self.ffmpeg_path,
-            PathBuf::from(&request.output_path.value).as_path(),
-            norm_size,
-            request,
-            &cfg,
-        )
     }
 }

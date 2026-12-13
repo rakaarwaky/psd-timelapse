@@ -5,20 +5,6 @@
 
 use serde::{Deserialize, Serialize};
 
-/// User or environment preference for selecting a GPU adapter.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub enum DevicePreferenceKind {
-    /// Automatic selection (hardware GPU if available, else software/null).
-    #[default]
-    Auto,
-    /// Prefer high-performance discrete GPU.
-    HighPerformance,
-    /// Prefer low-power integrated GPU.
-    LowPower,
-    /// Force software / `craft-gpu-null` CPU fallback.
-    Software,
-}
-
 /// Active GPU/null backend descriptor for one render pipeline.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EglPipelineState {

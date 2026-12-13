@@ -3,6 +3,9 @@
 use std::sync::Arc;
 
 use psd_compositor::contract_compositor_protocol::{IRasterizerProtocol, ISurfaceDigestProtocol};
+use psd_compositor::taxonomy_compositor_scene_vo::{
+    CameraState, SceneFrame, SceneLayer, SceneLayerKind,
+};
 use psd_render::{
     CapabilitiesFrameRasterizer, CapabilitiesRasterizerAdapter, CapabilitiesRenderContext,
     CapabilitiesRendererRunner, CapabilitiesSurfaceDigest, CapabilitiesSurfaceManager,
@@ -46,5 +49,25 @@ fn contract_compositor_seams_implemented_by_render() {
         })
         .expect("GetActive should succeed");
     assert!(!resp.active);
-    let _ = adapter;
+    let mut layer =
+        SceneLayer::new("c_layer", "Contract", SceneLayerKind::Design, "").expect("layer");
+    layer.image_data = Some(image::RgbaImage::from_pixel(
+        8,
+        8,
+        image::Rgba([255, 128, 64, 255]),
+    ));
+    let frame = SceneFrame {
+        layers: vec![layer],
+        camera: CameraState::default(),
+        output_size: (16, 16),
+        frame_index: 0,
+    };
+
+    let out_direct = adapter.rasterize(&frame).expect("adapter rasterize");
+    assert_eq!(out_direct.dimensions(), (16, 16));
+    let sm = CapabilitiesSurfaceManager::default();
+    let out_resolved = adapter
+        .rasterize_with_resolver(&frame, Some(&sm))
+        .expect("adapter rasterize_with_resolver");
+    assert_eq!(out_resolved.dimensions(), (16, 16));
 }

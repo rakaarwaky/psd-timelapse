@@ -19,7 +19,6 @@ use crate::utility_gpu_shaders::{
 
 /// Resolve and manage the graphics compute context (wgpu GPU or CPU/null fallback).
 pub struct CapabilitiesRenderContext {
-    device_config: RenderDeviceConfigVO,
     session: Mutex<Option<RenderSessionVO>>,
 }
 
@@ -60,8 +59,6 @@ impl IRenderContextProtocol for CapabilitiesRenderContext {
         let backend = init_gpu_pipeline(config.width, config.height).unwrap_or_else(|err| {
             tracing::warn!(
                 error = %err,
-                default_w = self.device_config.width,
-                default_h = self.device_config.height,
                 "GPU pipeline probe failed; falling back to CPU backend"
             );
             RenderBackendKind::Cpu
@@ -96,16 +93,15 @@ impl IRenderContextProtocol for CapabilitiesRenderContext {
 
 impl Default for CapabilitiesRenderContext {
     fn default() -> Self {
-        Self::new(RenderDeviceConfigVO::default())
+        Self::new()
     }
 }
 
 impl CapabilitiesRenderContext {
-    /// Create a new render context capability with the given default device config.
+    /// Create a new render context capability.
     #[must_use]
-    pub fn new(device_config: RenderDeviceConfigVO) -> Self {
+    pub fn new() -> Self {
         Self {
-            device_config,
             session: Mutex::new(None),
         }
     }

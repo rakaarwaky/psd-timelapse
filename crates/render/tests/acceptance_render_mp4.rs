@@ -1,6 +1,7 @@
 //! Acceptance test: end-to-end MP4 H.264 encode + faststart mux via `craft-video` & `craft-media`.
 
 use std::fs::File;
+use std::path::Path;
 
 use craft_media::isobmff::{TrackKind, open as open_mp4};
 use psd_compositor::taxonomy_compositor_scene_vo::{
@@ -12,6 +13,45 @@ use psd_render::{
 };
 use psd_shared::taxonomy_common_vo::FilePath;
 use psd_shared::taxonomy_pipeline_state_vo::PsdToMp4Config;
+
+fn find_top_level_box_offset(bytes: &[u8], tag: &[u8; 4]) -> Option<usize> {
+    let mut pos = 0usize;
+    while pos + 8 <= bytes.len() {
+        let size = u32::from_be_bytes([bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]])
+            as usize;
+        if size < 8 || pos + size > bytes.len() {
+            break;
+        }
+        if &bytes[pos + 4..pos + 8] == tag {
+            return Some(pos);
+        }
+        pos += size;
+    }
+    None
+}
+
+fn assert_valid_faststart_mp4(path: &Path, expected_samples: usize) {
+    let raw = std::fs::read(path).expect("read mp4 bytes");
+    let ftyp_off = find_top_level_box_offset(&raw, b"ftyp").expect("ftyp box");
+    let moov_off = find_top_level_box_offset(&raw, b"moov").expect("moov box");
+    let mdat_off = find_top_level_box_offset(&raw, b"mdat").expect("mdat box");
+    assert_eq!(ftyp_off, 0, "ftyp must be first box");
+    assert!(
+        moov_off < mdat_off,
+        "faststart MP4 must place moov ({moov_off}) before mdat ({mdat_off})"
+    );
+
+    let file = File::open(path).expect("open mp4");
+    let mp4 = open_mp4(file).expect("parse mp4");
+    let tracks = &mp4.tracks;
+    assert_eq!(tracks.len(), 1);
+    assert_eq!(tracks[0].kind, TrackKind::Video);
+    assert_eq!(tracks[0].samples.len(), expected_samples);
+    assert!(
+        tracks[0].samples.iter().all(|s| s.size > 0),
+        "all video samples must be non-empty"
+    );
+}
 
 #[test]
 fn acceptance_video_encoder_writes_valid_mp4_with_h264_track() {
@@ -42,13 +82,7 @@ fn acceptance_video_encoder_writes_valid_mp4_with_h264_track() {
     let saved = encoder.save().expect("save");
     assert_eq!(saved.value, mp4_path.display().to_string());
     assert!(mp4_path.is_file());
-
-    let file = File::open(&mp4_path).expect("open mp4");
-    let mp4 = open_mp4(file).expect("parse mp4");
-    let tracks = &mp4.tracks;
-    assert_eq!(tracks.len(), 1);
-    assert_eq!(tracks[0].kind, TrackKind::Video);
-    assert_eq!(tracks[0].samples.len(), 4);
+    assert_valid_faststart_mp4(&mp4_path, 4);
 }
 
 #[test]
@@ -99,5 +133,5 @@ fn acceptance_orchestrator_renders_scene_frames_to_mp4() {
     let result = resp.result.expect("RenderResultVO present");
     assert_eq!(result.total_frames, 3);
     assert!(out_mp4.is_file());
-    assert!(std::fs::metadata(&out_mp4).expect("meta").len() > 0);
+    assert_valid_faststart_mp4(&out_mp4, 3);
 }

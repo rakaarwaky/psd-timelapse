@@ -8,13 +8,12 @@ use std::collections::HashMap;
 use psd_compositor::taxonomy_compositor_scene_vo::{
     CameraState, Rotation3, Scale3, SceneFrame, SceneLayer, SceneTransform, Vector3,
 };
+use psd_compositor::taxonomy_compositor_warp_vo::{look_at, perspective};
 
 use crate::taxonomy_renderer_constant::{
     MOTION_BLUR_HIGH_VELOCITY_PX, MOTION_BLUR_KEYFRAME_BOUNDARY_RATIO, MOTION_BLUR_LOW_VELOCITY_PX,
 };
-use crate::taxonomy_renderer_error::RendererError;
-use crate::taxonomy_renderer_fbo_accum_vo::accumulate_rgba_linear_light;
-use crate::taxonomy_renderer_vo::{look_at_mat4, mat4_mul, perspective_mat4};
+use crate::taxonomy_renderer_vo::mat4_mul;
 
 const fn mix(start: f32, end: f32, progress: f32) -> f32 {
     start + (end - start) * progress
@@ -112,8 +111,8 @@ fn has_temporal_discontinuity(start: &SceneFrame, end: &SceneFrame) -> bool {
 fn project_layer_center(frame: &SceneFrame, layer: &SceneLayer) -> Option<(f32, f32)> {
     let out_size = (frame.output_size.0 as usize, frame.output_size.1 as usize);
     let pv = mat4_mul(
-        &perspective_mat4(&frame.camera, out_size),
-        &look_at_mat4(&frame.camera),
+        &perspective(&frame.camera, out_size),
+        &look_at(&frame.camera),
     );
     let p = layer.transform.position;
     let clip_x = pv[0][0] * p.x + pv[0][1] * p.y + pv[0][2] * p.z + pv[0][3];
@@ -213,63 +212,4 @@ pub fn centered_shutter_samples(
         interpolate_scene_frame(current, next, 0.15),
     ];
     (samples, weights)
-}
-
-/// Return `(start, end, progress)` triples matching `n_samples` shutter samples.
-///
-/// # Errors
-///
-/// Returns `RendererError::Validation` when `n_samples` is unsupported or neighbors are missing.
-pub fn shutter_sample_pairs<'a>(
-    previous: Option<&'a SceneFrame>,
-    current: &'a SceneFrame,
-    following: Option<&'a SceneFrame>,
-    n_samples: usize,
-) -> Result<Vec<(&'a SceneFrame, &'a SceneFrame, f32)>, RendererError> {
-    match n_samples {
-        1 => Ok(vec![(current, current, 1.0)]),
-        3 => {
-            let (Some(prev), Some(next)) = (previous, following) else {
-                return Err(RendererError::Validation(
-                    "3-sample shutter requires previous and following frames".to_owned(),
-                ));
-            };
-            Ok(vec![
-                (prev, current, 0.85),
-                (current, current, 1.0),
-                (current, next, 0.15),
-            ])
-        }
-        5 => {
-            let (Some(prev), Some(next)) = (previous, following) else {
-                return Err(RendererError::Validation(
-                    "5-sample shutter requires previous and following frames".to_owned(),
-                ));
-            };
-            Ok(vec![
-                (prev, current, 0.80),
-                (prev, current, 0.90),
-                (current, current, 1.0),
-                (current, next, 0.10),
-                (current, next, 0.20),
-            ])
-        }
-        _ => Err(RendererError::Validation(format!(
-            "shutter_sample_pairs: unsupported sample count {n_samples}"
-        ))),
-    }
-}
-
-/// Combine raster samples with a weighted shutter curve in linear light.
-///
-/// # Errors
-///
-/// Returns `RendererError::Rasterization` on invalid dimensions or sample lengths.
-pub fn accumulate_linear_light(
-    samples: &[&[u8]],
-    weights: &[f32],
-    width: usize,
-    height: usize,
-) -> Result<Vec<u8>, RendererError> {
-    accumulate_rgba_linear_light(samples, weights, width, height)
 }

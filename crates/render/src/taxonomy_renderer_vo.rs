@@ -3,7 +3,7 @@
 //! Mirrors `modules/renderer/src/taxonomy_renderer_vo.py`.
 //! Re-exports `InteractionSpriteVO` from `psd_compositor` per §5 step 4.
 
-use std::collections::HashMap;
+use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
@@ -11,17 +11,20 @@ use lru::LruCache;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use psd_compositor::taxonomy_compositor_blend_vo::blend_nonnormal;
 use psd_compositor::taxonomy_compositor_constant::TEXTURE_STORE_MAX_BYTES;
 pub use psd_compositor::taxonomy_compositor_scene_vo::{
     CameraState, SceneFrame, SceneLayer, SurfaceImageResolver,
 };
 pub use psd_compositor::taxonomy_compositor_vo::InteractionSpriteVO;
 pub use psd_compositor::taxonomy_compositor_warp_vo::Mat4;
-use psd_shared::taxonomy_common_vo::FilePath;
+use psd_compositor::taxonomy_compositor_warp_vo::{layer_model_matrix, look_at, perspective};
+use psd_shared::taxonomy_common_vo::{BlendMode, FilePath};
 use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PsdToMp4Config};
 
 use crate::taxonomy_renderer_constant::{
-    DEFAULT_PIXEL_FORMAT, FALLBACK_CRF, FALLBACK_PRESET, RENDER_TEXTURE_CACHE_LIMIT,
+    DEFAULT_PIXEL_FORMAT, FALLBACK_CRF, FALLBACK_PRESET, MOTION_BLUR_GAMMA,
+    RENDER_TEXTURE_CACHE_LIMIT,
 };
 use crate::taxonomy_renderer_error::RendererError;
 
@@ -237,6 +240,66 @@ impl Default for RendererRequestVO {
     }
 }
 
+impl std::fmt::Debug for RendererRequestVO {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RendererRequestVO")
+            .field("operation", &self.operation)
+            .field("frames_len", &self.frames.as_ref().map(Vec::len))
+            .field("total_frames", &self.total_frames)
+            .field("fps", &self.fps)
+            .field("output_path", &self.output_path)
+            .field("config", &self.config)
+            .field(
+                "progress_callback",
+                &self.progress_callback.as_ref().map(|_| "<callback>"),
+            )
+            .finish()
+    }
+}
+
+impl RendererRequestVO {
+    /// Construct a `RenderVideo` request with `total_frames` inferred from `frames.len()`.
+    #[must_use]
+    pub fn render_video(frames: Vec<SceneFrame>, output_path: PathBuf) -> Self {
+        let total_frames = frames.len();
+        Self {
+            operation: RendererOperationVO::RenderVideo,
+            frames: Some(frames),
+            total_frames,
+            output_path: Some(output_path),
+            ..Self::default()
+        }
+    }
+
+    /// Construct a `Cancel` request.
+    #[must_use]
+    pub fn cancel() -> Self {
+        Self {
+            operation: RendererOperationVO::Cancel,
+            ..Self::default()
+        }
+    }
+
+    /// Construct a `GetActive` request.
+    #[must_use]
+    pub fn get_active() -> Self {
+        Self {
+            operation: RendererOperationVO::GetActive,
+            ..Self::default()
+        }
+    }
+
+    /// Construct a `SetProgressCallback` request.
+    #[must_use]
+    pub fn set_progress_callback(progress_callback: RendererProgressCallback) -> Self {
+        Self {
+            operation: RendererOperationVO::SetProgressCallback,
+            progress_callback: Some(progress_callback),
+            ..Self::default()
+        }
+    }
+}
+
 /// Envelope wrapping the concrete value each Renderer verb returns.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RendererResponseVO {
@@ -359,6 +422,27 @@ pub struct RecordingParams {
     pub png_sequence: bool,
 }
 
+impl std::fmt::Debug for RecordingParams {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RecordingParams")
+            .field("output_path", &self.output_path)
+            .field("size", &self.size)
+            .field("fps", &self.fps)
+            .field("codec", &self.codec)
+            .field("crf", &self.crf)
+            .field("preset", &self.preset)
+            .field(
+                "progress_callback",
+                &self.progress_callback.as_ref().map(|_| "<callback>"),
+            )
+            .field("target_frames", &self.target_frames)
+            .field("aspect_ratio", &self.aspect_ratio)
+            .field("config", &self.config)
+            .field("png_sequence", &self.png_sequence)
+            .finish()
+    }
+}
+
 impl RecordingParams {
     /// Construct recording parameters with sensible defaults.
     #[must_use]
@@ -394,50 +478,6 @@ pub fn mat4_mul(a: &Mat4, b: &Mat4) -> Mat4 {
     out
 }
 
-/// Build a 4x4 view matrix for `camera`.
-#[must_use]
-pub fn look_at_mat4(camera: &CameraState) -> Mat4 {
-    psd_compositor::taxonomy_compositor_warp_vo::look_at(camera)
-}
-
-/// Build a 4x4 perspective projection matrix for `camera` and `output_size`.
-#[must_use]
-pub fn perspective_mat4(camera: &CameraState, output_size: (usize, usize)) -> Mat4 {
-    psd_compositor::taxonomy_compositor_warp_vo::perspective(camera, output_size)
-}
-
-/// Build a 4x4 translation matrix.
-#[must_use]
-pub fn translation_mat4(x: f32, y: f32, z: f32) -> Mat4 {
-    [
-        [1.0, 0.0, 0.0, x],
-        [0.0, 1.0, 0.0, y],
-        [0.0, 0.0, 1.0, z],
-        [0.0, 0.0, 0.0, 1.0],
-    ]
-}
-
-/// Build a 4x4 non-uniform scale matrix.
-#[must_use]
-pub fn scale_mat4(sx: f32, sy: f32, sz: f32) -> Mat4 {
-    [
-        [sx, 0.0, 0.0, 0.0],
-        [0.0, sy, 0.0, 0.0],
-        [0.0, 0.0, sz, 0.0],
-        [0.0, 0.0, 0.0, 1.0],
-    ]
-}
-
-/// Build the `translation * rotation * scale` model matrix for one `SceneLayer`.
-#[must_use]
-pub fn layer_model_matrix_mat4(layer: &SceneLayer, width_px: u32, height_px: u32) -> Mat4 {
-    psd_compositor::taxonomy_compositor_warp_vo::layer_model_matrix(
-        layer,
-        width_px as f32,
-        height_px as f32,
-    )
-}
-
 /// Element-wise linear interpolation of two 4x4 matrices.
 #[must_use]
 pub fn lerp_model_matrix_mat4(a: &Mat4, b: &Mat4, t: f32) -> Mat4 {
@@ -457,30 +497,44 @@ pub fn blank_texture() -> image::RgbaImage {
     image::RgbaImage::from_pixel(1, 1, image::Rgba([0, 0, 0, 0]))
 }
 
-struct PathPixelEntry {
+struct CachedImageEntry {
     image: image::RgbaImage,
     bytes: usize,
 }
 
-struct PathPixelCache {
-    entries: LruCache<String, PathPixelEntry>,
+/// Byte-bounded LRU cache for decoded `RgbaImage` surfaces.
+pub struct ByteBoundedImageCache {
+    entries: LruCache<String, CachedImageEntry>,
     total_bytes: usize,
+    max_entries: usize,
 }
 
-impl PathPixelCache {
-    fn new(limit: usize) -> Self {
-        let cap = std::num::NonZeroUsize::new(limit.max(1)).unwrap_or(std::num::NonZeroUsize::MIN);
+impl ByteBoundedImageCache {
+    /// Construct a cache bounded by `max_entries` and `TEXTURE_STORE_MAX_BYTES`.
+    #[must_use]
+    pub fn new(max_entries: usize) -> Self {
+        let clamped = max_entries.max(1);
+        let cap = NonZeroUsize::new(clamped).unwrap_or(NonZeroUsize::MIN);
         Self {
             entries: LruCache::new(cap),
             total_bytes: 0,
+            max_entries: clamped,
         }
     }
 
-    fn get(&mut self, key: &str) -> Option<image::RgbaImage> {
+    /// Retrieve a cloned image if present, promoting it as most-recently-used.
+    pub fn get(&mut self, key: &str) -> Option<image::RgbaImage> {
         self.entries.get(key).map(|entry| entry.image.clone())
     }
 
-    fn insert(&mut self, key: String, image: image::RgbaImage) {
+    /// Return whether `key` is currently present in the cache without altering LRU order.
+    #[must_use]
+    pub fn contains(&self, key: &str) -> bool {
+        self.entries.contains(key)
+    }
+
+    /// Insert or update an image entry, evicting LRU entries to satisfy byte and count caps.
+    pub fn put(&mut self, key: String, image: image::RgbaImage) {
         let bytes = image.as_raw().len();
         if bytes > TEXTURE_STORE_MAX_BYTES {
             return;
@@ -495,51 +549,59 @@ impl PathPixelCache {
                 break;
             }
         }
-        if self.entries.len() == self.entries.cap().get()
-            && let Some((_, evicted)) = self.entries.pop_lru()
-        {
-            self.total_bytes = self.total_bytes.saturating_sub(evicted.bytes);
+        while self.entries.len() >= self.max_entries {
+            if let Some((_, evicted)) = self.entries.pop_lru() {
+                self.total_bytes = self.total_bytes.saturating_sub(evicted.bytes);
+            } else {
+                break;
+            }
         }
         self.total_bytes = self.total_bytes.saturating_add(bytes);
-        self.entries.put(key, PathPixelEntry { image, bytes });
+        self.entries.put(key, CachedImageEntry { image, bytes });
+    }
+
+    /// Drop all cached entries and reset byte accounting.
+    pub fn clear(&mut self) {
+        self.entries.clear();
+        self.total_bytes = 0;
+    }
+
+    /// Current cached entry count.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    /// Whether the cache is empty.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    /// Current total cached pixel bytes.
+    #[must_use]
+    pub const fn total_bytes(&self) -> usize {
+        self.total_bytes
     }
 }
 
-static PATH_PIXEL_CACHE: LazyLock<Mutex<PathPixelCache>> =
-    LazyLock::new(|| Mutex::new(PathPixelCache::new(RENDER_TEXTURE_CACHE_LIMIT)));
+static PATH_PIXEL_CACHE: LazyLock<Mutex<ByteBoundedImageCache>> =
+    LazyLock::new(|| Mutex::new(ByteBoundedImageCache::new(RENDER_TEXTURE_CACHE_LIMIT)));
 
-type DigestMemoMap = HashMap<(u32, u32, usize), String>;
+/// Frame-boundary digest invalidation hook (`ISurfaceDigestProtocol`, §5 step 4).
+///
+/// Digests are computed directly from immutable image contents without pointer-address
+/// memoization, so this hook is a deliberate no-op.
+pub fn invalidate_digest_cache() {}
 
-static DIGEST_MEMO: LazyLock<Mutex<DigestMemoMap>> = LazyLock::new(|| Mutex::new(HashMap::new()));
-
-/// Drop every memoised pixel digest at a frame boundary (§5 step 4).
-pub fn invalidate_digest_cache() {
-    if let Ok(mut guard) = DIGEST_MEMO.lock() {
-        guard.clear();
-    }
-}
-
-/// Compute or retrieve a content digest for an inline `RgbaImage`.
+/// Compute a SHA-256 content digest prefix for an inline `RgbaImage`.
 #[must_use]
 pub fn image_content_digest(img: &image::RgbaImage) -> String {
-    let ptr_key = (img.width(), img.height(), img.as_raw().as_ptr() as usize);
-    if let Ok(guard) = DIGEST_MEMO.lock()
-        && let Some(cached) = guard.get(&ptr_key)
-    {
-        return cached.clone();
-    }
     let mut hasher = Sha256::new();
     Digest::update(&mut hasher, img.width().to_le_bytes());
     Digest::update(&mut hasher, img.height().to_le_bytes());
     Digest::update(&mut hasher, img.as_raw());
-    let digest = hex::encode(&Digest::finalize(hasher)[..16]);
-    if let Ok(mut guard) = DIGEST_MEMO.lock() {
-        if guard.len() > 4096 {
-            guard.clear();
-        }
-        guard.insert(ptr_key, digest.clone());
-    }
-    digest
+    hex::encode(&Digest::finalize(hasher)[..16])
 }
 
 /// Composite `layer.mask_texture_path` into alpha, then scale alpha by `layer.opacity`.
@@ -611,7 +673,7 @@ pub fn resolve_layer_pixels(layer: &SceneLayer) -> Result<image::RgbaImage, Rend
         } else {
             let loaded = image::open(Path::new(tex_path))?.to_rgba8();
             if let Ok(mut cache) = PATH_PIXEL_CACHE.lock() {
-                cache.insert(tex_path.clone(), loaded.clone());
+                cache.put(tex_path.clone(), loaded.clone());
             }
             Some(loaded)
         }
@@ -640,4 +702,177 @@ pub fn layer_cache_key(layer: &SceneLayer) -> Option<String> {
         "{}|{}|{:.4}|{}",
         layer.layer_id, source, layer.opacity, mask
     ))
+}
+
+/// Interpolate the `projection * view` matrix between two frames at `progress`.
+#[must_use]
+pub fn lerp_view_projection(start: &SceneFrame, end: &SceneFrame, progress: f32) -> Mat4 {
+    let t = progress.clamp(0.0, 1.0);
+    let start_size = (start.output_size.0 as usize, start.output_size.1 as usize);
+    let end_size = (end.output_size.0 as usize, end.output_size.1 as usize);
+    let start_pv = mat4_mul(
+        &perspective(&start.camera, start_size),
+        &look_at(&start.camera),
+    );
+    let end_pv = mat4_mul(&perspective(&end.camera, end_size), &look_at(&end.camera));
+    lerp_model_matrix_mat4(&start_pv, &end_pv, t)
+}
+
+/// Interpolate a layer's model matrix between `start_layer` and `end_layer` at `progress`.
+#[must_use]
+pub fn lerp_layer_matrix(
+    start_layer: &SceneLayer,
+    end_layer: &SceneLayer,
+    width_px: u32,
+    height_px: u32,
+    progress: f32,
+) -> Mat4 {
+    let t = progress.clamp(0.0, 1.0);
+    let a = layer_model_matrix(start_layer, width_px as f32, height_px as f32);
+    let b = layer_model_matrix(end_layer, width_px as f32, height_px as f32);
+    lerp_model_matrix_mat4(&a, &b, t)
+}
+
+/// Parse a Photoshop blend-mode key string into a `BlendMode` (defaults to `Normal`).
+#[must_use]
+pub fn parse_blend_mode(key: &str) -> BlendMode {
+    match key.trim().to_ascii_lowercase().as_str() {
+        "multiply" => BlendMode::Multiply,
+        "screen" => BlendMode::Screen,
+        "overlay" => BlendMode::Overlay,
+        "darken" => BlendMode::Darken,
+        "lighten" => BlendMode::Lighten,
+        "color_dodge" | "color dodge" => BlendMode::ColorDodge,
+        "color_burn" | "color burn" => BlendMode::ColorBurn,
+        "hard_light" | "hard light" => BlendMode::HardLight,
+        "soft_light" | "soft light" => BlendMode::SoftLight,
+        "difference" => BlendMode::Difference,
+        "exclusion" => BlendMode::Exclusion,
+        "hue" => BlendMode::Hue,
+        "saturation" => BlendMode::Saturation,
+        "color" => BlendMode::Color,
+        "luminosity" => BlendMode::Luminosity,
+        _ => BlendMode::Normal,
+    }
+}
+
+/// Composite a pre-warped `RgbaImage` layer onto `canvas` using `mode_key`.
+pub fn composite_layer_rgba(
+    canvas: &mut image::RgbaImage,
+    warped: &image::RgbaImage,
+    mode_key: &str,
+) {
+    let mode = parse_blend_mode(mode_key);
+    let width = canvas.width().min(warped.width());
+    let height = canvas.height().min(warped.height());
+    if mode == BlendMode::Normal {
+        for y in 0..height {
+            for x in 0..width {
+                let dst = canvas.get_pixel_mut(x, y);
+                let src = warped.get_pixel(x, y);
+                let sa = f32::from(src[3]) / 255.0;
+                if sa <= 0.0 {
+                    continue;
+                }
+                let da = f32::from(dst[3]) / 255.0;
+                let out_a = sa + da * (1.0 - sa);
+                if out_a <= 0.0 {
+                    *dst = image::Rgba([0, 0, 0, 0]);
+                    continue;
+                }
+                for c in 0..3 {
+                    let sc = f32::from(src[c]) / 255.0;
+                    let dc = f32::from(dst[c]) / 255.0;
+                    let out_c = (sc * sa + dc * da * (1.0 - sa)) / out_a;
+                    dst[c] = (out_c * 255.0).round().clamp(0.0, 255.0) as u8;
+                }
+                dst[3] = (out_a * 255.0).round().clamp(0.0, 255.0) as u8;
+            }
+        }
+        return;
+    }
+
+    if canvas.dimensions() == warped.dimensions() {
+        if let Ok(blended) = blend_nonnormal(canvas, warped, mode_key) {
+            *canvas = blended;
+        }
+    } else {
+        let mut aligned = image::RgbaImage::new(canvas.width(), canvas.height());
+        for y in 0..height {
+            for x in 0..width {
+                aligned.put_pixel(x, y, *warped.get_pixel(x, y));
+            }
+        }
+        if let Ok(blended) = blend_nonnormal(canvas, &aligned, mode_key) {
+            *canvas = blended;
+        }
+    }
+}
+
+/// Accumulate RGBA8 shutter samples in linear light (`gamma = 2.2`) and resolve to sRGB uint8.
+///
+/// # Errors
+///
+/// Returns `RendererError::Rasterization` when sample/weight counts or byte lengths mismatch.
+pub fn accumulate_rgba_linear_light(
+    samples: &[&[u8]],
+    weights: &[f32],
+    width: usize,
+    height: usize,
+) -> Result<Vec<u8>, RendererError> {
+    if samples.is_empty() || samples.len() != weights.len() {
+        return Err(RendererError::Rasterization(
+            "motion blur requires matching non-empty samples and weights".to_owned(),
+        ));
+    }
+    let expected = width.saturating_mul(height).saturating_mul(4);
+    if samples.iter().any(|s| s.len() != expected) {
+        return Err(RendererError::Rasterization(format!(
+            "motion-blur sample must contain {expected} RGBA bytes"
+        )));
+    }
+    let total_weight: f32 = weights.iter().copied().sum();
+    if total_weight <= 0.0 || !total_weight.is_finite() {
+        return Err(RendererError::Rasterization(
+            "motion-blur weights must have a positive finite sum".to_owned(),
+        ));
+    }
+    if samples.len() == 1 {
+        return Ok(samples[0].to_vec());
+    }
+
+    let mut lut = [0.0f32; 256];
+    for (i, slot) in lut.iter_mut().enumerate() {
+        *slot = (i as f32 / 255.0).powf(MOTION_BLUR_GAMMA);
+    }
+
+    let norm_weights: Vec<f32> = weights.iter().map(|w| w / total_weight).collect();
+    let inv_gamma = 1.0 / MOTION_BLUR_GAMMA;
+    let mut output = vec![0u8; expected];
+
+    for px in 0..(width * height) {
+        let base = px * 4;
+        let mut r_lin = 0.0f32;
+        let mut g_lin = 0.0f32;
+        let mut b_lin = 0.0f32;
+        let mut a_acc = 0.0f32;
+        for (sample, &w) in samples.iter().zip(&norm_weights) {
+            r_lin += lut[usize::from(sample[base])] * w;
+            g_lin += lut[usize::from(sample[base + 1])] * w;
+            b_lin += lut[usize::from(sample[base + 2])] * w;
+            a_acc += f32::from(sample[base + 3]) * w;
+        }
+        output[base] = (r_lin.max(0.0).powf(inv_gamma) * 255.0)
+            .round()
+            .clamp(0.0, 255.0) as u8;
+        output[base + 1] = (g_lin.max(0.0).powf(inv_gamma) * 255.0)
+            .round()
+            .clamp(0.0, 255.0) as u8;
+        output[base + 2] = (b_lin.max(0.0).powf(inv_gamma) * 255.0)
+            .round()
+            .clamp(0.0, 255.0) as u8;
+        output[base + 3] = a_acc.round().clamp(0.0, 255.0) as u8;
+    }
+
+    Ok(output)
 }

@@ -43,10 +43,15 @@ impl RendererAggregate for RendererOrchestrator {
                         "RenderVideo requires output_path on the request".to_owned(),
                     )
                 })?;
+                let total_frames = if request.total_frames == 0 && !frames.is_empty() {
+                    frames.len()
+                } else {
+                    request.total_frames
+                };
                 let mut iter = frames.into_iter();
                 let result = self.capability.render_video(
                     &mut iter,
-                    request.total_frames,
+                    total_frames,
                     request.fps,
                     &output_path,
                     request.config.as_ref(),

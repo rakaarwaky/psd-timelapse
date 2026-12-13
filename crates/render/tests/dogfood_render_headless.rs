@@ -1,5 +1,7 @@
 //! Dogfood tests for headless `craft-gpu-null`, PNG sequence output, and cancellation cleanup.
 
+use std::sync::{Arc, Mutex};
+
 use craft_gpu::{GpuContext, WorkerKind};
 use craft_gpu_null::NullContext;
 use psd_compositor::taxonomy_compositor_scene_vo::{
@@ -7,10 +9,10 @@ use psd_compositor::taxonomy_compositor_scene_vo::{
 };
 use psd_render::{
     CapabilitiesVideoEncoder, IVideoEncoderProtocol, RecordingParams, RenderContainer,
-    RendererOperationVO, RendererRequestVO,
+    RendererAggregate, RendererError, RendererOperationVO, RendererRequestVO,
 };
 use psd_shared::taxonomy_common_vo::FilePath;
-use psd_shared::taxonomy_pipeline_state_vo::PsdToMp4Config;
+use psd_shared::taxonomy_pipeline_state_vo::{PipelineStage, PsdToMp4Config};
 
 #[test]
 fn dogfood_gpu_null_context_buffer_roundtrip() {
@@ -83,4 +85,74 @@ fn dogfood_png_sequence_output_and_cancel_cleanup() {
     encoder.cancel();
     assert!(!cancel_mp4.exists());
     assert_eq!(encoder.frame_count().value, 0);
+}
+
+#[test]
+fn dogfood_runner_cancel_during_active_render_video() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out_mp4 = dir.path().join("cancelled_active.mp4");
+
+    let mut layer = SceneLayer::new("bg", "BG", SceneLayerKind::Canvas, "").expect("bg");
+    layer.image_data = Some(image::RgbaImage::from_pixel(
+        16,
+        16,
+        image::Rgba([20, 120, 220, 255]),
+    ));
+    let frames: Vec<SceneFrame> = (0..4u32)
+        .map(|frame_index| SceneFrame {
+            layers: vec![layer.clone()],
+            camera: CameraState::default(),
+            output_size: (32, 32),
+            frame_index,
+        })
+        .collect();
+
+    let container = RenderContainer::new("ffmpeg", Some("cpu"));
+    let runner_ref = container.orchestrator.clone();
+    let stages = Arc::new(Mutex::new(Vec::<PipelineStage>::new()));
+    let stages_cb = stages.clone();
+
+    let cb = Arc::new(
+        move |progress: psd_shared::taxonomy_pipeline_state_vo::PipelineProgress| {
+            if let Ok(mut guard) = stages_cb.lock() {
+                guard.push(progress.stage);
+            }
+            if progress.stage == PipelineStage::Encoding && progress.current >= 1 {
+                let _ = runner_ref.execute(RendererRequestVO::cancel());
+            }
+        },
+    );
+
+    let err = container
+        .aggregate()
+        .execute(RendererRequestVO {
+            operation: RendererOperationVO::RenderVideo,
+            frames: Some(frames),
+            total_frames: 4,
+            fps: 30.0,
+            output_path: Some(out_mp4.clone()),
+            config: Some(PsdToMp4Config {
+                width: 32,
+                height: 32,
+                ..Default::default()
+            }),
+            progress_callback: Some(cb),
+        })
+        .expect_err("active cancel should return RendererError::Cancelled");
+
+    assert!(
+        matches!(err, RendererError::Cancelled(_)),
+        "expected Cancelled, got {err:?}"
+    );
+    let active_resp = container
+        .aggregate()
+        .execute(RendererRequestVO::get_active())
+        .expect("get_active");
+    assert!(!active_resp.active);
+    assert!(!out_mp4.exists(), "partial MP4 output must be removed");
+    let recorded_stages = stages.lock().expect("stages lock");
+    assert!(
+        recorded_stages.contains(&PipelineStage::Cancelled),
+        "expected PipelineStage::Cancelled in {recorded_stages:?}"
+    );
 }

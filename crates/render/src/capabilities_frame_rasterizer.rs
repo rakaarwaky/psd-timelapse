@@ -8,10 +8,8 @@ use psd_compositor::taxonomy_compositor_scene_vo::{SceneFrame, SurfaceImageResol
 
 use crate::contract_renderer_protocol::IFrameRasterizerProtocol;
 use crate::taxonomy_renderer_error::RendererError;
-use crate::taxonomy_renderer_vo::FrameBufferBytesVO;
-use crate::utility_camera_relative_motion_blur::{
-    accumulate_linear_light, interpolate_scene_frame,
-};
+use crate::taxonomy_renderer_vo::{FrameBufferBytesVO, accumulate_rgba_linear_light};
+use crate::utility_camera_relative_motion_blur::interpolate_scene_frame;
 use crate::utility_gpu_rasterizer::{
     release_gpu_pipeline, render_batch_accumulated_gpu, render_batch_gpu, render_frame_gpu,
     render_interp_gpu,
@@ -86,7 +84,7 @@ impl IFrameRasterizerProtocol for CapabilitiesFrameRasterizer {
 
         let bufs = self.rasterize_batch(scene_frames)?;
         let slices: Vec<&[u8]> = bufs.iter().map(|b| b.data.as_slice()).collect();
-        let accumulated = accumulate_linear_light(&slices, weights, width, height)?;
+        let accumulated = accumulate_rgba_linear_light(&slices, weights, width, height)?;
         FrameBufferBytesVO::new(accumulated, width, height, first.frame_index as usize)
     }
 
