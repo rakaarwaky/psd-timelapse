@@ -67,7 +67,7 @@ def test_help_option_lists_cli_equivalents(monkeypatch) -> None:
 
 def test_scripting_manifest_flow_writes_file(monkeypatch, tmp_path: Path) -> None:
     studio = _studio()
-    studio._current_psd = PsdFilePathVO(value=str(FIXTURE))
+    studio._session.current_psd = PsdFilePathVO(value=str(FIXTURE))
     target = tmp_path / "manifest.json"
     _feed(
         monkeypatch,

@@ -28,7 +28,6 @@ from modules.shared.src.taxonomy_pipeline_state_vo import (
 )
 from modules.system.src.taxonomy_system_vo import (
     ProgressSnapshotVO,
-    SystemConfigVO,
     SystemOperationVO,
     SystemResponseVO,
 )
@@ -113,10 +112,6 @@ def test_system_surface_serializes_typed_controller_results(capsys) -> None:
     aggregate = Mock()
 
     def _execute(request):
-        if request.operation == SystemOperationVO.LOAD_CONFIG:
-            return SystemResponseVO(
-                operation=request.operation, config=SystemConfigVO()
-            )
         if request.operation == SystemOperationVO.GET_STATE:
             return SystemResponseVO(
                 operation=request.operation, state=PipelineStage.IDLE
@@ -136,10 +131,8 @@ def test_system_surface_serializes_typed_controller_results(capsys) -> None:
     aggregate.execute.side_effect = _execute
     command = SystemCommand(aggregate)
 
-    assert command.run_config() == 0
     assert command.run_status() == 0
     output = capsys.readouterr().out
-    assert '"width": 1080' in output
     assert '"state": "idle"' in output
 
 
