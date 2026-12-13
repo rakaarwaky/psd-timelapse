@@ -77,7 +77,6 @@ class DebugOperationVO(Enum):
     """Request verbs the compositor debug aggregate dispatches on."""
 
     RESOLVE_DEBUG_DIR = "resolve_debug_dir"
-    RUN_UI = "run_ui"
     RUN_MOCKUP = "run_mockup"
     RUN_MOCKUP_FROM_SCENE = "run_mockup_from_scene"
     RUN_CURSOR = "run_cursor"

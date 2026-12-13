@@ -16,8 +16,8 @@ from modules.compositor.src.contract_compositor_protocol import (
 from modules.compositor.src.taxonomy_compositor_scene_vo import (
     SceneFrame,
 )
-from modules.compositor.src.utility_photoshop_geometry import (
-    photoshop_safe_area_geometry,
+from modules.compositor.src.utility_scene_geometry import (
+    safe_area_geometry,
 )
 from modules.compositor.src.utility_texture_registry import (
     peek_texture,
@@ -55,7 +55,7 @@ class CapabilitiesDebugInspection(IDebugInspectionProtocol):
         )
         output = checkerboard(request.output_size)
         output.alpha_composite(self._rasterizer.rasterize(scene_frame))
-        regions = photoshop_safe_area_geometry(request.output_size)
+        regions = safe_area_geometry(request.output_size)
         draw_safe_area_grid(
             output, regions, frame_index=request.frame_index, fps=request.fps
         )

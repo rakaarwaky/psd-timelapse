@@ -11,9 +11,6 @@ from modules.compositor.src.capabilities_design_mockup import (
 from modules.compositor.src.capabilities_interaction_ui import (
     CapabilitiesInteractionUI,
 )
-from modules.compositor.src.capabilities_photoshop_ui import (
-    CapabilitiesPhotoshopUI,
-)
 from modules.compositor.src.taxonomy_compositor_scene_vo import (
     CameraState,
     Scale3,
@@ -119,7 +116,6 @@ def test_bench_full_compositor_single_frame_pipeline(benchmark, tmp_path):
     """Benchmark full per-frame pipeline (Mapping + Design + UI + Projection + Rendering)."""
     canvas_mapping = CapabilitiesCanvasMapping()
     design_mockup = CapabilitiesDesignMockup()
-    photoshop_ui = CapabilitiesPhotoshopUI()
     interaction_ui = CapabilitiesInteractionUI()
     frame_rasterizer = CapabilitiesFrameRasterizer(render_fn=render_scene_software)
 
@@ -150,14 +146,6 @@ def test_bench_full_compositor_single_frame_pipeline(benchmark, tmp_path):
                 output_size=_OUTPUT,
                 mapping=frame_mapping,
             )
-        )
-        ui_shell, ui_rows = photoshop_ui.generate_photoshop_ui(
-            _MANIFEST_LAYERS,
-            _LAYER_IMAGES,
-            45,
-            _OUTPUT,
-            CanvasRect(*_DOC_RECT),
-            285,
         )
         interaction_context = InteractionFrameContext(
             output_size=_OUTPUT,
@@ -229,18 +217,6 @@ def test_bench_full_compositor_single_frame_pipeline(benchmark, tmp_path):
                 visible=True,
             ),
             *design_planes,
-            SceneLayer(
-                layer_id="ui",
-                name="Photoshop UI",
-                kind=SceneLayerKind.UI,
-                texture_path="",
-                image_data=ui_shell,
-                transform=SceneTransform(
-                    position=Vector3(0.0, 0.0, 31.0), scale=Scale3(1.0, 1.0, 1.0)
-                ),
-                visible=True,
-                ui_composite=(ui_rows, (0, 0)) if ui_rows is not None else None,
-            ),
             *interaction_layers,
         )
         scene_frame = SceneFrame(

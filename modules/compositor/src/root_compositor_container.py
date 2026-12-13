@@ -27,7 +27,6 @@ from modules.compositor.src.capabilities_compositor_scene_assembly import (
 )
 from modules.compositor.src.capabilities_design_mockup import CapabilitiesDesignMockup
 from modules.compositor.src.capabilities_interaction_ui import CapabilitiesInteractionUI
-from modules.compositor.src.capabilities_photoshop_ui import CapabilitiesPhotoshopUI
 from modules.compositor.src.contract_compositor_aggregate import (
     CompositorAggregate,
     CompositorDependencies,
@@ -40,7 +39,6 @@ from modules.compositor.src.contract_compositor_protocol import (
     ICompositorSceneAssemblyProtocol,
     IDesignMockupProtocol,
     IInteractionUIProtocol,
-    IPhotoshopUIProtocol,
 )
 from modules.scripting.src.contract_scripting_aggregate import (
     ScriptingAggregate,
@@ -64,7 +62,6 @@ class CompositorContainer:
             canvas_mapping,
             camera_projection,
             interaction_ui,
-            photoshop_ui,
             design_mockup,
             run_planning,
             scene_assembly,
@@ -75,7 +72,6 @@ class CompositorContainer:
         self._animator = animator_aggregate
         self._canvas_mapping = canvas_mapping
         self._interaction_ui = interaction_ui
-        self._photoshop_ui = photoshop_ui
         self._design_mockup = design_mockup
         self._camera_projection = camera_projection
         self._run_planning = run_planning
@@ -84,7 +80,6 @@ class CompositorContainer:
         self._capabilities = self._wire_capabilities(
             canvas_mapping=canvas_mapping,
             interaction_ui=interaction_ui,
-            photoshop_ui=photoshop_ui,
             design_mockup=design_mockup,
             camera_projection=camera_projection,
             run_planning=run_planning,
@@ -96,7 +91,6 @@ class CompositorContainer:
             animator=animator_aggregate,
             canvas_mapping=canvas_mapping,
             interaction_ui=interaction_ui,
-            photoshop_ui=photoshop_ui,
             design_mockup=design_mockup,
             camera_projection=camera_projection,
             config=render_config,
@@ -111,7 +105,6 @@ class CompositorContainer:
         CapabilitiesCanvasMapping,
         CapabilitiesCameraProjection,
         CapabilitiesInteractionUI,
-        CapabilitiesPhotoshopUI,
         CapabilitiesDesignMockup,
         CapabilitiesCompositorRunPlanning,
         CapabilitiesCompositorSceneAssembly,
@@ -121,7 +114,6 @@ class CompositorContainer:
         canvas_mapping = CapabilitiesCanvasMapping()
         camera_projection = CapabilitiesCameraProjection()
         interaction_ui = CapabilitiesInteractionUI()
-        photoshop_ui = CapabilitiesPhotoshopUI()
         design_mockup = CapabilitiesDesignMockup()
         run_planning = CapabilitiesCompositorRunPlanning()
         scene_assembly = CapabilitiesCompositorSceneAssembly(
@@ -130,7 +122,6 @@ class CompositorContainer:
         )
         frame_composition = CapabilitiesCompositorFrameComposition(
             interaction_ui=interaction_ui,
-            photoshop_ui=photoshop_ui,
             design_mockup=design_mockup,
             camera_projection=camera_projection,
         )
@@ -138,7 +129,6 @@ class CompositorContainer:
             canvas_mapping,
             camera_projection,
             interaction_ui,
-            photoshop_ui,
             design_mockup,
             run_planning,
             scene_assembly,
@@ -150,7 +140,6 @@ class CompositorContainer:
         *,
         canvas_mapping: CapabilitiesCanvasMapping,
         interaction_ui: CapabilitiesInteractionUI,
-        photoshop_ui: CapabilitiesPhotoshopUI,
         design_mockup: CapabilitiesDesignMockup,
         camera_projection: CapabilitiesCameraProjection,
         run_planning: CapabilitiesCompositorRunPlanning,
@@ -161,7 +150,6 @@ class CompositorContainer:
         return {
             "canvas_mapping": canvas_mapping,
             "interaction_ui": interaction_ui,
-            "photoshop_ui": photoshop_ui,
             "design_mockup": design_mockup,
             "camera_projection": camera_projection,
             "run_planning": run_planning,
@@ -211,11 +199,6 @@ class CompositorContainer:
     def interaction_ui(self) -> IInteractionUIProtocol:
         """Return the injected Interaction UI capability."""
         return self._interaction_ui
-
-    @property
-    def photoshop_ui(self) -> IPhotoshopUIProtocol:
-        """Return the injected Photoshop UI capability."""
-        return self._photoshop_ui
 
     @property
     def design_mockup(self) -> IDesignMockupProtocol:

@@ -144,15 +144,6 @@
       "rounds": 1100,
       "stddev": 7.824926945355374e-05
     },
-    "modules/compositor/benches/bench_photoshop_ui.py::test_bench_generate_photoshop_ui_frame": {
-      "iterations": 1,
-      "max": 0.0014952690000029634,
-      "mean": 0.001397505411766949,
-      "median": 0.0013937559999988025,
-      "min": 0.0013750660000084736,
-      "rounds": 17,
-      "stddev": 2.951187124031829e-05
-    },
     "modules/renderer/benches/bench_frame_rasterizer.py::test_bench_frame_rasterizer_software_pass": {
       "iterations": 1,
       "max": 0.2872068689999878,

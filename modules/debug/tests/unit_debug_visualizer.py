@@ -1,14 +1,12 @@
 """Tests for the debug visualizer that now lives in the debug member.
 
-The two tests moved here from ``modules/compositor/tests/unit_compositor_photoshop_ui_shell.py``
-because the ``utility_debug_visualizer`` module was relocated into ``modules/debug``.
-They assert that the debug overlay's neutral tokens stay in lockstep with the
-Photoshop UI palette constants that the compositor still owns.
+They assert that the debug overlay's neutral tokens and the precomputed
+safe-area geometry it paints stay consistent.
 """
 
 from __future__ import annotations
 
-from modules.compositor.src import utility_photoshop_geometry as geometry
+from modules.compositor.src import utility_scene_geometry as geometry
 from modules.compositor.src.taxonomy_compositor_constant import (
     DEBUG_CENTER_CROSS,
     DEBUG_CHECKER_DARK,
@@ -16,18 +14,17 @@ from modules.compositor.src.taxonomy_compositor_constant import (
     DEBUG_INK,
     DEBUG_PLATE_FILL,
     DEBUG_REGION_OUTLINES,
-    PHOTOSHOP_UI_PALETTE,
     TILE_SIZE,
 )
 from modules.debug.src import utility_debug_visualizer as visualizer
 
 
 def test_debug_visualizer_neutral_tokens_come_from_the_palette() -> None:
-    """The overlay shares the shell neutrals instead of a second set (V-4)."""
-    assert DEBUG_INK == PHOTOSHOP_UI_PALETTE.text_primary
-    assert DEBUG_PLATE_FILL[:3] == PHOTOSHOP_UI_PALETTE.surface_base[:3]
+    """The overlay uses its own neutral tokens, independent of any shell palette."""
+    assert DEBUG_INK == (224, 224, 224, 255)
+    assert DEBUG_PLATE_FILL[:3] == (38, 38, 38)
     assert DEBUG_PLATE_FILL[3] == 230
-    assert DEBUG_REGION_OUTLINES["header"][0] == (255, 110, 110, 255)
+    assert DEBUG_REGION_OUTLINES["document_viewport"][0] == (250, 190, 20, 255)
     assert DEBUG_CENTER_CROSS == (235, 35, 45, 255)
 
 
@@ -38,7 +35,7 @@ def test_debug_visualizer_paints_with_those_tokens() -> None:
     assert image.getpixel((TILE_SIZE, 0)) == DEBUG_CHECKER_DARK
     visualizer.draw_safe_area_grid(
         image,
-        geometry.photoshop_safe_area_geometry((540, 960)),
+        geometry.safe_area_geometry((540, 960)),
         frame_index=3,
         fps=30.0,
     )

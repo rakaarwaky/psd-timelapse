@@ -144,11 +144,11 @@ def test_design_only_clipping_never_clips_non_design_planes(tmp_path: Path) -> N
     mapping = CanvasMapping.from_scene_bounds(output_size, scene_size, scene_origin)
 
     # Runtime document viewport, mirroring capabilities_compositor_scene_assembly.
-    from modules.compositor.src.utility_photoshop_geometry import (
-        photoshop_document_rect,
+    from modules.compositor.src.utility_scene_geometry import (
+        document_viewport_rect,
     )
 
-    document_rect = photoshop_document_rect(output_size)
+    document_rect = document_viewport_rect(output_size)
     safe_inset = DOCUMENT_SAFE_INSET_PX
     document_safe = (
         document_rect[0] + safe_inset,

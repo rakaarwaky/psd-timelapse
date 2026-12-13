@@ -28,12 +28,8 @@ from modules.shared.src.taxonomy_common_constant import FPS
 # plate — the offset used when a caller states no explicit placement.
 _REGION_LABEL_DEFAULT_OFFSET: Final[tuple[int, int]] = (8, 8)
 _REGION_LABELS: Final = (
-    ("header", "HEADER SAFE AREA", (8, 70)),
-    ("left_toolbar", "LEFT TOOLBAR", (8, 20)),
-    ("right_toolbar", "RIGHT SIDEBAR", (8, 20)),
     ("document_viewport", "DOCUMENT VIEWPORT", (10, 10)),
     ("document_safe", "DESIGN SAFE AREA", (10, 48)),
-    ("layers_panel", "LAYERS PANEL / FOOTER", (8, 8)),
 )
 
 
@@ -125,7 +121,7 @@ def _draw_output_regions(
     draw: ImageDraw.ImageDraw,
     regions: Mapping[str, tuple[int, int, int, int]],
 ) -> None:
-    """Draw the main Photoshop UI region rectangles."""
+    """Draw the main viewport region rectangles."""
     draw.rectangle(
         regions["output"],
         outline=DEBUG_INK,
@@ -183,7 +179,7 @@ def _draw_region_labels(
     draw: ImageDraw.ImageDraw,
     regions: Mapping[str, tuple[int, int, int, int]],
 ) -> None:
-    """Draw text labels for each Photoshop UI region."""
+    """Draw text labels for each viewport region."""
     for name, label, offset in _REGION_LABELS:
         color = (
             DEBUG_SAFE_AREA_LINE
@@ -219,7 +215,7 @@ def draw_safe_area_grid(
     frame_index: int = 0,
     fps: float = FPS,
 ) -> None:
-    """Draw safe areas and alignment grid from precomputed Photoshop UI geometry."""
+    """Draw safe areas and alignment grid from precomputed scene geometry."""
     draw = ImageDraw.Draw(image, "RGBA")
     _draw_output_regions(draw, regions)
     _draw_dashed_safe_bounds(draw, regions["document_safe"])

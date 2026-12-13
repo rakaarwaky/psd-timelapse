@@ -23,10 +23,6 @@ class MockupLayerError(CompositorError, ValueError):
     """Raised when mockup base layers, safe-areas, or displacements fail."""
 
 
-class PhotoshopUiAssetError(CompositorError, FileNotFoundError):
-    """Raised when Photoshop UI chrome icons, canvas frames, or pointers are missing."""
-
-
 class FrameCompositionError(CompositorError, RuntimeError):
     """Raised when alpha compositing, PIL rendering, or layer blending fails."""
 
@@ -45,7 +41,6 @@ __all__ = [
     "CompositorError",
     "FrameCompositionError",
     "MockupLayerError",
-    "PhotoshopUiAssetError",
     "PsdExtractionBudgetError",
     "RunReservationError",
     "SceneAssemblyError",

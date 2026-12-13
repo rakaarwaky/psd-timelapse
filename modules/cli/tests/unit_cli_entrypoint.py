@@ -244,14 +244,14 @@ def test_render_start_rejects_second_positional(tmp_path: Path, capsys) -> None:
 
 
 def test_debug_subcommands_reject_unknown_flags(tmp_path: Path, capsys) -> None:
-    """debug ui fixture.psd --bogus is a usage error naming the debug ui usage."""
+    """debug mockup fixture.psd --bogus is a usage error naming the debug usage."""
     fixture = tmp_path / "fixture.psd"
     fixture.write_bytes(b"")
-    assert entrypoint.main(["debug", "ui", str(fixture), "--bogus"]) == 2
+    assert entrypoint.main(["debug", "mockup", str(fixture), "--bogus"]) == 2
     output = capsys.readouterr().out
     assert "Unknown argument" in output
     assert "--bogus" in output
-    assert "Usage: debug ui <file.psd>" in output
+    assert "Usage: debug mockup <file.psd>" in output
 
 
 def test_debug_subcommands_reject_unexpected_positionals(
@@ -260,7 +260,7 @@ def test_debug_subcommands_reject_unexpected_positionals(
     """A stray positional after the flags is a usage error, not a silent skip."""
     fixture = tmp_path / "fixture.psd"
     fixture.write_bytes(b"")
-    for subcommand in ("ui", "mockup", "cursor"):
+    for subcommand in ("mockup", "cursor"):
         assert entrypoint.main(["debug", subcommand, str(fixture), "stray"]) == 2
         output = capsys.readouterr().out
         assert "Unknown argument" in output

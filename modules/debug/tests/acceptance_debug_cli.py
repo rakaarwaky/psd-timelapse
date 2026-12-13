@@ -23,16 +23,6 @@ def _output_root(tmp_path: Path) -> Path:
     return out
 
 
-def test_debug_ui_acceptance(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
-
-    monkeypatch.setattr(XDGPaths, "cache_dir", staticmethod(lambda: tmp_path / "cache"))
-    out = _output_root(tmp_path) / "ui.png"
-    code = main(["debug", "ui", str(_FIXTURE), "-f", "0", "-o", str(out)])
-    assert code == 0
-    assert out.exists()
-
-
 def test_debug_mockup_acceptance(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
 

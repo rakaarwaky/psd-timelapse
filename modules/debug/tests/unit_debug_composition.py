@@ -34,7 +34,6 @@ def _impl() -> tuple[DebugAggregateImpl, dict[str, MagicMock]]:
         "scripting": MagicMock(spec_set=["orchestrate"]),
         "animator": MagicMock(spec_set=["orchestrate"]),
         "design_mockup": MagicMock(),
-        "photoshop_ui": MagicMock(),
         "interaction_ui": MagicMock(),
         "debug_inspection": MagicMock(spec_set=["compose_debug_frame", "compose_cursor_frame"]),
     }
@@ -42,7 +41,6 @@ def _impl() -> tuple[DebugAggregateImpl, dict[str, MagicMock]]:
         scripting=mocks["scripting"],
         animator=mocks["animator"],
         design_mockup=mocks["design_mockup"],
-        photoshop_ui=mocks["photoshop_ui"],
         interaction_ui=mocks["interaction_ui"],
         debug_inspection=mocks["debug_inspection"],
     )
@@ -97,73 +95,6 @@ def test_resolve_debug_dir_requires_subdir() -> None:
     request = DebugRequestVO(operation=DebugOperationVO.RESOLVE_DEBUG_DIR)
     with pytest.raises(ValueError, match="requires a subdir"):
         impl.execute(request)
-
-
-# ── RUN_UI ───────────────────────────────────────────────────────────────────
-
-def test_run_ui_requires_file_path() -> None:
-    impl, _ = _impl()
-    request = DebugRequestVO(operation=DebugOperationVO.RUN_UI)
-    with pytest.raises(ValueError, match="requires a file_path"):
-        impl.execute(request)
-
-
-def test_run_ui_dispatches_with_frame_index_and_output_path(
-    tmp_path: Path,
-) -> None:
-    impl, mocks = _impl()
-    psd = tmp_path / "demo.psd"
-    out = tmp_path / "out" / "frame.png"
-
-    # Patch load_psd_root_layers to return empty dict (no real PSD needed)
-    from modules.debug.src import capabilities_debug_composition as comp_mod
-
-    monkeypatch = pytest.MonkeyPatch()
-    monkeypatch.setattr(
-        comp_mod, "load_psd_root_layers", lambda _p: {}
-    )
-    # Mock photoshop_ui.generate_photoshop_ui to return a PIL Image
-    from PIL import Image
-
-    mocks["photoshop_ui"].generate_photoshop_ui.return_value = (
-        Image.new("RGBA", (10, 10)),
-        None,
-    )
-    # Mock scripting.orchestrate to write a minimal manifest
-    import json
-
-    def fake_orchestrate(file_path, **kwargs):
-        out_path = Path(kwargs["output_path"].value)
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(
-            json.dumps({"layers": [], "total_frames": 2}), encoding="utf-8"
-        )
-        from modules.shared.src.taxonomy_path_vo import ManifestPathVO
-
-        return ManifestPathVO(value=str(out_path))
-
-    mocks["scripting"].orchestrate = fake_orchestrate
-
-    def fake_animator_orchestrate(*, manifest_path, output_path, psd_path):
-        out_path = Path(output_path.value)
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(
-            json.dumps({"layers": {}, "total_frames": 2}), encoding="utf-8"
-        )
-        return out_path
-
-    mocks["animator"].orchestrate = fake_animator_orchestrate
-
-    request = DebugRequestVO(
-        operation=DebugOperationVO.RUN_UI,
-        file_path=PsdFilePathVO(value=str(psd)),
-        frame_index=1,
-        output_path=FilePath(value=str(out)),
-    )
-    response = impl.execute(request)
-    assert response.exit_code == 0
-    assert out.exists(), "expected output PNG to be written"
-    monkeypatch.undo()
 
 
 # ── RUN_MOCKUP ───────────────────────────────────────────────────────────────
