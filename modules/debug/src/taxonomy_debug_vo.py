@@ -23,8 +23,6 @@ from modules.compositor.src.taxonomy_compositor_vo import (
     CompositedSceneVO,
 )
 
-if TYPE_CHECKING:
-    from modules.renderer.src.taxonomy_renderer_vo import InteractionSpriteVO
 from modules.shared.src.taxonomy_common_constant import DEFAULT_OUTPUT_SIZE
 from modules.shared.src.taxonomy_common_vo import FilePath
 from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
