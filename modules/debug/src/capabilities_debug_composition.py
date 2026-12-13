@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 import shutil
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
@@ -33,7 +33,11 @@ from modules.compositor.src.taxonomy_compositor_constant import (
 )
 from modules.compositor.src.taxonomy_compositor_error import CompositorError
 from modules.compositor.src.taxonomy_compositor_scene_vo import (
+    CameraState,
+    Scale3,
     SceneLayer,
+    SceneLayerKind,
+    SceneTransform,
 )
 from modules.compositor.src.taxonomy_compositor_vo import (
     DEFAULT_CAMERA_DISTANCE,
@@ -49,6 +53,7 @@ from modules.compositor.src.taxonomy_design_mockup_vo import (
 )
 from modules.compositor.src.utility_camera_framing import (
     compute_frame_camera_state,
+    world_anchor_for_output_point,
 )
 from modules.compositor.src.utility_photoshop_geometry import (
     photoshop_document_rect,
@@ -71,6 +76,7 @@ from modules.debug.src.utility_debug_visualizer import (
     infer_scene_bounds,
     render_debug_contact_sheet,
 )
+from modules.renderer.src.taxonomy_renderer_vo import InteractionSpriteVO
 from modules.scripting.src.contract_scripting_protocol import (
     IScriptingProtocol,
 )
@@ -664,12 +670,37 @@ class DebugAggregateImpl(DebugAggregate, IDebugInspectionProtocol):
                     mapping=assets.mapping,
                 )
             )
+            frame_planes: Mapping[str, SceneLayer] = {}
+            for layer in mockup_layers:
+                if layer.visible:
+                    frame_planes[layer.layer_id] = layer
+            sprite = self._interaction_ui.generate_interaction_ui(
+                InteractionFrameContext(
+                    output_size=DEBUG_OUTPUT_SIZE,
+                    layer_images=assets.layer_images,
+                    manifest_layers=assets.manifest_layers,
+                    animator_layers=assets.animator_layers,
+                    texture_dir=assets.tex_dir,
+                    scene_size=assets.scene_size,
+                    scene_origin=assets.scene_origin,
+                    document_rect=assets.document_rect,
+                    screen_transform=assets.screen_transform,
+                    canvas_mapping=assets.mapping,
+                    camera_state=cam,
+                    frame_planes=frame_planes,
+                ),
+                idx,
+            )
+            print(f"frame {idx}: cursor={sprite.cursor_image is not None}, pos={tuple(round(v, 1) for v in sprite.cursor_position)}, brush={sprite.brush_image is not None}, pos={tuple(round(v, 1) for v in sprite.brush_position)}, layers={[l.name for l in mockup_layers if l.visible][:3]}")
+            interaction_layers = self._build_interaction_scene_layers(
+                cam, sprite, assets.mapping
+            )
             frame_out = out_dir / f"frame-{idx:04d}.png"
             self._debug_inspection.compose_debug_frame(
                 DebugFrameRequestVO(
                     camera=cam,
                     output_path=FilePath(value=str(frame_out)),
-                    layers=tuple(mockup_layers),
+                    layers=tuple(mockup_layers) + tuple(interaction_layers),
                     frame_index=idx,
                     fps=assets.fps,
                 )
@@ -677,6 +708,61 @@ class DebugAggregateImpl(DebugAggregate, IDebugInspectionProtocol):
             rendered_frames.append((idx, Image.open(frame_out).convert("RGBA")))
             print(f"Rendered mockup debug frame {idx} -> {frame_out}")
         return rendered_frames
+
+    def _build_interaction_scene_layers(
+        self,
+        cam: CameraState,
+        sprite: InteractionSpriteVO,
+        mapping: CanvasMapping,
+    ) -> tuple[SceneLayer, ...]:
+        """Build the cursor and brush-ring sprite scene layers for one frame.
+
+        This mirrors the production compositor overlay path so the debug
+        mockup frame shows the same interaction UI that the final MP4
+        composites (or, when the production path drops them, proves they are
+        not merely absent from this debug view).
+        """
+        layers: list[SceneLayer] = []
+        scale = mapping.output_plane_world_scale(cam, plane_z=100.0)
+        if sprite.cursor_image is not None:
+            cursor_x, cursor_y = sprite.cursor_position
+            world_pos = world_anchor_for_output_point(
+                DEBUG_OUTPUT_SIZE, (cursor_x, cursor_y), cam, plane_z=100.0
+            )
+            layers.append(
+                SceneLayer(
+                    layer_id="interaction-cursor",
+                    name="Cursor Sprite",
+                    kind=SceneLayerKind.CURSOR,
+                    texture_path="",
+                    image_data=sprite.cursor_image,
+                    transform=SceneTransform(
+                        position=world_pos,
+                        scale=Scale3(scale, scale, 1.0),
+                    ),
+                    visible=True,
+                )
+            )
+        if sprite.brush_image is not None:
+            brush_x, brush_y = sprite.brush_position
+            world_pos = world_anchor_for_output_point(
+                DEBUG_OUTPUT_SIZE, (brush_x, brush_y), cam, plane_z=100.0
+            )
+            layers.append(
+                SceneLayer(
+                    layer_id="interaction-brush",
+                    name="Brush Ring Sprite",
+                    kind=SceneLayerKind.CURSOR,
+                    texture_path="",
+                    image_data=sprite.brush_image,
+                    transform=SceneTransform(
+                        position=world_pos,
+                        scale=Scale3(scale, scale, 1.0),
+                    ),
+                    visible=True,
+                )
+            )
+        return tuple(layers)
 
     def _render_cursor_frames(
         self,
