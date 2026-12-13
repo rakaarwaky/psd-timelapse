@@ -1,0 +1,214 @@
+//! Unit tests for pure animator math and VOs (AES704).
+
+use psd_animator::FrameRangeVO;
+use psd_animator::contract_animator_protocol::{IAnimateBrushProtocol, IDragPathGeneratorProtocol};
+use psd_animator::taxonomy_animator_vo::FrameNumber;
+use psd_animator::taxonomy_animator_vo::{BrushKeyframeVO, DragKeyframeVO, MotionKeyframeVO};
+use psd_animator::utility_animator_lead_in::{
+    build_lead_in_brush_keyframe, build_lead_in_drag_keyframe, build_lead_in_motion_keyframe,
+};
+use psd_animator::{BrushPathAnimator, DragPathAnimator, SourceDirectionVO};
+use psd_animator::{
+    clip_clamp_has_warned, compute_reveal_frame_range, cubic_bezier_axis, motion_quality_issues,
+    natural_arc, reset_clip_clamp_warning, silk_ease, warn_clip_clamped,
+};
+use psd_shared::taxonomy_common_vo::Rect2D;
+
+#[test]
+fn unit_silk_ease_clamps_and_monotonic() {
+    assert_eq!(silk_ease(-0.5), 0.0);
+    assert_eq!(silk_ease(1.5), 1.0);
+    let mut prev = -f64::INFINITY;
+    for i in 0..=20 {
+        let progress = i as f64 / 20.0;
+        let value = silk_ease(progress);
+        assert!(value >= prev, "silk_ease not monotonic at {progress}");
+        assert!((0.0..=1.0).contains(&value));
+        prev = value;
+    }
+}
+
+#[test]
+fn unit_silk_ease_at_midpoint_near_pysilk_value() {
+    let v = silk_ease(0.5);
+    assert!((v - 0.8004159082507162).abs() < 0.02, "got {v}");
+}
+
+#[test]
+fn unit_cubic_bezier_axis_endpoints() {
+    assert!((cubic_bezier_axis(0.0, 0.45, 0.15)).abs() < 1e-12);
+    assert!((cubic_bezier_axis(1.0, 0.45, 0.15) - 1.0).abs() < 1e-12);
+}
+
+#[test]
+fn unit_natural_arc_zero_at_endpoints() {
+    assert!((natural_arc(0.0)).abs() < 1e-12);
+    assert!((natural_arc(1.0)).abs() < 1e-12);
+    assert!(natural_arc(0.5) > 0.0);
+}
+
+#[test]
+fn unit_brush_sweep_axis_selection() {
+    let animator = BrushPathAnimator::new();
+    let wide = Rect2D {
+        x: 0.0,
+        y: 0.0,
+        width: 400.0,
+        height: 100.0,
+    };
+    let range = FrameRangeVO::new(FrameNumber::new(0), FrameNumber::new(10));
+    let (motion, _) = animator.generate_brush_path(wide, range);
+    assert!(!motion.is_empty());
+    // Horizontal sweep: x increases, y stays constant except wobble (small).
+    assert!(motion.last().expect("last").x > motion.first().expect("first").x);
+
+    let tall = Rect2D {
+        x: 0.0,
+        y: 0.0,
+        width: 100.0,
+        height: 400.0,
+    };
+    let range2 = FrameRangeVO::new(FrameNumber::new(0), FrameNumber::new(10));
+    let (motion2, _) = animator.generate_brush_path(tall, range2);
+    assert!(motion2.last().expect("last").y > motion2.first().expect("first").y);
+}
+
+#[test]
+fn unit_drag_lead_in_present_when_start_positive() {
+    let animator = DragPathAnimator::new();
+    let range = FrameRangeVO::new(FrameNumber::new(5), FrameNumber::new(10));
+    let bounds = Rect2D {
+        x: 0.0,
+        y: 0.0,
+        width: 100.0,
+        height: 100.0,
+    };
+    let direction = SourceDirectionVO::new("top");
+    let (motion, drag) = animator.generate_drag_path(direction, bounds, range);
+    assert_eq!(motion.first().expect("first").frame, 4);
+    assert_eq!(drag.first().expect("first").frame, 4);
+}
+
+#[test]
+fn unit_drag_lead_in_absent_when_start_zero() {
+    let animator = DragPathAnimator::new();
+    let range = FrameRangeVO::new(FrameNumber::new(0), FrameNumber::new(5));
+    let bounds = Rect2D {
+        x: 0.0,
+        y: 0.0,
+        width: 100.0,
+        height: 100.0,
+    };
+    let direction = SourceDirectionVO::new("bottom");
+    let (motion, _) = animator.generate_drag_path(direction, bounds, range);
+    assert_eq!(motion.first().expect("first").frame, 0);
+}
+
+#[test]
+fn unit_lead_in_builders_at_zero_return_none() {
+    let range = FrameRangeVO::new(FrameNumber::new(0), FrameNumber::new(10));
+    assert!(build_lead_in_motion_keyframe(&range, 10.0, 20.0).is_none());
+    assert!(build_lead_in_brush_keyframe(&range, 10.0, 20.0, 10.0).is_none());
+    assert!(build_lead_in_drag_keyframe(&range, 10.0, 20.0).is_none());
+    let range2 = FrameRangeVO::new(FrameNumber::new(5), FrameNumber::new(10));
+    assert_eq!(
+        build_lead_in_motion_keyframe(&range2, 10.0, 20.0)
+            .expect("some")
+            .frame,
+        4
+    );
+    assert_eq!(
+        build_lead_in_brush_keyframe(&range2, 10.0, 20.0, 10.0)
+            .expect("some")
+            .frame,
+        4
+    );
+    assert_eq!(
+        build_lead_in_drag_keyframe(&range2, 10.0, 20.0)
+            .expect("some")
+            .frame,
+        4
+    );
+}
+
+#[test]
+fn unit_compute_reveal_frame_range_no_clip() {
+    let (start, end, clamped) = compute_reveal_frame_range(10, 50, 0.0, 30.0);
+    assert_eq!((start, end), (10, 50));
+    assert!(!clamped);
+}
+
+#[test]
+fn unit_compute_reveal_frame_range_with_clip() {
+    let (start, end, clamped) = compute_reveal_frame_range(10, 50, 0.5, 30.0);
+    assert_eq!(start, 10);
+    assert_eq!(end, 35);
+    assert!(!clamped);
+}
+
+#[test]
+fn unit_compute_reveal_frame_range_clamps_to_keep_tail() {
+    let (start, end, clamped) = compute_reveal_frame_range(10, 20, 1.0, 30.0);
+    assert_eq!(start, 10);
+    assert_eq!(end, 11);
+    assert!(clamped);
+}
+
+#[test]
+fn unit_clip_clamp_warning_latches_once() {
+    reset_clip_clamp_warning();
+    assert!(!clip_clamp_has_warned());
+    warn_clip_clamped(10, 20, 1.0, 30.0);
+    assert!(clip_clamp_has_warned());
+    warn_clip_clamped(10, 20, 1.0, 30.0);
+    // Second call is a no-op but state stays true.
+    assert!(clip_clamp_has_warned());
+    reset_clip_clamp_warning();
+}
+
+#[test]
+fn unit_motion_quality_rejects_nonfinite() {
+    let keyframes = vec![
+        MotionKeyframeVO::new(0, 0.0, 0.0, 1.0),
+        MotionKeyframeVO::new(1, f64::INFINITY, 0.0, 1.0),
+    ];
+    let issues = motion_quality_issues(&keyframes);
+    assert!(!issues.is_empty());
+}
+
+#[test]
+fn unit_motion_quality_accepts_smooth_curve() {
+    let keyframes: Vec<MotionKeyframeVO> = (0..=10)
+        .map(|i| {
+            let t = i as f64 / 10.0;
+            MotionKeyframeVO::new(i, t * 100.0, 0.0, 1.0)
+        })
+        .collect();
+    // Uniform speed: terminal velocity equals peak → should flag terminal?
+    // At constant velocity last == peak, 1.0 > 0.35 → terminal issue expected.
+    // Use decaying velocity: quadratic ease-in that settles.
+    let settling: Vec<MotionKeyframeVO> = (0..=20)
+        .map(|i| {
+            let t = i as f64 / 20.0;
+            let eased = 1.0 - (1.0 - t).powi(3);
+            MotionKeyframeVO::new(i, eased * 200.0, 0.0, 1.0)
+        })
+        .collect();
+    let _ = keyframes;
+    let issues = motion_quality_issues(&settling);
+    assert!(issues.is_empty(), "unexpected: {issues:?}");
+}
+
+#[test]
+fn unit_brush_keyframe_vo_construction() {
+    let kf = BrushKeyframeVO::new(5, 0.5, 12.0, 1.0);
+    assert_eq!(kf.frame, 5);
+    assert_eq!(kf.pressure, 0.5);
+}
+
+#[test]
+fn unit_drag_keyframe_vo_construction() {
+    let kf = DragKeyframeVO::new(3, 100.0, 200.0);
+    assert_eq!(kf.frame, 3);
+    assert_eq!(kf.x, 100.0);
+}
