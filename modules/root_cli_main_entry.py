@@ -582,6 +582,10 @@ def build_studio() -> InteractiveStudio:
         animator_command=AnimatorCommand(AnimatorContainer().orchestrator),
         system_command=SystemCommand(_system_container(None).orchestrator),
         scripting_orchestrator=scripting_orchestrator,
+        debug_command=build_debug_command(),
+        system_command_factory=lambda cfg: SystemCommand(
+            _system_container(cfg).orchestrator
+        ),
     )
 
 
