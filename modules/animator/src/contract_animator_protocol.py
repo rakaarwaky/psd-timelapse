@@ -71,9 +71,6 @@ class IManifestWriterProtocol(ABC):
         ...
 
 
-AnimatorManifestWriterProtocol = IManifestWriterProtocol
-
-
 class IAnimatorProtocol(ABC):
     """Per-stage verbs the Animator aggregate dispatches onto."""
 
@@ -114,7 +111,6 @@ class IAnimatorProtocol(ABC):
 
 
 __all__ = [
-    "AnimatorManifestWriterProtocol",
     "IAnimateBrushProtocol",
     "IAnimatorProtocol",
     "IDragPathGeneratorProtocol",

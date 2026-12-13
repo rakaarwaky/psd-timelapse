@@ -15,13 +15,16 @@ from modules.animator.src.taxonomy_animator_constant import (
     MIN_REVEAL_FRAME_SPAN,
     OPACITY_FULL,
     PATH_MARGIN,
-    REVEAL_FIRST_FRAME_OPACITY,
 )
 from modules.animator.src.taxonomy_animator_vo import (
     DragKeyframeVO,
     FrameRangeVO,
     MotionKeyframeVO,
     SourceDirectionVO,
+)
+from modules.animator.src.utility_animator_lead_in import (
+    build_lead_in_drag_keyframe,
+    build_lead_in_motion_keyframe,
 )
 from modules.animator.src.utility_animator_silk_easing import natural_arc
 from modules.shared.src.taxonomy_common_vo import Rect2D
@@ -64,20 +67,16 @@ class DragPathAnimator(IDragPathGeneratorProtocol):
         # from the source edge instead of teleporting onto screen.
         # The compositor samples keyframes at frame-1, so the lead-in
         # keyframe (start - 1) is what the first visible frame (start)
-        # actually reads.  Dimming it to REVEAL_FIRST_FRAME_OPACITY makes
-        # the spawn read as a soft ease-in rather than a full-brightness
-        # flash; the second visible frame (start + 1) samples the first
-        # on-screen keyframe and returns to full opacity.
-        if frame_range.start.value > 0:
-            motion_keyframes.append(
-                MotionKeyframeVO(
-                    frame=frame_range.start.value - 1,
-                    x=start_x,
-                    y=start_y,
-                    opacity=REVEAL_FIRST_FRAME_OPACITY,
-                )
-            )
-            drag_keyframes.append(DragKeyframeVO(frame=frame_range.start.value - 1, x=start_x, y=start_y))
+        # actually reads.  It carries LEADIN_FRAME_OPACITY (currently 1.0:
+        # the layer appears at full brightness on its first visible frame);
+        # the second visible frame (start + 1) samples the first on-screen
+        # keyframe and stays at full opacity.
+        motion_keyframe = build_lead_in_motion_keyframe(frame_range, start_x, start_y)
+        if motion_keyframe is not None:
+            motion_keyframes.append(motion_keyframe)
+        drag_keyframe = build_lead_in_drag_keyframe(frame_range, start_x, start_y)
+        if drag_keyframe is not None:
+            drag_keyframes.append(drag_keyframe)
 
         for frame in range(frame_range.start.value, frame_range.end.value + 1):
             if frame == frame_range.end.value:
@@ -120,7 +119,12 @@ class DragPathAnimator(IDragPathGeneratorProtocol):
     # ─── Block 3: Module Helpers ───
     @staticmethod
     def _is_valid_bounds(bounds: Rect2D) -> bool:
-        """Check that all bound values are finite and dimensions are positive."""
+        """Check that all bound values are finite and dimensions are positive.
+
+        Same rule as BrushPathAnimator._validate_bounds: any non-positive
+        dimension is invalid (drag falls back to a sanitized linear path;
+        brush raises BrushPathError).
+        """
         values = (bounds.x, bounds.y, bounds.width, bounds.height)
         return (
             all(math.isfinite(value) for value in values)
@@ -158,25 +162,18 @@ class DragPathAnimator(IDragPathGeneratorProtocol):
             bounds.width * DRAG_OFFSCREEN_SCALE_FACTOR,
             bounds.height * DRAG_OFFSCREEN_SCALE_FACTOR,
         )
-        value = direction.value
-        if value == "left":
-            return target_x - margin, target_y
-        if value == "right":
-            return target_x + margin, target_y
-        if value == "top":
-            return target_x, target_y - margin
-        if value == "bottom":
-            return target_x, target_y + margin
-        if value == "top-left":
-            return target_x - margin, target_y - margin
-        if value == "top-right":
-            return target_x + margin, target_y - margin
-        if value == "bottom-left":
-            return target_x - margin, target_y + margin
-        if value == "bottom-right":
-            return target_x + margin, target_y + margin
-        # "center": no entrance offset — the layer settles in place.
-        return target_x, target_y
+        _DIRECTION_OFFSETS = {
+            "left": (target_x - margin, target_y),
+            "right": (target_x + margin, target_y),
+            "top": (target_x, target_y - margin),
+            "bottom": (target_x, target_y + margin),
+            "top-left": (target_x - margin, target_y - margin),
+            "top-right": (target_x + margin, target_y - margin),
+            "bottom-left": (target_x - margin, target_y + margin),
+            "bottom-right": (target_x + margin, target_y + margin),
+            "center": (target_x, target_y),
+        }
+        return _DIRECTION_OFFSETS[direction.value]
 
     @staticmethod
     def _settled_progress(progress: float) -> float:

@@ -413,25 +413,25 @@ def test_first_visible_frame_of_animated_layer_is_dimmed(
     tmp_path: Path,
 ) -> None:
     """The first on-screen frame of a brush or drag layer is dimmed to
-    ``REVEAL_FIRST_FRAME_OPACITY`` so the spawn does not flash bright.
+    ``LEADIN_FRAME_OPACITY`` so the spawn does not flash bright.
 
     The animator emits the lead-in keyframe at ``visible_range.start - 1``
     with the reduced opacity; the compositor samples at ``frame - 1`` so
     the first visible frame (``frame == start``) reads that dimmed lead-in.
     """
     from modules.animator.src.taxonomy_animator_constant import (
-        REVEAL_FIRST_FRAME_OPACITY,
+        LEADIN_FRAME_OPACITY,
     )
 
     mockup = CapabilitiesDesignMockup()
     # The fixture's drag layer (layer_0_2) has a window starting at frame 60;
-    # the lead-in keyframe at frame 59 carries REVEAL_FIRST_FRAME_OPACITY
+    # the lead-in keyframe at frame 59 carries LEADIN_FRAME_OPACITY
     # so the compositor's frame-1 sampling dims the first visible frame.
     animator_layers = dict(_ANIMATOR_LAYERS)
     animator_layers["layer_0_2"] = {
         "motion_keyframes": [
             {"frame": 59, "x": 230.0, "y": 270.0,
-             "opacity": REVEAL_FIRST_FRAME_OPACITY},
+             "opacity": LEADIN_FRAME_OPACITY},
         ] + [
             {"frame": f, "x": 230.0 + f, "y": 270.0,
              "opacity": 1.0}
@@ -457,7 +457,7 @@ def test_first_visible_frame_of_animated_layer_is_dimmed(
     )
     layers = mockup.generate_design_mockup(request)
     drag = _by_id(layers)["layer_0_2"]
-    assert drag.opacity == REVEAL_FIRST_FRAME_OPACITY
+    assert drag.opacity == LEADIN_FRAME_OPACITY
     # Two frames in: the opacity is back to full.
     request2 = _request(tmp_path, 62)
     request2 = DesignMockupFrameRequest(

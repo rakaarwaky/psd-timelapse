@@ -4,9 +4,7 @@ Purpose: Reads scripting manifest and writes animator manifests to disk as JSON.
 
 import json
 import os
-from datetime import UTC, datetime
 from pathlib import Path
-from typing import cast
 
 from modules.animator.src.contract_animator_protocol import (
     IManifestWriterProtocol,
@@ -63,10 +61,12 @@ class ManifestWriter(IManifestWriterProtocol):
 
     # ─── Block 3: Module Helpers ───
     @staticmethod
-    def _require_typed(
-        payload: dict[str, object], key: str, expected: type | tuple[type, ...]
-    ) -> object:
-        """Fetch one field and enforce its runtime type (FR-003 schema gate)."""
+    def _require_typed[T](
+        payload: dict[str, object],
+        key: str,
+        expected: type[T] | tuple[type[T], ...],
+    ) -> T:
+        """Fetch one field and enforce its runtime type (schema gate)."""
         if key not in payload:
             raise KeyError(key)
         value = payload[key]
@@ -83,82 +83,70 @@ class ManifestWriter(IManifestWriterProtocol):
         return value
 
     @staticmethod
+    def _require_str_field(
+        payload: dict[str, object], key: str, default: str | None
+    ) -> str | None:
+        """Fetch an optional str field, enforcing its type when present."""
+        value = payload.get(key, default)
+        if value is not None and not isinstance(value, str):
+            raise AnimatorManifestError(
+                f"Manifest layer field '{key}' must be str or None, "
+                f"got {type(value).__name__}"
+            )
+        return value
+
+    @staticmethod
     def _deserialize_layer(payload: dict[str, object]) -> LayerManifest:
         """Reconstruct one mandatory bounds-bearing Scripting layer."""
-        bounds_payload = cast(
-            dict[str, object],
-            ManifestWriter._require_typed(payload, "bounds", dict),
-        )
+        bounds_payload = ManifestWriter._require_typed(payload, "bounds", dict)
         for numeric_key in ("x", "y", "width", "height"):
             ManifestWriter._require_typed(bounds_payload, numeric_key, (int, float))
 
-        visible_range = cast(
-            list[object],
-            ManifestWriter._require_typed(payload, "visible_range", list),
-        )
+        visible_range = ManifestWriter._require_typed(payload, "visible_range", list)
         if len(visible_range) != 2:
             raise TypeError("Manifest layer visible_range must contain two frames")
         for frame in visible_range:
             ManifestWriter._require_typed({"frame": frame}, "frame", int)
 
-        # FR-003 gate for the two new optional fields: absent values keep
+        # Schema gate for the two optional fields: absent values keep
         # their defaults, but a *present* malformed value fails fast here
         # instead of reaching the renderer's Path()/Image.open().
-        blend_mode = payload.get("blend_mode", "normal")
-        if not isinstance(blend_mode, str):
-            raise AnimatorManifestError(
-                "Manifest layer field 'blend_mode' must be str, "
-                f"got {type(blend_mode).__name__}"
-            )
-        mask_texture_path = payload.get("mask_texture_path")
-        if mask_texture_path is not None and not isinstance(mask_texture_path, str):
-            raise AnimatorManifestError(
-                "Manifest layer field 'mask_texture_path' must be str or None, "
-                f"got {type(mask_texture_path).__name__}"
-            )
+        blend_mode = ManifestWriter._require_str_field(payload, "blend_mode", "normal")
+        mask_texture_path = ManifestWriter._require_str_field(
+            payload, "mask_texture_path", None
+        )
 
         return LayerManifest(
-            id=cast(str, ManifestWriter._require_typed(payload, "id", str)),
-            name=cast(str, ManifestWriter._require_typed(payload, "name", str)),
+            id=ManifestWriter._require_typed(payload, "id", str),
+            name=ManifestWriter._require_typed(payload, "name", str),
             bounds=Rect2D(
-                x=float(cast(int | float, bounds_payload["x"])),
-                y=float(cast(int | float, bounds_payload["y"])),
-                width=float(cast(int | float, bounds_payload["width"])),
-                height=float(cast(int | float, bounds_payload["height"])),
+                x=float(bounds_payload["x"]),
+                y=float(bounds_payload["y"]),
+                width=float(bounds_payload["width"]),
+                height=float(bounds_payload["height"]),
             ),
             visible=bool(payload.get("visible", True)),
-            sequence_folder=cast(
-                str,
-                ManifestWriter._require_typed(payload, "sequence_folder", str),
+            sequence_folder=ManifestWriter._require_typed(
+                payload, "sequence_folder", str
             ),
-            animation_type=cast(
-                str,
-                ManifestWriter._require_typed(payload, "animation_type", str),
+            animation_type=ManifestWriter._require_typed(
+                payload, "animation_type", str
             ),
-            motion=cast(str, ManifestWriter._require_typed(payload, "motion", str)),
-            source_direction=cast(
-                str,
-                ManifestWriter._require_typed(payload, "source_direction", str),
+            motion=ManifestWriter._require_typed(payload, "motion", str),
+            source_direction=ManifestWriter._require_typed(
+                payload, "source_direction", str
             ),
             visible_range=(
-                int(cast(int, visible_range[0])),
-                int(cast(int, visible_range[1])),
+                int(visible_range[0]),
+                int(visible_range[1]),
             ),
             duration=float(
-                cast(
-                    int | float,
-                    ManifestWriter._require_typed(payload, "duration", (int, float)),
-                )
+                ManifestWriter._require_typed(payload, "duration", (int, float))
             ),
             clip_duration=float(
-                cast(
-                    int | float,
-                    ManifestWriter._require_typed(
-                        payload, "clip_duration", (int, float)
-                    ),
-                )
+                ManifestWriter._require_typed(payload, "clip_duration", (int, float))
             ),
-            blend_mode=blend_mode,
+            blend_mode=blend_mode or "normal",
             mask_texture_path=mask_texture_path,
         )
 
@@ -199,9 +187,7 @@ class ManifestWriter(IManifestWriterProtocol):
                         Path(path_val) / f"animator-manifest-{psd_filename}.json"
                     )
                 else:
-                    timestamp = run_timestamp or datetime.now(UTC).strftime(
-                        "%Y%m%d_%H%M%S"
-                    )
+                    timestamp = run_timestamp or manifest_timestamp()
                     file_path = Path(path_val) / f"animator-manifest-{timestamp}.json"
             else:
                 file_path = Path(path_val)

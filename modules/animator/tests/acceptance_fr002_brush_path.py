@@ -34,7 +34,7 @@ class TestAcceptanceFR002BrushPathAnimator(unittest.TestCase):
 
     def test_fr002_opacity_full_after_first_frame(self):
         """All on-screen frames are at OPACITY_FULL; only the lead-in
-        keyframe at start-1 carries REVEAL_FIRST_FRAME_OPACITY so the
+        keyframe at start-1 carries LEADIN_FRAME_OPACITY so the
         compositor's frame-1 sampling dims the first visible frame."""
         motion, brush = BrushPathAnimator.generate_brush_path(
             self.wide, self.frame_range

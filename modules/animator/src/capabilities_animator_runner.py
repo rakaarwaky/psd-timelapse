@@ -6,7 +6,6 @@ dispatch arm delegates to. The agent keeps only the aggregate surface
 """
 
 from collections.abc import Callable
-from typing import Final
 
 from modules.animator.src.contract_animator_protocol import (
     IAnimateBrushProtocol,
@@ -21,7 +20,6 @@ from modules.animator.src.taxonomy_animator_constant import (
     BG_FADE_ENABLED,
 )
 from modules.animator.src.taxonomy_animator_error import (
-    AnimatorError,
     TrajectoryGenerationError,
 )
 from modules.animator.src.taxonomy_animator_vo import (
@@ -43,8 +41,6 @@ from modules.animator.src.utility_motion_quality import motion_quality_issues
 from modules.scripting.src.taxonomy_manifest_vo import ScriptingManifest
 from modules.shared.src.taxonomy_common_vo import FilePath
 
-_NOT_WIRED_MESSAGE: Final = "AnimatorCapability is not wired"
-
 _TimelineCallback = Callable[[int, int, str], None]
 
 
@@ -54,9 +50,9 @@ class AnimatorCapability(IAnimatorProtocol):
 
     def __init__(
         self,
-        manifest_writer: IManifestWriterProtocol | None = None,
-        drag_animator: IDragPathGeneratorProtocol | None = None,
-        brush_animator: IAnimateBrushProtocol | None = None,
+        manifest_writer: IManifestWriterProtocol,
+        drag_animator: IDragPathGeneratorProtocol,
+        brush_animator: IAnimateBrushProtocol,
     ) -> None:
         self._manifest_writer = manifest_writer
         self._drag_animator = drag_animator
@@ -65,8 +61,6 @@ class AnimatorCapability(IAnimatorProtocol):
     # ─── Block 2: Module Contract ───
     def read_manifest(self, file_path: FilePath) -> ScriptingManifest:
         """Read one typed, bounds-bearing Scripting manifest."""
-        if self._manifest_writer is None:
-            raise AnimatorError(_NOT_WIRED_MESSAGE)
         return self._manifest_writer.read_scripting_manifest(file_path)
 
     def calculate_timeline(
@@ -75,9 +69,6 @@ class AnimatorCapability(IAnimatorProtocol):
         progress_callback: Callable[[int, int, str], None] | None = None,
     ) -> AnimatorManifestVO:
         """Generate geometry-aware keyframes while preserving layer metadata."""
-        if self._drag_animator is None or self._brush_animator is None:
-            raise AnimatorError(_NOT_WIRED_MESSAGE)
-
         layers_keyframes: dict[str, AnimatorLayerManifestVO] = {}
         for index, layer in enumerate(manifest.layers):
             if progress_callback is not None:
@@ -129,9 +120,7 @@ class AnimatorCapability(IAnimatorProtocol):
                 # its Photoshop opacity on every frame, so shot boundaries are
                 # a hard cut.  See taxonomy_animator_constant for the rationale.
                 motion_keyframes = (
-                    generate_bg_fade_keyframes(
-                        manifest, layer.id, full_start, full_end
-                    )
+                    generate_bg_fade_keyframes(manifest, layer.id, full_start, full_end)
                     if BG_FADE_ENABLED
                     else []
                 )
@@ -166,7 +155,6 @@ class AnimatorCapability(IAnimatorProtocol):
             fps=manifest.fps,
             duration_seconds=manifest.duration_seconds,
             layers=layers_keyframes,
-            camera_keyframes=[],
         )
 
     def write_manifest(
@@ -176,8 +164,6 @@ class AnimatorCapability(IAnimatorProtocol):
         psd_path: FilePath | None = None,
     ) -> FilePath:
         """Write one generated Animator manifest."""
-        if self._manifest_writer is None:
-            raise AnimatorError(_NOT_WIRED_MESSAGE)
         return self._manifest_writer.create_animator_manifest(
             animator_manifest,
             output_path=output_path,
