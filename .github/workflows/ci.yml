@@ -4,10 +4,18 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: 'Why this run was re-triggered'
+        required: false
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer push to main must not cancel an in-flight main run: main CI must
+  # reach completion (or fail) so red/green is attributable. Only PR runs are
+  # superseded by a newer push, where the new commit should win.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
