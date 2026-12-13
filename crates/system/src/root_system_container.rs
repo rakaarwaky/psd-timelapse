@@ -27,9 +27,8 @@ use crate::contract_system_protocol::{
     PipelineProgressCallback,
 };
 use crate::taxonomy_system_error::SystemDomainError;
-use crate::taxonomy_system_vo::{
-    RenderRequestVO, SystemPipelineResultVO, SystemStageTimeouts, ToggleVO,
-};
+use crate::taxonomy_system_vo::{RenderRequestVO, SystemPipelineResultVO, SystemStageTimeouts};
+use crate::utility_system_helpers::lock_unpoisoned;
 
 type BuiltPipeline = (Option<String>, Arc<dyn ISystemPipelineProtocol>);
 
@@ -58,10 +57,7 @@ impl DeferredPipeline {
         let effective_backend = raster_backend
             .map(ToOwned::to_owned)
             .or_else(|| self.default_backend.clone());
-        let mut guard = match self.built.lock() {
-            Ok(g) => g,
-            Err(poisoned) => poisoned.into_inner(),
-        };
+        let mut guard = lock_unpoisoned(&self.built);
         if let Some((prev_backend, existing)) = &*guard
             && prev_backend == &effective_backend
         {
@@ -89,11 +85,11 @@ impl DeferredPipeline {
 
 impl ISystemPipelineProtocol for DeferredPipeline {
     fn active(&self) -> bool {
-        let guard = match self.built.lock() {
-            Ok(g) => g,
-            Err(poisoned) => poisoned.into_inner(),
+        let pipeline = {
+            let guard = lock_unpoisoned(&self.built);
+            guard.as_ref().map(|(_, p)| Arc::clone(p))
         };
-        guard.as_ref().is_some_and(|(_, p)| p.active())
+        pipeline.is_some_and(|p| p.active())
     }
 
     fn render(
@@ -106,15 +102,12 @@ impl ISystemPipelineProtocol for DeferredPipeline {
         pipeline.render(run_id, request, progress_callback)
     }
 
-    fn cancel(&self) -> ToggleVO {
-        let guard = match self.built.lock() {
-            Ok(g) => g,
-            Err(poisoned) => poisoned.into_inner(),
+    fn cancel(&self) -> bool {
+        let pipeline = {
+            let guard = lock_unpoisoned(&self.built);
+            guard.as_ref().map(|(_, p)| Arc::clone(p))
         };
-        match &*guard {
-            Some((_, p)) => p.cancel(),
-            None => ToggleVO::new(false),
-        }
+        pipeline.is_some_and(|p| p.cancel())
     }
 }
 

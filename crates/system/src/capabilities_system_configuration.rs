@@ -6,21 +6,18 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use psd_shared::taxonomy_common_error::ConfigurationError;
-use psd_shared::taxonomy_common_vo::{FilePath, FrameRate};
+use psd_shared::taxonomy_common_vo::FilePath;
 use psd_shared::taxonomy_xdg_paths_vo::XDGPaths;
 use serde_json::{Map, Value};
 
 use crate::contract_system_protocol::ISystemConfigurationProtocol;
 use crate::taxonomy_system_constant::{
-    CONFIG_ENV_VAR, CONFIG_FILE_NAME, CONFIG_SCHEMA_KEY, CONFIG_SCHEMA_VERSION, DEFAULT_CODEC,
-    DEFAULT_CRF, DEFAULT_FRAME_RATE, DEFAULT_OUTPUT_HEIGHT, DEFAULT_OUTPUT_WIDTH,
-    DEFAULT_PIXEL_FORMAT, DEFAULT_PRESET, LOCKED_CONFIG_FIELDS, LOCKED_CONFIG_REASON,
-    OVERRIDABLE_CONFIG_FIELDS, WORKSPACE_DIR_NAME,
+    CONFIG_ENV_VAR, CONFIG_FILE_NAME, CONFIG_SCHEMA_KEY, CONFIG_SCHEMA_VERSION,
+    LOCKED_CONFIG_FIELDS, LOCKED_CONFIG_REASON, OVERRIDABLE_CONFIG_FIELDS, WORKSPACE_DIR_NAME,
 };
 use crate::taxonomy_system_error::SystemDomainError;
-use crate::taxonomy_system_vo::{
-    CodecVO, CrfVO, PixelDimension, PixelFormatVO, PresetVO, SystemConfigVO,
-};
+use crate::taxonomy_system_vo::{PresetVO, SystemConfigVO};
+use crate::utility_system_helpers::expand_tilde;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────────────
 
@@ -168,34 +165,19 @@ impl CapabilitiesSystemConfiguration {
     }
 
     fn build_config(values: &Map<String, Value>) -> Result<SystemConfigVO, SystemDomainError> {
-        let data_dir = XDGPaths::data_dir().to_string_lossy().into_owned();
-        let preset_val = match values.get("preset") {
-            Some(v) => string_value(v, "preset")?,
-            None => DEFAULT_PRESET.to_owned(),
-        };
-        let output_dir_val = match values.get("output_dir") {
-            Some(v) => string_value(v, "output_dir")?,
-            None => data_dir.clone(),
-        };
-        let workspace_dir_val = match values.get("workspace_dir") {
-            Some(v) => string_value(v, "workspace_dir")?,
-            None => data_dir,
-        };
-        let cleanup_on_failure = match values.get("cleanup_on_failure") {
-            Some(v) => bool_value(v, "cleanup_on_failure")?,
-            None => true,
-        };
-        let cfg = SystemConfigVO {
-            output_size: PixelDimension::new(DEFAULT_OUTPUT_WIDTH, DEFAULT_OUTPUT_HEIGHT),
-            frame_rate: FrameRate::new(DEFAULT_FRAME_RATE),
-            codec: CodecVO::new(DEFAULT_CODEC)?,
-            crf: CrfVO::new(DEFAULT_CRF),
-            preset: PresetVO::new(preset_val)?,
-            pixel_format: PixelFormatVO::new(DEFAULT_PIXEL_FORMAT)?,
-            output_dir: FilePath::new(output_dir_val),
-            workspace_dir: FilePath::new(workspace_dir_val),
-            cleanup_on_failure,
-        };
+        let mut cfg = SystemConfigVO::default();
+        if let Some(v) = values.get("preset") {
+            cfg.preset = PresetVO::new(string_value(v, "preset")?)?;
+        }
+        if let Some(v) = values.get("output_dir") {
+            cfg.output_dir = FilePath::new(string_value(v, "output_dir")?);
+        }
+        if let Some(v) = values.get("workspace_dir") {
+            cfg.workspace_dir = FilePath::new(string_value(v, "workspace_dir")?);
+        }
+        if let Some(v) = values.get("cleanup_on_failure") {
+            cfg.cleanup_on_failure = bool_value(v, "cleanup_on_failure")?;
+        }
         cfg.validate()?;
         Ok(cfg)
     }
@@ -212,13 +194,4 @@ fn bool_value(value: &Value, name: &str) -> Result<bool, SystemDomainError> {
     value
         .as_bool()
         .ok_or_else(|| ConfigurationError::new(format!("{name} must be true or false")).into())
-}
-
-fn expand_tilde(raw: &str) -> PathBuf {
-    if let Some(rest) = raw.strip_prefix("~/")
-        && let Ok(home) = env::var("HOME")
-    {
-        return PathBuf::from(home).join(rest);
-    }
-    PathBuf::from(raw)
 }

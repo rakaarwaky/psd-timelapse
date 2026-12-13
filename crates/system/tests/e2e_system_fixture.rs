@@ -19,7 +19,7 @@ use psd_compositor::taxonomy_compositor_vo::{
     CanvasMapping, CanvasRect, CompositedSceneVO, ScreenSpaceTransform,
 };
 use psd_render::root_render_container::RenderContainer;
-use psd_shared::taxonomy_common_vo::{Duration, FilePath};
+use psd_shared::taxonomy_common_vo::{Duration, FilePath, FrameCount};
 use psd_shared::taxonomy_pipeline_state_vo::{PipelineStage, PsdToMp4Config};
 use psd_system::{
     CapabilitiesSystemPipeline, ISystemConfigurationProtocol, RenderRequestVO, SystemConfigVO,
@@ -111,6 +111,12 @@ impl CompositorAggregate for FixtureCompositorAdapter {
     }
 }
 
+/// E2E test for `CapabilitiesSystemPipeline` + `RenderContainer` using `fixtures/fx-hoodie.psd`.
+///
+/// Injects `FixtureCompositorAdapter` to rasterize the PSD layers into frames while
+/// `CompositorContainer` support for `fx-hoodie.psd` is tracked separately (see
+/// `e2e_default_deferred_pipeline_records_structured_compositor_error` and the ignored
+/// `e2e_deferred_pipeline_full_fx_hoodie_psd` test below).
 #[test]
 fn e2e_real_psd_fixture_produces_valid_mp4_and_evidence_jsonl() {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/fx-hoodie.psd");
@@ -185,6 +191,8 @@ fn e2e_real_psd_fixture_produces_valid_mp4_and_evidence_jsonl() {
         "expected completed run: {result:?}"
     );
     assert!(result.completed(), "expected completed run: {result:?}");
+    assert_eq!(result.total_frames, FrameCount::new(2));
+    assert!(result.frame_rate.fps > 0.0 && result.frame_rate.fps.is_finite());
 
     let video_path = result.video_path.as_ref().expect("video_path");
     let mp4_file = Path::new(&video_path.value);
@@ -215,8 +223,49 @@ fn e2e_real_psd_fixture_produces_valid_mp4_and_evidence_jsonl() {
         .map(|l| serde_json::from_str(l).expect("valid jsonl record"))
         .collect();
     assert!(!records.is_empty(), "evidence JSONL must not be empty");
+    let run_id_str = handle.run_id.to_string();
+    assert!(
+        records.iter().all(|r| r["run_id"] == run_id_str),
+        "all evidence records must carry run_id {run_id_str}"
+    );
+    let stages: Vec<&str> = records.iter().filter_map(|r| r["stage"].as_str()).collect();
+    assert!(
+        stages.contains(&"validating"),
+        "missing validating stage in {stages:?}"
+    );
+    assert!(
+        stages.contains(&"compositing") || stages.contains(&"encoding"),
+        "missing intermediate compositing/encoding stage in {stages:?}"
+    );
     let last = records.last().expect("last record");
     assert_eq!(last["status"], "completed");
+}
+
+#[test]
+#[ignore = "tracked until CompositorContainer supports fixtures/fx-hoodie.psd"]
+fn e2e_deferred_pipeline_full_fx_hoodie_psd() {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/fx-hoodie.psd");
+    let dir = tempfile::tempdir().expect("tempdir");
+    let cfg = SystemConfigVO {
+        output_dir: FilePath::from(dir.path().join("out")),
+        workspace_dir: FilePath::from(dir.path().join("ws")),
+        ..SystemConfigVO::default()
+    };
+    let container = SystemContainer::new(SystemContainerOverrides {
+        configuration: Some(Arc::new(TempDirConfig { cfg })),
+        raster_backend: Some("cpu".to_owned()),
+        ..SystemContainerOverrides::default()
+    });
+    let req = RenderRequestVO::new(fixture).expect("valid render request");
+    let handle = container
+        .orchestrator
+        .start_render(req, None)
+        .expect("start_render");
+    let result = container
+        .orchestrator
+        .wait_for_completion(handle.run_id, Some(Duration::from_seconds(120.0)))
+        .expect("wait_for_completion");
+    assert!(result.completed(), "expected completed run: {result:?}");
 }
 
 #[test]

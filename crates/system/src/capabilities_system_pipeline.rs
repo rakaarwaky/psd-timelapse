@@ -21,7 +21,7 @@ use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage, Ps
 
 use crate::contract_system_protocol::{ISystemPipelineProtocol, PipelineProgressCallback};
 use crate::taxonomy_system_error::{SystemControllerError, SystemDomainError, SystemErrorCode};
-use crate::taxonomy_system_vo::{MessageVO, RenderRequestVO, SystemPipelineResultVO, ToggleVO};
+use crate::taxonomy_system_vo::{MessageVO, RenderRequestVO, SystemPipelineResultVO};
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────────────
 
@@ -162,10 +162,10 @@ impl ISystemPipelineProtocol for CapabilitiesSystemPipeline {
         })
     }
 
-    fn cancel(&self) -> ToggleVO {
+    fn cancel(&self) -> bool {
         let _ = self.compositor.execute(CompositorRequestVO::cancel());
         let _ = self.renderer.execute(RendererRequestVO::cancel());
-        ToggleVO::new(true)
+        true
     }
 }
 

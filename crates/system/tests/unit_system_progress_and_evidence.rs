@@ -67,25 +67,21 @@ fn unit_evidence_and_logging_write_structured_records() {
         log_path: FilePath::from(log_path.clone()),
     };
 
-    assert!(evidence.initialize(&paths).expect("init").value);
+    evidence.initialize(&paths).expect("init");
     let prog = CapabilitiesSystemProgress::new();
     let snap = prog.snapshot(
         run_id,
         PipelineProgress::new(PipelineStage::Encoding, 2, 4, "encoding"),
     );
-    assert!(evidence.record_progress(&snap).value);
-    assert!(
-        evidence
-            .record_error(
-                run_id,
-                &MessageVO::new("bad frame"),
-                "ENCODING_FAILED",
-                "encoding"
-            )
-            .value
+    evidence.record_progress(&snap);
+    evidence.record_error(
+        run_id,
+        &MessageVO::new("bad frame"),
+        "ENCODING_FAILED",
+        "encoding",
     );
-    assert!(evidence.flush(run_id).value);
-    assert!(!evidence.flush(run_id).value);
+    assert!(evidence.flush(run_id));
+    assert!(!evidence.flush(run_id));
     assert_eq!(evidence.log_path(run_id), Some(paths.log_path));
 
     let raw = std::fs::read_to_string(&log_path).expect("read jsonl");

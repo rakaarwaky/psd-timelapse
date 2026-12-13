@@ -125,3 +125,34 @@ pub enum SystemDomainError {
     #[error("pipeline error: {0}")]
     Pipeline(String),
 }
+
+impl SystemDomainError {
+    /// Return the canonical machine-readable [`SystemErrorCode`] for this error.
+    #[must_use]
+    pub const fn error_code(&self) -> SystemErrorCode {
+        match self {
+            Self::Controller(ctrl) => ctrl.code,
+            Self::Configuration(_) | Self::Common(CommonDomainError::Configuration(_)) => {
+                SystemErrorCode::ConfigInvalid
+            }
+            Self::Common(CommonDomainError::ResourceNotFound(_)) | Self::InputNotFound(_) => {
+                SystemErrorCode::InputMissing
+            }
+            Self::Common(CommonDomainError::ResourceConflict(_)) => {
+                SystemErrorCode::ActiveJobConflict
+            }
+            Self::Common(CommonDomainError::PipelineCancelled(_)) => {
+                SystemErrorCode::CanceledByCaller
+            }
+            Self::Common(CommonDomainError::PipelineTimeout(_)) | Self::Pipeline(_) => {
+                SystemErrorCode::EncodingFailed
+            }
+            Self::Common(
+                CommonDomainError::DomainValidation(_) | CommonDomainError::PipelineState(_),
+            )
+            | Self::UnknownRun(_)
+            | Self::Validation(_) => SystemErrorCode::ValidationFailed,
+            Self::Io(_) => SystemErrorCode::OutputUnavailable,
+        }
+    }
+}

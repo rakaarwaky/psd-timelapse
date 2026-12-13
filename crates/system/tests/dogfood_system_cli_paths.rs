@@ -1,15 +1,16 @@
 //! Dogfood test verifying state-only CLI command paths stay GPU-free and fast.
 
+use std::sync::Arc;
+
 use psd_shared::taxonomy_common_vo::FilePath;
 use psd_shared::taxonomy_pipeline_state_vo::PipelineStage;
-use psd_system::{ISystemAggregate, SystemContainer, SystemOperationVO, SystemRequestVO};
+use psd_system::{ISystemAggregate, SystemContainer, SystemRequestVO};
 
 #[test]
 fn dogfood_state_only_paths_do_not_initialize_pipeline() {
     let dir = tempfile::tempdir().expect("tempdir");
     let container = SystemContainer::default();
     let agg: Arc<dyn ISystemAggregate> = container.aggregate();
-    use std::sync::Arc;
 
     // 1. LoadConfig
     let cfg = agg
@@ -25,11 +26,9 @@ fn dogfood_state_only_paths_do_not_initialize_pipeline() {
 
     // 3. InitWorkspace
     let init = agg
-        .execute(SystemRequestVO {
-            operation: SystemOperationVO::InitWorkspace,
-            target_dir: Some(FilePath::from(dir.path().to_path_buf())),
-            ..SystemRequestVO::default()
-        })
+        .execute(SystemRequestVO::init_workspace(Some(FilePath::from(
+            dir.path().to_path_buf(),
+        ))))
         .expect("InitWorkspace");
     assert!(init.workspace_init.is_some());
 
@@ -38,12 +37,9 @@ fn dogfood_state_only_paths_do_not_initialize_pipeline() {
     assert!(runs.runs_list.is_some());
 
     let queued = agg
-        .execute(SystemRequestVO {
-            operation: SystemOperationVO::GetQueuedCount,
-            ..SystemRequestVO::default()
-        })
+        .execute(SystemRequestVO::get_queued_count())
         .expect("GetQueuedCount");
-    assert_eq!(queued.runs_list.expect("list").len(), 0);
+    assert_eq!(queued.queued_count(), Some(0));
 
     // Pipeline must still be inactive (deferred container never constructed)
     assert!(!container.pipeline.active());

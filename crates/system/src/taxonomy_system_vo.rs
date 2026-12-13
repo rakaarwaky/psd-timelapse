@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::fmt;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::thread::JoinHandle;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
@@ -147,47 +148,6 @@ impl Timestamp {
     pub fn to_iso8601(&self) -> String {
         self.to_utc().to_rfc3339()
     }
-
-    /// Parse a timestamp from a JSON number or ISO-8601 string.
-    ///
-    /// # Errors
-    ///
-    /// Returns `SystemDomainError::Validation` when `raw` is not a valid epoch number or ISO-8601 string.
-    pub fn from_json_value(raw: &Value) -> Result<Self, SystemDomainError> {
-        match raw {
-            Value::Number(num) => num
-                .as_f64()
-                .map(Self::from_epoch_seconds)
-                .ok_or_else(|| SystemDomainError::Validation("invalid timestamp number".into())),
-            Value::String(text) => DateTime::parse_from_rfc3339(text)
-                .map(|dt| {
-                    let secs = dt.timestamp() as f64
-                        + f64::from(dt.timestamp_subsec_nanos()) / 1_000_000_000.0;
-                    Self::from_epoch_seconds(secs)
-                })
-                .map_err(|err| {
-                    SystemDomainError::Validation(format!("invalid ISO-8601 timestamp: {err}"))
-                }),
-            _ => Err(SystemDomainError::Validation(
-                "timestamp must be an epoch number or ISO-8601 string".into(),
-            )),
-        }
-    }
-}
-
-/// Boolean flag toggle.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct ToggleVO {
-    /// Boolean flag value.
-    pub value: bool,
-}
-
-impl ToggleVO {
-    /// Construct a `ToggleVO`.
-    #[must_use]
-    pub const fn new(value: bool) -> Self {
-        Self { value }
-    }
 }
 
 /// Pixel dimension value.
@@ -304,7 +264,9 @@ impl PixelFormatVO {
     pub fn new(value: impl Into<String>) -> Result<Self, ConfigurationError> {
         let value = value.into();
         if value != DEFAULT_PIXEL_FORMAT {
-            return Err(ConfigurationError::new("P0 requires yuv420p pixel format"));
+            return Err(ConfigurationError::new(
+                "Unsupported pixel format; only yuv420p is supported",
+            ));
         }
         Ok(Self { value })
     }
@@ -360,7 +322,9 @@ impl SystemConfigVO {
             return Err(ConfigurationError::new("encoding configuration is invalid"));
         }
         if self.pixel_format.value != DEFAULT_PIXEL_FORMAT {
-            return Err(ConfigurationError::new("P0 requires yuv420p pixel format"));
+            return Err(ConfigurationError::new(
+                "Unsupported pixel format; only yuv420p is supported",
+            ));
         }
         if self.output_dir.value.trim().is_empty() || self.workspace_dir.value.trim().is_empty() {
             return Err(ConfigurationError::new(
@@ -404,29 +368,6 @@ pub struct SystemStageTimeouts {
 }
 
 impl SystemStageTimeouts {
-    /// Validate that every stage timeout is strictly positive.
-    ///
-    /// # Errors
-    ///
-    /// Returns `SystemDomainError::Validation` when any stage timeout is `<= 0`.
-    pub fn validate(&self) -> Result<(), SystemDomainError> {
-        let stages = [
-            ("validating", self.validating),
-            ("planning", self.planning),
-            ("animating", self.animating),
-            ("compositing", self.compositing),
-            ("encoding", self.encoding),
-        ];
-        for (name, dur) in stages {
-            if dur.seconds <= 0.0 || !dur.seconds.is_finite() {
-                return Err(SystemDomainError::Validation(format!(
-                    "{name} stage timeout must be positive"
-                )));
-            }
-        }
-        Ok(())
-    }
-
     /// Return the budget for one timed stage, or zero for an untimed one.
     #[must_use]
     pub const fn for_stage(&self, stage: PipelineStage) -> Duration {
@@ -519,8 +460,15 @@ impl RenderRequestVO {
         }
         if !trimmed.to_ascii_lowercase().ends_with(".psd") {
             return Err(SystemDomainError::Validation(
-                "P0 accepts only .psd input".into(),
+                "Unsupported input format; only .psd files are supported".into(),
             ));
+        }
+        if let Some(backend) = &self.raster_backend
+            && !matches!(backend.as_str(), "cpu" | "gpu" | "auto")
+        {
+            return Err(SystemDomainError::Validation(format!(
+                "Unknown raster backend {backend:?}; expected cpu, gpu, or auto"
+            )));
         }
         if let Some(bg) = &self.background
             && !matches!(bg.as_str(), "black" | "white" | "gray")
@@ -589,30 +537,6 @@ pub struct ProgressSnapshotVO {
 }
 
 impl ProgressSnapshotVO {
-    /// Construct a bounded `ProgressSnapshotVO`.
-    ///
-    /// # Errors
-    ///
-    /// Returns `SystemDomainError::Validation` when `overall_percent` is outside `[0.0, 100.0]`.
-    pub fn new(
-        run_id: Uuid,
-        progress: PipelineProgress,
-        message: MessageVO,
-        overall_percent: f64,
-    ) -> Result<Self, SystemDomainError> {
-        if !(0.0..=100.0).contains(&overall_percent) || overall_percent.is_nan() {
-            return Err(SystemDomainError::Validation(
-                "overall progress must be between 0 and 100".into(),
-            ));
-        }
-        Ok(Self {
-            run_id,
-            progress,
-            message,
-            overall_percent,
-        })
-    }
-
     /// Return the bounded run-level percentage.
     #[must_use]
     pub const fn percent(&self) -> f64 {
@@ -715,6 +639,17 @@ impl RunResultVO {
     pub const fn completed(&self) -> bool {
         matches!(self.state, PipelineStage::Completed) && self.video_path.is_some()
     }
+}
+
+/// Spawn parameters for one background render worker thread.
+pub(crate) struct RunThreadSpec {
+    pub(crate) run_id: Uuid,
+    pub(crate) request: RenderRequestVO,
+    pub(crate) paths: RunPathsVO,
+    pub(crate) config: SystemConfigVO,
+    pub(crate) progress_callback: Option<SystemProgressCallback>,
+    pub(crate) cancel_token: Arc<AtomicBool>,
+    pub(crate) request_id: String,
 }
 
 /// Callback invoked for run-level progress snapshots.
@@ -827,174 +762,5 @@ impl RunEvidenceRecordVO {
             obj.insert(k.clone(), v.clone());
         }
         Value::Object(obj)
-    }
-}
-
-/// Request verbs the System aggregate dispatches on (AES402).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SystemOperationVO {
-    /// Load validated local configuration.
-    LoadConfig,
-    /// Accept and start (or queue) a PSD render request.
-    StartRender,
-    /// Retry the most recent render request.
-    RetryRender,
-    /// Query current pipeline stage.
-    GetState,
-    /// Query most recent monotonic progress snapshot.
-    GetProgress,
-    /// Cancel active or queued render.
-    CancelRender,
-    /// Fetch terminal result for a run.
-    GetRunResult,
-    /// Block until a run reaches a terminal state or times out.
-    WaitForCompletion,
-    /// Initialize `.psdtimelapse` and `.venv` symlinks in a target directory.
-    InitWorkspace,
-    /// List queued, active, and terminal runs.
-    ListRuns,
-    /// Return queued jobs count/snapshot.
-    GetQueuedCount,
-}
-
-/// One requested System verb and its operands.
-#[derive(Clone)]
-pub struct SystemRequestVO {
-    /// Requested operation.
-    pub operation: SystemOperationVO,
-    /// Render request payload for `StartRender`.
-    pub request: Option<RenderRequestVO>,
-    /// Target run identity for run-scoped operations.
-    pub run_id: Option<Uuid>,
-    /// Target directory for `InitWorkspace`.
-    pub target_dir: Option<FilePath>,
-    /// Optional progress callback for `StartRender` / `RetryRender`.
-    pub progress_callback: Option<SystemProgressCallback>,
-}
-
-impl Default for SystemRequestVO {
-    fn default() -> Self {
-        Self {
-            operation: SystemOperationVO::LoadConfig,
-            request: None,
-            run_id: None,
-            target_dir: None,
-            progress_callback: None,
-        }
-    }
-}
-
-impl fmt::Debug for SystemRequestVO {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("SystemRequestVO")
-            .field("operation", &self.operation)
-            .field("request", &self.request)
-            .field("run_id", &self.run_id)
-            .field("target_dir", &self.target_dir)
-            .field(
-                "progress_callback",
-                &self.progress_callback.as_ref().map(|_| "<callback>"),
-            )
-            .finish()
-    }
-}
-
-impl SystemRequestVO {
-    /// Build a `LoadConfig` request.
-    #[must_use]
-    pub fn load_config() -> Self {
-        Self::default()
-    }
-
-    /// Build a `StartRender` request.
-    #[must_use]
-    pub fn start_render(req: RenderRequestVO, cb: Option<SystemProgressCallback>) -> Self {
-        Self {
-            operation: SystemOperationVO::StartRender,
-            request: Some(req),
-            progress_callback: cb,
-            ..Self::default()
-        }
-    }
-
-    /// Build a `WaitForCompletion` request.
-    #[must_use]
-    pub fn wait_for_completion(run_id: Uuid) -> Self {
-        Self {
-            operation: SystemOperationVO::WaitForCompletion,
-            run_id: Some(run_id),
-            ..Self::default()
-        }
-    }
-
-    /// Build a `GetState` request.
-    #[must_use]
-    pub fn get_state(run_id: Option<Uuid>) -> Self {
-        Self {
-            operation: SystemOperationVO::GetState,
-            run_id,
-            ..Self::default()
-        }
-    }
-
-    /// Build a `CancelRender` request.
-    #[must_use]
-    pub fn cancel_render(run_id: Option<Uuid>) -> Self {
-        Self {
-            operation: SystemOperationVO::CancelRender,
-            run_id,
-            ..Self::default()
-        }
-    }
-
-    /// Build a `ListRuns` request.
-    #[must_use]
-    pub fn list_runs() -> Self {
-        Self {
-            operation: SystemOperationVO::ListRuns,
-            ..Self::default()
-        }
-    }
-}
-
-/// Envelope wrapping the concrete value each System verb returns.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct SystemResponseVO {
-    /// Operation that produced this response.
-    pub operation: SystemOperationVO,
-    /// Run handle for `StartRender` / `RetryRender`.
-    pub handle: Option<RunHandleVO>,
-    /// Pipeline stage for `GetState` / `CancelRender`.
-    pub state: Option<PipelineStage>,
-    /// Monotonic progress snapshot for `GetProgress`.
-    pub progress: Option<ProgressSnapshotVO>,
-    /// Cancellation status for `CancelRender`.
-    pub cancelled: bool,
-    /// Terminal run result for `GetRunResult` / `WaitForCompletion`.
-    pub result: Option<RunResultVO>,
-    /// Loaded configuration for `LoadConfig`.
-    pub config: Option<SystemConfigVO>,
-    /// Workspace initialization summary for `InitWorkspace`.
-    pub workspace_init: Option<WorkspaceInitResult>,
-    /// Run listing or queue snapshot for `ListRuns` / `GetQueuedCount`.
-    pub runs_list: Option<Vec<ListRunsItemVO>>,
-}
-
-impl SystemResponseVO {
-    /// Construct an empty response for `operation`.
-    #[must_use]
-    pub const fn new(operation: SystemOperationVO) -> Self {
-        Self {
-            operation,
-            handle: None,
-            state: None,
-            progress: None,
-            cancelled: false,
-            result: None,
-            config: None,
-            workspace_init: None,
-            runs_list: None,
-        }
     }
 }

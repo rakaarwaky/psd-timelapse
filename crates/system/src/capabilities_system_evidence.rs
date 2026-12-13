@@ -19,8 +19,9 @@ use crate::contract_system_protocol::{ISystemEvidenceProtocol, ISystemLoggingPro
 use crate::taxonomy_system_constant::TERMINAL_STAGE_VALUES;
 use crate::taxonomy_system_error::SystemDomainError;
 use crate::taxonomy_system_vo::{
-    MessageVO, ProgressSnapshotVO, RunEvidenceRecordVO, RunPathsVO, Timestamp, ToggleVO,
+    MessageVO, ProgressSnapshotVO, RunEvidenceRecordVO, RunPathsVO, Timestamp,
 };
+use crate::utility_system_helpers::lock_unpoisoned;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────────────
 
@@ -40,7 +41,7 @@ pub struct CapabilitiesSystemEvidence {
 // ─── Block 2: Module Contract ───────────────────────────────────────────────────────
 
 impl ISystemEvidenceProtocol for CapabilitiesSystemEvidence {
-    fn initialize(&self, paths: &RunPathsVO) -> Result<ToggleVO, SystemDomainError> {
+    fn initialize(&self, paths: &RunPathsVO) -> Result<(), SystemDomainError> {
         let evidence_path = Path::new(&paths.log_path.value);
         if let Some(parent) = evidence_path.parent() {
             fs::create_dir_all(parent).map_err(|err| {
@@ -56,17 +57,14 @@ impl ISystemEvidenceProtocol for CapabilitiesSystemEvidence {
                 evidence_path.display()
             ))
         })?;
-        let mut guard = match self.state.lock() {
-            Ok(g) => g,
-            Err(poisoned) => poisoned.into_inner(),
-        };
+        let mut guard = lock_unpoisoned(&self.state);
         guard.paths.insert(paths.run_id, paths.log_path.clone());
         guard.handles.insert(paths.run_id, BufWriter::new(file));
         guard.opened_at.insert(paths.run_id, Instant::now());
-        Ok(ToggleVO::new(true))
+        Ok(())
     }
 
-    fn record_progress(&self, snapshot: &ProgressSnapshotVO) -> ToggleVO {
+    fn record_progress(&self, snapshot: &ProgressSnapshotVO) {
         let stage = snapshot.progress.stage.as_str().to_owned();
         let status = if TERMINAL_STAGE_VALUES.contains(&stage.as_str()) {
             stage.clone()
@@ -74,10 +72,7 @@ impl ISystemEvidenceProtocol for CapabilitiesSystemEvidence {
             "progress".to_owned()
         };
         let duration = {
-            let guard = match self.state.lock() {
-                Ok(g) => g,
-                Err(poisoned) => poisoned.into_inner(),
-            };
+            let guard = lock_unpoisoned(&self.state);
             Self::elapsed_for(&guard, snapshot.run_id)
         };
         let mut details = BTreeMap::new();
@@ -98,15 +93,11 @@ impl ISystemEvidenceProtocol for CapabilitiesSystemEvidence {
             details,
         };
         self.append_record(snapshot.run_id, &record.to_json_value());
-        ToggleVO::new(true)
     }
 
-    fn record_error(&self, run_id: Uuid, message: &MessageVO, code: &str, stage: &str) -> ToggleVO {
+    fn record_error(&self, run_id: Uuid, message: &MessageVO, code: &str, stage: &str) {
         let duration = {
-            let guard = match self.state.lock() {
-                Ok(g) => g,
-                Err(poisoned) => poisoned.into_inner(),
-            };
+            let guard = lock_unpoisoned(&self.state);
             Self::elapsed_for(&guard, run_id)
         };
         let record = RunEvidenceRecordVO {
@@ -129,33 +120,26 @@ impl ISystemEvidenceProtocol for CapabilitiesSystemEvidence {
             details: BTreeMap::new(),
         };
         self.append_record(run_id, &record.to_json_value());
-        ToggleVO::new(true)
     }
 
     fn log_path(&self, run_id: Uuid) -> Option<FilePath> {
-        let guard = match self.state.lock() {
-            Ok(g) => g,
-            Err(poisoned) => poisoned.into_inner(),
-        };
+        let guard = lock_unpoisoned(&self.state);
         guard.paths.get(&run_id).cloned()
     }
 
-    fn flush(&self, run_id: Uuid) -> ToggleVO {
-        let mut guard = match self.state.lock() {
-            Ok(g) => g,
-            Err(poisoned) => poisoned.into_inner(),
-        };
+    fn flush(&self, run_id: Uuid) -> bool {
+        let mut guard = lock_unpoisoned(&self.state);
         guard.opened_at.remove(&run_id);
         let Some(mut writer) = guard.handles.remove(&run_id) else {
-            return ToggleVO::new(false);
+            return false;
         };
         drop(guard);
         if let Err(err) = writer.flush() {
             self.logger
                 .warning(&format!("evidence flush failed for run {run_id}: {err}"));
-            return ToggleVO::new(false);
+            return false;
         }
-        ToggleVO::new(true)
+        true
     }
 }
 
@@ -191,20 +175,24 @@ impl CapabilitiesSystemEvidence {
             return;
         };
         let line = format!("{encoded}\n");
-        let mut guard = match self.state.lock() {
-            Ok(g) => g,
-            Err(poisoned) => poisoned.into_inner(),
-        };
-        if let Some(writer) = guard.handles.get_mut(&run_id) {
-            if writer.write_all(line.as_bytes()).is_ok() && writer.flush().is_ok() {
-                return;
+        let (reopen_warning, evidence_path) = {
+            let mut guard = lock_unpoisoned(&self.state);
+            let mut warn_msg = None;
+            if let Some(writer) = guard.handles.get_mut(&run_id) {
+                if writer.write_all(line.as_bytes()).is_ok() && writer.flush().is_ok() {
+                    return;
+                }
+                warn_msg = Some(format!(
+                    "evidence handle unusable for run {run_id}, reopening"
+                ));
+                guard.handles.remove(&run_id);
             }
-            self.logger.warning(&format!(
-                "evidence handle unusable for run {run_id}, reopening"
-            ));
-            guard.handles.remove(&run_id);
+            (warn_msg, guard.paths.get(&run_id).cloned())
+        };
+        if let Some(msg) = reopen_warning {
+            self.logger.warning(&msg);
         }
-        let Some(evidence_path) = guard.paths.get(&run_id).cloned() else {
+        let Some(evidence_path) = evidence_path else {
             return;
         };
         match OpenOptions::new()

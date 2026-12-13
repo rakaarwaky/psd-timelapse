@@ -49,7 +49,7 @@ fn contract_all_six_system_protocols_have_concrete_implementations() {
     prog.reset(run_id);
 
     logging.info("contract test log line");
-    let _ = evidence.record_error(run_id, &MessageVO::new("probe"), "TEST", "planning");
+    evidence.record_error(run_id, &MessageVO::new("probe"), "TEST", "planning");
     assert!(!pipeline.active());
     let _ = ws;
 }

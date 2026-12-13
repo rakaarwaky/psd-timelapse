@@ -72,3 +72,112 @@ fn unit_config_rejects_locked_fields_and_unknown_keys_and_bad_schema() {
         .expect("empty object uses defaults");
     assert_eq!(cfg.preset.value, DEFAULT_PRESET);
 }
+
+#[test]
+fn unit_config_rejects_malformed_non_object_wrong_types_and_all_locked_keys() {
+    let dir = tempfile::tempdir().expect("tempdir");
+
+    // Malformed JSON
+    let bad_json = dir.path().join("bad.json");
+    std::fs::write(&bad_json, r#"{not valid json"#).expect("write");
+    let err = CapabilitiesSystemConfiguration::new(Some(FilePath::from(bad_json)))
+        .load()
+        .expect_err("malformed JSON must fail");
+    assert!(err.to_string().contains("Invalid"));
+
+    // Non-object JSON
+    let array_json = dir.path().join("array.json");
+    std::fs::write(&array_json, r#"[1, 2, 3]"#).expect("write");
+    let err = CapabilitiesSystemConfiguration::new(Some(FilePath::from(array_json)))
+        .load()
+        .expect_err("non-object JSON must fail");
+    assert!(err.to_string().contains("JSON object"));
+
+    // Wrong field value types
+    let bad_bool = dir.path().join("bad_bool.json");
+    std::fs::write(&bad_bool, r#"{"cleanup_on_failure": "yes"}"#).expect("write");
+    let err = CapabilitiesSystemConfiguration::new(Some(FilePath::from(bad_bool)))
+        .load()
+        .expect_err("wrong bool type must fail");
+    assert!(err.to_string().contains("cleanup_on_failure"));
+
+    let bad_preset = dir.path().join("bad_preset.json");
+    std::fs::write(&bad_preset, r#"{"preset": 123}"#).expect("write");
+    let err = CapabilitiesSystemConfiguration::new(Some(FilePath::from(bad_preset)))
+        .load()
+        .expect_err("wrong preset type must fail");
+    assert!(err.to_string().contains("preset"));
+
+    // All remaining locked keys
+    for (key, val) in [
+        ("height", "720"),
+        ("fps", "30"),
+        ("crf", "23"),
+        ("codec", "\"libx265\""),
+        ("pixel_format", "\"yuv444p\""),
+    ] {
+        let locked = dir.path().join(format!("locked_{key}.json"));
+        std::fs::write(&locked, format!(r#"{{"{key}": {val}}}"#)).expect("write");
+        let err = CapabilitiesSystemConfiguration::new(Some(FilePath::from(locked)))
+            .load()
+            .expect_err("locked key must fail");
+        assert!(
+            err.to_string().contains(key),
+            "expected error mentioning {key}, got {err}"
+        );
+    }
+}
+
+#[test]
+fn unit_config_env_var_discovery_isolated() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let cfg_file = dir.path().join("env_config.json");
+    std::fs::write(&cfg_file, r#"{"preset": "slow"}"#).expect("write");
+
+    let exe = std::env::current_exe().expect("current_exe");
+    let out = std::process::Command::new(&exe)
+        .env("PSD_TIMELAPSE_CONFIG_TEST_CHILD", "1")
+        .env("PSD_TIMELAPSE_CONFIG", &cfg_file)
+        .arg("--exact")
+        .arg("unit_config_env_var_child")
+        .output()
+        .expect("spawn child test");
+    assert!(
+        out.status.success(),
+        "env var child failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let missing_file = dir.path().join("missing_env_config.json");
+    let out_missing = std::process::Command::new(&exe)
+        .env("PSD_TIMELAPSE_CONFIG_TEST_CHILD", "missing")
+        .env("PSD_TIMELAPSE_CONFIG", &missing_file)
+        .arg("--exact")
+        .arg("unit_config_env_var_child")
+        .output()
+        .expect("spawn missing child test");
+    assert!(
+        out_missing.status.success(),
+        "missing env var child failed: {}",
+        String::from_utf8_lossy(&out_missing.stderr)
+    );
+}
+
+#[test]
+fn unit_config_env_var_child() {
+    match std::env::var("PSD_TIMELAPSE_CONFIG_TEST_CHILD").as_deref() {
+        Ok("1") => {
+            let cfg = CapabilitiesSystemConfiguration::new(None)
+                .load()
+                .expect("load from PSD_TIMELAPSE_CONFIG");
+            assert_eq!(cfg.preset.value, "slow");
+        }
+        Ok("missing") => {
+            let err = CapabilitiesSystemConfiguration::new(None)
+                .load()
+                .expect_err("missing PSD_TIMELAPSE_CONFIG must error");
+            assert!(err.to_string().contains("PSD_TIMELAPSE_CONFIG"));
+        }
+        _ => {}
+    }
+}

@@ -6,7 +6,7 @@
 //! in `contract_system_protocol.rs`.
 
 use crate::taxonomy_system_error::SystemDomainError;
-use crate::taxonomy_system_vo::{SystemRequestVO, SystemResponseVO};
+use crate::taxonomy_system_request_vo::{SystemRequestVO, SystemResponseVO};
 
 /// Single entry point over the System feature (AES402).
 pub trait ISystemAggregate: Send + Sync {

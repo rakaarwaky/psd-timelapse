@@ -5,8 +5,9 @@
 //! per AES405-11 and §7.7. All agent logging is routed through
 //! `ISystemLoggingProtocol` with zero direct global logger calls.
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::{Duration as StdDuration, Instant};
 
@@ -23,13 +24,14 @@ use crate::contract_system_protocol::{
     PipelineProgressCallback,
 };
 use crate::taxonomy_system_error::{SystemControllerError, SystemDomainError, SystemErrorCode};
+use crate::taxonomy_system_request_vo::{SystemOperationVO, SystemRequestVO, SystemResponseVO};
 use crate::taxonomy_system_vo::{
     ListRunsItemVO, MessageVO, ProgressSnapshotVO, QueuedJobVO, RenderRequestVO, RunErrorVO,
-    RunHandleVO, RunPathsVO, RunResultVO, RunState, SystemConfigVO, SystemOperationVO,
-    SystemProgressCallback, SystemRequestVO, SystemResponseVO, SystemStageTimeouts, Timestamp,
-    ToggleVO, WorkspaceInitResult,
+    RunHandleVO, RunPathsVO, RunResultVO, RunState, RunThreadSpec, SystemConfigVO,
+    SystemProgressCallback, SystemStageTimeouts, Timestamp, WorkspaceInitResult,
 };
 use crate::utility_orphan_cleanup::scan_terminal_runs;
+use crate::utility_system_helpers::lock_unpoisoned;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────────────
 
@@ -43,7 +45,8 @@ struct OrchestratorCore {
     stage_timeouts: SystemStageTimeouts,
     run_state: Mutex<RunState>,
     done_condvar: Condvar,
-    cancel_flag: AtomicBool,
+    cancel_tokens: Mutex<HashMap<Uuid, Arc<AtomicBool>>>,
+    cancel_sync: Mutex<()>,
 }
 
 /// Coordinate injected System services and downstream pipeline contracts.
@@ -92,8 +95,7 @@ impl ISystemAggregate for SystemOrchestrator {
                 resp.progress = Some(self.get_progress(request.run_id)?);
             }
             SystemOperationVO::CancelRender => {
-                let cancelled = self.cancel_render(request.run_id);
-                resp.cancelled = cancelled.value;
+                resp.cancelled = self.cancel_render(request.run_id);
                 resp.state = Some(self.get_state(None));
             }
             SystemOperationVO::GetRunResult => {
@@ -109,7 +111,7 @@ impl ISystemAggregate for SystemOrchestrator {
                     )
                     .into());
                 };
-                resp.result = Some(self.wait_for_completion(run_id, None)?);
+                resp.result = Some(self.wait_for_completion(run_id, request.timeout)?);
             }
             SystemOperationVO::InitWorkspace => {
                 resp.workspace_init = Some(self.init_workspace(request.target_dir.as_ref())?);
@@ -166,7 +168,8 @@ impl SystemOrchestrator {
                 stage_timeouts: stage_timeouts.unwrap_or_default(),
                 run_state: Mutex::new(RunState::default()),
                 done_condvar: Condvar::new(),
-                cancel_flag: AtomicBool::new(false),
+                cancel_tokens: Mutex::new(HashMap::new()),
+                cancel_sync: Mutex::new(()),
             }),
         }
     }
@@ -192,7 +195,7 @@ impl SystemOrchestrator {
         progress_callback: Option<SystemProgressCallback>,
     ) -> Result<RunHandleVO, SystemDomainError> {
         request.validate()?;
-        let mut rs = Self::lock_run_state(&self.core.run_state);
+        let mut rs = lock_unpoisoned(&self.core.run_state);
         let run_id = Uuid::new();
         let request_id = current_request_id();
 
@@ -250,34 +253,30 @@ impl SystemOrchestrator {
         let prev_state = rs.state;
         let prev_last_snapshot = rs.last_snapshot.clone();
 
-        let snapshot = Self::activate_run_state(
-            &self.core,
-            &mut rs,
-            run_id,
-            &request,
-            &paths,
-            progress_callback.as_ref(),
-        );
+        let (snapshot, cancel_token) =
+            Self::activate_run_state(&self.core, &mut rs, run_id, &request, &paths);
         drop(rs);
         self.core.evidence.record_progress(&snapshot);
+        if let Some(cb) = progress_callback.as_ref() {
+            cb(snapshot);
+        }
 
-        let core_clone = Arc::clone(&self.core);
-        let req_clone = request.clone();
-        let paths_clone = paths.clone();
-        let cb_clone = progress_callback.clone();
         let spawned = Self::spawn_run_thread(
-            core_clone,
-            run_id,
-            req_clone,
-            paths_clone,
-            config,
-            cb_clone,
-            request_id,
+            Arc::clone(&self.core),
+            RunThreadSpec {
+                run_id,
+                request: request.clone(),
+                paths: paths.clone(),
+                config,
+                progress_callback: progress_callback.clone(),
+                cancel_token,
+                request_id,
+            },
         );
 
         match spawned {
             Ok(handle) => {
-                let mut rs = Self::lock_run_state(&self.core.run_state);
+                let mut rs = lock_unpoisoned(&self.core.run_state);
                 if rs.active_run_id == Some(run_id) {
                     rs.thread = Some(handle);
                 }
@@ -290,7 +289,7 @@ impl SystemOrchestrator {
                 })
             }
             Err(err) => {
-                let mut rs = Self::lock_run_state(&self.core.run_state);
+                let mut rs = lock_unpoisoned(&self.core.run_state);
                 rs.last_run_id = prev_last_run_id;
                 rs.last_request = prev_last_request;
                 rs.last_paths = prev_last_paths;
@@ -301,6 +300,7 @@ impl SystemOrchestrator {
                 rs.active_run_id = None;
                 rs.thread = None;
                 drop(rs);
+                lock_unpoisoned(&self.core.cancel_tokens).remove(&run_id);
                 self.core.progress_service.reset(run_id);
                 self.core.evidence.flush(run_id);
                 Err(SystemDomainError::Io(format!(
@@ -313,7 +313,7 @@ impl SystemOrchestrator {
     /// Return the current state for the active or most recent run.
     #[must_use]
     pub fn get_state(&self, run_id: Option<Uuid>) -> PipelineStage {
-        let rs = Self::lock_run_state(&self.core.run_state);
+        let rs = lock_unpoisoned(&self.core.run_state);
         if let Some(id) = run_id
             && rs.active_run_id != Some(id)
             && rs.last_run_id != Some(id)
@@ -332,7 +332,7 @@ impl SystemOrchestrator {
         &self,
         run_id: Option<Uuid>,
     ) -> Result<ProgressSnapshotVO, SystemDomainError> {
-        let rs = Self::lock_run_state(&self.core.run_state);
+        let rs = lock_unpoisoned(&self.core.run_state);
         match &rs.last_snapshot {
             None => {
                 if rs.last_run_id.is_some() {
@@ -361,8 +361,8 @@ impl SystemOrchestrator {
 
     /// Signal cancellation and propagate it to the active or queued job.
     #[must_use]
-    pub fn cancel_render(&self, run_id: Option<Uuid>) -> ToggleVO {
-        let mut rs = Self::lock_run_state(&self.core.run_state);
+    pub fn cancel_render(&self, run_id: Option<Uuid>) -> bool {
+        let mut rs = lock_unpoisoned(&self.core.run_state);
         if let Some(target_id) = run_id
             && let Some(pos) = rs.queue.iter().position(|job| job.run_id == target_id)
         {
@@ -370,26 +370,29 @@ impl SystemOrchestrator {
             self.core
                 .logging
                 .info(&format!("cancelled queued job {target_id}"));
-            return ToggleVO::new(true);
+            return true;
         }
         let Some(active_id) = rs.active_run_id else {
-            return ToggleVO::new(false);
+            return false;
         };
         if let Some(target_id) = run_id
             && target_id != active_id
         {
-            return ToggleVO::new(false);
+            return false;
         }
-        self.core.cancel_flag.store(true, Ordering::SeqCst);
+        if let Some(token) = lock_unpoisoned(&self.core.cancel_tokens).get(&active_id) {
+            token.store(true, Ordering::SeqCst);
+        }
+        let _cancel_guard = lock_unpoisoned(&self.core.cancel_sync);
         drop(rs);
         let _ = self.core.pipeline.cancel();
-        ToggleVO::new(true)
+        true
     }
 
     /// Return terminal evidence for the requested or most recent run.
     #[must_use]
     pub fn get_run_result(&self, run_id: Option<Uuid>) -> Option<RunResultVO> {
-        let rs = Self::lock_run_state(&self.core.run_state);
+        let rs = lock_unpoisoned(&self.core.run_state);
         match run_id {
             Some(id) => rs.results.get(&id).cloned(),
             None => rs.last_result.clone(),
@@ -402,7 +405,7 @@ impl SystemOrchestrator {
         let mut items = scan_terminal_runs();
         items.extend(self.queue_snapshot());
         {
-            let rs = Self::lock_run_state(&self.core.run_state);
+            let rs = lock_unpoisoned(&self.core.run_state);
             if let Some(active_id) = rs.active_run_id
                 && rs.last_paths.is_some()
             {
@@ -438,7 +441,7 @@ impl SystemOrchestrator {
         progress_callback: Option<SystemProgressCallback>,
     ) -> Result<RunHandleVO, SystemDomainError> {
         let request = {
-            let rs = Self::lock_run_state(&self.core.run_state);
+            let rs = lock_unpoisoned(&self.core.run_state);
             let req = rs.last_request.clone();
             let last_id = rs.last_run_id;
             match req {
@@ -480,7 +483,7 @@ impl SystemOrchestrator {
             .map_or_else(|| self.core.stage_timeouts.total().seconds, |d| d.seconds)
             .max(0.0);
         let deadline = Instant::now() + StdDuration::from_secs_f64(bound_secs);
-        let mut rs = Self::lock_run_state(&self.core.run_state);
+        let mut rs = lock_unpoisoned(&self.core.run_state);
         loop {
             if let Some(res) = rs.results.get(&run_id)
                 && res.state.is_terminal()
@@ -507,7 +510,7 @@ impl SystemOrchestrator {
     }
 
     fn queue_snapshot(&self) -> Vec<ListRunsItemVO> {
-        let rs = Self::lock_run_state(&self.core.run_state);
+        let rs = lock_unpoisoned(&self.core.run_state);
         rs.queue
             .iter()
             .map(|job| ListRunsItemVO {
@@ -544,22 +547,16 @@ impl SystemOrchestrator {
         }
     }
 
-    fn lock_run_state(mutex: &Mutex<RunState>) -> MutexGuard<'_, RunState> {
-        match mutex.lock() {
-            Ok(g) => g,
-            Err(poisoned) => poisoned.into_inner(),
-        }
-    }
-
-    fn execute_run(
-        core: Arc<OrchestratorCore>,
-        run_id: Uuid,
-        request: RenderRequestVO,
-        paths: RunPathsVO,
-        config: SystemConfigVO,
-        progress_callback: Option<SystemProgressCallback>,
-        request_id: String,
-    ) {
+    fn execute_run(core: Arc<OrchestratorCore>, spec: RunThreadSpec) {
+        let RunThreadSpec {
+            run_id,
+            request,
+            paths,
+            config,
+            progress_callback,
+            cancel_token,
+            request_id,
+        } = spec;
         let started_at = Timestamp::now();
         let run_fn = || {
             let ctx = RunAttemptContext {
@@ -570,7 +567,7 @@ impl SystemOrchestrator {
                 started_at,
                 progress_callback: progress_callback.as_ref(),
             };
-            if core.cancel_flag.load(Ordering::SeqCst) {
+            if cancel_token.load(Ordering::SeqCst) {
                 Self::finish_cancelled(&core, &ctx, "Sequential render cancelled");
                 return;
             }
@@ -586,9 +583,13 @@ impl SystemOrchestrator {
                     Self::emit_progress(&core_for_cb, run_id, progress, cb_for_emit.as_ref());
                 });
 
+            // Wait for any in-flight pipeline.cancel() from a prior run to complete
+            // before starting this run's pipeline.render().
+            drop(lock_unpoisoned(&core.cancel_sync));
+
             match core.pipeline.render(run_id, &prepared_req, pipeline_cb) {
                 Ok(pipeline_res) => {
-                    if core.cancel_flag.load(Ordering::SeqCst) {
+                    if cancel_token.load(Ordering::SeqCst) {
                         Self::finish_cancelled(&core, &ctx, "Sequential render cancelled");
                         return;
                     }
@@ -619,7 +620,7 @@ impl SystemOrchestrator {
                     );
                 }
                 Err(err) => {
-                    if core.cancel_flag.load(Ordering::SeqCst) {
+                    if cancel_token.load(Ordering::SeqCst) {
                         Self::finish_cancelled(&core, &ctx, &err.to_string());
                     } else {
                         Self::finish_failed(&core, &ctx, err);
@@ -644,7 +645,7 @@ impl SystemOrchestrator {
         Self::guard_stage_budget(core, progress.stage);
         let snapshot = core.progress_service.snapshot(run_id, progress.clone());
         {
-            let mut rs = Self::lock_run_state(&core.run_state);
+            let mut rs = lock_unpoisoned(&core.run_state);
             rs.state = progress.stage;
             rs.last_snapshot = Some(snapshot.clone());
         }
@@ -657,7 +658,7 @@ impl SystemOrchestrator {
     fn guard_stage_budget(core: &Arc<OrchestratorCore>, stage: PipelineStage) {
         let now = Instant::now();
         let budget = core.stage_timeouts.for_stage(stage);
-        let mut rs = Self::lock_run_state(&core.run_state);
+        let mut rs = lock_unpoisoned(&core.run_state);
         if rs.budget_stage != Some(stage) {
             rs.budget_stage = Some(stage);
             rs.stage_started_at = now;
@@ -695,7 +696,7 @@ impl SystemOrchestrator {
         ctx: &RunAttemptContext<'_>,
         err: SystemDomainError,
     ) {
-        let current_stage = Self::lock_run_state(&core.run_state).state;
+        let current_stage = lock_unpoisoned(&core.run_state).state;
         let (code, stage, msg) = match &err {
             SystemDomainError::Controller(ctrl) => (ctrl.code, ctrl.stage, ctrl.message.clone()),
             other => (
@@ -787,22 +788,27 @@ impl SystemOrchestrator {
         let snapshot = core
             .progress_service
             .snapshot(result.run_id, PipelineProgress::new(stage, 0, 0, message));
-        {
-            let mut rs = Self::lock_run_state(&core.run_state);
+        core.evidence.record_progress(&snapshot);
+        core.evidence.flush(result.run_id);
+        core.progress_service.reset(result.run_id);
+        lock_unpoisoned(&core.cancel_tokens).remove(&result.run_id);
+
+        let queued_cb = {
+            let mut rs = lock_unpoisoned(&core.run_state);
             rs.state = stage;
             rs.last_snapshot = Some(snapshot.clone());
             rs.last_result = Some(result.clone());
             rs.results.insert(result.run_id, result.clone());
             rs.active_run_id = None;
             rs.thread = None;
-            Self::drain_queue(core, &mut rs);
-        }
-        core.evidence.record_progress(&snapshot);
-        core.evidence.flush(result.run_id);
-        core.progress_service.reset(result.run_id);
+            Self::drain_queue(core, &mut rs)
+        };
         core.done_condvar.notify_all();
         if let Some(cb) = progress_callback {
             cb(snapshot);
+        }
+        if let Some((cb, initial_snap)) = queued_cb {
+            cb(initial_snap);
         }
     }
 
@@ -812,14 +818,14 @@ impl SystemOrchestrator {
         run_id: Uuid,
         request: &RenderRequestVO,
         paths: &RunPathsVO,
-        progress_callback: Option<&SystemProgressCallback>,
-    ) -> ProgressSnapshotVO {
+    ) -> (ProgressSnapshotVO, Arc<AtomicBool>) {
+        let cancel_token = Arc::new(AtomicBool::new(false));
+        lock_unpoisoned(&core.cancel_tokens).insert(run_id, Arc::clone(&cancel_token));
         rs.active_run_id = Some(run_id);
         rs.last_run_id = Some(run_id);
         rs.last_request = Some(request.clone());
         rs.last_paths = Some(paths.clone());
         rs.last_result = None;
-        core.cancel_flag.store(false, Ordering::SeqCst);
         rs.state = PipelineStage::Validating;
         rs.stage_started_at = Instant::now();
         rs.budget_stage = Some(PipelineStage::Validating);
@@ -828,94 +834,143 @@ impl SystemOrchestrator {
             PipelineProgress::new(PipelineStage::Validating, 0, 0, "Validating PSD input"),
         );
         rs.last_snapshot = Some(initial_snap.clone());
-        if let Some(cb) = progress_callback {
-            cb(initial_snap.clone());
-        }
-        initial_snap
+        (initial_snap, cancel_token)
     }
 
     fn spawn_run_thread(
         core: Arc<OrchestratorCore>,
-        run_id: Uuid,
-        request: RenderRequestVO,
-        paths: RunPathsVO,
-        config: SystemConfigVO,
-        progress_callback: Option<SystemProgressCallback>,
-        request_id: String,
+        spec: RunThreadSpec,
     ) -> Result<thread::JoinHandle<()>, String> {
+        let run_id = spec.run_id;
         thread::Builder::new()
             .name(format!("psd-timelapse-{run_id}"))
-            .spawn(move || {
-                Self::execute_run(
-                    core,
-                    run_id,
-                    request,
-                    paths,
-                    config,
-                    progress_callback,
-                    request_id,
-                );
-            })
+            .spawn(move || Self::execute_run(core, spec))
             .map_err(|err| err.to_string())
     }
 
-    fn drain_queue(core: &Arc<OrchestratorCore>, rs: &mut RunState) {
+    fn record_queued_failure(
+        core: &Arc<OrchestratorCore>,
+        rs: &mut RunState,
+        job: &QueuedJobVO,
+        code: SystemErrorCode,
+        message: String,
+    ) {
+        let now = Timestamp::now();
+        let result = RunResultVO {
+            run_id: job.run_id,
+            state: PipelineStage::Failed,
+            input_path: job.request.input_path.clone(),
+            video_path: None,
+            scripting_manifest_path: None,
+            animator_manifest_path: None,
+            total_frames: Default::default(),
+            frame_rate: Default::default(),
+            duration: Duration::from_seconds(0.0),
+            started_at: now,
+            ended_at: Some(now),
+            error: Some(RunErrorVO {
+                code,
+                message: MessageVO::new(message),
+                stage: PipelineStage::Validating,
+            }),
+            evidence_paths: Vec::new(),
+            png_sequence: job.request.png_sequence,
+        };
+        rs.last_run_id = Some(job.run_id);
+        rs.last_request = Some(job.request.clone());
+        rs.last_result = Some(result.clone());
+        rs.results.insert(job.run_id, result);
+        rs.state = PipelineStage::Failed;
+        rs.active_run_id = None;
+        rs.thread = None;
+        rs.budget_stage = None;
+        core.progress_service.reset(job.run_id);
+        core.done_condvar.notify_all();
+    }
+
+    fn drain_queue(
+        core: &Arc<OrchestratorCore>,
+        rs: &mut RunState,
+    ) -> Option<(SystemProgressCallback, ProgressSnapshotVO)> {
         while let Some(job) = rs.queue.pop_front() {
-            let Ok(config) = core.configuration.load() else {
-                core.logging
-                    .warning(&format!("queued job {} failed config load", job.run_id));
+            let Ok(config) = core.configuration.load().map_err(|err| {
+                let msg = format!("queued job {} failed config load: {err}", job.run_id);
+                core.logging.warning(&msg);
+                Self::record_queued_failure(core, rs, &job, SystemErrorCode::ConfigInvalid, msg);
+            }) else {
                 continue;
             };
-            let paths = match core.workspace.prepare(job.run_id, &job.request, &config) {
-                Ok(p) => p,
-                Err(err) => {
-                    core.logging.warning(&format!(
+            let Ok(paths) = core
+                .workspace
+                .prepare(job.run_id, &job.request, &config)
+                .map_err(|err| {
+                    let msg = format!(
                         "queued job {} failed workspace preparation: {err}",
                         job.run_id
-                    ));
-                    continue;
-                }
+                    );
+                    core.logging.warning(&msg);
+                    Self::record_queued_failure(
+                        core,
+                        rs,
+                        &job,
+                        SystemErrorCode::OutputUnavailable,
+                        msg,
+                    );
+                })
+            else {
+                continue;
             };
             if let Err(err) = core.evidence.initialize(&paths) {
-                core.logging.warning(&format!(
+                let msg = format!(
                     "queued job {} failed evidence initialization: {err}",
                     job.run_id
-                ));
+                );
+                core.logging.warning(&msg);
+                Self::record_queued_failure(
+                    core,
+                    rs,
+                    &job,
+                    SystemErrorCode::OutputUnavailable,
+                    msg,
+                );
                 continue;
             }
-            let initial_snap = Self::activate_run_state(
-                core,
-                rs,
-                job.run_id,
-                &job.request,
-                &paths,
-                job.progress_callback.as_ref(),
-            );
+            let (initial_snap, cancel_token) =
+                Self::activate_run_state(core, rs, job.run_id, &job.request, &paths);
             core.evidence.record_progress(&initial_snap);
 
             let run_id = job.run_id;
-            match Self::spawn_run_thread(
-                Arc::clone(core),
+            let cb_for_initial = job.progress_callback.clone();
+            let spec = RunThreadSpec {
                 run_id,
-                job.request,
+                request: job.request.clone(),
                 paths,
                 config,
-                job.progress_callback,
-                current_request_id(),
-            ) {
+                progress_callback: job.progress_callback.clone(),
+                cancel_token,
+                request_id: current_request_id(),
+            };
+            match Self::spawn_run_thread(Arc::clone(core), spec) {
                 Ok(handle) => {
                     rs.thread = Some(handle);
+                    return cb_for_initial.map(|cb| (cb, initial_snap));
                 }
                 Err(err) => {
-                    core.logging.error(&format!(
-                        "queued job {run_id} failed to start thread: {err}"
-                    ));
-                    rs.active_run_id = None;
-                    rs.thread = None;
+                    let msg = format!("queued job {run_id} failed to start thread: {err}");
+                    core.logging.error(&msg);
+                    lock_unpoisoned(&core.cancel_tokens).remove(&run_id);
+                    core.evidence.flush(run_id);
+                    Self::record_queued_failure(
+                        core,
+                        rs,
+                        &job,
+                        SystemErrorCode::EncodingFailed,
+                        msg,
+                    );
                 }
             }
-            break;
         }
+        None
     }
 
     const fn error_code_for_stage(stage: PipelineStage) -> SystemErrorCode {

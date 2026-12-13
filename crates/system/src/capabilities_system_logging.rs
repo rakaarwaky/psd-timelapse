@@ -10,7 +10,6 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use chrono::Local;
 use psd_shared::taxonomy_logging_constant::{
@@ -21,6 +20,7 @@ use psd_shared::taxonomy_xdg_paths_vo::XDGPaths;
 use tracing_appender::rolling::{RollingFileAppender, Rotation};
 
 use crate::contract_system_protocol::ISystemLoggingProtocol;
+use crate::utility_system_helpers::lock_unpoisoned;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────────────
 
@@ -39,7 +39,6 @@ pub struct CapabilitiesSystemLogging {
     name: String,
     min_level: LogLevel,
     appender: Option<Mutex<RollingFileAppender>>,
-    emit_failures: AtomicUsize,
 }
 
 // ─── Block 2: Module Contract ───────────────────────────────────────────────────────
@@ -70,7 +69,6 @@ impl std::fmt::Debug for CapabilitiesSystemLogging {
             .field("name", &self.name)
             .field("min_level", &self.min_level)
             .field("enabled", &self.appender.is_some())
-            .field("emit_failures", &self.emit_failures.load(Ordering::Relaxed))
             .finish()
     }
 }
@@ -91,14 +89,7 @@ impl CapabilitiesSystemLogging {
             name: name.into(),
             min_level,
             appender,
-            emit_failures: AtomicUsize::new(0),
         }
-    }
-
-    /// Return the number of dropped log writes caused by I/O failures.
-    #[must_use]
-    pub fn emit_failures(&self) -> usize {
-        self.emit_failures.load(Ordering::Relaxed)
     }
 
     fn build_appender(log_file: Option<&Path>, backup_count: usize) -> Option<RollingFileAppender> {
@@ -131,13 +122,10 @@ impl CapabilitiesSystemLogging {
         };
         let ts = Local::now().format("%Y-%m-%d %H:%M:%S,%3f");
         let line = format!("{ts} {} {} {message}\n", level.as_str(), self.name);
-        let mut guard = match lock.lock() {
-            Ok(g) => g,
-            Err(poisoned) => poisoned.into_inner(),
-        };
-        if guard.write_all(line.as_bytes()).is_err() || guard.flush().is_err() {
-            self.emit_failures.fetch_add(1, Ordering::Relaxed);
-        }
+        let mut guard = lock_unpoisoned(lock);
+        let _ = guard
+            .write_all(line.as_bytes())
+            .and_then(|()| guard.flush());
     }
 }
 

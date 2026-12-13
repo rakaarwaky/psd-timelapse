@@ -8,7 +8,7 @@ use psd_shared::taxonomy_pipeline_state_vo::PipelineProgress;
 use crate::taxonomy_system_error::SystemDomainError;
 use crate::taxonomy_system_vo::{
     MessageVO, ProgressSnapshotVO, RenderRequestVO, RunPathsVO, SystemConfigVO,
-    SystemPipelineResultVO, ToggleVO, WorkspaceInitResult,
+    SystemPipelineResultVO, WorkspaceInitResult,
 };
 
 /// Load validated local P0 controller configuration.
@@ -28,7 +28,7 @@ pub trait ISystemWorkspaceProtocol: Send + Sync {
     /// # Errors
     ///
     /// Returns `SystemDomainError::InputNotFound` or `SystemDomainError::Validation` on invalid input.
-    fn validate_input(&self, request: &RenderRequestVO) -> Result<ToggleVO, SystemDomainError>;
+    fn validate_input(&self, request: &RenderRequestVO) -> Result<(), SystemDomainError>;
 
     /// Create and return concrete output, workspace, and log paths.
     ///
@@ -47,11 +47,7 @@ pub trait ISystemWorkspaceProtocol: Send + Sync {
     /// # Errors
     ///
     /// Returns `SystemDomainError::Io` if cleanup encounters an unrecoverable error.
-    fn cleanup(
-        &self,
-        paths: &RunPathsVO,
-        preserve_debug: bool,
-    ) -> Result<ToggleVO, SystemDomainError>;
+    fn cleanup(&self, paths: &RunPathsVO, preserve_debug: bool) -> Result<(), SystemDomainError>;
 
     /// Initialize local `.psdtimelapse` directory with XDG symlinks.
     ///
@@ -80,19 +76,19 @@ pub trait ISystemEvidenceProtocol: Send + Sync {
     /// # Errors
     ///
     /// Returns `SystemDomainError::Io` when the evidence file cannot be created.
-    fn initialize(&self, paths: &RunPathsVO) -> Result<ToggleVO, SystemDomainError>;
+    fn initialize(&self, paths: &RunPathsVO) -> Result<(), SystemDomainError>;
 
     /// Persist one lifecycle/progress record.
-    fn record_progress(&self, snapshot: &ProgressSnapshotVO) -> ToggleVO;
+    fn record_progress(&self, snapshot: &ProgressSnapshotVO);
 
     /// Persist one failure or cancellation record with code/stage context.
-    fn record_error(&self, run_id: Uuid, message: &MessageVO, code: &str, stage: &str) -> ToggleVO;
+    fn record_error(&self, run_id: Uuid, message: &MessageVO, code: &str, stage: &str);
 
     /// Return the local evidence path for a run, if known.
     fn log_path(&self, run_id: Uuid) -> Option<FilePath>;
 
     /// Write out and release one run's evidence destination at terminal state.
-    fn flush(&self, run_id: Uuid) -> ToggleVO;
+    fn flush(&self, run_id: Uuid) -> bool;
 }
 
 /// Append level-filtered records to the app log, never to a stream.
@@ -131,5 +127,5 @@ pub trait ISystemPipelineProtocol: Send + Sync {
     ) -> Result<SystemPipelineResultVO, SystemDomainError>;
 
     /// Request cancellation from the active downstream pipeline.
-    fn cancel(&self) -> ToggleVO;
+    fn cancel(&self) -> bool;
 }

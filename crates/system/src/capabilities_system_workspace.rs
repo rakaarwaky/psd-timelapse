@@ -14,10 +14,9 @@ use psd_shared::taxonomy_xdg_paths_vo::XDGPaths;
 use crate::contract_system_protocol::ISystemWorkspaceProtocol;
 use crate::taxonomy_system_constant::{SUPPORTED_INPUT_SUFFIX, VENV_LINK_NAME, WORKSPACE_DIR_NAME};
 use crate::taxonomy_system_error::SystemDomainError;
-use crate::taxonomy_system_vo::{
-    RenderRequestVO, RunPathsVO, SystemConfigVO, ToggleVO, WorkspaceInitResult,
-};
+use crate::taxonomy_system_vo::{RenderRequestVO, RunPathsVO, SystemConfigVO, WorkspaceInitResult};
 use crate::utility_orphan_cleanup::prune_orphan_runs;
+use crate::utility_system_helpers::expand_tilde;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────────────
 
@@ -28,7 +27,7 @@ pub struct CapabilitiesSystemWorkspace;
 // ─── Block 2: Module Contract ───────────────────────────────────────────────────────
 
 impl ISystemWorkspaceProtocol for CapabilitiesSystemWorkspace {
-    fn validate_input(&self, request: &RenderRequestVO) -> Result<ToggleVO, SystemDomainError> {
+    fn validate_input(&self, request: &RenderRequestVO) -> Result<(), SystemDomainError> {
         let input_path = expand_tilde(&request.input_path.value);
         if !input_path.is_file() {
             return Err(SystemDomainError::InputNotFound(format!(
@@ -46,7 +45,7 @@ impl ISystemWorkspaceProtocol for CapabilitiesSystemWorkspace {
                 input_path.display()
             )));
         }
-        Ok(ToggleVO::new(true))
+        Ok(())
     }
 
     fn prepare(
@@ -84,49 +83,25 @@ impl ISystemWorkspaceProtocol for CapabilitiesSystemWorkspace {
         })?;
 
         let output_path = match &request.output_path {
-            None => {
-                if request.png_sequence {
-                    let dir = run_dir.join(format!("{psd_stem}_frames"));
-                    fs::create_dir_all(&dir).map_err(|err| {
-                        SystemDomainError::Io(format!(
-                            "failed to create output frames dir {}: {err}",
-                            dir.display()
-                        ))
-                    })?;
-                    dir
-                } else {
-                    let file = run_dir.join(format!("{psd_stem}.mp4"));
-                    if let Some(parent) = file.parent() {
-                        fs::create_dir_all(parent).map_err(|err| {
-                            SystemDomainError::Io(format!(
-                                "failed to create output parent dir {}: {err}",
-                                parent.display()
-                            ))
-                        })?;
-                    }
-                    file
-                }
-            }
-            Some(explicit) => {
-                let p = expand_tilde(&explicit.value);
-                if request.png_sequence {
-                    fs::create_dir_all(&p).map_err(|err| {
-                        SystemDomainError::Io(format!(
-                            "failed to create output frames dir {}: {err}",
-                            p.display()
-                        ))
-                    })?;
-                } else if let Some(parent) = p.parent() {
-                    fs::create_dir_all(parent).map_err(|err| {
-                        SystemDomainError::Io(format!(
-                            "failed to create output parent dir {}: {err}",
-                            parent.display()
-                        ))
-                    })?;
-                }
-                p
-            }
+            None if request.png_sequence => run_dir.join(format!("{psd_stem}_frames")),
+            None => run_dir.join(format!("{psd_stem}.mp4")),
+            Some(explicit) => expand_tilde(&explicit.value),
         };
+        if request.png_sequence {
+            fs::create_dir_all(&output_path).map_err(|err| {
+                SystemDomainError::Io(format!(
+                    "failed to create output frames dir {}: {err}",
+                    output_path.display()
+                ))
+            })?;
+        } else if let Some(parent) = output_path.parent() {
+            fs::create_dir_all(parent).map_err(|err| {
+                SystemDomainError::Io(format!(
+                    "failed to create output parent dir {}: {err}",
+                    parent.display()
+                ))
+            })?;
+        }
 
         let log_dir = run_dir.join("log");
         fs::create_dir_all(&log_dir).map_err(|err| {
@@ -149,13 +124,9 @@ impl ISystemWorkspaceProtocol for CapabilitiesSystemWorkspace {
         })
     }
 
-    fn cleanup(
-        &self,
-        paths: &RunPathsVO,
-        preserve_debug: bool,
-    ) -> Result<ToggleVO, SystemDomainError> {
+    fn cleanup(&self, paths: &RunPathsVO, preserve_debug: bool) -> Result<(), SystemDomainError> {
         if preserve_debug {
-            return Ok(ToggleVO::new(true));
+            return Ok(());
         }
         let output_path = Path::new(&paths.output_path.value);
         if output_path.is_dir() {
@@ -176,7 +147,7 @@ impl ISystemWorkspaceProtocol for CapabilitiesSystemWorkspace {
                 }
             }
         }
-        Ok(ToggleVO::new(true))
+        Ok(())
     }
 
     fn init_workspace(
@@ -227,13 +198,8 @@ impl CapabilitiesSystemWorkspace {
 
     fn ensure_dot_psd_link(target_path: &Path, data_xdg: &Path) -> Result<(), SystemDomainError> {
         let dot_psd = target_path.join(WORKSPACE_DIR_NAME);
-        if let Ok(meta) = fs::symlink_metadata(&dot_psd) {
-            if meta.is_dir() && !meta.file_type().is_symlink() {
-                return Ok(());
-            }
-            if meta.file_type().is_symlink() || meta.is_file() {
-                let _ = fs::remove_file(&dot_psd);
-            }
+        if !prepare_symlink_slot(&dot_psd) {
+            return Ok(());
         }
         if let Err(exc) = create_dir_symlink(data_xdg, &dot_psd) {
             tracing::warn!(
@@ -258,13 +224,8 @@ impl CapabilitiesSystemWorkspace {
             return;
         }
         let dot_venv = target_path.join(VENV_LINK_NAME);
-        if let Ok(meta) = fs::symlink_metadata(&dot_venv) {
-            if meta.is_dir() && !meta.file_type().is_symlink() {
-                return;
-            }
-            if meta.file_type().is_symlink() || meta.is_file() {
-                let _ = fs::remove_file(&dot_venv);
-            }
+        if !prepare_symlink_slot(&dot_venv) {
+            return;
         }
         if let Err(exc) = create_dir_symlink(&venv_xdg, &dot_venv) {
             tracing::warn!(
@@ -307,7 +268,7 @@ impl CapabilitiesSystemWorkspace {
             let missing: Vec<&str> = entries
                 .iter()
                 .copied()
-                .filter(|entry| !content.contains(entry))
+                .filter(|entry| !content.lines().any(|line| line.trim() == *entry))
                 .collect();
             if !missing.is_empty() {
                 let mut updated = content;
@@ -343,13 +304,16 @@ impl CapabilitiesSystemWorkspace {
     }
 }
 
-fn expand_tilde(raw: &str) -> PathBuf {
-    if let Some(rest) = raw.strip_prefix("~/")
-        && let Ok(home) = env::var("HOME")
-    {
-        return PathBuf::from(home).join(rest);
+fn prepare_symlink_slot(dst: &Path) -> bool {
+    if let Ok(meta) = fs::symlink_metadata(dst) {
+        if meta.is_dir() && !meta.file_type().is_symlink() {
+            return false;
+        }
+        if meta.file_type().is_symlink() || meta.is_file() {
+            let _ = fs::remove_file(dst);
+        }
     }
-    PathBuf::from(raw)
+    true
 }
 
 fn resolve_path(path: &Path) -> PathBuf {

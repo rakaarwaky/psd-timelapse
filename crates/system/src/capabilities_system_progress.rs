@@ -9,6 +9,7 @@ use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage};
 use crate::contract_system_protocol::ISystemProgressProtocol;
 use crate::taxonomy_system_constant::STAGE_COUNT;
 use crate::taxonomy_system_vo::{MessageVO, ProgressSnapshotVO};
+use crate::utility_system_helpers::lock_unpoisoned;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────────────
 
@@ -22,10 +23,7 @@ pub struct CapabilitiesSystemProgress {
 
 impl ISystemProgressProtocol for CapabilitiesSystemProgress {
     fn snapshot(&self, run_id: Uuid, progress: PipelineProgress) -> ProgressSnapshotVO {
-        let mut guard = match self.last_percent.lock() {
-            Ok(g) => g,
-            Err(poisoned) => poisoned.into_inner(),
-        };
+        let mut guard = lock_unpoisoned(&self.last_percent);
         if matches!(
             progress.stage,
             PipelineStage::Failed | PipelineStage::Cancelled
@@ -61,10 +59,7 @@ impl ISystemProgressProtocol for CapabilitiesSystemProgress {
     }
 
     fn reset(&self, run_id: Uuid) {
-        let mut guard = match self.last_percent.lock() {
-            Ok(g) => g,
-            Err(poisoned) => poisoned.into_inner(),
-        };
+        let mut guard = lock_unpoisoned(&self.last_percent);
         guard.remove(&run_id);
     }
 }
