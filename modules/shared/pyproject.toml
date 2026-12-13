@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "psd-timelapse-shared"
-version = "1.6.0"
+version = "1.7.0"
 description = "Shared taxonomy, contracts, and cross-cutting concerns for PSD Timelapse"
 requires-python = ">=3.14"
 # taxonomy_renderer_vo imports numpy and Pillow at module scope.
