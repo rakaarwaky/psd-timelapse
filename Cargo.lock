@@ -93,6 +93,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "craft-ease"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "craft-psd"
 version = "0.1.0"
 dependencies = [
@@ -389,6 +396,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "psd-animator"
+version = "0.1.0"
+dependencies = [
+ "craft-ease",
+ "psd-scripting",
+ "psd-shared",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tracing",
 ]
 
 [[package]]
