@@ -28,8 +28,6 @@ from modules.system.src.taxonomy_system_vo import (
 )
 from modules.system.src.utility_orphan_cleanup import prune_orphan_runs
 
-_LOGGER = logging.getLogger(LOGGER_NAME)
-
 
 # ─── Block 1: Module Declaration ────────────────────────────────────────────────────
 class CapabilitiesSystemWorkspace(ISystemWorkspaceProtocol):
@@ -180,7 +178,7 @@ class CapabilitiesSystemWorkspace(ISystemWorkspaceProtocol):
         try:
             os.symlink(data_xdg, dot_psd, target_is_directory=True)
         except OSError as exc:
-            _LOGGER.warning(
+            logging.getLogger(LOGGER_NAME).warning(
                 "failed to create .psdtimelapse symlink at %s: %s; falling back to directory",
                 dot_psd, exc
             )
@@ -200,7 +198,7 @@ class CapabilitiesSystemWorkspace(ISystemWorkspaceProtocol):
         try:
             os.symlink(venv_xdg, dot_venv, target_is_directory=True)
         except OSError as exc:
-            _LOGGER.warning(
+            logging.getLogger(LOGGER_NAME).warning(
                 "failed to create .venv symlink at %s: %s",
                 dot_venv, exc
             )
