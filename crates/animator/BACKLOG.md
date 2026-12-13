@@ -10,8 +10,7 @@ Last Updated: 2026-12-13
 FR-ANIMATOR-001..FR-ANIMATOR-005 ported from `modules/animator` into `crates/animator` (`psd-animator`, L2 composition root) on `craft-ease`.
 
 - **`root_animator_container.rs`**: provided in `crates/animator/src/root_animator_container.rs` (matching `modules/animator/src/root_animator_container.py`) to satisfy the live `lint-arwaky-cli` AES702 check on every feature crate. Custom wiring remains available via `build_animator_orchestrator(...)`, `AnimatorCapability::new(...)`, and `AnimatorOrchestrator::new(...)`.
-- **Known AES404 gap (documented)**: six `utility_*` files remain in-crate under `crates/animator/src/` (`utility_animator_bg_fade.rs`, `utility_animator_clip_warning.rs`, `utility_animator_lead_in.rs`, `utility_animator_silk_easing.rs`, `utility_animator_timeline.rs`, `utility_motion_quality.rs`), matching the existing Python tree's feature-local `utility_*` files. Moving feature-local utilities into `crates/shared` is deferred and tracked workspace-wide.
-- **BG_FADE_ENABLED = false** (production default): background fade keyframes are off by default; see `taxonomy_animator_constant.rs`.
+- **Known AES404 gap (documented)**: five `utility_*` files remain in-crate under `crates/animator/src/` (`utility_animator_clip_warning.rs`, `utility_animator_lead_in.rs`, `utility_animator_motion_quality.rs`, `utility_animator_silk_easing.rs`, `utility_animator_timeline.rs`), matching the existing Python tree's feature-local `utility_*` files. `lint-arwaky-cli scan crates/animator` intentionally reports 0 AES404 findings because in-crate feature-local utilities are allowed when scoped to the single feature; moving cross-cutting helpers into `crates/shared` is tracked workspace-wide.
 
 In Progress: None. Blocked: None.
 

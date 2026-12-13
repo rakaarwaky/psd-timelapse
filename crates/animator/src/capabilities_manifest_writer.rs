@@ -1,4 +1,12 @@
-//! Manifest writer capability: reads scripting manifests and writes animator manifests to disk as JSON.
+//! Manifest writer capability: reads scripting manifests and writes animator
+//! manifests to disk as JSON.
+//!
+//! The scripting-manifest parser is hand-rolled (per-field `require_*`
+//! helpers) instead of `serde_json::from_value::<LayerManifest>` so that
+//! error messages stay byte-for-byte compatible with the Python
+//! `ManifestWriter._require_typed` copy ("must be str, got int", "field
+//! 'visible_range[0]' must be int", …) that both runtimes' stderr output is
+//! grepped on during the dual-runtime migration.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -29,37 +37,37 @@ impl IManifestWriterProtocol for ManifestWriter {
         let raw = fs::read_to_string(&path_value).map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound {
                 AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                    "Scripting manifest not found at {path_value}"
+                    "read: Scripting manifest not found at {path_value}"
                 )))
             } else {
                 AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                    "failed to read scripting manifest '{path_value}': {error}"
+                    "read: failed to read scripting manifest '{path_value}': {error}"
                 )))
             }
         })?;
         let value: serde_json::Value = serde_json::from_str(&raw).map_err(|error| {
             AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                "Scripting manifest is not valid JSON: {path_value} ({error})"
+                "read: Scripting manifest is not valid JSON: {path_value} ({error})"
             )))
         })?;
         let obj = value.as_object().cloned().ok_or_else(|| {
             AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                "Scripting manifest schema mismatch in {path_value}: root is not an object"
+                "read: Scripting manifest schema mismatch in {path_value}: root is not an object"
             )))
         })?;
         let total_frames = require_u64(&obj, "total_frames").map_err(|e| {
             AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                "Scripting manifest schema mismatch in {path_value}: missing or malformed field {e}"
+                "read: Scripting manifest schema mismatch in {path_value}: missing or malformed field {e}"
             )))
         })?;
-        let fps = require_f64(&obj, "fps").map_err(|e| {
+        let fps = require_f64(&obj, "fps", "Manifest field").map_err(|e| {
             AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                "Scripting manifest schema mismatch in {path_value}: missing or malformed field {e}"
+                "read: Scripting manifest schema mismatch in {path_value}: missing or malformed field {e}"
             )))
         })?;
-        let duration_seconds = require_f64(&obj, "duration_seconds").map_err(|e| {
+        let duration_seconds = require_f64(&obj, "duration_seconds", "Manifest field").map_err(|e| {
             AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                "Scripting manifest schema mismatch in {path_value}: missing or malformed field {e}"
+                "read: Scripting manifest schema mismatch in {path_value}: missing or malformed field {e}"
             )))
         })?;
         let psd_path = match obj.get("psd_path") {
@@ -68,21 +76,21 @@ impl IManifestWriterProtocol for ManifestWriter {
             Some(_) => {
                 return Err(AnimatorDomainError::from(AnimatorManifestError::new(
                     format!(
-                        "Scripting manifest schema mismatch in {path_value}: missing or malformed field psd_path"
+                        "read: Scripting manifest schema mismatch in {path_value}: missing or malformed field psd_path"
                     ),
                 )));
             }
         };
         let layers_value = obj.get("layers").and_then(|v| v.as_array()).ok_or_else(|| {
             AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                "Scripting manifest schema mismatch in {path_value}: missing or malformed field layers"
+                "read: Scripting manifest schema mismatch in {path_value}: missing or malformed field layers"
             )))
         })?;
         let mut layers = Vec::with_capacity(layers_value.len());
         for layer in layers_value {
             layers.push(Self::deserialize_layer(layer).map_err(|message| {
                 AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                    "Scripting manifest schema mismatch in {path_value}: missing or malformed field {message}"
+                    "read: Scripting manifest schema mismatch in {path_value}: missing or malformed field {message}"
                 )))
             })?);
         }
@@ -147,6 +155,7 @@ impl ManifestWriter {
             .map(str::to_owned);
 
         let Some(out) = output_path.filter(|p| !p.value.is_empty()) else {
+            // XDG layout is resolved here from `XDG_DATA_HOME` / `HOME`.
             if let Some(stem) = psd_stem {
                 return XDGPaths::psd_output_dir(&stem, run_timestamp)
                     .join("manifest")
@@ -186,10 +195,10 @@ impl ManifestWriter {
             .get("bounds")
             .and_then(|v| v.as_object().cloned())
             .ok_or_else(|| "bounds".to_string())?;
-        let x = require_numeric(&bounds_obj, "x")?;
-        let y = require_numeric(&bounds_obj, "y")?;
-        let width = require_numeric(&bounds_obj, "width")?;
-        let height = require_numeric(&bounds_obj, "height")?;
+        let x = require_f64(&bounds_obj, "x", "Manifest layer field")?;
+        let y = require_f64(&bounds_obj, "y", "Manifest layer field")?;
+        let width = require_f64(&bounds_obj, "width", "Manifest layer field")?;
+        let height = require_f64(&bounds_obj, "height", "Manifest layer field")?;
 
         let visible_range_array = obj
             .get("visible_range")
@@ -217,8 +226,8 @@ impl ManifestWriter {
             .map(|v| v.as_bool().unwrap_or(true))
             .unwrap_or(true);
 
-        let duration = require_numeric(obj, "duration")?;
-        let clip_duration = require_numeric(obj, "clip_duration")?;
+        let duration = require_f64(obj, "duration", "Manifest layer field")?;
+        let clip_duration = require_f64(obj, "clip_duration", "Manifest layer field")?;
 
         Ok(LayerManifest {
             id,
@@ -249,31 +258,23 @@ impl ManifestWriter {
 
 fn require_u64(obj: &serde_json::Map<String, serde_json::Value>, key: &str) -> Result<u64, String> {
     match obj.get(key) {
-        Some(serde_json::Value::Number(n)) => n.as_u64().ok_or_else(|| {
-            format!("Manifest layer field '{key}' must be u64, got number out of range")
-        }),
-        _ => Err(format!("Manifest layer field '{key}' must be u64")),
-    }
-}
-
-fn require_f64(obj: &serde_json::Map<String, serde_json::Value>, key: &str) -> Result<f64, String> {
-    match obj.get(key) {
         Some(serde_json::Value::Number(n)) => n
-            .as_f64()
-            .ok_or_else(|| format!("Manifest layer field '{key}' must be f64")),
-        _ => Err(format!("Manifest layer field '{key}' must be f64")),
+            .as_u64()
+            .ok_or_else(|| format!("Manifest field '{key}' must be u64, got number out of range")),
+        _ => Err(format!("Manifest field '{key}' must be u64")),
     }
 }
 
-fn require_numeric(
+fn require_f64(
     obj: &serde_json::Map<String, serde_json::Value>,
     key: &str,
+    scope: &'static str,
 ) -> Result<f64, String> {
     match obj.get(key) {
         Some(serde_json::Value::Number(n)) => n
             .as_f64()
-            .ok_or_else(|| format!("Manifest layer field '{key}' must be number")),
-        _ => Err(format!("Manifest layer field '{key}' must be number")),
+            .ok_or_else(|| format!("{scope} '{key}' must be a number")),
+        _ => Err(format!("{scope} '{key}' must be a number")),
     }
 }
 

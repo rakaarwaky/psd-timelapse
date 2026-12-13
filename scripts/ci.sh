@@ -76,6 +76,18 @@ step_pytest() {
     $PYTHON_BIN -m pytest modules/ -q
 }
 
+step_cargo_fmt() {
+    cargo fmt --all -- --check
+}
+
+step_cargo_clippy() {
+    cargo clippy --all-targets -p psd-animator -- -D warnings
+}
+
+step_cargo_test() {
+    cargo test -p psd-animator
+}
+
 step_ruff() {
     ruff check modules/
 }
@@ -129,6 +141,9 @@ printf '%sPSD Timelapse local CI%s (%s)\n\n' "$BOLD" "$RESET" "$REPO_ROOT"
 
 FAILED=0
 run_step "Tests (pytest)"            "$REPORT_DIR/pytest.log"       step_pytest                || FAILED=1
+run_step "Lint (cargo fmt)"          "$REPORT_DIR/cargo-fmt.log"    step_cargo_fmt             || FAILED=1
+run_step "Lint (cargo clippy)"       "$REPORT_DIR/cargo-clippy.log" step_cargo_clippy          || FAILED=1
+run_step "Tests (cargo test)"        "$REPORT_DIR/cargo-test.log"   step_cargo_test            || FAILED=1
 run_step "Lint (ruff)"               "$REPORT_DIR/ruff.log"         step_ruff                  || FAILED=1
 run_step "Lint (mypy)"               "$REPORT_DIR/mypy.log"         step_mypy                  || FAILED=1
 run_step "Security (bandit)"         "$REPORT_DIR/bandit.log"       bandit_zero_findings       || FAILED=1

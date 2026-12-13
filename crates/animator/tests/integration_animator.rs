@@ -1,6 +1,5 @@
 //! Integration tests wiring protocols together through the animator orchestrator.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use psd_animator::{
@@ -9,14 +8,6 @@ use psd_animator::{
 };
 use psd_scripting::ScriptingManifest;
 use psd_shared::taxonomy_common_vo::FilePath;
-
-#[allow(dead_code)]
-fn fixture_vo(name: &str) -> FilePath {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../fixtures")
-        .join(name);
-    FilePath::new(path.to_string_lossy().into_owned())
-}
 
 fn write_scripting_manifest(dir: &std::path::Path, manifest: &ScriptingManifest) -> FilePath {
     let json = manifest.to_json().expect("serialize scripting manifest");
@@ -128,9 +119,7 @@ fn integration_read_manifest_roundtrips_scripting_json() {
     let dir = tempfile::tempdir().expect("tempdir");
     let container = psd_animator::AnimatorContainer::new();
     let path = write_scripting_manifest(dir.path(), &make_brush_manifest());
-    let req = AnimatorRequestVO::new(AnimatorOperationVO::ReadManifest)
-        .with_manifest_path(path)
-        .with_output_path(FilePath::from(dir.path().join("animator-manifest.json")));
+    let req = AnimatorRequestVO::new(AnimatorOperationVO::ReadManifest).with_manifest_path(path);
     let resp = container
         .orchestrator()
         .execute(req)
@@ -150,9 +139,7 @@ fn integration_calculate_timeline_produces_contiguous_keyframes() {
     manifest.layers[0].visible_range = (2, 11);
     manifest.layers[0].duration = 0.3;
     let path = write_scripting_manifest(dir.path(), &manifest);
-    let req = AnimatorRequestVO::new(AnimatorOperationVO::ReadManifest)
-        .with_manifest_path(path)
-        .with_output_path(FilePath::from(dir.path().join("animator-manifest.json")));
+    let req = AnimatorRequestVO::new(AnimatorOperationVO::ReadManifest).with_manifest_path(path);
     let read_resp = container.orchestrator().execute(req).expect("read");
     let scripting = read_resp.scripting_manifest.expect("scripting");
     let calc_req = AnimatorRequestVO::new(AnimatorOperationVO::CalculateTimeline)

@@ -6,7 +6,11 @@
 //! (`modules/animator/src/agent_animator_orchestrator.py` holds only
 //! `_capability`). Downstream composition roots swap the capability's
 //! subsystems by constructing the capability from custom protocols (see
-//! `build_animator_orchestrator`), not through this agent.
+//! `build_animator_orchestrator`), not through this agent. The AES405
+//! single-subsystem LOW finding is accepted for this file: the Python
+//! reference orchestrator is itself single-seam and the CI gate is
+//! severity-gated, so a second protocol would only duplicate the
+//! capability's existing subsystems.
 
 use std::sync::Arc;
 
@@ -59,7 +63,8 @@ impl AnimatorAggregate for AnimatorOrchestrator {
                         "calculate_timeline requires scripting_manifest",
                     ))
                 })?;
-                let timeline_value = cap.calculate_timeline(&manifest, None)?;
+                let timeline_value =
+                    cap.calculate_timeline(&manifest, request.progress_callback.as_ref())?;
                 Ok(
                     AnimatorResponseVO::new(AnimatorOperationVO::CalculateTimeline)
                         .with_animator_manifest(timeline_value),
@@ -89,7 +94,7 @@ impl AnimatorAggregate for AnimatorOrchestrator {
                     manifest_path,
                     request.output_path.as_ref(),
                     request.psd_path.as_ref(),
-                    None,
+                    request.progress_callback.as_ref(),
                 )?;
                 Ok(AnimatorResponseVO::new(AnimatorOperationVO::Orchestrate)
                     .with_manifest_path(orch_path))
@@ -123,15 +128,6 @@ impl AnimatorOrchestrator {
         self.capability.calculate_timeline(manifest, None)
     }
 
-    /// Generate geometry-aware keyframes while reporting per-layer progress.
-    pub fn calculate_timeline_with_progress(
-        &self,
-        manifest: &ScriptingManifest,
-        progress_callback: Option<&crate::contract_animator_protocol::ProgressCallback>,
-    ) -> Result<AnimatorManifestVO, AnimatorDomainError> {
-        self.capability.calculate_timeline(manifest, progress_callback)
-    }
-
     /// Write one generated Animator manifest.
     pub fn write_manifest(
         &self,
@@ -152,17 +148,5 @@ impl AnimatorOrchestrator {
     ) -> Result<FilePath, AnimatorDomainError> {
         self.capability
             .orchestrate(manifest_path, output_path, psd_path, None)
-    }
-
-    /// Run read, geometry-aware calculation, and write while reporting progress.
-    pub fn orchestrate_with_progress(
-        &self,
-        manifest_path: FilePath,
-        output_path: Option<&FilePath>,
-        psd_path: Option<&FilePath>,
-        progress_callback: Option<&crate::contract_animator_protocol::ProgressCallback>,
-    ) -> Result<FilePath, AnimatorDomainError> {
-        self.capability
-            .orchestrate(manifest_path, output_path, psd_path, progress_callback)
     }
 }
