@@ -319,7 +319,6 @@ class RendererCapability(IRendererProtocol):
             size=(render_config.width, render_config.height),
             fps=fps,
             codec=render_config.codec,
-            quality="medium",
             crf=render_config.crf,
             preset=render_config.preset,
             progress_callback=self._on_encoder_progress,

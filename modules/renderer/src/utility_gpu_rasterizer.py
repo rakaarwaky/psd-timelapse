@@ -58,13 +58,6 @@ from modules.renderer.src.taxonomy_renderer_fbo_vo import (
 os.environ.setdefault("EGL_PLATFORM", "surfaceless")
 os.environ.setdefault("PYOPENGL_PLATFORM", "egl")
 
-_BLEND_PROG_KEYS: dict[str, str] = {
-    "overlay": "overlay_prog",
-    "color_burn": "color_burn_prog",
-    "multiply": "multiply_prog",
-    "screen": "screen_prog",
-}
-
 try:
     from OpenGL.EGL import (
         EGL_NO_CONTEXT,
@@ -80,17 +73,14 @@ try:
         GL_COLOR_BUFFER_BIT,
         GL_DEPTH_BUFFER_BIT,
         GL_DEPTH_TEST,
-        GL_DST_COLOR,
         GL_FRAGMENT_SHADER,
         GL_FRAMEBUFFER,
         GL_LEQUAL,
         GL_LINEAR,
         GL_ONE_MINUS_SRC_ALPHA,
-        GL_ONE_MINUS_SRC_COLOR,
         GL_PIXEL_PACK_BUFFER,
         GL_RGBA,
         GL_SRC_ALPHA,
-        GL_SRC_COLOR,
         GL_TEXTURE0,
         GL_TEXTURE_2D,
         GL_TEXTURE_MAG_FILTER,
@@ -101,7 +91,6 @@ try:
         GL_UNSIGNED_INT,
         GL_VERSION,
         GL_VERTEX_SHADER,
-        GL_ZERO,
         glActiveTexture,
         glBindFramebuffer,
         glBindTexture,
@@ -142,17 +131,14 @@ except (ImportError, AttributeError):
     GL_COLOR_BUFFER_BIT = None
     GL_DEPTH_BUFFER_BIT = None
     GL_DEPTH_TEST = None
-    GL_DST_COLOR = None
     GL_FRAGMENT_SHADER = None
     GL_FRAMEBUFFER = None
     GL_LEQUAL = None
     GL_LINEAR = None
     GL_ONE_MINUS_SRC_ALPHA = None
-    GL_ONE_MINUS_SRC_COLOR = None
     GL_PIXEL_PACK_BUFFER = None
     GL_RGBA = None
     GL_SRC_ALPHA = None
-    GL_SRC_COLOR = None
     GL_TEXTURE0 = None
     GL_TEXTURE_2D = None
     GL_TEXTURE_MAG_FILTER = None
@@ -163,7 +149,6 @@ except (ImportError, AttributeError):
     GL_UNSIGNED_INT = None
     GL_VERSION = None
     GL_VERTEX_SHADER = None
-    GL_ZERO = None
     glActiveTexture = None
     glBindFramebuffer = None
     glBindTexture = None
@@ -218,6 +203,7 @@ _SURFACE_MANAGER: SurfaceImageResolver | None = None
 # ``taxonomy_renderer_pbo_vo``; the aliases below keep the rasterizer's
 # call sites and tests pointing at the same functions the module owns.
 from modules.renderer.src.taxonomy_renderer_gpu_interp_vo import (
+    _BLEND_PROG_KEYS,
     GpuInterpBatch,
 )
 from modules.renderer.src.taxonomy_renderer_gpu_interp_vo import (
