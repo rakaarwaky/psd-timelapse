@@ -6,6 +6,7 @@ members = [
     "crates/animator",
     "crates/compositor",
     "crates/render",
+    "crates/system",
 ]
 
 [workspace.package]
@@ -27,6 +28,7 @@ psd-scripting = { path = "crates/scripting" }
 psd-animator = { path = "crates/animator" }
 psd-compositor = { path = "crates/compositor" }
 psd-render = { path = "crates/render" }
+psd-system = { path = "crates/system" }
 
 # craft-libs shared foundation (local path-deps pinned to rev 8a50c7b)
 craft-psd = { path = "/home/raka/Project/craft-libs/crates/psd" }
@@ -64,4 +66,5 @@ subtle = "2"
 tempfile = "3"
 thiserror = "2"
 tracing = "0.1"
+tracing-appender = "0.2"
 uuid = { version = "1", features = ["v4", "serde"] }

@@ -1,0 +1,34 @@
+[package]
+name = "psd-system"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "L2 system crate: local sequential PSD-to-MP4 render controller, configuration, XDG workspace management, monotonic progress, JSONL evidence, rotating app logging, and pipeline coordination"
+
+[dependencies]
+# Internal workspace members
+psd-shared.workspace = true
+psd-scripting.workspace = true
+psd-compositor.workspace = true
+psd-render.workspace = true
+
+# External dependencies
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-appender.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+craft-media = { workspace = true, features = ["isobmff"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "bench_system_pipeline"
+harness = false
