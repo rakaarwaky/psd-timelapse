@@ -46,7 +46,7 @@ def test_inspect_rejected_without_bearer_when_configured(
     client = _client()
     response = client.post("/api/inspect", json={"input_path": str(PSD_FIXTURE)})
     assert response.status_code == 401
-    assert response.json()["error"]["code"] == "INPUT_UNSUPPORTED"
+    assert response.json()["error"]["code"] == "REQUEST_INVALID"
 
 
 def test_inspect_accepted_with_correct_bearer(
@@ -114,7 +114,7 @@ def test_cross_origin_rejected_even_with_valid_token(
         },
     )
     assert response.status_code == 403
-    assert response.json()["error"]["code"] == "INPUT_UNSUPPORTED"
+    assert response.json()["error"]["code"] == "REQUEST_INVALID"
 
 
 def test_cross_origin_referer_rejected_without_origin(
@@ -132,6 +132,7 @@ def test_cross_origin_referer_rejected_without_origin(
         },
     )
     assert response.status_code == 403
+    assert response.json()["error"]["code"] == "REQUEST_INVALID"
 
 
 def test_loopback_origin_accepted_with_valid_token(

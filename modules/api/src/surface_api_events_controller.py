@@ -36,6 +36,8 @@ from modules.system.src.contract_system_aggregate import (
     ISystemAggregate,
 )
 from modules.system.src.taxonomy_system_vo import (
+    ProgressSnapshotVO,
+    RunResultVO,
     SystemOperationVO,
     SystemRequestVO,
 )
@@ -108,35 +110,52 @@ class EventsController:
         except (KeyError, RuntimeError):
             return False
 
-    def _opening_state(self, run_id: Uuid) -> dict[str, object] | None:
+    def _opening_state(
+        self,
+        run_id: Uuid,
+        result: RunResultVO | None,
+        snapshot: ProgressSnapshotVO | None,
+    ) -> dict[str, object] | None:
         """Return the run's current state payload for the stream's first frame.
 
         A terminal result wins because a finished run has forgotten its
         progress snapshot; a run that vanished between the 404 guard and this
         read yields ``None`` and the stream simply carries no state frame.
         """
-        result_response = self._orchestrator.execute(
-            SystemRequestVO(
-                operation=SystemOperationVO.GET_RUN_RESULT,
-                run_id=run_id,
-            )
-        )
-        result = result_response.result
         if result is not None and result.state in _TERMINAL_STAGES:
             return state_payload(result.state, run_id, terminal=True)
+        if snapshot is None:
+            return None
+        return state_payload(snapshot.progress.stage, run_id, terminal=False)
+
+    def _snapshot(self, run_id: Uuid) -> tuple[RunResultVO | None, ProgressSnapshotVO | None]:
+        """Return one run's result and progress snapshot, never raising.
+
+        One read pair per poll instead of the three-query interleaving the
+        stream used to perform inside the loop, so a terminal result and its
+        snapshot can never disagree across two separate passes and a vanished
+        run degrades to ``(None, None)`` rather than an exception.
+        """
         try:
+            result_response = self._orchestrator.execute(
+                SystemRequestVO(
+                    operation=SystemOperationVO.GET_RUN_RESULT,
+                    run_id=run_id,
+                )
+            )
+            result = result_response.result
             progress_response = self._orchestrator.execute(
                 SystemRequestVO(
                     operation=SystemOperationVO.GET_PROGRESS,
                     run_id=run_id,
                 )
             )
+            snapshot = progress_response.progress
         except (KeyError, RuntimeError):
-            return None
-        snapshot = progress_response.progress
+            return None, None
         if snapshot is None or snapshot.run_id != run_id:
-            return None
-        return state_payload(snapshot.progress.stage, run_id, terminal=False)
+            return result, None
+        return result, snapshot
 
     async def _frames(self, run_id: Uuid, request: Request) -> AsyncIterator[str]:
         """Yield SSE frames until the run reaches a terminal state."""
@@ -145,33 +164,18 @@ class EventsController:
         # A reconnecting client re-issues this GET, so the same opening frame
         # doubles as the post-reconnect state re-emit without replay.
         seq = 0
-        opening = self._opening_state(run_id)
+        result, snapshot = self._snapshot(run_id)
+        opening = self._opening_state(run_id, result, snapshot)
         if opening is not None:
             yield _event("state", opening, seq)
             seq += 1
         last_progress: dict[str, object] | None = None
         while True:
-            result_response = self._orchestrator.execute(
-                SystemRequestVO(
-                    operation=SystemOperationVO.GET_RUN_RESULT,
-                    run_id=run_id,
-                )
-            )
-            result = result_response.result
+            result, snapshot = self._snapshot(run_id)
             if result is not None and result.state in _TERMINAL_STAGES:
                 yield _event("terminal", run_result_payload(result), seq)
                 return
-            try:
-                progress_response = self._orchestrator.execute(
-                    SystemRequestVO(
-                        operation=SystemOperationVO.GET_PROGRESS,
-                        run_id=run_id,
-                    )
-                )
-                snapshot = progress_response.progress
-            except (KeyError, RuntimeError):
-                snapshot = None
-            if snapshot is not None and snapshot.run_id == run_id:
+            if snapshot is not None:
                 payload = progress_payload(snapshot)
                 if payload != last_progress:
                     last_progress = payload
