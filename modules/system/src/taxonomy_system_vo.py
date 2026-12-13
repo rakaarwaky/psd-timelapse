@@ -81,11 +81,6 @@ class PixelDimension:
     width: int = 0
     height: int = 0
 
-    @classmethod
-    def zero(cls) -> PixelDimension:
-        """Return a dimension of zero width and height."""
-        return cls(width=0, height=0)
-
 
 @dataclass(frozen=True)
 class CodecVO:
@@ -363,17 +358,6 @@ class ListRunsItemVO:
 
 
 @dataclass(frozen=True)
-class RunEvidenceVO:
-    """Serializable references to logs and artifacts for a terminal run."""
-
-    run_id: Uuid
-    log_path: FilePath | None = None
-    manifest_paths: tuple[FilePath, ...] = ()
-    output_path: FilePath | None = None
-    metadata: tuple[tuple[str, Any], ...] = ()
-
-
-@dataclass(frozen=True)
 class RunEvidenceRecordVO:
     """One line of run evidence under the single shared envelope (DEVOPS-11).
 
@@ -473,7 +457,6 @@ __all__ = [
     "RenderRequestVO",
     "RunErrorVO",
     "RunEvidenceRecordVO",
-    "RunEvidenceVO",
     "RunHandleVO",
     "RunPathsVO",
     "RunResultVO",

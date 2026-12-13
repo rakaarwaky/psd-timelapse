@@ -3,12 +3,7 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
-from modules.shared.src.taxonomy_common_error import (
-    CommonDomainError,
-    ConfigurationError,
-    ResourceConflictError,
-    ResourceNotFoundError,
-)
+from modules.shared.src.taxonomy_common_error import CommonDomainError
 from modules.shared.src.taxonomy_pipeline_state_vo import PipelineStage
 
 if TYPE_CHECKING:
@@ -17,22 +12,6 @@ if TYPE_CHECKING:
 
 class SystemError(CommonDomainError):
     """Base exception for all System domain errors."""
-
-
-class JobNotFoundError(SystemError, ResourceNotFoundError, KeyError):
-    """Raised when looking up a non-existent or unknown run_id."""
-
-
-class JobConflictError(SystemError, ResourceConflictError, RuntimeError):
-    """Raised when attempting to execute while another job is active."""
-
-
-class WorkspacePreparationError(SystemError, ResourceNotFoundError, OSError):
-    """Raised when preparing run workspace or directories fails."""
-
-
-class SystemConfigError(SystemError, ConfigurationError, ValueError):
-    """Raised when system settings or overrides are invalid."""
 
 
 class SystemErrorCode(StrEnum):
@@ -68,11 +47,7 @@ class SystemControllerError(RuntimeError):
 
 
 __all__ = [
-    "JobConflictError",
-    "JobNotFoundError",
-    "SystemConfigError",
     "SystemControllerError",
     "SystemError",
     "SystemErrorCode",
-    "WorkspacePreparationError",
 ]

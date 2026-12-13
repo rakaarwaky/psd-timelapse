@@ -58,9 +58,6 @@ class CapabilitiesSystemProgress(ISystemProgressProtocol):
         """Forget monotonic tracking for one finished run identity."""
         self._last_percent.pop(run_id, None)
 
-    # ─── Block 3: Module Helpers ───────────────────────────────────────────────────
-    def __repr__(self) -> str:
-        return f"CapabilitiesSystemProgress(tracks={len(self._last_percent)})"
 
-
+# ─── Block 3: Module Helpers ───────────────────────────────────────────────────
 __all__ = ["CapabilitiesSystemProgress"]

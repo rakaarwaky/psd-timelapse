@@ -27,6 +27,7 @@ from pathlib import Path
 from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
+from modules.system.src.taxonomy_system_constant import VENV_SWEEP_SKIP_NAME
 
 #: App logger held by the stdlib manager: a utility may import nothing above
 #: Taxonomy, so it writes through the one logger the app logging capability
@@ -120,15 +121,22 @@ def _records_completed_run(log_dir: Path) -> bool:
     marker = f'"{completed}"'
     for evidence in sorted(log_dir.glob("*.jsonl")):
         with evidence.open("r", encoding="utf-8", errors="replace") as handle:
-            for line in handle:
-                if marker not in line:
-                    continue
-                try:
-                    record = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                if isinstance(record, dict) and record.get("status") == completed:
-                    return True
+            if _evidence_records_completed(handle, marker, completed):
+                return True
+    return False
+
+
+def _evidence_records_completed(handle, marker: str, completed: str) -> bool:
+    """Return True when any line in *handle* records a completed render."""
+    for line in handle:
+        if marker not in line:
+            continue
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(record, dict) and record.get("status") == completed:
+            return True
     return False
 
 
@@ -157,7 +165,7 @@ def prune_orphan_runs(data_dir: Path | None = None) -> int:
         return 0
     removed = 0
     for child in root.iterdir():
-        if child.name == "venv" or child.is_symlink():
+        if child.name == VENV_SWEEP_SKIP_NAME or child.is_symlink():
             continue
         if is_orphan_run_dir(child) and _remove_orphan(child):
             removed += 1

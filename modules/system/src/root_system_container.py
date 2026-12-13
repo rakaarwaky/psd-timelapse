@@ -30,12 +30,6 @@ from modules.system.src.taxonomy_system_vo import (
     ToggleVO,
 )
 
-# Loaded lazily (see _build_default_pipeline) so constructing the container for
-# a state-only command never pulls in the Compositor/Renderer import chains,
-# which touch the renderer package __init__ and OpenGL at import time.
-CompositorContainer: type | None = None
-RendererContainer: type | None = None
-
 
 class _DeferredPipeline(ISystemPipelineProtocol):
     """Build the real pipeline when a run first reaches the Compositor.
@@ -114,6 +108,12 @@ class SystemContainer:
             evidence=self._evidence,
             pipeline=self._pipeline,
         )
+        # Per-instance cache for Compositor/Renderer container classes (replaces module
+        # globals CompositorContainer / RendererContainer). Each SystemContainer gets its
+        # own cache so in-process tests and multiple containers do not share mutable state.
+        self._compositor_container: type | None = None
+        self._renderer_container: type | None = None
+        self._raster_backend = raster_backend
         # The aggregate typing is enforced by the constructor signature
         # and mypy; no runtime guard needed.
         _ = ISystemAggregate
@@ -127,17 +127,16 @@ class SystemContainer:
         import time. Deferring the import means state-only commands
         (``job status``, ``system status``, ``--help``) never pay for it.
         """
-        global CompositorContainer, RendererContainer
-        if CompositorContainer is None:
+        if self._compositor_container is None:
             from modules.compositor.src.root_compositor_container import (
                 CompositorContainer as _CompositorContainer,
             )
-            CompositorContainer = _CompositorContainer
-        if RendererContainer is None:
+            self._compositor_container = _CompositorContainer
+        if self._renderer_container is None:
             from modules.renderer.src.root_renderer_container import (
                 RendererContainer as _RendererContainer,
             )
-            RendererContainer = _RendererContainer
+            self._renderer_container = _RendererContainer
 
         config = self._configuration.load()
         render_config = PsdToMp4Config(
@@ -145,8 +144,9 @@ class SystemContainer:
             height=config.output_size.height,
             preset=config.preset.value,
         )
-        compositor = CompositorContainer(config=render_config)
-        renderer = RendererContainer(raster_backend=raster_backend)
+        compositor = self._compositor_container(config=render_config)
+        effective_backend = raster_backend if raster_backend is not None else self._raster_backend
+        renderer = self._renderer_container(raster_backend=effective_backend)
         return CapabilitiesSystemPipeline(
             compositor.orchestrator,
             renderer.orchestrator,
