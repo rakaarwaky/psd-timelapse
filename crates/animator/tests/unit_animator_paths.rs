@@ -57,7 +57,7 @@ fn unit_brush_sweep_axis_selection() {
         height: 100.0,
     };
     let range = FrameRangeVO::new(FrameNumber::new(0), FrameNumber::new(10));
-    let (motion, _) = animator.generate_brush_path(wide, range);
+    let (motion, _) = animator.generate_brush_path(wide, range).expect("generate_brush_path");
     assert!(!motion.is_empty());
     // Horizontal sweep: x increases, y stays constant except wobble (small).
     assert!(motion.last().expect("last").x > motion.first().expect("first").x);
@@ -69,7 +69,7 @@ fn unit_brush_sweep_axis_selection() {
         height: 400.0,
     };
     let range2 = FrameRangeVO::new(FrameNumber::new(0), FrameNumber::new(10));
-    let (motion2, _) = animator.generate_brush_path(tall, range2);
+    let (motion2, _) = animator.generate_brush_path(tall, range2).expect("generate_brush_path");
     assert!(motion2.last().expect("last").y > motion2.first().expect("first").y);
 }
 

@@ -75,6 +75,14 @@ impl AnimatorManifestError {
     }
 }
 
+/// Raised when reading a scripting manifest fails (I/O, JSON, or schema).
+///
+/// Read-failure errors carry the `read:` message prefix so stderr grepping
+/// can distinguish a lookup/read failure from an output/write failure
+/// (review S12). The enum variant stays `AnimatorManifest` for
+/// backward-compatible variant matching; message text is the discriminator.
+pub type ScriptingManifestReadError = AnimatorManifestError;
+
 /// Unified error enum for Animator crate operations.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum AnimatorDomainError {

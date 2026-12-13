@@ -76,7 +76,7 @@ impl IAnimatorProtocol for AnimatorCapability {
                 ANIMATION_TYPE_BRUSH => {
                     (motion_keyframes, brush_keyframes) = self
                         .brush_animator
-                        .generate_brush_path(bounds, reveal_frame_range);
+                        .generate_brush_path(bounds, reveal_frame_range)?;
                 }
                 ANIMATION_TYPE_DRAG => {
                     (motion_keyframes, drag_keyframes) = self.drag_animator.generate_drag_path(

@@ -7,6 +7,7 @@ use crate::taxonomy_animator_constant::{
     BRUSH_SIZE_BASE, BRUSH_SIZE_PROGRESS_SCALE, BRUSH_SIZE_PULSE_RATIO, BRUSH_WOBBLE_RATIO,
     MIN_REVEAL_FRAME_SPAN, OPACITY_FULL,
 };
+use crate::taxonomy_animator_error::{AnimatorDomainError, BrushPathError};
 use crate::taxonomy_animator_vo::{BrushKeyframeVO, FrameRangeVO, MotionKeyframeVO};
 use crate::utility_animator_lead_in::{
     build_lead_in_brush_keyframe, build_lead_in_motion_keyframe,
@@ -26,10 +27,8 @@ impl IAnimateBrushProtocol for BrushPathAnimator {
         &self,
         layer_bounds: Rect2D,
         frame_range: FrameRangeVO,
-    ) -> (Vec<MotionKeyframeVO>, Vec<BrushKeyframeVO>) {
-        if Self::validate_bounds(layer_bounds).is_err() {
-            return (Vec::new(), Vec::new());
-        }
+    ) -> Result<(Vec<MotionKeyframeVO>, Vec<BrushKeyframeVO>), AnimatorDomainError> {
+        Self::validate_bounds(layer_bounds)?;
         let (start_x, start_y, end_x, end_y) = Self::sweep_endpoints(layer_bounds);
         let duration = MIN_REVEAL_FRAME_SPAN.max(frame_range.end.value - frame_range.start.value);
         let mut motion_keyframes: Vec<MotionKeyframeVO> = Vec::new();
@@ -79,7 +78,7 @@ impl IAnimateBrushProtocol for BrushPathAnimator {
             ));
             motion_keyframes.push(MotionKeyframeVO::new(frame, x, y, OPACITY_FULL));
         }
-        (motion_keyframes, brush_keyframes)
+        Ok((motion_keyframes, brush_keyframes))
     }
 }
 
@@ -93,21 +92,21 @@ impl BrushPathAnimator {
     }
 
     /// Reject when the sweep path cannot be resolved (FR-002 error case).
-    fn validate_bounds(bounds: Rect2D) -> Result<(), String> {
+    fn validate_bounds(bounds: Rect2D) -> Result<(), AnimatorDomainError> {
         let values = [bounds.x, bounds.y, bounds.width, bounds.height];
         if !values.iter().all(|v| v.is_finite()) {
-            return Err(format!(
+            return Err(AnimatorDomainError::from(BrushPathError::new(format!(
                 "Unresolvable brush path: non-finite bound values \
-                 ({}, {}, {}, {})",
+                 ({}, {}, {}, {}).",
                 bounds.x, bounds.y, bounds.width, bounds.height
-            ));
+            ))));
         }
         if bounds.width <= 0.0 || bounds.height <= 0.0 {
-            return Err(format!(
+            return Err(AnimatorDomainError::from(BrushPathError::new(format!(
                 "Unresolvable brush path: zero-dimension bounds \
                  ({}x{}); cannot determine sweep axis.",
                 bounds.width, bounds.height
-            ));
+            ))));
         }
         Ok(())
     }
