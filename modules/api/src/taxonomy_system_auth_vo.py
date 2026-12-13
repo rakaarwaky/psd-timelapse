@@ -31,6 +31,14 @@ AUTHORIZATION_HEADER: Final = "Authorization"
 CSRF_HEADER: Final = "X-CSRF-Token"
 
 
+class SystemAuthHelper:
+    """Namespace type grouping the opt-in auth vocabulary.
+
+    Holds no state; the constants above are the values, and this class gives
+    the module a primary type so its responsibility stays discoverable.
+    """
+
+
 __all__ = [
     "AUTHORIZATION_HEADER",
     "AUTH_PASSWORD_HASH_ENV_VAR",
@@ -38,4 +46,5 @@ __all__ = [
     "AUTH_USERNAME_ENV_VAR",
     "CSRF_HEADER",
     "CSRF_TOKEN_ENV_VAR",
+    "SystemAuthHelper",
 ]
