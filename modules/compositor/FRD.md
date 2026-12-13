@@ -47,7 +47,7 @@ The seven capabilities are the feature owners in the compositor: `CapabilitiesCa
 - Brush UI is visible during active brush actions.
 - Positions must use Canvas Mapping.
 - Brush size must follow the active brush tool and target object geometry.
-- Interaction UI must not render artwork or Photoshop shell pixels.
+- Interaction UI must not render artwork pixels.
 - No fade animation may replace the declared drag or brush behavior.
 
 #### Edge Cases
@@ -136,7 +136,7 @@ The seven capabilities are the feature owners in the compositor: `CapabilitiesCa
 
 #### Business Logic
 
-- The layout resolution uses the target output size and the resolved Photoshop shell layout.
+- The layout resolution uses the target output size and the full-frame document viewport.
 - The assembled scene graph is immutable after construction.
 - The capability raises a domain error for output sizes that do not match the configured 9:16 ratio.
 
@@ -150,7 +150,7 @@ The seven capabilities are the feature owners in the compositor: `CapabilitiesCa
 |--------|--------|
 | **Protocol** | `ICompositorSceneAssemblyProtocol` |
 | **Method** | `resolve_layout`, `assemble_scene` |
-| **Input** | The target output size and the resolved Photoshop shell layout. |
+| **Input** | The target output size and extracted scene layers. |
 | **Output** | An immutable composited scene value object carrying the static layer graph. |
 | **Error** | Raise a domain error naming the mismatched dimension; the scene is not assembled. |
 | **Event** | None |
@@ -309,7 +309,7 @@ The seven capabilities are the feature owners in the compositor: `CapabilitiesCa
 - Camera motion must be deterministic and free of random vibration or duplicated transforms.
 - During a brush action the camera may follow the active brush target with a close-up.
 - When the active action changes, the camera must transition to the next target.
-- The camera must preserve the complete base artwork and required Photoshop shell regions in frame.
+- The camera must preserve the complete base artwork inside the safe zone.
 - No plane may be composited afterward in screen space to bypass the camera.
 
 #### Edge Cases

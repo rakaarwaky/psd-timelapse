@@ -6,7 +6,7 @@ safe-area geometry it paints stay consistent.
 
 from __future__ import annotations
 
-from modules.compositor.src import utility_photoshop_geometry as geometry
+from modules.compositor.src import utility_scene_geometry as geometry
 from modules.compositor.src.taxonomy_compositor_constant import (
     DEBUG_CENTER_CROSS,
     DEBUG_CHECKER_DARK,
@@ -24,7 +24,7 @@ def test_debug_visualizer_neutral_tokens_come_from_the_palette() -> None:
     assert DEBUG_INK == (224, 224, 224, 255)
     assert DEBUG_PLATE_FILL[:3] == (38, 38, 38)
     assert DEBUG_PLATE_FILL[3] == 230
-    assert DEBUG_REGION_OUTLINES["header"][0] == (255, 110, 110, 255)
+    assert DEBUG_REGION_OUTLINES["document_viewport"][0] == (250, 190, 20, 255)
     assert DEBUG_CENTER_CROSS == (235, 35, 45, 255)
 
 
@@ -35,7 +35,7 @@ def test_debug_visualizer_paints_with_those_tokens() -> None:
     assert image.getpixel((TILE_SIZE, 0)) == DEBUG_CHECKER_DARK
     visualizer.draw_safe_area_grid(
         image,
-        geometry.photoshop_safe_area_geometry((540, 960)),
+        geometry.safe_area_geometry((540, 960)),
         frame_index=3,
         fps=30.0,
     )

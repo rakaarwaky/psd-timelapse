@@ -54,10 +54,10 @@ from modules.compositor.src.utility_camera_framing import (
     compute_frame_camera_state,
     world_anchor_for_output_point,
 )
-from modules.compositor.src.utility_photoshop_geometry import (
-    photoshop_document_rect,
-)
 from modules.compositor.src.utility_psd_loader import load_psd_root_layers
+from modules.compositor.src.utility_scene_geometry import (
+    document_viewport_rect,
+)
 from modules.debug.src.contract_debug_aggregate import DebugAggregate
 from modules.debug.src.contract_debug_protocol import (
     IDebugInspectionProtocol,
@@ -308,7 +308,7 @@ class DebugAggregateImpl(DebugAggregate, IDebugInspectionProtocol):
         psd_path = Path(file_path.value)
         layer_images = load_psd_root_layers(psd_path)
         scene_size, scene_origin = infer_scene_bounds(layer_images)
-        doc_rect = photoshop_document_rect(DEBUG_OUTPUT_SIZE)
+        doc_rect = document_viewport_rect(DEBUG_OUTPUT_SIZE)
         data = {
             "file": file_path.value,
             "scene_size": {"width": scene_size[0], "height": scene_size[1]},
@@ -495,7 +495,7 @@ class DebugAggregateImpl(DebugAggregate, IDebugInspectionProtocol):
         manifest_layers = self._manifest_layers_from_data(scripting_data)
         layer_images = load_psd_root_layers(psd_path)
         scene_size, scene_origin = infer_scene_bounds(layer_images)
-        doc_rect = photoshop_document_rect(DEBUG_OUTPUT_SIZE)
+        doc_rect = document_viewport_rect(DEBUG_OUTPUT_SIZE)
         mapping = CanvasMapping.from_scene_bounds(
             DEBUG_OUTPUT_SIZE,
             scene_size,
@@ -539,7 +539,7 @@ class DebugAggregateImpl(DebugAggregate, IDebugInspectionProtocol):
         tex_dir = scene.scene_tex_dir
         scripting_data, animator_data = self._load_manifests_from_scene(scene)
         manifest_layers = self._manifest_layers_from_data(scripting_data)
-        doc_rect = photoshop_document_rect(DEBUG_OUTPUT_SIZE)
+        doc_rect = document_viewport_rect(DEBUG_OUTPUT_SIZE)
         return DebugAssetBundle(
             psd_path=scene.source_path,
             layer_images=scene.layer_images,

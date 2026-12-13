@@ -53,14 +53,14 @@ def _scene(tmp_path: Path, total_frames: int = 3) -> CompositedSceneVO:
         texture_path=str(tmp_path / "unused.png"),
     )
     background = SceneLayer(
-        layer_id="photoshop-workspace-background",
-        name="Photoshop Workspace Background",
+        layer_id="workspace-background",
+        name="Workspace Background",
         kind=SceneLayerKind.CANVAS,
         texture_path=str(tmp_path / "background.png"),
     )
     canvas = SceneLayer(
         layer_id="document-canvas",
-        name="Photoshop Document Canvas",
+        name="Document Canvas",
         kind=SceneLayerKind.CANVAS,
         texture_path=str(tmp_path / "canvas.png"),
     )
@@ -155,7 +155,7 @@ def test_iter_frames_keeps_static_planes_in_every_frame(tmp_path: Path) -> None:
 
     for frame in frames:
         layer_ids = [layer.layer_id for layer in frame.layers]
-        assert "photoshop-workspace-background" in layer_ids
+        assert "workspace-background" in layer_ids
         assert "document-canvas" in layer_ids
 
 

@@ -25,7 +25,7 @@ DebugContainer (AES505)
 
 ### FR-DEBUG-001: Debug Frame Rendering
 
-**Description:** The Debug module renders diagnostic frames for visual debugging: a single transparent Photoshop UI shell frame (`run_ui`), mockup frames with safe-area overlays and optional contact sheet (`run_mockup`), and isolated cursor overlay frames (`run_cursor`). All frames are written to an XDG cache directory by default; an explicit output path is honoured unchanged.
+**Description:** The Debug module renders diagnostic frames for visual debugging: mockup frames with safe-area overlays and optional contact sheet (`run_mockup`), and isolated cursor overlay frames (`run_cursor`). All frames are written to an XDG cache directory by default; an explicit output path is honoured unchanged.
 
 #### Business Logic
 
@@ -44,7 +44,7 @@ DebugContainer (AES505)
 | Aspect | Detail |
 |--------|--------|
 | Protocol | `IDebugInspectionProtocol` |
-| Method | `run_ui`, `run_mockup`, `run_mockup_from_scene`, `run_cursor`, `run_cursor_from_scene` |
+| Method | `run_mockup`, `run_mockup_from_scene`, `run_cursor`, `run_cursor_from_scene` |
 | Input | PSD path, optional frame index, optional output path/directory, optional contact-sheet flag. |
 | Output | Rendered PNG frame(s) on disk; exit code 0 on success. |
 | Error | Domain error for out-of-range frame index; I/O error for unreadable inputs. |
@@ -54,10 +54,8 @@ DebugContainer (AES505)
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
-| FR-DEBUG-001 | Run `debug ui` with a valid PSD and frame index | One transparent PNG exists at the output path, exit 0 |
 | FR-DEBUG-001 | Run `debug mockup` with contact sheet | Frame PNG and contact-sheet PNG both exist in the output directory |
 | FR-DEBUG-001 | Run `debug cursor` with a valid PSD | One cursor overlay PNG exists in the output directory |
-| FR-DEBUG-001 | Run `debug ui` with an out-of-range frame index | Domain error raised, no file written |
 
 #### Metric
 

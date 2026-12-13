@@ -8,9 +8,9 @@ from modules.compositor.src.taxonomy_compositor_vo import (
     InteractionFrameContext,
     ScreenSpaceTransform,
 )
-from modules.compositor.src.utility_photoshop_geometry import (
-    photoshop_document_rect,
-    photoshop_safe_area_geometry,
+from modules.compositor.src.utility_scene_geometry import (
+    document_viewport_rect,
+    safe_area_geometry,
 )
 
 FIXTURE_PSD = Path("fixtures/sycan-front-shirt.psd")
@@ -45,8 +45,8 @@ def test_adaptive_safe_zone_contains_design_mockup_silhouette() -> None:
     first_layer_id = next(iter(layer_images))
     manifest = [{"id": first_layer_id, "name": "fixture", "animation_type": "none"}]
     output_size = (1080, 1920)
-    document_rect = photoshop_document_rect(output_size)
-    geometry = photoshop_safe_area_geometry(output_size)
+    document_rect = document_viewport_rect(output_size)
+    geometry = safe_area_geometry(output_size)
 
     transform = CapabilitiesDesignMockup().adaptive_safe_zone_transform(
         output_size,

@@ -36,19 +36,6 @@ CANONICAL_ANIMATOR_HEIGHT: Final = 1080.0
 CANVAS_CENTER_X: Final = _CANVAS_CENTER_X
 CANVAS_CENTER_Y: Final = _CANVAS_CENTER_Y
 
-# ── Canvas Ratios ──
-DOCUMENT_LEFT_RATIO: Final = 0.10
-DOCUMENT_RIGHT_RATIO: Final = 0.90
-DOCUMENT_TOP_RATIO: Final = 0.135
-DOCUMENT_BOTTOM_RATIO: Final = 0.559375
-LAYERS_PANEL_WIDTH_RATIO: Final = 0.52
-MIN_LAYERS_PANEL_HEIGHT: Final = 420.0
-# The panel band is sized from the canvas width; on landscape or short layouts
-# that derived height can exceed the space left under the document viewport and
-# push the panel top above the document top, inverting the safe-area rects. The
-# band may never take more than this fraction of the output height (X-C3).
-LAYERS_PANEL_MAX_HEIGHT_RATIO: Final = 0.5
-
 # ── Frame Rate ──
 DEFAULT_FPS: Final = _DEFAULT_FPS
 
@@ -124,18 +111,6 @@ SILHOUETTE_CACHE_MAX_BYTES: Final = 32 * 1024 * 1024
 CANVAS_COLOR: Final = (83, 83, 83, 255)
 PANEL_COLOR: Final = (38, 38, 38, 255)
 
-# ── Reference Space & Document Rect (geometry) ──
-REFERENCE_SIZE: Final = (706, 1600)
-DOCUMENT_RECT: Final = (
-    round(REFERENCE_SIZE[0] * DOCUMENT_LEFT_RATIO),
-    round(REFERENCE_SIZE[1] * DOCUMENT_TOP_RATIO),
-    round(REFERENCE_SIZE[0] * DOCUMENT_RIGHT_RATIO),
-    round(REFERENCE_SIZE[1] * DOCUMENT_BOTTOM_RATIO),
-)
-WORKSPACE_TOP: Final = 83
-LEFT_TOOLBAR_RIGHT: Final = 58
-RIGHT_TOOLBAR_LEFT: Final = 648
-
 # ── Debug Visualiser Colours ──
 DEBUG_PLATE_FILL: Final = (38, 38, 38, 230)
 DEBUG_INK: Final = (224, 224, 224, 255)
@@ -150,12 +125,7 @@ DEBUG_CENTER_CROSS: Final = (235, 35, 45, 255)
 DEBUG_REGION_OUTLINES: Final[Mapping[str, tuple[tuple[int, int, int, int], int]]] = (
     MappingProxyType(
         {
-            "header": ((255, 110, 110, 255), 4),
-            "workspace": ((90, 190, 255, 255), 3),
-            "left_toolbar": ((70, 150, 255, 255), 4),
-            "right_toolbar": ((170, 100, 255, 255), 4),
             "document_viewport": ((250, 190, 20, 255), 6),
-            "layers_panel": ((180, 120, 255, 255), 4),
         }
     )
 )
@@ -195,17 +165,8 @@ __all__ = [
     "DEFAULT_HEIGHT",
     "DEFAULT_MEMORY_LIMIT_MB",
     "DEFAULT_WIDTH",
-    "DOCUMENT_BOTTOM_RATIO",
-    "DOCUMENT_LEFT_RATIO",
-    "DOCUMENT_RECT",
-    "DOCUMENT_RIGHT_RATIO",
     "DOCUMENT_SAFE_INSET_PX",
-    "DOCUMENT_TOP_RATIO",
     "INTERACTION_PLANE_Z",
-    "LAYERS_PANEL_MAX_HEIGHT_RATIO",
-    "LAYERS_PANEL_WIDTH_RATIO",
-    "LEFT_TOOLBAR_RIGHT",
-    "MIN_LAYERS_PANEL_HEIGHT",
     "MOUSE_POINTER_HOTSPOT",
     "MOUSE_POINTER_SIZE",
     "OUTRO_CAMERA_DRIFT_MAX",
@@ -214,7 +175,6 @@ __all__ = [
     "OUTRO_CAMERA_SETTLE_FRAMES",
     "PANEL_COLOR",
     "PSD_EXTRACTION_MAX_BYTES",
-    "REFERENCE_SIZE",
     "REVEAL_AXIS_X",
     "REVEAL_AXIS_Y",
     "REVEAL_CACHE_LIMIT",
@@ -230,5 +190,4 @@ __all__ = [
     "TEXTURE_STORE_LIMIT",
     "TEXTURE_STORE_MAX_BYTES",
     "TILE_SIZE",
-    "WORKSPACE_TOP",
 ]
