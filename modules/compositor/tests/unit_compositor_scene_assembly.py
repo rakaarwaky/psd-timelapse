@@ -281,3 +281,6 @@ def test_assemble_scene_workspace_background_color(
     bg_image = scene.background_plane.image_data
     assert bg_image is not None
     assert bg_image.getpixel((0, 0)) == expected_rgba
+    canvas_image = scene.canvas_plane.image_data
+    assert canvas_image is not None
+    assert canvas_image.getpixel((0, 0)) == expected_rgba

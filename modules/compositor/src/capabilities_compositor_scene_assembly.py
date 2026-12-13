@@ -202,8 +202,12 @@ class CapabilitiesCompositorSceneAssembly(ICompositorSceneAssemblyProtocol):
             )
         )
         store_texture(background_plane.texture_path, background_plane.image_data)
-        canvas_plane = build_document_canvas_plane(
-            texture_dir, output_size, canvas_scale
+        canvas_plane = (
+            build_document_canvas_plane(texture_dir, output_size, canvas_scale)
+            if background_color is None
+            else build_document_canvas_plane(
+                texture_dir, output_size, canvas_scale, background_color
+            )
         )
         store_texture(canvas_plane.texture_path, canvas_plane.image_data)
         return background_plane, canvas_plane

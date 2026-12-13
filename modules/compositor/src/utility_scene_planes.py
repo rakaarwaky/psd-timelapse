@@ -56,10 +56,13 @@ def build_workspace_background_plane(
 
 
 def build_document_canvas_plane(
-    texture_dir: Path, output_size: tuple[int, int], canvas_scale: float
+    texture_dir: Path,
+    output_size: tuple[int, int],
+    canvas_scale: float,
+    background_color: tuple[int, int, int, int] = CANVAS_COLOR,
 ) -> SceneLayer:
     """Build the document canvas plane at z=-100."""
-    image = Image.new("RGBA", output_size, CANVAS_COLOR)
+    image = Image.new("RGBA", output_size, background_color)
     texture_path = texture_dir / "document-canvas.png"
     image.save(texture_path)
     return SceneLayer(
