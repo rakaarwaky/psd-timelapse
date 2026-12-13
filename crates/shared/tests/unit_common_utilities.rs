@@ -438,5 +438,29 @@ fn output_policy_confinement_and_resolution() {
         symlink(Path::new("../outside/rel_escape.mp4"), &rel_dangling)
             .expect("relative dangling symlink should be created");
         assert!(under_managed_root(&resolve_for_write(&rel_dangling), &roots).is_none());
+
+        // Symlink loop inside managed root -> fails closed (empty path, rejected)
+        let loop_a = managed.join("loop_a.mp4");
+        let loop_b = managed.join("loop_b.mp4");
+        symlink(&loop_b, &loop_a).expect("loop_a symlink should be created");
+        symlink(&loop_a, &loop_b).expect("loop_b symlink should be created");
+        let resolved_loop = resolve_for_write(&loop_a);
+        assert!(resolved_loop.as_os_str().is_empty());
+        assert!(under_managed_root(&resolved_loop, &roots).is_none());
+
+        // Symlink chain exceeding MAX_SYMLINK_HOPS (41 hops) terminating outside -> fails closed
+        let hop_escape = outside.join("hop_escape.mp4");
+        for idx in (0..=40).rev() {
+            let link_path = managed.join(format!("hop_{idx}.mp4"));
+            let target_path = if idx == 40 {
+                hop_escape.clone()
+            } else {
+                managed.join(format!("hop_{}.mp4", idx + 1))
+            };
+            symlink(&target_path, &link_path).expect("chain symlink should be created");
+        }
+        let resolved_chain = resolve_for_write(&managed.join("hop_0.mp4"));
+        assert!(resolved_chain.as_os_str().is_empty());
+        assert!(under_managed_root(&resolved_chain, &roots).is_none());
     }
 }
