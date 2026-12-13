@@ -155,7 +155,6 @@ class AnimatorCapability(IAnimatorProtocol):
             fps=manifest.fps,
             duration_seconds=manifest.duration_seconds,
             layers=layers_keyframes,
-            camera_keyframes=[],
         )
 
     def write_manifest(

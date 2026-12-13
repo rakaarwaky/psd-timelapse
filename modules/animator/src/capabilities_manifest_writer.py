@@ -69,7 +69,7 @@ class ManifestWriter(IManifestWriterProtocol):
         key: str,
         expected: type[T] | tuple[type[T], ...],
     ) -> T:
-        """Fetch one field and enforce its runtime type (FR-003 schema gate)."""
+        """Fetch one field and enforce its runtime type (schema gate)."""
         if key not in payload:
             raise KeyError(key)
         value = payload[key]
@@ -111,7 +111,7 @@ class ManifestWriter(IManifestWriterProtocol):
         for frame in visible_range:
             ManifestWriter._require_typed({"frame": frame}, "frame", int)
 
-        # FR-003 gate for the two optional fields: absent values keep
+        # Schema gate for the two optional fields: absent values keep
         # their defaults, but a *present* malformed value fails fast here
         # instead of reaching the renderer's Path()/Image.open().
         blend_mode = ManifestWriter._require_str_field(payload, "blend_mode", "normal")

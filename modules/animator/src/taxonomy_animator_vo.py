@@ -105,7 +105,6 @@ class AnimatorManifestVO:
     fps: float
     duration_seconds: float
     layers: dict[str, AnimatorLayerManifestVO] = field(default_factory=dict)
-    camera_keyframes: list[object] = field(default_factory=list)
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), indent=2)
