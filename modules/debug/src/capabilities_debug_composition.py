@@ -12,10 +12,10 @@ from __future__ import annotations
 
 import json
 import shutil
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import ClassVar, cast
 
 from PIL import Image
 
@@ -148,62 +148,71 @@ class DebugAggregateImpl(DebugAggregate, IDebugInspectionProtocol):
         request: DebugRequestVO,
     ) -> DebugResponseVO:
         """Dispatch one requested compositor debug verb and return its response."""
-        op = request.operation
-        if op is DebugOperationVO.RESOLVE_DEBUG_DIR:
-            if request.subdir is None:
-                raise ValueError("RESOLVE_DEBUG_DIR requires a subdir on the request")
-            path = self.debug_dir(request.subdir, request.explicit_dir)
-            return DebugResponseVO(
-                operation=op, debug_dir=FilePath(value=str(path))
-            )
-        if op is DebugOperationVO.RUN_UI:
-            if request.file_path is None:
-                raise ValueError("RUN_UI requires a file_path on the request")
-            code = self.run_ui(
-                request.file_path, request.frame_index or 0, request.output_path
-            )
-            return DebugResponseVO(operation=op, exit_code=code)
-        if op is DebugOperationVO.RUN_MOCKUP:
-            if request.file_path is None:
-                raise ValueError("RUN_MOCKUP requires a file_path on the request")
-            code = self.run_mockup(
-                request.file_path,
-                request.frame_index,
-                request.output_dir,
-                request.contact_sheet,
-            )
-            return DebugResponseVO(operation=op, exit_code=code)
-        if op is DebugOperationVO.RUN_MOCKUP_FROM_SCENE:
-            if request.scene is None:
-                raise ValueError(
-                    "RUN_MOCKUP_FROM_SCENE requires a scene on the request"
-                )
-            frames = self.run_mockup_from_scene(
-                request.scene, request.frame_index, request.output_dir
-            )
-            return DebugResponseVO(operation=op, rendered_frames=frames)
-        if op is DebugOperationVO.RUN_CURSOR:
-            if request.file_path is None:
-                raise ValueError("RUN_CURSOR requires a file_path on the request")
-            code = self.run_cursor(
-                request.file_path, request.frame_index, request.output_dir
-            )
-            return DebugResponseVO(operation=op, exit_code=code)
-        if op is DebugOperationVO.RUN_CURSOR_FROM_SCENE:
-            if request.scene is None:
-                raise ValueError(
-                    "RUN_CURSOR_FROM_SCENE requires a scene on the request"
-                )
-            self.run_cursor_from_scene(
-                request.scene, request.frame_index, request.output_dir
-            )
-            return DebugResponseVO(operation=op)
-        if op is DebugOperationVO.RUN_INSPECT:
-            if request.file_path is None:
-                raise ValueError("RUN_INSPECT requires a file_path on the request")
-            code = self.run_inspect(request.file_path, request.as_json)
-            return DebugResponseVO(operation=op, exit_code=code)
-        raise ValueError(f"Unknown Debug operation: {op}")
+        handler = self._EXECUTORS.get(request.operation)
+        if handler is None:
+            raise ValueError(f"Unknown Debug operation: {request.operation}")
+        return handler(self, request)
+
+    def _exec_resolve_debug_dir(self, req: DebugRequestVO) -> DebugResponseVO:
+        if req.subdir is None:
+            raise ValueError("RESOLVE_DEBUG_DIR requires a subdir on the request")
+        path = self.debug_dir(req.subdir, req.explicit_dir)
+        return DebugResponseVO(
+            operation=req.operation, debug_dir=FilePath(value=str(path))
+        )
+
+    def _exec_run_ui(self, req: DebugRequestVO) -> DebugResponseVO:
+        if req.file_path is None:
+            raise ValueError("RUN_UI requires a file_path on the request")
+        code = self.run_ui(req.file_path, req.frame_index or 0, req.output_path)
+        return DebugResponseVO(operation=req.operation, exit_code=code)
+
+    def _exec_run_mockup(self, req: DebugRequestVO) -> DebugResponseVO:
+        if req.file_path is None:
+            raise ValueError("RUN_MOCKUP requires a file_path on the request")
+        code = self.run_mockup(
+            req.file_path, req.frame_index, req.output_dir, req.contact_sheet
+        )
+        return DebugResponseVO(operation=req.operation, exit_code=code)
+
+    def _exec_run_mockup_from_scene(self, req: DebugRequestVO) -> DebugResponseVO:
+        if req.scene is None:
+            raise ValueError("RUN_MOCKUP_FROM_SCENE requires a scene on the request")
+        frames = self.run_mockup_from_scene(req.scene, req.frame_index, req.output_dir)
+        return DebugResponseVO(operation=req.operation, rendered_frames=frames)
+
+    def _exec_run_cursor(self, req: DebugRequestVO) -> DebugResponseVO:
+        if req.file_path is None:
+            raise ValueError("RUN_CURSOR requires a file_path on the request")
+        code = self.run_cursor(req.file_path, req.frame_index, req.output_dir)
+        return DebugResponseVO(operation=req.operation, exit_code=code)
+
+    def _exec_run_cursor_from_scene(self, req: DebugRequestVO) -> DebugResponseVO:
+        if req.scene is None:
+            raise ValueError("RUN_CURSOR_FROM_SCENE requires a scene on the request")
+        self.run_cursor_from_scene(req.scene, req.frame_index, req.output_dir)
+        return DebugResponseVO(operation=req.operation)
+
+    def _exec_run_inspect(self, req: DebugRequestVO) -> DebugResponseVO:
+        if req.file_path is None:
+            raise ValueError("RUN_INSPECT requires a file_path on the request")
+        code = self.run_inspect(req.file_path, req.as_json)
+        return DebugResponseVO(operation=req.operation, exit_code=code)
+
+    _EXECUTORS: ClassVar[
+        dict[
+            DebugOperationVO,
+            Callable[[DebugAggregateImpl, DebugRequestVO], DebugResponseVO],
+        ]
+    ] = {
+        DebugOperationVO.RESOLVE_DEBUG_DIR: _exec_resolve_debug_dir,
+        DebugOperationVO.RUN_UI: _exec_run_ui,
+        DebugOperationVO.RUN_MOCKUP: _exec_run_mockup,
+        DebugOperationVO.RUN_MOCKUP_FROM_SCENE: _exec_run_mockup_from_scene,
+        DebugOperationVO.RUN_CURSOR: _exec_run_cursor,
+        DebugOperationVO.RUN_CURSOR_FROM_SCENE: _exec_run_cursor_from_scene,
+        DebugOperationVO.RUN_INSPECT: _exec_run_inspect,
+    }
 
     def debug_dir(self, subdir: DebugSubdirVO, explicit: FilePath | None) -> Path:
         """Resolve a debug output directory owned by the compositor aggregate."""
