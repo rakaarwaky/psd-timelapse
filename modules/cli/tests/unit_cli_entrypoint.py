@@ -20,6 +20,18 @@ def test_help_returns_zero_and_contains_actual_commands(capsys) -> None:
     assert entrypoint.main(["--help"]) == 0
     output = capsys.readouterr().out
     assert "render -i" in output
+    assert "--black" in output
+    assert "--white" in output
+    assert "--gray" in output
+
+
+def test_render_help_returns_zero_and_lists_background_flags(capsys) -> None:
+    """render --help exits 0 and prints usage including background flags."""
+    assert entrypoint.main(["render", "--help"]) == 0
+    output = capsys.readouterr().out
+    assert "--black" in output
+    assert "--white" in output
+    assert "--gray" in output
     assert "job list" in output
     assert "job status" in output
     assert "job cancel" in output

@@ -237,6 +237,9 @@ def _render_start(args: list[str]) -> int:
     idx = 0
     while idx < len(args):
         arg = args[idx]
+        if arg in _HELP_FLAGS:
+            print(USAGE)
+            return 0
         if arg in {"-i", "--input"} and idx + 1 < len(args):
             input_path = args[idx + 1]
             idx += 2
@@ -264,20 +267,20 @@ def _render_start(args: list[str]) -> int:
         elif arg.startswith("-"):
             raise CliUsageError(
                 f"Unknown flag: {arg}. "
-                "Usage: render -i <input.psd> [-o <output.mp4>] [--cpu|--gpu] [--wait] [--png]"
+                "Usage: render -i <input.psd> [-o <output.mp4>] [--cpu|--gpu] [--black|--white|--gray] [--wait] [--png]"
             )
         else:
             if input_path is None:
                 input_path = arg
             else:
                 raise CliUsageError(
-                    f"Extra positional: {arg}. Usage: render -i <input.psd> [-o <output.mp4>] [--cpu|--gpu]"
+                    f"Extra positional: {arg}. Usage: render -i <input.psd> [-o <output.mp4>] [--cpu|--gpu] [--black|--white|--gray]"
                 )
             idx += 1
 
     if input_path is None:
         raise CliUsageError(
-            "Usage: render -i <input.psd> [-o <output.mp4>] [--cpu|--gpu] [--wait] [--png]"
+            "Usage: render -i <input.psd> [-o <output.mp4>] [--cpu|--gpu] [--black|--white|--gray] [--wait] [--png]"
         )
 
     validated_input = _require_file(input_path)

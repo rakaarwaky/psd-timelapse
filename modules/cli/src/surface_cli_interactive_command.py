@@ -286,7 +286,7 @@ class InteractiveStudio:
     def action_help(self) -> int:
         self._console.print(
             "\nClassic CLI equivalents:\n"
-            "  Full render        -> psd-timelapse render -i <file.psd>\n"
+            "  Full render        -> psd-timelapse render -i <file.psd> [--black|--white|--gray]\n"
             "  Job status         -> psd-timelapse job status --id <run-id>\n"
             "  Job cancel         -> psd-timelapse job cancel --id <run-id>\n"
             "  Debug inspect      -> psd-timelapse debug inspect <file.psd>\n"
