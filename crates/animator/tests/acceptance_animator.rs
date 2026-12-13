@@ -179,6 +179,27 @@ fn acceptance_unknown_layer_type_rejected() {
     assert!(resp.is_err());
 }
 
+#[test]
+fn acceptance_invalid_source_direction_rejected_at_runner() {
+    let mut manifest = make_scripting_manifest();
+    manifest.layers[0].source_direction = "diagonal".to_owned();
+
+    let container = AnimatorContainer::new();
+    let req = AnimatorRequestVO::new(AnimatorOperationVO::CalculateTimeline)
+        .with_scripting_manifest(manifest);
+    let resp = container.orchestrator().execute(req);
+    let err = resp.expect_err("invalid source_direction must be rejected");
+    let message = format!("{err:?}");
+    assert!(
+        message.contains("Invalid source direction"),
+        "error must name invalid direction: {message}"
+    );
+    assert!(
+        message.contains("layer_0"),
+        "error must carry layer id: {message}"
+    );
+}
+
 /// B4: real `fx-hoodie.psd` acceptance — drives `ScriptingContainer` then
 /// `AnimatorContainer` and locks the manifest values the Python pipeline
 /// produces (1581 frames, 19 layers, brush 77-keyframe layers).

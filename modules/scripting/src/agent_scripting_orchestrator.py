@@ -62,9 +62,7 @@ class ScriptingOrchestrator(ScriptingAggregate):
         if request.psd_path is None:
             raise ScriptingError("parse_psd requires psd_path")
         layers = self._psd_input.load_psd_for_input(request.psd_path)
-        return ScriptingResponseVO(
-            operation=request.operation, layers=layers
-        )
+        return ScriptingResponseVO(operation=request.operation, layers=list(layers))
 
     def _execute_validate_psd(self, request: ScriptingRequestVO) -> ScriptingResponseVO:
         """Run the validate_psd verb."""

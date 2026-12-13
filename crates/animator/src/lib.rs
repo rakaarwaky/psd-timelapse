@@ -56,9 +56,7 @@ pub use taxonomy_animator_vo::{
     AnimatorResponseVO, BrushKeyframeVO, DragKeyframeVO, FrameNumber, FrameRangeVO,
     MotionKeyframeVO, ProgressCallback, SourceDirectionVO,
 };
-pub use utility_animator_clip_warning::{
-    clip_clamp_has_warned, reset_clip_clamp_warning, warn_clip_clamped,
-};
+pub use utility_animator_clip_warning::warn_clip_clamped;
 pub use utility_animator_lead_in::{
     build_lead_in_brush_keyframe, build_lead_in_drag_keyframe, build_lead_in_motion_keyframe,
 };

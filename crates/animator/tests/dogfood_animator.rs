@@ -191,17 +191,11 @@ fn dogfood_full_pipeline_with_fixture_manifest() {
     // The fixture layers are classified as "none" animation type (static
     // composite layers), so no keyframes are generated — only total_frames
     // and layer count preservation are verified.
-    let has_static = animated
-        .layers
-        .values()
-        .any(|layer| layer.animation_type == "none");
-    let has_keyframes = animated.layers.values().any(|layer| {
-        !layer.motion_keyframes.is_empty()
-            || !layer.brush_keyframes.is_empty()
-            || !layer.drag_keyframes.is_empty()
-    });
     assert!(
-        has_static || has_keyframes,
-        "sycan-pants.psd animator manifest must contain either static (none) layers or keyframed layers"
+        animated
+            .layers
+            .values()
+            .all(|layer| layer.animation_type == "none"),
+        "sycan-pants.psd animator manifest layers must be static (none)"
     );
 }

@@ -355,7 +355,7 @@ impl AnimatorRequestVO {
     ///
     /// To write into a new (not-yet-created) directory, pass a path ending with
     /// `/` or the platform separator. A bare nonexistent path like `out`
-    /// writes a file named `out`; `out/` or `out/` creates the directory and
+    /// writes a file named `out`; `out/` or `out\` creates the directory and
     /// writes `animator-manifest-{psd_stem}.json` inside it.
     pub fn with_output_path(mut self, output_path: FilePath) -> Self {
         self.output_path = Some(output_path);

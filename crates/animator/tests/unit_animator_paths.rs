@@ -4,13 +4,15 @@ use psd_animator::FrameRangeVO;
 use psd_animator::contract_animator_protocol::{IAnimateBrushProtocol, IDragPathGeneratorProtocol};
 use psd_animator::taxonomy_animator_vo::FrameNumber;
 use psd_animator::taxonomy_animator_vo::{BrushKeyframeVO, DragKeyframeVO, MotionKeyframeVO};
+use psd_animator::utility_animator_clip_warning::{
+    clip_clamp_has_warned, reset_clip_clamp_warning, warn_clip_clamped,
+};
 use psd_animator::utility_animator_lead_in::{
     build_lead_in_brush_keyframe, build_lead_in_drag_keyframe, build_lead_in_motion_keyframe,
 };
 use psd_animator::{BrushPathAnimator, DragPathAnimator, SourceDirectionVO};
 use psd_animator::{
-    clip_clamp_has_warned, compute_reveal_frame_range, cubic_bezier_axis, motion_quality_issues,
-    natural_arc, reset_clip_clamp_warning, silk_ease, warn_clip_clamped,
+    compute_reveal_frame_range, cubic_bezier_axis, motion_quality_issues, natural_arc, silk_ease,
 };
 use psd_shared::taxonomy_common_vo::Rect2D;
 

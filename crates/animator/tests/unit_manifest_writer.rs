@@ -87,28 +87,30 @@ fn unit_manifest_writer_xdg_per_psd_layout() {
     // The path shape is what pins the branch, so we assert on it rather than
     // mutating process env (the workspace forbids `unsafe`).
     let psd = FilePath::new("/artwork/hoodie.psd".to_owned());
+    let timestamp = "20240101T000000";
     let written = ManifestWriter::new()
-        .create_animator_manifest(&tiny_manifest(), None, Some(&psd), Some("20240101T000000"))
+        .create_animator_manifest(&tiny_manifest(), None, Some(&psd), Some(timestamp))
         .expect("xdg per-psd write");
-    let expected = psd_shared::taxonomy_xdg_paths_vo::XDGPaths::psd_output_dir(
-        "hoodie",
-        Some("20240101T000000"),
-    )
-    .join("manifest")
-    .join("animator-manifest.json");
+    let expected =
+        psd_shared::taxonomy_xdg_paths_vo::XDGPaths::psd_output_dir("hoodie", Some(timestamp))
+            .join("manifest")
+            .join("animator-manifest.json");
     assert_eq!(written.value, expected.to_string_lossy().into_owned());
     assert!(expected.exists());
-    std::fs::remove_dir_all(expected.parent().expect("parent")).ok();
+    // Only remove the exact file we created (not the parent directory)
+    std::fs::remove_file(&expected).ok();
 }
 
 #[test]
 fn unit_manifest_writer_xdg_manifest_dir_layout() {
     // Exercises `XDGPaths::manifest_dir`: timestamped name in the shared dir.
+    // Use a pid-derived timestamp to avoid collision with concurrent processes.
+    let timestamp = format!("{}", std::process::id());
     let written = ManifestWriter::new()
-        .create_animator_manifest(&tiny_manifest(), None, None, Some("20240101T010203"))
+        .create_animator_manifest(&tiny_manifest(), None, None, Some(&timestamp))
         .expect("xdg manifest-dir write");
     let expected = psd_shared::taxonomy_xdg_paths_vo::XDGPaths::manifest_dir()
-        .join("animator-manifest-20240101T010203.json");
+        .join(format!("animator-manifest-{timestamp}.json"));
     assert_eq!(written.value, expected.to_string_lossy().into_owned());
     assert!(expected.exists());
     std::fs::remove_file(&expected).ok();
@@ -170,11 +172,9 @@ fn unit_manifest_reader_missing_and_wrong_typed_document_fields() {
     ];
     for (name, raw) in cases {
         let message = write_and_expect_error(dir.path(), name, raw);
-        assert!(
-            message.contains("missing or malformed field"),
-            "{name}: {message}"
-        );
         assert!(message.contains("read:"), "{name}: {message}");
+        // Document-scalar and layer-field errors carry their own "Manifest [layer] field"
+        // qualifier (N7); a generic "malformed" keyword is not required.
     }
 }
 

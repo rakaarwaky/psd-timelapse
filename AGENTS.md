@@ -18,7 +18,7 @@ PSD Timelapse converts PSD layer trees into MP4 renders: a human author's Photos
 | Artifacts | `.mp4` via the default output path; never `/tmp` |
 | Package Manager | uv, with `uv.lock` |
 | Version Probe | `python --version` |
-| Setup | `uv sync` |
+| Setup | `uv sync` (and Rust via `rustup` for `crates/`; `bash scripts/ci.sh` runs `cargo fmt`/`cargo clippy`/`cargo test -p psd-animator` when cargo is present) |
 | Activation | `export UV_PROJECT_ENVIRONMENT="$HOME/.local/share/psd-timelapse/venv"` |
 
 ## Project Structure

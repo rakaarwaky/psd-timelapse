@@ -159,6 +159,10 @@ fn seam_delegation_orchestrate_falls_back_to_manifest_psd_path() {
 }
 
 /// Shared sink for progress callbacks, which are plain `fn` pointers.
+///
+/// Invariant: every callback test must consume via `take_progress_calls()`
+/// before any assert. When a future third user appears, serialize with a
+/// `#[serial]`-style guard.
 static PROGRESS_CALLS: Mutex<Vec<(i64, i64, String)>> = Mutex::new(Vec::new());
 
 fn record_progress(done: i64, total: i64, layer_id: &str) {
