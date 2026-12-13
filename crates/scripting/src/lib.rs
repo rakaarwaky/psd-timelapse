@@ -5,9 +5,9 @@
 //! modes, calculates sequential timeline windows, and writes the JSON
 //! `ScriptingManifest` consumed by downstream crates.
 //!
-//! As an L1 rule member (Group 7 / AES702), this crate intentionally omits a
-//! `root_scripting_container.rs`: L2/L3 composition roots wire
-//! `ScriptingCapability::new(...)` and `ScriptingOrchestrator::new(...)`.
+//! Includes `root_scripting_container` (matching `modules/scripting/src/root_scripting_container.py`)
+//! to satisfy the live `lint-arwaky-cli` AES702 check and provide default wiring
+//! alongside `ScriptingCapability::new(...)` and `ScriptingOrchestrator::new(...)`.
 
 #![forbid(unsafe_code)]
 
@@ -19,12 +19,12 @@ pub mod capabilities_scripting_runner;
 pub mod capabilities_timeline_calculator;
 pub mod contract_scripting_aggregate;
 pub mod contract_scripting_protocol;
+pub mod root_scripting_container;
 pub mod taxonomy_manifest_vo;
 pub mod taxonomy_scripting_constant;
 pub mod taxonomy_scripting_entity;
 pub mod taxonomy_scripting_error;
 pub mod taxonomy_scripting_vo;
-pub mod utility_scripting_classification;
 pub mod utility_scripting_geometry;
 
 pub use agent_scripting_orchestrator::ScriptingOrchestrator;
@@ -40,6 +40,7 @@ pub use contract_scripting_protocol::{
     ILayerClassifierProtocol, IManifestWriterProtocol, IPsdInputProtocol, IScriptingProtocol,
     ITimelineCalculatorProtocol,
 };
+pub use root_scripting_container::{ScriptingContainer, build_scripting_orchestrator};
 pub use taxonomy_manifest_vo::{LayerManifest, ScriptingManifest};
 pub use taxonomy_scripting_constant::{
     BRUSH_DURATION, CLIP_MASK_DURATION_SECONDS, DEFAULT_FPS, DIAGONAL_ANGLE_TOLERANCE,
@@ -50,12 +51,10 @@ pub use taxonomy_scripting_constant::{
 pub use taxonomy_scripting_entity::TimelineEntity;
 pub use taxonomy_scripting_error::ScriptingError;
 pub use taxonomy_scripting_vo::{
-    ClassificationResult, LayerClassificationVO, LayerId, LayerVO, ManifestContextVO, MotionAxis,
-    PsdInfoVO, PsdLayerDataVO, RevealStyleVO, ScriptingOperationVO, ScriptingRequestVO,
-    ScriptingResponseVO, StageProgressCallback, TimelineAction, TimelineActionsVO,
-    TimelineConfigVO, TimelineIdVO, ZLayer,
+    LayerClassificationVO, LayerId, LayerVO, ManifestContextVO, MotionAxis, PsdInfoVO,
+    RevealStyleVO, ScriptingOperationVO, ScriptingRequestVO, ScriptingResponseVO,
+    StageProgressCallback, TimelineAction, TimelineConfigVO, ZLayer,
 };
-pub use utility_scripting_classification::{any_animated, count_animated};
 pub use utility_scripting_geometry::{
     exceeds_raster_budget, extract_bbox, oriented_extent_from_alpha, sanitize_name,
     tight_content_bbox_from_alpha,

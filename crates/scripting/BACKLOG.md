@@ -2,15 +2,16 @@
 
 FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
-AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
+AES config: [lint_arwaky.config.yaml](../../lint_arwaky.config.yaml)
 Last Updated: 2026-12-13
 
 ## Progress Overview
 
 FR-SCRIPTING-001..FR-SCRIPTING-004 ported from `modules/scripting` into `crates/scripting` (`psd-scripting`, L1 rule member) on `craft-psd`.
 
-- **No `root_scripting_container.rs`**: as an L1 rule member (Group 7 / AES702), `crates/scripting` omits the composition root container (Python's `root_scripting_container.py` was a documented AES702 deviation). Construction is exposed through `ScriptingCapability::new(...)` and `ScriptingOrchestrator::new(psd_input, capability)` for L2/L3 composition roots.
-- **Known AES404 gap (documented)**: `utility_scripting_geometry.rs` and `utility_scripting_classification.rs` remain in-crate under `crates/scripting/src/`, matching the existing Python tree's 23 feature-local `utility_*` files. Moving feature-local utilities into `crates/shared` is deferred and tracked workspace-wide.
+- **`root_scripting_container.rs`**: provided in `crates/scripting/src/root_scripting_container.rs` (matching `modules/scripting/src/root_scripting_container.py`) to satisfy the live `lint-arwaky-cli` AES702 check on every feature crate. Custom wiring remains available via `build_scripting_orchestrator(...)`, `ScriptingCapability::new(...)`, and `ScriptingOrchestrator::new(psd_input, capability)`.
+- **Known AES404 gap (documented)**: `utility_scripting_geometry.rs` remains in-crate under `crates/scripting/src/`, matching the existing Python tree's feature-local `utility_*` files. Moving feature-local utilities into `crates/shared` is deferred and tracked workspace-wide.
+- **Top-level group alpha compositing (deferred)**: `CapabilitiesCraftPsdAdapter::effective_node_rect` prefers visible non-empty group descendants (falling back to all non-empty descendants), while `extract_layer_alpha` returns `None` for `LayerNode::Group` (axis-aligned union bounds, `oriented_angle = 0.0`). Tracked here if top-level group fixtures are introduced.
 
 In Progress: None. Blocked: None.
 

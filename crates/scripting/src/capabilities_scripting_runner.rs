@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::str::FromStr;
 use std::sync::Arc;
 
-use psd_shared::taxonomy_common_vo::{Duration, FrameRate, Rect2D};
+use psd_shared::taxonomy_common_vo::{Duration, FrameRate};
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 
 use crate::contract_scripting_protocol::{
@@ -20,10 +20,9 @@ use crate::taxonomy_scripting_constant::{INTRO_DURATION, INTRO_ZOOM_DURATION, OU
 use crate::taxonomy_scripting_entity::TimelineEntity;
 use crate::taxonomy_scripting_error::ScriptingError;
 use crate::taxonomy_scripting_vo::{
-    ClassificationResult, LayerClassificationVO, LayerVO, ManifestContextVO, MotionAxis, PsdInfoVO,
-    RevealStyleVO, StageProgressCallback, TimelineAction, TimelineConfigVO,
+    LayerClassificationVO, LayerVO, ManifestContextVO, MotionAxis, PsdInfoVO, RevealStyleVO,
+    StageProgressCallback, TimelineAction, TimelineConfigVO,
 };
-use crate::utility_scripting_classification::{any_animated, count_animated};
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -38,11 +37,7 @@ pub struct ScriptingCapability {
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
 
 impl IScriptingProtocol for ScriptingCapability {
-    fn parse_psd(
-        &self,
-        file_path: &PsdFilePathVO,
-        _options: Option<TimelineConfigVO>,
-    ) -> Result<Vec<LayerVO>, ScriptingError> {
+    fn parse_psd(&self, file_path: &PsdFilePathVO) -> Result<Vec<LayerVO>, ScriptingError> {
         self.psd_adapter.load_psd_for_input(file_path)
     }
 
@@ -66,27 +61,22 @@ impl IScriptingProtocol for ScriptingCapability {
         let mut results = Vec::with_capacity(layers.len());
 
         for layer in layers {
-            let classification = self.layer_classifier.classify_layer(layer);
+            let mut classification = self.layer_classifier.classify_layer(layer);
             if classification.reveal_style == RevealStyleVO::None {
-                results.push(Self::empty_direction_result(&classification));
+                classification.motion.clear();
+                classification.source_direction.clear();
+                results.push(classification);
                 continue;
             }
 
-            let motion = if classification.motion.is_empty() {
-                "vertical".to_owned()
-            } else {
-                classification.motion.clone()
-            };
-            let axis = Self::axis_for_motion(&motion)?;
-            let source_direction =
+            if classification.motion.is_empty() {
+                classification.motion = "vertical".to_owned();
+            }
+            let axis = MotionAxis::from_str(&classification.motion)
+                .map_err(ScriptingError::layer_classification)?;
+            classification.source_direction =
                 self.resolve_source_direction(&classification, layer, axis, &mut last_source);
-            results.push(LayerClassificationVO {
-                category: classification.category,
-                reveal_style: classification.reveal_style,
-                reason: classification.reason,
-                motion,
-                source_direction,
-            });
+            results.push(classification);
         }
 
         Ok(results)
@@ -104,13 +94,16 @@ impl IScriptingProtocol for ScriptingCapability {
 
         let classifications = self.classify_layers(&ordered_layers)?;
         let mut actions = Vec::with_capacity(ordered_layers.len());
-        let has_animated = any_animated(&classifications);
+        let mut animated_remaining = classifications
+            .iter()
+            .filter(|c| c.reveal_style != RevealStyleVO::None)
+            .count();
+        let has_animated = animated_remaining > 0;
         let mut current_time = if has_animated {
             INTRO_DURATION + INTRO_ZOOM_DURATION
         } else {
             0.0
         };
-        let mut animated_remaining = count_animated(&classifications);
 
         for (layer, classification) in ordered_layers.iter().zip(classifications.iter()) {
             let mut duration = 0.0;
@@ -150,7 +143,6 @@ impl IScriptingProtocol for ScriptingCapability {
         };
 
         Ok(TimelineEntity::new(
-            None,
             Some(FrameRate::new(resolved_config.fps)),
             Some(Duration::from_seconds(total_duration)),
             actions,
@@ -194,46 +186,13 @@ impl IScriptingProtocol for ScriptingCapability {
 
         emit("parse");
         let _ = self.validate_psd(file_path)?;
-        let layers = self.parse_psd(file_path, options)?;
+        let layers = self.parse_psd(file_path)?;
         emit("classify");
         emit("timeline");
         let timeline = self.generate_timeline(&layers, options)?;
         emit("manifest");
 
-        let mut names = HashMap::with_capacity(layers.len());
-        let mut layer_bounds = HashMap::with_capacity(layers.len());
-        let mut visibility = HashMap::with_capacity(layers.len());
-        let mut blend_modes = HashMap::with_capacity(layers.len());
-        let mut mask_paths = HashMap::new();
-
-        for layer in &layers {
-            let id = layer.layer_id.value.clone();
-            names.insert(id.clone(), layer.display_name().to_owned());
-            layer_bounds.insert(
-                id.clone(),
-                Rect2D {
-                    x: layer.bounds.x,
-                    y: layer.bounds.y,
-                    width: layer.bounds.width,
-                    height: layer.bounds.height,
-                },
-            );
-            visibility.insert(id.clone(), layer.is_visible);
-            blend_modes.insert(id.clone(), layer.blend_mode.as_str().to_owned());
-            if let Some(mask_path) = &layer.mask_texture_path {
-                mask_paths.insert(id, mask_path.clone());
-            }
-        }
-
-        let context = ManifestContextVO {
-            names: Some(names),
-            visibility: Some(visibility),
-            layer_bounds,
-            blend_modes: Some(blend_modes),
-            mask_paths: Some(mask_paths),
-            ..ManifestContextVO::default()
-        };
-
+        let context = ManifestContextVO::from_layers(&layers);
         self.generate_manifest(&timeline, &context, output_path, Some(file_path))
     }
 }
@@ -257,23 +216,9 @@ impl ScriptingCapability {
         }
     }
 
-    fn empty_direction_result(classification: &ClassificationResult) -> LayerClassificationVO {
-        LayerClassificationVO {
-            category: classification.category.clone(),
-            reveal_style: classification.reveal_style,
-            reason: classification.reason.clone(),
-            motion: String::new(),
-            source_direction: String::new(),
-        }
-    }
-
-    fn axis_for_motion(motion: &str) -> Result<MotionAxis, ScriptingError> {
-        MotionAxis::from_str(motion).map_err(ScriptingError::layer_classification)
-    }
-
     fn resolve_source_direction(
         &self,
-        classification: &ClassificationResult,
+        classification: &LayerClassificationVO,
         layer: &LayerVO,
         axis: MotionAxis,
         last_source: &mut HashMap<MotionAxis, String>,

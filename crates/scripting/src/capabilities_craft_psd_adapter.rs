@@ -3,7 +3,6 @@
 use std::collections::VecDeque;
 use std::fs;
 use std::path::Path;
-use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use std::time::UNIX_EPOCH;
 
@@ -16,7 +15,7 @@ use tracing::{debug, warn};
 use crate::contract_scripting_protocol::IPsdInputProtocol;
 use crate::taxonomy_scripting_constant::PSD_OBJECT_CACHE_MAX_SIZE;
 use crate::taxonomy_scripting_error::ScriptingError;
-use crate::taxonomy_scripting_vo::{LayerId, LayerVO, PsdInfoVO, PsdLayerDataVO, ZLayer};
+use crate::taxonomy_scripting_vo::{LayerId, LayerVO, PsdInfoVO, ZLayer};
 use crate::utility_scripting_geometry::{
     exceeds_raster_budget, extract_bbox, oriented_extent_from_alpha, sanitize_name,
     tight_content_bbox_from_alpha,
@@ -41,7 +40,13 @@ pub struct CapabilitiesCraftPsdAdapter {
 
 impl IPsdInputProtocol for CapabilitiesCraftPsdAdapter {
     fn validate_psd(&self, file_path: &PsdFilePathVO) -> Result<(), ScriptingError> {
-        let _ = self.open_or_err(&file_path.value)?;
+        let psd = self.open_or_err(&file_path.value)?;
+        if psd.layer_tree().is_empty() {
+            return Err(ScriptingError::psd_validation(format!(
+                "PSD contains no usable layers: {}",
+                file_path.value
+            )));
+        }
         Ok(())
     }
 
@@ -63,13 +68,87 @@ impl IPsdInputProtocol for CapabilitiesCraftPsdAdapter {
         &self,
         file_path: &PsdFilePathVO,
     ) -> Result<Vec<LayerVO>, ScriptingError> {
-        let dtos = self.load_top_level_dtos(&file_path.value)?;
-        let total = dtos.len();
-        Ok(dtos
-            .iter()
-            .enumerate()
-            .map(|(index, dto)| Self::layer_vo_for_dto(dto, index, total))
-            .collect())
+        let path_str = &file_path.value;
+        let psd = self.open_or_err(path_str)?;
+        let tree = psd.layer_tree();
+        let layers = psd.layers();
+        let total = tree.len();
+        let mut result = Vec::with_capacity(total);
+
+        for (index, node) in tree.iter().enumerate() {
+            let Some(record) = layers.get(node.index()) else {
+                continue;
+            };
+            let raw_name = record.name();
+            debug!("Parsed layer {}/{}: {}", index, total, raw_name);
+            let layer_id = Self::generate_layer_id(record, index, 0);
+            let bbox = Self::effective_node_rect(&psd, node);
+            let (left, top, width, height) = extract_bbox(bbox);
+            if width == 0 || height == 0 {
+                let label = if raw_name.is_empty() {
+                    layer_id.as_str()
+                } else {
+                    raw_name.as_str()
+                };
+                return Err(ScriptingError::psd_validation(format!(
+                    "Layer '{label}' in '{path_str}' has empty bounds ({width}x{height}); remove or rasterize empty layers before rendering."
+                )));
+            }
+
+            let alpha = Self::extract_layer_alpha(&psd, node, width, height);
+            let (mut content_left, mut content_top, mut content_width, mut content_height) =
+                match alpha.as_deref() {
+                    Some(plane) => tight_content_bbox_from_alpha(
+                        left,
+                        top,
+                        width as usize,
+                        height as usize,
+                        plane,
+                    ),
+                    None => (0, 0, 0, 0),
+                };
+            if content_width == 0 || content_height == 0 {
+                content_left = left;
+                content_top = top;
+                content_width = width;
+                content_height = height;
+            }
+
+            let (oriented_major, oriented_minor, mut oriented_angle) = match alpha.as_deref() {
+                Some(plane) => oriented_extent_from_alpha(width as usize, height as usize, plane),
+                None => (0.0, 0.0, 0.0),
+            };
+            if oriented_major == 0.0 || oriented_minor == 0.0 {
+                oriented_angle = 0.0;
+            }
+
+            let sanitized = sanitize_name(&raw_name);
+            let display_name = if sanitized.is_empty() {
+                format!("Layer_{layer_id}")
+            } else {
+                sanitized
+            };
+            let mask_texture_path = Self::mask_texture_path(record, &display_name, &layer_id);
+
+            result.push(LayerVO {
+                layer_id: LayerId::new(layer_id),
+                name: display_name,
+                z_layer: Self::z_layer_for_index(index, total),
+                bounds: Bounds {
+                    x: f64::from(content_left),
+                    y: f64::from(content_top),
+                    width: f64::from(content_width),
+                    height: f64::from(content_height),
+                    angle_degrees: oriented_angle,
+                },
+                opacity: Opacity::new(f64::from(record.opacity) / 255.0),
+                is_visible: record.is_visible(),
+                blend_mode: Self::blend_mode_from_craft(record.blend_mode),
+                mask_texture_path,
+            });
+        }
+
+        Ok(result)
     }
 }
 
@@ -101,18 +180,18 @@ impl CapabilitiesCraftPsdAdapter {
         }
     }
 
-    fn blend_mode_key(mode: CraftBlendMode) -> &'static str {
+    fn blend_mode_from_craft(mode: CraftBlendMode) -> BlendMode {
         match mode {
-            CraftBlendMode::Normal => "normal",
-            CraftBlendMode::Multiply => "multiply",
-            CraftBlendMode::ColorBurn => "color_burn",
-            CraftBlendMode::Screen => "screen",
-            CraftBlendMode::Overlay => "overlay",
+            CraftBlendMode::Normal => BlendMode::Normal,
+            CraftBlendMode::Multiply => BlendMode::Multiply,
+            CraftBlendMode::ColorBurn => BlendMode::ColorBurn,
+            CraftBlendMode::Screen => BlendMode::Screen,
+            CraftBlendMode::Overlay => BlendMode::Overlay,
             other => {
                 let raw = other.key();
                 let tag = String::from_utf8_lossy(&raw);
                 warn!("blend tag '{}' not in table, defaulting to normal", tag);
-                "normal"
+                BlendMode::Normal
             }
         }
     }
@@ -127,26 +206,6 @@ impl CapabilitiesCraftPsdAdapter {
         ZLayer::Middle
     }
 
-    fn layer_vo_for_dto(dto: &PsdLayerDataVO, index: usize, num_layers: usize) -> LayerVO {
-        let blend_mode = BlendMode::from_str(&dto.blend_mode_key).unwrap_or(BlendMode::Normal);
-        LayerVO {
-            layer_id: LayerId::new(dto.layer_id.clone()),
-            name: dto.name.clone(),
-            z_layer: Self::z_layer_for_index(index, num_layers),
-            bounds: Bounds {
-                x: f64::from(dto.content_left),
-                y: f64::from(dto.content_top),
-                width: f64::from(dto.content_width),
-                height: f64::from(dto.content_height),
-                angle_degrees: dto.oriented_angle,
-            },
-            opacity: Opacity::new(f64::from(dto.opacity) / 255.0),
-            is_visible: dto.is_visible,
-            blend_mode,
-            mask_texture_path: dto.mask_texture_path.clone(),
-        }
-    }
-
     fn file_mtime_nanos(path: &Path) -> u128 {
         fs::metadata(path)
             .and_then(|meta| meta.modified())
@@ -156,7 +215,17 @@ impl CapabilitiesCraftPsdAdapter {
     }
 
     fn open_or_err(&self, path_str: &str) -> Result<Arc<PsdFile>, ScriptingError> {
+        if path_str.trim().is_empty() {
+            return Err(ScriptingError::psd_validation(
+                "PSD file path cannot be empty",
+            ));
+        }
         let path = Path::new(path_str);
+        if path.is_dir() {
+            return Err(ScriptingError::psd_validation(format!(
+                "Expected a .psd file, got a directory: {path_str}"
+            )));
+        }
         if !path.is_file() {
             return Err(ScriptingError::file_not_found(path_str));
         }
@@ -205,7 +274,10 @@ impl CapabilitiesCraftPsdAdapter {
                 index, children, ..
             } => {
                 let mut union: Option<Rect> = None;
-                Self::accumulate_group_rect(layers, children, &mut union);
+                Self::accumulate_group_rect(layers, children, true, &mut union);
+                if union.is_none() {
+                    Self::accumulate_group_rect(layers, children, false, &mut union);
+                }
                 if let Some(rect) = union {
                     return Some((rect.left, rect.top, rect.right, rect.bottom));
                 }
@@ -219,6 +291,7 @@ impl CapabilitiesCraftPsdAdapter {
     fn accumulate_group_rect(
         layers: &[LayerRecord],
         children: &[LayerNode],
+        visible_only: bool,
         union: &mut Option<Rect>,
     ) {
         for child in children {
@@ -226,6 +299,7 @@ impl CapabilitiesCraftPsdAdapter {
                 LayerNode::Layer { index } => {
                     if let Some(rec) = layers.get(*index)
                         && !rec.rect.is_empty()
+                        && (!visible_only || rec.is_visible())
                     {
                         *union = Some(match *union {
                             Some(acc) => Rect {
@@ -239,9 +313,14 @@ impl CapabilitiesCraftPsdAdapter {
                     }
                 }
                 LayerNode::Group {
-                    children: nested, ..
+                    index,
+                    children: nested,
+                    ..
                 } => {
-                    Self::accumulate_group_rect(layers, nested, union);
+                    if visible_only && layers.get(*index).is_some_and(|rec| !rec.is_visible()) {
+                        continue;
+                    }
+                    Self::accumulate_group_rect(layers, nested, visible_only, union);
                 }
             }
         }
@@ -256,12 +335,17 @@ impl CapabilitiesCraftPsdAdapter {
         let LayerNode::Layer { index } = node else {
             return None;
         };
-        if exceeds_raster_budget(i64::from(width), i64::from(height)) {
+        if width <= 0 || height <= 0 || exceeds_raster_budget(i64::from(width), i64::from(height)) {
             return None;
         }
         let layer = psd.layer(*index)?;
         let rgba = layer.rgba8().ok()?;
-        let mut alpha: Vec<u8> = rgba
+        if rgba.width != width as u32 || rgba.height != height as u32 {
+            return None;
+        }
+        // Matches Python `psd-tools` `layer.topil()` alpha extraction: uses the
+        // layer's own RGBA8 alpha channel without applying user masks.
+        let alpha: Vec<u8> = rgba
             .data
             .as_chunks::<4>()
             .0
@@ -269,51 +353,15 @@ impl CapabilitiesCraftPsdAdapter {
             .map(|pixel| pixel[3])
             .collect();
 
-        if let Some(mask) = layer.record.layer_mask()
-            && !mask.disabled()
-            && let Some(Ok(mask_img)) = layer.user_mask()
-        {
-            let lw = rgba.width as usize;
-            let lh = rgba.height as usize;
-            let mw = mask_img.width as i32;
-            let mh = mask_img.height as i32;
-            for row in 0..lh {
-                let doc_y = rgba.top.saturating_add(row as i32);
-                let my = doc_y.saturating_sub(mask_img.top);
-                for col in 0..lw {
-                    let doc_x = rgba.left.saturating_add(col as i32);
-                    let mx = doc_x.saturating_sub(mask_img.left);
-                    let mask_val = if mx >= 0 && mx < mw && my >= 0 && my < mh {
-                        mask_img
-                            .data
-                            .get((my as usize) * (mask_img.width as usize) + (mx as usize))
-                            .copied()
-                            .unwrap_or(mask_img.default_value)
-                    } else {
-                        mask_img.default_value
-                    };
-                    let idx = row * lw + col;
-                    if let Some(slot) = alpha.get_mut(idx) {
-                        *slot = ((u16::from(*slot) * u16::from(mask_val) + 127) / 255) as u8;
-                    }
-                }
-            }
-        }
-
         Some(alpha)
     }
 
     fn mask_texture_path(
         record: &LayerRecord,
-        sanitized_name: &str,
+        display_name: &str,
         layer_id: &str,
     ) -> Option<String> {
-        let check_name = if sanitized_name.is_empty() {
-            format!("Layer_{layer_id}")
-        } else {
-            sanitized_name.to_owned()
-        };
-        if !is_fx_layer(&check_name) {
+        if !is_fx_layer(display_name) {
             return None;
         }
         let mask = record.layer_mask()?;
@@ -328,96 +376,5 @@ impl CapabilitiesCraftPsdAdapter {
             return format!("layer_{lid}");
         }
         format!("layer_{depth}_{index}")
-    }
-
-    fn load_top_level_dtos(&self, path_str: &str) -> Result<Vec<PsdLayerDataVO>, ScriptingError> {
-        let psd = self.open_or_err(path_str)?;
-        let tree = psd.layer_tree();
-        let layers = psd.layers();
-        let mut dtos = Vec::with_capacity(tree.len());
-
-        for (index, node) in tree.iter().enumerate() {
-            let Some(record) = layers.get(node.index()) else {
-                continue;
-            };
-            let raw_name = record.name();
-            debug!("Parsed layer {}/{}: {}", index, tree.len(), raw_name);
-            let layer_id = Self::generate_layer_id(record, index, 0);
-            let bbox = Self::effective_node_rect(&psd, node);
-            let (left, top, width, height) = extract_bbox(bbox);
-            if width == 0 || height == 0 {
-                let label = if raw_name.is_empty() {
-                    layer_id.as_str()
-                } else {
-                    raw_name.as_str()
-                };
-                return Err(ScriptingError::psd_validation(format!(
-                    "Layer '{label}' has no usable bounds (bbox={bbox:?}); cannot continue."
-                )));
-            }
-
-            let alpha = Self::extract_layer_alpha(&psd, node, width, height);
-            let (mut content_left, mut content_top, mut content_width, mut content_height) =
-                match alpha.as_deref() {
-                    Some(plane) => tight_content_bbox_from_alpha(
-                        left,
-                        top,
-                        width as usize,
-                        height as usize,
-                        plane,
-                    ),
-                    None => (0, 0, 0, 0),
-                };
-            if content_width == 0 || content_height == 0 {
-                content_left = left;
-                content_top = top;
-                content_width = width;
-                content_height = height;
-            }
-
-            let (mut oriented_major, mut oriented_minor, mut oriented_angle) = match alpha
-                .as_deref()
-            {
-                Some(plane) => oriented_extent_from_alpha(width as usize, height as usize, plane),
-                None => (0.0, 0.0, 0.0),
-            };
-            if oriented_major == 0.0 || oriented_minor == 0.0 {
-                oriented_major = f64::from(content_width);
-                oriented_minor = f64::from(content_height);
-                oriented_angle = 0.0;
-            }
-
-            let sanitized = sanitize_name(&raw_name);
-            let display_name = if sanitized.is_empty() {
-                format!("Layer_{layer_id}")
-            } else {
-                sanitized.clone()
-            };
-
-            dtos.push(PsdLayerDataVO {
-                name: display_name,
-                layer_id: layer_id.clone(),
-                is_visible: record.is_visible(),
-                left,
-                top,
-                width,
-                height,
-                opacity: record.opacity,
-                blend_mode_key: Self::blend_mode_key(record.blend_mode).to_owned(),
-                parent_id: None,
-                is_group: node.is_group(),
-                depth: 0,
-                content_left,
-                content_top,
-                content_width,
-                content_height,
-                oriented_major,
-                oriented_minor,
-                oriented_angle,
-                mask_texture_path: Self::mask_texture_path(record, &sanitized, &layer_id),
-            });
-        }
-
-        Ok(dtos)
     }
 }
