@@ -27,6 +27,7 @@ from modules.scripting.src.taxonomy_scripting_vo import (
     LayerClassificationVO,
     LayerVO,
     ManifestContextVO,
+    MotionAxis,
     PsdInfoVO,
     RevealStyleVO,
     TimelineAction,
@@ -78,10 +79,12 @@ class ScriptingCapability(IScriptingProtocol):
         return info
 
     def _source_direction_for_layer(
-        self, layer: LayerVO, axis: str, previous: str | None
+        self, layer: LayerVO, axis: MotionAxis | str, previous: str | None
     ) -> str:
         """Delegate source-direction resolution to the classifier capability."""
-        return self._layer_classifier.resolve_source_direction(layer, axis, previous)
+        return self._layer_classifier.resolve_source_direction(
+            layer, axis, previous
+        )
 
     def classify_layers(self, layers: list[LayerVO]) -> list[LayerClassificationVO]:
         """Classify ordered layers and attach deterministic semantic directions."""
@@ -125,15 +128,25 @@ class ScriptingCapability(IScriptingProtocol):
         )
 
     @staticmethod
-    def _axis_for_motion(motion: str) -> str:
-        """Normalize a motion label into one of the supported axes."""
-        return motion if motion in {"horizontal", "vertical", "diagonal"} else "vertical"
+    def _axis_for_motion(motion: str) -> MotionAxis:
+        """Normalize a motion label into one of the supported axes.
+
+        Raises instead of silently degrading an unknown label to diagonal,
+        so a typo surfaces at classify time rather than picking a direction.
+        """
+        try:
+            return MotionAxis(motion)
+        except ValueError as error:
+            raise ValueError(
+                f"Unsupported motion axis: {motion!r} "
+                f"(expected one of {[axis.value for axis in MotionAxis]})"
+            ) from error
 
     def _resolve_source_direction(
         self,
         classification: ClassificationResult,
         layer: LayerVO,
-        axis: str,
+        axis: MotionAxis | str,
         last_source: dict[str, str],
     ) -> str:
         """Resolve and remember the source direction for one layer axis."""
@@ -234,17 +247,14 @@ class ScriptingCapability(IScriptingProtocol):
         stage_progress: Callable[[str], None] | None = None,
     ) -> ManifestPathVO:
         """Run parse, validation, classification, sequencing, and manifest write."""
-        if stage_progress is not None:
-            stage_progress("parse")
+        emit: Callable[[str], None] = stage_progress or (lambda _stage: None)
+        emit("parse")
         self.validate_psd(file_path)
         layers = self.parse_psd(file_path, options)
-        if stage_progress is not None:
-            stage_progress("classify")
-        if stage_progress is not None:
-            stage_progress("timeline")
+        emit("classify")
+        emit("timeline")
         timeline = self.generate_timeline(layers, options)
-        if stage_progress is not None:
-            stage_progress("manifest")
+        emit("manifest")
         layer_names = {
             self._canonical_layer_id(layer): self._canonical_layer_name(layer)
             for layer in layers

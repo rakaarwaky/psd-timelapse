@@ -6,8 +6,8 @@ import importlib.util
 import logging
 import os
 from collections import OrderedDict
-from collections.abc import Iterable, Sized
-from typing import TYPE_CHECKING, Any, cast
+from collections.abc import Iterable
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from psd_tools.api.layers import Layer
@@ -93,28 +93,12 @@ class CapabilitiesPsdToolsAdapter(IPsdInputProtocol):
     def validate_psd(self, file_path: PsdFilePathVO | str) -> None:
         """Validate one PSD input and raise an actionable error on failure."""
         path = self._resolve_path_str(file_path)
-        if not os.path.isfile(path):
-            raise FileNotFoundError(f"PSD file not found: {path}")
-        if not path.lower().endswith(".psd"):
-            raise PsdValidationError(
-                f"Unsupported file extension. Only .psd is supported: {path}"
-            )
-        if not psd_tools_available():
-            raise RuntimeError("psd-tools dependency is not installed.")
-        try:
-            if self._cached_open_psd(path) is None:
-                raise PsdParseError(f"Invalid or corrupt PSD input: {path}")
-        except (FileNotFoundError, RuntimeError, ValueError, PsdValidationError):
-            raise
-        except Exception as error:
-            raise PsdParseError(f"Invalid or corrupt PSD input: {path}") from error
+        self._open_or_raise(path)
 
     def get_psd_info(self, file_path: PsdFilePathVO | str) -> PsdInfoVO:
         """Return canvas dimensions and total layer count for one PSD."""
         path = self._resolve_path_str(file_path)
-        if not os.path.isfile(path):
-            raise FileNotFoundError(f"PSD file not found: {path}")
-        psd = self._cached_open_psd(path)
+        psd = self._open_or_raise(path)
         top_level = list(psd)
         layer_count = len(list(psd.descendants()))
         return PsdInfoVO(
@@ -207,10 +191,8 @@ class CapabilitiesPsdToolsAdapter(IPsdInputProtocol):
 
     def _load_psd(self, file_path: str) -> list[PsdLayerDataVO]:
         """Parse one PSD into internal layer records used by the active path."""
-        if not os.path.isfile(file_path):
-            raise FileNotFoundError(f"PSD file not found: {file_path}")
         try:
-            psd = self._cached_open_psd(file_path)
+            psd = self._open_or_raise(file_path)
             dtos: list[PsdLayerDataVO] = []
             self._process_layers(psd, dtos, parent_id=None, depth=0)
             return dtos
@@ -218,6 +200,34 @@ class CapabilitiesPsdToolsAdapter(IPsdInputProtocol):
             raise
         except Exception as error:
             raise PsdParseError(f"Invalid or corrupt PSD input: {file_path}") from error
+
+    def _open_or_raise(self, file_path: str) -> Any:
+        """Validate one PSD path and open it, raising actionable errors.
+
+        Single home for the file-exists / extension / dependency / parse
+        validation the three public entry points previously repeated.
+        """
+        if not os.path.isfile(file_path):
+            raise FileNotFoundError(f"PSD file not found: {file_path}")
+        if not file_path.lower().endswith(".psd"):
+            raise PsdValidationError(
+                f"Unsupported file extension. Only .psd is supported: {file_path}"
+            )
+        if not psd_tools_available():
+            raise RuntimeError("psd-tools dependency is not installed.")
+        try:
+            psd = self._cached_open_psd(file_path)
+        except FileNotFoundError:
+            raise
+        except PsdParseError:
+            raise
+        except Exception as error:
+            raise PsdParseError(
+                f"Invalid or corrupt PSD input: {file_path}"
+            ) from error
+        if psd is None:
+            raise PsdParseError(f"Invalid or corrupt PSD input: {file_path}")
+        return psd
 
     def _process_layers(
         self,
@@ -227,7 +237,7 @@ class CapabilitiesPsdToolsAdapter(IPsdInputProtocol):
         depth: int,
     ) -> None:
         """Extract geometry and hierarchy metadata for PSD layers."""
-        total = len(cast(Sized, parent_node)) if hasattr(parent_node, "__len__") else -1
+        total = -1
         logger = logging.getLogger(LOGGER_NAME)
         for index, layer in enumerate(parent_node):
             logger.debug("Parsed layer %d/%d: %s", index, total, layer.name)

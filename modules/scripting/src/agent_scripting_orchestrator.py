@@ -47,49 +47,85 @@ class ScriptingOrchestrator(ScriptingAggregate):
     # ─── Block 2: Module Contract ─────────────────
     def execute(self, request: ScriptingRequestVO) -> ScriptingResponseVO:
         """Dispatch one requested Scripting verb and return its envelope."""
-        cap = self._capability
-        op = request.operation
-        if op is ScriptingOperationVO.PARSE_PSD:
-            if request.psd_path is None:
-                raise ScriptingError("parse_psd requires psd_path")
-            layers = self._psd_input.load_psd_for_input(request.psd_path)
-            return ScriptingResponseVO(operation=op, layers=layers)
-        if op is ScriptingOperationVO.VALIDATE_PSD:
-            if request.psd_path is None:
-                raise ScriptingError("validate_psd requires psd_path")
-            info = cap.validate_psd(request.psd_path)
-            return ScriptingResponseVO(operation=op, psd_info=info)
-        if op is ScriptingOperationVO.CLASSIFY_LAYERS:
-            if request.layers is None:
-                raise ScriptingError("classify_layers requires layers")
-            classifications = cap.classify_layers(request.layers)
-            return ScriptingResponseVO(operation=op, classifications=classifications)
-        if op is ScriptingOperationVO.GENERATE_TIMELINE:
-            if request.layers is None:
-                raise ScriptingError("generate_timeline requires layers")
-            timeline = cap.generate_timeline(request.layers, request.config)
-            return ScriptingResponseVO(operation=op, timeline=timeline)
-        if op is ScriptingOperationVO.GENERATE_MANIFEST:
-            if request.timeline is None:
-                raise ScriptingError("generate_manifest requires timeline")
-            if request.layer_bounds is None:
-                raise ScriptingError("generate_manifest requires layer_bounds")
-            manifest_path = cap.generate_manifest(
-                request.timeline,
-                ManifestContextVO(layer_bounds=request.layer_bounds),
-                request.output_path,
-                request.psd_path,
-            )
-            return ScriptingResponseVO(operation=op, manifest_path=manifest_path)
+        handlers = {
+            ScriptingOperationVO.PARSE_PSD: self._execute_parse_psd,
+            ScriptingOperationVO.VALIDATE_PSD: self._execute_validate_psd,
+            ScriptingOperationVO.CLASSIFY_LAYERS: self._execute_classify_layers,
+            ScriptingOperationVO.GENERATE_TIMELINE: self._execute_generate_timeline,
+            ScriptingOperationVO.GENERATE_MANIFEST: self._execute_generate_manifest,
+            ScriptingOperationVO.ORCHESTRATE: self._execute_orchestrate,
+        }
+        return handlers[request.operation](request)
+
+    def _execute_parse_psd(self, request: ScriptingRequestVO) -> ScriptingResponseVO:
+        """Run the parse_psd verb."""
+        if request.psd_path is None:
+            raise ScriptingError("parse_psd requires psd_path")
+        layers = self._psd_input.load_psd_for_input(request.psd_path)
+        return ScriptingResponseVO(
+            operation=request.operation, layers=layers
+        )
+
+    def _execute_validate_psd(self, request: ScriptingRequestVO) -> ScriptingResponseVO:
+        """Run the validate_psd verb."""
+        if request.psd_path is None:
+            raise ScriptingError("validate_psd requires psd_path")
+        info = self._capability.validate_psd(request.psd_path)
+        return ScriptingResponseVO(operation=request.operation, psd_info=info)
+
+    def _execute_classify_layers(
+        self, request: ScriptingRequestVO
+    ) -> ScriptingResponseVO:
+        """Run the classify_layers verb."""
+        if request.layers is None:
+            raise ScriptingError("classify_layers requires layers")
+        classifications = self._capability.classify_layers(request.layers)
+        return ScriptingResponseVO(
+            operation=request.operation, classifications=classifications
+        )
+
+    def _execute_generate_timeline(
+        self, request: ScriptingRequestVO
+    ) -> ScriptingResponseVO:
+        """Run the generate_timeline verb."""
+        if request.layers is None:
+            raise ScriptingError("generate_timeline requires layers")
+        timeline = self._capability.generate_timeline(request.layers, request.config)
+        return ScriptingResponseVO(operation=request.operation, timeline=timeline)
+
+    def _execute_generate_manifest(
+        self, request: ScriptingRequestVO
+    ) -> ScriptingResponseVO:
+        """Run the generate_manifest verb."""
+        if request.timeline is None:
+            raise ScriptingError("generate_manifest requires timeline")
+        if request.layer_bounds is None:
+            raise ScriptingError("generate_manifest requires layer_bounds")
+        manifest_path = self._capability.generate_manifest(
+            request.timeline,
+            ManifestContextVO(layer_bounds=request.layer_bounds),
+            request.output_path,
+            request.psd_path,
+        )
+        return ScriptingResponseVO(
+            operation=request.operation, manifest_path=manifest_path
+        )
+
+    def _execute_orchestrate(
+        self, request: ScriptingRequestVO
+    ) -> ScriptingResponseVO:
+        """Run the orchestrate verb (the fallthrough of the dispatch)."""
         if request.psd_path is None:
             raise ScriptingError("orchestrate requires psd_path")
-        orch_path = cap.orchestrate(
+        orch_path = self._capability.orchestrate(
             request.psd_path,
             request.config,
             request.output_path,
             request.stage_progress,
         )
-        return ScriptingResponseVO(operation=op, manifest_path=orch_path)
+        return ScriptingResponseVO(
+            operation=request.operation, manifest_path=orch_path
+        )
 
     # ─── Capability seam verbs (delegated by execute) ────────
     def parse_psd(
