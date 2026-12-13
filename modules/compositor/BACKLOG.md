@@ -3,15 +3,15 @@
 FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
-Last Updated: 2026-11-24
+Last Updated: 2026-12-13
 
 ## Progress Overview
 
-State: Done — FR-001..FR-005 shipped and green. Current gate: `uv run --python 3.14 python -m pytest modules/compositor/tests -q` → 142 passed, 13 skipped (2026-11-25). 12 benchmark tests across 6 files run outside the gate since `7950553`. All 10 FRD Test Scenarios carry named tests; the 16th suite, `unit_compositor_photoshop_ui_shell.py` (26 tests), landed with the merged WP-07 shell. `COMP-09` closed at `b3ba94a` (2026-09-17) — the per-frame plane cluster moved out of `agent_compositor_orchestrator.py` into `capabilities_compositor_frame_composition.py` behind `CompositorFrameCompositionProtocol`; the same row was re-opened and re-closed on 2026-10-11 when the file had grown back to 874 lines because `CompositorDebugAggregate` and `DebugAssetBundle` were re-attached to the agent, and that placement drew 14 forbidden-I/O, 1 forbidden-file-I/O and 10 forbidden-console AES405 findings. Both types now live in `capabilities_compositor_debug.py`; the agent is 309 lines and the only findings left on it are the 10 `State assignment outside __init__` run-lifecycle transitions (a checker gap, annotated at `agent_compositor_orchestrator.py:151`) and the repo-wide `Orchestrator has a single execution goal` check. Closed (2026-10-11): `CompositorDebugAggregate` in `capabilities_compositor_debug.py` now inherits both `CompositorDebugAggregateProtocol` and `ICompositorDebugProtocol`, clearing the `AES403 Capability implements no contract protocol` finding. One residual `AES502` remains on `contract_compositor_debug_aggregate.py`: the scanner requires the aggregate contract to be implemented by an `agent_*` file, but `AES405` forbids the filesystem I/O the aggregate owns, so the implementation must live in `capabilities_compositor_debug.py`. This rule collision is a documented scanner defect. `COMP-07` (P0, pipeline-already-running brick) closed at `a5fb0b0` with 3 regression tests in CI. `COMP-06` (X-M1/X-M2 cache bounding) closed — all five raster owners are byte-bounded and per-class. No open P0/P1 work in this module. Two visual-QA proxies remain unautomated (Photoshop-chrome proportions and bounded per-plane frame-to-frame delta, COMP-14); deferred items are COMP-02 (highlight easing) and COMP-13/15 (geometry cap consequence, cancellation-latency watchdog, post-v1.0). Known scanner defect (root `WS-20`): `lint-arwaky-cli scan .` reports AES601 `protocol_count_mismatch` at `modules/compositor/FRD.md` ("declares 9 requirements but 0 protocol classes"). The 10 compositor ABCs live in `modules/shared/src/compositor/contract_*.py`; the rule only counts classes inside `modules/<feature>/`, so the finding disappears when scanning `modules/` directly. Tracked upstream, no in-repo code fix.
+State: Done — FR-001..FR-008 shipped and green. Current gate: `uv run --python 3.14 python -m pytest modules/compositor/tests -q` → 142 passed, 13 skipped (2026-11-25). 12 benchmark tests across 6 files run outside the gate since `7950553`. All 10 FRD Test Scenarios carry named tests; the 16th suite, `unit_compositor_photoshop_ui_shell.py` (26 tests), landed with the merged WP-07 shell. `COMP-09` closed at `b3ba94a` (2026-09-17) — the per-frame plane cluster moved out of `agent_compositor_orchestrator.py` into `capabilities_compositor_frame_composition.py` behind `CompositorFrameCompositionProtocol`; the same row was re-opened and re-closed on 2026-10-11 when the file had grown back to 874 lines because `CompositorDebugAggregate` and `DebugAssetBundle` were re-attached to the agent, and that placement drew 14 forbidden-I/O, 1 forbidden-file-I/O and 10 forbidden-console AES405 findings. Both types now live in `capabilities_compositor_debug.py`; the agent is 309 lines and the only findings left on it are the 10 `State assignment outside __init__` run-lifecycle transitions (a checker gap, annotated at `agent_compositor_orchestrator.py:151`) and the repo-wide `Orchestrator has a single execution goal` check. Closed (2026-10-11): `CompositorDebugAggregate` in `capabilities_compositor_debug.py` now inherits both `CompositorDebugAggregateProtocol` and `ICompositorDebugProtocol`, clearing the `AES403 Capability implements no contract protocol` finding. One residual `AES502` remains on `contract_compositor_debug_aggregate.py`: the scanner requires the aggregate contract to be implemented by an `agent_*` file, but `AES405` forbids the filesystem I/O the aggregate owns, so the implementation must live in `capabilities_compositor_debug.py`. This rule collision is a documented scanner defect. `COMP-07` (P0, pipeline-already-running brick) closed at `a5fb0b0` with 3 regression tests in CI. `COMP-06` (X-M1/X-M2 cache bounding) closed — all five raster owners are byte-bounded and per-class. No open P0/P1 work in this module. Two visual-QA proxies remain unautomated (Photoshop-chrome proportions and bounded per-plane frame-to-frame delta, COMP-14); deferred items are COMP-02 (highlight easing) and COMP-13/15 (geometry cap consequence, cancellation-latency watchdog, post-v1.0). Known scanner defect (root `WS-20`): `lint-arwaky-cli scan .` reports AES601 `protocol_count_mismatch` at `modules/compositor/FRD.md` ("declares 9 requirements but 0 protocol classes"). The 10 compositor ABCs live in `modules/shared/src/compositor/contract_*.py`; the rule only counts classes inside `modules/<feature>/`, so the finding disappears when scanning `modules/` directly. Tracked upstream, no in-repo code fix.
 
 ## Backlog Status
 
-### FR-COMPOSITOR-001: Interaction UI capability
+### FR-COMPOSITOR-001: Interaction UI Capability
 
 | Aspect | Detail |
 |--------|--------|
@@ -21,7 +21,27 @@ State: Done — FR-001..FR-005 shipped and green. Current gate: `uv run --python
 | Risk | None |
 | Updated | 2026-11-24 |
 
-### FR-COMPOSITOR-002: Photoshop UI capability
+### FR-COMPOSITOR-002: Compositor Run Planning Capability
+
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | `capabilities_compositor_run_planning.py` (`CapabilitiesCompositorRunPlanning`) owns `reserve_run_paths`, `read_generated_manifests`, `archive_generated_manifests`, and `validate_frame_timing` behind `ICompositorRunPlanningProtocol`; `unit_compositor_run_planning.py` green.  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-12-13 |
+
+### FR-COMPOSITOR-003: Compositor Scene Assembly Capability
+
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | `capabilities_compositor_scene_assembly.py` owns `resolve_layout` and `assemble_scene` behind `ICompositorSceneAssemblyProtocol`; immutable scene graph rejected on 9:16 mismatch. `unit_compositor_scene_assembly.py` green.  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-12-13 |
+
+### FR-COMPOSITOR-004: Photoshop UI Capability
 
 | Aspect | Detail |
 |--------|--------|
@@ -31,7 +51,7 @@ State: Done — FR-001..FR-005 shipped and green. Current gate: `uv run --python
 | Risk | None |
 | Updated | 2026-11-24 |
 
-### FR-COMPOSITOR-003: Design mockup capability
+### FR-COMPOSITOR-005: Design Mockup Capability
 
 | Aspect | Detail |
 |--------|--------|
@@ -41,37 +61,17 @@ State: Done — FR-001..FR-005 shipped and green. Current gate: `uv run --python
 | Risk | None |
 | Updated | 2026-11-24 |
 
-### FR-COMPOSITOR-004: Canvas mapping capability
+### FR-COMPOSITOR-006: Canvas Mapping Capability
 
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | `unit_compositor_canvas_mapping.py` and `regression_compositor_ui_canvas_scaling.py` green; `read_generated_manifests` now raises a structured `ValueError` naming the missing animator key.  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
+| Done | `capabilities_canvas_mapping.py` owns `build_canvas_mapping` behind `ICanvasMappingProtocol`; `unit_compositor_canvas_mapping.py` and `regression_compositor_ui_canvas_scaling.py` green. Capability-owned mapping errors block stage-2: invalid dimensions, invalid scene origin, non-finite scale, or failed coordinate round-trip raise a mapping error; the abstract method is exercised through `unit_compositor_canvas_mapping.py` rather than a separate error-contract row.  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 | In Progress | None |
 | Risk | None |
-| Updated | 2026-11-24 |
+| Updated | 2026-12-13 |
 
-### FR-COMPOSITOR-005: Camera projection capability
-
-| Aspect | Detail |
-|--------|--------|
-| State | Done |
-| Done | `unit_compositor_camera_projection.py` green inside the 180-test run.  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
-| In Progress | None |
-| Risk | None |
-| Updated | 2026-11-24 |
-
-### FR-COMPOSITOR-006: Canvas mapping capability (error contract)
-
-| Aspect | Detail |
-|--------|--------|
-| State | Done |
-| Done | Capability-owned mapping errors block stage-2. `unit_compositor_canvas_mapping.py` covers invalid-dimension and round-trip rejection.  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
-| In Progress | None |
-| Risk | None |
-| Updated | 2026-11-24 |
-
-### FR-COMPOSITOR-008: Compositor frame composition
+### FR-COMPOSITOR-007: Compositor Frame Composition Capability
 
 | Aspect | Detail |
 |--------|--------|
@@ -81,15 +81,15 @@ State: Done — FR-001..FR-005 shipped and green. Current gate: `uv run --python
 | Risk | None |
 | Updated | 2026-11-24 |
 
-### FR-COMPOSITOR-009: Camera projection (focus tracking and safe-zone clamping)
+### FR-COMPOSITOR-008: Camera Projection Capability
 
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | `SAFE_ZONE_FIT_FACTOR` = 0.92, `SAFE_ZONE_MARGIN_PX` = 24. `unit_compositor_camera_projection.py` green inside the 180-test run.  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
+| Done | `capabilities_camera_projection.py` owns `project_camera` behind `ICameraProjectionProtocol`; `SAFE_ZONE_FIT_FACTOR` = 0.92, `SAFE_ZONE_MARGIN_PX` = 24, `SAFE_ZONE_MARGIN_RATIO` = 0.04, `DOCUMENT_SAFE_INSET_PX` = 12; `unit_compositor_camera_projection.py` green inside the 180-test run. Focus tracking and safe-zone clamping fold into this single capability (the former FR-009 row is obsolete).  Current gate: `python3.14 -m pytest modules/compositor/tests -q --tb=short` → 142 passed, 13 skipped; CPU-backend sandbox test used a test-only EGL/GL loader shim for eager imports. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
 | In Progress | None |
 | Risk | None |
-| Updated | 2026-11-24 |
+| Updated | 2026-12-13 |
 
 ## Reference
 
