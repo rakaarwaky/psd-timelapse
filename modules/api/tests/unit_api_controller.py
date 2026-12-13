@@ -349,24 +349,27 @@ def test_api_start_render_returns_handle() -> None:
     assert body["state"] == PipelineStage.VALIDATING.value
 
 
-def test_api_rejects_second_active_render() -> None:
+def test_api_queues_second_active_render() -> None:
     pipeline = FakePipeline(slow=True)
     client = _client(pipeline)
     started = client.post("/api/renders", json={"input_path": "fixture.psd"}).json()
     response = client.post("/api/renders", json={"input_path": "fixture.psd"})
-    assert response.status_code == 409
-    error = error_envelope(response.json())
-    assert error["code"] == "ACTIVE_JOB_CONFLICT"
+    assert response.status_code == 200
+    body = response.json()
+    assert body["state"] == PipelineStage.QUEUED.value
+    assert body["run_id"] != started["run_id"]
     _release_render(client, started["run_id"])
 
 
-def test_api_conflict_envelope_carries_stage() -> None:
+def test_api_queued_handle_carries_stage() -> None:
     pipeline = FakePipeline(slow=True)
     client = _client(pipeline)
     started = client.post("/api/renders", json={"input_path": "fixture.psd"}).json()
     response = client.post("/api/renders", json={"input_path": "fixture.psd"})
-    error = error_envelope(response.json())
-    assert error["stage"] in {stage.value for stage in PipelineStage}
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == {"run_id", "state", "input_path"}, body
+    assert body["state"] in {stage.value for stage in PipelineStage}
     _release_render(client, started["run_id"])
 
 
