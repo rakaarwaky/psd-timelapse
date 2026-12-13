@@ -5,10 +5,11 @@
 //! resolved before checking containment so a link planted inside a managed
 //! root cannot escape outside it.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::env;
+use std::ffi::OsString;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use crate::taxonomy_logging_constant::LOGGER_NAME;
 use crate::taxonomy_transport_constant::{
@@ -66,42 +67,74 @@ pub fn any_output_allowed() -> bool {
     any_output_allowed_from_map(&env_map)
 }
 
+const MAX_SYMLINK_HOPS: usize = 40;
+const PART_PREFIX: u8 = 0;
+const PART_ROOT: u8 = 1;
+const PART_CUR: u8 = 2;
+const PART_PARENT: u8 = 3;
+const PART_NORMAL: u8 = 4;
+
+fn push_components_front(queue: &mut VecDeque<(u8, OsString)>, path: &Path) {
+    let parts: Vec<(u8, OsString)> = path
+        .components()
+        .map(|component| match component {
+            Component::Prefix(prefix) => (PART_PREFIX, prefix.as_os_str().to_os_string()),
+            Component::RootDir => (PART_ROOT, OsString::new()),
+            Component::CurDir => (PART_CUR, OsString::new()),
+            Component::ParentDir => (PART_PARENT, OsString::new()),
+            Component::Normal(name) => (PART_NORMAL, name.to_os_string()),
+        })
+        .collect();
+    for part in parts.into_iter().rev() {
+        queue.push_front(part);
+    }
+}
+
 /// Resolve `candidate` with symlinks expanded even when the final leaf does not yet exist.
+///
+/// Normalizes `.` and `..` segments explicitly and expands existing or dangling
+/// symlinks up to `MAX_SYMLINK_HOPS` so confinement checks cannot be bypassed.
 #[must_use]
 pub fn resolve_for_write(candidate: &Path) -> PathBuf {
-    if let Ok(canonical) = fs::canonicalize(candidate) {
-        return canonical;
+    let mut queue = VecDeque::new();
+    push_components_front(&mut queue, candidate);
+    if !candidate.is_absolute()
+        && let Ok(cwd) = env::current_dir()
+    {
+        push_components_front(&mut queue, &cwd);
     }
-    let mut missing_tail = Vec::new();
-    let mut cursor = candidate;
-    loop {
-        if let Ok(canonical) = fs::canonicalize(cursor) {
-            let mut resolved = canonical;
-            for part in missing_tail.into_iter().rev() {
-                resolved.push(part);
+
+    let mut resolved = PathBuf::new();
+    let mut hops = 0usize;
+
+    while let Some((kind, value)) = queue.pop_front() {
+        match kind {
+            PART_PREFIX => resolved.push(value),
+            PART_ROOT => resolved.push(Component::RootDir.as_os_str()),
+            PART_CUR => {}
+            PART_PARENT => {
+                resolved.pop();
             }
-            return resolved;
-        }
-        let Some(name) = cursor.file_name() else {
-            return candidate.to_path_buf();
-        };
-        missing_tail.push(name.to_os_string());
-        let Some(parent) = cursor.parent() else {
-            return candidate.to_path_buf();
-        };
-        if parent.as_os_str().is_empty() {
-            let base = env::current_dir()
-                .ok()
-                .and_then(|cwd| fs::canonicalize(cwd).ok())
-                .unwrap_or_else(|| PathBuf::from("."));
-            let mut resolved = base;
-            for part in missing_tail.into_iter().rev() {
-                resolved.push(part);
+            PART_NORMAL => {
+                resolved.push(&value);
+                if hops < MAX_SYMLINK_HOPS
+                    && let Ok(meta) = fs::symlink_metadata(&resolved)
+                    && meta.file_type().is_symlink()
+                    && let Ok(target) = fs::read_link(&resolved)
+                {
+                    hops += 1;
+                    resolved.pop();
+                    if target.is_absolute() {
+                        resolved.clear();
+                    }
+                    push_components_front(&mut queue, &target);
+                }
             }
-            return resolved;
+            _ => {}
         }
-        cursor = parent;
     }
+
+    resolved
 }
 
 /// Return the first canonicalized managed root that contains `resolved`, or `None`.

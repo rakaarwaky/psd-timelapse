@@ -24,6 +24,9 @@ uuid.workspace = true
 [dev-dependencies]
 tempfile.workspace = true
 
+[lints]
+workspace = true
+
 [[bench]]
 name = "bench_shared_vo"
 harness = false

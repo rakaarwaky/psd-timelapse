@@ -5,6 +5,7 @@
 
 use std::collections::HashMap;
 use std::env;
+use std::net::IpAddr;
 
 use crate::taxonomy_transport_constant::{
     API_CORS_ORIGINS_ENV_VAR, HOSTED_PROFILE_ENV_VAR, LOOPBACK_API_HOSTS, TRUTHY_ENV_VALUES,
@@ -18,7 +19,16 @@ pub fn is_loopback_host(host: &str) -> bool {
     if WILDCARD_HOSTS.contains(&normalized.as_str()) {
         return false;
     }
-    LOOPBACK_API_HOSTS.contains(&normalized.as_str()) || normalized.starts_with("127.")
+    if LOOPBACK_API_HOSTS.contains(&normalized.as_str()) {
+        return true;
+    }
+    let unbracketed = normalized
+        .strip_prefix('[')
+        .and_then(|s| s.strip_suffix(']'))
+        .unwrap_or(normalized.as_str());
+    unbracketed
+        .parse::<IpAddr>()
+        .is_ok_and(|ip| ip.is_loopback())
 }
 
 /// Parse extra browser CORS origins from an explicit environment map, dropping `*`.
@@ -46,6 +56,11 @@ fn parse_cors_origins(raw: &str) -> Vec<String> {
         .collect()
 }
 
+fn is_truthy(raw: &str) -> bool {
+    let normalized = raw.trim().to_ascii_lowercase();
+    TRUTHY_ENV_VALUES.contains(&normalized.as_str())
+}
+
 /// Return `true` when the hosted profile flag is enabled in `env_map`.
 #[must_use]
 pub fn hosted_profile_enabled_from_map(env_map: &HashMap<String, String>) -> bool {
@@ -53,14 +68,12 @@ pub fn hosted_profile_enabled_from_map(env_map: &HashMap<String, String>) -> boo
         .get(HOSTED_PROFILE_ENV_VAR)
         .map(String::as_str)
         .unwrap_or_default();
-    let normalized = raw.trim().to_ascii_lowercase();
-    TRUTHY_ENV_VALUES.contains(&normalized.as_str())
+    is_truthy(raw)
 }
 
 /// Return `true` when the operator approved serving beyond loopback (`PSD_TIMELAPSE_HOSTED`).
 #[must_use]
 pub fn hosted_profile_enabled() -> bool {
     let raw = env::var(HOSTED_PROFILE_ENV_VAR).unwrap_or_default();
-    let normalized = raw.trim().to_ascii_lowercase();
-    TRUTHY_ENV_VALUES.contains(&normalized.as_str())
+    is_truthy(&raw)
 }

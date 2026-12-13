@@ -27,12 +27,10 @@ fn configured_env(name: &str) -> String {
 }
 
 fn constant_time_equals(expected: &str, provided: &str) -> bool {
-    let expected_bytes = expected.as_bytes();
-    let provided_bytes = provided.as_bytes();
-    if expected_bytes.len() != provided_bytes.len() {
-        return false;
-    }
-    bool::from(ConstantTimeEq::ct_eq(expected_bytes, provided_bytes))
+    bool::from(ConstantTimeEq::ct_eq(
+        expected.as_bytes(),
+        provided.as_bytes(),
+    ))
 }
 
 /// Return `true` when the `Authorization` header carries `expected_token`.
@@ -102,6 +100,8 @@ pub fn has_parent_traversal(raw_path: &str) -> bool {
 }
 
 /// Hash a plaintext password using PBKDF2-HMAC-SHA256 (`pbkdf2_sha256$<iter>$<salt_b64>$<hash_b64>`).
+///
+/// This is the preferred format for new password hashes (including `PSD_AUTH_PASSWORD_HASH`).
 pub fn hash_password(password: &str) -> io::Result<String> {
     let mut salt = [0u8; PBKDF2_SALT_BYTES];
     getrandom::getrandom(&mut salt)
@@ -131,6 +131,17 @@ pub fn verify_password(password: &str, stored_hash: &str) -> bool {
     false
 }
 
+fn verify_pbkdf2_digest(password: &str, salt: &[u8], iterations: u32, expected: &[u8]) -> bool {
+    if salt.is_empty() || iterations == 0 || expected.len() != PBKDF2_KEY_LEN {
+        return false;
+    }
+    let mut derived = [0u8; PBKDF2_KEY_LEN];
+    if pbkdf2::<Hmac<Sha256>>(password.as_bytes(), salt, iterations, &mut derived).is_err() {
+        return false;
+    }
+    bool::from(ConstantTimeEq::ct_eq(derived.as_slice(), expected))
+}
+
 fn verify_pbkdf2_sha256(password: &str, rest: &str) -> bool {
     let mut parts = rest.split('$');
     let (Some(iter_str), Some(salt_b64), Some(hash_b64), None) =
@@ -141,26 +152,13 @@ fn verify_pbkdf2_sha256(password: &str, rest: &str) -> bool {
     let Ok(iterations) = iter_str.parse::<u32>() else {
         return false;
     };
-    if iterations == 0 {
-        return false;
-    }
     let (Ok(salt), Ok(expected)) = (
         Engine::decode(&STANDARD, salt_b64),
         Engine::decode(&STANDARD, hash_b64),
     ) else {
         return false;
     };
-    if expected.is_empty() {
-        return false;
-    }
-    let mut derived = vec![0u8; expected.len()];
-    if pbkdf2::<Hmac<Sha256>>(password.as_bytes(), &salt, iterations, &mut derived).is_err() {
-        return false;
-    }
-    bool::from(ConstantTimeEq::ct_eq(
-        derived.as_slice(),
-        expected.as_slice(),
-    ))
+    verify_pbkdf2_digest(password, &salt, iterations, &expected)
 }
 
 fn verify_pbkdf2_hex(password: &str, rest: &str) -> bool {
@@ -172,16 +170,5 @@ fn verify_pbkdf2_hex(password: &str, rest: &str) -> bool {
     let (Ok(salt), Ok(expected)) = (hex::decode(salt_hex), hex::decode(digest_hex)) else {
         return false;
     };
-    if expected.is_empty() {
-        return false;
-    }
-    let mut derived = vec![0u8; expected.len()];
-    if pbkdf2::<Hmac<Sha256>>(password.as_bytes(), &salt, PBKDF2_ITERATIONS, &mut derived).is_err()
-    {
-        return false;
-    }
-    bool::from(ConstantTimeEq::ct_eq(
-        derived.as_slice(),
-        expected.as_slice(),
-    ))
+    verify_pbkdf2_digest(password, &salt, PBKDF2_ITERATIONS, &expected)
 }
