@@ -51,16 +51,6 @@ State: Done — FR-RENDERER-001..FR-RENDERER-005 shipped. Local CPU subset: 113 
 | Risk | None |
 | Updated | 2026-11-24 |
 
-### FR-RENDERER-005: Rasterizer clipping (corrected)
-
-| Aspect | Detail |
-|--------|--------|
-| State | Done |
-| Done | FR-RENDERER-003's description and business rules no longer credit the rasterizer with clipping; `CompositedSceneVO.clip_bounds` and `SceneFrame.clip_bounds` are deleted along with their five constructor sites, and compositor FRD FR-RENDERER-005's `SceneFrame` output drops the clip-bounds term. Design-only clipping is compositor-side silhouette masking, held by the compositor silhouette test (`test_design_only_clipping_never_clips_non_design_planes` in `tests/unit_renderer_frame_rasterizer.py`).  Local CPU subset: 113 passed, 21 skipped, 2 EGL probes deselected. Native gate: [Nightly GPU job 138409831280](https://github.com/rakaarwaky/psd-timelapse/actions/runs/45383930479/job/138409831280) passed all 14 GPU-path tests with zero skips, including both surfaceless probes. The local CPU run used a test-only EGL/GL loader shim for eager imports only. Evidence commit: [ab2aab4](https://github.com/rakaarwaky/psd-timelapse/commit/ab2aab4474abe4a23bd5bbcf47eb7fef2b2f4c1a). |
-| In Progress | None |
-| Risk | None |
-| Updated | 2026-11-24 |
-
 ## Reference
 
 | Artifact | Purpose | Link |
