@@ -9,7 +9,7 @@ single-entry-point) and injects this capability's protocol.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from threading import Lock
 
@@ -134,12 +134,20 @@ class CompositorCapability(ICompositorProtocol):
         st = self._state
         st.cancel_requested = True
 
-    def prepare_scene(self, psd_path: Path, work_dir: Path) -> CompositedSceneVO:
+    def prepare_scene(
+        self,
+        psd_path: Path,
+        work_dir: Path,
+        *,
+        background: str | None = None,
+    ) -> CompositedSceneVO:
         """Plan manifests and resolve the run-static scene description."""
         # The start of a logical run clears a previous run's cancellation.
         self._acquire_run(new_run=True)
         try:
-            return self._execute_preparation(psd_path, work_dir)
+            if background is None:
+                return self._execute_preparation(psd_path, work_dir)
+            return self._execute_preparation(psd_path, work_dir, background=background)
         finally:
             self._release_run()
 
@@ -227,7 +235,13 @@ class CompositorCapability(ICompositorProtocol):
             )
         return source_path
 
-    def _execute_preparation(self, psd_path: Path, work_dir: Path) -> CompositedSceneVO:
+    def _execute_preparation(
+        self,
+        psd_path: Path,
+        work_dir: Path,
+        *,
+        background: str | None = None,
+    ) -> CompositedSceneVO:
         self._guard_idle_stage()
         planning = self._run_planning
         assembler = self._scene_assembly
@@ -248,8 +262,15 @@ class CompositorCapability(ICompositorProtocol):
             total=timing.total_frames,
             message="Resolving scene layout",
         )
-        layout = assembler.resolve_layout(paths, manifests, self._config)
-        return assembler.assemble_scene(paths, manifests, timing, layout, self._config)
+        effective_config = (
+            self._config
+            if background is None
+            else replace(self._config, background=background)
+        )
+        layout = assembler.resolve_layout(paths, manifests, effective_config)
+        return assembler.assemble_scene(
+            paths, manifests, timing, layout, effective_config
+        )
 
     def _guard_idle_stage(self) -> None:
         active_stages = {

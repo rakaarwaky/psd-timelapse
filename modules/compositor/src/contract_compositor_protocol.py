@@ -168,7 +168,13 @@ class ICompositorProtocol(ABC):
         """Request cancellation at the next safe sequential boundary."""
 
     @abstractmethod
-    def prepare_scene(self, psd_path: Path, work_dir: Path) -> CompositedSceneVO:
+    def prepare_scene(
+        self,
+        psd_path: Path,
+        work_dir: Path,
+        *,
+        background: str | None = None,
+    ) -> CompositedSceneVO:
         """Plan manifests and resolve the run-static scene description.
 
         Raises:

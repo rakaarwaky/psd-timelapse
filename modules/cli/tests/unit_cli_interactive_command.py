@@ -58,11 +58,20 @@ def test_unknown_option_prints_error_then_exit(monkeypatch) -> None:
 
 
 def test_help_option_lists_cli_equivalents(monkeypatch) -> None:
-    _feed(monkeypatch, ["7", "0"])
+    _feed(monkeypatch, ["6", "0"])
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
         assert run_studio() == 0
-    assert "psd-timelapse render -i" in buffer.getvalue()
+    out = buffer.getvalue()
+    assert "psd render -i" in out
+    assert "scripting" not in out
+    assert "animator" not in out
+
+
+def test_menu_only_exposes_non_interactive_commands() -> None:
+    studio = _studio()
+    labels = [desc.split(":")[0].strip() for _num, _letter, desc, _fn in studio._menu_rows()]
+    assert labels == ["render", "job", "debug", "account", "init", "help"]
 
 
 def test_scripting_manifest_flow_writes_file(monkeypatch, tmp_path: Path) -> None:
@@ -78,7 +87,7 @@ def test_scripting_manifest_flow_writes_file(monkeypatch, tmp_path: Path) -> Non
     )
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
-        code = studio.run_once("2")
+        code = studio.action_scripting_manifest()
     assert code == 0
     assert target.is_file()
 
@@ -174,9 +183,9 @@ def test_letter_mnemonic_and_number_reach_the_same_action(monkeypatch) -> None:
     _feed(monkeypatch, [])
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
-        assert studio.run_once("h") == studio.run_once("7") == 0
+        assert studio.run_once("h") == studio.run_once("6") == 0
     out = buffer.getvalue()
-    assert out.count("psd-timelapse render -i") == 2
+    assert out.count("psd render -i") == 2
 
 
 def test_unknown_option_via_letter_still_reports(monkeypatch) -> None:
@@ -193,10 +202,10 @@ def test_failed_action_prints_taxonomy_code_not_bare_message(monkeypatch) -> Non
     def _boom() -> int:
         raise FileNotFoundError("/nope/missing.psd")
 
-    monkeypatch.setattr(studio, "action_validate", _boom)
+    monkeypatch.setattr(studio, "action_debug", _boom)
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
-        assert studio.run_once("4") == 1
+        assert studio.run_once("3") == 1
     out = buffer.getvalue()
     assert "missing-file" in out
     assert "! Error:" not in out  # the discarded-taxonomy format is gone
@@ -208,10 +217,10 @@ def test_taxonomy_error_is_reported_and_loop_survives(monkeypatch) -> None:
     def _boom() -> int:
         raise PsdValidationError("no layers found")
 
-    monkeypatch.setattr(studio, "action_validate", _boom)
+    monkeypatch.setattr(studio, "action_debug", _boom)
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
-        assert studio.run_once("4") == 1
+        assert studio.run_once("3") == 1
     out = buffer.getvalue()
     assert "validation-failed" in out
     with contextlib.redirect_stdout(buffer):
@@ -225,10 +234,10 @@ def test_cli_domain_error_is_caught_like_a_builtin(monkeypatch) -> None:
     def _boom() -> int:
         raise CliExecutionError("pipeline wedged")
 
-    monkeypatch.setattr(studio, "action_validate", _boom)
+    monkeypatch.setattr(studio, "action_debug", _boom)
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
-        assert studio.run_once("4") == 1
+        assert studio.run_once("3") == 1
     assert "execution-failed" in buffer.getvalue()
 
 
@@ -267,3 +276,142 @@ def test_directory_output_is_rejected_and_reprompted(
     assert result.value == str((tmp_path / "manifest.json").resolve())
     out = buffer.getvalue()
     assert "is a directory" in out
+
+
+def test_render_flag_picker_forwards_selected_flags(
+    monkeypatch, tmp_path: Path
+) -> None:
+    studio = build_studio()
+    studio._session.current_psd = PsdFilePathVO(value=str(FIXTURE))
+    captured: dict[str, object] = {}
+
+    def _fake_run_start(
+        input_path: str,
+        output_path: str | None = None,
+        *,
+        wait: bool = False,
+        raster_backend: str | None = None,
+        progress_callback=None,
+        png_sequence: bool = False,
+        background: str | None = None,
+    ) -> int:
+        captured.update(
+            {
+                "input_path": input_path,
+                "output_path": output_path,
+                "wait": wait,
+                "raster_backend": raster_backend,
+                "png_sequence": png_sequence,
+                "background": background,
+            }
+        )
+        return 0
+
+    monkeypatch.setattr(studio._system_command, "run_start", _fake_run_start)
+    out_file = tmp_path / "out.mp4"
+    _feed(
+        monkeypatch,
+        [
+            "",  # reuse current PSD
+            str(out_file),  # -o
+            "2",  # --cpu
+            "2",  # --white
+            "2",  # --png
+            "2",  # async (wait=False)
+            "",  # --config (auto)
+            "y",  # confirm
+        ],
+    )
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        assert studio.run_once("r") == 0
+    assert captured == {
+        "input_path": str(FIXTURE),
+        "output_path": str(out_file.resolve()),
+        "wait": False,
+        "raster_backend": "cpu",
+        "png_sequence": True,
+        "background": "white",
+    }
+    assert "--cpu --white --png" in " ".join(_strip_ansi(buffer.getvalue()).split())
+
+
+def test_job_menu_dispatches_list_status_and_cancel(monkeypatch) -> None:
+    studio = build_studio()
+    calls: list[tuple[str, str | None]] = []
+    monkeypatch.setattr(
+        studio._system_command,
+        "run_job_list",
+        lambda: calls.append(("list", None)) or 0,
+    )
+    monkeypatch.setattr(
+        studio._system_command,
+        "run_status",
+        lambda run_id=None: calls.append(("status", run_id)) or 0,
+    )
+    monkeypatch.setattr(
+        studio._system_command,
+        "run_cancel",
+        lambda run_id=None: calls.append(("cancel", run_id)) or 0,
+    )
+    _feed(monkeypatch, ["list", "status", "run-123", "cancel", "run-456"])
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        assert studio.run_once("j") == 0
+        assert studio.run_once("2") == 0
+        assert studio.run_once("j") == 0
+    assert calls == [
+        ("list", None),
+        ("status", "run-123"),
+        ("cancel", "run-456"),
+    ]
+
+
+def test_debug_menu_dispatches_inspect_and_mockup(monkeypatch, tmp_path: Path) -> None:
+    studio = build_studio()
+    studio._session.current_psd = PsdFilePathVO(value=str(FIXTURE))
+    calls: list[tuple[str, object]] = []
+    assert studio._debug_command is not None
+    monkeypatch.setattr(
+        studio._debug_command,
+        "run_inspect",
+        lambda psd, as_json=False: calls.append(("inspect", as_json)) or 0,
+    )
+    monkeypatch.setattr(
+        studio._debug_command,
+        "run_mockup",
+        lambda psd, frame_index=None, output_dir=None, contact_sheet=False: (
+            calls.append(("mockup", (frame_index, output_dir, contact_sheet))) or 0
+        ),
+    )
+    _feed(
+        monkeypatch,
+        [
+            "inspect",
+            "",  # reuse current PSD
+            "--json",
+            "mockup",
+            "",  # reuse current PSD
+            "12",  # -f 12
+            str(tmp_path),  # -o tmp_path
+            "--contact-sheet",
+        ],
+    )
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        assert studio.run_once("d") == 0
+        assert studio.run_once("3") == 0
+    assert calls == [
+        ("inspect", True),
+        ("mockup", (12, tmp_path.resolve(), True)),
+    ]
+
+
+def test_init_and_account_list_menu_dispatch(monkeypatch, tmp_path: Path) -> None:
+    studio = build_studio()
+    _feed(monkeypatch, [str(tmp_path), "list"])
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        assert studio.run_once("5") == 0
+        assert studio.run_once("4") == 0
+    assert (tmp_path / ".psdtimelapse").exists()

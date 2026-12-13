@@ -137,9 +137,17 @@ class CompositorOrchestrator(CompositorAggregate):
         """Request cancellation at the next safe sequential boundary."""
         self._capability.cancel()
 
-    def prepare_scene(self, psd_path: Path, work_dir: Path) -> CompositedSceneVO:
+    def prepare_scene(
+        self,
+        psd_path: Path,
+        work_dir: Path,
+        *,
+        background: str | None = None,
+    ) -> CompositedSceneVO:
         """Plan manifests and resolve the run-static scene description."""
-        return self._capability.prepare_scene(psd_path, work_dir)
+        return self._capability.prepare_scene(
+            psd_path, work_dir, background=background
+        )
 
     def iter_frames(self, scene: CompositedSceneVO) -> Iterator[SceneFrame]:
         """Yield immutable frame descriptors on demand in monotonic order."""

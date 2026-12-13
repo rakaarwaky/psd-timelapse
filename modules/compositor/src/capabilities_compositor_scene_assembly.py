@@ -37,6 +37,7 @@ from modules.compositor.src.utility_scene_geometry import (
 from modules.compositor.src.utility_scene_planes import (
     build_document_canvas_plane,
     build_workspace_background_plane,
+    resolve_background_color,
 )
 from modules.compositor.src.utility_texture_registry import store_texture
 from modules.shared.src.taxonomy_pipeline_state_vo import PsdToMp4Config
@@ -114,7 +115,10 @@ class CapabilitiesCompositorSceneAssembly(ICompositorSceneAssemblyProtocol):
         mapping = layout.frame_mapping
         canvas_scale = mapping.output_plane_world_scale(plane_z=DOCUMENT_CANVAS_PLANE_Z)
         background_plane, canvas_plane = self._store_base_planes(
-            paths.scene_tex_dir, output_size, canvas_scale
+            paths.scene_tex_dir,
+            output_size,
+            canvas_scale,
+            resolve_background_color(config.background),
         )
         return CompositedSceneVO(
             source_path=paths.source_path,
@@ -187,9 +191,16 @@ class CapabilitiesCompositorSceneAssembly(ICompositorSceneAssemblyProtocol):
         texture_dir: Path,
         output_size: tuple[int, int],
         canvas_scale: float,
+        background_color: tuple[int, int, int, int] | None = None,
     ) -> tuple[SceneLayer, SceneLayer]:
         """Persist and wrap the static background and document-canvas planes."""
-        background_plane = build_workspace_background_plane(texture_dir, output_size)
+        background_plane = (
+            build_workspace_background_plane(texture_dir, output_size)
+            if background_color is None
+            else build_workspace_background_plane(
+                texture_dir, output_size, background_color
+            )
+        )
         store_texture(background_plane.texture_path, background_plane.image_data)
         canvas_plane = build_document_canvas_plane(
             texture_dir, output_size, canvas_scale

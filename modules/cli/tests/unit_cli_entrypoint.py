@@ -9,6 +9,8 @@ import subprocess  # nosec B404
 import sys
 from pathlib import Path
 
+import pytest
+
 import modules.root_cli_main_entry as entrypoint
 from modules.shared.src.taxonomy_common_vo import FilePath
 
@@ -18,6 +20,18 @@ def test_help_returns_zero_and_contains_actual_commands(capsys) -> None:
     assert entrypoint.main(["--help"]) == 0
     output = capsys.readouterr().out
     assert "render -i" in output
+    assert "--black" in output
+    assert "--white" in output
+    assert "--gray" in output
+
+
+def test_render_help_returns_zero_and_lists_background_flags(capsys) -> None:
+    """render --help exits 0 and prints usage including background flags."""
+    assert entrypoint.main(["render", "--help"]) == 0
+    output = capsys.readouterr().out
+    assert "--black" in output
+    assert "--white" in output
+    assert "--gray" in output
     assert "job list" in output
     assert "job status" in output
     assert "job cancel" in output
@@ -317,6 +331,7 @@ def test_render_start_accepts_png_flag(tmp_path: Path, monkeypatch) -> None:
             progress_callback=None,
             png_sequence: bool = False,
             raster_backend: str | None = None,
+            background: str | None = None,
         ) -> int:
             calls.append(
                 {
@@ -325,6 +340,7 @@ def test_render_start_accepts_png_flag(tmp_path: Path, monkeypatch) -> None:
                     "wait": wait,
                     "progress_callback": progress_callback,
                     "png_sequence": png_sequence,
+                    "background": background,
                 }
             )
             return 0
@@ -345,3 +361,64 @@ def test_render_start_accepts_png_flag(tmp_path: Path, monkeypatch) -> None:
     assert entrypoint.main(["render", "-i", str(psd), "--png"]) == 0
     assert calls[0]["png_sequence"] is True
     assert calls[0]["input_path"] == str(psd)
+    assert calls[0]["background"] is None
+
+
+@pytest.mark.parametrize(
+    ("flag", "expected"),
+    [
+        ("--black", "black"),
+        ("--white", "white"),
+        ("--gray", "gray"),
+    ],
+)
+def test_render_start_accepts_background_flags(
+    tmp_path: Path, monkeypatch, flag: str, expected: str
+) -> None:
+    """--black, --white, and --gray forward background to SystemCommand.run_start."""
+    calls: list[dict[str, object]] = []
+
+    class _FakeSystemCommand:
+        def __init__(self, orchestrator) -> None:
+            self._orchestrator = orchestrator
+
+        def run_start(
+            self,
+            input_path: str,
+            output_path: str | None = None,
+            *,
+            wait: bool = False,
+            progress_callback=None,
+            png_sequence: bool = False,
+            raster_backend: str | None = None,
+            background: str | None = None,
+        ) -> int:
+            calls.append({"background": background})
+            return 0
+
+    monkeypatch.setattr(entrypoint, "SystemCommand", _FakeSystemCommand)
+    monkeypatch.delenv("PSD_TIMELAPSE_CONFIG", raising=False)
+    import modules.root_cli_main_entry as entrypoint_module
+
+    monkeypatch.setattr(
+        entrypoint_module,
+        "_system_container",
+        lambda config_path: type(
+            "_Container", (), {"orchestrator": object()}
+        )(),
+    )
+    psd = tmp_path / "fixture.psd"
+    psd.write_bytes(b"")
+    assert entrypoint.main(["render", "-i", str(psd), flag]) == 0
+    assert calls[0]["background"] == expected
+
+
+def test_render_start_rejects_conflicting_background_flags(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    """Passing more than one of --black, --white, --gray fails with usage error."""
+    monkeypatch.delenv("PSD_TIMELAPSE_CONFIG", raising=False)
+    psd = tmp_path / "fixture.psd"
+    psd.write_bytes(b"")
+    assert entrypoint.main(["render", "-i", str(psd), "--black", "--white"]) == 2
+    assert "--black" in capsys.readouterr().out
