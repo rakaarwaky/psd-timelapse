@@ -80,7 +80,6 @@ class SceneLayer:
     mask_texture_path: str | None = None
     visible: bool = True
     image_data: object | None = None
-    ui_composite: tuple[object, tuple[int, int]] | None = None
 
     def __post_init__(self) -> None:
         if not self.layer_id.strip():

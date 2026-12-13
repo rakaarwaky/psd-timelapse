@@ -4,7 +4,7 @@
 
 ## Feature Overview
 
-The Debug module owns the visual-debug composition surface: rendering a single transparent Photoshop UI shell frame, mockup debug frames with safe-area overlays and optional contact sheets, isolated cursor overlay frames, and safe-area inspection audits. It is a first-class member with its own `DebugContainer` (AES505) that wires the composition capability, the scripting and animator aggregates, and three compositor capabilities (Design Mockup, Photoshop UI, Interaction UI) together.
+The Debug module owns the visual-debug composition surface: rendering mockup debug frames with safe-area overlays and optional contact sheets, isolated cursor overlay frames, and safe-area inspection audits. It is a first-class member with its own `DebugContainer` (AES505) that wires the composition capability, the scripting and animator aggregates, and two compositor capabilities (Design Mockup, Interaction UI) together.
 
 ```text
 DebugContainer (AES505)
@@ -12,7 +12,7 @@ DebugContainer (AES505)
   +-- DebugAggregateImpl            (frame composition, contact sheets)
   +-- ScriptingContainer.orchestrator
   +-- AnimatorContainer.orchestrator
-  +-- Compositor capabilities: DesignMockup, PhotoshopUI, InteractionUI
+  +-- Compositor capabilities: DesignMockup, InteractionUI
        |
        v
   DebugOrchestrator (DebugAggregate, AES402)

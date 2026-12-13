@@ -347,33 +347,6 @@ def _debug_inspect(debug_cmd: DebugCommand, subargs: list[str]) -> int:
     return debug_cmd.run_inspect(PsdFilePathVO(value=file_path), as_json=as_json)
 
 
-def _debug_ui(debug_cmd: DebugCommand, subargs: list[str]) -> int:
-    """Render Photoshop UI shell debug frames for a PSD file."""
-    if not subargs:
-        raise CliUsageError(
-            "Usage: debug ui <file.psd> [-f|--frame index] [-o|--output path]"
-        )
-    file_path = _require_file(subargs[0])
-    frame_idx = 0
-    output_path: Path | None = None
-    i = 1
-    while i < len(subargs):
-        if subargs[i] in {"-f", "--frame"} and i + 1 < len(subargs):
-            frame_idx = int(subargs[i + 1])
-            i += 2
-        elif subargs[i] in {"-o", "--output"} and i + 1 < len(subargs):
-            output_path = Path(subargs[i + 1])
-            i += 2
-        else:
-            raise CliUsageError(
-                f"Unknown argument: {subargs[i]}. "
-                "Usage: debug ui <file.psd> [-f|--frame index] [-o|--output path]"
-            )
-    return debug_cmd.run_ui(
-        PsdFilePathVO(value=file_path), frame_index=frame_idx, output_path=output_path
-    )
-
-
 def _debug_mockup(debug_cmd: DebugCommand, subargs: list[str]) -> int:
     """Render design mockup debug frames with optional contact sheet."""
     if not subargs:
@@ -439,7 +412,6 @@ def _debug_cursor(debug_cmd: DebugCommand, subargs: list[str]) -> int:
 
 _DEBUG_SUBCOMMAND_RUNNERS: dict[str, Callable[[DebugCommand, list[str]], int]] = {
     "inspect": _debug_inspect,
-    "ui": _debug_ui,
     "mockup": _debug_mockup,
     "cursor": _debug_cursor,
 }
@@ -449,7 +421,7 @@ def _cmd_debug(args: list[str]) -> int:
     """Dispatch visual debugging and safe-area auditing."""
     if not args:
         raise CliUsageError(
-            "Usage: debug <mockup|ui|cursor|inspect> <file.psd> [options]"
+            "Usage: debug <mockup|cursor|inspect> <file.psd> [options]"
         )
 
     subcommand = args[0]

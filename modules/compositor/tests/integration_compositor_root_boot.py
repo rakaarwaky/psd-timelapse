@@ -7,7 +7,6 @@ from modules.compositor.src.contract_compositor_protocol import (
     ICanvasMappingProtocol,
     IDesignMockupProtocol,
     IInteractionUIProtocol,
-    IPhotoshopUIProtocol,
 )
 from modules.compositor.src.root_compositor_container import CompositorContainer
 from modules.scripting.src.contract_scripting_aggregate import (
@@ -24,6 +23,5 @@ def test_cli_composition_root_resolves_all_injected_dependencies() -> None:
     assert isinstance(container.animator, AnimatorAggregate)
     assert isinstance(container.canvas_mapping, ICanvasMappingProtocol)
     assert isinstance(container.interaction_ui, IInteractionUIProtocol)
-    assert isinstance(container.photoshop_ui, IPhotoshopUIProtocol)
     assert isinstance(container.design_mockup, IDesignMockupProtocol)
     assert isinstance(container.camera_projection, ICameraProjectionProtocol)

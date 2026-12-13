@@ -51,7 +51,6 @@ def _aggregate(tmp_path: Path) -> DebugAggregateImpl:
         scripting=scripting,
         animator=animator,
         design_mockup=design_mockup,
-        photoshop_ui=MagicMock(),
         interaction_ui=interaction_ui,
         debug_inspection=MagicMock(),
     )

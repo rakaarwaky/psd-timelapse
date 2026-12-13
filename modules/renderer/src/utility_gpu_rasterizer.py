@@ -522,17 +522,9 @@ def _upload_and_draw_layers(
             resolve_fn=_resolve_pixels,
         )
         _draw_scene_layer(layer, locations, texture_size)
-        # UI composite: draw the rows strip as a small quad at the offset
-        # position within the shell's texture space.  This replaces the
-        # per-frame CPU shell.copy() + alpha_composite(rows) step.
-        _draw_ui_composite(layer, locations, textures_to_delete, width, height)
 
 
-# ─── UI composite (extracted, AES301) ───────────────────────
-from modules.renderer.src.taxonomy_renderer_ui_composite_vo import (
-    draw_ui_composite as _draw_ui_composite,
-)
-
+# ─── UI composite (removed) ───────────────
 
 def render_frame(
     scene_frame: SceneFrame,
@@ -771,7 +763,6 @@ def render_batch_np(
                     resolve_fn=_resolve_pixels,
                 )
                 _draw_scene_layer(layer, locations, texture_size)
-                _draw_ui_composite(layer, locations, textures_to_delete, width, height)
             glFinish()
             images.append(_read_frame_to_numpy(width, height))
 

@@ -18,10 +18,6 @@ from modules.renderer.src.taxonomy_renderer_gpu_interp_vo import (
 from modules.renderer.src.taxonomy_renderer_pbo_vo import (
     RendererPboHelper,
 )
-from modules.renderer.src.taxonomy_renderer_ui_composite_vo import (
-    RendererUiCompositeHelper,
-    draw_ui_composite,
-)
 from modules.renderer.src.taxonomy_renderer_vo import FrameBufferBytesVO
 from modules.renderer.src.utility_camera_relative_motion_blur import (
     accumulate_linear_light,
@@ -65,15 +61,13 @@ class CapabilitiesFrameRasterizer(IFrameRasterizerProtocol):
     # Inbound references for the AES501 orphan scanner: the GPU helper
     # namespaces extracted from ``utility_gpu_rasterizer`` (AES301 size budget)
     # keep process-global state out of capability files, so the capability
-    # layer is the discovery point the draw pass, PBO readback ring, UI
-    # composite quad, and interpolated-batch primitive documented on
-    # :class:`CapabilitiesFrameRasterizer` must be reachable from.
+    # layer is the discovery point the PBO readback ring and interpolated-batch
+    # primitive documented on :class:`CapabilitiesFrameRasterizer` must be
+    # reachable from.
     _GPU_DRAW_HELPERS = (
         GpuInterpBatch,
         render_batch_interp,
         RendererPboHelper,
-        RendererUiCompositeHelper,
-        draw_ui_composite,
     )
 
     def __init__(

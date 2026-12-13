@@ -26,7 +26,6 @@ from modules.animator.src.utility_animator_silk_easing import silk_ease
 from modules.compositor.src.contract_compositor_protocol import (
     IDesignMockupProtocol,
     IInteractionUIProtocol,
-    IPhotoshopUIProtocol,
 )
 from modules.compositor.src.taxonomy_compositor_constant import (
     DEFAULT_CAMERA_DISTANCE,
@@ -131,14 +130,12 @@ class DebugAggregateImpl(DebugAggregate, IDebugInspectionProtocol):
         scripting: IScriptingProtocol,
         animator: IAnimatorProtocol,
         design_mockup: IDesignMockupProtocol,
-        photoshop_ui: IPhotoshopUIProtocol,
         interaction_ui: IInteractionUIProtocol,
         debug_inspection: IDebugInspectionProtocol,
     ) -> None:
         self._scripting = scripting
         self._animator = animator
         self._design_mockup = design_mockup
-        self._photoshop_ui = photoshop_ui
         self._interaction_ui = interaction_ui
         self._debug_inspection = debug_inspection
 
@@ -160,12 +157,6 @@ class DebugAggregateImpl(DebugAggregate, IDebugInspectionProtocol):
         return DebugResponseVO(
             operation=req.operation, debug_dir=FilePath(value=str(path))
         )
-
-    def _exec_run_ui(self, req: DebugRequestVO) -> DebugResponseVO:
-        if req.file_path is None:
-            raise ValueError("RUN_UI requires a file_path on the request")
-        code = self.run_ui(req.file_path, req.frame_index or 0, req.output_path)
-        return DebugResponseVO(operation=req.operation, exit_code=code)
 
     def _exec_run_mockup(self, req: DebugRequestVO) -> DebugResponseVO:
         if req.file_path is None:
@@ -206,7 +197,6 @@ class DebugAggregateImpl(DebugAggregate, IDebugInspectionProtocol):
         ]
     ] = {
         DebugOperationVO.RESOLVE_DEBUG_DIR: _exec_resolve_debug_dir,
-        DebugOperationVO.RUN_UI: _exec_run_ui,
         DebugOperationVO.RUN_MOCKUP: _exec_run_mockup,
         DebugOperationVO.RUN_MOCKUP_FROM_SCENE: _exec_run_mockup_from_scene,
         DebugOperationVO.RUN_CURSOR: _exec_run_cursor,
@@ -217,54 +207,6 @@ class DebugAggregateImpl(DebugAggregate, IDebugInspectionProtocol):
     def debug_dir(self, subdir: DebugSubdirVO, explicit: FilePath | None) -> Path:
         """Resolve a debug output directory owned by the compositor aggregate."""
         return self._debug_dir(subdir.value, explicit.value if explicit else None)
-
-    def run_ui(
-        self,
-        file_path: PsdFilePathVO,
-        frame_index: int = 0,
-        output_path: FilePath | None = None,
-    ) -> int:
-        """Render a single transparent Photoshop UI shell frame."""
-        psd_path = Path(file_path.value)
-        debug_root = self._debug_dir(f"ui-{psd_path.stem}", None)
-        out = (
-            Path(output_path.value)
-            if output_path
-            else (debug_root / f"photoshop-ui-{psd_path.stem}-f{frame_index}.png")
-        )
-        out.parent.mkdir(parents=True, exist_ok=True)
-
-        # Stage both manifests so total_frames comes from the animator manifest,
-        # matching the production run planning path (read_generated_manifests).
-        scripting_data, animator_data = self._stage_manifest_pair(
-            file_path, psd_path, debug_root
-        )
-        manifest_layers = self._manifest_layers_from_data(scripting_data)
-        total_frames = DebugAggregateImpl._manifest_int(
-            animator_data, "total_frames"
-        )
-        layer_images = load_psd_root_layers(psd_path)
-        doc_rect = photoshop_document_rect(DEBUG_OUTPUT_SIZE)
-        shell_image, rows_image = self._photoshop_ui.generate_photoshop_ui(
-            manifest_layers,
-            layer_images,
-            frame_index,
-            DEBUG_OUTPUT_SIZE,
-            CanvasRect(*doc_rect),
-            total_frames,
-        )
-        # The debug path composites the rows onto the shell in memory,
-        # matching the CPU software rasterizer's behaviour.
-        if rows_image is not None:
-            from modules.compositor.src.utility_photoshop_geometry import shell_layout
-            rows_y = shell_layout(DEBUG_OUTPUT_SIZE).rows_region[1]
-            shell_image.alpha_composite(rows_image, dest=(0, rows_y))
-        if isinstance(shell_image, Image.Image):
-            shell_image.save(out)
-        else:
-            raise TypeError("Generated Photoshop UI frame is not a PIL Image")
-        print(f"Photoshop UI shell frame {frame_index} saved to: {out}")
-        return 0
 
     def run_mockup(
         self,

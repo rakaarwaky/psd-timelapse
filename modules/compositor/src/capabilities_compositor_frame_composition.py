@@ -10,11 +10,9 @@ from modules.compositor.src.contract_compositor_protocol import (
     ICompositorFrameCompositionProtocol,
     IDesignMockupProtocol,
     IInteractionUIProtocol,
-    IPhotoshopUIProtocol,
 )
 from modules.compositor.src.taxonomy_compositor_constant import (
     INTERACTION_PLANE_Z,
-    UI_OVERSCAN_MARGIN,
 )
 from modules.compositor.src.taxonomy_compositor_scene_vo import (
     CameraState,
@@ -49,12 +47,10 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
     def __init__(
         self,
         interaction_ui: IInteractionUIProtocol,
-        photoshop_ui: IPhotoshopUIProtocol,
         design_mockup: IDesignMockupProtocol,
         camera_projection: ICameraProjectionProtocol,
     ) -> None:
         self._interaction_ui = interaction_ui
-        self._photoshop_ui = photoshop_ui
         self._design_mockup = design_mockup
         self._camera_projection = camera_projection
         # Scene-scoped camera timeline (built once, sampled per frame). The
@@ -81,9 +77,8 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
         canvas_plane = self._scaled_camera_locked_plane(
             scene.canvas_plane, scene, plane_z=-100.0
         )
-        # Step 4: Render and wrap the UI shell, rows strip, and interaction
-        # overlay planes.
-        ui_layers, interaction_layers = self._build_frame_overlays(
+        # Step 4: Wrap the interaction overlay planes.
+        interaction_layers = self._build_frame_overlays(
             scene, frame_index, camera_state, frame_layers
         )
         # Step 5: Assemble the ordered plane stack into the immutable descriptor.
@@ -92,7 +87,6 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
                 background_plane,
                 canvas_plane,
                 *with_inline_pixels(frame_layers),
-                *ui_layers,
                 *interaction_layers,
             ),
             camera=camera_state,
@@ -206,32 +200,17 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
         frame_index: int,
         camera_state: CameraState,
         frame_layers: Sequence[SceneLayer],
-    ) -> tuple[list[SceneLayer], list[SceneLayer]]:
-        """Render and wrap the Photoshop UI shell, rows strip, and interaction overlays.
+    ) -> list[SceneLayer]:
+        """Render and wrap the interaction overlays.
 
-        Returns ``(ui_layers, interaction_layers)`` where ``ui_layers`` is a
-        list of one or two ``SceneLayer`` objects (the shell base and, when
-        the rows band is non-trivial, the rows strip) and ``interaction_layers``
-        is a list of up to two small sprite ``SceneLayer`` objects (cursor +
-        brush ring) positioned at their projected output-frame coordinates.
+        Returns a list of up to two small sprite ``SceneLayer`` objects
+        (cursor + brush ring) positioned at their projected output-frame
+        coordinates.
         """
-        # Step 1: Generate the Photoshop UI shell and rows textures.
-        shell_image, rows_image = self._photoshop_ui.generate_photoshop_ui(
-            scene.manifest_layers,
-            scene.layer_images,
-            frame_index,
-            scene.output_size,
-            scene.doc_canvas_rect,
-            scene.total_frames,
-        )
-        # Step 2: Resolve the cursor/brush interaction sprites.
         interaction_sprites = self._build_interaction_sprites(
             scene, frame_index, camera_state, frame_layers
         )
-        # Step 3: Wrap the shell and rows into ordered scene planes.
-        ui_layers = self._make_ui_layers(scene, shell_image, rows_image, frame_index)
-        interaction_layers = self._make_interaction_layers(scene, interaction_sprites, camera_state)
-        return ui_layers, interaction_layers
+        return self._make_interaction_layers(scene, interaction_sprites, camera_state)
 
     def _build_interaction_sprites(
         self,
@@ -263,60 +242,6 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
         return self._interaction_ui.generate_interaction_ui(
             interaction_context, frame_index
         )
-
-    def _make_ui_layers(
-        self,
-        scene: CompositedSceneVO,
-        shell_image: object,
-        rows_image: object,
-        frame_index: int,
-    ) -> list[SceneLayer]:
-        """Build the world-attached Photoshop shell plane.
-
-        The shell layer carries both the static chrome texture (``shell_image``)
-        and the per-frame rows band (``rows_image``) via ``ui_composite``.
-        The GPU rasterizer composites them in a single FBO pass (blit the
-        shell texture into the FBO, then draw the rows strip as a small quad
-        at the ``rows_offset`` position), eliminating the per-frame CPU
-        ``shell.copy()`` + ``alpha_composite(rows)`` step.  The CPU software
-        rasterizer falls back to the same compositing on the CPU.
-
-        Both the shell and the rows band ride the same camera-projected plane
-        at ``z=31``, so they move together with the canvas and artwork.
-        """
-        if shell_image is None:
-            return []
-        scale = (
-            scene.mapping.output_plane_world_scale(plane_z=31.0) * UI_OVERSCAN_MARGIN
-        )
-        rows_offset_y = self._photoshop_ui_rows_offset_y(scene.output_size)
-
-        shell_layer = SceneLayer(
-            layer_id="photoshop-ui",
-            name="Photoshop UI",
-            kind=SceneLayerKind.UI,
-            texture_path=str(scene.scene_tex_dir / f"ui-{frame_index:06d}.png"),
-            image_data=shell_image,
-            transform=SceneTransform(
-                position=Vector3(0.0, 0.0, 31.0),
-                scale=Scale3(scale, scale, 1.0),
-            ),
-            visible=True,
-            ui_composite=(rows_image, (0, rows_offset_y)) if rows_image is not None else None,
-        )
-        return [shell_layer]
-
-    @staticmethod
-    def _photoshop_ui_rows_offset_y(output_size: tuple[int, int]) -> int:
-        """Return the top edge of the Layers rows band in shell-local pixels.
-
-        The rows strip is composited at this Y offset in the shell texture's
-        local space.  The value is the same ``rows_region[1]`` the CPU
-        ``alpha_composite`` path uses, resolved from the shell layout.
-        """
-        from modules.compositor.src.utility_photoshop_geometry import shell_layout
-
-        return shell_layout(output_size).rows_region[1]
 
     def _make_interaction_layers(
         self,
