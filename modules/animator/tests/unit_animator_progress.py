@@ -3,6 +3,7 @@
 from modules.animator.src.capabilities_animator_runner import AnimatorCapability
 from modules.animator.src.capabilities_brush_path import BrushPathAnimator
 from modules.animator.src.capabilities_drag_path import DragPathAnimator
+from modules.animator.src.capabilities_manifest_writer import ManifestWriter
 from modules.animator.src.taxonomy_animator_constant import ANIMATION_TYPE_NONE
 from modules.scripting.src.taxonomy_manifest_vo import (
     LayerManifest,
@@ -34,6 +35,7 @@ def _manifest() -> ScriptingManifest:
 
 def _capability() -> AnimatorCapability:
     return AnimatorCapability(
+        manifest_writer=ManifestWriter(),
         drag_animator=DragPathAnimator,
         brush_animator=BrushPathAnimator,
     )

@@ -20,13 +20,13 @@ from modules.animator.src.utility_animator_timeline import (
 
 
 @pytest.fixture(autouse=True)
-def _reset_log_once_latch() -> object:
+def _reset_log_once_latch():
     """Give every test a fresh log-once latch in the clip-warning utility."""
     import modules.animator.src.utility_animator_clip_warning as clip_mod
 
-    clip_mod._CLIP_CLAMP_WARNED = False
+    clip_mod._clip_clamp_filter.reset()
     yield
-    clip_mod._CLIP_CLAMP_WARNED = False
+    clip_mod._clip_clamp_filter.reset()
 
 
 def test_shorter_clip_mask_holds_only_its_own_tail() -> None:

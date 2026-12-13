@@ -3,9 +3,11 @@
 # Animator aggregate's ``execute`` method (AES402).
 
 import json
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from enum import Enum
 
+from modules.scripting.src.taxonomy_manifest_vo import ScriptingManifest
 from modules.shared.src.taxonomy_common_vo import FilePath, Rect2D
 
 
@@ -130,8 +132,8 @@ class AnimatorRequestVO:
     animator_manifest: AnimatorManifestVO | None = None
     output_path: FilePath | None = None
     psd_path: FilePath | None = None
-    progress_callback: object | None = None
-    scripting_manifest: object | None = None
+    progress_callback: Callable[[int, int, str], None] | None = None
+    scripting_manifest: ScriptingManifest | None = None
 
 
 @dataclass(frozen=True)

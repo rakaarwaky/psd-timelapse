@@ -12,13 +12,16 @@ from modules.animator.src.taxonomy_animator_constant import (
     BRUSH_WOBBLE_RATIO,
     MIN_REVEAL_FRAME_SPAN,
     OPACITY_FULL,
-    REVEAL_FIRST_FRAME_OPACITY,
 )
 from modules.animator.src.taxonomy_animator_error import BrushPathError
 from modules.animator.src.taxonomy_animator_vo import (
     BrushKeyframeVO,
     FrameRangeVO,
     MotionKeyframeVO,
+)
+from modules.animator.src.utility_animator_lead_in import (
+    build_lead_in_brush_keyframe,
+    build_lead_in_motion_keyframe,
 )
 from modules.animator.src.utility_animator_silk_easing import silk_ease
 from modules.shared.src.taxonomy_common_vo import Rect2D
@@ -50,27 +53,18 @@ class BrushPathAnimator(IAnimateBrushProtocol):
         # the layer's native position instead of teleporting onto screen.
         # The compositor samples keyframes at frame-1, so the lead-in
         # keyframe (start - 1) is what the first visible frame (start)
-        # actually reads.  Dimming it to REVEAL_FIRST_FRAME_OPACITY makes
-        # the spawn read as a soft ease-in rather than a full-brightness
-        # flash; the second visible frame (start + 1) samples the first
-        # on-screen keyframe and returns to full opacity.
-        if frame_range.start.value > 0:
-            motion_keyframes.append(
-                MotionKeyframeVO(
-                    frame=frame_range.start.value - 1,
-                    x=start_x,
-                    y=start_y,
-                    opacity=REVEAL_FIRST_FRAME_OPACITY,
-                )
-            )
-            brush_keyframes.append(
-                BrushKeyframeVO(
-                    frame=frame_range.start.value - 1,
-                    pressure=0.0,
-                    size=BRUSH_SIZE_BASE,
-                    opacity=REVEAL_FIRST_FRAME_OPACITY,
-                )
-            )
+        # actually reads.  It carries LEADIN_FRAME_OPACITY (currently 1.0:
+        # the layer appears at full brightness on its first visible frame);
+        # the second visible frame (start + 1) samples the first on-screen
+        # keyframe and stays at full opacity.
+        motion_keyframe = build_lead_in_motion_keyframe(frame_range, start_x, start_y)
+        if motion_keyframe is not None:
+            motion_keyframes.append(motion_keyframe)
+        brush_keyframe = build_lead_in_brush_keyframe(
+            frame_range, start_x, start_y, BRUSH_SIZE_BASE
+        )
+        if brush_keyframe is not None:
+            brush_keyframes.append(brush_keyframe)
 
         for frame in range(frame_range.start.value, frame_range.end.value + 1):
             if frame == frame_range.end.value:
@@ -106,16 +100,6 @@ class BrushPathAnimator(IAnimateBrushProtocol):
                     opacity=OPACITY_FULL,
                 )
             )
-            # The very first on-screen frame of a brush reveal is intentionally
-            # The compositor samples keyframes at frame-1, so the lead-in
-            # keyframe (start - 1) is what the first visible frame (start)
-            # actually reads.  Dimming the lead-in to REVEAL_FIRST_FRAME_OPACITY
-            # makes the spawn read as a soft ease-in rather than a full-brightness
-            # flash.  The first on-screen keyframe itself stays at OPACITY_FULL so
-            # every frame from start onward reaches the GPU at full opacity;
-            # dimming start too would extend the fade across two frames.
-            # The bg-fade on the persistent background layer handles the dark
-            # crossfade around each shot boundary.
             motion_keyframes.append(
                 MotionKeyframeVO(
                     frame=frame,
@@ -136,7 +120,7 @@ class BrushPathAnimator(IAnimateBrushProtocol):
                 "Unresolvable brush path: non-finite bound values "
                 f"({bounds.x}, {bounds.y}, {bounds.width}, {bounds.height})."
             )
-        if bounds.width <= 0 and bounds.height <= 0:
+        if bounds.width <= 0 or bounds.height <= 0:
             raise BrushPathError(
                 "Unresolvable brush path: zero-dimension bounds "
                 f"({bounds.width}x{bounds.height}); cannot determine sweep axis."
