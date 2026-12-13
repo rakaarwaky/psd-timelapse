@@ -5,7 +5,6 @@ Purpose: Reads scripting manifest and writes animator manifests to disk as JSON.
 import json
 import os
 from pathlib import Path
-from typing import TypeVar
 
 from modules.animator.src.contract_animator_protocol import (
     IManifestWriterProtocol,
@@ -21,8 +20,6 @@ from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.utility_common_filesystem import (
     manifest_timestamp,
 )
-
-T = TypeVar("T")
 
 
 # ─── Block 1: Module Declaration ───
@@ -64,7 +61,7 @@ class ManifestWriter(IManifestWriterProtocol):
 
     # ─── Block 3: Module Helpers ───
     @staticmethod
-    def _require_typed(
+    def _require_typed[T](
         payload: dict[str, object],
         key: str,
         expected: type[T] | tuple[type[T], ...],

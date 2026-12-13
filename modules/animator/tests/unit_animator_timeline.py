@@ -24,9 +24,9 @@ def _reset_log_once_latch():
     """Give every test a fresh log-once latch in the clip-warning utility."""
     import modules.animator.src.utility_animator_clip_warning as clip_mod
 
-    clip_mod._clip_clamp_filter.reset()
+    clip_mod._CLIP_CLAMP_WARNED = False
     yield
-    clip_mod._clip_clamp_filter.reset()
+    clip_mod._CLIP_CLAMP_WARNED = False
 
 
 def test_shorter_clip_mask_holds_only_its_own_tail() -> None:
