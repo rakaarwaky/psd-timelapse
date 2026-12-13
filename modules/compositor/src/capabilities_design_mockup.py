@@ -73,8 +73,6 @@ RevealCache = OrderedDict[tuple[str, float, float, tuple[int, int]], Image.Image
 
 
 
-# ─── Inlined from utility_design_mockup_geometry ───
-
 def union_layer_bounds(
     layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
 ) -> tuple[int, int, int, int]:
@@ -194,8 +192,6 @@ def design_scene_scale(request: DesignMockupFrameRequest) -> float:
         request.screen_transform.pixels_per_scene,
         reference_camera(request),
     )
-
-# ─── Inlined from utility_design_mockup_motion ───
 
 def manifest_visible_range(manifest_layer: Mapping[str, object]) -> tuple[int, int]:
     """Read and validate the manifest layer's visible frame window."""

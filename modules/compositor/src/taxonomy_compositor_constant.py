@@ -1,3 +1,4 @@
+import logging
 from collections import namedtuple
 from collections.abc import Mapping
 from types import MappingProxyType
@@ -21,6 +22,8 @@ from modules.shared.src.taxonomy_common_constant import (
 
 # ── Memory ──
 DEFAULT_MEMORY_LIMIT_MB: Final = 2048
+# Photoshop UI module logger (exposed as ``_LOGGER`` in capabilities_photoshop_ui).
+PSD_UI_LOGGER: Final = logging.getLogger("psd_timelapse")
 # PSD extraction materializes every visible root raster (plus its RGBA
 # conversion) at once, so scene memory scales with the sum of layer pixel
 # areas rather than the compressed file size. The decoded-layer budget ties
@@ -473,6 +476,7 @@ __all__ = [
     "PANEL_COLOR",
     "PHOTOSHOP_UI_PALETTE",
     "PSD_EXTRACTION_MAX_BYTES",
+    "PSD_UI_LOGGER",
     "REFERENCE_SIZE",
     "REVEAL_AXIS_X",
     "REVEAL_AXIS_Y",
