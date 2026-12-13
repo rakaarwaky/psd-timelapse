@@ -1,6 +1,7 @@
 //! Cross-module common primitive value objects.
 
 use std::fmt;
+use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
@@ -60,6 +61,36 @@ impl FilePath {
 impl fmt::Display for FilePath {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.value)
+    }
+}
+
+impl From<&str> for FilePath {
+    fn from(value: &str) -> Self {
+        Self::new(value)
+    }
+}
+
+impl From<String> for FilePath {
+    fn from(value: String) -> Self {
+        Self::new(value)
+    }
+}
+
+impl From<PathBuf> for FilePath {
+    fn from(value: PathBuf) -> Self {
+        Self::new(value.to_string_lossy().into_owned())
+    }
+}
+
+impl From<&Path> for FilePath {
+    fn from(value: &Path) -> Self {
+        Self::new(value.to_string_lossy().into_owned())
+    }
+}
+
+impl AsRef<Path> for FilePath {
+    fn as_ref(&self) -> &Path {
+        Path::new(&self.value)
     }
 }
 
@@ -298,6 +329,41 @@ pub struct RequestIdToken {
     pub previous: String,
     /// Bound request identifier.
     pub current: String,
+}
+
+/// RAII guard that automatically restores the previous thread-local request ID on drop.
+#[derive(Debug)]
+pub struct RequestIdGuard {
+    token: Option<RequestIdToken>,
+    restore: fn(RequestIdToken),
+}
+
+impl RequestIdGuard {
+    /// Wrap a `RequestIdToken` with its restoration callback.
+    #[must_use]
+    pub fn new(token: RequestIdToken, restore: fn(RequestIdToken)) -> Self {
+        Self {
+            token: Some(token),
+            restore,
+        }
+    }
+
+    /// Return the request identifier currently bound by this guard.
+    #[must_use]
+    pub fn current(&self) -> &str {
+        self.token
+            .as_ref()
+            .map(|token| token.current.as_str())
+            .unwrap_or_default()
+    }
+}
+
+impl Drop for RequestIdGuard {
+    fn drop(&mut self) {
+        if let Some(token) = self.token.take() {
+            (self.restore)(token);
+        }
+    }
 }
 
 /// Domain error message value object used by error envelopes (AES401).

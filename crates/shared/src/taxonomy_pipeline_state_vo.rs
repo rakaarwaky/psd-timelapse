@@ -123,6 +123,7 @@ impl PipelineProgress {
 
 /// Canonical P0 render settings.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct PsdToMp4Config {
     /// Output video width in pixels.
     pub width: u32,

@@ -5,10 +5,12 @@
 
 use std::collections::BTreeMap;
 use std::env;
-use std::fs;
-use std::io;
+use std::fs::{self, OpenOptions};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use hmac::Hmac;
 use pbkdf2::pbkdf2;
 use sha2::Sha256;
@@ -16,7 +18,7 @@ use subtle::ConstantTimeEq;
 
 use crate::taxonomy_auth_constant::{
     ACCOUNTS_DIR_MODE, ACCOUNTS_FILE_MODE, AUTH_PASSWORD_HASH_ENV_VAR, AUTH_USERNAME_ENV_VAR,
-    PBKDF2_ITERATIONS, PBKDF2_KEY_LEN, PBKDF2_PREFIX, PBKDF2_SALT_BYTES,
+    PBKDF2_ITERATIONS, PBKDF2_KEY_LEN, PBKDF2_PREFIX, PBKDF2_SALT_BYTES, PBKDF2_SHA256_PREFIX,
 };
 use crate::taxonomy_xdg_paths_vo::XDGPaths;
 
@@ -37,7 +39,12 @@ pub fn accounts_path() -> PathBuf {
     XDGPaths::config_dir().join("accounts.json")
 }
 
-/// Hash a plaintext password using PBKDF2-HMAC-SHA256 in the `pbkdf2$<salt_hex>$<digest_hex>` format.
+/// Hash a plaintext password using PBKDF2-HMAC-SHA256 in the legacy account-store
+/// `pbkdf2$<salt_hex>$<digest_hex>` format.
+///
+/// For operator-configured `PSD_AUTH_PASSWORD_HASH` values, prefer
+/// `utility_common_auth::hash_password` (`pbkdf2_sha256$` format). Both formats
+/// are accepted by `verify_account_password` and `verify_login_at`.
 pub fn hash_account_password(password: &str) -> io::Result<String> {
     let mut salt = [0u8; PBKDF2_SALT_BYTES];
     getrandom::getrandom(&mut salt)
@@ -52,32 +59,50 @@ pub fn hash_account_password(password: &str) -> io::Result<String> {
     ))
 }
 
-/// Verify a plaintext password against a stored `pbkdf2$<salt_hex>$<digest_hex>` hash.
+fn verify_pbkdf2_digest(password: &str, salt: &[u8], iterations: u32, expected: &[u8]) -> bool {
+    if salt.is_empty() || iterations == 0 || expected.len() != PBKDF2_KEY_LEN {
+        return false;
+    }
+    let mut derived = [0u8; PBKDF2_KEY_LEN];
+    if pbkdf2::<Hmac<Sha256>>(password.as_bytes(), salt, iterations, &mut derived).is_err() {
+        return false;
+    }
+    bool::from(ConstantTimeEq::ct_eq(derived.as_slice(), expected))
+}
+
+/// Verify a plaintext password against a stored `pbkdf2_sha256$` or `pbkdf2$` hash.
 #[must_use]
 pub fn verify_account_password(password: &str, hashed: &str) -> bool {
-    let Some(rest) = hashed.strip_prefix(PBKDF2_PREFIX) else {
-        return false;
-    };
-    let mut parts = rest.split('$');
-    let (Some(salt_hex), Some(digest_hex), None) = (parts.next(), parts.next(), parts.next())
-    else {
-        return false;
-    };
-    let (Ok(salt), Ok(expected)) = (hex::decode(salt_hex), hex::decode(digest_hex)) else {
-        return false;
-    };
-    if expected.is_empty() {
-        return false;
+    if let Some(rest) = hashed.strip_prefix(PBKDF2_SHA256_PREFIX) {
+        let mut parts = rest.split('$');
+        let (Some(iter_str), Some(salt_b64), Some(hash_b64), None) =
+            (parts.next(), parts.next(), parts.next(), parts.next())
+        else {
+            return false;
+        };
+        let Ok(iterations) = iter_str.parse::<u32>() else {
+            return false;
+        };
+        let (Ok(salt), Ok(expected)) = (
+            Engine::decode(&STANDARD, salt_b64),
+            Engine::decode(&STANDARD, hash_b64),
+        ) else {
+            return false;
+        };
+        return verify_pbkdf2_digest(password, &salt, iterations, &expected);
     }
-    let mut derived = vec![0u8; expected.len()];
-    if pbkdf2::<Hmac<Sha256>>(password.as_bytes(), &salt, PBKDF2_ITERATIONS, &mut derived).is_err()
-    {
-        return false;
+    if let Some(rest) = hashed.strip_prefix(PBKDF2_PREFIX) {
+        let mut parts = rest.split('$');
+        let (Some(salt_hex), Some(digest_hex), None) = (parts.next(), parts.next(), parts.next())
+        else {
+            return false;
+        };
+        let (Ok(salt), Ok(expected)) = (hex::decode(salt_hex), hex::decode(digest_hex)) else {
+            return false;
+        };
+        return verify_pbkdf2_digest(password, &salt, PBKDF2_ITERATIONS, &expected);
     }
-    bool::from(ConstantTimeEq::ct_eq(
-        derived.as_slice(),
-        expected.as_slice(),
-    ))
+    false
 }
 
 /// Load accounts from an explicit JSON file path, returning an empty map if missing or invalid.
@@ -95,15 +120,53 @@ pub fn load_accounts() -> BTreeMap<String, String> {
     load_accounts_at(&accounts_path())
 }
 
-/// Save accounts to an explicit JSON file path with `0o700` parent dir and `0o600` file mode.
+fn create_private_temp_file(path: &Path) -> io::Result<(PathBuf, fs::File)> {
+    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    let file_name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("accounts.json");
+    let mut suffix = [0u8; 8];
+    getrandom::getrandom(&mut suffix)
+        .map_err(|err| io::Error::other(format!("random temp suffix failed: {err}")))?;
+    let tmp_path = parent.join(format!(".{file_name}.{}.tmp", hex::encode(suffix)));
+
+    let mut opts = OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(ACCOUNTS_FILE_MODE);
+    }
+    let file = opts.open(&tmp_path)?;
+    Ok((tmp_path, file))
+}
+
+/// Save accounts to an explicit JSON file path with `0o700` parent dir and atomic `0o600` write.
 pub fn save_accounts_at(path: &Path, accounts: &BTreeMap<String, String>) -> io::Result<()> {
-    if let Some(parent) = path.parent() {
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+    {
         fs::create_dir_all(parent)?;
         let _ = set_mode(parent, ACCOUNTS_DIR_MODE);
     }
     let serialized = serde_json::to_string_pretty(accounts)
         .map_err(|err| io::Error::other(format!("failed to serialize accounts: {err}")))?;
-    fs::write(path, serialized)?;
+    let (tmp_path, mut tmp_file) = create_private_temp_file(path)?;
+    let write_res = (|| -> io::Result<()> {
+        tmp_file.write_all(serialized.as_bytes())?;
+        tmp_file.sync_all()?;
+        Ok(())
+    })();
+    if let Err(err) = write_res {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(err);
+    }
+    drop(tmp_file);
+    if let Err(err) = fs::rename(&tmp_path, path) {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(err);
+    }
     set_mode(path, ACCOUNTS_FILE_MODE)?;
     Ok(())
 }
