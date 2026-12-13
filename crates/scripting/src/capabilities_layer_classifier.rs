@@ -7,7 +7,7 @@ use crate::taxonomy_scripting_constant::{
     DIAGONAL_ANGLE_TOLERANCE, HORIZONTAL_ASPECT_RATIO_THRESHOLD, VERTICAL_ASPECT_RATIO_THRESHOLD,
 };
 use crate::taxonomy_scripting_vo::{
-    ClassificationResult, LayerVO, MotionAxis, RevealStyleVO, ZLayer,
+    LayerClassificationVO, LayerVO, MotionAxis, RevealStyleVO, ZLayer,
 };
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
@@ -19,7 +19,7 @@ pub struct CapabilitiesLayerClassifier;
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
 
 impl ILayerClassifierProtocol for CapabilitiesLayerClassifier {
-    fn classify_layer(&self, layer: &LayerVO) -> ClassificationResult {
+    fn classify_layer(&self, layer: &LayerVO) -> LayerClassificationVO {
         // FX layers are static regardless of z-order; checked before BOTTOM.
         if is_fx_layer(layer.display_name()) {
             return Self::fx_result();
@@ -76,8 +76,8 @@ impl CapabilitiesLayerClassifier {
         Self
     }
 
-    fn fx_result() -> ClassificationResult {
-        ClassificationResult {
+    fn fx_result() -> LayerClassificationVO {
+        LayerClassificationVO {
             category: "FX".to_owned(),
             reveal_style: RevealStyleVO::None,
             reason: "FX layer (always-on, no motion)".to_owned(),
@@ -86,8 +86,8 @@ impl CapabilitiesLayerClassifier {
         }
     }
 
-    fn background_result() -> ClassificationResult {
-        ClassificationResult {
+    fn background_result() -> LayerClassificationVO {
+        LayerClassificationVO {
             category: "BACKGROUND".to_owned(),
             reveal_style: RevealStyleVO::None,
             reason: "Background layer (lowest z-order)".to_owned(),
@@ -100,14 +100,14 @@ impl CapabilitiesLayerClassifier {
         name: &str,
         width: f64,
         height: f64,
-    ) -> Option<ClassificationResult> {
+    ) -> Option<LayerClassificationVO> {
         let is_right_side = name.contains("right");
         let is_left_side = name.contains("left");
         if !(is_right_side || is_left_side) {
             return None;
         }
         if height > width {
-            return Some(ClassificationResult {
+            return Some(LayerClassificationVO {
                 category: name.to_owned(),
                 reveal_style: RevealStyleVO::Brush,
                 reason: "Vertical semantic side artwork".to_owned(),
@@ -116,7 +116,7 @@ impl CapabilitiesLayerClassifier {
             });
         }
         let direction = if is_right_side { "right" } else { "left" };
-        Some(ClassificationResult {
+        Some(LayerClassificationVO {
             category: name.to_owned(),
             reveal_style: RevealStyleVO::Brush,
             reason: "Horizontal semantic side artwork".to_owned(),
@@ -138,12 +138,12 @@ impl CapabilitiesLayerClassifier {
         aspect_ratio: f64,
         angle: f64,
         is_diagonal: bool,
-    ) -> ClassificationResult {
+    ) -> LayerClassificationVO {
         if aspect_ratio >= HORIZONTAL_ASPECT_RATIO_THRESHOLD {
             return Self::horizontal_result(name, angle, is_diagonal);
         }
         if aspect_ratio <= VERTICAL_ASPECT_RATIO_THRESHOLD && !is_diagonal {
-            return ClassificationResult {
+            return LayerClassificationVO {
                 category: name.to_owned(),
                 reveal_style: RevealStyleVO::Brush,
                 reason: "Vertical elongated artwork".to_owned(),
@@ -154,9 +154,9 @@ impl CapabilitiesLayerClassifier {
         Self::drag_result(name)
     }
 
-    fn horizontal_result(name: &str, angle: f64, is_diagonal: bool) -> ClassificationResult {
+    fn horizontal_result(name: &str, angle: f64, is_diagonal: bool) -> LayerClassificationVO {
         if !is_diagonal {
-            return ClassificationResult {
+            return LayerClassificationVO {
                 category: name.to_owned(),
                 reveal_style: RevealStyleVO::Brush,
                 reason: "Horizontal elongated artwork".to_owned(),
@@ -169,7 +169,7 @@ impl CapabilitiesLayerClassifier {
         } else {
             "bottom-right"
         };
-        ClassificationResult {
+        LayerClassificationVO {
             category: name.to_owned(),
             reveal_style: RevealStyleVO::Brush,
             reason: "Diagonal elongated artwork".to_owned(),
@@ -178,8 +178,8 @@ impl CapabilitiesLayerClassifier {
         }
     }
 
-    fn drag_result(name: &str) -> ClassificationResult {
-        ClassificationResult {
+    fn drag_result(name: &str) -> LayerClassificationVO {
+        LayerClassificationVO {
             category: name.to_owned(),
             reveal_style: RevealStyleVO::Drag,
             reason: "Standard artwork element".to_owned(),

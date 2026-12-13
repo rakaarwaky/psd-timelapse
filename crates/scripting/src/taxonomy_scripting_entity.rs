@@ -4,38 +4,29 @@ use psd_shared::taxonomy_common_vo::{Duration, FrameRate};
 use serde::{Deserialize, Serialize};
 
 use crate::taxonomy_scripting_constant::DEFAULT_FPS;
-use crate::taxonomy_scripting_vo::{TimelineAction, TimelineActionsVO, TimelineIdVO};
+use crate::taxonomy_scripting_vo::TimelineAction;
 
 /// The central entity representing an animated timeline sequence.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TimelineEntity {
-    timeline_id: TimelineIdVO,
     frame_rate: FrameRate,
     duration: Duration,
-    actions: TimelineActionsVO,
+    actions: Vec<TimelineAction>,
 }
 
 impl TimelineEntity {
     /// Construct a `TimelineEntity`.
     #[must_use]
     pub fn new(
-        timeline_id: Option<TimelineIdVO>,
         frame_rate: Option<FrameRate>,
         duration: Option<Duration>,
         actions: impl IntoIterator<Item = TimelineAction>,
     ) -> Self {
         Self {
-            timeline_id: timeline_id.unwrap_or_default(),
             frame_rate: frame_rate.unwrap_or_else(|| FrameRate::new(DEFAULT_FPS)),
             duration: duration.unwrap_or_else(|| Duration::from_seconds(0.0)),
-            actions: TimelineActionsVO::from_iter_actions(actions),
+            actions: actions.into_iter().collect(),
         }
-    }
-
-    /// Return the stable timeline identifier value.
-    #[must_use]
-    pub fn timeline_id(&self) -> &str {
-        &self.timeline_id.value
     }
 
     /// Return the configured frames per second.
@@ -50,9 +41,9 @@ impl TimelineEntity {
         self.duration.seconds
     }
 
-    /// Return the ordered timeline action collection.
+    /// Return the ordered timeline actions slice.
     #[must_use]
-    pub const fn actions(&self) -> &TimelineActionsVO {
+    pub fn actions(&self) -> &[TimelineAction] {
         &self.actions
     }
 
@@ -60,7 +51,6 @@ impl TimelineEntity {
     #[must_use]
     pub fn total_duration(&self) -> f64 {
         self.actions
-            .as_slice()
             .iter()
             .map(|action| action.start_time + action.duration + action.clip_duration)
             .fold(0.0_f64, f64::max)
@@ -69,6 +59,6 @@ impl TimelineEntity {
 
 impl Default for TimelineEntity {
     fn default() -> Self {
-        Self::new(None, None, None, Vec::new())
+        Self::new(None, None, Vec::new())
     }
 }

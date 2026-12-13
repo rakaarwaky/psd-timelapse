@@ -1,6 +1,6 @@
 # FRD — Scripting
 
-**Architecture:** this crate follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
+**Architecture:** this crate follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [lint_arwaky.config.yaml](../../lint_arwaky.config.yaml) lists the checks CI enforces with `lint-arwaky-cli`.
 
 ## Feature Overview
 
@@ -13,7 +13,7 @@ PSD file → ScriptingOrchestrator::execute()
           → validate → parse → classify → sequential timeline → manifest
 ```
 
-`ScriptingOrchestrator` is the only production agent entrypoint. `CapabilitiesCraftPsdAdapter`, `CapabilitiesLayerClassifier`, `CapabilitiesTimelineCalculator`, `CapabilitiesScriptingManifestWriter`, and `ScriptingCapability` are the capabilities wired by L2/L3 composition roots (as an L1 rule member, `crates/scripting` carries no composition-root container).
+`ScriptingOrchestrator` is the only production agent entrypoint. `ScriptingContainer` wires `CapabilitiesCraftPsdAdapter`, `CapabilitiesLayerClassifier`, `CapabilitiesTimelineCalculator`, `CapabilitiesScriptingManifestWriter`, and `ScriptingCapability` into `ScriptingOrchestrator` for default composition, while L2/L3 composition roots may also inject custom protocols via `build_scripting_orchestrator(...)`, `ScriptingCapability::new(...)`, and `ScriptingOrchestrator::new(...)`.
 
 ## Functional Requirements
 

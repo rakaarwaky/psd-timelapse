@@ -150,90 +150,13 @@ impl FromStr for MotionAxis {
     type Err = String;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s {
+        match s.trim().to_ascii_lowercase().as_str() {
             "horizontal" => Ok(Self::Horizontal),
             "vertical" => Ok(Self::Vertical),
             "diagonal" => Ok(Self::Diagonal),
             other => Err(format!(
                 "Unsupported motion axis: '{other}' (expected one of ['horizontal', 'vertical', 'diagonal'])"
             )),
-        }
-    }
-}
-
-/// Raw classification output for one layer before stateful direction alternation.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ClassificationResult {
-    /// Category label (`"FX"`, `"BACKGROUND"`, or lowercased display name).
-    pub category: String,
-    /// Reveal style (`None`, `Brush`, or `Drag`).
-    pub reveal_style: RevealStyleVO,
-    /// Human-readable classification rationale.
-    pub reason: String,
-    /// Motion axis string (`""`, `"horizontal"`, `"vertical"`, or `"diagonal"`).
-    pub motion: String,
-    /// Semantic source direction cue if determined directly.
-    pub source_direction: String,
-}
-
-/// Internal parsed layer record extracted from a PSD document.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct PsdLayerDataVO {
-    /// Sanitized layer name.
-    pub name: String,
-    /// Stable layer identifier.
-    pub layer_id: String,
-    /// Visibility eye-toggle state.
-    pub is_visible: bool,
-    /// Raw layer bounding box left edge.
-    pub left: i32,
-    /// Raw layer bounding box top edge.
-    pub top: i32,
-    /// Raw layer bounding box width.
-    pub width: i32,
-    /// Raw layer bounding box height.
-    pub height: i32,
-    /// Opacity byte (`0..=255`).
-    pub opacity: u8,
-    /// Canonical shared `BlendMode` string key.
-    pub blend_mode_key: String,
-    /// Parent group ID when nested, `None` for top-level layers.
-    pub parent_id: Option<String>,
-    /// Whether this record is a layer group.
-    pub is_group: bool,
-    /// Tree depth (`0` for top-level).
-    pub depth: usize,
-    /// Tight non-transparent content left edge.
-    pub content_left: i32,
-    /// Tight non-transparent content top edge.
-    pub content_top: i32,
-    /// Tight non-transparent content width.
-    pub content_width: i32,
-    /// Tight non-transparent content height.
-    pub content_height: i32,
-    /// Principal-axis major extent of inked pixels.
-    pub oriented_major: f64,
-    /// Principal-axis minor extent of inked pixels.
-    pub oriented_minor: f64,
-    /// Principal-axis orientation angle in `[0.0, 180.0)` degrees.
-    pub oriented_angle: f64,
-    /// Optional sidecar mask filename for FX layers with real masks.
-    pub mask_texture_path: Option<String>,
-}
-
-/// Stable identifier for one generated timeline.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct TimelineIdVO {
-    /// Timeline identifier value.
-    pub value: String,
-}
-
-impl TimelineIdVO {
-    /// Construct a `TimelineIdVO`.
-    #[must_use]
-    pub fn new(value: impl Into<String>) -> Self {
-        Self {
-            value: value.into(),
         }
     }
 }
@@ -363,15 +286,20 @@ pub struct TimelineAction {
 }
 
 /// Resolved timing and naming context for building one scripting manifest.
+///
+/// Note: `fps`, `total_frames`, and `total_duration` are populated by the
+/// manifest writer from the timeline and target `FrameRate`; callers only need
+/// to populate `layer_bounds` and the optional layer metadata maps (or build
+/// one via [`ManifestContextVO::from_layers`]).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ManifestContextVO {
-    /// Target FPS.
+    /// Target FPS (writer-populated from the timeline/config when generating a manifest).
     pub fps: f64,
-    /// Total timeline frame count.
+    /// Total timeline frame count (writer-populated).
     pub total_frames: u64,
-    /// Total timeline duration in seconds.
+    /// Total timeline duration in seconds (writer-populated).
     pub total_duration: f64,
-    /// Optional source PSD path string.
+    /// Optional source PSD path string (used as fallback if `psd_path` arg is `None`).
     pub psd_path: Option<String>,
     /// Optional layer-id -> display-name map.
     pub names: Option<HashMap<String, String>>,
@@ -383,6 +311,47 @@ pub struct ManifestContextVO {
     pub blend_modes: Option<HashMap<String, String>>,
     /// Optional layer-id -> sidecar mask filename map.
     pub mask_paths: Option<HashMap<String, String>>,
+}
+
+impl ManifestContextVO {
+    /// Build a `ManifestContextVO` populated with names, bounds, visibility,
+    /// blend modes, and mask paths from parsed `layers`.
+    #[must_use]
+    pub fn from_layers(layers: &[LayerVO]) -> Self {
+        let mut names = HashMap::with_capacity(layers.len());
+        let mut layer_bounds = HashMap::with_capacity(layers.len());
+        let mut visibility = HashMap::with_capacity(layers.len());
+        let mut blend_modes = HashMap::with_capacity(layers.len());
+        let mut mask_paths = HashMap::new();
+
+        for layer in layers {
+            let id = layer.layer_id.value.clone();
+            names.insert(id.clone(), layer.display_name().to_owned());
+            layer_bounds.insert(
+                id.clone(),
+                Rect2D {
+                    x: layer.bounds.x,
+                    y: layer.bounds.y,
+                    width: layer.bounds.width,
+                    height: layer.bounds.height,
+                },
+            );
+            visibility.insert(id.clone(), layer.is_visible);
+            blend_modes.insert(id.clone(), layer.blend_mode.as_str().to_owned());
+            if let Some(mask_path) = &layer.mask_texture_path {
+                mask_paths.insert(id, mask_path.clone());
+            }
+        }
+
+        Self {
+            names: Some(names),
+            visibility: Some(visibility),
+            layer_bounds,
+            blend_modes: Some(blend_modes),
+            mask_paths: Some(mask_paths),
+            ..Self::default()
+        }
+    }
 }
 
 impl Default for ManifestContextVO {
@@ -398,41 +367,6 @@ impl Default for ManifestContextVO {
             blend_modes: None,
             mask_paths: None,
         }
-    }
-}
-
-/// Immutable ordered collection of timeline actions.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct TimelineActionsVO {
-    /// Ordered timeline actions.
-    pub values: Vec<TimelineAction>,
-}
-
-impl TimelineActionsVO {
-    /// Construct from an iterator of `TimelineAction`.
-    #[must_use]
-    pub fn from_iter_actions(actions: impl IntoIterator<Item = TimelineAction>) -> Self {
-        Self {
-            values: actions.into_iter().collect(),
-        }
-    }
-
-    /// Return `true` when there are no actions.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.values.is_empty()
-    }
-
-    /// Return the number of actions.
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.values.len()
-    }
-
-    /// Borrow the underlying action slice.
-    #[must_use]
-    pub fn as_slice(&self) -> &[TimelineAction] {
-        &self.values
     }
 }
 
@@ -497,7 +431,9 @@ pub struct ScriptingRequestVO {
     pub config: Option<TimelineConfigVO>,
     /// Optional timeline entity.
     pub timeline: Option<TimelineEntity>,
-    /// Optional layer bounds map for manifest generation.
+    /// Optional full manifest context (names, visibility, bounds, blend modes, mask paths).
+    pub manifest_context: Option<ManifestContextVO>,
+    /// Optional layer bounds map for manifest generation (used when `manifest_context` is `None`).
     pub layer_bounds: Option<HashMap<String, Rect2D>>,
     /// Optional output manifest path.
     pub output_path: Option<ManifestPathVO>,
@@ -513,6 +449,112 @@ impl ScriptingRequestVO {
             operation,
             ..Self::default()
         }
+    }
+
+    /// Build a `ValidatePsd` request for `psd_path`.
+    #[must_use]
+    pub fn validate_psd(psd_path: PsdFilePathVO) -> Self {
+        Self {
+            operation: ScriptingOperationVO::ValidatePsd,
+            psd_path: Some(psd_path),
+            ..Self::default()
+        }
+    }
+
+    /// Build a `ParsePsd` request for `psd_path`.
+    #[must_use]
+    pub fn parse_psd(psd_path: PsdFilePathVO) -> Self {
+        Self {
+            operation: ScriptingOperationVO::ParsePsd,
+            psd_path: Some(psd_path),
+            ..Self::default()
+        }
+    }
+
+    /// Build a `ClassifyLayers` request for `layers`.
+    #[must_use]
+    pub fn classify_layers(layers: Vec<LayerVO>) -> Self {
+        Self {
+            operation: ScriptingOperationVO::ClassifyLayers,
+            layers: Some(layers),
+            ..Self::default()
+        }
+    }
+
+    /// Build a `GenerateTimeline` request for `layers`.
+    #[must_use]
+    pub fn generate_timeline(layers: Vec<LayerVO>) -> Self {
+        Self {
+            operation: ScriptingOperationVO::GenerateTimeline,
+            layers: Some(layers),
+            ..Self::default()
+        }
+    }
+
+    /// Build a `GenerateManifest` request for `timeline` and `manifest_context`.
+    #[must_use]
+    pub fn generate_manifest(
+        timeline: TimelineEntity,
+        manifest_context: ManifestContextVO,
+    ) -> Self {
+        Self {
+            operation: ScriptingOperationVO::GenerateManifest,
+            timeline: Some(timeline),
+            manifest_context: Some(manifest_context),
+            ..Self::default()
+        }
+    }
+
+    /// Build an `Orchestrate` request for `psd_path`.
+    #[must_use]
+    pub fn orchestrate(psd_path: PsdFilePathVO) -> Self {
+        Self {
+            operation: ScriptingOperationVO::Orchestrate,
+            psd_path: Some(psd_path),
+            ..Self::default()
+        }
+    }
+
+    /// Attach a `TimelineConfigVO` to this request.
+    #[must_use]
+    pub fn with_config(mut self, config: TimelineConfigVO) -> Self {
+        self.config = Some(config);
+        self
+    }
+
+    /// Attach an output `ManifestPathVO` to this request.
+    #[must_use]
+    pub fn with_output_path(mut self, output_path: ManifestPathVO) -> Self {
+        self.output_path = Some(output_path);
+        self
+    }
+
+    /// Attach a `PsdFilePathVO` to this request.
+    #[must_use]
+    pub fn with_psd_path(mut self, psd_path: PsdFilePathVO) -> Self {
+        self.psd_path = Some(psd_path);
+        self
+    }
+
+    /// Attach a `ManifestContextVO` to this request.
+    #[must_use]
+    pub fn with_manifest_context(mut self, manifest_context: ManifestContextVO) -> Self {
+        self.manifest_context = Some(manifest_context);
+        self
+    }
+
+    /// Attach a `layer_bounds` map to this request.
+    #[must_use]
+    pub fn with_layer_bounds(mut self, layer_bounds: HashMap<String, Rect2D>) -> Self {
+        self.layer_bounds = Some(layer_bounds);
+        self
+    }
+
+    /// Attach a `StageProgressCallback` to this request.
+    #[must_use]
+    pub fn with_stage_progress(mut self, stage_progress: StageProgressCallback) -> Self {
+        self.stage_progress = Some(stage_progress);
+        self
     }
 }
 
