@@ -1,0 +1,51 @@
+[workspace]
+resolver = "3"
+members = ["crates/shared"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+
+[workspace.dependencies]
+# Internal workspace members
+psd-shared = { path = "crates/shared" }
+
+# craft-libs shared foundation (local path-deps pinned to rev 8a50c7b)
+craft-psd = { path = "/home/raka/Project/craft-libs/crates/psd" }
+craft-timeline = { path = "/home/raka/Project/craft-libs/crates/timeline" }
+craft-ease = { path = "/home/raka/Project/craft-libs/crates/ease" }
+craft-gpu = { path = "/home/raka/Project/craft-libs/crates/gpu" }
+craft-gpu-wgpu = { path = "/home/raka/Project/craft-libs/crates/gpu-wgpu" }
+craft-gpu-null = { path = "/home/raka/Project/craft-libs/crates/gpu-null" }
+craft-gpu-device = { path = "/home/raka/Project/craft-libs/crates/gpu-device" }
+craft-gpu-yuv = { path = "/home/raka/Project/craft-libs/crates/gpu-yuv" }
+craft-gpu-providers = { path = "/home/raka/Project/craft-libs/crates/gpu-providers" }
+craft-cms = { path = "/home/raka/Project/craft-libs/crates/cms" }
+craft-color = { path = "/home/raka/Project/craft-libs/crates/color" }
+craft-color-transform = { path = "/home/raka/Project/craft-libs/crates/color-transform" }
+craft-frame = { path = "/home/raka/Project/craft-libs/crates/frame" }
+craft-media = { path = "/home/raka/Project/craft-libs/crates/media", default-features = false }
+craft-video = { path = "/home/raka/Project/craft-libs/crates/video" }
+craft-y4m = { path = "/home/raka/Project/craft-libs/crates/y4m" }
+craft-image-codecs = { path = "/home/raka/Project/craft-libs/crates/image-codecs" }
+craft-jpeg = { path = "/home/raka/Project/craft-libs/crates/jpeg" }
+craft-png = { path = "/home/raka/Project/craft-libs/crates/png" }
+craft-tiff = { path = "/home/raka/Project/craft-libs/crates/tiff" }
+
+# Core external dependencies
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+getrandom = "0.2"
+hex = "0.4"
+hmac = "0.12"
+pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+subtle = "2"
+tempfile = "3"
+thiserror = "2"
+tracing = "0.1"
+uuid = { version = "1", features = ["v4", "serde"] }
