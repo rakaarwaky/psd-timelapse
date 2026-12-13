@@ -25,7 +25,7 @@ import pytest
 from PIL import Image, ImageDraw
 
 from modules.compositor.src import capabilities_photoshop_ui
-from modules.compositor.src import utility_photoshop_assets as assets
+from modules.compositor.src import capabilities_photoshop_ui as assets
 from modules.compositor.src import utility_photoshop_geometry as geometry
 from modules.compositor.src import utility_photoshop_layers as layers
 from modules.compositor.src.taxonomy_compositor_constant import (
@@ -419,7 +419,7 @@ def test_missing_optional_icon_degrades_to_transparent_placeholder(
             warnings.append(message % args)
 
     recorder = _RecordingLogger()
-    monkeypatch.setattr(assets, "_LOGGER", recorder)
+    monkeypatch.setattr(assets, "PSD_UI_LOGGER", recorder)
     cache = _SHELL._icon_fallback_cache
     first = assets.load_ui_icon(cache, "toolbar", "icon_absent_for_test.png", (28, 28))
     assert first.size == (28, 28)

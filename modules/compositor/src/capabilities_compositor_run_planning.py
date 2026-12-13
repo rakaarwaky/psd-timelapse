@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import uuid
 from pathlib import Path
 from typing import Any
@@ -17,12 +18,12 @@ from modules.compositor.src.taxonomy_compositor_preparation_vo import (
     CompositorRunPathsVO,
     CompositorTimingVO,
 )
-from modules.compositor.src.utility_manifest_archive import archive_run_manifests
 from modules.shared.src.taxonomy_common_vo import FilePath
 from modules.shared.src.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
 )
+from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
 
 
 # ─── Block 1: Module Declaration ───
@@ -98,12 +99,35 @@ class CapabilitiesCompositorRunPlanning(ICompositorRunPlanningProtocol):
 
     def archive_generated_manifests(self, paths: CompositorRunPathsVO) -> None:
         """Copy both generated manifests into this run's archive folder."""
-        archive_run_manifests(
+        self._archive_run_manifests(
             paths.source_path,
             paths.scripting_manifest_path,
             paths.animator_manifest_path,
             target_dir=paths.work_dir,
         )
+
+    @staticmethod
+    def _archive_run_manifests(
+        source_path: Path,
+        scripting_manifest_path: Path,
+        animator_manifest_path: Path,
+        target_dir: Path | None = None,
+    ) -> None:
+        """Copy run manifests into the per-PSD XDG manifest folder."""
+        if target_dir is not None:
+            manifests_dir = (
+                target_dir if target_dir.name == "manifest" else target_dir / "manifest"
+            )
+        else:
+            manifests_dir = XDGPaths.psd_output_dir(source_path.stem) / "manifest"
+        manifests_dir.mkdir(parents=True, exist_ok=True)
+        for src, name in (
+            (scripting_manifest_path, f"scripting-manifest-{source_path.stem}.json"),
+            (animator_manifest_path, f"animator-manifest-{source_path.stem}.json"),
+        ):
+            dst = manifests_dir / name
+            if src.resolve() != dst.resolve():
+                shutil.copy2(src, dst)
 
     def validate_frame_timing(
         self, manifests: CompositorManifestsVO

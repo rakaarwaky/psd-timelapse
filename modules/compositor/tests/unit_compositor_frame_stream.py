@@ -87,8 +87,7 @@ def _scene(tmp_path: Path, total_frames: int = 3) -> CompositedSceneVO:
         camera_distance=450.0,
         scene_fit_scale=mapping.scene_fit_scale,
         ui_scale=mapping.ui_scale,
-        canvas_scale=1.0,
-        interaction_scale=1.0,
+        # canvas_scale/interaction_scale removed in deep-clean
     )
 
 

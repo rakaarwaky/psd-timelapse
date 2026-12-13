@@ -204,10 +204,8 @@ def test_assemble_scene_wires_paths_manifests_and_layout(
     assert scene.doc_canvas_rect == CanvasRect(*DOCUMENT_RECT)
     assert scene.mapping is canvas_mapping.build_canvas_mapping.return_value
     assert scene.camera_distance == DEFAULT_CAMERA_DISTANCE
-    assert scene.canvas_scale == scene.mapping.output_plane_world_scale(plane_z=-100.0)
     assert scene.ui_scale == scene.mapping.ui_scale
     assert scene.scene_fit_scale == scene.mapping.scene_fit_scale
-    assert scene.interaction_scale == scene.ui_scale
 
 
 def test_assemble_scene_persists_both_static_planes(tmp_path: Path) -> None:

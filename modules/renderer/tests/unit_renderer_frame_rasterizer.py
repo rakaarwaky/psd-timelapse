@@ -175,7 +175,7 @@ def test_design_only_clipping_never_clips_non_design_planes(tmp_path: Path) -> N
         ),
     )
 
-    from modules.compositor.src.utility_design_mockup_geometry import (
+    from modules.compositor.src.capabilities_design_mockup import (
         reference_camera,
     )
 

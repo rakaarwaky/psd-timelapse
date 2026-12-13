@@ -4,7 +4,7 @@ import functools
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image
 
 from modules.compositor.src.taxonomy_compositor_cache_vo import (
     select_keyframe_at_frame,
@@ -76,25 +76,6 @@ def brush_cursor_position(
     return destination[0] + local_x, destination[1] + local_y
 
 
-def draw_brush_cursor_ui(canvas: object, x: float, y: float, radius: float) -> object:
-    """Draw a high-contrast brush ring with a small center mark."""
-    if not isinstance(canvas, Image.Image):
-        raise TypeError("Brush UI requires a Pillow canvas")
-    draw = ImageDraw.Draw(canvas, "RGBA")
-    visible_radius = max(radius, BRUSH_MIN_RADIUS)
-    bounds = (
-        int(x - visible_radius),
-        int(y - visible_radius),
-        int(x + visible_radius),
-        int(y + visible_radius),
-    )
-    draw.ellipse(bounds, outline=(0, 0, 0, 220), width=4)
-    draw.ellipse(bounds, outline=(255, 255, 255, 235), width=2)
-    draw.ellipse(
-        (int(x - 2), int(y - 2), int(x + 2), int(y + 2)),
-        fill=(255, 255, 255, 235),
-    )
-    return canvas
 
 
 @functools.lru_cache(maxsize=4)

@@ -11,6 +11,9 @@ from __future__ import annotations
 
 import pytest
 
+from modules.compositor.src.capabilities_design_mockup import (
+    keyframe_at,
+)
 from modules.compositor.src.taxonomy_compositor_cache_vo import (
     select_keyframe_at_frame,
 )
@@ -18,9 +21,6 @@ from modules.compositor.src.taxonomy_design_mockup_vo import (
     EMPTY_KEYFRAME_INDEX,
     keyframe_from_index,
     validated_motion_keyframe_index,
-)
-from modules.compositor.src.utility_design_mockup_motion import (
-    keyframe_at,
 )
 
 

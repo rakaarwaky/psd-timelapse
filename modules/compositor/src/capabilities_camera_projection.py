@@ -10,10 +10,14 @@ from modules.animator.src.utility_animator_silk_easing import silk_ease
 from modules.compositor.src.contract_compositor_protocol import (
     ICameraProjectionProtocol,
 )
+from modules.compositor.src.taxonomy_compositor_cache_vo import (
+    validate_positive_size,
+)
 from modules.compositor.src.taxonomy_compositor_constant import (
     DEFAULT_CAMERA_DISTANCE,
     DEFAULT_FOCAL_LENGTH,
     OUTPUT_SIZE_ERROR,
+    SENSOR_HEIGHT_MM,
 )
 from modules.compositor.src.taxonomy_compositor_scene_vo import (
     DEFAULT_PLANE_CENTER,
@@ -23,7 +27,6 @@ from modules.compositor.src.taxonomy_compositor_scene_vo import (
 from modules.compositor.src.taxonomy_compositor_vo import (
     CameraMotion,
     CameraTimeline,
-    validate_positive_size,
 )
 from modules.compositor.src.utility_camera_framing import (
     compute_frame_camera_state as _compute_cam,
@@ -147,7 +150,7 @@ class CapabilitiesCameraProjection(ICameraProjectionProtocol):
         height: int,
         depth: float,
     ) -> tuple[float, float]:
-        field_of_view = 2.0 * math.atan(36.0 / (2.0 * camera.focal_length))
+        field_of_view = 2.0 * math.atan(SENSOR_HEIGHT_MM / (2.0 * camera.focal_length))
         visible_height = 2.0 * depth * math.tan(field_of_view / 2.0)
         visible_width = visible_height * width / height
         return visible_height, visible_width

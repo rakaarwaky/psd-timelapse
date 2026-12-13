@@ -115,8 +115,7 @@ def test_orchestrator_locks_ui_and_interaction_planes_to_camera(
         camera_distance=DEFAULT_CAMERA_DISTANCE,
         scene_fit_scale=mapping.scene_fit_scale,
         ui_scale=mapping.ui_scale,
-        canvas_scale=mapping.output_plane_world_scale(plane_z=-100.0),
-        interaction_scale=mapping.output_plane_world_scale(plane_z=100.0),
+        # canvas_scale/interaction_scale removed in deep-clean
     )
 
     design_mockup = MagicMock()

@@ -45,7 +45,6 @@ KNOWN_TAXONOMY_HELPER_DEBT: dict[str, frozenset[str]] = {
             "validate_visible_range",
             "is_layer_active_at_frame",
             "lru_lookup",
-            "lru_store",
             "raster_bytes",
             "_tracked_attrs",
             "lru_store_bounded",
