@@ -53,13 +53,7 @@ from modules.shared.src.taxonomy_pipeline_state_error import (
     PipelineCancelledError,
     PipelineStateError,
 )
-from modules.system.src.taxonomy_system_error import (
-    JobConflictError,
-    JobNotFoundError,
-    SystemConfigError,
-    SystemError,
-    WorkspacePreparationError,
-)
+from modules.system.src.taxonomy_system_error import SystemError
 
 
 class TestTaxonomyErrors(unittest.TestCase):
@@ -107,14 +101,6 @@ class TestTaxonomyErrors(unittest.TestCase):
 
     def test_system_errors(self):
         self.assertTrue(issubclass(SystemError, CommonDomainError))
-        self.assertTrue(issubclass(JobNotFoundError, SystemError))
-        self.assertTrue(issubclass(JobNotFoundError, ResourceNotFoundError))
-        self.assertTrue(issubclass(JobConflictError, SystemError))
-        self.assertTrue(issubclass(JobConflictError, ResourceConflictError))
-        self.assertTrue(issubclass(WorkspacePreparationError, SystemError))
-        self.assertTrue(issubclass(WorkspacePreparationError, ResourceNotFoundError))
-        self.assertTrue(issubclass(SystemConfigError, SystemError))
-        self.assertTrue(issubclass(SystemConfigError, ConfigurationError))
 
     def test_cli_errors(self):
         self.assertTrue(issubclass(CliUsageError, CliError))

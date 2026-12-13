@@ -80,7 +80,7 @@ class CapabilitiesSystemPipeline(ISystemPipelineProtocol):
         progress_callback: Callable[[PipelineProgress], None],
     ) -> SystemPipelineResultVO:
         """Compose the scene stream, rasterize it, and encode one MP4."""
-        del run_id
+        _ = run_id
         if request.output_path is None or request.workspace_path is None:
             raise ValueError(
                 "System pipeline requires prepared output and workspace paths"
@@ -165,9 +165,6 @@ class CapabilitiesSystemPipeline(ISystemPipelineProtocol):
             MessageVO(value=str(exc)),
             PipelineStage.COMPOSITING,
         )
-
-    def __repr__(self) -> str:
-        return "CapabilitiesSystemPipeline()"
 
 
 __all__ = ["CapabilitiesSystemPipeline"]
