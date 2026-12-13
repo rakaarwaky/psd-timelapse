@@ -9,6 +9,9 @@ use psd_scripting::ScriptingManifest;
 use psd_shared::taxonomy_common_vo::{FilePath, Rect2D};
 use serde::{Deserialize, Serialize};
 
+/// Progress callback reporting `(done, total, layer_id)` to the caller.
+pub type ProgressCallback = for<'a> fn(i64, i64, &'a str);
+
 /// Frame number index in timeline.
 #[derive(
     Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
@@ -118,6 +121,24 @@ impl SourceDirectionVO {
         Self {
             value: value.into(),
         }
+    }
+
+    /// Construct after validating against `VALID_DIRECTIONS`.
+    ///
+    /// Raises `ValueError`-equivalent (the Python source raises
+    /// `ValueError` in `__post_init__`) via `Err` for unknown edges so
+    /// downstream geometry can fall back to a sanitized linear path instead
+    /// of silently treating every invalid direction as `center` (review S1).
+    pub fn try_new(value: impl Into<String>) -> Result<Self, String> {
+        let instance = Self::new(value);
+        instance.validate()?;
+        Ok(instance)
+    }
+
+    /// Expose the known entrance edges for parameterized tests (review S5).
+    #[must_use]
+    pub fn valid_directions() -> &'static [&'static str] {
+        VALID_DIRECTIONS
     }
 }
 
@@ -253,28 +274,16 @@ impl AnimatorManifestVO {
         serde_json::to_string_pretty(self)
     }
 
-    /// Parse an `AnimatorManifestVO` from a JSON string.
+/// Parse an `AnimatorManifestVO` from a JSON string.
     pub fn from_json(json: &str) -> Result<Self, serde_json::Error> {
         serde_json::from_str(json)
     }
 }
 
-impl Default for AnimatorManifestVO {
-    fn default() -> Self {
-        Self {
-            total_frames: 0,
-            fps: 30.0,
-            duration_seconds: 0.0,
-            layers: HashMap::new(),
-        }
-    }
-}
-
 /// Request verbs the Animator aggregate dispatches on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AnimatorOperationVO {
-    #[default]
     Orchestrate,
     ReadManifest,
     CalculateTimeline,
@@ -293,7 +302,7 @@ impl fmt::Display for AnimatorOperationVO {
 }
 
 /// One requested Animator verb and its operands.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct AnimatorRequestVO {
     pub operation: AnimatorOperationVO,
     pub manifest_path: Option<FilePath>,
@@ -301,6 +310,7 @@ pub struct AnimatorRequestVO {
     pub output_path: Option<FilePath>,
     pub psd_path: Option<FilePath>,
     pub scripting_manifest: Option<ScriptingManifest>,
+    pub progress_callback: Option<ProgressCallback>,
 }
 
 impl AnimatorRequestVO {
@@ -308,7 +318,12 @@ impl AnimatorRequestVO {
     pub fn new(operation: AnimatorOperationVO) -> Self {
         Self {
             operation,
-            ..Self::default()
+            manifest_path: None,
+            animator_manifest: None,
+            output_path: None,
+            psd_path: None,
+            scripting_manifest: None,
+            progress_callback: None,
         }
     }
 
@@ -317,8 +332,18 @@ impl AnimatorRequestVO {
         Self {
             operation: AnimatorOperationVO::Orchestrate,
             manifest_path: Some(manifest_path),
-            ..Self::default()
+            animator_manifest: None,
+            output_path: None,
+            psd_path: None,
+            scripting_manifest: None,
+            progress_callback: None,
         }
+    }
+
+    #[must_use]
+    pub fn with_progress_callback(mut self, progress_callback: ProgressCallback) -> Self {
+        self.progress_callback = Some(progress_callback);
+        self
     }
 
     #[must_use]

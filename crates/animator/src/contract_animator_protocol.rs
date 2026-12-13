@@ -50,6 +50,11 @@ pub trait IManifestWriterProtocol: Send + Sync {
     ) -> Result<ScriptingManifest, crate::taxonomy_animator_error::AnimatorDomainError>;
 
     /// Persist one Animator manifest.
+    ///
+    /// Callers at L5/L6 transport boundaries must confine `output_path` via
+    /// `psd_shared::utility_common_output_policy::resolve_for_write` before
+    /// passing it here (review S10). Directory-style paths for not-yet-created
+    /// directories must end with `/` or the platform separator (review N5).
     fn create_animator_manifest(
         &self,
         manifest: &AnimatorManifestVO,
@@ -61,7 +66,7 @@ pub trait IManifestWriterProtocol: Send + Sync {
 
 /// Per-stage verbs the Animator aggregate dispatches onto.
 /// `ProgressCallback` reports `(done, total, layer_id)` to the caller.
-pub type ProgressCallback = for<'a> fn(i64, i64, &'a str);
+pub use crate::taxonomy_animator_vo::ProgressCallback;
 
 pub trait IAnimatorProtocol: Send + Sync {
     /// Read the upstream Scripting manifest.
