@@ -50,8 +50,8 @@ pub fn load_psd_root_layers(
         let rect = effective_node_rect(&psd, node);
         let left = rect.left.max(0) as u32;
         let top = rect.top.max(0) as u32;
-        let right = rect.right.max(rect.left) as u32;
-        let bottom = rect.bottom.max(rect.top) as u32;
+        let right = rect.right.max(rect.left).max(0) as u32;
+        let bottom = rect.bottom.max(rect.top).max(0) as u32;
         let width = right.saturating_sub(left);
         let height = bottom.saturating_sub(top);
         let display_name = sanitize_name(&record.name());
@@ -126,6 +126,12 @@ fn effective_node_rect(psd: &PsdFile, node: &LayerNode) -> Rect {
         } => {
             let mut union: Option<Rect> = None;
             for child in children {
+                let child_visible = layers
+                    .get(child.index())
+                    .is_some_and(LayerRecord::is_visible);
+                if !child_visible {
+                    continue;
+                }
                 let r = effective_node_rect(psd, child);
                 if r.right > r.left && r.bottom > r.top {
                     union = Some(match union {
@@ -167,6 +173,13 @@ fn decode_node_rgba(psd: &PsdFile, node: &LayerNode) -> Option<RgbaImage> {
             }
             let mut group_img = RgbaImage::new(w, h);
             for child in children {
+                let child_visible = psd
+                    .layers()
+                    .get(child.index())
+                    .is_some_and(LayerRecord::is_visible);
+                if !child_visible {
+                    continue;
+                }
                 let child_rect = effective_node_rect(psd, child);
                 let Some(child_rgba) = decode_node_rgba(psd, child) else {
                     continue;

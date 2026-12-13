@@ -40,5 +40,10 @@ fn e2e_rasterize_sycan_front_shirt_layers_produces_non_empty_pixels() {
         .expect("valid scene frame");
     let rgba = container.rasterizer().rasterize(&frame).expect("rasterize");
     assert_eq!(rgba.dimensions(), (256, 256));
-    assert!(rgba.as_raw().iter().any(|&b| b != 0));
+    let non_transparent = rgba.pixels().filter(|p| p[3] > 0).count();
+    assert!(
+        non_transparent > 100,
+        "expected substantial non-transparent pixel coverage, got {non_transparent}"
+    );
+    assert!(rgba.get_pixel(128, 128)[3] > 0);
 }

@@ -35,37 +35,35 @@ pub fn find_perspective_coeffs(
     src_points: [(f32, f32); 4],
     dst_points: [(f32, f32); 4],
 ) -> [f32; 8] {
-    // Build the 8×8 linear system A x = b (mirrors numpy.linalg.lstsq).
+    solve_perspective_coeffs(src_points, dst_points).unwrap_or([0.0f32; 8])
+}
+
+fn solve_perspective_coeffs(
+    src_points: [(f32, f32); 4],
+    dst_points: [(f32, f32); 4],
+) -> Option<[f32; 8]> {
     let mut a_mat = [[0.0f32; 8]; 8];
     let mut b_vec = [0.0f32; 8];
     let mut row = 0;
-    for ((src_x, src_y), (dst_x, dst_y)) in src_points.iter().zip(dst_points.iter()) {
-        a_mat[row][0] = *dst_x;
-        a_mat[row][1] = *dst_y;
+    for (dst, src) in dst_points.iter().zip(src_points.iter()) {
+        let (dst_x, dst_y) = *dst;
+        let (src_x, src_y) = src;
+        a_mat[row][0] = dst_x;
+        a_mat[row][1] = dst_y;
         a_mat[row][2] = 1.0;
-        a_mat[row][3] = 0.0;
-        a_mat[row][4] = 0.0;
-        a_mat[row][5] = 0.0;
         a_mat[row][6] = -src_x * dst_x;
         a_mat[row][7] = -src_x * dst_y;
         b_vec[row] = *src_x;
         row += 1;
 
-        a_mat[row][0] = 0.0;
-        a_mat[row][1] = 0.0;
-        a_mat[row][2] = 0.0;
-        a_mat[row][3] = *dst_x;
-        a_mat[row][4] = *dst_y;
+        a_mat[row][3] = dst_x;
+        a_mat[row][4] = dst_y;
         a_mat[row][5] = 1.0;
         a_mat[row][6] = -src_y * dst_x;
         a_mat[row][7] = -src_y * dst_y;
         b_vec[row] = *src_y;
         row += 1;
     }
-    // Solve A x = b via Gaussian elimination with partial pivoting. A
-    // degenerate quad yields a singular matrix; callers (cached_perspective_coeffs
-    // and the rasterizer) guard degenerate quads with the same try/except as
-    // Python (resize fallback).
     let mut result = [0.0f32; 8];
     let mut augmented = [[0.0f32; 9]; 8];
     for r in 0..8 {
@@ -83,9 +81,8 @@ pub fn find_perspective_coeffs(
             }
         }
         if augmented[pivot][col].abs() < 1e-12 {
-            // Degenerate quad: mirror NumPy's lstsq (minimum-norm) by leaving
-            // the column as-is; callers treat this as a failure.
-            continue;
+            // Degenerate quad: singular system.
+            return None;
         }
         augmented.swap(col, pivot);
         let divisor = augmented[col][col];
@@ -108,7 +105,7 @@ pub fn find_perspective_coeffs(
     for r in 0..8 {
         result[r] = augmented[r][8];
     }
-    result
+    Some(result)
 }
 
 /// Memoized perspective coefficients (mirrors `functools.lru_cache(maxsize=...)`).
@@ -146,7 +143,7 @@ pub fn cached_perspective_coeffs(
     if let Some(cached) = table.get(&key) {
         return Some(*cached);
     }
-    let coeffs = find_perspective_coeffs(src_points, dst_points);
+    let coeffs = solve_perspective_coeffs(src_points, dst_points)?;
     table.insert(key, coeffs);
     Some(coeffs)
 }
@@ -391,7 +388,6 @@ pub fn perspective(camera: &CameraState, output_size: (usize, usize)) -> Mat4 {
     matrix[2][2] = (far + near) / (near - far);
     matrix[2][3] = (2.0 * far * near) / (near - far);
     matrix[3][2] = -1.0;
-    matrix[3][3] = 1.0;
     matrix
 }
 

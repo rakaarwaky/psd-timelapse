@@ -13,10 +13,13 @@ use crate::taxonomy_compositor_constant::{CANVAS_COLOR, PANEL_COLOR};
 use crate::taxonomy_compositor_scene_vo::{SceneLayer, SceneLayerKind};
 use crate::taxonomy_design_mockup_vo::{FloatRect, PhotoshopChromeLayout};
 
-/// Chrome elements the Photoshop workspace frame carries.
+/// Height of the top Photoshop menu bar in pixels.
 pub const CHROME_HEIGHT: f32 = 32.0;
+/// Height of the Photoshop options bar in pixels.
 pub const CHROME_OPTIONS_BAR_HEIGHT: f32 = 28.0;
+/// Width of the left Photoshop toolbar in pixels.
 pub const CHROME_TOOLBAR_WIDTH: f32 = 64.0;
+/// Width of the right Photoshop layers panel in pixels.
 pub const CHROME_PANEL_WIDTH: f32 = 320.0;
 
 /// Resolve the chrome layout for an output frame.

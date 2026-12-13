@@ -38,7 +38,6 @@ struct CompositorRunState {
     active: bool,
     cancel_requested: bool,
     stage: PipelineStage,
-    progress: Option<PipelineProgress>,
     progress_callback: Option<ProgressCallback>,
 }
 
@@ -195,7 +194,6 @@ impl CompositorCapability {
                 return;
             };
             st.stage = stage;
-            st.progress = Some(snapshot.clone());
             st.progress_callback.clone()
         };
         if let Some(cb) = callback {
@@ -267,14 +265,10 @@ impl CompositorCapability {
         &self,
         paths: &CompositorRunPathsVO,
     ) -> Result<CompositorManifestsVO, CompositorDomainError> {
-        let planner_vo = self.run_planning.manifest_planner_vo(paths);
         self.emit_progress(PipelineStage::Planning, 0, 0, "Building scripting manifest");
 
-        let psd_str = planner_vo.psd_path.to_string_lossy().into_owned();
-        let scripting_out = planner_vo
-            .scripting_manifest_path
-            .to_string_lossy()
-            .into_owned();
+        let psd_str = paths.source_path.to_string_lossy().into_owned();
+        let scripting_out = paths.scripting_manifest_path.to_string_lossy().into_owned();
         let scripting_req = ScriptingRequestVO {
             operation: ScriptingOperationVO::Orchestrate,
             psd_path: Some(PsdFilePathVO::new(psd_str.clone())),
@@ -287,10 +281,7 @@ impl CompositorCapability {
         self.ensure_not_cancelled()?;
 
         self.emit_progress(PipelineStage::Animating, 0, 0, "Building animator manifest");
-        let animator_out = planner_vo
-            .animator_manifest_path
-            .to_string_lossy()
-            .into_owned();
+        let animator_out = paths.animator_manifest_path.to_string_lossy().into_owned();
         let animator_req = AnimatorRequestVO::orchestrate(FilePath::new(scripting_out))
             .with_output_path(FilePath::new(animator_out))
             .with_psd_path(FilePath::new(psd_str));
@@ -327,12 +318,25 @@ impl CompositorCapability {
             "Resolving scene layout",
         );
 
-        let _ = background;
         let effective_config = self.config.clone();
         let layout = self
             .scene_assembly
             .resolve_layout(&paths, &manifests, &effective_config)?;
-        self.scene_assembly
-            .assemble_scene(&paths, &manifests, &timing, &layout, &effective_config)
+        let mut scene = self.scene_assembly.assemble_scene(
+            &paths,
+            &manifests,
+            &timing,
+            &layout,
+            &effective_config,
+        )?;
+        if background.is_some() {
+            let color = crate::utility_scene_planes::resolve_background_color(background);
+            scene.background_plane = crate::utility_scene_planes::build_workspace_background_plane(
+                &paths.scene_tex_dir,
+                scene.output_size,
+                color,
+            );
+        }
+        Ok(scene)
     }
 }

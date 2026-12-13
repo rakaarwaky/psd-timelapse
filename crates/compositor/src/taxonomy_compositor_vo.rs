@@ -10,7 +10,6 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage};
 use serde_json::Value;
 
 use crate::taxonomy_compositor_cache_vo::as_float;
@@ -802,120 +801,9 @@ impl CompositedSceneVO {
     }
 }
 
-// ── AES402 single-entry-point envelopes ────────────────────────────────────
-
-/// Request verbs the Compositor aggregate dispatches on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum CompositorOperationVO {
-    /// Plan manifests and resolve the run-static scene description.
-    PrepareScene,
-    /// Stream per-frame scene descriptors.
-    IterFrames,
-    /// Register a progress callback.
-    SetProgressCallback,
-    /// Request cancellation at the next safe boundary.
-    Cancel,
-    /// Query whether a video is actively processing.
-    GetActive,
-    /// Query the current pipeline stage.
-    GetStage,
-}
-
-/// Progress callback: `(progress)` → caller.
-pub type ProgressCallback = std::sync::Arc<dyn Fn(&PipelineProgress) + Send + Sync>;
-
-/// One requested Compositor verb and its operands.
-#[derive(Clone)]
-pub struct CompositorRequestVO {
-    /// Verb being requested.
-    pub operation: CompositorOperationVO,
-    /// PSD source path for `PrepareScene`.
-    pub psd_path: Option<PathBuf>,
-    /// Run work directory for `PrepareScene`.
-    pub work_dir: Option<PathBuf>,
-    /// Prepared scene for `IterFrames`.
-    pub scene: Option<CompositedSceneVO>,
-    /// Optional background name overriding the config for this run.
-    pub background: Option<String>,
-    /// Progress callback for `SetProgressCallback`.
-    pub progress_callback: Option<ProgressCallback>,
-}
-
-impl std::fmt::Debug for CompositorRequestVO {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CompositorRequestVO")
-            .field("operation", &self.operation)
-            .field("psd_path", &self.psd_path)
-            .field("work_dir", &self.work_dir)
-            .field("scene", &self.scene)
-            .field("background", &self.background)
-            .field(
-                "progress_callback",
-                &self.progress_callback.as_ref().map(|_| "<callback>"),
-            )
-            .finish()
-    }
-}
-
-impl Default for CompositorRequestVO {
-    fn default() -> Self {
-        Self {
-            operation: CompositorOperationVO::PrepareScene,
-            psd_path: None,
-            work_dir: None,
-            scene: None,
-            background: None,
-            progress_callback: None,
-        }
-    }
-}
-
-/// Envelope wrapping the concrete value each Compositor verb returns.
-#[derive(Debug, Clone)]
-pub struct CompositorResponseVO {
-    /// Verb that produced this response.
-    pub operation: CompositorOperationVO,
-    /// Prepared scene for `PrepareScene`.
-    pub scene: Option<CompositedSceneVO>,
-    /// Whether a video is actively processing (`GetActive`).
-    pub active: bool,
-    /// Current pipeline stage.
-    pub stage: PipelineStage,
-}
-
-impl CompositorResponseVO {
-    /// Construct a response for `operation`.
-    #[must_use]
-    pub fn new(operation: CompositorOperationVO) -> Self {
-        Self {
-            operation,
-            scene: None,
-            active: false,
-            stage: PipelineStage::Idle,
-        }
-    }
-
-    /// Attach the prepared scene.
-    #[must_use]
-    pub fn with_scene(mut self, scene: CompositedSceneVO) -> Self {
-        self.scene = Some(scene);
-        self
-    }
-
-    /// Attach the pipeline stage.
-    #[must_use]
-    pub fn with_stage(mut self, stage: PipelineStage) -> Self {
-        self.stage = stage;
-        self
-    }
-
-    /// Attach the active flag.
-    #[must_use]
-    pub fn with_active(mut self, active: bool) -> Self {
-        self.active = active;
-        self
-    }
-}
+pub use crate::taxonomy_compositor_preparation_vo::{
+    CompositorOperationVO, CompositorRequestVO, CompositorResponseVO, ProgressCallback,
+};
 
 /// Path-string helper used by the planner VO (avoids `str(Path)` in the agent).
 pub fn path_to_string(path: &Path) -> String {

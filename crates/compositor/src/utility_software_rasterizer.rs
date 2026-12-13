@@ -18,18 +18,18 @@ use crate::taxonomy_compositor_warp_vo::{
     project_layer_corners,
 };
 
-/// Perspective-warp `image` into its bbox and composite it onto `canvas`.
+/// Perspective-warp `image` into its bounding box `(min_x, min_y, max_x, max_y)`.
 ///
-/// Mirrors the Python `_warp_layer_onto_canvas`. A degenerate quad silently
-/// drops the layer (same swallow as Python except-clause) — matching the
-/// renderer behavior where an unreadable layer never fails the frame.
-fn warp_layer_onto_canvas(
-    canvas: &mut ImageBuffer<Rgba<u8>, Vec<u8>>,
+/// Returns `None` when the projected quad is degenerate (singular perspective
+/// system).
+fn warp_to_bbox(
     image: &ImageBuffer<Rgba<u8>, Vec<u8>>,
     dst_points: &[(f32, f32)],
     bbox: (u32, u32, u32, u32),
-) {
+) -> Option<ImageBuffer<Rgba<u8>, Vec<u8>>> {
     let (min_x, min_y, max_x, max_y) = bbox;
+    let region_w = max_x.saturating_sub(min_x).max(1);
+    let region_h = max_y.saturating_sub(min_y).max(1);
     let src_points = [
         (0.0, 0.0),
         (0.0, image.height() as f32),
@@ -40,7 +40,7 @@ fn warp_layer_onto_canvas(
         .iter()
         .map(|(x, y)| (x - min_x as f32, y - min_y as f32))
         .collect();
-    let coeffs = match cached_perspective_coeffs(
+    let coeffs = cached_perspective_coeffs(
         src_points,
         [
             dst_points_box[0],
@@ -48,33 +48,16 @@ fn warp_layer_onto_canvas(
             dst_points_box[2],
             dst_points_box[3],
         ],
-    ) {
-        Some(c) => c,
-        None => return,
-    };
-    let warped = perspective_warp(image, &coeffs, max_x - min_x, max_y - min_y);
-    alpha_composite(canvas, &warped, (min_x, min_y));
-}
-
-/// Blend `overlay_img` over `base_img` with a non-normal Photoshop blend mode.
-///
-/// Delegates to the shared taxonomy VO so the CPU software rasterizer and the
-/// GPU rasterizer's CPU-composite fallback compute identical per-channel
-/// values (the math home is `taxonomy_compositor_blend_vo`; see its module
-/// docs for the AES201 rationale).
-pub fn blend_nonnormal_layer(
-    base_img: &ImageBuffer<Rgba<u8>, Vec<u8>>,
-    overlay_img: &ImageBuffer<Rgba<u8>, Vec<u8>>,
-    mode: &str,
-) -> Result<ImageBuffer<Rgba<u8>, Vec<u8>>, String> {
-    blend_nonnormal(base_img, overlay_img, mode)
+    )?;
+    Some(perspective_warp(image, &coeffs, region_w, region_h))
 }
 
 /// Apply perspective warp with bilinear sampling to `image`.
 ///
-/// Implements the same math Pillow's `Image.Transform.PERSPECTIVE` uses: each
-/// destination pixel `(x, y)` maps back through the inverse coefficients to a
-/// source coordinate, sampled bilinearly.
+/// Implements the same math Pillow's `Image.Transform.PERSPECTIVE` uses:
+/// `coeffs` maps destination pixel `(x, y)` to source coordinate
+/// `((a*x + b*y + c) / (g*x + h*y + 1), (d*x + e*y + f) / (g*x + h*y + 1))`,
+/// sampled bilinearly.
 #[must_use]
 pub fn perspective_warp(
     image: &ImageBuffer<Rgba<u8>, Vec<u8>>,
@@ -82,25 +65,6 @@ pub fn perspective_warp(
     width: u32,
     height: u32,
 ) -> ImageBuffer<Rgba<u8>, Vec<u8>> {
-    // Pillow's perspective transform uses the coefficient convention where the
-    // forward map src->dst is:
-    //   dst_x = (a*x + b*y + c) / (g*x + h*y + 1)
-    //   dst_y = (d*x + e*y + f) / (g*x + h*y + 1)
-    // The inverse map (dst->src) is computed by sampling; for small quads we
-    // solve for src from dst via the inverse matrix. Pillow itself computes
-    // the inverse by inverting the coefficient matrix when the transform is
-    // applied (ImageOps perspective uses coefficients in the src->dst sense
-    // and Pillow internally inverts). We replicate by solving the 2x2+scale
-    // system per pixel: given dst (X, Y), find (x, y) such that:
-    //   X = (a*x + b*y + c) / (g*x + h*y + 1)
-    //   Y = (d*x + e*y + f) / (g*x + h*y + 1)
-    // Let w = g*x + h*y + 1. Then:
-    //   a*x + b*y + c = X*w
-    //   d*x + e*y + f = Y*w
-    // => (a - X*g)*x + (b - X*h)*y = X - c
-    //    (d - Y*g)*x + (e - Y*h)*y = Y - f
-    // Solve per-pixel via Cramer. This mirrors Pillow's behavior closely
-    // enough for interior pixels; boundary pixels clamp.
     let (a, b, c, d, e, f, g, h) = (
         coeffs[0], coeffs[1], coeffs[2], coeffs[3], coeffs[4], coeffs[5], coeffs[6], coeffs[7],
     );
@@ -110,24 +74,14 @@ pub fn perspective_warp(
         for x in 0..width {
             let dst_x = x as f32;
             let dst_y = y as f32;
-            // Solve the 2x2 system for (src_x, src_y).
-            let a11 = a - dst_x * g;
-            let a12 = b - dst_x * h;
-            let rhs1 = dst_x - c;
-            let a21 = d - dst_y * g;
-            let a22 = e - dst_y * h;
-            let rhs2 = dst_y - f;
-            let det = a11 * a22 - a12 * a21;
-            if det.abs() < 1e-12 {
+            let denom = g * dst_x + h * dst_y + 1.0;
+            if denom.abs() < 1e-12 {
                 out.put_pixel(x, y, Rgba([0, 0, 0, 0]));
                 continue;
             }
-            let src_x = (rhs1 * a22 - a12 * rhs2) / det;
-            let src_y = (a11 * rhs2 - rhs1 * a21) / det;
-            if src_x < -0.5
-                || src_y < -0.5
-                || src_x > src_w - 0.5 + 1.0 && src_y > src_h - 0.5 + 1.0
-            {
+            let src_x = (a * dst_x + b * dst_y + c) / denom;
+            let src_y = (d * dst_x + e * dst_y + f) / denom;
+            if src_x < -0.5 || src_y < -0.5 || src_x > src_w + 0.5 || src_y > src_h + 0.5 {
                 // Outside source quad — transparent.
                 out.put_pixel(x, y, Rgba([0, 0, 0, 0]));
                 continue;
@@ -178,14 +132,25 @@ pub fn alpha_composite(
     src: &ImageBuffer<Rgba<u8>, Vec<u8>>,
     dest: (u32, u32),
 ) {
+    alpha_composite_signed(dst, src, (dest.0 as i32, dest.1 as i32));
+}
+
+fn alpha_composite_signed(
+    dst: &mut ImageBuffer<Rgba<u8>, Vec<u8>>,
+    src: &ImageBuffer<Rgba<u8>, Vec<u8>>,
+    dest: (i32, i32),
+) {
     let (dest_x, dest_y) = dest;
+    let dst_w = dst.width() as i32;
+    let dst_h = dst.height() as i32;
     for y in 0..src.height() {
         for x in 0..src.width() {
-            let px = dest_x + x;
-            let py = dest_y + y;
-            if px >= dst.width() || py >= dst.height() {
+            let px = dest_x + x as i32;
+            let py = dest_y + y as i32;
+            if px < 0 || py < 0 || px >= dst_w || py >= dst_h {
                 continue;
             }
+            let (px, py) = (px as u32, py as u32);
             let s = src.get_pixel(x, y);
             let s_a = s[3] as f32 / 255.0;
             if s_a <= 0.0 {
@@ -226,17 +191,17 @@ pub fn composite_interaction_sprites(
 ) {
     if let Some(cursor) = &sprites.cursor_image {
         let dest = (
-            (sprites.cursor_position.0 - cursor.width() as f32 / 2.0).round() as u32,
-            (sprites.cursor_position.1 - cursor.height() as f32 / 2.0).round() as u32,
+            (sprites.cursor_position.0 - cursor.width() as f32 / 2.0).round() as i32,
+            (sprites.cursor_position.1 - cursor.height() as f32 / 2.0).round() as i32,
         );
-        alpha_composite(canvas, cursor, dest);
+        alpha_composite_signed(canvas, cursor, dest);
     }
     if let Some(brush) = &sprites.brush_image {
         let dest = (
-            (sprites.brush_position.0 - brush.width() as f32 / 2.0).round() as u32,
-            (sprites.brush_position.1 - brush.height() as f32 / 2.0).round() as u32,
+            (sprites.brush_position.0 - brush.width() as f32 / 2.0).round() as i32,
+            (sprites.brush_position.1 - brush.height() as f32 / 2.0).round() as i32,
         );
-        alpha_composite(canvas, brush, dest);
+        alpha_composite_signed(canvas, brush, dest);
     }
 }
 
@@ -336,12 +301,12 @@ fn rasterize_visible_layer(
     let Some(bbox) = bbox_opt else {
         return;
     };
-    let bbox_t = (bbox.x, bbox.y, bbox.x + bbox.width, bbox.y + bbox.height);
+    let min_x = bbox.x.max(0.0).floor() as u32;
+    let min_y = bbox.y.max(0.0).floor() as u32;
+    let max_x = (bbox.x + bbox.width).max(0.0).ceil() as u32;
+    let max_y = (bbox.y + bbox.height).max(0.0).ceil() as u32;
+    let bbox_u32 = (min_x, min_y, max_x, max_y);
     if layer.blend_mode != "normal" {
-        let min_x = bbox_t.0.max(0.0).floor() as u32;
-        let min_y = bbox_t.1.max(0.0).floor() as u32;
-        let max_x = bbox_t.2.max(0.0).ceil() as u32;
-        let max_y = bbox_t.3.max(0.0).ceil() as u32;
         let region_w = max_x.saturating_sub(min_x).max(1);
         let region_h = max_y.saturating_sub(min_y).max(1);
         // Extract the canvas region.
@@ -353,42 +318,27 @@ fn rasterize_visible_layer(
                 }
             }
         }
-        let src_points = [
-            (0.0, 0.0),
-            (0.0, image.height() as f32),
-            (image.width() as f32, image.height() as f32),
-            (image.width() as f32, 0.0),
-        ];
-        let dst_points_box: Vec<(f32, f32)> = dst_points
-            .iter()
-            .map(|(x, y)| (x - min_x as f32, y - min_y as f32))
-            .collect();
-        let warped = match cached_perspective_coeffs(
-            src_points,
-            [
-                dst_points_box[0],
-                dst_points_box[1],
-                dst_points_box[2],
-                dst_points_box[3],
-            ],
-        ) {
-            Some(coeffs) => perspective_warp(&image, &coeffs, region_w, region_h),
-            None => image::imageops::resize(
+        let warped = warp_to_bbox(&image, &dst_points, bbox_u32).unwrap_or_else(|| {
+            image::imageops::resize(
                 &image,
                 region_w,
                 region_h,
                 image::imageops::FilterType::Triangle,
-            ),
-        };
+            )
+        });
         if let Ok(blended) = blend_nonnormal(&region, &warped, &layer.blend_mode) {
-            alpha_composite(canvas, &blended, (min_x, min_y));
+            for y in 0..blended.height() {
+                for x in 0..blended.width() {
+                    let cx = min_x + x;
+                    let cy = min_y + y;
+                    if cx < canvas.width() && cy < canvas.height() {
+                        canvas.put_pixel(cx, cy, *blended.get_pixel(x, y));
+                    }
+                }
+            }
         }
-    } else {
-        let min_x = bbox_t.0.max(0.0).floor() as u32;
-        let min_y = bbox_t.1.max(0.0).floor() as u32;
-        let max_x = bbox_t.2.max(0.0).ceil() as u32;
-        let max_y = bbox_t.3.max(0.0).ceil() as u32;
-        warp_layer_onto_canvas(canvas, &image, &dst_points, (min_x, min_y, max_x, max_y));
+    } else if let Some(warped) = warp_to_bbox(&image, &dst_points, bbox_u32) {
+        alpha_composite(canvas, &warped, (min_x, min_y));
     }
 }
 
@@ -419,4 +369,120 @@ pub fn render_scene_software(
         );
     }
     canvas
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::taxonomy_compositor_scene_vo::{
+        CameraState, Scale3, SceneLayer, SceneLayerKind, SceneTransform, Vector3,
+    };
+
+    #[test]
+    fn apply_mask_and_opacity_resizes_mismatched_mask_and_scales_alpha() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let mask_path = dir.path().join("mask.png");
+        let mask_img = image::GrayImage::from_pixel(2, 2, image::Luma([128]));
+        mask_img.save(&mask_path).expect("save mask");
+
+        let mut layer = SceneLayer::new("masked", "Masked", SceneLayerKind::Design, String::new())
+            .expect("layer");
+        layer.mask_texture_path = Some(mask_path.to_string_lossy().into_owned());
+        layer.opacity = 0.5;
+
+        let mut img = ImageBuffer::from_pixel(4, 4, Rgba([200, 100, 50, 255]));
+        apply_mask_and_opacity(&mut img, &layer);
+        // min(255, 128) = 128, then * 0.5 = 64.
+        assert_eq!(img.get_pixel(0, 0)[3], 64);
+
+        // Missing/corrupt mask falls back gracefully to opacity-only scaling.
+        let missing_mask = dir.path().join("missing-mask.png");
+        layer.mask_texture_path = Some(missing_mask.to_string_lossy().into_owned());
+        let mut img2 = ImageBuffer::from_pixel(4, 4, Rgba([200, 100, 50, 200]));
+        apply_mask_and_opacity(&mut img2, &layer);
+        assert_eq!(img2.get_pixel(0, 0)[3], 100);
+    }
+
+    #[test]
+    fn resolve_layer_pixels_loads_from_path_or_falls_back_to_blank() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let tex_path = dir.path().join("layer.png");
+        ImageBuffer::from_pixel(3, 3, Rgba([10u8, 20, 30, 255]))
+            .save(&tex_path)
+            .expect("save texture");
+
+        let loaded_layer = SceneLayer::new(
+            "disk",
+            "Disk",
+            SceneLayerKind::Design,
+            tex_path.to_string_lossy(),
+        )
+        .expect("layer");
+        let loaded = resolve_layer_pixels(&loaded_layer);
+        assert_eq!(loaded.dimensions(), (3, 3));
+        assert_eq!(loaded.get_pixel(1, 1), &Rgba([10, 20, 30, 255]));
+
+        let missing_layer = SceneLayer::new(
+            "missing",
+            "Missing",
+            SceneLayerKind::Design,
+            dir.path().join("nope.png").to_string_lossy(),
+        )
+        .expect("layer");
+        let fallback = resolve_layer_pixels(&missing_layer);
+        assert_eq!(fallback.dimensions(), (1, 1));
+        assert_eq!(fallback.get_pixel(0, 0), &Rgba([0, 0, 0, 0]));
+    }
+
+    #[test]
+    fn render_scene_software_skips_hidden_and_blends_nonnormal_without_double_composite() {
+        let mut base =
+            SceneLayer::new("base", "Base", SceneLayerKind::Canvas, String::new()).expect("base");
+        base.transform = SceneTransform::new(
+            Vector3::new(0.0, 0.0, -10.0),
+            Default::default(),
+            Scale3::new(1.0, 1.0, 1.0),
+        );
+        base.image_data = Some(ImageBuffer::from_pixel(32, 32, Rgba([200, 200, 200, 128])));
+
+        let mut hidden = SceneLayer::new("hidden", "Hidden", SceneLayerKind::Design, String::new())
+            .expect("hidden");
+        hidden.visible = false;
+        hidden.image_data = Some(ImageBuffer::from_pixel(32, 32, Rgba([255, 0, 0, 255])));
+
+        let mut multiply =
+            SceneLayer::new("mult", "Mult", SceneLayerKind::Design, String::new()).expect("mult");
+        multiply.blend_mode = "multiply".to_owned();
+        multiply.image_data = Some(ImageBuffer::from_pixel(32, 32, Rgba([128, 128, 128, 255])));
+
+        let frame = SceneFrame::new(
+            vec![base, hidden, multiply],
+            CameraState::canonical(),
+            (32, 32),
+            0,
+        )
+        .expect("frame");
+        let out = render_scene_software(&frame, None);
+        let center = out.get_pixel(16, 16);
+        // Hidden red layer must not appear; center must be non-transparent and darkened by multiply.
+        assert!(center[3] > 0);
+        assert!(center[0] < 200);
+    }
+
+    #[test]
+    fn composite_interaction_sprites_clips_negative_offsets_without_snapping() {
+        let mut canvas = ImageBuffer::from_pixel(16, 16, Rgba([0, 0, 0, 255]));
+        let cursor = ImageBuffer::from_pixel(6, 6, Rgba([255, 0, 0, 255]));
+        let sprites = InteractionSpriteVO {
+            cursor_image: Some(cursor),
+            cursor_position: (0.0, 0.0),
+            brush_image: None,
+            brush_position: (0.0, 0.0),
+            brush_radius: 4.0,
+        };
+        composite_interaction_sprites(&mut canvas, &sprites);
+        // Centered at (0, 0) with 6x6 => covers [-3, 3), so (0..3, 0..3) is red and (4, 4) stays black.
+        assert_eq!(canvas.get_pixel(0, 0), &Rgba([255, 0, 0, 255]));
+        assert_eq!(canvas.get_pixel(4, 4), &Rgba([0, 0, 0, 255]));
+    }
 }

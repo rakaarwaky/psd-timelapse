@@ -70,16 +70,19 @@ impl CompositorAggregate for CompositorOrchestrator {
                         "ITER_FRAMES requires a prepared scene".to_owned(),
                     )
                 })?;
-                let _ = cap.iter_frames(scene)?;
-                let mut response =
-                    CompositorResponseVO::new(request.operation).with_stage(cap.stage());
-                response.active = false;
-                Ok(response)
+                let frames = cap.iter_frames(scene)?;
+                Ok(CompositorResponseVO::new(request.operation)
+                    .with_frames(frames)
+                    .with_stage(cap.stage()))
             }
             CompositorOperationVO::SetProgressCallback => {
-                if let Some(callback) = &request.progress_callback {
-                    cap.set_progress_callback(callback.clone());
-                }
+                let callback = request.progress_callback.as_ref().ok_or_else(|| {
+                    CompositorDomainError::Validation(
+                        "SET_PROGRESS_CALLBACK requires progress_callback on the request"
+                            .to_owned(),
+                    )
+                })?;
+                cap.set_progress_callback(callback.clone());
                 Ok(CompositorResponseVO::new(request.operation).with_stage(cap.stage()))
             }
             CompositorOperationVO::Cancel => {

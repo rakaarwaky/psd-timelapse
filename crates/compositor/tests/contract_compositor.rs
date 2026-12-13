@@ -8,7 +8,7 @@ use psd_compositor::contract_compositor_protocol::{
     ICanvasMappingProtocol, IRasterizerProtocol, ISurfaceDigestProtocol, NoopSurfaceDigestProtocol,
 };
 use psd_compositor::taxonomy_compositor_scene_vo::{
-    CameraState, SceneFrame, SceneLayer, SceneLayerKind,
+    CameraState, SceneFrame, SceneLayer, SceneLayerKind, SurfaceImageResolver,
 };
 use psd_compositor::taxonomy_compositor_vo::{CompositorOperationVO, CompositorRequestVO};
 use psd_compositor::{
@@ -56,6 +56,33 @@ fn software_rasterizer_implements_irasterizer_protocol() {
         SceneFrame::new(vec![layer], CameraState::canonical(), (32, 32), 0).expect("valid frame");
     let img = rasterizer.rasterize(&frame).expect("rasterize");
     assert_eq!(img.dimensions(), (32, 32));
+}
+
+struct StubResolver(image::RgbaImage);
+
+impl SurfaceImageResolver for StubResolver {
+    fn resolve_layer_image(&self, _layer: &SceneLayer) -> image::RgbaImage {
+        self.0.clone()
+    }
+}
+
+#[test]
+fn software_rasterizer_rasterize_with_resolver_uses_injected_surface_resolver() {
+    let rasterizer = CapabilitiesSoftwareRasterizer::new();
+    let layer = SceneLayer::new("stub", "Stub", SceneLayerKind::Canvas, String::new())
+        .expect("valid layer");
+    let frame =
+        SceneFrame::new(vec![layer], CameraState::canonical(), (32, 32), 0).expect("valid frame");
+    let resolver = StubResolver(image::RgbaImage::from_pixel(
+        32,
+        32,
+        image::Rgba([42, 84, 126, 255]),
+    ));
+    let img = rasterizer
+        .rasterize_with_resolver(&frame, Some(&resolver))
+        .expect("rasterize_with_resolver");
+    assert_eq!(img.dimensions(), (32, 32));
+    assert_eq!(img.get_pixel(16, 16), &image::Rgba([42, 84, 126, 255]));
 }
 
 #[test]

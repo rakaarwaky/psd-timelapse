@@ -10,10 +10,11 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage};
 use serde_json::Value;
 
-use crate::taxonomy_compositor_scene_vo::SceneLayer;
-use crate::taxonomy_compositor_vo::{CanvasMapping, ScreenSpaceTransform};
+use crate::taxonomy_compositor_scene_vo::{SceneFrame, SceneLayer};
+use crate::taxonomy_compositor_vo::{CanvasMapping, CompositedSceneVO, ScreenSpaceTransform};
 
 /// One run keeps every generated scene texture under this work-directory folder.
 pub const SCENE_TEXTURE_DIR: &str = "scene-textures";
@@ -76,4 +77,196 @@ pub struct SceneLayoutVO {
     pub frame_mapping: CanvasMapping,
     /// Native-scene to output transform.
     pub screen_transform: ScreenSpaceTransform,
+}
+
+// ── AES402 single-entry-point envelopes ────────────────────────────────────
+
+/// Request verbs the Compositor aggregate dispatches on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CompositorOperationVO {
+    /// Plan manifests and resolve the run-static scene description.
+    PrepareScene,
+    /// Stream per-frame scene descriptors.
+    IterFrames,
+    /// Register a progress callback.
+    SetProgressCallback,
+    /// Request cancellation at the next safe boundary.
+    Cancel,
+    /// Query whether a video is actively processing.
+    GetActive,
+    /// Query the current pipeline stage.
+    GetStage,
+}
+
+/// Progress callback: `(progress)` → caller.
+pub type ProgressCallback = std::sync::Arc<dyn Fn(&PipelineProgress) + Send + Sync>;
+
+/// One requested Compositor verb and its operands.
+#[derive(Clone)]
+pub struct CompositorRequestVO {
+    /// Verb being requested.
+    pub operation: CompositorOperationVO,
+    /// PSD source path for `PrepareScene`.
+    pub psd_path: Option<PathBuf>,
+    /// Run work directory for `PrepareScene`.
+    pub work_dir: Option<PathBuf>,
+    /// Prepared scene for `IterFrames`.
+    pub scene: Option<CompositedSceneVO>,
+    /// Optional background name overriding the config for this run.
+    pub background: Option<String>,
+    /// Progress callback for `SetProgressCallback`.
+    pub progress_callback: Option<ProgressCallback>,
+}
+
+impl std::fmt::Debug for CompositorRequestVO {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CompositorRequestVO")
+            .field("operation", &self.operation)
+            .field("psd_path", &self.psd_path)
+            .field("work_dir", &self.work_dir)
+            .field("scene", &self.scene)
+            .field("background", &self.background)
+            .field(
+                "progress_callback",
+                &self.progress_callback.as_ref().map(|_| "<callback>"),
+            )
+            .finish()
+    }
+}
+
+impl Default for CompositorRequestVO {
+    fn default() -> Self {
+        Self {
+            operation: CompositorOperationVO::PrepareScene,
+            psd_path: None,
+            work_dir: None,
+            scene: None,
+            background: None,
+            progress_callback: None,
+        }
+    }
+}
+
+impl CompositorRequestVO {
+    /// Build a `PrepareScene` request.
+    #[must_use]
+    pub fn prepare_scene(psd_path: PathBuf, work_dir: PathBuf) -> Self {
+        Self {
+            operation: CompositorOperationVO::PrepareScene,
+            psd_path: Some(psd_path),
+            work_dir: Some(work_dir),
+            ..Self::default()
+        }
+    }
+
+    /// Attach an optional background override to a request.
+    #[must_use]
+    pub fn with_background(mut self, background: impl Into<String>) -> Self {
+        self.background = Some(background.into());
+        self
+    }
+
+    /// Build an `IterFrames` request.
+    #[must_use]
+    pub fn iter_frames(scene: CompositedSceneVO) -> Self {
+        Self {
+            operation: CompositorOperationVO::IterFrames,
+            scene: Some(scene),
+            ..Self::default()
+        }
+    }
+
+    /// Build a `SetProgressCallback` request.
+    #[must_use]
+    pub fn set_progress_callback(callback: ProgressCallback) -> Self {
+        Self {
+            operation: CompositorOperationVO::SetProgressCallback,
+            progress_callback: Some(callback),
+            ..Self::default()
+        }
+    }
+
+    /// Build a `Cancel` request.
+    #[must_use]
+    pub fn cancel() -> Self {
+        Self {
+            operation: CompositorOperationVO::Cancel,
+            ..Self::default()
+        }
+    }
+
+    /// Build a `GetActive` request.
+    #[must_use]
+    pub fn get_active() -> Self {
+        Self {
+            operation: CompositorOperationVO::GetActive,
+            ..Self::default()
+        }
+    }
+
+    /// Build a `GetStage` request.
+    #[must_use]
+    pub fn get_stage() -> Self {
+        Self {
+            operation: CompositorOperationVO::GetStage,
+            ..Self::default()
+        }
+    }
+}
+
+/// Envelope wrapping the concrete value each Compositor verb returns.
+#[derive(Debug, Clone)]
+pub struct CompositorResponseVO {
+    /// Verb that produced this response.
+    pub operation: CompositorOperationVO,
+    /// Prepared scene for `PrepareScene`.
+    pub scene: Option<CompositedSceneVO>,
+    /// Generated scene frames for `IterFrames`.
+    pub frames: Option<Vec<SceneFrame>>,
+    /// Whether a video is actively processing (`GetActive`).
+    pub active: bool,
+    /// Current pipeline stage.
+    pub stage: PipelineStage,
+}
+
+impl CompositorResponseVO {
+    /// Construct a response for `operation`.
+    #[must_use]
+    pub fn new(operation: CompositorOperationVO) -> Self {
+        Self {
+            operation,
+            scene: None,
+            frames: None,
+            active: false,
+            stage: PipelineStage::Idle,
+        }
+    }
+
+    /// Attach the prepared scene.
+    #[must_use]
+    pub fn with_scene(mut self, scene: CompositedSceneVO) -> Self {
+        self.scene = Some(scene);
+        self
+    }
+
+    /// Attach the generated scene frames.
+    #[must_use]
+    pub fn with_frames(mut self, frames: Vec<SceneFrame>) -> Self {
+        self.frames = Some(frames);
+        self
+    }
+
+    /// Attach the pipeline stage.
+    #[must_use]
+    pub fn with_stage(mut self, stage: PipelineStage) -> Self {
+        self.stage = stage;
+        self
+    }
+
+    /// Attach the active flag.
+    #[must_use]
+    pub fn with_active(mut self, active: bool) -> Self {
+        self.active = active;
+        self
+    }
 }

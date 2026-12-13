@@ -14,6 +14,7 @@ use thiserror::Error;
 pub struct CompositorError(pub ErrorMessage);
 
 impl CompositorError {
+    /// Construct a new error with `message`.
     #[must_use]
     pub fn new(message: impl Into<ErrorMessage>) -> Self {
         Self(message.into())
@@ -26,6 +27,7 @@ impl CompositorError {
 pub struct RunReservationError(pub ErrorMessage);
 
 impl RunReservationError {
+    /// Construct a new error with `message`.
     #[must_use]
     pub fn new(message: impl Into<ErrorMessage>) -> Self {
         Self(message.into())
@@ -38,6 +40,7 @@ impl RunReservationError {
 pub struct SceneAssemblyError(pub ErrorMessage);
 
 impl SceneAssemblyError {
+    /// Construct a new error with `message`.
     #[must_use]
     pub fn new(message: impl Into<ErrorMessage>) -> Self {
         Self(message.into())
@@ -50,6 +53,7 @@ impl SceneAssemblyError {
 pub struct CameraProjectionError(pub ErrorMessage);
 
 impl CameraProjectionError {
+    /// Construct a new error with `message`.
     #[must_use]
     pub fn new(message: impl Into<ErrorMessage>) -> Self {
         Self(message.into())
@@ -62,6 +66,7 @@ impl CameraProjectionError {
 pub struct MockupLayerError(pub ErrorMessage);
 
 impl MockupLayerError {
+    /// Construct a new error with `message`.
     #[must_use]
     pub fn new(message: impl Into<ErrorMessage>) -> Self {
         Self(message.into())
@@ -74,6 +79,7 @@ impl MockupLayerError {
 pub struct FrameCompositionError(pub ErrorMessage);
 
 impl FrameCompositionError {
+    /// Construct a new error with `message`.
     #[must_use]
     pub fn new(message: impl Into<ErrorMessage>) -> Self {
         Self(message.into())
@@ -86,6 +92,7 @@ impl FrameCompositionError {
 pub struct PsdExtractionBudgetError(pub ErrorMessage);
 
 impl PsdExtractionBudgetError {
+    /// Construct a new error with `message`.
     #[must_use]
     pub fn new(message: impl Into<ErrorMessage>) -> Self {
         Self(message.into())
@@ -95,24 +102,34 @@ impl PsdExtractionBudgetError {
 /// Unified error enum for Compositor crate operations.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum CompositorDomainError {
-    #[error("Compositor error: {0}")]
+    /// General compositor domain error.
+    #[error(transparent)]
     Compositor(#[from] CompositorError),
-    #[error("Run reservation error: {0}")]
+    /// Run reservation error.
+    #[error(transparent)]
     RunReservation(#[from] RunReservationError),
-    #[error("Scene assembly error: {0}")]
+    /// Scene assembly error.
+    #[error(transparent)]
     SceneAssembly(#[from] SceneAssemblyError),
-    #[error("Camera projection error: {0}")]
+    /// Camera projection error.
+    #[error(transparent)]
     CameraProjection(#[from] CameraProjectionError),
-    #[error("Mockup layer error: {0}")]
+    /// Mockup layer error.
+    #[error(transparent)]
     MockupLayer(#[from] MockupLayerError),
-    #[error("Frame composition error: {0}")]
+    /// Frame composition error.
+    #[error(transparent)]
     FrameComposition(#[from] FrameCompositionError),
-    #[error("Psd extraction budget error: {0}")]
+    /// PSD extraction budget error.
+    #[error(transparent)]
     PsdExtractionBudget(#[from] PsdExtractionBudgetError),
+    /// Pipeline cancellation error.
     #[error("Pipeline cancelled: {0}")]
     PipelineCancelled(#[from] psd_shared::taxonomy_pipeline_state_error::PipelineCancelledError),
+    /// Filesystem or I/O error.
     #[error("IO error: {0}")]
     Io(String),
+    /// Request or input validation error.
     #[error("Validation error: {0}")]
     Validation(String),
 }

@@ -21,7 +21,7 @@ use crate::utility_camera_framing::{
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
 
 /// Capability that projects every independent compositor plane through one perspective camera.
-#[derive(Debug, Default, Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub struct CapabilitiesCameraProjection {
     /// Default camera distance.
     pub default_distance: f32,
@@ -42,12 +42,24 @@ impl ICameraProjectionProtocol for CapabilitiesCameraProjection {
         timeline: Option<&CameraTimeline>,
     ) -> Result<CameraState, crate::taxonomy_compositor_error::CompositorDomainError> {
         let resolved_framing = CameraFramingConfig {
-            target_center: (
-                crate::taxonomy_compositor_constant::CANVAS_CENTER_X,
-                crate::taxonomy_compositor_constant::CANVAS_CENTER_Y,
-            ),
-            output_size: (1080, 1920),
-            focal_length: self.default_focal_length,
+            target_center: if framing.target_center.0 > 0.0 && framing.target_center.1 > 0.0 {
+                framing.target_center
+            } else {
+                (
+                    crate::taxonomy_compositor_constant::CANVAS_CENTER_X,
+                    crate::taxonomy_compositor_constant::CANVAS_CENTER_Y,
+                )
+            },
+            output_size: if framing.output_size.0 > 0 && framing.output_size.1 > 0 {
+                framing.output_size
+            } else {
+                (1080, 1920)
+            },
+            focal_length: if framing.focal_length.is_finite() && framing.focal_length > 0.0 {
+                framing.focal_length
+            } else {
+                self.default_focal_length
+            },
             ..*framing
         };
         Ok(compute_cam(
@@ -141,6 +153,12 @@ impl ICameraProjectionProtocol for CapabilitiesCameraProjection {
 }
 
 // ─── Block 3: Module Helpers ──────────────────────────────────────────────────
+
+impl Default for CapabilitiesCameraProjection {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 impl CapabilitiesCameraProjection {
     /// Construct with defaults.

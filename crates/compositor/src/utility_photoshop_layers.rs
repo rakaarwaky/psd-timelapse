@@ -18,17 +18,15 @@ pub const LAYER_SWATCH_SIZE: f32 = 18.0;
 /// Left padding inside a row.
 pub const LAYER_ROW_PADDING: f32 = 6.0;
 
-/// Build one panel row for layer `index` inside `panel`, starting at `row_top`.
+/// Build one panel row inside `panel`, starting at `row_top`.
 #[must_use]
 pub fn build_layer_row(
     panel: FloatRect,
     row_top: f32,
-    index: usize,
     display_name: String,
     swatch: [u8; 4],
     visible: bool,
 ) -> PhotoshopLayerRow {
-    let _ = index;
     PhotoshopLayerRow {
         rect: (
             panel.0,
@@ -98,7 +96,6 @@ mod tests {
         let row = build_layer_row(
             (0.0, 0.0, 200.0, 28.0),
             0.0,
-            0,
             "Layer 1".to_owned(),
             [200, 50, 50, 255],
             true,

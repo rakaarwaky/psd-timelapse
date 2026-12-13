@@ -62,7 +62,7 @@ pub use contract_compositor_protocol::{
     ICameraProjectionProtocol, ICanvasMappingProtocol, ICompositorFrameCompositionProtocol,
     ICompositorProtocol, ICompositorRunPlanningProtocol, ICompositorSceneAssemblyProtocol,
     IDesignMockupProtocol, IInteractionUIProtocol, IRasterizerProtocol, ISurfaceDigestProtocol,
-    ManifestPlannerVO, NoopSurfaceDigestProtocol,
+    NoopSurfaceDigestProtocol,
 };
 pub use root_compositor_container::{CompositorContainer, build_compositor_orchestrator};
 pub use taxonomy_compositor_blend_vo::blend_nonnormal;
@@ -94,4 +94,4 @@ pub use utility_brush_reveal::{
 pub use utility_camera_framing::{world_anchor_for_output_point, world_to_output_point};
 pub use utility_psd_loader::{load_psd_root_layers, write_fx_clip_sidecar};
 pub use utility_software_rasterizer::render_scene_software;
-pub use utility_texture_registry::{peek_texture, peek_texture_shared, store_texture};
+pub use utility_texture_registry::{peek_texture, store_texture};

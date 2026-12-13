@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
-use crate::contract_compositor_protocol::{ICompositorRunPlanningProtocol, ManifestPlannerVO};
+use crate::contract_compositor_protocol::ICompositorRunPlanningProtocol;
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_preparation_vo::{
     CompositorManifestsVO, CompositorRunPathsVO, CompositorTimingVO,
@@ -37,14 +37,6 @@ impl ICompositorRunPlanningProtocol for CapabilitiesCompositorRunPlanning {
             scripting_manifest_path: work_dir.join("scripting-manifest.json"),
             animator_manifest_path: work_dir.join("animator-manifest.json"),
         })
-    }
-
-    fn manifest_planner_vo(&self, paths: &CompositorRunPathsVO) -> ManifestPlannerVO {
-        ManifestPlannerVO {
-            psd_path: paths.source_path.clone(),
-            scripting_manifest_path: paths.scripting_manifest_path.clone(),
-            animator_manifest_path: paths.animator_manifest_path.clone(),
-        }
     }
 
     fn read_generated_manifests(

@@ -244,42 +244,40 @@ pub fn compute_frame_camera_state(
     );
     let animated = &timeline.animated;
 
-    if let Some(&(first_start, _, _)) = animated.first()
+    if let Some(&(_, first_start, _)) = animated.first()
         && frame_index < first_start
+        && first_start > 0
     {
-        let first_start = animated[0].1;
-        if first_start > 0 {
-            let still_frames = first_start.min(
-                ((first_start as f32 * INTRO_DURATION as f32)
-                    / (INTRO_DURATION as f32 + INTRO_ZOOM_DURATION as f32))
-                    .round() as usize,
-            );
-            let target_cam = compute_frame_camera_state(
-                manifest_layers,
-                layer_images,
-                animator_layers,
-                first_start,
-                framing,
-                ease,
-                Some(&timeline),
-            );
-            let zoom_frames = std::cmp::max(1, first_start.saturating_sub(still_frames));
-            let t = if frame_index < still_frames {
-                0.0
-            } else {
-                (frame_index - still_frames) as f32 / zoom_frames as f32
-            }
-            .clamp(0.0, 1.0);
-            let blend = spring_progress(t);
-            let cur_x = target_cam.position.x * blend;
-            let cur_y = target_cam.position.y * blend;
-            let cur_z = camera_distance * (1.0 - blend) + target_cam.position.z * blend;
-            return CameraState {
-                position: Vector3::new(cur_x, cur_y, cur_z),
-                target: Vector3::new(cur_x, cur_y, 0.0),
-                ..CameraState::canonical()
-            };
+        let still_frames = first_start.min(
+            ((first_start as f32 * INTRO_DURATION as f32)
+                / (INTRO_DURATION as f32 + INTRO_ZOOM_DURATION as f32))
+                .round() as usize,
+        );
+        let target_cam = compute_frame_camera_state(
+            manifest_layers,
+            layer_images,
+            animator_layers,
+            first_start,
+            framing,
+            ease,
+            Some(&timeline),
+        );
+        let zoom_frames = std::cmp::max(1, first_start.saturating_sub(still_frames));
+        let t = if frame_index < still_frames {
+            0.0
+        } else {
+            (frame_index - still_frames) as f32 / zoom_frames as f32
         }
+        .clamp(0.0, 1.0);
+        let blend = spring_progress(t);
+        let cur_x = target_cam.position.x * blend;
+        let cur_y = target_cam.position.y * blend;
+        let cur_z = camera_distance * (1.0 - blend) + target_cam.position.z * blend;
+        return CameraState {
+            position: Vector3::new(cur_x, cur_y, cur_z),
+            target: Vector3::new(cur_x, cur_y, 0.0),
+            ..CameraState::canonical()
+        };
     }
 
     let tracking_frame = frame_index.saturating_sub(CAMERA_FOLLOW_THROUGH_FRAMES);

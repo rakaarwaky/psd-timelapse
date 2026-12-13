@@ -79,7 +79,30 @@ impl CompositorContainer {
         animator: Option<Arc<dyn AnimatorAggregate>>,
         config: Option<PsdToMp4Config>,
     ) -> Self {
-        let scripting_aggregate: Arc<dyn ScriptingAggregate> = scripting.unwrap_or_else(|| {
+        Self::with_surface_digest(
+            scripting,
+            animator,
+            Arc::new(NoopSurfaceDigestProtocol),
+            config.unwrap_or_default(),
+        )
+    }
+
+    /// Wire the default production Compositor capabilities with a custom configuration.
+    #[must_use]
+    pub fn with_config(config: PsdToMp4Config) -> Self {
+        Self::new(None, None, Some(config))
+    }
+
+    /// Wire with an explicit [`ISurfaceDigestProtocol`] implementation (used by
+    /// `system` / `render` when the GPU surface manager memo is active).
+    #[must_use]
+    pub fn with_surface_digest(
+        scripting: Option<Arc<dyn ScriptingAggregate>>,
+        animator: Option<Arc<dyn AnimatorAggregate>>,
+        surface_digest: Arc<dyn ISurfaceDigestProtocol>,
+        config: PsdToMp4Config,
+    ) -> Self {
+        let scripting: Arc<dyn ScriptingAggregate> = scripting.unwrap_or_else(|| {
             Arc::new(build_scripting_orchestrator(
                 Arc::new(CapabilitiesCraftPsdAdapter::new()),
                 Arc::new(CapabilitiesLayerClassifier::new()),
@@ -87,29 +110,12 @@ impl CompositorContainer {
                 Arc::new(CapabilitiesScriptingManifestWriter::new()),
             ))
         });
-        let animator_aggregate: Arc<dyn AnimatorAggregate> =
+        let animator: Arc<dyn AnimatorAggregate> =
             animator.unwrap_or_else(|| Arc::new(build_animator_orchestrator(None, None, None)));
-        Self::with_surface_digest(
-            scripting_aggregate,
-            animator_aggregate,
-            Arc::new(NoopSurfaceDigestProtocol),
-            config.unwrap_or_default(),
-        )
-    }
-
-    /// Wire with an explicit [`ISurfaceDigestProtocol`] implementation (used by
-    /// `system` / `render` when the GPU surface manager memo is active).
-    #[must_use]
-    pub fn with_surface_digest(
-        scripting: Arc<dyn ScriptingAggregate>,
-        animator: Arc<dyn AnimatorAggregate>,
-        surface_digest: Arc<dyn ISurfaceDigestProtocol>,
-        config: PsdToMp4Config,
-    ) -> Self {
         let canvas_mapping: Arc<dyn ICanvasMappingProtocol> =
             Arc::new(CapabilitiesCanvasMapping::new());
         let camera_projection: Arc<dyn ICameraProjectionProtocol> =
-            Arc::new(CapabilitiesCameraProjection::default());
+            Arc::new(CapabilitiesCameraProjection::new());
         let interaction_ui: Arc<dyn IInteractionUIProtocol> =
             Arc::new(CapabilitiesInteractionUI::new());
         let design_mockup: Arc<dyn IDesignMockupProtocol> =

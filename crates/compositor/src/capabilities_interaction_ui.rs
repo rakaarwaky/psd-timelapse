@@ -7,24 +7,22 @@
 //! otherwise it falls back to the static screen-transform + canvas-mapping
 //! composition.
 
-use image::{Rgba, RgbaImage};
+use image::RgbaImage;
 use serde_json::Value;
 
 use crate::contract_compositor_protocol::IInteractionUIProtocol;
 use crate::taxonomy_compositor_cache_vo::as_float;
 use crate::taxonomy_compositor_constant::{
     BRUSH_INK, BRUSH_INNER_INK, CURSOR_FOLLOW_THROUGH_FRAMES, CURSOR_FOLLOW_THROUGH_STRENGTH,
-    SENSOR_HEIGHT_MM,
 };
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_scene_vo::SceneLayer;
-use crate::taxonomy_compositor_vo::{
-    InteractionFrameContext, InteractionSpriteVO, clean_layer_name,
-};
+use crate::taxonomy_compositor_vo::{InteractionFrameContext, InteractionSpriteVO};
 use crate::utility_brush_reveal::manifest_brush_progress;
 use crate::utility_camera_framing::{manifest_motion_keyframe, world_to_output_point};
 use crate::utility_manifest_ui::{
-    brush_cursor_position, brush_cursor_radius, load_mouse_cursor, manifest_brush_size,
+    brush_cursor_position, brush_cursor_radius, draw_brush_ring, load_mouse_cursor,
+    manifest_brush_size,
 };
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
@@ -41,7 +39,6 @@ struct LayerUiInput<'a> {
     frame_index: usize,
     source_direction: &'a str,
     motion: &'a str,
-    animation_type: &'a str,
 }
 
 // ─── Block 2: Module Contract ────────────────────────────────────────────────
@@ -109,8 +106,6 @@ impl CapabilitiesInteractionUI {
             .and_then(Value::as_str)
             .unwrap_or("vertical")
             .to_owned();
-        let name = clean_layer_name(manifest.get("name").and_then(Value::as_str).unwrap_or(""));
-
         let input = LayerUiInput {
             layer_id: &layer_id,
             animator_layer: &animator_layer,
@@ -119,7 +114,6 @@ impl CapabilitiesInteractionUI {
             frame_index,
             source_direction: &source_direction,
             motion: &motion,
-            animation_type: &animation_type,
         };
         let (final_cursor_position, final_brush_position) =
             self.anchor_positions(context, &input)?;
@@ -128,7 +122,7 @@ impl CapabilitiesInteractionUI {
         let radius = brush_cursor_radius((image.width(), image.height()), brush_size);
 
         let (lagged_cursor, lagged_brush) =
-            lag_positions(final_cursor_position, final_brush_position, frame_index);
+            lag_positions(final_cursor_position, final_brush_position);
 
         let cursor_image = if animation_type == "drag" {
             load_mouse_cursor(&context.texture_dir).ok()
@@ -140,7 +134,6 @@ impl CapabilitiesInteractionUI {
         } else {
             None
         };
-        let _ = name;
 
         Some(InteractionSpriteVO {
             cursor_image,
@@ -156,17 +149,10 @@ impl CapabilitiesInteractionUI {
         context: &InteractionFrameContext,
         input: &LayerUiInput<'_>,
     ) -> Option<((f32, f32), (f32, f32))> {
-        let (screen, _camera, frame_plane) = match (
-            &context.screen_transform,
-            &context.camera_state,
-            &context.frame_planes,
-        ) {
-            (Some(st), Some(cam), Some(planes)) => {
-                (Some(st), Some(cam), planes.get(input.layer_id))
-            }
-            _ => (None, None, None),
-        };
-        let _ = screen;
+        let frame_plane = context
+            .frame_planes
+            .as_ref()
+            .and_then(|planes| planes.get(input.layer_id));
         if let (Some(camera), Some(plane)) = (context.camera_state.as_ref(), frame_plane) {
             return Some(world_anchored_positions(context, camera, plane, input));
         }
@@ -198,12 +184,7 @@ impl CapabilitiesInteractionUI {
     }
 }
 
-fn lag_positions(
-    cursor: (f32, f32),
-    brush: (f32, f32),
-    frame_index: usize,
-) -> ((f32, f32), (f32, f32)) {
-    let _ = frame_index;
+fn lag_positions(cursor: (f32, f32), brush: (f32, f32)) -> ((f32, f32), (f32, f32)) {
     // Follow-through: spring the anchor a fraction toward the origin so the
     // final approach overshoots softly instead of snapping.
     let lag = 1.0 - CURSOR_FOLLOW_THROUGH_FRAMES as f32 * CURSOR_FOLLOW_THROUGH_STRENGTH;
@@ -224,12 +205,8 @@ fn world_anchored_positions(
     let image_size = (input.image.width(), input.image.height());
     let animator_layer = input.animator_layer;
     let frame_index = input.frame_index;
-    let animation_type = input.animation_type;
     let source_direction = input.source_direction;
     let motion = input.motion;
-    let depth = (camera.position.z - plane.transform.position.z).max(1e-3);
-    let pinhole = camera.focal_length * context.output_size.1 as f32 / SENSOR_HEIGHT_MM;
-    let pixels_per_plane_pixel = plane.transform.scale.x * pinhole / depth;
 
     let destination_native = (i32::from(bbox.0 as u16), i32::from(bbox.1 as u16));
     let brush_progress = manifest_brush_progress(animator_layer, frame_index);
@@ -248,7 +225,6 @@ fn world_anchored_positions(
         ),
         None => (brush_native_x, brush_native_y),
     };
-    let _ = animation_type;
 
     let brush_world = (
         plane.transform.position.x
@@ -263,7 +239,6 @@ fn world_anchored_positions(
             - (modal_point.1 - (bbox.1 + bbox.3) as f32 / 2.0) * plane.transform.scale.y,
     );
     let plane_z = plane.transform.position.z;
-    let _ = pixels_per_plane_pixel;
     let brush_out = world_to_output_point(
         context.output_size,
         camera,
@@ -281,19 +256,7 @@ fn render_brush_ring(radius: f32) -> RgbaImage {
     let size = (radius * 2.0).ceil().max(8.0) as u32 + 4;
     let mut image = RgbaImage::new(size, size);
     let center = (size as f32 / 2.0, size as f32 / 2.0);
-    let steps = ((radius * 8.0) as u32).max(32);
-    for step in 0..steps {
-        let angle = std::f32::consts::TAU * step as f32 / steps as f32;
-        let x = (center.0 + radius * angle.cos()).round() as i64;
-        let y = (center.1 + radius * angle.sin()).round() as i64;
-        if x >= 0 && y >= 0 && (x as u32) < size && (y as u32) < size {
-            image.put_pixel(x as u32, y as u32, Rgba(BRUSH_INK));
-        }
-        let ix = (center.0 + radius * 0.75 * angle.cos()).round() as i64;
-        let iy = (center.1 + radius * 0.75 * angle.sin()).round() as i64;
-        if ix >= 0 && iy >= 0 && (ix as u32) < size && (iy as u32) < size {
-            image.put_pixel(ix as u32, iy as u32, Rgba(BRUSH_INNER_INK));
-        }
-    }
+    draw_brush_ring(&mut image, center, radius, BRUSH_INK);
+    draw_brush_ring(&mut image, center, radius * 0.75, BRUSH_INNER_INK);
     image
 }

@@ -24,37 +24,53 @@ pub fn resolve_background_color(background: Option<&str>) -> [u8; 4] {
     }
 }
 
+fn build_solid_plane(
+    texture_dir: &Path,
+    filename: &str,
+    layer_id: &str,
+    name: &str,
+    output_size: (u32, u32),
+    z_and_scale: (f32, f32),
+    background_color: [u8; 4],
+) -> SceneLayer {
+    let (z, scale) = z_and_scale;
+    let image = RgbaImage::from_fn(output_size.0, output_size.1, move |_, _| {
+        Rgba(background_color)
+    });
+    let texture_path = texture_dir.join(filename);
+    image.save(&texture_path).ok();
+    let mut layer = SceneLayer::new(
+        layer_id,
+        name,
+        SceneLayerKind::Canvas,
+        texture_path.to_string_lossy(),
+    )
+    .unwrap_or_else(|_| SceneLayer::default());
+    layer.transform = SceneTransform::new(
+        Vector3::new(0.0, 0.0, z),
+        Default::default(),
+        Scale3::new(scale, scale, 1.0),
+    );
+    layer.image_data = Some(image);
+    layer.visible = true;
+    layer
+}
+
 /// Build the opaque workspace background plane at z=-200.
 pub fn build_workspace_background_plane(
     texture_dir: &Path,
     output_size: (u32, u32),
     background_color: [u8; 4],
 ) -> SceneLayer {
-    let image = RgbaImage::from_fn(output_size.0, output_size.1, move |_, _| {
-        Rgba([
-            background_color[0],
-            background_color[1],
-            background_color[2],
-            background_color[3],
-        ])
-    });
-    let texture_path = texture_dir.join("workspace-background.png");
-    image.save(&texture_path).ok();
-    let mut layer = SceneLayer::new(
+    build_solid_plane(
+        texture_dir,
+        "workspace-background.png",
         "workspace-background",
         "Workspace Background",
-        SceneLayerKind::Canvas,
-        texture_path.to_string_lossy(),
+        output_size,
+        (-200.0, 1.0),
+        background_color,
     )
-    .unwrap_or_else(|_| SceneLayer::default());
-    layer.transform = SceneTransform::new(
-        Vector3::new(0.0, 0.0, -200.0),
-        Default::default(),
-        Scale3::new(1.0, 1.0, 1.0),
-    );
-    layer.image_data = Some(image);
-    layer.visible = true;
-    layer
 }
 
 /// Build the document canvas plane at z=-100.
@@ -64,31 +80,15 @@ pub fn build_document_canvas_plane(
     canvas_scale: f32,
     background_color: [u8; 4],
 ) -> SceneLayer {
-    let image = RgbaImage::from_fn(output_size.0, output_size.1, move |_, _| {
-        Rgba([
-            background_color[0],
-            background_color[1],
-            background_color[2],
-            background_color[3],
-        ])
-    });
-    let texture_path = texture_dir.join("document-canvas.png");
-    image.save(&texture_path).ok();
-    let mut layer = SceneLayer::new(
+    build_solid_plane(
+        texture_dir,
+        "document-canvas.png",
         "document-canvas",
         "Document Canvas",
-        SceneLayerKind::Canvas,
-        texture_path.to_string_lossy(),
+        output_size,
+        (-100.0, canvas_scale),
+        background_color,
     )
-    .unwrap_or_else(|_| SceneLayer::default());
-    layer.transform = SceneTransform::new(
-        Vector3::new(0.0, 0.0, -100.0),
-        Default::default(),
-        Scale3::new(canvas_scale, canvas_scale, 1.0),
-    );
-    layer.image_data = Some(image);
-    layer.visible = true;
-    layer
 }
 
 #[cfg(test)]

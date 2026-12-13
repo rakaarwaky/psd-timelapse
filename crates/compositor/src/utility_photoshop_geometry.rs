@@ -84,8 +84,7 @@ pub fn document_export_rect(
     let (cx, cy) = rect_center(document_rect);
     let w = rect_width(document_rect) * fit_factor;
     let h = rect_height(document_rect) * fit_factor;
-    let mut rect = (cx - w / 2.0, cy - h / 2.0, cx + w / 2.0, cy + h / 2.0);
-    rect = rect_intersection(rect, document_viewport);
+    let rect = (cx - w / 2.0, cy - h / 2.0, cx + w / 2.0, cy + h / 2.0);
     rect_intersection(rect, document_viewport)
 }
 

@@ -1,8 +1,8 @@
 //! Acceptance tests for `psd-compositor` (§5 cycle break + frame streaming).
 
 use std::collections::HashMap;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 use image::RgbaImage;
 use psd_compositor::contract_compositor_protocol::ISurfaceDigestProtocol;
@@ -10,11 +10,11 @@ use psd_compositor::taxonomy_compositor_scene_vo::{
     CameraState, Scale3, SceneLayer, SceneLayerKind, SceneTransform, Vector3,
 };
 use psd_compositor::taxonomy_compositor_vo::{
-    CanvasMapping, CompositedSceneVO, CompositorOperationVO, CompositorRequestVO,
+    CanvasMapping, CompositedSceneVO, CompositorOperationVO, CompositorRequestVO, ProgressCallback,
     ScreenSpaceTransform,
 };
 use psd_compositor::{CompositorContainer, PROGRESS_REPORT_INTERVAL};
-use psd_shared::taxonomy_pipeline_state_vo::PsdToMp4Config;
+use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage, PsdToMp4Config};
 
 struct DigestCounter(Arc<AtomicUsize>);
 
@@ -88,24 +88,18 @@ fn acceptance_iter_frames_invalidates_digest_per_frame_and_rasterizes() {
     let digest: Arc<dyn ISurfaceDigestProtocol> =
         Arc::new(DigestCounter(Arc::clone(&digest_calls)));
 
-    let scripting: Arc<dyn psd_scripting::contract_scripting_aggregate::ScriptingAggregate> =
-        Arc::new(
-            psd_scripting::root_scripting_container::build_scripting_orchestrator(
-                Arc::new(psd_scripting::capabilities_craft_psd_adapter::CapabilitiesCraftPsdAdapter::new()),
-                Arc::new(psd_scripting::capabilities_layer_classifier::CapabilitiesLayerClassifier::new()),
-                Arc::new(psd_scripting::capabilities_timeline_calculator::CapabilitiesTimelineCalculator::new()),
-                Arc::new(psd_scripting::capabilities_scripting_manifest_writer::CapabilitiesScriptingManifestWriter::new()),
-            ),
-        );
-    let animator = Arc::new(
-        psd_animator::root_animator_container::build_animator_orchestrator(None, None, None),
-    );
-    let container = CompositorContainer::with_surface_digest(
-        scripting,
-        animator,
-        digest,
-        PsdToMp4Config::default(),
-    );
+    let container =
+        CompositorContainer::with_surface_digest(None, None, digest, PsdToMp4Config::default());
+
+    let events: Arc<Mutex<Vec<PipelineProgress>>> = Arc::new(Mutex::new(Vec::new()));
+    let events_cb = Arc::clone(&events);
+    let callback: ProgressCallback = Arc::new(move |progress: &PipelineProgress| {
+        events_cb.lock().expect("lock").push(progress.clone());
+    });
+    container
+        .orchestrator()
+        .execute(CompositorRequestVO::set_progress_callback(callback))
+        .expect("set_progress_callback");
 
     let total_frames = (PROGRESS_REPORT_INTERVAL + 2) as u32;
     let scene = synthetic_scene(total_frames, dir.path());
@@ -115,12 +109,28 @@ fn acceptance_iter_frames_invalidates_digest_per_frame_and_rasterizes() {
         .expect("iter_frames");
     assert_eq!(frames.len(), total_frames as usize);
     assert_eq!(digest_calls.load(Ordering::SeqCst), total_frames as usize);
+    assert!(frames.iter().all(|f| f.camera.is_valid()));
+    assert!(frames[0].camera.focal_length > 0.0);
+
+    {
+        let recorded = events.lock().expect("lock");
+        assert!(
+            recorded.iter().any(|p| {
+                p.stage == PipelineStage::Compositing
+                    && p.current == PROGRESS_REPORT_INTERVAL as u64
+                    && p.total == u64::from(total_frames)
+            }),
+            "expected Compositing progress snapshot at frame {PROGRESS_REPORT_INTERVAL}"
+        );
+    }
 
     let img = container
         .rasterizer()
         .rasterize(&frames[0])
         .expect("rasterize frame 0");
     assert_eq!(img.dimensions(), (128, 128));
+    assert!(img.as_raw().iter().any(|&b| b != 0));
+    assert!(img.get_pixel(64, 64)[3] > 0);
 
     let res = container
         .orchestrator()
@@ -131,5 +141,9 @@ fn acceptance_iter_frames_invalidates_digest_per_frame_and_rasterizes() {
         })
         .expect("execute iter_frames");
     assert!(!res.active);
+    assert_eq!(
+        res.frames.as_ref().map(Vec::len),
+        Some(total_frames as usize)
+    );
     let _ = CameraState::canonical();
 }

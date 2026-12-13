@@ -33,7 +33,7 @@ impl ICompositorSceneAssemblyProtocol for CapabilitiesCompositorSceneAssembly {
         _config: &psd_shared::taxonomy_pipeline_state_vo::PsdToMp4Config,
     ) -> Result<SceneLayoutVO, CompositorDomainError> {
         Err(CompositorDomainError::Validation(
-            "resolve_layout: PSD extraction not yet ported to Rust (see BACKLOG AES404)".into(),
+            "resolve_layout: PSD extraction not yet ported to Rust".into(),
         ))
     }
 

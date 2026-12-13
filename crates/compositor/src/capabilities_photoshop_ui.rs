@@ -22,18 +22,10 @@ impl IDesignMockupProtocol for CapabilitiesPhotoshopUI {
         &self,
         layer_images: &crate::taxonomy_design_mockup_vo::LayerImageMap,
     ) -> SceneSpaceVO {
-        if layer_images.is_empty() {
+        let (left, top, right, bottom) =
+            crate::capabilities_design_mockup::union_layer_bounds(layer_images);
+        if (left, top, right, bottom) == (0, 0, 0, 0) {
             return SceneSpaceVO::default();
-        }
-        let mut left = u32::MAX;
-        let mut top = u32::MAX;
-        let mut right = 0u32;
-        let mut bottom = 0u32;
-        for (bbox, _) in layer_images.values() {
-            left = left.min(bbox.0);
-            top = top.min(bbox.1);
-            right = right.max(bbox.2);
-            bottom = bottom.max(bbox.3);
         }
         SceneSpaceVO {
             size: (right.saturating_sub(left), bottom.saturating_sub(top)),
@@ -128,7 +120,6 @@ impl CapabilitiesPhotoshopUI {
                 let row = build_layer_row(
                     layout.layers_panel,
                     row_top,
-                    index,
                     name.clone(),
                     [80, 140, 220, 255],
                     true,

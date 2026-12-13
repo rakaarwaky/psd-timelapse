@@ -41,12 +41,6 @@ pub fn peek_texture(path_str: &str) -> Option<RgbaImage> {
     with_store(|store| store.lookup(&path_str.to_owned())).flatten()
 }
 
-/// Return the store's own texture for READ-ONLY frame consumers, or `None`.
-#[must_use]
-pub fn peek_texture_shared(path_str: &str) -> Option<RgbaImage> {
-    peek_texture(path_str)
-}
-
 /// Attach registry pixels inline so scene frames are self-contained.
 ///
 /// A layer whose texture was evicted from the in-memory store falls back to
@@ -56,7 +50,7 @@ pub fn with_inline_pixels(layers: &[SceneLayer]) -> Vec<SceneLayer> {
     let mut resolved = Vec::with_capacity(layers.len());
     for layer in layers {
         if layer.image_data.is_none() && !layer.texture_path.is_empty() {
-            let pixels = peek_texture_shared(&layer.texture_path).or_else(|| {
+            let pixels = peek_texture(&layer.texture_path).or_else(|| {
                 image::open(std::path::Path::new(&layer.texture_path))
                     .ok()
                     .map(|img| img.to_rgba8())

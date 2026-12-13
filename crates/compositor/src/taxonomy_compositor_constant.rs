@@ -127,8 +127,6 @@ pub const PERSPECTIVE_COEFF_CACHE_LIMIT: usize = 256;
 
 /// Default plane center `(x, y, z)` for full-frame plane scale calculation.
 pub const DEFAULT_PLANE_CENTER: (f32, f32, f32) = (0.0, 0.0, 0.0);
-/// Interaction plane Z-layer index.
-pub const INTERACTION_PLANE_Z_LAYER: f32 = 100.0;
 /// Outer brush cursor ring ink (RGBA).
 pub const BRUSH_INK: [u8; 4] = [255, 255, 255, 255];
 /// Inner brush cursor ring ink (RGBA).

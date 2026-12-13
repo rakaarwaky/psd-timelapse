@@ -51,6 +51,53 @@ fn load_psd_root_layers_and_rasterize_sycan_pants_fixture() {
         .expect("rasterize via IRasterizerProtocol");
     assert_eq!(direct.dimensions(), (256, 256));
     assert_eq!(direct.as_raw(), via_protocol.as_raw());
+    let non_transparent = direct.pixels().filter(|p| p[3] > 0).count();
+    assert!(
+        non_transparent > 100,
+        "expected substantial non-transparent coverage, got {non_transparent}"
+    );
+}
+
+#[test]
+fn load_psd_root_layers_handles_empty_and_fx_hoodie_fixtures() {
+    let empty_psd = fixture_path("empty.psd");
+    let empty_records = load_psd_root_layers(&empty_psd, None).expect("load empty.psd");
+    assert!(
+        empty_records.len() <= 1,
+        "empty.psd should have zero or minimal layers, got {}",
+        empty_records.len()
+    );
+
+    let fx_psd = fixture_path("fx-hoodie.psd");
+    let fx_records = load_psd_root_layers(&fx_psd, None).expect("load fx-hoodie.psd");
+    assert!(
+        !fx_records.is_empty(),
+        "fx-hoodie.psd must yield root layers"
+    );
+    let mut layers = Vec::new();
+    for (idx, (id, (bbox, record))) in fx_records.iter().enumerate() {
+        assert!(bbox.2 >= bbox.0 && bbox.3 >= bbox.1);
+        let mut layer = SceneLayer::new(
+            id.clone(),
+            record.display_name.clone(),
+            SceneLayerKind::Design,
+            String::new(),
+        )
+        .expect("valid layer");
+        layer.transform = SceneTransform::new(
+            Vector3::new(0.0, 0.0, -(idx as f32)),
+            Default::default(),
+            Scale3::new(1.0, 1.0, 1.0),
+        );
+        layer.image_data = Some(record.image.clone());
+        layer.visible = record.is_visible;
+        layers.push(layer);
+    }
+    let frame = SceneFrame::new(layers, CameraState::canonical(), (256, 256), 0)
+        .expect("valid scene frame");
+    let img = render_scene_software(&frame, None);
+    assert_eq!(img.dimensions(), (256, 256));
+    assert!(img.pixels().any(|p| p[3] > 0));
 }
 
 #[test]

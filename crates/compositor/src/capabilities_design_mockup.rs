@@ -11,12 +11,10 @@ use crate::contract_compositor_protocol::IDesignMockupProtocol;
 use crate::taxonomy_compositor_cache_vo::{
     SilhouetteAlphaCache, animation_type_of, as_float, is_layer_active_at_frame,
 };
-use crate::taxonomy_compositor_constant::{
-    DEFAULT_CAMERA_DISTANCE, SAFE_ZONE_FIT_FACTOR, SCENE_DEPTH_STEP,
-};
+use crate::taxonomy_compositor_constant::{SAFE_ZONE_FIT_FACTOR, SCENE_DEPTH_STEP};
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_scene_vo::{
-    CameraState, Scale3, SceneLayer, SceneLayerKind, SceneTransform, Vector3,
+    Scale3, SceneLayer, SceneLayerKind, SceneTransform, Vector3,
 };
 use crate::taxonomy_compositor_vo::{ScreenSpaceTransform, clean_layer_name};
 use crate::taxonomy_design_mockup_vo::{
@@ -209,21 +207,10 @@ impl IDesignMockupProtocol for CapabilitiesDesignMockup {
             else {
                 continue;
             };
-            if !is_layer_active_at_frame(manifest_layer, frame_index) {
-                let animator_layer = request.animator_layers.get(&layer_id);
-                let anim_type = animation_type_of(manifest_layer);
-                if anim_type == "none"
-                    || animator_layer.is_some()
-                        && is_layer_active_at_frame(manifest_layer, frame_index)
-                {
-                    // Static layers are always present; animated inactive layers hidden.
-                    if anim_type != "none" && !is_layer_active_at_frame(manifest_layer, frame_index)
-                    {
-                        continue;
-                    }
-                } else {
-                    continue;
-                }
+            if !is_layer_active_at_frame(manifest_layer, frame_index)
+                && animation_type_of(manifest_layer) != "none"
+            {
+                continue;
             }
 
             let mut plane = base_layer.clone();
@@ -319,11 +306,5 @@ impl CapabilitiesDesignMockup {
         Self {
             silhouette_cache: std::sync::Mutex::new(SilhouetteAlphaCache::new()),
         }
-    }
-
-    /// Canonical camera used when no animated camera is resolved.
-    #[must_use]
-    pub fn canonical_camera() -> CameraState {
-        CameraState::canonical_with(DEFAULT_CAMERA_DISTANCE, 52.0, 10_000.0)
     }
 }

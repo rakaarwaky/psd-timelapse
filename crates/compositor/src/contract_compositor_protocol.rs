@@ -18,13 +18,10 @@
 //!   `compositor` imports only its own contract.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
 
-use psd_shared::taxonomy_common_vo::FilePath;
 use psd_shared::taxonomy_pipeline_state_vo::{PipelineStage, PsdToMp4Config};
 use serde_json::Value;
 
-use crate::taxonomy_compositor_constant::DEFAULT_BACKGROUND;
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_preparation_vo::{
     CompositorManifestsVO, CompositorRunPathsVO, CompositorTimingVO, SceneLayoutVO,
@@ -37,21 +34,6 @@ use crate::taxonomy_compositor_vo::{
     CompositedSceneVO, InteractionFrameContext, InteractionSpriteVO, ScreenSpaceTransform,
 };
 use crate::taxonomy_design_mockup_vo::{DesignMockupFrameRequest, LayerImageMap, SceneSpaceVO};
-
-/// Pre-constructed VO objects the planning capability hands to subsystem calls.
-///
-/// The orchestrator consumes these pre-converted VOs so it never calls
-/// `str()` on a `Path` or constructs `FilePath` / manifest path VOs itself
-/// (AES405).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ManifestPlannerVO {
-    /// Absolute PSD path.
-    pub psd_path: PathBuf,
-    /// Scripting manifest destination.
-    pub scripting_manifest_path: PathBuf,
-    /// Animator manifest destination.
-    pub animator_manifest_path: PathBuf,
-}
 
 /// Camera projection protocol for compositor.
 pub trait ICameraProjectionProtocol: Send + Sync {
@@ -175,13 +157,6 @@ pub trait ICompositorRunPlanningProtocol: Send + Sync {
         source_path: &std::path::Path,
         work_dir: &std::path::Path,
     ) -> Result<CompositorRunPathsVO, CompositorDomainError>;
-
-    /// Return pre-constructed VO objects for the subsystem manifest calls.
-    ///
-    /// Converts `Path` values into taxonomy VOs inside this capability so the
-    /// orchestrator never calls `to_string_lossy` on a `Path` or constructs VO
-    /// objects itself (AES405).
-    fn manifest_planner_vo(&self, paths: &CompositorRunPathsVO) -> ManifestPlannerVO;
 
     /// Read both manifests and reject incompatible layer structures.
     ///
@@ -351,18 +326,6 @@ impl ISurfaceDigestProtocol for NoopSurfaceDigestProtocol {
         tracing::trace!("noop surface digest cache invalidation");
     }
 }
-
-/// Default background name when a config omits one.
-#[must_use]
-pub fn default_background() -> &'static str {
-    DEFAULT_BACKGROUND
-}
-
-/// Re-export the shared config VO for capability constructors.
-pub use psd_shared::taxonomy_pipeline_state_vo::PsdToMp4Config as CompositorConfigVO;
-
-/// File-path VO alias used by manifest planner plumbing.
-pub type PlannerFilePath = FilePath;
 
 #[cfg(test)]
 mod tests {

@@ -20,12 +20,14 @@ use crate::utility_texture_registry::with_inline_pixels;
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
 
+type TimelineCacheKey = (std::path::PathBuf, usize, u32);
+
 /// Resolve a frame's planes and assemble the immutable SceneFrame.
 pub struct CapabilitiesCompositorFrameComposition {
     interaction_ui: Arc<dyn IInteractionUIProtocol>,
     design_mockup: Arc<dyn IDesignMockupProtocol>,
     camera_projection: Arc<dyn crate::contract_compositor_protocol::ICameraProjectionProtocol>,
-    timeline_cache: std::sync::Mutex<Option<(usize, CameraTimeline)>>,
+    timeline_cache: std::sync::Mutex<Option<(TimelineCacheKey, CameraTimeline)>>,
 }
 
 // ─── Block 2: Module Contract ────────────────────────────────────────────────
@@ -78,15 +80,18 @@ impl CapabilitiesCompositorFrameComposition {
         scene: &CompositedSceneVO,
         frame_index: usize,
     ) -> (CameraState, Vec<SceneLayer>) {
+        let cache_key = (
+            scene.source_path.clone(),
+            scene.manifest_layers.len(),
+            scene.total_frames,
+        );
         let timeline = if let Ok(mut guard) = self.timeline_cache.lock() {
-            let cached = guard
-                .as_ref()
-                .filter(|(id, _)| *id == scene.manifest_layers.len());
+            let cached = guard.as_ref().filter(|(key, _)| *key == cache_key);
             match cached {
                 Some((_, timeline)) => timeline.clone(),
                 None => {
                     let timeline = CameraTimeline::from_manifest_layers(&scene.manifest_layers);
-                    *guard = Some((scene.manifest_layers.len(), timeline.clone()));
+                    *guard = Some((cache_key, timeline.clone()));
                     timeline
                 }
             }
