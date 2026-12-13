@@ -3,7 +3,8 @@
 use std::path::PathBuf;
 
 use psd_debug::{
-    DEBUG_OUTPUT_SIZE, DebugAggregate, DebugContainer, DebugOperationVO, DebugRequestVO,
+    DEBUG_OUTPUT_SIZE, DebugAggregate, DebugContainer, DebugDomainError, DebugOperationVO,
+    DebugRequestVO,
 };
 use psd_shared::taxonomy_common_vo::FilePath;
 use psd_shared::taxonomy_path_vo::PsdFilePathVO;
@@ -30,6 +31,7 @@ fn dogfood_run_cursor_on_sycan_pants_writes_cursor_frame() -> Result<(), Box<dyn
     let resp = container.orchestrator().execute(&req)?;
     assert_eq!(resp.operation, DebugOperationVO::RunCursor);
     assert_eq!(resp.exit_code, 0);
+    assert!(resp.debug_dir.is_some());
 
     let cursor_png = out_dir.path().join("cursor-frame-0000.png");
     assert!(cursor_png.is_file());
@@ -42,12 +44,27 @@ fn dogfood_run_cursor_on_sycan_pants_writes_cursor_frame() -> Result<(), Box<dyn
 fn dogfood_run_inspect_rejects_empty_and_corrupt_psds() {
     let container = DebugContainer::new(None, None);
 
-    for bad in ["empty.psd", "corrupt.psd"] {
-        let psd = fixture_path(bad);
-        let req = DebugRequestVO::run_inspect(PsdFilePathVO::from(psd.as_path()), false);
-        assert!(
-            container.orchestrator().execute(&req).is_err(),
-            "{bad} must fail inspect"
-        );
-    }
+    let empty_err = container
+        .orchestrator()
+        .execute(&DebugRequestVO::run_inspect(
+            PsdFilePathVO::from(fixture_path("empty.psd").as_path()),
+            false,
+        ))
+        .expect_err("empty.psd must fail inspect");
+    assert!(
+        matches!(empty_err, DebugDomainError::Validation(_)),
+        "empty.psd returned unexpected error variant: {empty_err:?}"
+    );
+
+    let corrupt_err = container
+        .orchestrator()
+        .execute(&DebugRequestVO::run_inspect(
+            PsdFilePathVO::from(fixture_path("corrupt.psd").as_path()),
+            false,
+        ))
+        .expect_err("corrupt.psd must fail inspect");
+    assert!(
+        matches!(corrupt_err, DebugDomainError::PsdExtraction(_)),
+        "corrupt.psd returned unexpected error variant: {corrupt_err:?}"
+    );
 }

@@ -12,8 +12,8 @@ use psd_compositor::taxonomy_compositor_vo::{
 use psd_compositor::taxonomy_design_mockup_vo::LayerImageMap;
 use psd_compositor::utility_psd_loader::load_psd_root_layers;
 use psd_debug::{
-    DEBUG_OUTPUT_SIZE, DebugAggregate, DebugContainer, DebugOperationVO, DebugRequestVO,
-    infer_scene_bounds,
+    DEBUG_OUTPUT_SIZE, DebugAggregate, DebugContainer, DebugDomainError, DebugOperationVO,
+    DebugRequestVO, infer_scene_bounds,
 };
 use psd_scripting::taxonomy_scripting_vo::{ScriptingOperationVO, ScriptingRequestVO};
 use psd_shared::taxonomy_common_vo::FilePath;
@@ -145,13 +145,45 @@ fn e2e_run_mockup_and_cursor_from_scene_on_real_fixture() -> Result<(), Box<dyn 
         DebugRequestVO::run_mockup_from_scene(scene.clone(), Some(0), Some(out_vo.clone()));
     let mockup_resp = debug.orchestrator().execute(&mockup_req)?;
     assert_eq!(mockup_resp.operation, DebugOperationVO::RunMockupFromScene);
+    assert!(mockup_resp.debug_dir.is_some());
     assert_eq!(mockup_resp.rendered_frames.as_ref().map(Vec::len), Some(1));
     assert!(debug_out.path().join("frame-0000.png").is_file());
 
-    let cursor_req = DebugRequestVO::run_cursor_from_scene(scene, Some(0), Some(out_vo));
+    let cursor_req =
+        DebugRequestVO::run_cursor_from_scene(scene.clone(), Some(0), Some(out_vo.clone()));
     let cursor_resp = debug.orchestrator().execute(&cursor_req)?;
     assert_eq!(cursor_resp.operation, DebugOperationVO::RunCursorFromScene);
+    assert!(cursor_resp.debug_dir.is_some());
     assert!(debug_out.path().join("cursor-frame-0000.png").is_file());
+
+    // Zero-frame manifest validation edge case (RunMockupFromScene / RunCursorFromScene).
+    let zero_anim_path = work_dir.path().join("animator-zero.json");
+    let mut zero_anim = animator_json;
+    zero_anim["total_frames"] = serde_json::json!(0);
+    std::fs::write(&zero_anim_path, serde_json::to_string(&zero_anim)?)?;
+    let mut zero_scene = scene;
+    zero_scene.animator_manifest_path = zero_anim_path;
+    zero_scene.total_frames = 0;
+
+    let zero_mockup_err = debug
+        .orchestrator()
+        .execute(&DebugRequestVO::run_mockup_from_scene(
+            zero_scene.clone(),
+            None,
+            Some(out_vo.clone()),
+        ))
+        .expect_err("zero total_frames must fail RunMockupFromScene");
+    assert!(matches!(zero_mockup_err, DebugDomainError::Validation(_)));
+
+    let zero_cursor_err = debug
+        .orchestrator()
+        .execute(&DebugRequestVO::run_cursor_from_scene(
+            zero_scene,
+            None,
+            Some(out_vo),
+        ))
+        .expect_err("zero total_frames must fail RunCursorFromScene");
+    assert!(matches!(zero_cursor_err, DebugDomainError::Validation(_)));
 
     Ok(())
 }

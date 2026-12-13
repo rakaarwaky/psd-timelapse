@@ -135,23 +135,9 @@ impl DebugAggregateImpl {
         output_dir: Option<&FilePath>,
         contact_sheet: bool,
     ) -> Result<Vec<(usize, RgbaImage)>, DebugDomainError> {
-        let psd_path = PathBuf::from(&file_path.value);
-        let stem = psd_stem(&psd_path);
-        let out_dir = resolve_debug_dir(
-            &format!("mockup-{stem}"),
-            output_dir.map(|p| p.value.as_str()),
-        )?;
-        let assets = self.build_assets(&psd_path, &out_dir, file_path, true)?;
-        let target_indices = target_frame_indices(frame_index, assets.total_frames)?;
-        let rendered_frames = self.render_mockup_frames(&assets, &target_indices, &out_dir)?;
-
-        if contact_sheet && !rendered_frames.is_empty() {
-            let sheet = render_debug_contact_sheet(&rendered_frames, (216, 384), 34);
-            let sheet_path = out_dir.join("contact-sheet.png");
-            sheet.save(&sheet_path)?;
-            tracing::info!(path = %sheet_path.display(), "Generated contact sheet");
-        }
-        Ok(rendered_frames)
+        let (frames, _) =
+            self.run_mockup_with_dir(file_path, frame_index, output_dir, contact_sheet)?;
+        Ok(frames)
     }
 
     /// Render mockup debug frames from a pre-built cached scene VO.
@@ -165,14 +151,8 @@ impl DebugAggregateImpl {
         frame_index: Option<usize>,
         output_dir: Option<&FilePath>,
     ) -> Result<Vec<(usize, RgbaImage)>, DebugDomainError> {
-        let stem = psd_stem(&scene.source_path);
-        let out_dir = resolve_debug_dir(
-            &format!("mockup-scene-{stem}"),
-            output_dir.map(|p| p.value.as_str()),
-        )?;
-        let assets = self.assets_from_scene(scene)?;
-        let target_indices = target_frame_indices(frame_index, assets.total_frames)?;
-        self.render_mockup_frames(&assets, &target_indices, &out_dir)
+        let (frames, _) = self.run_mockup_from_scene_with_dir(scene, frame_index, output_dir)?;
+        Ok(frames)
     }
 
     /// Render isolated cursor trail and brush ring overlay debug frames.
@@ -186,16 +166,8 @@ impl DebugAggregateImpl {
         frame_index: Option<usize>,
         output_dir: Option<&FilePath>,
     ) -> Result<i32, DebugDomainError> {
-        let psd_path = PathBuf::from(&file_path.value);
-        let stem = psd_stem(&psd_path);
-        let out_dir = resolve_debug_dir(
-            &format!("cursor-{stem}"),
-            output_dir.map(|p| p.value.as_str()),
-        )?;
-        let assets = self.build_assets(&psd_path, &out_dir, file_path, false)?;
-        let target_indices = target_frame_indices(frame_index, assets.total_frames)?;
-        self.render_cursor_frames(&assets, &target_indices, &out_dir)?;
-        Ok(0)
+        let (exit_code, _) = self.run_cursor_with_dir(file_path, frame_index, output_dir)?;
+        Ok(exit_code)
     }
 
     /// Render cursor debug frames from a pre-built cached scene VO.
@@ -209,15 +181,8 @@ impl DebugAggregateImpl {
         frame_index: Option<usize>,
         output_dir: Option<&FilePath>,
     ) -> Result<(), DebugDomainError> {
-        let stem = psd_stem(&scene.source_path);
-        let out_dir = resolve_debug_dir(
-            &format!("cursor-scene-{stem}"),
-            output_dir.map(|p| p.value.as_str()),
-        )?;
-        let mut assets = self.assets_from_scene(scene)?;
-        assets.base_layers = None;
-        let target_indices = target_frame_indices(frame_index, assets.total_frames)?;
-        self.render_cursor_frames(&assets, &target_indices, &out_dir)
+        let _ = self.run_cursor_from_scene_with_dir(scene, frame_index, output_dir)?;
+        Ok(())
     }
 
     /// Compute 2.5D scene geometry metrics and safe-zone camera coordinate mapping.
@@ -234,6 +199,8 @@ impl DebugAggregateImpl {
         let layer_images = load_layer_image_map(psd_path)?;
         let (scene_size, scene_origin) = infer_scene_bounds(&layer_images)?;
         let doc_rect = document_viewport_rect(DEBUG_OUTPUT_SIZE);
+        let doc_width = doc_rect.2.saturating_sub(doc_rect.0);
+        let doc_height = doc_rect.3.saturating_sub(doc_rect.1);
         let report = DebugSceneReportVO {
             file: file_path.value.clone(),
             scene_size: DebugSizeVO {
@@ -247,8 +214,8 @@ impl DebugAggregateImpl {
             document_rect: DebugRectReportVO {
                 x: doc_rect.0 as i32,
                 y: doc_rect.1 as i32,
-                width: doc_rect.2 as i32,
-                height: doc_rect.3 as i32,
+                width: doc_width as i32,
+                height: doc_height as i32,
             },
             output_size: DebugSizeVO {
                 width: DEBUG_OUTPUT_SIZE.0,
@@ -264,7 +231,7 @@ impl DebugAggregateImpl {
             println!("  Scene Origin : ({}, {})", scene_origin.0, scene_origin.1);
             println!(
                 "  Doc Rect     : ({}, {}) {} x {} px",
-                doc_rect.0, doc_rect.1, doc_rect.2, doc_rect.3
+                doc_rect.0, doc_rect.1, doc_width, doc_height
             );
             println!(
                 "  Output Size  : {} x {} px",
@@ -282,9 +249,7 @@ impl DebugAggregate for DebugAggregateImpl {
         match request.operation {
             DebugOperationVO::ResolveDebugDir => {
                 let subdir = request.subdir.as_ref().ok_or_else(|| {
-                    DebugDomainError::validation(
-                        "RESOLVE_DEBUG_DIR requires a subdir on the request",
-                    )
+                    DebugDomainError::validation("ResolveDebugDir requires a subdir on the request")
                 })?;
                 let path = self.debug_dir(subdir, request.explicit_dir.as_ref())?;
                 let mut resp = DebugResponseVO::ok(request.operation);
@@ -293,59 +258,67 @@ impl DebugAggregate for DebugAggregateImpl {
             }
             DebugOperationVO::RunMockup => {
                 let file_path = request.file_path.as_ref().ok_or_else(|| {
-                    DebugDomainError::validation("RUN_MOCKUP requires a file_path on the request")
+                    DebugDomainError::validation("RunMockup requires a file_path on the request")
                 })?;
-                let frames = self.run_mockup(
+                let (frames, out_dir) = self.run_mockup_with_dir(
                     file_path,
                     request.frame_index,
                     request.output_dir.as_ref(),
                     request.contact_sheet,
                 )?;
                 let mut resp = DebugResponseVO::ok(request.operation);
+                resp.debug_dir = Some(FilePath::new(out_dir.to_string_lossy().into_owned()));
                 resp.rendered_frames = Some(frames);
                 Ok(resp)
             }
             DebugOperationVO::RunMockupFromScene => {
                 let scene = request.scene.as_ref().ok_or_else(|| {
                     DebugDomainError::validation(
-                        "RUN_MOCKUP_FROM_SCENE requires a scene on the request",
+                        "RunMockupFromScene requires a scene on the request",
                     )
                 })?;
-                let frames = self.run_mockup_from_scene(
+                let (frames, out_dir) = self.run_mockup_from_scene_with_dir(
                     scene,
                     request.frame_index,
                     request.output_dir.as_ref(),
                 )?;
                 let mut resp = DebugResponseVO::ok(request.operation);
+                resp.debug_dir = Some(FilePath::new(out_dir.to_string_lossy().into_owned()));
                 resp.rendered_frames = Some(frames);
                 Ok(resp)
             }
             DebugOperationVO::RunCursor => {
                 let file_path = request.file_path.as_ref().ok_or_else(|| {
-                    DebugDomainError::validation("RUN_CURSOR requires a file_path on the request")
+                    DebugDomainError::validation("RunCursor requires a file_path on the request")
                 })?;
-                let exit_code =
-                    self.run_cursor(file_path, request.frame_index, request.output_dir.as_ref())?;
+                let (exit_code, out_dir) = self.run_cursor_with_dir(
+                    file_path,
+                    request.frame_index,
+                    request.output_dir.as_ref(),
+                )?;
                 let mut resp = DebugResponseVO::ok(request.operation);
+                resp.debug_dir = Some(FilePath::new(out_dir.to_string_lossy().into_owned()));
                 resp.exit_code = exit_code;
                 Ok(resp)
             }
             DebugOperationVO::RunCursorFromScene => {
                 let scene = request.scene.as_ref().ok_or_else(|| {
                     DebugDomainError::validation(
-                        "RUN_CURSOR_FROM_SCENE requires a scene on the request",
+                        "RunCursorFromScene requires a scene on the request",
                     )
                 })?;
-                self.run_cursor_from_scene(
+                let out_dir = self.run_cursor_from_scene_with_dir(
                     scene,
                     request.frame_index,
                     request.output_dir.as_ref(),
                 )?;
-                Ok(DebugResponseVO::ok(request.operation))
+                let mut resp = DebugResponseVO::ok(request.operation);
+                resp.debug_dir = Some(FilePath::new(out_dir.to_string_lossy().into_owned()));
+                Ok(resp)
             }
             DebugOperationVO::RunInspect => {
                 let file_path = request.file_path.as_ref().ok_or_else(|| {
-                    DebugDomainError::validation("RUN_INSPECT requires a file_path on the request")
+                    DebugDomainError::validation("RunInspect requires a file_path on the request")
                 })?;
                 let report = self.run_inspect(file_path, request.as_json)?;
                 let mut resp = DebugResponseVO::ok(request.operation);
@@ -375,6 +348,85 @@ impl IDebugInspectionProtocol for DebugAggregateImpl {
 // ─── Block 3: Module Helpers ──────────────────────────────────────────────────
 
 impl DebugAggregateImpl {
+    fn run_mockup_with_dir(
+        &self,
+        file_path: &PsdFilePathVO,
+        frame_index: Option<usize>,
+        output_dir: Option<&FilePath>,
+        contact_sheet: bool,
+    ) -> Result<(Vec<(usize, RgbaImage)>, PathBuf), DebugDomainError> {
+        let psd_path = PathBuf::from(&file_path.value);
+        let stem = psd_stem(&psd_path);
+        let out_dir = resolve_debug_dir(
+            &format!("mockup-{stem}"),
+            output_dir.map(|p| p.value.as_str()),
+        )?;
+        let assets = self.build_assets(&psd_path, &out_dir, file_path, true)?;
+        let target_indices = target_frame_indices(frame_index, assets.total_frames)?;
+        let rendered_frames = self.render_mockup_frames(&assets, &target_indices, &out_dir)?;
+
+        if contact_sheet && !rendered_frames.is_empty() {
+            let sheet = render_debug_contact_sheet(&rendered_frames, (216, 384), 34);
+            let sheet_path = out_dir.join("contact-sheet.png");
+            sheet.save(&sheet_path)?;
+            tracing::info!(path = %sheet_path.display(), "Generated contact sheet");
+        }
+        Ok((rendered_frames, out_dir))
+    }
+
+    fn run_mockup_from_scene_with_dir(
+        &self,
+        scene: &CompositedSceneVO,
+        frame_index: Option<usize>,
+        output_dir: Option<&FilePath>,
+    ) -> Result<(Vec<(usize, RgbaImage)>, PathBuf), DebugDomainError> {
+        let stem = psd_stem(&scene.source_path);
+        let out_dir = resolve_debug_dir(
+            &format!("mockup-scene-{stem}"),
+            output_dir.map(|p| p.value.as_str()),
+        )?;
+        let assets = self.assets_from_scene(scene)?;
+        let target_indices = target_frame_indices(frame_index, assets.total_frames)?;
+        let frames = self.render_mockup_frames(&assets, &target_indices, &out_dir)?;
+        Ok((frames, out_dir))
+    }
+
+    fn run_cursor_with_dir(
+        &self,
+        file_path: &PsdFilePathVO,
+        frame_index: Option<usize>,
+        output_dir: Option<&FilePath>,
+    ) -> Result<(i32, PathBuf), DebugDomainError> {
+        let psd_path = PathBuf::from(&file_path.value);
+        let stem = psd_stem(&psd_path);
+        let out_dir = resolve_debug_dir(
+            &format!("cursor-{stem}"),
+            output_dir.map(|p| p.value.as_str()),
+        )?;
+        let assets = self.build_assets(&psd_path, &out_dir, file_path, false)?;
+        let target_indices = target_frame_indices(frame_index, assets.total_frames)?;
+        self.render_cursor_frames(&assets, &target_indices, &out_dir)?;
+        Ok((0, out_dir))
+    }
+
+    fn run_cursor_from_scene_with_dir(
+        &self,
+        scene: &CompositedSceneVO,
+        frame_index: Option<usize>,
+        output_dir: Option<&FilePath>,
+    ) -> Result<PathBuf, DebugDomainError> {
+        let stem = psd_stem(&scene.source_path);
+        let out_dir = resolve_debug_dir(
+            &format!("cursor-scene-{stem}"),
+            output_dir.map(|p| p.value.as_str()),
+        )?;
+        let mut assets = self.assets_from_scene(scene)?;
+        assets.base_layers = None;
+        let target_indices = target_frame_indices(frame_index, assets.total_frames)?;
+        self.render_cursor_frames(&assets, &target_indices, &out_dir)?;
+        Ok(out_dir)
+    }
+
     fn stage_manifest_pair(
         &self,
         file_path: &PsdFilePathVO,
@@ -404,24 +456,7 @@ impl DebugAggregateImpl {
             .execute(animator_req)
             .map_err(|err| DebugDomainError::UpstreamStage(err.to_string()))?;
 
-        let scripting_raw = fs::read_to_string(&scripting_path)?;
-        let animator_raw = fs::read_to_string(&animator_path)?;
-        Ok((
-            serde_json::from_str(&scripting_raw)?,
-            serde_json::from_str(&animator_raw)?,
-        ))
-    }
-
-    fn load_manifests_from_scene(
-        &self,
-        scene: &CompositedSceneVO,
-    ) -> Result<(Value, Value), DebugDomainError> {
-        let scripting_raw = fs::read_to_string(&scene.scripting_manifest_path)?;
-        let animator_raw = fs::read_to_string(&scene.animator_manifest_path)?;
-        Ok((
-            serde_json::from_str(&scripting_raw)?,
-            serde_json::from_str(&animator_raw)?,
-        ))
+        read_manifest_pair(&scripting_path, &animator_path)
     }
 
     fn safe_zone_screen_transform(
@@ -515,7 +550,10 @@ impl DebugAggregateImpl {
         &self,
         scene: &CompositedSceneVO,
     ) -> Result<DebugAssetBundle, DebugDomainError> {
-        let (scripting_data, animator_data) = self.load_manifests_from_scene(scene)?;
+        let (scripting_data, animator_data) = read_manifest_pair(
+            &scene.scripting_manifest_path,
+            &scene.animator_manifest_path,
+        )?;
         let manifest_layers = manifest_layers_from_data(&scripting_data);
         let doc_rect = document_viewport_rect(DEBUG_OUTPUT_SIZE);
         let base_layers = if scene.design_mockup_layers.is_empty() {
@@ -710,12 +748,34 @@ fn resolve_debug_dir(subdir: &str, explicit: Option<&str>) -> Result<PathBuf, De
         fs::create_dir_all(&path)?;
         return Ok(path);
     }
+    if subdir.is_empty()
+        || subdir == "."
+        || subdir == ".."
+        || subdir.contains('/')
+        || subdir.contains('\\')
+    {
+        return Err(DebugDomainError::validation(
+            "debug subdir name must be a single non-empty path segment",
+        ));
+    }
     let out = XDGPaths::cache_dir().join("debug").join(subdir);
     if out.exists() {
         let _ = fs::remove_dir_all(&out);
     }
     fs::create_dir_all(&out)?;
     Ok(out)
+}
+
+fn read_manifest_pair(
+    scripting_path: &Path,
+    animator_path: &Path,
+) -> Result<(Value, Value), DebugDomainError> {
+    let scripting_raw = fs::read_to_string(scripting_path)?;
+    let animator_raw = fs::read_to_string(animator_path)?;
+    Ok((
+        serde_json::from_str(&scripting_raw)?,
+        serde_json::from_str(&animator_raw)?,
+    ))
 }
 
 fn target_frame_indices(
@@ -736,13 +796,19 @@ fn target_frame_indices(
         }
         return Ok(vec![idx]);
     }
-    Ok(vec![
+    let mut indices = Vec::with_capacity(5);
+    for candidate in [
         0,
         total_frames / 4,
         total_frames / 2,
         (3 * total_frames) / 4,
         total_frames - 1,
-    ])
+    ] {
+        if !indices.contains(&candidate) {
+            indices.push(candidate);
+        }
+    }
+    Ok(indices)
 }
 
 fn manifest_layers_from_data(scripting_data: &Value) -> Vec<Value> {
@@ -802,44 +868,28 @@ fn build_interaction_scene_layers(
     let mut layers = Vec::new();
     let scale = mapping.output_plane_world_scale(Some(cam), INTERACTION_PLANE_Z);
 
-    if let Some(cursor_img) = &sprite.cursor_image {
-        let world_pos = world_anchor_for_output_point(
-            DEBUG_OUTPUT_SIZE,
+    let entries = [
+        (
+            &sprite.cursor_image,
             sprite.cursor_position,
-            cam,
-            INTERACTION_PLANE_Z,
-        );
-        if let Ok(mut layer) = SceneLayer::new(
             "interaction-cursor",
             "Cursor Sprite",
-            SceneLayerKind::Cursor,
-            "",
-        ) {
-            layer.image_data = Some(cursor_img.clone());
-            layer.transform = SceneTransform::new(
-                world_pos,
-                Default::default(),
-                Scale3::new(scale, scale, 1.0),
-            );
-            layer.visible = true;
-            layers.push(layer);
-        }
-    }
-
-    if let Some(brush_img) = &sprite.brush_image {
-        let world_pos = world_anchor_for_output_point(
-            DEBUG_OUTPUT_SIZE,
+        ),
+        (
+            &sprite.brush_image,
             sprite.brush_position,
-            cam,
-            INTERACTION_PLANE_Z,
-        );
-        if let Ok(mut layer) = SceneLayer::new(
             "interaction-brush",
             "Brush Ring Sprite",
-            SceneLayerKind::Cursor,
-            "",
-        ) {
-            layer.image_data = Some(brush_img.clone());
+        ),
+    ];
+    for (maybe_img, position, id, name) in entries {
+        let Some(img) = maybe_img else {
+            continue;
+        };
+        let world_pos =
+            world_anchor_for_output_point(DEBUG_OUTPUT_SIZE, position, cam, INTERACTION_PLANE_Z);
+        if let Ok(mut layer) = SceneLayer::new(id, name, SceneLayerKind::Cursor, "") {
+            layer.image_data = Some(img.clone());
             layer.transform = SceneTransform::new(
                 world_pos,
                 Default::default(),

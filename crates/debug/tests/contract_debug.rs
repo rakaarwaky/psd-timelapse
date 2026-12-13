@@ -16,6 +16,11 @@ use tempfile::tempdir;
 fn debug_subdir_vo_rejects_empty_and_path_separators() {
     assert!(DebugSubdirVO::new("").is_err());
     assert!(DebugSubdirVO::new("   ").is_err());
+    assert!(DebugSubdirVO::new(".").is_err());
+    assert!(DebugSubdirVO::new("..").is_err());
+    assert!(DebugSubdirVO::new(" mockup").is_err());
+    assert!(DebugSubdirVO::new("mockup ").is_err());
+    assert!(DebugSubdirVO::new("mockup\n").is_err());
     assert!(DebugSubdirVO::new("a/b").is_err());
     assert!(DebugSubdirVO::new("a\\b").is_err());
     let valid = DebugSubdirVO::new("mockup-sample").expect("valid subdir");

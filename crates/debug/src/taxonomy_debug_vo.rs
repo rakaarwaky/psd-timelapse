@@ -79,7 +79,8 @@ impl DebugSubdirVO {
     ///
     /// # Errors
     ///
-    /// Returns [`DebugDomainError::Validation`] if `value` is empty/whitespace or
+    /// Returns [`DebugDomainError::Validation`] if `value` is empty/whitespace,
+    /// has leading/trailing whitespace or control characters, is `.` or `..`, or
     /// contains `/` or `\`.
     pub fn new(value: impl Into<String>) -> Result<Self, DebugDomainError> {
         let raw = value.into();
@@ -88,7 +89,12 @@ impl DebugSubdirVO {
                 "debug subdir name is required",
             ));
         }
-        if raw.contains('/') || raw.contains('\\') {
+        if raw != raw.trim() || raw.chars().any(char::is_control) {
+            return Err(DebugDomainError::validation(
+                "debug subdir name must not contain leading/trailing whitespace or control characters",
+            ));
+        }
+        if raw == "." || raw == ".." || raw.contains('/') || raw.contains('\\') {
             return Err(DebugDomainError::validation(
                 "debug subdir name must be a single path segment",
             ));
@@ -159,8 +165,6 @@ pub struct DebugRequestVO {
     pub file_path: Option<PsdFilePathVO>,
     /// Optional single frame index; `None` samples five spread frames.
     pub frame_index: Option<usize>,
-    /// Optional single output file path.
-    pub output_path: Option<FilePath>,
     /// Optional explicit output directory.
     pub output_dir: Option<FilePath>,
     /// Whether `RunMockup` also writes `contact-sheet.png`.
@@ -179,7 +183,6 @@ impl Default for DebugRequestVO {
             explicit_dir: None,
             file_path: None,
             frame_index: Some(0),
-            output_path: None,
             output_dir: None,
             contact_sheet: false,
             scene: None,

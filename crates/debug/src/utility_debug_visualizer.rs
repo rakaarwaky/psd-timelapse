@@ -5,7 +5,7 @@
 //! by importing taxonomy modules only (known AES404 gap: retained in-crate per
 //! migration plan §3/§9 and documented in `BACKLOG.md`).
 
-use image::{DynamicImage, Rgb, RgbImage, Rgba, RgbaImage, imageops};
+use image::{Rgb, RgbImage, Rgba, RgbaImage, imageops};
 use psd_compositor::taxonomy_compositor_constant::{
     DEBUG_CENTER_CROSS, DEBUG_CHECKER_DARK, DEBUG_CHECKER_LIGHT, DEBUG_INK, DEBUG_INK_SOFT,
     DEBUG_OUTPUT_BORDER_WIDTH, DEBUG_PLATE_FILL, DEBUG_SAFE_AREA_GRID, DEBUG_SAFE_AREA_LINE,
@@ -129,9 +129,12 @@ fn fit_thumbnail(image: &RgbaImage, max_size: (u32, u32)) -> RgbaImage {
         .min(1.0);
     let target_w = ((src_w as f32 * scale).round() as u32).max(1);
     let target_h = ((src_h as f32 * scale).round() as u32).max(1);
-    DynamicImage::ImageRgba8(image.clone())
-        .resize_exact(target_w, target_h, imageops::FilterType::Lanczos3)
-        .to_rgba8()
+    imageops::resize(image, target_w, target_h, imageops::FilterType::Lanczos3)
+}
+
+#[inline]
+fn blend_channel(fg: u8, bg: u8, alpha: f32) -> u8 {
+    (f32::from(fg) * alpha + f32::from(bg) * (1.0 - alpha)).round() as u8
 }
 
 fn paste_rgba_onto_rgb(dst: &mut RgbImage, src: &RgbaImage, dst_x: u32, dst_y: u32) {
@@ -153,10 +156,9 @@ fn paste_rgba_onto_rgb(dst: &mut RgbImage, src: &RgbaImage, dst_x: u32, dst_y: u
                 continue;
             }
             let bg = dst.get_pixel(dx, dy);
-            let inv = 1.0 - alpha;
-            let r = (f32::from(p[0]) * alpha + f32::from(bg[0]) * inv).round() as u8;
-            let g = (f32::from(p[1]) * alpha + f32::from(bg[1]) * inv).round() as u8;
-            let b = (f32::from(p[2]) * alpha + f32::from(bg[2]) * inv).round() as u8;
+            let r = blend_channel(p[0], bg[0], alpha);
+            let g = blend_channel(p[1], bg[1], alpha);
+            let b = blend_channel(p[2], bg[2], alpha);
             dst.put_pixel(dx, dy, Rgb([r, g, b]));
         }
     }
@@ -308,11 +310,10 @@ fn blend_pixel(image: &mut RgbaImage, x: i32, y: i32, color: [u8; 4]) {
         return;
     }
     let bg = image.get_pixel(ux, uy);
-    let inv = 1.0 - alpha;
-    let r = (f32::from(color[0]) * alpha + f32::from(bg[0]) * inv).round() as u8;
-    let g = (f32::from(color[1]) * alpha + f32::from(bg[1]) * inv).round() as u8;
-    let b = (f32::from(color[2]) * alpha + f32::from(bg[2]) * inv).round() as u8;
-    let a = (f32::from(color[3]) + f32::from(bg[3]) * inv)
+    let r = blend_channel(color[0], bg[0], alpha);
+    let g = blend_channel(color[1], bg[1], alpha);
+    let b = blend_channel(color[2], bg[2], alpha);
+    let a = (f32::from(color[3]) + f32::from(bg[3]) * (1.0 - alpha))
         .min(255.0)
         .round() as u8;
     image.put_pixel(ux, uy, Rgba([r, g, b, a]));
@@ -389,14 +390,14 @@ fn draw_thick_line(
     }
 }
 
-fn draw_text_rgba(image: &mut RgbaImage, x: i32, y: i32, text: &str, color: [u8; 4]) {
+fn draw_text_with(x: i32, y: i32, text: &str, mut plot: impl FnMut(i32, i32)) {
     let mut cursor_x = x;
     for ch in text.chars() {
         let glyph = glyph_5x7(ch);
         for (row_idx, row_bits) in glyph.iter().enumerate() {
             for col_idx in 0..5 {
                 if (row_bits >> (4 - col_idx)) & 1 == 1 {
-                    blend_pixel(image, cursor_x + col_idx, y + row_idx as i32, color);
+                    plot(cursor_x + col_idx, y + row_idx as i32);
                 }
             }
         }
@@ -404,24 +405,17 @@ fn draw_text_rgba(image: &mut RgbaImage, x: i32, y: i32, text: &str, color: [u8;
     }
 }
 
+fn draw_text_rgba(image: &mut RgbaImage, x: i32, y: i32, text: &str, color: [u8; 4]) {
+    draw_text_with(x, y, text, |px, py| blend_pixel(image, px, py, color));
+}
+
 fn draw_text_rgb(image: &mut RgbImage, x: i32, y: i32, text: &str, color: Rgb<u8>) {
     let (w, h) = image.dimensions();
-    let mut cursor_x = x;
-    for ch in text.chars() {
-        let glyph = glyph_5x7(ch);
-        for (row_idx, row_bits) in glyph.iter().enumerate() {
-            for col_idx in 0..5 {
-                if (row_bits >> (4 - col_idx)) & 1 == 1 {
-                    let px = cursor_x + col_idx;
-                    let py = y + row_idx as i32;
-                    if px >= 0 && py >= 0 && (px as u32) < w && (py as u32) < h {
-                        image.put_pixel(px as u32, py as u32, color);
-                    }
-                }
-            }
+    draw_text_with(x, y, text, |px, py| {
+        if px >= 0 && py >= 0 && (px as u32) < w && (py as u32) < h {
+            image.put_pixel(px as u32, py as u32, color);
         }
-        cursor_x += 6;
-    }
+    });
 }
 
 /// Compact 5x7 bitmap glyph table for diagnostic overlays.
