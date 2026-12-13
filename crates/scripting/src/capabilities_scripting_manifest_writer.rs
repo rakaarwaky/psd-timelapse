@@ -33,24 +33,29 @@ impl IManifestWriterProtocol for CapabilitiesScriptingManifestWriter {
     ) -> Result<ScriptingManifest, ScriptingError> {
         let fps_val = fps.map_or(DEFAULT_FPS, |rate| rate.fps);
         let total_duration = timeline.duration().max(timeline.total_duration());
-        let mut resolved = context.clone();
-        resolved.fps = fps_val;
-        resolved.total_frames = round_frames(total_duration, fps_val);
-        resolved.total_duration = total_duration;
+        let total_frames = round_frames(total_duration, fps_val);
+        let effective_psd_path = psd_path.or(context.psd_path.as_deref());
 
-        let grouped = Self::actions_by_layer(timeline.actions().as_slice());
+        let grouped = Self::actions_by_layer(timeline.actions());
         let mut layers = Vec::with_capacity(grouped.len());
         for (layer_id, actions) in grouped {
             if !actions.is_empty() {
-                layers.push(Self::build_layer_manifest(&layer_id, &actions, &resolved)?);
+                layers.push(Self::build_layer_manifest(
+                    &layer_id,
+                    &actions,
+                    context,
+                    fps_val,
+                    total_frames,
+                    total_duration,
+                )?);
             }
         }
 
         Ok(ScriptingManifest {
-            psd_path: psd_path.map(str::to_owned),
-            total_frames: resolved.total_frames,
-            fps: resolved.fps,
-            duration_seconds: round_3(resolved.total_duration),
+            psd_path: effective_psd_path.map(str::to_owned),
+            total_frames,
+            fps: fps_val,
+            duration_seconds: round_3(total_duration),
             layers,
         })
     }
@@ -128,14 +133,17 @@ impl CapabilitiesScriptingManifestWriter {
     fn build_layer_manifest(
         layer_id: &str,
         actions: &[&TimelineAction],
-        resolved: &ManifestContextVO,
+        context: &ManifestContextVO,
+        fps: f64,
+        total_frames: u64,
+        total_duration: f64,
     ) -> Result<LayerManifest, ScriptingError> {
         let Some(first) = actions.first().copied() else {
             return Err(ScriptingError::scripting_manifest(format!(
                 "missing timeline actions for layer '{layer_id}'"
             )));
         };
-        let Some(&bounds) = resolved.layer_bounds.get(layer_id) else {
+        let Some(&bounds) = context.layer_bounds.get(layer_id) else {
             return Err(ScriptingError::scripting_manifest(format!(
                 "missing layer_bounds entry for layer '{layer_id}'"
             )));
@@ -145,9 +153,9 @@ impl CapabilitiesScriptingManifestWriter {
         let folder_name = slugify_layer_id(layer_id);
         let (start_frame, end_frame, layer_duration, clip_duration) =
             if first.reveal_style == RevealStyleVO::None {
-                Self::static_window(resolved)
+                (0, total_frames, total_duration, 0.0)
             } else {
-                Self::animated_window(actions, resolved)
+                Self::animated_window(actions, fps)
             };
 
         let source_direction = if first.source_direction.is_empty() {
@@ -156,14 +164,28 @@ impl CapabilitiesScriptingManifestWriter {
             first.source_direction.clone()
         };
 
-        let blend_mode = resolved
+        let name = context
+            .names
+            .as_ref()
+            .and_then(|names| names.get(layer_id))
+            .cloned()
+            .unwrap_or_else(|| layer_id.to_owned());
+
+        let visible = context
+            .visibility
+            .as_ref()
+            .and_then(|vis| vis.get(layer_id))
+            .copied()
+            .unwrap_or(true);
+
+        let blend_mode = context
             .blend_modes
             .as_ref()
             .and_then(|map| map.get(layer_id))
             .cloned()
             .unwrap_or_else(|| "normal".to_owned());
 
-        let mask_texture_path = resolved
+        let mask_texture_path = context
             .mask_paths
             .as_ref()
             .and_then(|map| map.get(layer_id))
@@ -171,9 +193,9 @@ impl CapabilitiesScriptingManifestWriter {
 
         Ok(LayerManifest {
             id: layer_id.to_owned(),
-            name: Self::display_name(layer_id, resolved),
+            name,
             bounds,
-            visible: Self::is_visible(layer_id, resolved),
+            visible,
             sequence_folder: format!("{folder_name}/"),
             animation_type: anim_type,
             motion: first.motion.clone(),
@@ -186,32 +208,7 @@ impl CapabilitiesScriptingManifestWriter {
         })
     }
 
-    fn display_name(layer_id: &str, resolved: &ManifestContextVO) -> String {
-        resolved
-            .names
-            .as_ref()
-            .and_then(|names| names.get(layer_id))
-            .cloned()
-            .unwrap_or_else(|| layer_id.to_owned())
-    }
-
-    fn is_visible(layer_id: &str, resolved: &ManifestContextVO) -> bool {
-        resolved
-            .visibility
-            .as_ref()
-            .and_then(|vis| vis.get(layer_id))
-            .copied()
-            .unwrap_or(true)
-    }
-
-    fn static_window(resolved: &ManifestContextVO) -> (u64, u64, f64, f64) {
-        (0, resolved.total_frames, resolved.total_duration, 0.0)
-    }
-
-    fn animated_window(
-        actions: &[&TimelineAction],
-        resolved: &ManifestContextVO,
-    ) -> (u64, u64, f64, f64) {
+    fn animated_window(actions: &[&TimelineAction], fps: f64) -> (u64, u64, f64, f64) {
         let min_start = actions
             .iter()
             .map(|action| action.start_time)
@@ -226,8 +223,8 @@ impl CapabilitiesScriptingManifestWriter {
             .fold(0.0_f64, f64::max);
         let window_end = reveal_end + clip_duration;
         (
-            round_frames(min_start, resolved.fps),
-            round_frames(window_end, resolved.fps),
+            round_frames(min_start, fps),
+            round_frames(window_end, fps),
             reveal_end - min_start,
             clip_duration,
         )
@@ -237,33 +234,31 @@ impl CapabilitiesScriptingManifestWriter {
         output_path: Option<&ManifestPathVO>,
         psd_path: Option<&str>,
     ) -> PathBuf {
+        let file_stem = psd_path
+            .filter(|value| !value.is_empty())
+            .and_then(|psd| Path::new(psd).file_stem().and_then(|s| s.to_str()));
+
         let Some(path_vo) = output_path else {
-            return Self::default_manifest_file(psd_path);
+            if let Some(stem) = file_stem {
+                return XDGPaths::psd_output_dir(stem, None)
+                    .join("manifest")
+                    .join("scripting-manifest.json");
+            }
+            return XDGPaths::manifest_dir()
+                .join(format!("scripting-manifest-{}.json", manifest_timestamp()));
         };
+
         let path = Path::new(&path_vo.value);
-        if path.is_dir() {
-            return Self::directory_manifest_file(path, psd_path);
+        let is_dir = path.is_dir()
+            || path_vo.value.ends_with('/')
+            || path_vo.value.ends_with(std::path::MAIN_SEPARATOR);
+        if is_dir {
+            let filename = match file_stem {
+                Some(stem) => format!("scripting-manifest-{stem}.json"),
+                None => format!("scripting-manifest-{}.json", manifest_timestamp()),
+            };
+            return path.join(filename);
         }
         path.to_path_buf()
-    }
-
-    fn default_manifest_file(psd_path: Option<&str>) -> PathBuf {
-        if let Some(psd) = psd_path.filter(|value| !value.is_empty())
-            && let Some(stem) = Path::new(psd).file_stem().and_then(|s| s.to_str())
-        {
-            return XDGPaths::psd_output_dir(stem, None)
-                .join("manifest")
-                .join("scripting-manifest.json");
-        }
-        XDGPaths::manifest_dir().join(format!("scripting-manifest-{}.json", manifest_timestamp()))
-    }
-
-    fn directory_manifest_file(directory: &Path, psd_path: Option<&str>) -> PathBuf {
-        if let Some(psd) = psd_path.filter(|value| !value.is_empty())
-            && let Some(stem) = Path::new(psd).file_stem().and_then(|s| s.to_str())
-        {
-            return directory.join(format!("scripting-manifest-{stem}.json"));
-        }
-        directory.join(format!("scripting-manifest-{}.json", manifest_timestamp()))
     }
 }

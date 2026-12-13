@@ -6,15 +6,11 @@
 
 use std::sync::Arc;
 
-use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
-
 use crate::contract_scripting_aggregate::ScriptingAggregate;
 use crate::contract_scripting_protocol::{IPsdInputProtocol, IScriptingProtocol};
-use crate::taxonomy_scripting_entity::TimelineEntity;
 use crate::taxonomy_scripting_error::ScriptingError;
 use crate::taxonomy_scripting_vo::{
-    LayerClassificationVO, LayerVO, ManifestContextVO, PsdInfoVO, ScriptingOperationVO,
-    ScriptingRequestVO, ScriptingResponseVO, StageProgressCallback, TimelineConfigVO,
+    ManifestContextVO, ScriptingOperationVO, ScriptingRequestVO, ScriptingResponseVO,
 };
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
@@ -114,12 +110,23 @@ impl ScriptingOrchestrator {
         let timeline = request.timeline.ok_or_else(|| {
             ScriptingError::invalid_request("generate_manifest requires timeline")
         })?;
-        let layer_bounds = request.layer_bounds.ok_or_else(|| {
-            ScriptingError::invalid_request("generate_manifest requires layer_bounds")
-        })?;
-        let context = ManifestContextVO {
-            layer_bounds,
-            ..ManifestContextVO::default()
+        let context = match (request.manifest_context, request.layer_bounds) {
+            (Some(mut ctx), Some(bounds)) => {
+                if ctx.layer_bounds.is_empty() {
+                    ctx.layer_bounds = bounds;
+                }
+                ctx
+            }
+            (Some(ctx), None) => ctx,
+            (None, Some(layer_bounds)) => ManifestContextVO {
+                layer_bounds,
+                ..ManifestContextVO::default()
+            },
+            (None, None) => {
+                return Err(ScriptingError::invalid_request(
+                    "generate_manifest requires manifest_context or layer_bounds",
+                ));
+            }
         };
         let manifest_path = self.capability.generate_manifest(
             &timeline,
@@ -148,60 +155,5 @@ impl ScriptingOrchestrator {
         let mut response = ScriptingResponseVO::new(request.operation);
         response.manifest_path = Some(manifest_path);
         Ok(response)
-    }
-
-    /// Read the ordered top-level layers from one PSD.
-    pub fn parse_psd(
-        &self,
-        file_path: &PsdFilePathVO,
-        _options: Option<TimelineConfigVO>,
-    ) -> Result<Vec<LayerVO>, ScriptingError> {
-        self.psd_input.load_psd_for_input(file_path)
-    }
-
-    /// Validate the input path and return PSD metadata before planning.
-    pub fn validate_psd(&self, file_path: &PsdFilePathVO) -> Result<PsdInfoVO, ScriptingError> {
-        self.capability.validate_psd(file_path)
-    }
-
-    /// Classify ordered layers and attach deterministic semantic directions.
-    pub fn classify_layers(
-        &self,
-        layers: &[LayerVO],
-    ) -> Result<Vec<LayerClassificationVO>, ScriptingError> {
-        self.capability.classify_layers(layers)
-    }
-
-    /// Build one sequential timeline from ordered layers.
-    pub fn generate_timeline(
-        &self,
-        layers: &[LayerVO],
-        config: Option<TimelineConfigVO>,
-    ) -> Result<TimelineEntity, ScriptingError> {
-        self.capability.generate_timeline(layers, config)
-    }
-
-    /// Serialize one timeline manifest for Animator.
-    pub fn generate_manifest(
-        &self,
-        timeline: &TimelineEntity,
-        context: &ManifestContextVO,
-        output_path: Option<&ManifestPathVO>,
-        psd_path: Option<&PsdFilePathVO>,
-    ) -> Result<ManifestPathVO, ScriptingError> {
-        self.capability
-            .generate_manifest(timeline, context, output_path, psd_path)
-    }
-
-    /// Run parse, validation, classification, sequencing, and manifest write.
-    pub fn orchestrate(
-        &self,
-        file_path: &PsdFilePathVO,
-        options: Option<TimelineConfigVO>,
-        output_path: Option<&ManifestPathVO>,
-        stage_progress: Option<&StageProgressCallback>,
-    ) -> Result<ManifestPathVO, ScriptingError> {
-        self.capability
-            .orchestrate(file_path, options, output_path, stage_progress)
     }
 }

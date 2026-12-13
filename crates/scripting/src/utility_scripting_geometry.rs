@@ -158,8 +158,11 @@ pub fn oriented_extent_from_alpha(width: usize, height: usize, alpha: &[u8]) -> 
     let lambda_max = 0.5 * (trace + disc);
 
     let (vx, vy) = if b.abs() > 1e-15 {
-        let rx = lambda_max - c;
-        let ry = b;
+        let (rx, ry) = if a >= c {
+            (lambda_max - c, b)
+        } else {
+            (b, lambda_max - a)
+        };
         let norm = (rx * rx + ry * ry).sqrt();
         if norm > 0.0 {
             (rx / norm, ry / norm)

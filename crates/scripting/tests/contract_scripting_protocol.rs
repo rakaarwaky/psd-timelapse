@@ -6,7 +6,8 @@ use psd_scripting::{
     CapabilitiesCraftPsdAdapter, CapabilitiesLayerClassifier, CapabilitiesScriptingManifestWriter,
     CapabilitiesTimelineCalculator, ILayerClassifierProtocol, IManifestWriterProtocol,
     IPsdInputProtocol, IScriptingProtocol, ITimelineCalculatorProtocol, ScriptingAggregate,
-    ScriptingCapability, ScriptingOrchestrator,
+    ScriptingCapability, ScriptingContainer, ScriptingError, ScriptingOperationVO,
+    ScriptingOrchestrator, ScriptingRequestVO,
 };
 
 fn assert_send_sync<T: Send + Sync>() {}
@@ -19,6 +20,7 @@ fn contract_capabilities_implement_protocols_and_are_send_sync() {
     assert_send_sync::<CapabilitiesScriptingManifestWriter>();
     assert_send_sync::<ScriptingCapability>();
     assert_send_sync::<ScriptingOrchestrator>();
+    assert_send_sync::<ScriptingContainer>();
 
     let psd_adapter: Arc<dyn IPsdInputProtocol> = Arc::new(CapabilitiesCraftPsdAdapter::new());
     let layer_classifier: Arc<dyn ILayerClassifierProtocol> =
@@ -38,6 +40,9 @@ fn contract_capabilities_implement_protocols_and_are_send_sync() {
     let orchestrator: Arc<dyn ScriptingAggregate> =
         Arc::new(ScriptingOrchestrator::new(psd_adapter, capability));
 
-    // Confirm the aggregate trait object is constructible and usable.
-    assert!(Arc::strong_count(&orchestrator) == 1);
+    // Exercise dynamic dispatch through Arc<dyn ScriptingAggregate>.
+    let err = orchestrator
+        .execute(ScriptingRequestVO::new(ScriptingOperationVO::ParsePsd))
+        .unwrap_err();
+    assert!(matches!(err, ScriptingError::InvalidRequest { .. }));
 }
