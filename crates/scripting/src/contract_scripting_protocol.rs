@@ -13,14 +13,14 @@ use crate::taxonomy_manifest_vo::ScriptingManifest;
 use crate::taxonomy_scripting_entity::TimelineEntity;
 use crate::taxonomy_scripting_error::ScriptingError;
 use crate::taxonomy_scripting_vo::{
-    ClassificationResult, LayerClassificationVO, LayerVO, ManifestContextVO, MotionAxis, PsdInfoVO,
-    RevealStyleVO, StageProgressCallback, TimelineConfigVO,
+    LayerClassificationVO, LayerVO, ManifestContextVO, MotionAxis, PsdInfoVO, RevealStyleVO,
+    StageProgressCallback, TimelineConfigVO,
 };
 
 /// Contract for extracting and classifying PSD layers (FR-SCRIPTING-002).
 pub trait ILayerClassifierProtocol: Send + Sync {
     /// Classify one PSD layer as static, brush, or drag.
-    fn classify_layer(&self, layer: &LayerVO) -> ClassificationResult;
+    fn classify_layer(&self, layer: &LayerVO) -> LayerClassificationVO;
 
     /// Choose a stable semantic source direction for one artwork layer.
     fn resolve_source_direction(
@@ -67,11 +67,7 @@ pub trait IManifestWriterProtocol: Send + Sync {
 /// Per-stage verbs the Scripting aggregate dispatches onto.
 pub trait IScriptingProtocol: Send + Sync {
     /// Read ordered top-level layers from one PSD.
-    fn parse_psd(
-        &self,
-        file_path: &PsdFilePathVO,
-        options: Option<TimelineConfigVO>,
-    ) -> Result<Vec<LayerVO>, ScriptingError>;
+    fn parse_psd(&self, file_path: &PsdFilePathVO) -> Result<Vec<LayerVO>, ScriptingError>;
 
     /// Validate one PSD and return its metadata.
     fn validate_psd(&self, file_path: &PsdFilePathVO) -> Result<PsdInfoVO, ScriptingError>;
