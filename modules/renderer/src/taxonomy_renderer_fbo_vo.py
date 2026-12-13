@@ -30,7 +30,6 @@ try:
         GL_COLOR_BUFFER_BIT,
         GL_DEPTH_TEST,
         GL_DRAW_FRAMEBUFFER,
-        GL_DST_COLOR,
         GL_ELEMENT_ARRAY_BUFFER,
         GL_FLOAT,
         GL_FRAGMENT_SHADER,
@@ -38,13 +37,11 @@ try:
         GL_LEQUAL,
         GL_LINEAR,
         GL_ONE_MINUS_SRC_ALPHA,
-        GL_ONE_MINUS_SRC_COLOR,
         GL_READ_FRAMEBUFFER,
         GL_RGBA,
         GL_RGBA8,
         GL_RGBA32F,
         GL_SRC_ALPHA,
-        GL_SRC_COLOR,
         GL_STATIC_DRAW,
         GL_TEXTURE0,
         GL_TEXTURE1,
@@ -105,17 +102,17 @@ except (ImportError, AttributeError):
     _fbo_gl_import_ok = False
     GL_ARRAY_BUFFER = GL_BLEND = GL_CLAMP_TO_EDGE = None
     GL_COLOR_ATTACHMENT0 = GL_COLOR_BUFFER_BIT = None
-    GL_DEPTH_TEST = GL_DST_COLOR = None
+    GL_DEPTH_TEST = None
     GL_DRAW_FRAMEBUFFER = None
     GL_ELEMENT_ARRAY_BUFFER = None
     GL_FLOAT = GL_FRAGMENT_SHADER = GL_FRAMEBUFFER = None
     GL_LEQUAL = None
     GL_LINEAR = None
-    GL_ONE_MINUS_SRC_ALPHA = GL_ONE_MINUS_SRC_COLOR = None
+    GL_ONE_MINUS_SRC_ALPHA = None
     GL_READ_FRAMEBUFFER = None
     GL_RGBA = GL_RGBA8 = None
     GL_RGBA32F = None
-    GL_SRC_ALPHA = GL_SRC_COLOR = None
+    GL_SRC_ALPHA = None
     GL_STATIC_DRAW = GL_TEXTURE0 = None
     GL_TEXTURE1 = GL_TEXTURE_2D = GL_TEXTURE_MAG_FILTER = None
     GL_TEXTURE_MIN_FILTER = GL_TEXTURE_WRAP_S = None

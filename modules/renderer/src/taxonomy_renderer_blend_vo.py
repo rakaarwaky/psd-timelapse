@@ -50,21 +50,17 @@ os.environ.setdefault("PYOPENGL_PLATFORM", "egl")
 try:
     from OpenGL.error import Error as _GLError
     from OpenGL.GL import (
-        GL_DST_COLOR,
         GL_EXTENSIONS,
         GL_FRAMEBUFFER,
         GL_LINEAR,
         GL_ONE_MINUS_SRC_ALPHA,
-        GL_ONE_MINUS_SRC_COLOR,
         GL_RGBA,
         GL_SRC_ALPHA,
-        GL_SRC_COLOR,
         GL_TEXTURE_2D,
         GL_TEXTURE_MAG_FILTER,
         GL_TEXTURE_MIN_FILTER,
         GL_UNSIGNED_BYTE,
         GL_VERSION,
-        GL_ZERO,
         glBindFramebuffer,
         glBindTexture,
         glBlendFunc,
@@ -83,17 +79,16 @@ except (ImportError, AttributeError):
     # NameError; the container layer checks _blend_gl_import_ok / None
     # callables and degrades to the CPU software rasterizer.
     _GLError = type("_GLError", (Exception,), {})
-    GL_DST_COLOR = GL_EXTENSIONS = None
+    GL_EXTENSIONS = None
     GL_FRAMEBUFFER = None
     GL_LINEAR = None
     GL_ONE_MINUS_SRC_ALPHA = None
-    GL_ONE_MINUS_SRC_COLOR = None
     GL_RGBA = None
-    GL_SRC_ALPHA = GL_SRC_COLOR = None
+    GL_SRC_ALPHA = None
     GL_TEXTURE_2D = None
     GL_TEXTURE_MAG_FILTER = GL_TEXTURE_MIN_FILTER = None
     GL_UNSIGNED_BYTE = None
-    GL_VERSION = GL_ZERO = None
+    GL_VERSION = None
     glBindFramebuffer = glBindTexture = None
     glBlendFunc = glDeleteTextures = None
     glGenTextures = glGetString = None

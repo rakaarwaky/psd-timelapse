@@ -99,7 +99,6 @@ def _recording_params(output_path: Path) -> RecordingParams:
         size=(_WIDTH, _HEIGHT),
         fps=30,
         codec="libx264",
-        quality="medium",
         crf=28,
         preset="ultrafast",
     )
