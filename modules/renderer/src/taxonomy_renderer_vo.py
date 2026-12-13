@@ -46,7 +46,6 @@ class RenderDeviceConfigVO:
 
     width: int = 1080
     height: int = 1920
-    prefer_gpu: bool = True
 
     def __post_init__(self) -> None:
         """Reject non-positive output dimensions."""
@@ -69,7 +68,6 @@ class RenderSessionVO:
 
     context: RenderContextVO
     active: bool = True
-    frames_rendered: int = 0
 
 
 @dataclass(frozen=True)
@@ -169,18 +167,6 @@ class RendererResponseVO:
 
 
 @dataclass(frozen=True)
-class QualityPresetVO:
-    """Named quality preset label for encoder selection."""
-
-    value: str = "medium"
-
-    def __post_init__(self) -> None:
-        """Reject empty quality labels."""
-        if not self.value.strip():
-            raise ValueError("quality preset is required")
-
-
-@dataclass(frozen=True)
 class AspectRatio:
     """Video aspect ratio expressed as a width:height label."""
 
@@ -210,7 +196,6 @@ class RecordingParams:
     size: tuple[int, int]
     fps: float
     codec: str
-    quality: str
     crf: int
     preset: str
     progress_callback: Callable[[dict[str, object]], None] | None = None
@@ -218,22 +203,6 @@ class RecordingParams:
     aspect_ratio: AspectRatio | None = None
     config: EncodingConfig | None = None
     png_sequence: bool = False
-
-
-@dataclass(frozen=True)
-class UICompositeSpec:
-    """Two-texture UI shell composite: shell base + rows strip.
-
-    The rows strip is a small opaque band that is composited onto the shell
-    base at ``rows_offset`` (top-left pixel) in the GPU FBO pass, replacing
-    the per-frame CPU ``shell.copy()`` + ``alpha_composite(rows)`` step.
-    ``shell_image`` is the frame-invariant static chrome; ``rows_image``
-    is the per-frame (or per-panel-state) rows band.
-    """
-
-    shell_image: object
-    rows_image: object | None = None
-    rows_offset: tuple[int, int] = (0, 0)
 
 
 @dataclass(frozen=True)
@@ -265,13 +234,13 @@ class EglPipelineState:
     process-global EGL/GL handle set that the rasterizer rebinds in place.
     """
 
-    display: Any = None
-    context: Any = None
-    surface: Any = None
-    program: Any = None
-    vao: Any = None
-    vbo: Any = None
-    ebo: Any = None
+    display: int | None = None
+    context: int | None = None
+    surface: int | None = None
+    program: int | None = None
+    vao: int | None = None
+    vbo: int | None = None
+    ebo: int | None = None
     size: tuple[int, int] = (0, 0)
     initialized: bool = False
     bound_thread_id: int | None = None
@@ -603,7 +572,6 @@ __all__ = [
     "EncodingConfig",
     "FrameBufferBytesVO",
     "InteractionSpriteVO",
-    "QualityPresetVO",
     "RecordingParams",
     "RenderBackendKind",
     "RenderContextVO",
@@ -614,7 +582,6 @@ __all__ = [
     "RendererRequestVO",
     "RendererResponseVO",
     "SurfaceHandleVO",
-    "UICompositeSpec",
     "apply_mask_and_opacity",
     "blank_texture",
     "layer_model_matrix",

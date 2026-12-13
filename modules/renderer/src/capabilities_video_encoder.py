@@ -49,7 +49,6 @@ class CapabilitiesVideoEncoder(IVideoEncoderProtocol):
         self._fps: int = 30
         self._codec: str = "libx264"
         self._frame_count: int = 0
-        self._encoding_config: Any | None = None
         self._progress_callback: Callable[[dict[str, object]], None] | None = None
         self._target_frame_count: int | None = None
         self._aspect_ratio: str | None = None
@@ -160,7 +159,6 @@ class CapabilitiesVideoEncoder(IVideoEncoderProtocol):
             request.crf,
             request.preset,
         )
-        self._encoding_config = encoding_config
         normalized_size = normalize_recording_size(request.size)
         return codec, normalized_size, abs_output_path, encoding_config
 
