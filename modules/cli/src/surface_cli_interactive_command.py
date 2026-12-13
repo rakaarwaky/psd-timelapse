@@ -108,7 +108,7 @@ def _complete_path(text: str, state: int) -> str | None:
     return matches[state] if state < len(matches) else None
 
 
-def _prompt(console: Console, message: str) -> str:
+def _prompt(message: str) -> str:
     if _HAS_READLINE:
         import readline
 
@@ -137,7 +137,7 @@ class SessionState:
 def _ask_psd_path(console: Console) -> PsdFilePathVO | None:
     """Loop until an existing .psd file is given, or the user cancels."""
     while True:
-        raw = _prompt(console, "Enter PSD file path (or 'q' to go back): ")
+        raw = _prompt("Enter PSD file path (or 'q' to go back): ")
         if raw.lower() in _CANCEL_WORDS:
             return None
         candidate = Path(raw).expanduser()
@@ -158,7 +158,7 @@ def _ask_optional_output(
 ) -> FilePath | None:
     while True:
         raw = _prompt(
-            console, f"{label} (press Enter for automatic per-PSD location): "
+            f"{label} (press Enter for automatic per-PSD location): "
         )
         if not raw or raw.lower() in _CANCEL_WORDS:
             console.print("  [dim]i Output: automatic per-PSD XDG layout[/dim]")
@@ -193,15 +193,6 @@ class InteractiveStudio:
         self._diagnostics = DiagnosticsCommand()
         self._session = SessionState()
 
-    @property
-    def _current_psd(self) -> PsdFilePathVO | None:
-        """Backward-compatible view onto the session's current PSD."""
-        return self._session.current_psd
-
-    @_current_psd.setter
-    def _current_psd(self, value: PsdFilePathVO | None) -> None:
-        self._session.current_psd = value
-
     # ── actions ───────────────────────────────────────────────
     def action_full_render(self) -> int:
         psd = self._ensure_psd()
@@ -210,7 +201,6 @@ class InteractiveStudio:
         output = _ask_optional_output(self._console, "MP4 output path")
 
         confirm = _prompt(
-            self._console,
             f"\n Start render of {Path(psd.value).name}? [Y/n]: ",
         )
         if confirm.lower() in {"n", "no"}:
@@ -297,10 +287,10 @@ class InteractiveStudio:
         self._console.print(
             "\nClassic CLI equivalents:\n"
             "  Full render        -> psd-timelapse render -i <file.psd>\n"
-            "  Scripting manifest -> psd-timelapse manifest <file.psd>\n"
-            "  Animator manifest  -> psd-timelapse manifest <file.psd> -s animator\n"
-            "  Validate           -> psd-timelapse inspect <file.psd>\n"
-            "  Classify           -> psd-timelapse inspect <file.psd> -c\n"
+            "  Job status         -> psd-timelapse job status --id <run-id>\n"
+            "  Job cancel         -> psd-timelapse job cancel --id <run-id>\n"
+            "  Debug inspect      -> psd-timelapse debug inspect <file.psd>\n"
+            "  Interactive studio -> psd-timelapse studio\n"
             "\nOutputs follow the per-PSD XDG layout:\n"
             "  ~/.local/share/psd-timelapse/<psd-name>/{manifest/, log/, <name>.mp4}\n"
         )
@@ -310,7 +300,6 @@ class InteractiveStudio:
     def _ensure_psd(self) -> PsdFilePathVO | None:
         if self._session.current_psd is not None:
             reuse = _prompt(
-                self._console,
                 f"Use current PSD ({self._session.current_psd.value})? [Y/n]: ",
             )
             if reuse.lower() not in {"n", "no"}:
@@ -376,7 +365,7 @@ class InteractiveStudio:
                 f" [bold]{number})[/bold] [bold cyan]{letter.upper()}[/bold cyan] {outcome}"
             )
         self._console.print(" [bold]0[/bold] [bold cyan]Q[/bold cyan] Exit\n")
-        return _prompt(self._console, "Choose an option: ")
+        return _prompt("Choose an option: ")
 
     def run_once(self, choice: str) -> int | None:
         """Execute one menu choice. Returns None when choice exits the loop."""
@@ -405,7 +394,6 @@ class InteractiveStudio:
             AnimatorError,
             CompositorError,
             RendererError,
-            FileNotFoundError,
             OSError,
             RuntimeError,
             TypeError,

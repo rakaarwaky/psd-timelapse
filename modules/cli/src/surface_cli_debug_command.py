@@ -12,12 +12,8 @@ surface-level ``Path`` operands to it as ``FilePath`` VOs.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from pathlib import Path
 
-from modules.compositor.src.taxonomy_compositor_vo import (
-    CompositedSceneVO,
-)
 from modules.debug.src.contract_debug_aggregate import DebugAggregate
 from modules.debug.src.taxonomy_debug_vo import (
     DebugOperationVO,
@@ -34,15 +30,17 @@ class DebugCommand:
     def __init__(self, aggregate: DebugAggregate) -> None:
         self._aggregate = aggregate
 
+    @staticmethod
+    def _filepath(path: Path | None) -> FilePath | None:
+        return None if path is None else FilePath(value=str(path))
+
     def debug_dir(self, subdir: str, explicit: Path | None = None) -> Path:
         """Resolve a debug output directory owned by the compositor aggregate."""
         response = self._aggregate.execute(
             DebugRequestVO(
                 operation=DebugOperationVO.RESOLVE_DEBUG_DIR,
                 subdir=DebugSubdirVO(value=subdir),
-                explicit_dir=None
-                if explicit is None
-                else FilePath(value=str(explicit)),
+                explicit_dir=self._filepath(explicit),
             )
         )
         if response.debug_dir is None:
@@ -61,9 +59,7 @@ class DebugCommand:
                 operation=DebugOperationVO.RUN_UI,
                 file_path=file_path,
                 frame_index=frame_index,
-                output_path=None
-                if output_path is None
-                else FilePath(value=str(output_path)),
+                output_path=self._filepath(output_path),
             )
         )
         return response.exit_code
@@ -81,33 +77,11 @@ class DebugCommand:
                 operation=DebugOperationVO.RUN_MOCKUP,
                 file_path=file_path,
                 frame_index=frame_index,
-                output_dir=None
-                if output_dir is None
-                else FilePath(value=str(output_dir)),
+                output_dir=self._filepath(output_dir),
                 contact_sheet=contact_sheet,
             )
         )
         return response.exit_code
-
-    def run_mockup_from_scene(
-        self,
-        scene: CompositedSceneVO,
-        frame_index: int | None = None,
-        output_dir: Path | None = None,
-    ) -> Sequence[tuple[int, object]]:
-        """Render mockup debug frames from a cached scene VO, skipping the pipeline."""
-        response = self._aggregate.execute(
-            DebugRequestVO(
-                operation=DebugOperationVO.RUN_MOCKUP_FROM_SCENE,
-                scene=scene,
-                frame_index=frame_index,
-                output_dir=None
-                if output_dir is None
-                else FilePath(value=str(output_dir)),
-            )
-        )
-        frames = response.rendered_frames
-        return frames if isinstance(frames, Sequence) else ()
 
     def run_cursor(
         self,
@@ -121,30 +95,10 @@ class DebugCommand:
                 operation=DebugOperationVO.RUN_CURSOR,
                 file_path=file_path,
                 frame_index=frame_index,
-                output_dir=None
-                if output_dir is None
-                else FilePath(value=str(output_dir)),
+                output_dir=self._filepath(output_dir),
             )
         )
         return response.exit_code
-
-    def run_cursor_from_scene(
-        self,
-        scene: CompositedSceneVO,
-        frame_index: int | None = None,
-        output_dir: Path | None = None,
-    ) -> None:
-        """Render cursor debug frames from a cached scene VO."""
-        self._aggregate.execute(
-            DebugRequestVO(
-                operation=DebugOperationVO.RUN_CURSOR_FROM_SCENE,
-                scene=scene,
-                frame_index=frame_index,
-                output_dir=None
-                if output_dir is None
-                else FilePath(value=str(output_dir)),
-            )
-        )
 
     def run_inspect(
         self,
