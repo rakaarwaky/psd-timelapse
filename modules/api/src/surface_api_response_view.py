@@ -37,7 +37,6 @@ class ApiErrorCode(StrEnum):
     REQUEST_INVALID = "REQUEST_INVALID"
     RUN_NOT_FOUND = "RUN_NOT_FOUND"
     CONTROLLER_ERROR = "CONTROLLER_ERROR"
-    UNSUPPORTED_OPERATION = "UNSUPPORTED_OPERATION"
 
 
 class ApiTransportError(RuntimeError):
@@ -269,7 +268,7 @@ def inspect_payload(
                 },
                 "visible": layer.is_visible,
             }
-            for layer, classification in zip(layers, classifications, strict=False)
+            for layer, classification in zip(layers, classifications, strict=True)
         ],
     }
 

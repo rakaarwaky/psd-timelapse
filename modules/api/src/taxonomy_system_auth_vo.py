@@ -32,7 +32,7 @@ CSRF_HEADER: Final = "X-CSRF-Token"
 
 
 class SystemAuthHelper:
-    """Namespace type grouping the opt-in auth vocabulary (AES303).
+    """Namespace type grouping the opt-in auth vocabulary.
 
     Holds no state; the constants above are the values, and this class gives
     the module a primary type so its responsibility stays discoverable.

@@ -80,6 +80,7 @@ from modules.scripting.src.contract_scripting_aggregate import (
 from modules.shared.src.taxonomy_common_vo import FilePath
 from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.utility_common_request_context import (
     current_request_id,
@@ -87,7 +88,10 @@ from modules.shared.src.utility_common_request_context import (
 from modules.system.src.contract_system_aggregate import (
     ISystemAggregate,
 )
-from modules.system.src.taxonomy_system_error import SystemControllerError
+from modules.system.src.taxonomy_system_error import (
+    SystemControllerError,
+    SystemErrorCode,
+)
 from modules.system.src.taxonomy_system_vo import (
     MessageVO,
     RenderRequestVO,
@@ -126,8 +130,7 @@ class ApiController:
         self.router = APIRouter(prefix="/api")
         self._register_routes()
         InspectController(scripting).register(self.router)
-        self._output = OutputController(orchestrator)
-        self._output.register(self.router)
+        OutputController(orchestrator).register(self.router)
         RunViewController(orchestrator).register(self.router)
         EventsController(orchestrator).register(self.router)
         UploadController(orchestrator).register(self.router)
@@ -270,8 +273,9 @@ class ApiController:
         )
         if response.config is None:
             raise SystemControllerError(
-                SystemControllerError.__dataclass_fields__["code"].default,
+                SystemErrorCode.CONFIG_INVALID,
                 MessageVO(value="Configuration not available"),
+                PipelineStage.FAILED,
             )
         return config_payload(response.config)
 
@@ -294,8 +298,9 @@ class ApiController:
             )
             if response.handle is None:
                 raise SystemControllerError(
-                    SystemControllerError.__dataclass_fields__["code"].default,
+                    SystemErrorCode.VALIDATION_FAILED,
                     MessageVO(value="Render did not return a handle"),
+                    PipelineStage.FAILED,
                 )
             return run_handle_payload(response.handle)
         except SystemControllerError as exc:
