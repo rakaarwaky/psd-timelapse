@@ -204,10 +204,8 @@ _SURFACE_MANAGER: SurfaceImageResolver | None = None
 # call sites and tests pointing at the same functions the module owns.
 from modules.renderer.src.taxonomy_renderer_gpu_interp_vo import (
     GpuInterpBatch,
-    _BLEND_PROG_KEYS,
-)
-from modules.renderer.src.taxonomy_renderer_gpu_interp_vo import (
     render_batch_interp as _render_batch_interp_impl,
+    _BLEND_PROG_KEYS,
 )
 from modules.renderer.src.taxonomy_renderer_pbo_vo import RendererPboHelper as _pbo
 
