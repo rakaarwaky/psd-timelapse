@@ -1,0 +1,222 @@
+//! Layer classification capability for the active Scripting pipeline.
+
+use psd_shared::utility_common_layer_name::is_fx_layer;
+
+use crate::contract_scripting_protocol::ILayerClassifierProtocol;
+use crate::taxonomy_scripting_constant::{
+    DIAGONAL_ANGLE_TOLERANCE, HORIZONTAL_ASPECT_RATIO_THRESHOLD, VERTICAL_ASPECT_RATIO_THRESHOLD,
+};
+use crate::taxonomy_scripting_vo::{
+    ClassificationResult, LayerVO, MotionAxis, RevealStyleVO, ZLayer,
+};
+
+// ─── Block 1: Module Declaration ────────────────────────────────────────────
+
+/// Classify one PSD layer to determine its animation type and direction (FR-SCRIPTING-002).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CapabilitiesLayerClassifier;
+
+// ─── Block 2: Module Contract ───────────────────────────────────────────────
+
+impl ILayerClassifierProtocol for CapabilitiesLayerClassifier {
+    fn classify_layer(&self, layer: &LayerVO) -> ClassificationResult {
+        // FX layers are static regardless of z-order; checked before BOTTOM.
+        if is_fx_layer(layer.display_name()) {
+            return Self::fx_result();
+        }
+        if layer.z_layer == ZLayer::Bottom {
+            return Self::background_result();
+        }
+
+        let name = layer.display_name().to_lowercase();
+        let width = layer.bounds.width;
+        let height = layer.bounds.height;
+
+        if let Some(directional) = Self::classify_directional_side(&name, width, height) {
+            return directional;
+        }
+
+        if width <= 0.0 || height <= 0.0 {
+            return Self::drag_result(&name);
+        }
+
+        let aspect_ratio = width / height;
+        let angle = layer.bounds.angle_degrees.rem_euclid(180.0);
+        let is_diagonal = Self::is_diagonal(angle);
+        Self::classify_by_proportion(&name, aspect_ratio, angle, is_diagonal)
+    }
+
+    fn resolve_source_direction(
+        &self,
+        layer: &LayerVO,
+        axis: MotionAxis,
+        previous: Option<&str>,
+    ) -> String {
+        let name = layer.display_name().to_lowercase();
+        match axis {
+            MotionAxis::Horizontal => Self::resolve_horizontal_direction(&name, previous),
+            MotionAxis::Vertical => Self::resolve_vertical_direction(&name, previous),
+            MotionAxis::Diagonal => {
+                if previous == Some("bottom-left") {
+                    "bottom-right".to_owned()
+                } else {
+                    "bottom-left".to_owned()
+                }
+            }
+        }
+    }
+}
+
+// ─── Block 3: Module Helpers ────────────────────────────────────────────────
+
+impl CapabilitiesLayerClassifier {
+    /// Create a new `CapabilitiesLayerClassifier`.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self
+    }
+
+    fn fx_result() -> ClassificationResult {
+        ClassificationResult {
+            category: "FX".to_owned(),
+            reveal_style: RevealStyleVO::None,
+            reason: "FX layer (always-on, no motion)".to_owned(),
+            motion: String::new(),
+            source_direction: String::new(),
+        }
+    }
+
+    fn background_result() -> ClassificationResult {
+        ClassificationResult {
+            category: "BACKGROUND".to_owned(),
+            reveal_style: RevealStyleVO::None,
+            reason: "Background layer (lowest z-order)".to_owned(),
+            motion: String::new(),
+            source_direction: String::new(),
+        }
+    }
+
+    fn classify_directional_side(
+        name: &str,
+        width: f64,
+        height: f64,
+    ) -> Option<ClassificationResult> {
+        let is_right_side = name.contains("right");
+        let is_left_side = name.contains("left");
+        if !(is_right_side || is_left_side) {
+            return None;
+        }
+        if height > width {
+            return Some(ClassificationResult {
+                category: name.to_owned(),
+                reveal_style: RevealStyleVO::Brush,
+                reason: "Vertical semantic side artwork".to_owned(),
+                motion: "vertical".to_owned(),
+                source_direction: "top".to_owned(),
+            });
+        }
+        let direction = if is_right_side { "right" } else { "left" };
+        Some(ClassificationResult {
+            category: name.to_owned(),
+            reveal_style: RevealStyleVO::Brush,
+            reason: "Horizontal semantic side artwork".to_owned(),
+            motion: "horizontal".to_owned(),
+            source_direction: direction.to_owned(),
+        })
+    }
+
+    fn is_diagonal(angle: f64) -> bool {
+        let distance_from_cardinal = angle
+            .abs()
+            .min((angle - 90.0).abs())
+            .min((angle - 180.0).abs());
+        distance_from_cardinal >= (45.0 - DIAGONAL_ANGLE_TOLERANCE)
+    }
+
+    fn classify_by_proportion(
+        name: &str,
+        aspect_ratio: f64,
+        angle: f64,
+        is_diagonal: bool,
+    ) -> ClassificationResult {
+        if aspect_ratio >= HORIZONTAL_ASPECT_RATIO_THRESHOLD {
+            return Self::horizontal_result(name, angle, is_diagonal);
+        }
+        if aspect_ratio <= VERTICAL_ASPECT_RATIO_THRESHOLD && !is_diagonal {
+            return ClassificationResult {
+                category: name.to_owned(),
+                reveal_style: RevealStyleVO::Brush,
+                reason: "Vertical elongated artwork".to_owned(),
+                motion: "vertical".to_owned(),
+                source_direction: "top".to_owned(),
+            };
+        }
+        Self::drag_result(name)
+    }
+
+    fn horizontal_result(name: &str, angle: f64, is_diagonal: bool) -> ClassificationResult {
+        if !is_diagonal {
+            return ClassificationResult {
+                category: name.to_owned(),
+                reveal_style: RevealStyleVO::Brush,
+                reason: "Horizontal elongated artwork".to_owned(),
+                motion: "horizontal".to_owned(),
+                source_direction: "left".to_owned(),
+            };
+        }
+        let source = if angle <= 90.0 {
+            "bottom-left"
+        } else {
+            "bottom-right"
+        };
+        ClassificationResult {
+            category: name.to_owned(),
+            reveal_style: RevealStyleVO::Brush,
+            reason: "Diagonal elongated artwork".to_owned(),
+            motion: "diagonal".to_owned(),
+            source_direction: source.to_owned(),
+        }
+    }
+
+    fn drag_result(name: &str) -> ClassificationResult {
+        ClassificationResult {
+            category: name.to_owned(),
+            reveal_style: RevealStyleVO::Drag,
+            reason: "Standard artwork element".to_owned(),
+            motion: "vertical".to_owned(),
+            source_direction: if name.contains("center") {
+                "bottom".to_owned()
+            } else {
+                "top".to_owned()
+            },
+        }
+    }
+
+    fn resolve_horizontal_direction(name: &str, previous: Option<&str>) -> String {
+        if name.contains("right") {
+            return "right".to_owned();
+        }
+        if name.contains("left") {
+            return "left".to_owned();
+        }
+        if previous == Some("left") {
+            "right".to_owned()
+        } else {
+            "left".to_owned()
+        }
+    }
+
+    fn resolve_vertical_direction(name: &str, previous: Option<&str>) -> String {
+        if name.contains("center") || name.contains("bottom") {
+            return "bottom".to_owned();
+        }
+        if name.contains("top") {
+            return "top".to_owned();
+        }
+        if previous == Some("bottom") {
+            "top".to_owned()
+        } else {
+            "bottom".to_owned()
+        }
+    }
+}
