@@ -16,11 +16,18 @@ use crate::taxonomy_animator_vo::{
 /// Generate brush reveal progress and motion data for one layer.
 pub trait IAnimateBrushProtocol: Send + Sync {
     /// Sweep along the layer's longest axis with monotonic pressure.
+    ///
+    /// Returns `BrushPathError` when the sweep path cannot be resolved
+    /// (non-finite or zero-dimension bounds), matching the Python
+    /// `BrushPathAnimator.generate_brush_path` contract (FR-ANIMATOR-002).
     fn generate_brush_path(
         &self,
         layer_bounds: Rect2D,
         frame_range: FrameRangeVO,
-    ) -> (Vec<MotionKeyframeVO>, Vec<BrushKeyframeVO>);
+    ) -> Result<
+        (Vec<MotionKeyframeVO>, Vec<BrushKeyframeVO>),
+        crate::taxonomy_animator_error::AnimatorDomainError,
+    >;
 }
 
 /// Generate motion and drag keyframes for one animated layer.

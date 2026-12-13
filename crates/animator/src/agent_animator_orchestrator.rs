@@ -1,10 +1,12 @@
 //! Coordinate the Scripting-to-Animator manifest transformation.
 //!
 //! The agent owns the `AnimatorAggregate` surface and delegates per-stage verbs
-//! to the injected `IAnimatorProtocol` capability (AES402/AES405). The
-//! orchestrator also holds four distinct seam traits — read, calculate, write,
-//! and orchestrate — so downstream composition roots can swap each subsystem
-//! independently without touching the aggregate method.
+//! to the injected `IAnimatorProtocol` capability (AES402/AES405). It holds a
+//! single public `capability` seam, matching the Python orchestrator
+//! (`modules/animator/src/agent_animator_orchestrator.py` holds only
+//! `_capability`). Downstream composition roots swap the capability's
+//! subsystems by constructing the capability from custom protocols (see
+//! `build_animator_orchestrator`), not through this agent.
 
 use std::sync::Arc;
 
@@ -12,9 +14,7 @@ use psd_scripting::ScriptingManifest;
 use psd_shared::taxonomy_common_vo::FilePath;
 
 use crate::contract_animator_aggregate::AnimatorAggregate;
-use crate::contract_animator_protocol::{
-    IAnimateBrushProtocol, IAnimatorProtocol, IDragPathGeneratorProtocol, IManifestWriterProtocol,
-};
+use crate::contract_animator_protocol::IAnimatorProtocol;
 use crate::taxonomy_animator_error::{AnimatorDomainError, AnimatorError};
 use crate::taxonomy_animator_vo::{
     AnimatorManifestVO, AnimatorOperationVO, AnimatorRequestVO, AnimatorResponseVO,
@@ -26,17 +26,12 @@ use crate::taxonomy_animator_vo::{
 ///
 /// AES402 shape: the aggregate surface is exactly one `execute` method,
 /// dispatching on the request operation and delegating to the injected
-/// protocol seams. The agent carries four injected traits per
-/// AES405-11: read/calculate/write/orchestrate protocol capabilities.
+/// protocol capability. AES405-11: the agent keeps a single subsystem
+/// capability (matching Python's `_capability`); custom protocols are wired
+/// into the capability, not duplicated here as storage-only fields.
 pub struct AnimatorOrchestrator {
     /// Read / calculate / orchestrate seam.
     pub capability: Arc<dyn IAnimatorProtocol>,
-    /// Manifest writer seam (persistence side effect).
-    pub writer: Arc<dyn IManifestWriterProtocol>,
-    /// Drag path generator seam (pure geometry math).
-    pub drag_generator: Arc<dyn IDragPathGeneratorProtocol>,
-    /// Brush path generator seam (pure geometry math).
-    pub brush_generator: Arc<dyn IAnimateBrushProtocol>,
 }
 
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
@@ -64,7 +59,7 @@ impl AnimatorAggregate for AnimatorOrchestrator {
                         "calculate_timeline requires scripting_manifest",
                     ))
                 })?;
-                let timeline_value = cap.calculate_timeline(&manifest, None)?;
+                let timeline_value = cap.calculate_timeline(&manifest, request.progress_callback)?;
                 Ok(
                     AnimatorResponseVO::new(AnimatorOperationVO::CalculateTimeline)
                         .with_animator_manifest(timeline_value),
@@ -94,7 +89,7 @@ impl AnimatorAggregate for AnimatorOrchestrator {
                     manifest_path,
                     request.output_path.as_ref(),
                     request.psd_path.as_ref(),
-                    None,
+                    request.progress_callback,
                 )?;
                 Ok(AnimatorResponseVO::new(AnimatorOperationVO::Orchestrate)
                     .with_manifest_path(orch_path))
@@ -106,20 +101,10 @@ impl AnimatorAggregate for AnimatorOrchestrator {
 // ─── Block 3: Module Helpers ────────────────────────────────────────────────
 
 impl AnimatorOrchestrator {
-    /// Construct an `AnimatorOrchestrator` from all four injected protocol seams.
+    /// Construct an `AnimatorOrchestrator` from the single injected capability protocol.
     #[must_use]
-    pub fn new(
-        capability: Arc<dyn IAnimatorProtocol>,
-        writer: Arc<dyn IManifestWriterProtocol>,
-        drag_generator: Arc<dyn IDragPathGeneratorProtocol>,
-        brush_generator: Arc<dyn IAnimateBrushProtocol>,
-    ) -> Self {
-        Self {
-            capability,
-            writer,
-            drag_generator,
-            brush_generator,
-        }
+    pub fn new(capability: Arc<dyn IAnimatorProtocol>) -> Self {
+        Self { capability }
     }
 
     /// Read one typed, bounds-bearing Scripting manifest.
@@ -136,6 +121,15 @@ impl AnimatorOrchestrator {
         manifest: &ScriptingManifest,
     ) -> Result<AnimatorManifestVO, AnimatorDomainError> {
         self.capability.calculate_timeline(manifest, None)
+    }
+
+    /// Generate geometry-aware keyframes while reporting per-layer progress.
+    pub fn calculate_timeline_with_progress(
+        &self,
+        manifest: &ScriptingManifest,
+        progress_callback: Option<&crate::contract_animator_protocol::ProgressCallback>,
+    ) -> Result<AnimatorManifestVO, AnimatorDomainError> {
+        self.capability.calculate_timeline(manifest, progress_callback)
     }
 
     /// Write one generated Animator manifest.

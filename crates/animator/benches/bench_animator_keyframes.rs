@@ -68,8 +68,9 @@ fn main() {
     let bounds = brush_bounds();
 
     bench_case("brush_60_frames", 3, 200, || {
-        let (motion, brush_keys) =
-            brush.generate_brush_path(black_box(bounds), black_box(range.clone()));
+        let (motion, brush_keys) = brush
+            .generate_brush_path(black_box(bounds), black_box(range.clone()))
+            .expect("generate_brush_path");
         assert!(!motion.is_empty() && !brush_keys.is_empty());
         motion.len() + brush_keys.len()
     });
@@ -89,7 +90,9 @@ fn main() {
     });
 
     // Keyframe-shape invariants for a long sweep.
-    let (motion, brush_keys) = brush.generate_brush_path(bounds, brush_range());
+    let (motion, brush_keys) = brush
+        .generate_brush_path(bounds, brush_range())
+        .expect("generate_brush_path");
     assert!(motion.len() == brush_keys.len());
     assert!(motion.last().is_some_and(|k| k.frame == 60));
     let _ = BrushKeyframeVO::new(0, 0.0, 0.0, 0.0);

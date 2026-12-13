@@ -49,7 +49,7 @@ fn dogfood_brush_and_drag_generators_against_real_bounds() {
         width: 300.0,
         height: 400.0,
     };
-    let (motion, brush_keys) = brush.generate_brush_path(bounds, range);
+    let (motion, brush_keys) = brush.generate_brush_path(bounds, range).expect("generate_brush_path");
     assert!(!motion.is_empty());
     assert!(!brush_keys.is_empty());
 
