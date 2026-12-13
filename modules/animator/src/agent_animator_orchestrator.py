@@ -1,16 +1,12 @@
 """Coordinate the Scripting-to-Animator manifest transformation."""
 
 from collections.abc import Callable
-from typing import cast
 
 from modules.animator.src.contract_animator_aggregate import (
     AnimatorAggregate,
 )
 from modules.animator.src.contract_animator_protocol import (
-    IAnimateBrushProtocol,
     IAnimatorProtocol,
-    IDragPathGeneratorProtocol,
-    IManifestWriterProtocol,
 )
 from modules.animator.src.taxonomy_animator_error import (
     AnimatorError,
@@ -24,8 +20,6 @@ from modules.animator.src.taxonomy_animator_vo import (
 from modules.scripting.src.taxonomy_manifest_vo import ScriptingManifest
 from modules.shared.src.taxonomy_common_vo import FilePath
 
-_TimelineCallback = Callable[[int, int, str], None]
-
 
 class AnimatorOrchestrator(AnimatorAggregate):
     """Single entry point over the Animator feature.
@@ -33,25 +27,14 @@ class AnimatorOrchestrator(AnimatorAggregate):
     AES402 shape: the aggregate surface is exactly one ``execute`` method,
     dispatching on the request operation and delegating to the injected
     capability's protocol verbs.
-
-    AES405-11: injects 3 protocol subsystems:
-    - IManifestWriterProtocol (manifest persistence)
-    - IDragPathGeneratorProtocol (drag keyframe generation)
-    - IAnimateBrushProtocol (brush keyframe generation)
     """
 
     # ─── Block 1: Module Declaration ──────────────
     def __init__(
         self,
         capability: IAnimatorProtocol,
-        manifest_writer: IManifestWriterProtocol,
-        drag_animator: IDragPathGeneratorProtocol,
-        brush_animator: IAnimateBrushProtocol,
     ) -> None:
         self._capability = capability
-        self._manifest_writer = manifest_writer
-        self._drag_animator = drag_animator
-        self._brush_animator = brush_animator
 
     # ─── Block 2: Module Contract ─────────────
     def execute(
@@ -72,8 +55,8 @@ class AnimatorOrchestrator(AnimatorAggregate):
             if manifest is None:
                 raise AnimatorError("calculate_timeline requires scripting_manifest")
             timeline_value = cap.calculate_timeline(
-                cast(ScriptingManifest, manifest),
-                progress_callback=cast(_TimelineCallback, request.progress_callback),
+                manifest,
+                progress_callback=request.progress_callback,
             )
             return AnimatorResponseVO(
                 operation=request.operation, manifest_value=timeline_value
@@ -96,7 +79,7 @@ class AnimatorOrchestrator(AnimatorAggregate):
                 manifest_path=request.manifest_path,
                 output_path=request.output_path,
                 psd_path=request.psd_path,
-                progress_callback=cast(_TimelineCallback, request.progress_callback),
+                progress_callback=request.progress_callback,
             )
             return AnimatorResponseVO(
                 operation=request.operation, manifest_path=orch_path

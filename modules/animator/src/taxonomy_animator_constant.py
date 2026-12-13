@@ -1,22 +1,5 @@
 # PURPOSE: Animator domain constants (taxonomy layer).
 
-from modules.shared.src.taxonomy_common_constant import (
-    CANVAS_CENTER_X as _CANVAS_CENTER_X,
-)
-from modules.shared.src.taxonomy_common_constant import (
-    CANVAS_CENTER_Y as _CANVAS_CENTER_Y,
-)
-from modules.shared.src.taxonomy_common_constant import (
-    DEFAULT_FPS as _DEFAULT_FPS,
-)
-
-# --- Canvas Center (1920x1080) ---
-CANVAS_CENTER_X = _CANVAS_CENTER_X
-CANVAS_CENTER_Y = _CANVAS_CENTER_Y
-
-# --- Animation Timing ---
-DEFAULT_FPS = _DEFAULT_FPS
-
 # --- Bezier / Path ---
 PATH_MARGIN = 80
 
@@ -34,7 +17,7 @@ OPACITY_FULL = 1.0
 # the positional glide-in (lead-in keyframe) already softens the spawn.
 # The bg-fade on the persistent background layer handles the shot-boundary
 # crossfade independently.
-REVEAL_FIRST_FRAME_OPACITY = 1.0
+LEADIN_FRAME_OPACITY = 1.0
 
 # ── Background fade (shot-boundary crossfade) ──
 # When a persistent background layer (animation_type: none, spanning the whole
@@ -61,13 +44,6 @@ BG_FADE_SPAN = 3
 # brightness while the bright flash it was written to hide is only 5k-72k px
 # on a single frame — and the darkening lands squarely on the hoodie.
 BG_FADE_ENABLED = False
-
-# ── Silk Easing (bezier controls) ──
-SILK_EASE_LOW_CONTROL = 0.45
-SILK_EASE_HIGH_CONTROL = 0.15
-SILK_EASE_RETURN_LOW_CONTROL = 0.05
-SILK_EASE_RETURN_HIGH_CONTROL = 1.0
-SILK_EASE_BISECTION_ITERATIONS = 16
 
 # ── Drag Path Geometry ──
 # Diagonal source directions do not receive arc deflection; they follow the linear path.
