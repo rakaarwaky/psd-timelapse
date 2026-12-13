@@ -108,6 +108,21 @@ class CameraState:
         if self.near_clip <= 0.0 or self.far_clip <= self.near_clip:
             raise ValueError("Camera clip range is invalid")
 
+    @classmethod
+    def canonical(
+        cls,
+        distance: float = DEFAULT_CAMERA_DISTANCE,
+        focal_length: float = DEFAULT_FOCAL_LENGTH,
+        far_clip: float = 10000.0,
+    ) -> CameraState:
+        """Return a neutral front-facing camera centered on the origin."""
+        return cls(
+            position=Vector3(0.0, 0.0, distance),
+            target=Vector3(0.0, 0.0, 0.0),
+            focal_length=focal_length,
+            far_clip=far_clip,
+        )
+
 
 @dataclass(frozen=True)
 class SceneFrame:

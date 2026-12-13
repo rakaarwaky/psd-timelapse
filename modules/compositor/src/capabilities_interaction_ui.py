@@ -8,6 +8,7 @@ from modules.compositor.src.contract_compositor_protocol import (
     IInteractionUIProtocol,
 )
 from modules.compositor.src.taxonomy_compositor_cache_vo import (
+    as_float,
     is_layer_active_at_frame,
 )
 from modules.compositor.src.taxonomy_compositor_constant import (
@@ -15,6 +16,7 @@ from modules.compositor.src.taxonomy_compositor_constant import (
     CURSOR_FOLLOW_THROUGH_STRENGTH,
     MOUSE_POINTER_HOTSPOT,
     MOUSE_POINTER_SIZE,
+    SENSOR_HEIGHT_MM,
 )
 from modules.compositor.src.taxonomy_compositor_scene_vo import (
     SceneLayer,
@@ -22,7 +24,6 @@ from modules.compositor.src.taxonomy_compositor_scene_vo import (
 from modules.compositor.src.taxonomy_compositor_vo import (
     InteractionFrameContext,
     RootLayerRecord,
-    as_float,
 )
 from modules.compositor.src.utility_brush_reveal import (
     manifest_brush_progress,
@@ -83,9 +84,9 @@ class CapabilitiesInteractionUI(IInteractionUIProtocol):
         """Screen pixels per scene pixel for one live plane under the camera."""
         camera = context.camera_state
         if camera is None:  # guarded by _camera_planes callers
-            return 1.0
+            raise ValueError("Camera state is required for plane-pixel mapping")
         depth = max(camera.position.z - plane.transform.position.z, 1e-3)
-        pinhole = camera.focal_length * context.output_size[1] / 36.0
+        pinhole = camera.focal_length * context.output_size[1] / SENSOR_HEIGHT_MM
         return plane.transform.scale.x * pinhole / depth
 
     @staticmethod

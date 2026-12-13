@@ -21,20 +21,18 @@ class TestSoftEdgeBrushReveal:
 
     def test_mid_progress_keeps_soft_gradient_frontier(self):
         image = _sample_image()
-        revealed = apply_brush_reveal(image, 0.5, "horizontal", "left", brush_size=8.0)
+        revealed = apply_brush_reveal(image, 0.5, "left", brush_size=8.0)
         alphas = [revealed.getpixel((x, 20))[3] for x in range(24, 34)]
         assert alphas[0] == 255
         assert any(0 < alpha < 255 for alpha in alphas), alphas
 
     def test_zero_and_full_progress_bounds(self):
         assert (
-            apply_brush_reveal(
-                _sample_image(), 0.0, "vertical", "top", 4.0
-            ).getextrema()[3][0]
+            apply_brush_reveal(_sample_image(), 0.0, "top", 4.0).getextrema()[3][0]
             == 0
         )
         assert (
-            apply_brush_reveal(_sample_image(), 1.0, "vertical", "top", 4.0)
+            apply_brush_reveal(_sample_image(), 1.0, "top", 4.0)
             == _sample_image()
         )
 
@@ -47,8 +45,8 @@ class TestSoftEdgeBrushReveal:
         of the 0.99 profile instead of jumping to a hard full edge.
         """
         image = _sample_image(width=60, height=40)
-        near_full = apply_brush_reveal(image, 0.99, "horizontal", "left", 8.0)
-        full = apply_brush_reveal(image, 1.0, "horizontal", "left", 8.0)
+        near_full = apply_brush_reveal(image, 0.99, "left", 8.0)
+        full = apply_brush_reveal(image, 1.0, "left", 8.0)
         near_alpha = near_full.getpixel((30, 20))[3]
         full_alpha = full.getpixel((30, 20))[3]
         # Both the just-before-completion and completion frames read full at a
@@ -77,7 +75,7 @@ class TestBrushCursorSweepAlignment:
     def test_left_cursor_matches_reveal_frontier(self):
         image = _sample_image(585, 119)
         progress = 0.5
-        revealed = apply_brush_reveal(image, progress, "horizontal", "left", 8.0)
+        revealed = apply_brush_reveal(image, progress, "left", 8.0)
         cursor_x, _ = brush_cursor_position(
             (0, 0), image.size, progress, "left", "horizontal"
         )

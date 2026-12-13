@@ -29,6 +29,7 @@ from modules.compositor.src.contract_compositor_protocol import (
     IPhotoshopUIProtocol,
 )
 from modules.compositor.src.taxonomy_compositor_constant import (
+    DEFAULT_CAMERA_DISTANCE,
     DOCUMENT_SAFE_INSET_PX,
 )
 from modules.compositor.src.taxonomy_compositor_error import CompositorError
@@ -40,7 +41,6 @@ from modules.compositor.src.taxonomy_compositor_scene_vo import (
     SceneTransform,
 )
 from modules.compositor.src.taxonomy_compositor_vo import (
-    DEFAULT_CAMERA_DISTANCE,
     CameraTimeline,
     CanvasMapping,
     CanvasRect,

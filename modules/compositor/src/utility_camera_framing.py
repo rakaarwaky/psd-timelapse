@@ -14,6 +14,7 @@ from modules.compositor.src.taxonomy_compositor_constant import (
     OUTRO_CAMERA_LEAD_FRAMES,
     OUTRO_CAMERA_RESIDUAL_ZOOM,
     OUTRO_CAMERA_SETTLE_FRAMES,
+    SENSOR_HEIGHT_MM,
 )
 from modules.compositor.src.taxonomy_compositor_scene_vo import (
     CameraState,
@@ -356,11 +357,7 @@ def compute_frame_camera_state(
     tracking_frame = max(0, frame_index - CAMERA_FOLLOW_THROUGH_FRAMES)
     weights = _layer_transition_weights(timeline, tracking_frame)
     if not weights:
-        return CameraState(
-            position=Vector3(0.0, 0.0, camera_distance),
-            target=Vector3(),
-            focal_length=focal_length,
-        )
+        return CameraState.canonical(distance=camera_distance, focal_length=focal_length)
     # Only the last animated layer closes the video with a zoom-out; earlier
     # shots hold their framing through the shot-transition hold. The final
     # action and its range are part of the scene timeline, not re-derived
@@ -386,7 +383,7 @@ def compute_frame_camera_state(
     limited_zoom = min(max(total_zoom, CAMERA_ZOOM_MIN), CAMERA_ZOOM_MAX)
     cz = camera_distance / limited_zoom
 
-    focal_px = (focal_length / 36.0) * output_size[1]
+    focal_px = (focal_length / SENSOR_HEIGHT_MM) * output_size[1]
 
     dx = total_focus_x - scene_origin[0] - scene_size[0] / 2.0
     dy = scene_size[1] / 2.0 - (total_focus_y - scene_origin[1])
@@ -539,7 +536,7 @@ def world_anchor_for_output_point(
         right[0] * forward[1] - right[1] * forward[0],
     )
 
-    fov = 2.0 * math.atan(36.0 / (2.0 * camera.focal_length))
+    fov = 2.0 * math.atan(SENSOR_HEIGHT_MM / (2.0 * camera.focal_length))
     aspect = width / height
     ndc_x = 2.0 * output_point[0] / width - 1.0
     ndc_y = 1.0 - 2.0 * output_point[1] / height
@@ -581,7 +578,7 @@ def world_to_output_point(
     depth = camera.position.z - world[2]
     if depth <= 0.0:
         raise ValueError("World point lies behind the camera")
-    pinhole = camera.focal_length * height / 36.0
+    pinhole = camera.focal_length * height / SENSOR_HEIGHT_MM
     return (
         width / 2.0 + (world[0] - camera.position.x) * pinhole / depth,
         height / 2.0 - (world[1] - camera.position.y) * pinhole / depth,

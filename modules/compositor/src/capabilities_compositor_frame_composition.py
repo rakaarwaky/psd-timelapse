@@ -13,7 +13,7 @@ from modules.compositor.src.contract_compositor_protocol import (
     IPhotoshopUIProtocol,
 )
 from modules.compositor.src.taxonomy_compositor_constant import (
-    DEFAULT_FOCAL_LENGTH,
+    INTERACTION_PLANE_Z,
     UI_OVERSCAN_MARGIN,
 )
 from modules.compositor.src.taxonomy_compositor_scene_vo import (
@@ -79,7 +79,7 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
         background_plane = self._scaled_background_plane(scene, camera_state)
         # Step 3: Rescale and position the document canvas plane locked to camera.
         canvas_plane = self._scaled_camera_locked_plane(
-            scene.canvas_plane, scene, camera_state, plane_z=-100.0
+            scene.canvas_plane, scene, plane_z=-100.0
         )
         # Step 4: Render and wrap the UI shell, rows strip, and interaction
         # overlay planes.
@@ -111,11 +111,7 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
         # separately via compute_frame_camera_state below; building the
         # reference here (not in utility_design_mockup_geometry) keeps one
         # source of truth when a future config overrides camera_distance.
-        ref_cam = CameraState(
-            position=Vector3(0.0, 0.0, scene.camera_distance),
-            target=Vector3(0.0, 0.0, 0.0),
-            focal_length=DEFAULT_FOCAL_LENGTH,
-        )
+        ref_cam = CameraState.canonical(distance=scene.camera_distance)
         design_scale = scene.mapping.safe_zone_world_scale(
             scene.screen_transform.pixels_per_scene,
             ref_cam,
@@ -188,14 +184,12 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
         self,
         plane: SceneLayer,
         scene: CompositedSceneVO,
-        camera_state: CameraState,
         plane_z: float,
     ) -> SceneLayer:
         """Keep the document plane in world space so the scene camera moves it."""
         # The plane is assembled against the canonical camera once. Recomputing
         # its position/scale from every animated camera pose cancels projection
         # and makes it slide independently from the artwork and Photoshop shell.
-        del camera_state
         scale = scene.mapping.output_plane_world_scale(plane_z=plane_z)
         return replace(
             plane,
@@ -235,7 +229,7 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
             scene, frame_index, camera_state, frame_layers
         )
         # Step 3: Wrap the shell and rows into ordered scene planes.
-        ui_layers = self._make_ui_layers(scene, shell_image, rows_image, frame_index, camera_state)
+        ui_layers = self._make_ui_layers(scene, shell_image, rows_image, frame_index)
         interaction_layers = self._make_interaction_layers(scene, interaction_sprites, camera_state)
         return ui_layers, interaction_layers
 
@@ -276,7 +270,6 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
         shell_image: object,
         rows_image: object,
         frame_index: int,
-        camera_state: CameraState,
     ) -> list[SceneLayer]:
         """Build the world-attached Photoshop shell plane.
 
@@ -291,7 +284,6 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
         Both the shell and the rows band ride the same camera-projected plane
         at ``z=31``, so they move together with the canvas and artwork.
         """
-        del camera_state
         if shell_image is None:
             return []
         scale = (
@@ -346,7 +338,7 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
         the frame origin.
         """
         layers: list[SceneLayer] = []
-        scale = scene.mapping.output_plane_world_scale(camera_state, plane_z=100.0)
+        scale = scene.mapping.output_plane_world_scale(camera_state, plane_z=INTERACTION_PLANE_Z)
         if sprites.cursor_image is not None:
             cursor_x, cursor_y = sprites.cursor_position
             world_pos = world_anchor_for_output_point(

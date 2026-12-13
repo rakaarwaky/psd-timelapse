@@ -139,8 +139,6 @@ class CapabilitiesCompositorSceneAssembly(ICompositorSceneAssemblyProtocol):
             camera_distance=DEFAULT_CAMERA_DISTANCE,
             scene_fit_scale=mapping.scene_fit_scale,
             ui_scale=mapping.ui_scale,
-            canvas_scale=canvas_scale,
-            interaction_scale=mapping.ui_scale,
         )
 
     # ─── Block 3: Module Helpers ───
@@ -264,7 +262,6 @@ class CapabilitiesCompositorSceneAssembly(ICompositorSceneAssemblyProtocol):
         if manifest_layers.__class__ is list:
             manifest_layers.clear()
             manifest_layers.extend(new_manifest_layers)
-        del tagged
         if not tagged:
             # No consumer for the sidecar: do not leave a dangling file in
             # the texture dir (a dangling marker degrades to "no mask").

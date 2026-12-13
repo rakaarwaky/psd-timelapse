@@ -54,12 +54,8 @@ LAYERS_PANEL_MAX_HEIGHT_RATIO: Final = 0.5
 DEFAULT_FPS: Final = _DEFAULT_FPS
 
 # ── Cursor ──
-DEFAULT_CURSOR_OPACITY: Final = 0.8
-DEFAULT_CURSOR_SIZE: Final = 20
 
 # ── Content Scale ──
-MIN_CONTENT_SCALE: Final = 0.01
-MAX_CONTENT_SCALE: Final = 1.0
 
 # ── Scene & Safe Zone ──
 SAFE_ZONE_FIT_FACTOR: Final = 0.92
@@ -67,7 +63,6 @@ SAFE_ZONE_MARGIN_PX: Final = 24
 SAFE_ZONE_MARGIN_RATIO: Final = 0.04
 DOCUMENT_SAFE_INSET_PX: Final = 12
 DEFAULT_CAMERA_DISTANCE: Final = 1800.0
-DEFAULT_CAMERA_TRANSITION_FRAMES: Final = 24
 
 # ── Scene Depth ──
 SCENE_DEPTH_STEP: Final = 1.0
@@ -77,10 +72,10 @@ DOCUMENT_CANVAS_PLANE_Z: Final = -100.0
 # ── Animation Types ──
 ANIMATED_TEXTURE_TYPES: Final = frozenset({"brush", "drag"})
 
+SENSOR_HEIGHT_MM: Final = 36.0
+INTERACTION_PLANE_Z: Final = 100.0
 # ── Camera Tuning ──
 DEFAULT_FOCAL_LENGTH: Final = 52.0
-CAMERA_DAMPING_FACTOR: Final = 0.85
-CAMERA_PAN_ATTENUATION: Final = 1.0
 CAMERA_PAN_BOUND: Final = 600.0
 CAMERA_ZOOM_MIN: Final = 1.0
 CAMERA_ZOOM_MAX: Final = 3.2
@@ -364,12 +359,11 @@ ICON_FALLBACK_CACHE_MAX_BYTES: Final = 1024 * 1024
 # same surfaces the product draws, and keeps its diagnostic hues as named tokens
 # instead of inline literals. These never reach a certified frame: the overlay
 # runs on the CLI debug surface only.
-DEBUG_PLATE_ALPHA: Final = 230
 DEBUG_PLATE_FILL: Final = (
     PHOTOSHOP_UI_PALETTE.surface_base[0],
     PHOTOSHOP_UI_PALETTE.surface_base[1],
     PHOTOSHOP_UI_PALETTE.surface_base[2],
-    DEBUG_PLATE_ALPHA,
+    230,
 )
 DEBUG_INK: Final = PHOTOSHOP_UI_PALETTE.text_primary
 DEBUG_INK_SOFT: Final = (
@@ -412,9 +406,7 @@ __all__ = [
     "BORDER_COLOR",
     "BRUSH_MIN_RADIUS",
     "BRUSH_OBJECT_RADIUS_SCALE",
-    "CAMERA_DAMPING_FACTOR",
     "CAMERA_FOLLOW_THROUGH_FRAMES",
-    "CAMERA_PAN_ATTENUATION",
     "CAMERA_PAN_BOUND",
     "CAMERA_ZOOM_MAX",
     "CAMERA_ZOOM_MIN",
@@ -433,16 +425,12 @@ __all__ = [
     "DEBUG_INK",
     "DEBUG_INK_SOFT",
     "DEBUG_OUTPUT_BORDER_WIDTH",
-    "DEBUG_PLATE_ALPHA",
     "DEBUG_PLATE_FILL",
     "DEBUG_REGION_OUTLINES",
     "DEBUG_SAFE_AREA_GRID",
     "DEBUG_SAFE_AREA_LINE",
     "DEBUG_SHEET_BACKDROP",
     "DEFAULT_CAMERA_DISTANCE",
-    "DEFAULT_CAMERA_TRANSITION_FRAMES",
-    "DEFAULT_CURSOR_OPACITY",
-    "DEFAULT_CURSOR_SIZE",
     "DEFAULT_FOCAL_LENGTH",
     "DEFAULT_FPS",
     "DEFAULT_HEIGHT",
@@ -471,8 +459,6 @@ __all__ = [
     "LEFT_TOOLBAR_ICON_PX",
     "LEFT_TOOLBAR_RIGHT",
     "LEFT_TOOLBAR_YS",
-    "MAX_CONTENT_SCALE",
-    "MIN_CONTENT_SCALE",
     "MIN_LAYERS_PANEL_HEIGHT",
     "MOUSE_POINTER_HOTSPOT",
     "MOUSE_POINTER_SIZE",

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
@@ -15,14 +15,13 @@ from modules.compositor.src.taxonomy_compositor_cache_vo import (
 from modules.compositor.src.taxonomy_compositor_constant import (
     CANONICAL_ANIMATOR_HEIGHT,
     CANONICAL_ANIMATOR_WIDTH,
-    DEFAULT_CAMERA_DISTANCE,
-    DEFAULT_FOCAL_LENGTH,
     DOCUMENT_LEFT_RATIO,
     DOCUMENT_RIGHT_RATIO,
     DOCUMENT_TOP_RATIO,
     LAYERS_PANEL_WIDTH_RATIO,
     MIN_LAYERS_PANEL_HEIGHT,
     SAFE_ZONE_FIT_FACTOR,
+    SENSOR_HEIGHT_MM,
 )
 from modules.compositor.src.taxonomy_compositor_scene_vo import (
     CameraState,
@@ -193,11 +192,9 @@ class CanvasMapping:
     @property
     def ui_scale(self) -> float:
         """World scale factor for UI elements."""
-        default_camera = CameraState(
-            position=Vector3(0.0, 0.0, DEFAULT_CAMERA_DISTANCE),
-            focal_length=DEFAULT_FOCAL_LENGTH,
+        return self.safe_zone_world_scale(
+            1.0, CameraState.canonical(), reference_plane_z=31.0
         )
-        return self.safe_zone_world_scale(1.0, default_camera, reference_plane_z=31.0)
 
     @property
     def scene_fit_scale(self) -> float:
@@ -208,13 +205,8 @@ class CanvasMapping:
                 self.document_rect.width / max(scene_width, 1),
                 self.document_rect.height / max(scene_height, 1),
             )
-            * 0.92
+            * SAFE_ZONE_FIT_FACTOR
         )
-
-    @property
-    def canvas_scale(self) -> float:
-        """Alias for UI scale."""
-        return self.ui_scale
 
     def output_plane_world_scale(
         self,
@@ -222,10 +214,7 @@ class CanvasMapping:
         plane_z: float = 31.0,
     ) -> float:
         """World scale mapping output-sized (9:16) texture units to camera projection."""
-        cam = camera or CameraState(
-            position=Vector3(0.0, 0.0, DEFAULT_CAMERA_DISTANCE),
-            focal_length=DEFAULT_FOCAL_LENGTH,
-        )
+        cam = camera or CameraState.canonical()
         return self.safe_zone_world_scale(1.0, cam, reference_plane_z=plane_z)
 
     def animator_delta(self, point: tuple[float, float]) -> tuple[float, float]:
@@ -346,7 +335,7 @@ class CanvasMapping:
         depth = camera.position.z - reference_plane_z
         if depth <= 0.0:
             raise ValueError("Reference plane must be in front of the camera")
-        field_of_view = 2.0 * math.atan(36.0 / (2.0 * camera.focal_length))
+        field_of_view = 2.0 * math.atan(SENSOR_HEIGHT_MM / (2.0 * camera.focal_length))
         focal = 1.0 / math.tan(field_of_view / 2.0)
         pixels_per_world_unit = (focal * self.output_height) / (2.0 * depth)
         return pixels_per_scene / pixels_per_world_unit
@@ -536,119 +525,29 @@ class LayerName:
         return self.value.strip()
 
 
-@dataclass(frozen=True)
-class LayerCount:
-    """Number of layers in a composition."""
-
-    count: int = 0
-
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "count", max(0, self.count))
 
 
-@dataclass(frozen=True)
-class LayerPosition:
-    """Layer position in world space (pixels)."""
-
-    x: float = 0.0
-    y: float = 0.0
 
 
-@dataclass(frozen=True)
-class LayerOpacity:
-    """Layer opacity value (0.0 = transparent, 1.0 = opaque)."""
-
-    value: float = 1.0
 
 
 # ── Visual & UI VOs ──
 
 
-@dataclass(frozen=True)
-class BorderValue:
-    """Border configuration for visual elements."""
-
-    width: int = 0
-    color: ColorTuple = (0, 0, 0, 255)
-    style: str = "solid"
 
 
-@dataclass(frozen=True)
-class FrameBuffer:
-    """Metadata for one compositor frame buffer."""
-
-    width: int
-    height: int
-    frame_index: int
-    layer_count: int
 
 
-class RenderPass(Enum):
-    """Render pass types."""
-
-    BASE = "base"
-    BLEND = "blend"
-    CURSOR = "cursor"
-    UI = "ui"
-    FINAL = "final"
 
 
-class CursorStyle(Enum):
-    """Visual cursor style options."""
-
-    DEFAULT = "default"
-    HAND = "hand"
-    BRUSH = "brush"
-    TEXT = "text"
-    CROSSHAIR = "crosshair"
-    WAIT = "wait"
 
 
-@dataclass(frozen=True)
-class CursorTrailPoint:
-    """Single point in the cursor trail history."""
-
-    position: tuple[float, float]
-    frame: int
-    opacity: float = 1.0
-    size: float = 1.0
 
 
-class OverlayType(Enum):
-    """Types of UI overlay elements for the output video."""
-
-    LABEL = "label"
-    PROGRESS_BAR = "progress_bar"
-    WATERMARK = "watermark"
-    ANNOTATION = "annotation"
-    FRAME_COUNTER = "frame_counter"
-    BRUSH_INDICATOR = "brush_indicator"
-    CUSTOM = "custom"
 
 
-class OverlayAnchor(Enum):
-    """Position anchoring for overlays within the viewport."""
-
-    TOP_LEFT = "top_left"
-    TOP_CENTER = "top_center"
-    TOP_RIGHT = "top_right"
-    CENTER_LEFT = "center_left"
-    CENTER = "center"
-    CENTER_RIGHT = "center_right"
-    BOTTOM_LEFT = "bottom_left"
-    BOTTOM_CENTER = "bottom_center"
-    BOTTOM_RIGHT = "bottom_right"
 
 
-@dataclass(frozen=True)
-class OverlayContent:
-    """Content payload for a UI overlay."""
-
-    text: str = ""
-    font_size: int = 14
-    color: ColorTuple = (255, 255, 255, 255)
-    icon: str | None = None
-    data: dict[str, object] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -698,8 +597,6 @@ class CompositedSceneVO:
     camera_distance: float
     scene_fit_scale: float
     ui_scale: float
-    canvas_scale: float
-    interaction_scale: float
 
     def __post_init__(self) -> None:
         """Validate timeline and output invariants for one composited scene."""
@@ -749,7 +646,6 @@ class CompositorResponseVO:
 
 
 __all__ = [
-    "BorderValue",
     "CameraKeyframe",
     "CameraMotion",
     "CameraState",
@@ -761,23 +657,11 @@ __all__ = [
     "CompositorOperationVO",
     "CompositorRequestVO",
     "CompositorResponseVO",
-    "CursorStyle",
-    "CursorTrailPoint",
-    "FrameBuffer",
     "InteractionFrameContext",
-    "LayerCount",
     "LayerName",
-    "LayerOpacity",
-    "LayerPosition",
-    "OverlayAnchor",
-    "OverlayContent",
-    "OverlayType",
-    "RenderPass",
     "RootLayerRecord",
     "SceneLayer",
     "ScreenSpaceTransform",
     "Vector3",
-    "as_float",
     "clean_layer_name",
-    "validate_positive_size",
 ]

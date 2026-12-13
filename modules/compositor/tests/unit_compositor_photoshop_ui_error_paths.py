@@ -18,7 +18,7 @@ from typing import Final
 import pytest
 from PIL import Image
 
-from modules.compositor.src import utility_photoshop_assets as assets
+from modules.compositor.src import capabilities_photoshop_ui as assets
 from modules.compositor.src import utility_photoshop_geometry as geometry
 from modules.compositor.src import utility_photoshop_layers as layers
 from modules.compositor.src.capabilities_interaction_ui import CapabilitiesInteractionUI

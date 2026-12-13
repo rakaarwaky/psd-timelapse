@@ -95,9 +95,9 @@ class CompositorCapability(ICompositorProtocol):
         self,
         scripting: ScriptingAggregate,
         animator: AnimatorAggregate,
-        run_planning: ICompositorRunPlanningProtocol | None = None,
-        scene_assembly: ICompositorSceneAssemblyProtocol | None = None,
-        frame_composition: ICompositorFrameCompositionProtocol | None = None,
+        run_planning: ICompositorRunPlanningProtocol,
+        scene_assembly: ICompositorSceneAssemblyProtocol,
+        frame_composition: ICompositorFrameCompositionProtocol,
         config: PsdToMp4Config | None = None,
     ) -> None:
         self._scripting = scripting

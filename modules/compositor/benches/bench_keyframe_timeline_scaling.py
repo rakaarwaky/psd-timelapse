@@ -24,12 +24,12 @@ from modules.animator.src.utility_animator_silk_easing import silk_ease
 from modules.compositor.src.taxonomy_compositor_vo import (
     CameraTimeline,
 )
-from modules.compositor.src.utility_camera_framing import (
-    compute_frame_camera_state,
-)
-from modules.compositor.src.utility_design_mockup_motion import (
+from modules.compositor.src.taxonomy_design_mockup_vo import (
     keyframe_from_index,
     validated_motion_keyframe_index,
+)
+from modules.compositor.src.utility_camera_framing import (
+    compute_frame_camera_state,
 )
 
 # A drag action long enough that a per-frame full validation+scan would show:
