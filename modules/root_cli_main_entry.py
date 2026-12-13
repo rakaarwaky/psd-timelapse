@@ -116,7 +116,7 @@ def _install_signal_handlers() -> None:
 USAGE = """Usage: psd-timelapse <command> [args] [--flags]
 
 Commands:
-  render -i <input.psd> [-o <output.mp4>] [--cpu|--gpu] [--wait] [--png]
+  render -i <input.psd> [-o <output.mp4>] [--cpu|--gpu] [--black|--white|--gray] [--wait] [--png]
                                            Start a PSD render; returns the job ID
                                            immediately. If a render is active the
                                            new request is queued. Use --wait to
@@ -138,6 +138,9 @@ Flags:
   -o, --output <path>                    Output destination path (optional)
   --cpu                                  Force CPU software rasterizer (Pillow)
   --gpu                                  Force GPU rasterizer (EGL/PyOpenGL); fails if unavailable
+  --black                                Black workspace background (default)
+  --white                                White workspace background
+  --gray                                 Gray workspace background
   -f, --frame <int>                      Target frame index for debug frame render
       --config <path>                    JSON render configuration (default: auto-discover)
       --contact-sheet                    Generate contact sheet for debug frames
@@ -229,6 +232,7 @@ def _render_start(args: list[str]) -> int:
     wait = False
     png_sequence = False
     force_backend: str | None = None
+    background: str | None = None
 
     idx = 0
     while idx < len(args):
@@ -249,6 +253,13 @@ def _render_start(args: list[str]) -> int:
             if force_backend is not None:
                 raise CliUsageError("Cannot specify both --cpu and --gpu")
             force_backend = arg.lstrip("-").lower()
+            idx += 1
+        elif arg in {"--black", "--white", "--gray"}:
+            if background is not None:
+                raise CliUsageError(
+                    "Cannot specify more than one of --black, --white, --gray"
+                )
+            background = arg.lstrip("-").lower()
             idx += 1
         elif arg.startswith("-"):
             raise CliUsageError(
@@ -282,6 +293,7 @@ def _render_start(args: list[str]) -> int:
         wait=wait,
         png_sequence=png_sequence,
         raster_backend=force_backend,
+        background=background,
     )
 
 

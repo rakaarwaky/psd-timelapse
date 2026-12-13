@@ -109,7 +109,15 @@ SILHOUETTE_CACHE_MAX_BYTES: Final = 32 * 1024 * 1024
 # and the workspace background fills the rest of the frame.  These two colours
 # are the only persistent fills the rasteriser ever writes.
 CANVAS_COLOR: Final = (83, 83, 83, 255)
-PANEL_COLOR: Final = (38, 38, 38, 255)
+PANEL_COLOR: Final = (0, 0, 0, 255)
+DEFAULT_BACKGROUND: Final = "black"
+BACKGROUND_COLORS: Final[Mapping[str, tuple[int, int, int, int]]] = MappingProxyType(
+    {
+        "black": (0, 0, 0, 255),
+        "white": (255, 255, 255, 255),
+        "gray": (38, 38, 38, 255),
+    }
+)
 
 # ── Debug Visualiser Colours ──
 DEBUG_PLATE_FILL: Final = (38, 38, 38, 230)
@@ -135,6 +143,7 @@ OUTPUT_SIZE_ERROR: Final = "Output size must be positive"
 
 __all__ = [
     "ANIMATED_TEXTURE_TYPES",
+    "BACKGROUND_COLORS",
     "BRUSH_MIN_RADIUS",
     "BRUSH_OBJECT_RADIUS_SCALE",
     "CAMERA_FOLLOW_THROUGH_FRAMES",
@@ -159,6 +168,7 @@ __all__ = [
     "DEBUG_SAFE_AREA_GRID",
     "DEBUG_SAFE_AREA_LINE",
     "DEBUG_SHEET_BACKDROP",
+    "DEFAULT_BACKGROUND",
     "DEFAULT_CAMERA_DISTANCE",
     "DEFAULT_FOCAL_LENGTH",
     "DEFAULT_FPS",

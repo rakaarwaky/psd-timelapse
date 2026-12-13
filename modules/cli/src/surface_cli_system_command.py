@@ -34,6 +34,7 @@ class SystemCommand:
         raster_backend: str | None = None,
         progress_callback: Callable[[ProgressSnapshotVO], None] | None = None,
         png_sequence: bool = False,
+        background: str | None = None,
     ) -> int:
         """Start one render, print the run ID, and optionally wait for progress.
 
@@ -47,6 +48,7 @@ class SystemCommand:
             output_path=None if output_path is None else FilePath(value=output_path),
             png_sequence=png_sequence,
             raster_backend=raster_backend,
+            background=background,
         )
 
         last_line_len: list[int] = [0]
@@ -94,6 +96,7 @@ class SystemCommand:
         raster_backend: str | None = None,
         progress_callback: Callable[[ProgressSnapshotVO], None] | None = None,
         png_sequence: bool = False,
+        background: str | None = None,
     ) -> int:
         """Start one render, wait for completion, and print terminal evidence.
 
@@ -109,6 +112,7 @@ class SystemCommand:
             raster_backend=raster_backend,
             progress_callback=progress_callback,
             png_sequence=png_sequence,
+            background=background,
         )
 
     def run_job_list(self) -> int:

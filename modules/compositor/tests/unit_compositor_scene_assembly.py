@@ -244,3 +244,40 @@ def test_assemble_scene_rejects_an_empty_timeline(tmp_path: Path) -> None:
             layout,
             CONFIG,
         )
+
+
+@pytest.mark.parametrize(
+    ("background", "expected_rgba"),
+    [
+        (None, (0, 0, 0, 255)),
+        ("black", (0, 0, 0, 255)),
+        ("white", (255, 255, 255, 255)),
+        ("gray", (38, 38, 38, 255)),
+    ],
+)
+def test_assemble_scene_workspace_background_color(
+    tmp_path: Path,
+    background: str | None,
+    expected_rgba: tuple[int, int, int, int],
+) -> None:
+    """Workspace background defaults to black and honors black/white/gray presets."""
+    _, _, capability = _capability()
+    paths = _paths(tmp_path)
+    config = (
+        CONFIG
+        if background is None
+        else PsdToMp4Config(width=1080, height=1920, background=background)
+    )
+    layout = capability.resolve_layout(paths, _manifests(), config)
+
+    scene = capability.assemble_scene(
+        paths,
+        _manifests(),
+        CompositorTimingVO(total_frames=90, fps=30.0),
+        layout,
+        config,
+    )
+
+    bg_image = scene.background_plane.image_data
+    assert bg_image is not None
+    assert bg_image.getpixel((0, 0)) == expected_rgba

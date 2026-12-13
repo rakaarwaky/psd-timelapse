@@ -87,10 +87,17 @@ class CapabilitiesSystemPipeline(ISystemPipelineProtocol):
             )
         self._compositor_seam.set_progress_callback(progress_callback)
         try:
-            scene = self._compositor_seam.prepare_scene(
-                Path(request.input_path.value),
-                Path(request.workspace_path.value),
-            )
+            if request.background is not None:
+                scene = self._compositor_seam.prepare_scene(
+                    Path(request.input_path.value),
+                    Path(request.workspace_path.value),
+                    background=request.background,
+                )
+            else:
+                scene = self._compositor_seam.prepare_scene(
+                    Path(request.input_path.value),
+                    Path(request.workspace_path.value),
+                )
         except RunReservationError as exc:
             raise self._conflict(exc) from exc
         # ``iter_frames`` is a generator, so its reservation is taken when the

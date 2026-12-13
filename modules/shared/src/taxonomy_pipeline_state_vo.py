@@ -46,6 +46,7 @@ class PsdToMp4Config:
     preset: str = "veryfast"
     codec: str = "libx264"
     png_sequence: bool = False
+    background: str = "black"
 
 
 __all__ = [

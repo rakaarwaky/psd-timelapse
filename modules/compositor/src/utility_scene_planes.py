@@ -5,6 +5,7 @@ from pathlib import Path
 from PIL import Image
 
 from modules.compositor.src.taxonomy_compositor_constant import (
+    BACKGROUND_COLORS,
     CANVAS_COLOR,
     PANEL_COLOR,
 )
@@ -17,11 +18,28 @@ from modules.compositor.src.taxonomy_compositor_scene_vo import (
 )
 
 
+def resolve_background_color(
+    background: str | None = None,
+) -> tuple[int, int, int, int]:
+    """Resolve a named background preset to its RGBA fill color."""
+    if background is None:
+        return PANEL_COLOR
+    normalized = background.strip().lower()
+    if normalized not in BACKGROUND_COLORS:
+        raise ValueError(
+            f"Unknown background color {background!r}; expected one of "
+            f"{', '.join(sorted(BACKGROUND_COLORS))}"
+        )
+    return BACKGROUND_COLORS[normalized]
+
+
 def build_workspace_background_plane(
-    texture_dir: Path, output_size: tuple[int, int]
+    texture_dir: Path,
+    output_size: tuple[int, int],
+    background_color: tuple[int, int, int, int] = PANEL_COLOR,
 ) -> SceneLayer:
     """Build the opaque workspace background plane at z=-200."""
-    image = Image.new("RGBA", output_size, PANEL_COLOR)
+    image = Image.new("RGBA", output_size, background_color)
     texture_path = texture_dir / "workspace-background.png"
     image.save(texture_path)
     return SceneLayer(
@@ -58,4 +76,8 @@ def build_document_canvas_plane(
     )
 
 
-__all__ = ["build_document_canvas_plane", "build_workspace_background_plane"]
+__all__ = [
+    "build_document_canvas_plane",
+    "build_workspace_background_plane",
+    "resolve_background_color",
+]
