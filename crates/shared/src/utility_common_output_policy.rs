@@ -94,6 +94,8 @@ fn push_components_front(queue: &mut VecDeque<(u8, OsString)>, path: &Path) {
 ///
 /// Normalizes `.` and `..` segments explicitly and expands existing or dangling
 /// symlinks up to `MAX_SYMLINK_HOPS` so confinement checks cannot be bypassed.
+/// Fails closed by returning an empty `PathBuf` when `MAX_SYMLINK_HOPS` is
+/// exceeded or a symlink target cannot be read.
 #[must_use]
 pub fn resolve_for_write(candidate: &Path) -> PathBuf {
     let mut queue = VecDeque::new();
@@ -117,11 +119,15 @@ pub fn resolve_for_write(candidate: &Path) -> PathBuf {
             }
             PART_NORMAL => {
                 resolved.push(&value);
-                if hops < MAX_SYMLINK_HOPS
-                    && let Ok(meta) = fs::symlink_metadata(&resolved)
+                if let Ok(meta) = fs::symlink_metadata(&resolved)
                     && meta.file_type().is_symlink()
-                    && let Ok(target) = fs::read_link(&resolved)
                 {
+                    if hops >= MAX_SYMLINK_HOPS {
+                        return PathBuf::new();
+                    }
+                    let Ok(target) = fs::read_link(&resolved) else {
+                        return PathBuf::new();
+                    };
                     hops += 1;
                     resolved.pop();
                     if target.is_absolute() {
