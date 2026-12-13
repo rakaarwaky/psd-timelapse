@@ -299,12 +299,12 @@ class CapabilitiesInteractionUI(IInteractionUIProtocol):
             ring_outer + int(visible_radius * 2),
             ring_outer + int(visible_radius * 2),
         )
-        draw.ellipse(ring_bounds, outline=(90, 90, 90, 255), width=ring_width)
+        draw.ellipse(ring_bounds, outline=(90, 90, 90, 153), width=ring_width)
         # Small center dot to indicate the cursor tip
         dot_r = max(1, ring_width)
         draw.ellipse(
             (cx - dot_r, cy - dot_r, cx + dot_r, cy + dot_r),
-            fill=(90, 90, 90, 255),
+            fill=(90, 90, 90, 153),
         )
         return sprite
 
