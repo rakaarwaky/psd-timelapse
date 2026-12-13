@@ -11,6 +11,7 @@ from modules.scripting.src.taxonomy_scripting_constant import (
 from modules.scripting.src.taxonomy_scripting_vo import (
     ClassificationResult,
     LayerVO,
+    MotionAxis,
     RevealStyleVO,
     ZLayer,
 )
@@ -24,7 +25,7 @@ class CapabilitiesLayerClassifier(ILayerClassifierProtocol):
     # ─── Block 2: Module Contract ───
     @staticmethod
     def classify_layer(layer: LayerVO) -> ClassificationResult:
-        """Return the deterministic animation contract for one layer."""
+        """Return the deterministic animation contract for one PSD layer."""
         # FX layers are static regardless of z-order; checked before BOTTOM.
         if is_fx_layer(layer.display_name):
             return CapabilitiesLayerClassifier._fx_result()
@@ -53,7 +54,9 @@ class CapabilitiesLayerClassifier(ILayerClassifierProtocol):
 
     @staticmethod
     def resolve_source_direction(
-        layer: LayerVO, axis: str, previous: str | None
+        layer: LayerVO,
+        axis: MotionAxis | str,
+        previous: str | None,
     ) -> str:
         """Choose a stable semantic source direction for one artwork layer.
 
