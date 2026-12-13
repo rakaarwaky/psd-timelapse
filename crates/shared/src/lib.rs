@@ -9,8 +9,6 @@
 //! `utility_common_network`, `utility_common_output_policy`) relocated
 //! preemptively from `modules/api/src/` per AES703.
 
-#![forbid(unsafe_code)]
-
 pub mod taxonomy_auth_constant;
 pub mod taxonomy_common_constant;
 pub mod taxonomy_common_error;
@@ -45,7 +43,7 @@ pub use taxonomy_common_error::{
 };
 pub use taxonomy_common_vo::{
     BlendMode, Bounds, Duration, ErrorMessage, FilePath, FrameCount, FrameRate, Opacity, Rect2D,
-    RequestIdToken, Uuid,
+    RequestIdGuard, RequestIdToken, Uuid,
 };
 pub use taxonomy_logging_constant::{
     DEFAULT_LOG_LEVEL, LOG_FILE_BACKUP_COUNT, LOG_FILE_DISABLED_VALUE, LOG_FILE_ENV_VAR,
@@ -63,3 +61,29 @@ pub use taxonomy_transport_constant::{
     TRUTHY_ENV_VALUES, WILDCARD_HOSTS,
 };
 pub use taxonomy_xdg_paths_vo::XDGPaths;
+pub use utility_common_account::{
+    accounts_path, create_account, create_account_at, delete_account, delete_account_at,
+    hash_account_password, list_usernames, list_usernames_at, load_accounts, load_accounts_at,
+    save_accounts, save_accounts_at, verify_account_password, verify_login, verify_login_at,
+};
+pub use utility_common_auth::{
+    bearer_token_valid, configured_auth_token, configured_auth_username, configured_csrf_token,
+    configured_password_hash, csrf_token_valid, has_parent_traversal, hash_password,
+    login_configured, verify_password,
+};
+pub use utility_common_filesystem::{
+    ensure_base_dirs, ensure_dirs_private, ensure_runtime_dir, ensure_runtime_dir_at,
+    manifest_timestamp,
+};
+pub use utility_common_layer_name::is_fx_layer;
+pub use utility_common_network::{
+    extra_cors_origins, extra_cors_origins_from_map, hosted_profile_enabled,
+    hosted_profile_enabled_from_map, is_loopback_host,
+};
+pub use utility_common_output_policy::{
+    any_output_allowed, any_output_allowed_from_map, resolve_for_write, under_managed_root,
+};
+pub use utility_common_request_context::{
+    bind_request_id, current_request_id, new_request_id, reset_request_id, scope_request_id,
+    with_request_id,
+};

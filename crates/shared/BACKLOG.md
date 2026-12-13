@@ -45,9 +45,9 @@ DT-SHARED-001..DT-SHARED-005 ported from `modules/shared` (plus preemptive API u
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | Ported `taxonomy_logging_constant` (no import-time global logger side effect) and `utility_common_request_context`. |
+| Done | Ported `taxonomy_logging_constant` (no import-time global logger side effect) and `utility_common_request_context` (thread-local sync binding + RAII `RequestIdGuard` / `with_request_id`). |
 | In Progress | None |
-| Risk | None |
+| Risk | Follow-up before PR 9 (`api` HTTP surface): add async task-local (`tokio::task_local!`) or `tracing::Span` propagation so request IDs do not leak or vanish across `.await` points on multi-threaded Tokio workers. |
 | Updated | 2026-12-13 |
 
 ### DT-SHARED-005: Auth, network, and output policy vocabulary
