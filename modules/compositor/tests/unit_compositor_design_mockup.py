@@ -173,15 +173,13 @@ def test_silhouette_alpha_cache_pins_its_source_image() -> None:
     artwork = Image.new("RGBA", (8, 8), (255, 0, 0, 255))
     layer: tuple[tuple[int, int, int, int], object] = ((0, 0, 8, 8), silhouette)
 
-    clipped = clip_brush_to_silhouette(
-        artwork, (0, 0), layer, 1.0, "vertical", "top", cache
-    )
+    clipped = clip_brush_to_silhouette(artwork, (0, 0), layer, 1.0, "top", cache)
     pinned_source, alpha = cache[id(silhouette)]
 
     assert pinned_source is silhouette
     assert clipped.getpixel((0, 0)) == (255, 0, 0, 255)
 
-    clip_brush_to_silhouette(artwork, (0, 0), layer, 1.0, "vertical", "top", cache)
+    clip_brush_to_silhouette(artwork, (0, 0), layer, 1.0, "top", cache)
     assert cache[id(silhouette)][1] is alpha
 
 

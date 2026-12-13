@@ -75,19 +75,6 @@ def lru_lookup[KeyT: Hashable, ValueT](
     return value
 
 
-def lru_store[KeyT: Hashable, ValueT](
-    cache: OrderedDict[KeyT, ValueT],
-    key: KeyT,
-    value: ValueT,
-    limit: int,
-) -> None:
-    """Insert or refresh an entry, evicting least-recently-used items beyond limit."""
-    cache[key] = value
-    cache.move_to_end(key)
-    while len(cache) > limit:
-        cache.popitem(last=False)
-
-
 class RasterLike(Protocol):
     """The structural surface a cached raster must expose for byte accounting.
 
@@ -189,7 +176,6 @@ __all__ = [
     "as_float",
     "is_layer_active_at_frame",
     "lru_lookup",
-    "lru_store",
     "lru_store_bounded",
     "raster_bytes",
     "select_keyframe_at_frame",

@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Final
 
 from modules.compositor.src.taxonomy_compositor_cache_vo import (
+    as_float,
     select_keyframe_at_frame,
 )
 from modules.compositor.src.taxonomy_compositor_scene_vo import (
@@ -19,7 +20,6 @@ from modules.compositor.src.taxonomy_compositor_scene_vo import (
 from modules.compositor.src.taxonomy_compositor_vo import (
     CanvasMapping,
     ScreenSpaceTransform,
-    as_float,
 )
 
 LayerImageMap = Mapping[str, tuple[tuple[int, int, int, int], object]]

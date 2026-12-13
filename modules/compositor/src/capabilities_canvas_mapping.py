@@ -7,10 +7,12 @@ import math
 from modules.compositor.src.contract_compositor_protocol import (
     ICanvasMappingProtocol,
 )
+from modules.compositor.src.taxonomy_compositor_cache_vo import (
+    validate_positive_size,
+)
 from modules.compositor.src.taxonomy_compositor_vo import (
     CanvasMapping,
     CanvasRect,
-    validate_positive_size,
 )
 
 

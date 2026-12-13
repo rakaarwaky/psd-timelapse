@@ -9,6 +9,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from modules.compositor.src.taxonomy_compositor_cache_vo import (
+    as_float,
     lru_lookup,
     lru_store_bounded,
     raster_bytes,
@@ -23,7 +24,6 @@ from modules.compositor.src.taxonomy_compositor_constant import (
 )
 from modules.compositor.src.taxonomy_compositor_vo import (
     RootLayerRecord,
-    as_float,
 )
 
 # Caller-owned cache of extracted silhouette alphas. The value keeps a reference
@@ -172,13 +172,11 @@ def _draw_reveal(
 def apply_brush_reveal(
     image: Image.Image,
     progress: float,
-    motion: str,
     source_direction: str,
     edge_radius_px: float = 16.0,
     brush_size: float | None = None,
 ) -> Image.Image:
     """Apply a directional soft-edged reveal alpha mask to a layer image."""
-    del motion
     if progress <= 0.0:
         return Image.new("RGBA", image.size, (0, 0, 0, 0))
     width, height = image.size
@@ -328,7 +326,6 @@ def clip_brush_to_silhouette(
     destination: tuple[int, int],
     silhouette_layer: tuple[tuple[int, int, int, int], object] | None,
     clip_progress: float,
-    motion: str,
     source_direction: str,
     silhouette_cache: SilhouetteAlphaCache,
 ) -> Image.Image:
@@ -338,7 +335,6 @@ def clip_brush_to_silhouette(
     so the repeated alpha extraction a silhouette clip needs is owned by the
     capability that renders a whole frame sequence.
     """
-    del motion
     if clip_progress <= 0.0 or silhouette_layer is None:
         return image
     silhouette_bbox, silhouette_image = silhouette_layer

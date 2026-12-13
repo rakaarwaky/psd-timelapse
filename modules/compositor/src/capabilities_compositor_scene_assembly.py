@@ -139,8 +139,6 @@ class CapabilitiesCompositorSceneAssembly(ICompositorSceneAssemblyProtocol):
             camera_distance=DEFAULT_CAMERA_DISTANCE,
             scene_fit_scale=mapping.scene_fit_scale,
             ui_scale=mapping.ui_scale,
-            canvas_scale=canvas_scale,
-            interaction_scale=mapping.ui_scale,
         )
 
     # ─── Block 3: Module Helpers ───
@@ -241,17 +239,29 @@ class CapabilitiesCompositorSceneAssembly(ICompositorSceneAssemblyProtocol):
             layer_images,
         )
         tagged = False
+        # Build a new manifest list rather than mutating the caller's dicts
+        # in place; the sidecar marker must not leak into CompositedSceneVO.
+        new_manifest_layers: list[dict[str, object]] = []
         for layer in manifest_layers:
-            if not is_fx_layer(str(layer.get("name", ""))):
-                continue
-            if layer.get("mask_texture_path"):
+            if not is_fx_layer(str(layer.get("name", ""))) or layer.get(
+                "mask_texture_path"
+            ):
                 # A PSD-owned mask already gates this layer's pixels; the
                 # clip must not replace it, it must intersect with it.
                 # Intersecting in one decode is not available, so the PSD
                 # mask wins and the layer keeps its unclipped pixels.
+                new_manifest_layers.append(dict(layer))
                 continue
-            layer["mask_texture_path"] = marker
+            layer_copy = dict(layer)
+            layer_copy["mask_texture_path"] = marker
+            new_manifest_layers.append(layer_copy)
             tagged = True
+        # Replace the contents of the caller's list with the tagged copy.
+        # This keeps the reference used by the scene-assembly path intact
+        # while avoiding a new list leaking past _write_fx_clip_sidecars.
+        if manifest_layers.__class__ is list:
+            manifest_layers.clear()
+            manifest_layers.extend(new_manifest_layers)
         if not tagged:
             # No consumer for the sidecar: do not leave a dangling file in
             # the texture dir (a dangling marker degrades to "no mask").
