@@ -103,6 +103,21 @@ class RevealStyleVO(StrEnum):
     DRAG = "drag"
 
 
+class MotionAxis(StrEnum):
+    """Axis of travel for a moving layer; the classifier resolves it from
+    aspect ratio / angle and the direction resolver branches on it.
+
+    A ``StrEnum`` so call sites may still pass a plain string (legacy or
+    serialized values); ``MotionAxis(axis)`` raises ``ValueError`` for any
+    label that is not one of the three, instead of silently falling through
+    to the diagonal default.
+    """
+
+    HORIZONTAL = "horizontal"
+    VERTICAL = "vertical"
+    DIAGONAL = "diagonal"
+
+
 @dataclass(frozen=True)
 class TimelineConfigVO:
     """Configuration for timeline generation."""
@@ -263,6 +278,7 @@ __all__ = [
     "LayerId",
     "LayerVO",
     "ManifestContextVO",
+    "MotionAxis",
     "PsdInfoVO",
     "PsdLayerDataVO",
     "RevealStyleVO",

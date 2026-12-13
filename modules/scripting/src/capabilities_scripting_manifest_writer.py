@@ -5,6 +5,7 @@ Purpose: Adapts manifest/script writing I/O — writes ScriptingManifest and Lay
 import os
 from collections.abc import Iterable
 from dataclasses import replace
+from pathlib import Path
 
 from modules.scripting.src.contract_scripting_protocol import (
     IManifestWriterProtocol,
@@ -28,6 +29,15 @@ from modules.shared.src.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.utility_common_filesystem import (
     manifest_timestamp,
 )
+
+
+def slugify_layer_id(layer_id: str) -> str:
+    """Return the filesystem-safe sequence-folder name for one layer.
+
+    Single home for the "lower, replace whitespace and slashes with
+    underscores" pattern; reuse from any other layer-id path.
+    """
+    return layer_id.replace(" ", "_").replace("/", "_").lower()
 
 
 # ─── Block 1: Module Declaration ───
@@ -117,7 +127,7 @@ class CapabilitiesScriptingManifestWriter(IManifestWriterProtocol):
         """Assemble one layer's manifest entry from its timeline actions."""
         first = actions[0]
         anim_type = first.reveal_style.value
-        folder_name = layer_id.replace(" ", "_").replace("/", "_").lower()
+        folder_name = slugify_layer_id(layer_id)
         start_frame, end_frame, layer_duration, clip_duration = (
             self._static_window(resolved)
             if first.reveal_style is RevealStyleVO.NONE
@@ -212,7 +222,7 @@ class CapabilitiesScriptingManifestWriter(IManifestWriterProtocol):
         folder already identifies the PSD).
         """
         if psd_path:
-            stem = os.path.splitext(os.path.basename(psd_path))[0]
+            stem = Path(psd_path).stem
             return str(
                 XDGPaths.psd_output_dir(stem) / "manifest" / "scripting-manifest.json"
             )
@@ -224,7 +234,7 @@ class CapabilitiesScriptingManifestWriter(IManifestWriterProtocol):
     def _directory_manifest_file(directory: str, psd_path: str | None) -> str:
         """Return a manifest file path placed inside one directory."""
         if psd_path:
-            stem = os.path.splitext(os.path.basename(psd_path))[0]
+            stem = Path(psd_path).stem
             return os.path.join(directory, f"scripting-manifest-{stem}.json")
         return os.path.join(
             directory, f"scripting-manifest-{manifest_timestamp()}.json"
