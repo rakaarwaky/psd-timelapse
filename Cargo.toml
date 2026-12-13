@@ -5,6 +5,7 @@ members = [
     "crates/scripting",
     "crates/animator",
     "crates/compositor",
+    "crates/debug",
 ]
 
 [workspace.package]
@@ -25,6 +26,7 @@ psd-shared = { path = "crates/shared" }
 psd-scripting = { path = "crates/scripting" }
 psd-animator = { path = "crates/animator" }
 psd-compositor = { path = "crates/compositor" }
+psd-debug = { path = "crates/debug" }
 
 # craft-libs shared foundation (local path-deps pinned to rev 8a50c7b)
 craft-psd = { path = "/home/raka/Project/craft-libs/crates/psd" }
