@@ -582,14 +582,22 @@ class SystemOrchestrator(ISystemAggregate):
         self._evidence.flush(result.run_id)
         self._progress_service.reset(result.run_id)
         if callable(progress_callback):
-            try:
-                progress_callback(snapshot)
-            except Exception:
-                self._logger.warning(
-                    "progress callback raised for run %s; continuing",
-                    result.run_id,
-                    exc_info=True,
-                )
+            self._invoke_progress_callback(result.run_id, progress_callback, snapshot)
+
+    def _invoke_progress_callback(
+        self,
+        run_id: Uuid,
+        progress_callback: Callable[[ProgressSnapshotVO], None],
+        snapshot: ProgressSnapshotVO,
+    ) -> None:
+        try:
+            progress_callback(snapshot)
+        except Exception:
+            self._logger.warning(
+                "progress callback raised for run %s; continuing",
+                run_id,
+                exc_info=True,
+            )
 
     def _emit_progress(
         self,
@@ -606,14 +614,7 @@ class SystemOrchestrator(ISystemAggregate):
             rs.last_snapshot = snapshot
         self._evidence.record_progress(snapshot)
         if callable(progress_callback):
-            try:
-                progress_callback(snapshot)
-            except Exception:
-                self._logger.warning(
-                    "progress callback raised for run %s; continuing",
-                    run_id,
-                    exc_info=True,
-                )
+            self._invoke_progress_callback(run_id, progress_callback, snapshot)
 
     def _guard_stage_budget(self, stage: PipelineStage) -> None:
         """Fail a run whose emitting stage has outlived its budget (2.8)."""

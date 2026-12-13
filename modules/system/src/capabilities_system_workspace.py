@@ -1,11 +1,13 @@
 """Local filesystem capability for System run workspaces and cleanup."""
 
+import logging
 import os
 import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 
 from modules.shared.src.taxonomy_common_vo import FilePath, Uuid
+from modules.shared.src.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.taxonomy_xdg_paths_vo import (
     RUN_FOLDER_TIMESTAMP_FORMAT,
     XDGPaths,
@@ -13,7 +15,11 @@ from modules.shared.src.taxonomy_xdg_paths_vo import (
 from modules.system.src.contract_system_protocol import (
     ISystemWorkspaceProtocol,
 )
-from modules.system.src.taxonomy_system_constant import WorkspaceInitResult
+from modules.system.src.taxonomy_system_constant import (
+    VENV_LINK_NAME,
+    WORKSPACE_DIR_NAME,
+    WorkspaceInitResult,
+)
 from modules.system.src.taxonomy_system_vo import (
     RenderRequestVO,
     RunPathsVO,
@@ -21,6 +27,8 @@ from modules.system.src.taxonomy_system_vo import (
     ToggleVO,
 )
 from modules.system.src.utility_orphan_cleanup import prune_orphan_runs
+
+_LOGGER = logging.getLogger(LOGGER_NAME)
 
 
 # ─── Block 1: Module Declaration ────────────────────────────────────────────────────
@@ -171,7 +179,11 @@ class CapabilitiesSystemWorkspace(ISystemWorkspaceProtocol):
             dot_psd.unlink()
         try:
             os.symlink(data_xdg, dot_psd, target_is_directory=True)
-        except OSError:
+        except OSError as exc:
+            _LOGGER.warning(
+                "failed to create .psdtimelapse symlink at %s: %s; falling back to directory",
+                dot_psd, exc
+            )
             dot_psd.mkdir(parents=True, exist_ok=True)
 
     @staticmethod
@@ -180,28 +192,31 @@ class CapabilitiesSystemWorkspace(ISystemWorkspaceProtocol):
         venv_xdg = XDGPaths.venv_dir()
         if not venv_xdg.exists():
             return
-        dot_venv = target_path / ".venv"
+        dot_venv = target_path / VENV_LINK_NAME
         if dot_venv.is_dir() and not dot_venv.is_symlink():
             return
         if dot_venv.is_symlink() or dot_venv.exists():
             dot_venv.unlink()
         try:
             os.symlink(venv_xdg, dot_venv, target_is_directory=True)
-        except OSError:
-            pass
+        except OSError as exc:
+            _LOGGER.warning(
+                "failed to create .venv symlink at %s: %s",
+                dot_venv, exc
+            )
 
     @staticmethod
     def _ensure_gitignore(target_path: Path) -> dict[str, str]:
         """Ignore .psdtimelapse and .venv in .gitignore and report created links."""
         dot_psd = target_path / ".psdtimelapse"
-        dot_venv = target_path / ".venv"
+        dot_venv = target_path / VENV_LINK_NAME
         created_links: dict[str, str] = {
             "workspace": f"{dot_psd} -> {XDGPaths.data_dir()}",
         }
         if dot_venv.is_symlink() or dot_venv.exists():
             created_links["venv"] = f"{dot_venv} -> {XDGPaths.venv_dir()}"
         git_ignore = target_path / ".gitignore"
-        entries = [".psdtimelapse", ".venv"]
+        entries = [WORKSPACE_DIR_NAME, VENV_LINK_NAME]
         if git_ignore.exists():
             content = git_ignore.read_text(encoding="utf-8")
             missing = [e for e in entries if e not in content]

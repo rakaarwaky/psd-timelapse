@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
@@ -35,7 +37,7 @@ class SystemControllerError(RuntimeError):
     def __init__(
         self,
         code: SystemErrorCode,
-        message: "MessageVO",
+        message: MessageVO,
         stage: PipelineStage,
     ) -> None:
         self.code = code

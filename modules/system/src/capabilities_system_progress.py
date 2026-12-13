@@ -59,4 +59,5 @@ class CapabilitiesSystemProgress(ISystemProgressProtocol):
         self._last_percent.pop(run_id, None)
 
 
+# ─── Block 3: Module Helpers ───────────────────────────────────────────────────
 __all__ = ["CapabilitiesSystemProgress"]

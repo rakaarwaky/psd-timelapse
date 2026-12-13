@@ -47,6 +47,8 @@ TERMINAL_STAGE_VALUES: Final = frozenset(
 # ── Configuration File Discovery ──
 CONFIG_FILE_NAME: Final = "config.json"
 WORKSPACE_DIR_NAME: Final = ".psdtimelapse"
+VENV_LINK_NAME: Final = ".venv"
+VENV_SWEEP_SKIP_NAME: Final = "venv"
 CONFIG_ENV_VAR: Final = "PSD_TIMELAPSE_CONFIG"
 
 # ── Configuration Schema ──
@@ -87,6 +89,8 @@ __all__ = [
     "STAGE_INDEX",
     "SUPPORTED_INPUT_SUFFIX",
     "TERMINAL_STAGE_VALUES",
+    "VENV_LINK_NAME",
+    "VENV_SWEEP_SKIP_NAME",
     "WORKSPACE_DIR_NAME",
     "WorkspaceInitResult",
 ]
