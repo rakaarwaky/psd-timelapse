@@ -16,13 +16,11 @@ from typing import Final
 
 from modules.compositor.src.taxonomy_compositor_scene_vo import (
     CameraState,
-    SceneFrame,
     SceneLayer,
 )
 from modules.compositor.src.taxonomy_compositor_vo import (
     CompositedSceneVO,
 )
-
 from modules.shared.src.taxonomy_common_constant import DEFAULT_OUTPUT_SIZE
 from modules.shared.src.taxonomy_common_vo import FilePath
 from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
@@ -70,9 +68,6 @@ class DebugCursorFrameRequestVO:
     cursor_path: FilePath | None = None
     frame_index: int = 0
     output_size: tuple[int, int] = field(default=DEBUG_OUTPUT_SIZE)
-    scene_frame: SceneFrame | None = None
-    cursor_sprite: "InteractionSpriteVO | None" = None
-    brush_sprite: "InteractionSpriteVO | None" = None
 
 
 # ─── Aggregate dispatch VOs (AES402 single-entry-point envelopes) ────────────

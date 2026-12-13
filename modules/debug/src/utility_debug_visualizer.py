@@ -22,9 +22,11 @@ from modules.compositor.src.taxonomy_compositor_constant import (
     SAFE_GRID_DIVISIONS,
     TILE_SIZE,
 )
+from modules.shared.src.taxonomy_common_constant import FPS
 
-# Label placement per region: the text drawn over each rectangle and the offset
-# from its top-left corner, in the order the overlay has always drawn them.
+# Default padding between a region rectangle's top-left corner and its label
+# plate — the offset used when a caller states no explicit placement.
+_REGION_LABEL_DEFAULT_OFFSET: Final[tuple[int, int]] = (8, 8)
 _REGION_LABELS: Final = (
     ("header", "HEADER SAFE AREA", (8, 70)),
     ("left_toolbar", "LEFT TOOLBAR", (8, 20)),
@@ -78,7 +80,7 @@ def _region_label(
     rect: tuple[int, int, int, int],
     label: str,
     color: tuple[int, int, int, int],
-    offset: tuple[int, int] = (8, 8),
+    offset: tuple[int, int] = _REGION_LABEL_DEFAULT_OFFSET,
 ) -> None:
     left, top = rect[0] + offset[0], rect[1] + offset[1]
     label_width = max(120, len(label) * 11 + 22)
@@ -215,7 +217,7 @@ def draw_safe_area_grid(
     image: Image.Image,
     regions: Mapping[str, tuple[int, int, int, int]],
     frame_index: int = 0,
-    fps: float = 30.0,
+    fps: float = FPS,
 ) -> None:
     """Draw safe areas and alignment grid from precomputed Photoshop UI geometry."""
     draw = ImageDraw.Draw(image, "RGBA")
