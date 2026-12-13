@@ -1280,6 +1280,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "psd-debug"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "psd-animator",
+ "psd-compositor",
+ "psd-scripting",
+ "psd-shared",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tracing",
+]
+
+[[package]]
 name = "psd-render"
 version = "0.1.0"
 dependencies = [
