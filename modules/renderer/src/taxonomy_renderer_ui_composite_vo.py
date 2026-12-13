@@ -119,17 +119,29 @@ class RendererUiCompositeHelper:
             rows_image.tobytes(),
         )
         # The shell texture is output_size, so the offset in world units is
-        # (offset_x / shell_w) * shell_w * scale_x.  The shell's model matrix
-        # maps [0, shell_w] x [0, shell_h] to world space, so the rows strip
-        # (a sub-quad at that offset) uses the layer model matrix with a
-        # translation offset added for its top-left corner.
+        # derived from the shell's model matrix.  The shell quad is centered at
+        # transform.position and spans [-0.5*shell_w*scale_x, +0.5*shell_w*scale_x]
+        # in world X and [-0.5*shell_h*scale_y, +0.5*shell_h*scale_y] in world Y
+        # (world Y points UP).  The offset is given in PIL coordinates (y=0 at
+        # TOP, increasing downward), so we must convert:
+        #   world_y = +0.5 * shell_h * scale_y - offset_y * scale_y
+        # The layer_model_matrix centers the rows strip quad at its position,
+        # so we set the center to the top-left corner of the rows strip plus
+        # half the strip's height.
         transform = layer.transform
-        shell_w = width  # the shell texture is output_size wide
-        shell_h = height
+        shell_w = width   # shell texture width (output_size[0])
+        shell_h = height  # shell texture height (output_size[1])
         scale_x = transform.scale.x
         scale_y = transform.scale.y
-        wx = transform.position.x + (offset_x / shell_w) * shell_w * scale_x
-        wy = transform.position.y + (offset_y / shell_h) * shell_h * scale_y
+        # World-space top of shell: +0.5 * shell_h * scale_y
+        shell_top_world_y = transform.position.y + 0.5 * shell_h * scale_y
+        # Rows strip top in world space (PIL y increases downward)
+        rows_top_world_y = shell_top_world_y - offset_y * scale_y
+        # layer_model_matrix centers the quad; moving from the strip top down
+        # to its center DECREASES world Y (Y points up).
+        rows_strip_center_y = rows_top_world_y - 0.5 * rows_image.height * scale_y
+        wx = transform.position.x + offset_x * scale_x
+        wy = rows_strip_center_y
         model = layer_model_matrix(layer, rows_image.width, rows_image.height)
         # Adjust the translation to position the rows strip at the offset.
         model[0, 3] += wx
