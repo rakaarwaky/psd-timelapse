@@ -29,7 +29,7 @@ pub fn build_animator_orchestrator(
         resolved_drag.clone(),
         resolved_brush.clone(),
     ));
-    AnimatorOrchestrator::new(capability, resolved_writer, resolved_drag, resolved_brush)
+    AnimatorOrchestrator::new(capability.clone())
 }
 
 /// Own the concrete dependencies for the Animator main stream.

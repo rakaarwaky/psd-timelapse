@@ -94,7 +94,7 @@ fn integration_brush_animator_through_orchestrator() {
         drag.clone(),
         brush.clone(),
     ));
-    let orchestrator = AnimatorOrchestrator::new(cap, writer, drag, brush);
+    let orchestrator = AnimatorOrchestrator::new(cap);
     let path = write_scripting_manifest(dir.path(), &make_brush_manifest());
     let req = AnimatorRequestVO::new(AnimatorOperationVO::Orchestrate)
         .with_manifest_path(path)
@@ -114,7 +114,7 @@ fn integration_drag_animator_through_orchestrator() {
         drag.clone(),
         brush.clone(),
     ));
-    let orchestrator = AnimatorOrchestrator::new(cap, writer, drag, brush);
+    let orchestrator = AnimatorOrchestrator::new(cap);
     let path = write_scripting_manifest(dir.path(), &make_drag_manifest());
     let req = AnimatorRequestVO::new(AnimatorOperationVO::Orchestrate)
         .with_manifest_path(path)
