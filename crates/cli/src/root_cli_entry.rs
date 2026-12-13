@@ -1,0 +1,547 @@
+//! Local command-line entrypoint (`psd-timelapse`) for PSD Timelapse workflows.
+//!
+//! Uses `clap` v4 (`derive`) to parse commands and flags, wires [`CliContainer`],
+//! binds `PSD_REQUEST_ID` correlation, and formats prose or JSON diagnostics
+//! with deterministic process exit codes (`0`, `1`, `2`, `130`).
+
+#![forbid(unsafe_code)]
+
+use std::env;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use clap::{Args, Parser, Subcommand};
+use psd_cli::root_cli_container::CliContainer;
+use psd_cli::surface_cli_diagnostics_command::DiagnosticsCommand;
+use psd_cli::taxonomy_cli_error::CliError;
+use psd_cli::taxonomy_cli_vo::CliRenderOptions;
+use psd_shared::taxonomy_common_vo::FilePath;
+use psd_shared::taxonomy_path_vo::PsdFilePathVO;
+use psd_shared::taxonomy_transport_constant::REQUEST_ID_ENV_VAR;
+use psd_shared::utility_common_account::{create_account, delete_account, list_usernames};
+use psd_shared::utility_common_request_context::scope_request_id;
+
+const CONFIG_ENV_VAR: &str = "PSD_TIMELAPSE_CONFIG";
+
+#[derive(Parser, Debug)]
+#[command(
+    name = "psd-timelapse",
+    version,
+    about = "Convert PSD layer trees into timelapse MP4 renders",
+    disable_help_subcommand = true
+)]
+struct Cli {
+    /// Emit machine-readable JSON error envelopes on failure
+    #[arg(short = 'j', long = "json", global = true)]
+    json: bool,
+
+    #[command(subcommand)]
+    command: Option<Command>,
+}
+
+#[derive(Subcommand, Debug)]
+enum Command {
+    /// Start a PSD render; returns the job ID immediately unless --wait is set
+    Render(RenderArgs),
+    /// Inspect or cancel render jobs
+    Job(JobArgs),
+    /// Render visual debugging frames and safe-area audits
+    Debug(DebugArgs),
+    /// Run Scripting diagnostics and manifest generation
+    Scripting(ScriptingArgs),
+    /// Generate an Animator manifest from a PSD or Scripting manifest
+    Animator(AnimatorArgs),
+    /// Manage user accounts (backend-only)
+    Account(AccountArgs),
+    /// Initialize .psdtimelapse direct symlink to XDG data
+    Init(InitArgs),
+    /// Launch the interactive terminal studio
+    Studio,
+}
+
+#[derive(Args, Debug)]
+struct RenderArgs {
+    /// PSD input file
+    #[arg(short = 'i', long = "input", value_name = "PATH")]
+    input: Option<String>,
+
+    /// Positional PSD input file
+    #[arg(value_name = "INPUT_PSD")]
+    positional_input: Option<String>,
+
+    /// Output destination path
+    #[arg(short = 'o', long = "output", value_name = "PATH")]
+    output: Option<String>,
+
+    /// Force CPU software rasterizer
+    #[arg(long = "cpu", conflicts_with = "gpu")]
+    cpu: bool,
+
+    /// Force GPU rasterizer; fails if unavailable
+    #[arg(long = "gpu", conflicts_with = "cpu")]
+    gpu: bool,
+
+    /// Black workspace background (default)
+    #[arg(long = "black", conflicts_with_all = ["white", "gray"])]
+    black: bool,
+
+    /// White workspace background
+    #[arg(long = "white", conflicts_with_all = ["black", "gray"])]
+    white: bool,
+
+    /// Gray workspace background
+    #[arg(long = "gray", conflicts_with_all = ["black", "white"])]
+    gray: bool,
+
+    /// Wait for render completion and stream progress
+    #[arg(long = "wait")]
+    wait: bool,
+
+    /// Export PNG frame sequence instead of MP4
+    #[arg(long = "png")]
+    png: bool,
+
+    /// JSON render configuration path (default: auto-discover)
+    #[arg(long = "config", value_name = "PATH")]
+    config: Option<String>,
+}
+
+#[derive(Args, Debug)]
+struct JobArgs {
+    /// JSON render configuration path
+    #[arg(long = "config", global = true, value_name = "PATH")]
+    config: Option<String>,
+
+    #[command(subcommand)]
+    subcommand: JobSubcommand,
+}
+
+#[derive(Subcommand, Debug)]
+enum JobSubcommand {
+    /// List all active, queued, and terminal jobs, oldest first
+    List,
+    /// Poll status of one job by ID
+    Status {
+        /// Target job ID
+        #[arg(long = "id", value_name = "RUN_ID")]
+        id: String,
+    },
+    /// Cancel one active or queued job
+    Cancel {
+        /// Target job ID
+        #[arg(long = "id", value_name = "RUN_ID")]
+        id: String,
+    },
+}
+
+#[derive(Args, Debug)]
+struct DebugArgs {
+    #[command(subcommand)]
+    subcommand: DebugSubcommand,
+}
+
+#[derive(Subcommand, Debug)]
+enum DebugSubcommand {
+    /// Print 2.5D scene geometry metrics and safe-area audit
+    Inspect {
+        /// Input PSD file
+        file: String,
+    },
+    /// Render design mockup debug frames
+    Mockup {
+        /// Input PSD file
+        file: String,
+        /// Target frame index
+        #[arg(short = 'f', long = "frame")]
+        frame: Option<usize>,
+        /// Output directory
+        #[arg(short = 'o', long = "output-dir", visible_alias = "output")]
+        output_dir: Option<PathBuf>,
+        /// Generate horizontal contact sheet
+        #[arg(long = "contact-sheet")]
+        contact_sheet: bool,
+    },
+    /// Render isolated cursor overlay debug frames
+    Cursor {
+        /// Input PSD file
+        file: String,
+        /// Target frame index
+        #[arg(short = 'f', long = "frame")]
+        frame: Option<usize>,
+        /// Output directory
+        #[arg(short = 'o', long = "output-dir", visible_alias = "output")]
+        output_dir: Option<PathBuf>,
+    },
+}
+
+#[derive(Args, Debug)]
+struct ScriptingArgs {
+    #[command(subcommand)]
+    subcommand: ScriptingSubcommand,
+}
+
+#[derive(Subcommand, Debug)]
+enum ScriptingSubcommand {
+    /// Print ordered layer names from one PSD
+    Parse {
+        /// Input PSD file
+        file: String,
+        /// Optional configuration path
+        #[arg(long = "config", value_name = "PATH")]
+        config: Option<String>,
+    },
+    /// Print validated PSD dimensions and layer counts
+    Validate {
+        /// Input PSD file
+        file: String,
+        /// Optional configuration path
+        #[arg(long = "config", value_name = "PATH")]
+        config: Option<String>,
+    },
+    /// Print deterministic layer classifications and reveal styles
+    Classify {
+        /// Input PSD file
+        file: String,
+        /// Optional configuration path
+        #[arg(long = "config", value_name = "PATH")]
+        config: Option<String>,
+    },
+    /// Generate one Scripting manifest
+    #[command(name = "run-pipeline")]
+    RunPipeline {
+        /// Input PSD file
+        file: String,
+        /// Optional configuration path
+        #[arg(long = "config", value_name = "PATH")]
+        config: Option<String>,
+    },
+}
+
+#[derive(Args, Debug)]
+struct AnimatorArgs {
+    /// Input .psd file or Scripting .json manifest
+    file: String,
+    /// Optional configuration path
+    #[arg(long = "config", value_name = "PATH")]
+    config: Option<String>,
+}
+
+#[derive(Args, Debug)]
+struct AccountArgs {
+    #[command(subcommand)]
+    subcommand: AccountSubcommand,
+}
+
+#[derive(Subcommand, Debug)]
+enum AccountSubcommand {
+    /// List configured usernames
+    List,
+    /// Create a user account
+    Create {
+        /// Username to create
+        username: String,
+    },
+    /// Delete a user account
+    Delete {
+        /// Username to delete
+        username: String,
+    },
+}
+
+#[derive(Args, Debug)]
+struct InitArgs {
+    /// Target directory (defaults to current working directory)
+    target_dir: Option<String>,
+}
+
+fn require_file(path: &str) -> Result<String, CliError> {
+    if !Path::new(path).is_file() {
+        return Err(CliError::MissingFile(path.to_owned()));
+    }
+    Ok(path.to_owned())
+}
+
+fn resolve_config_path(explicit: Option<String>) -> Result<Option<FilePath>, CliError> {
+    if let Some(raw) = explicit {
+        if raw.trim().is_empty() {
+            return Err(CliError::Usage("Usage: --config <path>".to_owned()));
+        }
+        return Ok(Some(FilePath::new(require_file(&raw)?)));
+    }
+    if let Ok(env_val) = env::var(CONFIG_ENV_VAR)
+        && !env_val.trim().is_empty()
+    {
+        return Ok(Some(FilePath::new(require_file(&env_val)?)));
+    }
+    Ok(None)
+}
+
+fn require_psd_file(path: &str) -> Result<PsdFilePathVO, CliError> {
+    let validated = require_file(path)?;
+    if !validated.to_ascii_lowercase().ends_with(".psd") {
+        return Err(CliError::Usage(format!(
+            "Input must be a .psd file, got: {validated}"
+        )));
+    }
+    Ok(PsdFilePathVO::new(validated))
+}
+
+fn dispatch(cli: Cli, container: &CliContainer) -> Result<i32, CliError> {
+    let Some(command) = cli.command else {
+        let mut studio = container.interactive_studio()?;
+        return studio.run_loop();
+    };
+
+    match command {
+        Command::Render(args) => handle_render(args, container),
+        Command::Job(args) => handle_job(args, container),
+        Command::Debug(args) => handle_debug(args, cli.json, container),
+        Command::Scripting(args) => handle_scripting(args, container),
+        Command::Animator(args) => handle_animator(args, container),
+        Command::Account(args) => handle_account(args),
+        Command::Init(args) => {
+            let cmd = container.system_command(None, None)?;
+            cmd.run_init(args.target_dir.as_deref())
+        }
+        Command::Studio => {
+            let mut studio = container.interactive_studio()?;
+            studio.run_loop()
+        }
+    }
+}
+
+fn handle_render(args: RenderArgs, container: &CliContainer) -> Result<i32, CliError> {
+    let config_path = resolve_config_path(args.config)?;
+    let raw_input = match (args.input, args.positional_input) {
+        (Some(flag_in), None) => flag_in,
+        (None, Some(pos_in)) => pos_in,
+        (Some(_), Some(pos_in)) => {
+            return Err(CliError::Usage(format!(
+                "Extra positional: {pos_in}. Usage: render -i <input.psd> [-o <output.mp4>] [--cpu|--gpu] [--black|--white|--gray]"
+            )));
+        }
+        (None, None) => {
+            return Err(CliError::Usage(
+                "Usage: render -i <input.psd> [-o <output.mp4>] [--cpu|--gpu] [--black|--white|--gray] [--wait] [--png]".to_owned(),
+            ));
+        }
+    };
+    let psd = require_psd_file(&raw_input)?;
+    let raster_backend = if args.cpu {
+        Some("cpu")
+    } else if args.gpu {
+        Some("gpu")
+    } else {
+        None
+    };
+    let background = if args.black {
+        Some("black")
+    } else if args.white {
+        Some("white")
+    } else if args.gray {
+        Some("gray")
+    } else {
+        None
+    };
+    let options = CliRenderOptions {
+        raster_backend,
+        png_sequence: args.png,
+        background,
+    };
+    let cmd = container.system_command(config_path, None)?;
+    cmd.run_start(
+        &psd.value,
+        args.output.as_deref(),
+        args.wait,
+        &options,
+        None,
+    )
+}
+
+fn handle_job(args: JobArgs, container: &CliContainer) -> Result<i32, CliError> {
+    let config_path = resolve_config_path(args.config)?;
+    let cmd = container.system_command(config_path, None)?;
+    match args.subcommand {
+        JobSubcommand::List => cmd.run_job_list(),
+        JobSubcommand::Status { id } => cmd.run_status(Some(&id)),
+        JobSubcommand::Cancel { id } => cmd.run_cancel(Some(&id)),
+    }
+}
+
+fn handle_debug(
+    args: DebugArgs,
+    json_mode: bool,
+    container: &CliContainer,
+) -> Result<i32, CliError> {
+    let cmd = container.debug_command();
+    match args.subcommand {
+        DebugSubcommand::Inspect { file } => {
+            let validated = require_file(&file)?;
+            cmd.run_inspect(PsdFilePathVO::new(validated), json_mode)
+        }
+        DebugSubcommand::Mockup {
+            file,
+            frame,
+            output_dir,
+            contact_sheet,
+        } => {
+            let validated = require_file(&file)?;
+            cmd.run_mockup(
+                PsdFilePathVO::new(validated),
+                frame,
+                output_dir.as_deref(),
+                contact_sheet,
+            )
+        }
+        DebugSubcommand::Cursor {
+            file,
+            frame,
+            output_dir,
+        } => {
+            let validated = require_file(&file)?;
+            cmd.run_cursor(PsdFilePathVO::new(validated), frame, output_dir.as_deref())
+        }
+    }
+}
+
+fn handle_scripting(args: ScriptingArgs, container: &CliContainer) -> Result<i32, CliError> {
+    let cmd = container.scripting_command();
+    match args.subcommand {
+        ScriptingSubcommand::Parse { file, config } => {
+            let _ = resolve_config_path(config)?;
+            let psd = require_psd_file(&file)?;
+            cmd.run_parse(&psd)
+        }
+        ScriptingSubcommand::Validate { file, config } => {
+            let _ = resolve_config_path(config)?;
+            let psd = require_psd_file(&file)?;
+            cmd.run_validate(&psd)
+        }
+        ScriptingSubcommand::Classify { file, config } => {
+            let _ = resolve_config_path(config)?;
+            let psd = require_psd_file(&file)?;
+            cmd.run_classify(&psd)
+        }
+        ScriptingSubcommand::RunPipeline { file, config } => {
+            let _ = resolve_config_path(config)?;
+            let psd = require_psd_file(&file)?;
+            cmd.run_pipeline(&psd, None, None)
+        }
+    }
+}
+
+fn handle_animator(args: AnimatorArgs, container: &CliContainer) -> Result<i32, CliError> {
+    let _ = resolve_config_path(args.config)?;
+    let validated = require_file(&args.file)?;
+    let cmd = container.animator_command();
+    let lower = validated.to_ascii_lowercase();
+    if lower.ends_with(".json") {
+        return cmd.run_pipeline(FilePath::new(validated), None, None);
+    }
+    if !lower.ends_with(".psd") {
+        return Err(CliError::Usage(format!(
+            "Input must be a .psd or .json file, got: {validated}"
+        )));
+    }
+    let scripting = container.scripting_aggregate();
+    cmd.run_psd_pipeline(
+        PsdFilePathVO::new(validated),
+        scripting.as_ref(),
+        None,
+        None,
+    )
+}
+
+fn handle_account(args: AccountArgs) -> Result<i32, CliError> {
+    match args.subcommand {
+        AccountSubcommand::List => {
+            for name in list_usernames() {
+                println!("{name}");
+            }
+            Ok(0)
+        }
+        AccountSubcommand::Create { username } => {
+            let password = env::var("PSD_ACCOUNT_PASSWORD").map_err(|_| {
+                CliError::Usage(
+                    "Set PSD_ACCOUNT_PASSWORD to create an account non-interactively".to_owned(),
+                )
+            })?;
+            create_account(&username, &password)?;
+            println!("Created account: {username}");
+            Ok(0)
+        }
+        AccountSubcommand::Delete { username } => {
+            if !delete_account(&username)? {
+                return Err(CliError::Usage(format!("Account not found: {username}")));
+            }
+            println!("Deleted account: {username}");
+            Ok(0)
+        }
+    }
+}
+
+fn map_clap_error(err: &clap::Error, argv: &[String]) -> CliError {
+    if matches!(err.kind(), clap::error::ErrorKind::InvalidSubcommand) {
+        let token = argv
+            .iter()
+            .find(|arg| !arg.starts_with('-'))
+            .cloned()
+            .unwrap_or_default();
+        return CliError::UnknownCommand(token);
+    }
+    CliError::Usage(err.to_string().trim().to_owned())
+}
+
+fn report_failure(err: &CliError, diagnostics: &DiagnosticsCommand, json_mode: bool) -> i32 {
+    if json_mode {
+        diagnostics.print_error_envelope(err);
+    } else {
+        println!("{}", err.prose_line());
+    }
+    err.exit_code()
+}
+
+/// Run the CLI entrypoint with explicit argument slice (without program name).
+#[must_use]
+pub fn run_cli(argv: &[String]) -> i32 {
+    let request_id = env::var(REQUEST_ID_ENV_VAR).unwrap_or_default();
+    let _request_guard = scope_request_id(&request_id);
+
+    let diagnostics = DiagnosticsCommand::new();
+    let json_mode = diagnostics.json_mode_requested(argv);
+
+    let full_args = std::iter::once("psd-timelapse".to_owned())
+        .chain(argv.iter().cloned())
+        .collect::<Vec<_>>();
+
+    let parsed = match Cli::try_parse_from(&full_args) {
+        Ok(cli) => cli,
+        Err(err) => {
+            if matches!(
+                err.kind(),
+                clap::error::ErrorKind::DisplayHelp | clap::error::ErrorKind::DisplayVersion
+            ) {
+                let _ = err.print();
+                return 0;
+            }
+            let cli_err = map_clap_error(&err, argv);
+            return report_failure(&cli_err, &diagnostics, json_mode);
+        }
+    };
+
+    let container = CliContainer::new();
+    match dispatch(parsed, &container) {
+        Ok(code) => code,
+        Err(err) => {
+            tracing::error!("cli-command-failed: {err}");
+            report_failure(&err, &diagnostics, json_mode)
+        }
+    }
+}
+
+fn main() -> ExitCode {
+    let argv: Vec<String> = env::args().skip(1).collect();
+    let code = run_cli(&argv);
+    let clamped = u8::try_from(code.clamp(0, 255)).unwrap_or(1);
+    ExitCode::from(clamped)
+}

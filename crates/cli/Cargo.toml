@@ -1,0 +1,38 @@
+[package]
+name = "psd-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "L3 CLI surface crate and psd-timelapse binary over System, Scripting, Animator, Debug, Compositor, Render, and Shared"
+
+[[bin]]
+name = "psd-timelapse"
+path = "src/root_cli_entry.rs"
+
+[dependencies]
+# Internal workspace members (all 7 feature/shared crates)
+psd-shared.workspace = true
+psd-scripting.workspace = true
+psd-animator.workspace = true
+psd-compositor.workspace = true
+psd-render.workspace = true
+psd-debug.workspace = true
+psd-system.workspace = true
+
+# External dependencies
+clap.workspace = true
+crossterm.workspace = true
+ratatui.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+craft-media = { workspace = true, features = ["isobmff"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true
