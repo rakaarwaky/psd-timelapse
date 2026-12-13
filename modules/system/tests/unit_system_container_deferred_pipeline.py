@@ -112,15 +112,18 @@ def test_deferred_pipeline_builds_once_and_caches() -> None:
 def test_container_construction_never_builds_compositor_or_renderer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def _forbidden(*args: object, **kwargs: object) -> None:
+    def _forbidden(*_: object) -> None:
         raise AssertionError("pipeline machinery built during construction")
 
-    monkeypatch.setattr(container_module, "CompositorContainer", _forbidden)
-    monkeypatch.setattr(container_module, "RendererContainer", _forbidden)
+    monkeypatch.setattr(
+        container_module.SystemContainer, "_build_default_pipeline", _forbidden
+    )
 
     container = container_module.SystemContainer()
 
     assert isinstance(container.pipeline, container_module._DeferredPipeline)
+    assert container._compositor_container is None
+    assert container._renderer_container is None
 
 
 def test_explicit_pipeline_bypasses_the_deferral() -> None:
