@@ -158,6 +158,9 @@ def test_run_blend_shader_pass_invokes_gl_pipeline(
     monkeypatch.setattr(fbo_vo, "glBindFramebuffer", MagicMock(name="glBindFramebuffer"))
     monkeypatch.setattr(fbo_vo, "glViewport", MagicMock(name="glViewport"))
     monkeypatch.setattr(fbo_vo, "glDrawElements", MagicMock(name="glDrawElements"))
+    monkeypatch.setattr(fbo_vo, "glEnable", MagicMock(name="glEnable"))
+    monkeypatch.setattr(fbo_vo, "glBlendFunc", MagicMock(name="glBlendFunc"))
+    monkeypatch.setattr(fbo_vo, "glDepthFunc", MagicMock(name="glDepthFunc"))
     monkeypatch.setattr(
         fbo_vo,
         "shader_uniform_locations",
