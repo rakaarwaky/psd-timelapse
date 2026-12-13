@@ -10,18 +10,6 @@ from modules.shared.src.taxonomy_path_vo import PsdFilePathVO
 FIXTURE_PSD = Path(__file__).resolve().parents[3] / "fixtures" / "sycan-front-shirt.psd"
 
 
-def test_debug_command_ui_render(tmp_path: Path) -> None:
-    """Render one transparent Photoshop UI shell frame to disk."""
-    cmd = entrypoint.build_debug_command()
-    out_path = tmp_path / "ui-test.png"
-    ret = cmd.run_ui(
-        PsdFilePathVO(value=str(FIXTURE_PSD)), frame_index=10, output_path=out_path
-    )
-    assert ret == 0
-    assert out_path.exists()
-    assert out_path.stat().st_size > 0
-
-
 def test_debug_command_mockup_render(tmp_path: Path) -> None:
     """Render a mockup debug frame plus contact sheet into tmp output."""
     cmd = entrypoint.build_debug_command()
@@ -46,16 +34,6 @@ def test_debug_command_cursor_render(tmp_path: Path) -> None:
     )
     assert ret == 0
     assert (tmp_path / "cursor-frame-0010.png").exists()
-
-
-def test_cli_dispatch_debug_ui(tmp_path: Path) -> None:
-    """Dispatch debug ui with frame and output options through the CLI."""
-    target = tmp_path / "cli-ui.png"
-    ret = entrypoint.main(
-        ["debug", "ui", str(FIXTURE_PSD), "--frame", "5", "--output", str(target)]
-    )
-    assert ret == 0
-    assert target.exists()
 
 
 def test_cli_dispatch_debug_mockup(tmp_path: Path) -> None:

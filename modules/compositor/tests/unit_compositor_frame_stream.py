@@ -53,14 +53,14 @@ def _scene(tmp_path: Path, total_frames: int = 3) -> CompositedSceneVO:
         texture_path=str(tmp_path / "unused.png"),
     )
     background = SceneLayer(
-        layer_id="photoshop-workspace-background",
-        name="Photoshop Workspace Background",
+        layer_id="workspace-background",
+        name="Workspace Background",
         kind=SceneLayerKind.CANVAS,
         texture_path=str(tmp_path / "background.png"),
     )
     canvas = SceneLayer(
         layer_id="document-canvas",
-        name="Photoshop Document Canvas",
+        name="Document Canvas",
         kind=SceneLayerKind.CANVAS,
         texture_path=str(tmp_path / "canvas.png"),
     )
@@ -100,12 +100,6 @@ def _orchestrator(tmp_path: Path) -> CompositorOrchestrator:
     camera_projection.compute_frame_camera_state.return_value = CameraState(
         position=Vector3(0.0, 0.0, 450.0), target=Vector3()
     )
-    photoshop_ui = MagicMock()
-    from PIL import Image
-    photoshop_ui.generate_photoshop_ui.return_value = (
-        Image.new("RGBA", (4, 4), (0, 0, 0, 0)),
-        None,
-    )
     interaction_ui = MagicMock()
     interaction_ui.generate_interaction_ui.return_value = InteractionSpriteVO()
     dependencies = CompositorDependencies(
@@ -113,13 +107,11 @@ def _orchestrator(tmp_path: Path) -> CompositorOrchestrator:
         animator=MagicMock(),
         canvas_mapping=MagicMock(),
         interaction_ui=interaction_ui,
-        photoshop_ui=photoshop_ui,
         design_mockup=design_mockup,
         camera_projection=camera_projection,
         config=PsdToMp4Config(width=1080, height=1920),
         frame_composition=CapabilitiesCompositorFrameComposition(
             interaction_ui=interaction_ui,
-            photoshop_ui=photoshop_ui,
             design_mockup=design_mockup,
             camera_projection=camera_projection,
         ),
@@ -163,9 +155,8 @@ def test_iter_frames_keeps_static_planes_in_every_frame(tmp_path: Path) -> None:
 
     for frame in frames:
         layer_ids = [layer.layer_id for layer in frame.layers]
-        assert "photoshop-workspace-background" in layer_ids
+        assert "workspace-background" in layer_ids
         assert "document-canvas" in layer_ids
-        assert "photoshop-ui" in layer_ids
 
 
 def test_iter_frames_is_lazy_and_memory_bounded(tmp_path: Path) -> None:

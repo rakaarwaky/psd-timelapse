@@ -38,11 +38,6 @@ def test_compositor_acceptance_fr006_interaction_ui():
     pytest.skip("Acceptance test not yet implemented for FR-006")
 
 
-def test_compositor_acceptance_fr007_photoshop_ui():
-    """FR-007: Photoshop UI renders chrome frame."""
-    pytest.skip("Acceptance test not yet implemented for FR-007")
-
-
 def test_compositor_acceptance_fr008_run_planning():
     """FR-008: Run planner sequences frames correctly."""
     pytest.skip("Acceptance test not yet implemented for FR-008")

@@ -13,8 +13,7 @@ All diagnostic features can be executed directly using the `psd-timelapse` CLI o
 | Command | Options | Primary Function |
 |---|---|---|
 | `psd-timelapse debug inspect <file.psd>` | `--json` | Structured JSON or formatted summary of scene space geometry diagnostics. |
-| `psd-timelapse debug mockup <file.psd>` | `--frame <idx>`, `--output-dir <dir>`, `--contact-sheet` | Renders visual debug frames with Photoshop safe-area grid overlays, panel outlines, and contact sheet strips. |
-| `psd-timelapse debug ui <file.psd>` | `--frame <idx>`, `--output <path>` | Renders a single transparent Photoshop UI shell frame (layers panel, toolbars, active layer highlight). |
+| `psd-timelapse debug mockup <file.psd>` | `--frame <idx>`, `--output-dir <dir>`, `--contact-sheet` | Renders visual debug frames with safe-area grid overlays, viewport outlines, and contact sheet strips. |
 | `psd-timelapse debug cursor <file.psd>` | `--frame <idx>`, `--output-dir <dir>` | Renders isolated cursor pointer and brush ring overlay animations against a neutral checkerboard background. |
 
 ---
@@ -70,10 +69,10 @@ psd-timelapse debug inspect fixtures/sycan-front-shirt.psd -j
 
 ---
 
-### 2. Auditing Safe Areas & UI Overlaps (*Safe-Area Auditing*)
+### 2. Auditing Safe Areas & Viewport Bounds (*Safe-Area Auditing*)
 
 **Symptom:**
-- Artwork design gets occluded by Photoshop toolbars or upper menu header.
+- Artwork design gets clipped at the edges of the output frame.
 
 **Diagnostic Command:**
 ```bash
@@ -86,10 +85,7 @@ psd-timelapse debug mockup fixtures/sycan-front-shirt.psd --frame 50 --output-di
 | Line Style & Color | Region Label | Description / Constraint |
 |---|---|---|
 | 🟩 **Green Dashed Box** | `DESIGN SAFE AREA` | **Primary Design Safe Area.** All important t-shirt graphics must remain inside this box. |
-| 🟨 **Solid Yellow Box** | `DOCUMENT VIEWPORT` | Active Photoshop canvas document viewport boundaries. |
-| 🟥 **Red Top Box** | `HEADER SAFE AREA` | Photoshop title bar, menu bar, and document tabs. |
-| 🟦 **Blue Left Box** | `LEFT TOOLBAR` | Photoshop vertical tool palette (brush, marquee, move tools). |
-| 🟪 **Purple Right Box** | `RIGHT SIDEBAR` / `LAYERS PANEL` | Layer stack, color swatches, and history dock. |
+| 🟨 **Solid Yellow Box** | `DOCUMENT VIEWPORT` | Active document viewport boundaries. |
 | 🔴 **Red Crosshairs** | *Center Crosshair* | Mathematical center of the active document viewport. |
 
 ---
@@ -124,22 +120,6 @@ psd-timelapse debug cursor fixtures/sycan-front-shirt.psd --frame 50 --output-di
 **Outcome:**
 - Generates `"${XDG_DATA_HOME:-$HOME/.local/share}/psd-timelapse/debug/cursor/cursor-frame-0050.png"`.
 - Renders the cursor pointer icon and circular brush ring on a neutral checkerboard background to inspect `(X, Y)` position alignment and radius scaling.
-
----
-
-### 5. Inspecting Photoshop Shell & Layer Selection (*UI Shell*)
-
-**Symptom:**
-- Layer visibility eye icons or active layer highlight states are incorrect in the sidebar.
-
-**Diagnostic Command:**
-```bash
-psd-timelapse debug ui fixtures/sycan-front-shirt.psd --frame 50 --output "${XDG_DATA_HOME:-$HOME/.local/share}/psd-timelapse/debug/test-ui.png"
-```
-
-**Outcome:**
-- Produces an isolated, transparent PNG of the complete Photoshop UI shell.
-- Inspects panel layout, layer item visibility, and active layer selection styling at frame 50.
 
 ---
 

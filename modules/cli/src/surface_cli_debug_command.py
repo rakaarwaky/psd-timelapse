@@ -47,23 +47,6 @@ class DebugCommand:
             raise ValueError("debug aggregate returned no debug_dir")
         return Path(response.debug_dir.value)
 
-    def run_ui(
-        self,
-        file_path: PsdFilePathVO,
-        frame_index: int = 0,
-        output_path: Path | None = None,
-    ) -> int:
-        """Render a single transparent Photoshop UI shell frame."""
-        response = self._aggregate.execute(
-            DebugRequestVO(
-                operation=DebugOperationVO.RUN_UI,
-                file_path=file_path,
-                frame_index=frame_index,
-                output_path=self._filepath(output_path),
-            )
-        )
-        return response.exit_code
-
     def run_mockup(
         self,
         file_path: PsdFilePathVO,

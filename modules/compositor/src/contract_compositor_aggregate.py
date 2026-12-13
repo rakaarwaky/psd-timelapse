@@ -21,7 +21,6 @@ from modules.compositor.src.contract_compositor_protocol import (
     ICompositorSceneAssemblyProtocol,
     IDesignMockupProtocol,
     IInteractionUIProtocol,
-    IPhotoshopUIProtocol,
 )
 from modules.compositor.src.taxonomy_compositor_vo import (
     CompositorRequestVO,
@@ -43,7 +42,6 @@ class CompositorDependencies:
     animator: AnimatorAggregate
     canvas_mapping: ICanvasMappingProtocol
     interaction_ui: IInteractionUIProtocol
-    photoshop_ui: IPhotoshopUIProtocol
     design_mockup: IDesignMockupProtocol
     camera_projection: ICameraProjectionProtocol
     config: PsdToMp4Config | None = None

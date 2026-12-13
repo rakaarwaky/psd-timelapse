@@ -29,14 +29,14 @@ from modules.compositor.src.taxonomy_compositor_vo import (
     CanvasRect,
     ScreenSpaceTransform,
 )
-from modules.compositor.src.utility_photoshop_geometry import (
-    photoshop_document_rect,
+from modules.compositor.src.utility_scene_geometry import (
+    document_viewport_rect,
 )
 from modules.compositor.src.utility_texture_registry import peek_texture
 from modules.shared.src.taxonomy_pipeline_state_vo import PsdToMp4Config
 
 CONFIG = PsdToMp4Config(width=1080, height=1920)
-DOCUMENT_RECT = photoshop_document_rect((CONFIG.width, CONFIG.height))
+DOCUMENT_RECT = document_viewport_rect((CONFIG.width, CONFIG.height))
 LAYER_IMAGES = {"Shirt": ((0, 0, 700, 900), object())}
 SCRIPTING_LAYERS = [{"id": "layer-0", "name": "Shirt", "animation_type": "drag"}]
 
@@ -222,7 +222,7 @@ def test_assemble_scene_persists_both_static_planes(tmp_path: Path) -> None:
         CONFIG,
     )
 
-    assert scene.background_plane.layer_id == "photoshop-workspace-background"
+    assert scene.background_plane.layer_id == "workspace-background"
     assert scene.canvas_plane.layer_id == "document-canvas"
     for plane in (scene.background_plane, scene.canvas_plane):
         assert Path(plane.texture_path).is_file()

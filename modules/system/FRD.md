@@ -13,7 +13,7 @@ The System module coordinates the product-level pipeline stages exposed by the c
 
 - PSD parsing, validation, classification, timing, and scripting manifest ownership belong to **Scripting**.
 - Motion keyframes, brush keyframes, and animator manifest metadata preservation belong to **Animator**.
-- Canvas Mapping, Interaction UI, Photoshop UI, Design Mockup, Camera Projection, and scene stream generation belong to **Compositor**.
+- Canvas Mapping, Interaction UI, Design Mockup, Camera Projection, and scene stream generation belong to **Compositor**.
 - Render context management, texture/surface caching, frame rasterization, and sequential FFmpeg encoding belong to **Renderer**.
 
 Only one render job may be active at a time. Intra-run parallelism is permitted only as an implementation detail when it preserves the external job contract, determinism, output frame order, and completion order. The product deliberately does not require batch rendering.

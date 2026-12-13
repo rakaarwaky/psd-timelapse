@@ -11,7 +11,6 @@ from modules.animator.src.root_animator_container import AnimatorContainer
 from modules.compositor.src.contract_compositor_protocol import (
     IDesignMockupProtocol,
     IInteractionUIProtocol,
-    IPhotoshopUIProtocol,
 )
 from modules.debug.src.agent_debug_orchestrator import DebugOrchestrator
 from modules.debug.src.capabilities_debug_composition import DebugAggregateImpl
@@ -45,17 +44,14 @@ class DebugContainer:
         )
         (
             design_mockup,
-            photoshop_ui,
             interaction_ui,
         ) = self._create_compositor_capabilities()
         self._design_mockup = design_mockup
-        self._photoshop_ui = photoshop_ui
         self._interaction_ui = interaction_ui
         self._capability = DebugAggregateImpl(
             scripting=scripting_aggregate,
             animator=cast(IAnimatorProtocol, animator_aggregate),
             design_mockup=design_mockup,
-            photoshop_ui=photoshop_ui,
             interaction_ui=interaction_ui,
             debug_inspection=self._inspection,
         )
@@ -63,23 +59,19 @@ class DebugContainer:
 
     @staticmethod
     def _create_compositor_capabilities() -> tuple[
-        IDesignMockupProtocol, IPhotoshopUIProtocol, IInteractionUIProtocol
+        IDesignMockupProtocol, IInteractionUIProtocol
     ]:
-        """Instantiate the three compositor capabilities the debug aggregate needs."""
+        """Instantiate the compositor capabilities the debug aggregate needs."""
         from modules.compositor.src.capabilities_design_mockup import (
             CapabilitiesDesignMockup,
         )
         from modules.compositor.src.capabilities_interaction_ui import (
             CapabilitiesInteractionUI,
         )
-        from modules.compositor.src.capabilities_photoshop_ui import (
-            CapabilitiesPhotoshopUI,
-        )
 
         design_mockup = CapabilitiesDesignMockup()
-        photoshop_ui = CapabilitiesPhotoshopUI()
         interaction_ui = CapabilitiesInteractionUI()
-        return design_mockup, photoshop_ui, interaction_ui
+        return design_mockup, interaction_ui
 
     def _build_orchestrator(self) -> DebugOrchestrator:
         """Assemble the Debug aggregate from wired dependencies."""
@@ -108,11 +100,6 @@ class DebugContainer:
     def design_mockup(self) -> IDesignMockupProtocol:
         """Return the injected Design Mockup capability."""
         return self._design_mockup
-
-    @property
-    def photoshop_ui(self) -> IPhotoshopUIProtocol:
-        """Return the injected Photoshop UI capability."""
-        return self._photoshop_ui
 
     @property
     def interaction_ui(self) -> IInteractionUIProtocol:

@@ -21,7 +21,6 @@ from modules.compositor.src.taxonomy_compositor_error import (
     CompositorError,
     FrameCompositionError,
     MockupLayerError,
-    PhotoshopUiAssetError,
     SceneAssemblyError,
 )
 from modules.renderer.src.taxonomy_renderer_error import (
@@ -88,7 +87,6 @@ class TestTaxonomyErrors(unittest.TestCase):
         self.assertTrue(issubclass(SceneAssemblyError, CompositorError))
         self.assertTrue(issubclass(CameraProjectionError, CompositorError))
         self.assertTrue(issubclass(MockupLayerError, CompositorError))
-        self.assertTrue(issubclass(PhotoshopUiAssetError, CompositorError))
         self.assertTrue(issubclass(FrameCompositionError, CompositorError))
 
     def test_renderer_errors(self):

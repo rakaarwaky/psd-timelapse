@@ -15,11 +15,6 @@ from modules.compositor.src.taxonomy_compositor_cache_vo import (
 from modules.compositor.src.taxonomy_compositor_constant import (
     CANONICAL_ANIMATOR_HEIGHT,
     CANONICAL_ANIMATOR_WIDTH,
-    DOCUMENT_LEFT_RATIO,
-    DOCUMENT_RIGHT_RATIO,
-    DOCUMENT_TOP_RATIO,
-    LAYERS_PANEL_WIDTH_RATIO,
-    MIN_LAYERS_PANEL_HEIGHT,
     SAFE_ZONE_FIT_FACTOR,
     SENSOR_HEIGHT_MM,
 )
@@ -165,12 +160,11 @@ class CanvasMapping:
     ) -> CanvasMapping:
         """Create mapping from scene bounds with optional document rectangle."""
         width, height = output_size
-        panel_height = max(MIN_LAYERS_PANEL_HEIGHT, width * LAYERS_PANEL_WIDTH_RATIO)
         resolved_document_rect = document_rect or CanvasRect(
-            left=width * DOCUMENT_LEFT_RATIO,
-            top=height * DOCUMENT_TOP_RATIO,
-            right=width * DOCUMENT_RIGHT_RATIO,
-            bottom=height - panel_height,
+            left=0.0,
+            top=0.0,
+            right=float(width),
+            bottom=float(height),
         )
         return cls(
             output_size=output_size,

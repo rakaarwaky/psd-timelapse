@@ -148,11 +148,11 @@ Client provides typed capabilities for HTTP transport, PSD inspection, file uplo
 
 | As a | I want | So that | Priority |
 |------|--------|---------|----------|
-| Renderer | to receive composed scene graph frames with Photoshop UI chrome and cursor overlays | the final MP4 shows a realistic studio timelapse | P1 |
+| Renderer | to receive composed scene graph frames with cursor and brush overlays | the final MP4 shows a clean studio timelapse | P1 |
 
 #### Proposed Solution
 
-Compositor assembles camera projections, canvas mapping, Photoshop UI shell, cursor tracking, and frame composition from upstream Animator motion data.
+Compositor assembles camera projections, canvas mapping, cursor tracking, and frame composition from upstream Animator motion data.
 
 #### Main User Flow
 
@@ -368,11 +368,11 @@ System module provides configuration, evidence, logging, progress, pipeline orch
 
 #### Proposed Solution
 
-Debug module owns the visual-debug composition surface: a transparent Photoshop UI shell frame, mockup frames with safe-area overlays and optional contact sheets, isolated cursor overlay frames, and safe-area inspection audits.
+Debug module owns the visual-debug composition surface: mockup frames with safe-area overlays and optional contact sheets, isolated cursor overlay frames, and safe-area inspection audits.
 
 #### Main User Flow
 
-1. Operator invokes `debug ui`, `debug mockup`, or `debug cursor` with a PSD and a frame index.
+1. Operator invokes `debug mockup` or `debug cursor` with a PSD and a frame index.
 2. The Debug container stages manifests, renders the requested frame or frames, and writes PNGs to the resolved output directory.
 3. Operator runs `debug inspect` for read-only 2.5D geometry and safe-area metrics.
 

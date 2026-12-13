@@ -6,7 +6,7 @@
 
 The PSD Timelapse Compositor converts one extracted PSD project into an immutable `Iterator[SceneFrame]` scene stream through a layered 2.5D scene pipeline. The compositor is controlled by one Agent Compositor Orchestrator. One pipeline run processes exactly one video, while independent subprocesses inside that run may execute concurrently when their dependencies allow it.
 
-The scene contains independent planes for the Photoshop UI, extracted document canvas, mockup, design layers, cursor, and brush overlay. All planes use one shared Canvas Mapping result and are projected through one Camera Projection capability. Pixel rasterization and video encoding are owned by the Renderer module (`modules/renderer/`); the compositor never rasterizes pixels or invokes FFmpeg.
+The scene contains independent planes for the document canvas, mockup, design layers, cursor, and brush overlay. All planes use one shared Canvas Mapping result and are projected through one Camera Projection capability. Pixel rasterization and video encoding are owned by the Renderer module (`modules/renderer/`); the compositor never rasterizes pixels or invokes FFmpeg.
 
 ```text
 One PSD input
@@ -17,11 +17,11 @@ Agent Compositor Orchestrator
      v
 Canvas Mapping
      |
-     +------------------+------------------+
-     |                  |                  |
-     v                  v                  v
-Interaction UI    Photoshop UI       Design Mockup
-     +------------------+------------------+
+     +----------------+------------------+
+     |                |                  |
+     v                v                  v
+Interaction UI  Design Mockup  (camera-driven scene)
+     +----------------+------------------+
                          |
                          v
                   Camera Projection
@@ -33,7 +33,7 @@ Interaction UI    Photoshop UI       Design Mockup
               Renderer (modules/renderer)
 ```
 
-The eight capabilities are the feature owners in the compositor: `CapabilitiesCanvasMapping`, `CapabilitiesInteractionUI`, `CapabilitiesPhotoshopUI`, `CapabilitiesDesignMockup`, `CapabilitiesCameraProjection`, `CapabilitiesCompositorRunPlanning`, `CapabilitiesCompositorSceneAssembly`, and `CapabilitiesCompositorFrameComposition`. The orchestrator owns coordination and dependency order; it does not duplicate capability responsibilities.
+The seven capabilities are the feature owners in the compositor: `CapabilitiesCanvasMapping`, `CapabilitiesInteractionUI`, `CapabilitiesDesignMockup`, `CapabilitiesCameraProjection`, `CapabilitiesCompositorRunPlanning`, `CapabilitiesCompositorSceneAssembly`, and `CapabilitiesCompositorFrameComposition`. The orchestrator owns coordination and dependency order; it does not duplicate capability responsibilities.
 
 ## Functional Requirements
 
@@ -47,7 +47,7 @@ The eight capabilities are the feature owners in the compositor: `CapabilitiesCa
 - Brush UI is visible during active brush actions.
 - Positions must use Canvas Mapping.
 - Brush size must follow the active brush tool and target object geometry.
-- Interaction UI must not render artwork or Photoshop shell pixels.
+- Interaction UI must not render artwork pixels.
 - No fade animation may replace the declared drag or brush behavior.
 
 #### Edge Cases
@@ -136,7 +136,7 @@ The eight capabilities are the feature owners in the compositor: `CapabilitiesCa
 
 #### Business Logic
 
-- The layout resolution uses the target output size and the resolved Photoshop shell layout.
+- The layout resolution uses the target output size and the full-frame document viewport.
 - The assembled scene graph is immutable after construction.
 - The capability raises a domain error for output sizes that do not match the configured 9:16 ratio.
 
@@ -150,7 +150,7 @@ The eight capabilities are the feature owners in the compositor: `CapabilitiesCa
 |--------|--------|
 | **Protocol** | `ICompositorSceneAssemblyProtocol` |
 | **Method** | `resolve_layout`, `assemble_scene` |
-| **Input** | The target output size and the resolved Photoshop shell layout. |
+| **Input** | The target output size and extracted scene layers. |
 | **Output** | An immutable composited scene value object carrying the static layer graph. |
 | **Error** | Raise a domain error naming the mismatched dimension; the scene is not assembled. |
 | **Event** | None |
@@ -169,50 +169,6 @@ The eight capabilities are the feature owners in the compositor: `CapabilitiesCa
 | p95 Latency | 180 ms |
 | Scene Assembly Success Rate | 99.9% |
 | Reject-on-Mismatch Rate | 100% |
-
-### FR-COMPOSITOR-004: Photoshop UI Capability
-
-**Description:** The Photoshop UI capability renders the adaptive Photoshop shell around the document scene, including header, footer, left sidebar, right sidebar, document viewport, and Layers panel.
-
-#### Business Logic
-
-- Header, footer, sidebars, and icons must preserve their proportions.
-- The document viewport must adapt to the output ratio and available Layers panel space.
-- The Layers panel must display layers in the manifest-declared order from Scripting.
-- The active layer state must follow the same action state as the current design plane.
-- The viewport artwork area must remain transparent; the shell must not introduce a black matte.
-
-#### Edge Cases
-
-- Missing optional decorative assets use the documented neutral UI asset fallback without changing the viewport geometry.
-- A layer without an active action remains listed but is not highlighted.
-
-#### Technical Specification
-
-| Aspect | Detail |
-|--------|--------|
-| **Protocol** | `IPhotoshopUIProtocol` |
-| **Method** | `generate_photoshop_ui` |
-| **Input** | Canvas Mapping, Photoshop UI assets, output size, extracted layer metadata, manifest layer order, active layer identity, and frame index. |
-| **Output** | A transparent Photoshop shell plane and document viewport geometry at the configured 9:16 resolution. |
-| **Error** | Missing required shell assets, invalid output dimensions, invalid panel geometry, or inconsistent layer metadata produce a capability-owned UI validation error. |
-| **Event** | None |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| Active document scene loads | Photoshop UI renders | Shell plane and viewport appear with correct proportions; no black matte. |
-| Missing optional decorative asset | Asset absent | Neutral UI asset fallback used; viewport geometry unchanged. |
-| Layer without an active action | Layer present but inactive | Layer remains listed but not highlighted. |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
-| p95 Latency | 200 ms |
-| Safe Area Geometry Hit Rate | 100% |
-| Shell Render Exception Rate | < 0.1% |
 
 ### FR-COMPOSITOR-005: Design Mockup Capability
 
@@ -262,7 +218,7 @@ The eight capabilities are the feature owners in the compositor: `CapabilitiesCa
 
 ### FR-COMPOSITOR-006: Canvas Mapping Capability
 
-**Description:** The Canvas Mapping capability creates the shared coordinate mapping consumed by Interaction UI, Photoshop UI, Design Mockup, and Camera Projection. Every other capability must use this mapping rather than defining a private coordinate formula.
+**Description:** The Canvas Mapping capability creates the shared coordinate mapping consumed by Interaction UI, Design Mockup, and Camera Projection. Every other capability must use this mapping rather than defining a private coordinate formula.
 
 #### Business Logic
 
@@ -323,7 +279,7 @@ The eight capabilities are the feature owners in the compositor: `CapabilitiesCa
 |--------|--------|
 | **Protocol** | `ICompositorFrameCompositionProtocol` |
 | **Method** | `build_scene_frame` |
-| **Input** | Canvas Mapping, Interaction UI, Photoshop UI, Design Mockup, and the active frame index. |
+| **Input** | Canvas Mapping, Interaction UI, Design Mockup, and the active frame index. |
 | **Output** | One immutable scene frame carrying every visible plane, its transform, depth, and the frame index. |
 | **Error** | Raise a domain error naming the missing plane; the frame is not composed. |
 | **Event** | None |
@@ -345,15 +301,15 @@ The eight capabilities are the feature owners in the compositor: `CapabilitiesCa
 
 ### FR-COMPOSITOR-008: Camera Projection Capability
 
-**Description:** The Camera Projection capability assembles all mapped planes (Photoshop UI shell, Interaction UI overlays, Design Mockup artwork layers) and applies one deterministic perspective 3D camera to produce final frame descriptors for every frame.
+**Description:** The Camera Projection capability assembles all mapped planes (Interaction UI overlays, Design Mockup artwork layers) and applies one deterministic perspective 3D camera to produce final frame descriptors for every frame.
 
 #### Business Logic
 
-- The same camera must affect the canvas, mockup, design layers, Photoshop UI, cursor, and brush planes simultaneously.
+- The same camera must affect the canvas, mockup, design layers, cursor, and brush planes simultaneously.
 - Camera motion must be deterministic and free of random vibration or duplicated transforms.
 - During a brush action the camera may follow the active brush target with a close-up.
 - When the active action changes, the camera must transition to the next target.
-- The camera must preserve the complete base artwork and required Photoshop shell regions in frame.
+- The camera must preserve the complete base artwork inside the safe zone.
 - No plane may be composited afterward in screen space to bypass the camera.
 
 #### Edge Cases
@@ -369,7 +325,7 @@ The eight capabilities are the feature owners in the compositor: `CapabilitiesCa
 |--------|--------|
 | **Protocol** | `ICameraProjectionProtocol` |
 | **Method** | `project_camera` |
-| **Input** | Canvas Mapping, Interaction UI output, Photoshop UI output, Design Mockup output, frame index, action focus state, camera transition parameters, and output size. |
+| **Input** | Canvas Mapping, Interaction UI output, Design Mockup output, frame index, action focus state, camera transition parameters, and output size. |
 | **Output** | An immutable `SceneFrame` (produced by `CapabilitiesCompositorFrameComposition.build_scene_frame`) containing every visible plane, one CameraState, transforms, z-depth, output dimensions, and frame index. The `SceneFrame` does not carry `clip_bounds`; no production consumer reads them. |
 | **Error** | Invalid focal length, invalid near/far clip range, non-finite camera coordinates, or an incomplete stage-2 result produces a capability-owned projection error and blocks downstream rendering. |
 | **Event** | None |
@@ -378,7 +334,7 @@ The eight capabilities are the feature owners in the compositor: `CapabilitiesCa
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
-| Active action with focus target | Project camera | Same camera affects canvas, mockup, design layers, Photoshop UI, cursor, and brush simultaneously; deterministic motion. |
+| Active action with focus target | Project camera | Same camera affects canvas, mockup, design layers, cursor, and brush simultaneously; deterministic motion. |
 | Missing optional focus target | Focus target absent | Falls back to mapped scene center. |
 | Zoom request would crop content | Zoom parameter exceeds safe zone | Clamped to safe camera state (`SAFE_ZONE_MARGIN_RATIO` = 0.04, `SAFE_ZONE_FIT_FACTOR` = 0.92). |
 

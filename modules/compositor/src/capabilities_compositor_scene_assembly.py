@@ -30,10 +30,10 @@ from modules.compositor.src.taxonomy_compositor_vo import (
     CompositedSceneVO,
     ScreenSpaceTransform,
 )
-from modules.compositor.src.utility_photoshop_geometry import (
-    photoshop_document_rect,
-)
 from modules.compositor.src.utility_psd_loader import write_fx_clip_sidecar
+from modules.compositor.src.utility_scene_geometry import (
+    document_viewport_rect,
+)
 from modules.compositor.src.utility_scene_planes import (
     build_document_canvas_plane,
     build_workspace_background_plane,
@@ -81,7 +81,7 @@ class CapabilitiesCompositorSceneAssembly(ICompositorSceneAssemblyProtocol):
             paths.scene_tex_dir,
             scene_origin,
         )
-        runtime_document_rect = photoshop_document_rect(output_size)
+        runtime_document_rect = document_viewport_rect(output_size)
         frame_mapping = self._canvas_mapping.build_canvas_mapping(
             output_size,
             canvas_size,

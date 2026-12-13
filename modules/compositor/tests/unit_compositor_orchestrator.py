@@ -52,7 +52,6 @@ def _orchestrator() -> CompositorOrchestrator:
         animator=MagicMock(),
         canvas_mapping=MagicMock(),
         interaction_ui=MagicMock(),
-        photoshop_ui=MagicMock(),
         design_mockup=MagicMock(),
         camera_projection=MagicMock(),
     )
@@ -402,7 +401,6 @@ def _prepared_orchestrator(
         animator=animator,
         canvas_mapping=MagicMock(),
         interaction_ui=MagicMock(),
-        photoshop_ui=MagicMock(),
         design_mockup=MagicMock(),
         camera_projection=MagicMock(),
         run_planning=_RecordingRunPlanning(order, paths),

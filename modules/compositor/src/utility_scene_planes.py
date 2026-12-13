@@ -22,11 +22,11 @@ def build_workspace_background_plane(
 ) -> SceneLayer:
     """Build the opaque workspace background plane at z=-200."""
     image = Image.new("RGBA", output_size, PANEL_COLOR)
-    texture_path = texture_dir / "photoshop-background.png"
+    texture_path = texture_dir / "workspace-background.png"
     image.save(texture_path)
     return SceneLayer(
-        layer_id="photoshop-workspace-background",
-        name="Photoshop Workspace Background",
+        layer_id="workspace-background",
+        name="Workspace Background",
         kind=SceneLayerKind.CANVAS,
         texture_path=str(texture_path),
         image_data=image,
@@ -42,11 +42,11 @@ def build_document_canvas_plane(
 ) -> SceneLayer:
     """Build the document canvas plane at z=-100."""
     image = Image.new("RGBA", output_size, CANVAS_COLOR)
-    texture_path = texture_dir / "photoshop-canvas.png"
+    texture_path = texture_dir / "document-canvas.png"
     image.save(texture_path)
     return SceneLayer(
         layer_id="document-canvas",
-        name="Photoshop Document Canvas",
+        name="Document Canvas",
         kind=SceneLayerKind.CANVAS,
         texture_path=str(texture_path),
         image_data=image,
