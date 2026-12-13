@@ -22,7 +22,10 @@ import re
 
 from fastapi import Request
 
-from modules.api.src.surface_api_response_view import ApiTransportError
+from modules.api.src.surface_api_response_view import (
+    ApiErrorCode,
+    ApiTransportError,
+)
 from modules.api.src.taxonomy_system_auth_vo import (
     AUTHORIZATION_HEADER,
     CSRF_HEADER,
@@ -40,7 +43,6 @@ from modules.api.src.utility_common_auth import (
 from modules.shared.src.utility_common_request_context import (
     current_request_id,
 )
-from modules.system.src.taxonomy_system_error import SystemErrorCode
 
 #: Compiled once at import; the pattern mirrors the CORS loopback policy so
 #: the origin check and the CORS allow-list agree on which origins are local.
@@ -89,7 +91,7 @@ def authorize_mutating_request(request: Request) -> None:
     if not bearer_token_valid(_header(request, AUTHORIZATION_HEADER), expected_token):
         raise ApiTransportError(
             status_code=401,
-            code=SystemErrorCode.INPUT_UNSUPPORTED.value,
+            code=ApiErrorCode.REQUEST_INVALID.value,
             message=_unauthorized_message(
                 "missing or invalid bearer token", request_id
             ),
@@ -98,7 +100,7 @@ def authorize_mutating_request(request: Request) -> None:
     if not csrf_token_valid(_header(request, CSRF_HEADER), expected_csrf):
         raise ApiTransportError(
             status_code=403,
-            code=SystemErrorCode.INPUT_UNSUPPORTED.value,
+            code=ApiErrorCode.REQUEST_INVALID.value,
             message=_unauthorized_message("missing or invalid CSRF token", request_id),
             stage=None,
         )
@@ -109,7 +111,7 @@ def authorize_mutating_request(request: Request) -> None:
     if not _loopback_origin_ok(request):
         raise ApiTransportError(
             status_code=403,
-            code=SystemErrorCode.INPUT_UNSUPPORTED.value,
+            code=ApiErrorCode.REQUEST_INVALID.value,
             message=_unauthorized_message("cross-origin request rejected", request_id),
             stage=None,
         )

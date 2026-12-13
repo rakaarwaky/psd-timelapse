@@ -10,11 +10,6 @@ feature-specific flat ``shared/src`` system modules; the constants they read
 stay
 in Taxonomy because that is the layer that owns the import matrix, and the
 utility file imports them directly.
-
-The third helper in this file, ``hosted_profile_enabled``, is kept here too
-even though it is not a network predicate: it is the same operator switch and
-the same environment read, so splitting it across two files would make the
-single source of truth a matter of which file a caller happened to import.
 """
 
 from __future__ import annotations
@@ -25,9 +20,7 @@ from collections.abc import Mapping
 # Utility may import only Taxonomy (AES201). These constants are the shared
 # vocabulary; the helpers are the behaviour.
 from modules.api.src.taxonomy_system_utility_vo import (
-    _TRUTHY_VALUES,
     API_CORS_ORIGINS_ENV_VAR,
-    HOSTED_PROFILE_ENV_VAR,
     LOOPBACK_API_HOSTS,
     WILDCARD_HOSTS,
 )
@@ -39,14 +32,6 @@ def is_loopback_host(host: str) -> bool:
     if normalized in WILDCARD_HOSTS:
         return False
     return normalized in LOOPBACK_API_HOSTS or normalized.startswith("127.")
-
-
-def hosted_profile_enabled(
-    environ: Mapping[str, str] | None = None,
-) -> bool:
-    """Return True when the operator approved serving beyond loopback."""
-    source = os.environ if environ is None else environ
-    return source.get(HOSTED_PROFILE_ENV_VAR, "").strip().lower() in (_TRUTHY_VALUES)
 
 
 def extra_cors_origins(
@@ -69,9 +54,7 @@ def extra_cors_origins(
 
 
 __all__ = [
-    "HOSTED_PROFILE_ENV_VAR",
     "WILDCARD_HOSTS",
     "extra_cors_origins",
-    "hosted_profile_enabled",
     "is_loopback_host",
 ]
