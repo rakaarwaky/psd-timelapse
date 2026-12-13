@@ -71,16 +71,6 @@ State: Done — FR-001..FR-005 shipped and green. Current gate: `uv run --python
 | Risk | None |
 | Updated | 2026-11-24 |
 
-### FR-COMPOSITOR-007: ~~Compositor debug protocol~~ (moved to `modules/debug`)
-
-| Aspect | Detail |
-|--------|--------|
-| State | Moved |
-| Done | The debug capability was extracted into `modules/debug/` as a first-class member. See [modules/debug/BACKLOG.md](../debug/BACKLOG.md) for its task tracking. The compositor no longer owns any debug code.
-| In Progress | None |
-| Risk | None |
-| Updated | 2026-11-25 |
-
 ### FR-COMPOSITOR-008: Compositor frame composition
 
 | Aspect | Detail |
