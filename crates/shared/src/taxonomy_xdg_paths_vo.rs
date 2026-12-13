@@ -15,23 +15,12 @@ use crate::taxonomy_common_constant::APP_NAME;
 use crate::taxonomy_transport_constant::RUN_FOLDER_TIMESTAMP_FORMAT;
 
 fn home_dir_from_env(env_map: Option<&HashMap<String, String>>) -> PathBuf {
-    let from_map = env_map
-        .and_then(|map| map.get("HOME"))
-        .map(|value| value.trim())
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from);
-    if let Some(path) = from_map {
-        return path;
+    let raw = env_value(env_map, "HOME");
+    if raw.is_empty() {
+        PathBuf::from(".")
+    } else {
+        PathBuf::from(raw)
     }
-    if env_map.is_none()
-        && let Ok(value) = env::var("HOME")
-    {
-        let trimmed = value.trim();
-        if !trimmed.is_empty() {
-            return PathBuf::from(trimmed);
-        }
-    }
-    PathBuf::from(".")
 }
 
 fn env_value(env_map: Option<&HashMap<String, String>>, key: &str) -> String {
@@ -83,21 +72,10 @@ fn get_xdg_dirs(
 }
 
 /// Linux XDG Base Directory specification paths.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct XDGPaths {
-    /// Application directory leaf name (defaults to `APP_NAME`).
-    pub app_name: String,
-}
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct XDGPaths;
 
 impl XDGPaths {
-    /// Construct an `XDGPaths` descriptor using the default `APP_NAME`.
-    #[must_use]
-    pub fn new() -> Self {
-        Self {
-            app_name: String::from(APP_NAME),
-        }
-    }
-
     /// `~/.config/psd-timelapse/` — Configuration files.
     #[must_use]
     pub fn config_dir() -> PathBuf {
@@ -159,13 +137,25 @@ impl XDGPaths {
     /// `~/.local/share/psd-timelapse/venv/` — Legacy isolated Python virtual environment.
     #[must_use]
     pub fn venv_dir() -> PathBuf {
-        Self::data_dir().join("venv")
+        Self::venv_dir_with_env(None)
+    }
+
+    /// Resolve `venv_dir` from an explicit environment map.
+    #[must_use]
+    pub fn venv_dir_with_env(env_map: Option<&HashMap<String, String>>) -> PathBuf {
+        Self::data_dir_with_env(env_map).join("venv")
     }
 
     /// `<data_dir>/manifest/` — Manifests for renders without a PSD stem.
     #[must_use]
     pub fn manifest_dir() -> PathBuf {
-        Self::data_dir().join("manifest")
+        Self::manifest_dir_with_env(None)
+    }
+
+    /// Resolve `manifest_dir` from an explicit environment map.
+    #[must_use]
+    pub fn manifest_dir_with_env(env_map: Option<&HashMap<String, String>>) -> PathBuf {
+        Self::data_dir_with_env(env_map).join("manifest")
     }
 
     /// `~/.cache/psd-timelapse/` — Temporary rendered frames and intermediate files.
