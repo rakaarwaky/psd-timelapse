@@ -11,7 +11,7 @@ The Web API Transport surface is the local HTTP boundary for PSD Timelapse. It e
 | Variant | Use case | Token | Value |
 |---------|----------|-------|-------|
 | Error envelope | Every failure across all routes | `envelope.error` | `{"error": {"code": str, "message": str, "stage": str \| null}}`; emitted by `surface_api_response_view.error_envelope` |
-| ApiErrorCode | Transport-level codes the System taxonomy does not own | `error.code` | `REQUEST_INVALID`, `RUN_NOT_FOUND`, `CONTROLLER_ERROR`, `UNSUPPORTED_OPERATION` (`surface_api_response_view.ApiErrorCode`) |
+| ApiErrorCode | Transport-level codes the System taxonomy does not own | `error.code` | `REQUEST_INVALID`, `RUN_NOT_FOUND`, `CONTROLLER_ERROR` (`surface_api_response_view.ApiErrorCode`) |
 | Status mapping | How a controller code becomes HTTP | `status.for-code` | `ACTIVE_JOB_CONFLICT`→409, `INPUT_MISSING`/`INPUT_UNSUPPORTED`/`CONFIG_INVALID`/`VALIDATION_FAILED`→400, `OUTPUT_UNAVAILABLE`→409, otherwise 500 |
 | Framework failures | Starlette-generated 4xx/5xx without an `ApiTransportError` | `envelope.framework` | `error_envelope_for_status`: 404→`RUN_NOT_FOUND`, other 4xx→`REQUEST_INVALID`, 5xx→`CONTROLLER_ERROR` |
 | Unmapped failure | Any unhandled exception | `envelope.unexpected` | `CONTROLLER_ERROR` envelope; raw text only on loopback, otherwise `Internal error {request_id}` (hosted profile) |

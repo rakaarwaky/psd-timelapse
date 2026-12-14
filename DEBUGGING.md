@@ -125,7 +125,7 @@ psd-timelapse debug cursor fixtures/sycan-front-shirt.psd --frame 50 --output-di
 
 ## 🏛️ Architecture & Module Organization
 
-The layer model behind these files: [ARCHITECTURE.md](ARCHITECTURE.md). The naming, import, and orphan checks CI enforces: [.agents/rules/RULES_AES.md](.agents/rules/RULES_AES.md).
+The layer model behind these files: [ARCHITECTURE.md](ARCHITECTURE.md). The rule index and severities for naming, import, orphan, and document checks live there and are enforced by `lint-arwaky-cli`.
 
 All debugging utilities adhere to the **Agentic Engineering System (AES)** standard. AES702 keeps feature `src/` folders to `capabilities_*` and `agent_*` files. The debug feature is owned by `modules/debug/`, which composes the visual-debug surface via `DebugContainer` (AES505) and `DebugOrchestrator` (AES402):
 
@@ -133,7 +133,7 @@ All debugging utilities adhere to the **Agentic Engineering System (AES)** stand
 modules/
 ├── cli/
 │   ├── src/
-│   │   └── surface_cli_debug_command.py     # Smart Surface: DebugCommand (mockup, ui, cursor, inspect)
+│   │   └── surface_cli_debug_command.py     # Smart Surface: DebugCommand (mockup, cursor, inspect)
 │   └── tests/
 │       └── test_cli_debug_command.py         # Automated acceptance & unit tests
 └── debug/

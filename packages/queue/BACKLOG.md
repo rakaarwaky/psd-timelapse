@@ -1,8 +1,7 @@
 # Feature Backlog: Web UI queue
 
-FRD: [FRD.md](FRD.md)
+DESIGN: [DESIGN.md](DESIGN.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
-AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
 Last Updated: 2026-12-06
 
 ## Progress Overview

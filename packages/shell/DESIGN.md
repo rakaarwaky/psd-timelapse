@@ -14,13 +14,9 @@ surface and carries no business logic (AES406 passive).
 
 PSD Timelapse converts PSD layer trees into MP4 renders through a sequential
 pipeline (Scripting → Animator → Compositor → Renderer). The Web UI is
-organized as vertical feature units under `packages/`: `shared/`, `shell/`,
-`input/`, `config/`, `run/`, `progress/`, `errors/`, `output/`.
+organized as vertical feature units under `packages/`: `auth/`, `client/`, `footer/`, `gallery/`, `header/`, `home/`, `psd/`, `queue/`, `shared/`, `shell/`, `studio/`.
 
-**Current state.** The shell unit is scaffolded with `surface_shell_layout.tsx`
-but is not yet consumed by `root_web_main_entry.ts`. The 3 app pages (queue,
-gallery, studio) duplicate the `div.pt-app-page` + `HeaderMenu` + `Footer`
-boilerplate in their route branches.
+**Current state.** The shell unit is consumed by `root_web_main_entry.ts` wrapping the queue, gallery, and studio pages. The homepage keeps its own `HomepagePageLayout` which already serves as the homepage shell.
 
 **Pain points.** Every app page repeats the same header/footer wiring. Adding
 a shared chrome change (e.g. a new nav link, a status indicator) requires
@@ -28,7 +24,7 @@ editing 3+ route branches.
 
 **Proposed solution.** Create `packages/shell/` as a surface-dominated feature
 unit with `src/surface_shell_layout.tsx` (passive `layout` role), a `tests/`
-tree, and the standard doc trio (`FRD.md`, `BACKLOG.md`, `DESIGN.md`). The
+tree, and the standard doc trio (`DESIGN.md`, `BACKLOG.md`). The
 shell surface is passive: it receives header, hero, content, and footer
 ReactNode slots purely through props, renders the glassmorphism frame, and
 translates no user gestures — it holds zero logic (AES406). It wires into the

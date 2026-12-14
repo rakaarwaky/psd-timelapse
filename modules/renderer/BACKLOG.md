@@ -2,12 +2,11 @@
 
 FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
-AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
-Last Updated: 2026-11-25
+Last Updated: 2026-12-14
 
 ## Progress Overview
 
-State: Done — FR-RENDERER-001..FR-RENDERER-005 shipped. Local CPU subset: 113 passed, 21 skipped, 2 EGL probes deselected; renderer CI shard passed in run 45383796357. Native surfaceless EGL: Nightly GPU job 138409831280 passed all 14 GPU-path tests. Current gate at HEAD: `uv run --python 3.14 python -m pytest modules/renderer/tests -q` → 125 passed, 10 skipped (2026-11-25). Note: pre-existing unrelated failure in regression_renderer_golden_frame_pixel_diff.py (GPU pipeline size mismatch) is tracked in #448; gate status: known-broken on GPU pipeline size in regression test, excluded from this roll-up's pass/fail gate.
+State: Done — FR-RENDERER-001..FR-RENDERER-004 shipped. Local CPU subset: 113 passed, 21 skipped, 2 EGL probes deselected; renderer CI shard passed in run 45383796357. Native surfaceless EGL: Nightly GPU job 138409831280 passed all 14 GPU-path tests. Current gate at HEAD: `uv run --python 3.14 python -m pytest modules/renderer/tests -q` → 125 passed, 10 skipped (2026-11-25). Note: pre-existing unrelated failure in regression_renderer_golden_frame_pixel_diff.py (GPU pipeline size mismatch) is tracked in #448; gate status: known-broken on GPU pipeline size in regression test, excluded from this roll-up's pass/fail gate.
 
 ## Backlog Status
 

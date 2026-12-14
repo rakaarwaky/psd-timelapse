@@ -65,6 +65,5 @@ DT-SHARED-001..DT-SHARED-005 shipped and green â€” `pytest modules/shared -q` â†
 | Artifact | Purpose | Link |
 |----------|---------|------|
 | PRD | Business goals and scope | [PRD.md](../../PRD.md) |
-| FRD | Functional requirement specification | [FRD.md](FRD.md) |
 | Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |

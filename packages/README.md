@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-A single web UI for operating the PSD → MP4 pipeline, organised as feature units under `packages/`: `shared/` (API client, state hook, wire VOs, styles), `shell/`, `input/`, `config/`, `run/`, `progress/`, `errors/`, and `output/` are built for the **local** profile; `auth/`, `tenant/`, `upload/`, and `jobs/` are spec-only units for the **hosted** profile (P3, unbuilt). It is a control and observability surface only: every displayed value mirrors the API; the browser never touches Scripting, Animator, Compositor, Renderer, or FFmpeg internals, parses no PSD, and stores no secrets. Stack: Vite + TypeScript + React 19.
+A single web UI for operating the PSD → MP4 pipeline, organised as feature units under `packages/`: `auth/` (login surface), `client/` (typed HTTP/SSE client), `footer/`, `gallery/`, `header/`, `home/`, `psd/` (client-side PSD parser), `queue/`, `shared/` (styles, tokens, session utilities), `shell/` (shared page layout), and `studio/` (interactive workspace). It is a control and observability surface only: every displayed value mirrors the API; the browser never touches Scripting, Animator, Compositor, Renderer, or FFmpeg internals, stores no secrets, and parses no PSD bytes beyond what the `psd/` package exposes. Stack: Vite + TypeScript + React 19.
 
 ## Prerequisites
 
@@ -11,7 +11,7 @@ A single web UI for operating the PSD → MP4 pipeline, organised as feature uni
 
 ## Reference
 
-PRD.md wins on ambiguity. Architecture: this unit follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
+PRD.md wins on ambiguity. Architecture: this unit follows the AES layer model in [ARCHITECTURE.md](../ARCHITECTURE.md). The AES rule index in that file is enforced by `lint-arwaky-cli`.
 
 ## Quick Start
 

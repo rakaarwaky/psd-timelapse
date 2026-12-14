@@ -10,7 +10,7 @@ The CLI surface is the local operator boundary for PSD Timelapse. A human or a s
 
 | Variant | Use case | Token | Value |
 |---------|----------|-------|-------|
-| Default command | Classic path (`render`, `job`, `debug`, `account`, `init`, `studio`) | `entry.command` | One positional command plus flags; each dispatch handler owns its argument list |
+| Default command | Classic path (`render`, `job`, `debug`, `scripting`, `animator`, `account`, `init`, `studio`) | `entry.command` | One positional command plus flags; each dispatch handler owns its argument list |
 | Unknown command | Unrecognized first positional | `entry.unknown` | `CliErrorCode.UNKNOWN_COMMAND` envelope, exit `2` |
 | Help flag | `-h` or `--help` at top level | `entry.help` | Print the full `USAGE` block listing commands and flags, exit `0` |
 | No arguments | Bare invocation | `entry.studio` | Launch the interactive studio (DS-CLI-005) |
@@ -20,12 +20,12 @@ The CLI surface is the local operator boundary for PSD Timelapse. A human or a s
 
 | Variant | Use case | Token | Value |
 |---------|----------|-------|-------|
-| Input flag | PSD source path (required) | `flag.input` | `-i` / `--input <path>`; applies to `render start` |
-| Output flag | Destination path override (optional) | `flag.output` | `-o` / `--output <path>`; applies to `render start`, `debug ui`, `debug cursor`, `debug mockup` |
+| Input flag | PSD source path (required) | `flag.input` | `-i` / `--input <path>`; applies to `render` |
+| Output flag | Destination path override (optional) | `flag.output` | `-o` / `--output <path>`; applies to `render`, `debug cursor`, `debug mockup` |
 | Debug frame | Target frame for debug renders | `flag.frame` | `-f <int>` (default `0`) |
 | Config path | Render configuration file | `flag.config` | `--config <path>` or `--config=<path>`; precedence: explicit flag over `$PSD_TIMELAPSE_CONFIG`; absent value is `CliUsageError` |
 | Job ID | Target job for status/cancel | `flag.job-id` | `--id <run-id>`; applies to `job status`, `job cancel` |
-| Wait flag | Poll progress until terminal | `flag.wait` | `--wait` on `render start`; streams progress in terminal |
+| Wait flag | Poll progress until terminal | `flag.wait` | `--wait` on `render`; streams progress in terminal |
 | JSON mode | Machine-readable stdout | `flag.json` | `-j` / `--json`; implicitly on for `job` subcommands |
 | Contact sheet | Generate contact sheet strip | `flag.contact-sheet` | `--contact-sheet` on `debug mockup` |
 | Unknown flag | Unrecognized `-` prefixed token | `flag.unknown` | `CliUsageError` naming the flag and the command usage, exit `2` |
@@ -80,10 +80,10 @@ The CLI surface is the local operator boundary for PSD Timelapse. A human or a s
 
 | Variant | Use case | Token | Value |
 |---------|----------|-------|-------|
-| Queue on conflict | Second `render start` while one is active | `queue.conflict` | New request appended to in-memory FIFO queue; returns queued handle with `queued=True` |
+| Queue on conflict | Second `render` while one is active | `queue.conflict` | New request appended to in-memory FIFO queue; returns queued handle with `queued=True` |
 | Drain on completion | Active run reaches terminal state | `queue.drain` | Next queued job starts automatically; `_drain_queue` called from `_publish_terminal` under the lock |
 | Cancel queued | `job cancel --id <queued-id>` | `queue.cancel` | Removes the job from the queue; returns `cancelled=True` |
-| List all | `job list` | `queue.list` | Returns queued + active + terminal runs, oldest first (by `started_at` / `queued_at`) |
+| List all | `job list` | `queue.list` | Returns queued + active + terminal runs, newest first (by `started_at` / `queued_at`) |
 
 ## Reference
 
