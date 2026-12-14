@@ -3,13 +3,16 @@
 //! Transports Scripting validation without starting a render or touching
 //! controller state, per FRD §FR-002.
 
-use std::path::Path;
-use std::sync::Arc;
-
 use axum::Json;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
+use std::path::Path;
+use std::sync::Arc;
 
+use crate::surface_api_auth_controller::authorize_mutating_request;
+use crate::surface_api_controller::ApiJson;
+use crate::surface_api_response_view::{ApiTransportError, inspect_payload};
+use crate::surface_api_schema_view::{InspectRequest, InspectResponse};
 use psd_scripting::contract_scripting_aggregate::ScriptingAggregate;
 use psd_scripting::taxonomy_scripting_error::ScriptingError;
 use psd_scripting::taxonomy_scripting_vo::{ScriptingOperationVO, ScriptingRequestVO};
@@ -17,10 +20,6 @@ use psd_shared::taxonomy_path_vo::PsdFilePathVO;
 use psd_shared::taxonomy_pipeline_state_vo::PipelineStage;
 use psd_shared::utility_common_auth::has_parent_traversal;
 use psd_system::taxonomy_system_error::SystemErrorCode;
-
-use crate::surface_api_auth_controller::authorize_mutating_request;
-use crate::surface_api_response_view::{ApiTransportError, inspect_payload};
-use crate::surface_api_schema_view::{InspectRequest, InspectResponse};
 
 /// Expose Scripting input validation as one transport operation.
 #[derive(Clone)]
@@ -157,13 +156,15 @@ fn map_scripting_error(err: ScriptingError) -> ApiTransportError {
     responses(
         (status = 200, description = "Validated PSD inspection summary", body = InspectResponse),
         (status = 400, description = "Invalid or missing PSD", body = crate::surface_api_schema_view::ErrorResponse),
+        (status = 401, description = "Unauthorized", body = crate::surface_api_schema_view::ErrorResponse),
+        (status = 403, description = "Forbidden (CSRF or cross-origin)", body = crate::surface_api_schema_view::ErrorResponse),
         (status = 500, description = "Unexpected controller failure", body = crate::surface_api_schema_view::ErrorResponse)
     )
 )]
 pub async fn inspect_handler(
     State(controller): State<InspectController>,
     headers: HeaderMap,
-    Json(request): Json<InspectRequest>,
+    ApiJson(request): ApiJson<InspectRequest>,
 ) -> Result<Json<InspectResponse>, ApiTransportError> {
     let response =
         tokio::task::spawn_blocking(move || controller.inspect_input(&headers, &request))

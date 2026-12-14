@@ -103,7 +103,7 @@ async fn e2e_post_render_then_sse_then_download_mp4() {
         config,
         runs: Mutex::new(HashMap::new()),
     });
-    let scripting = ApiContainer::new(None).scripting().clone();
+    let scripting = psd_api::root_api_container::default_scripting();
     let app = ApiContainer::with_aggregates(system, scripting).router();
 
     let start_resp = app
@@ -116,7 +116,10 @@ async fn e2e_post_render_then_sse_then_download_mp4() {
                 .body(Body::from(
                     serde_json::json!({
                         "input_path": PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                            .join("../../fixtures/fx-hoodie.psd")
+                            .parent()
+                            .and_then(|p| p.parent())
+                            .expect("repo root")
+                            .join("fixtures/fx-hoodie.psd")
                             .to_string_lossy()
                     })
                     .to_string(),
@@ -154,6 +157,27 @@ async fn e2e_post_render_then_sse_then_download_mp4() {
         .to_bytes();
     let sse_text = String::from_utf8_lossy(&sse_bytes);
     assert!(sse_text.contains("event: terminal"));
+
+    let meta_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/renders/{run_id}/output/meta"))
+                .body(Body::empty())
+                .expect("req"),
+        )
+        .await
+        .expect("meta");
+    assert_eq!(meta_resp.status(), StatusCode::OK);
+    let meta_bytes = meta_resp
+        .into_body()
+        .collect()
+        .await
+        .expect("collect")
+        .to_bytes();
+    let meta_json: Value = serde_json::from_slice(&meta_bytes).expect("json");
+    assert_eq!(meta_json["available"], true);
+    assert!(meta_json["size_bytes"].as_u64().unwrap_or(0) > 0);
 
     let dl_resp = app
         .oneshot(

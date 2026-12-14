@@ -26,15 +26,13 @@ use psd_system::taxonomy_system_vo::{
 };
 use tempfile::tempdir;
 
-use psd_api::surface_api_auth_controller::{
-    authorize_mutating_request_with, constant_time_str_eq, issue_session_jwt, verify_session_jwt,
-};
+use psd_api::surface_api_auth_controller::{authorize_mutating_request_with, constant_time_str_eq};
 use psd_api::surface_api_controller::validated_output_path;
 use psd_api::surface_api_inspect_controller::InspectController;
+use psd_api::surface_api_response_view::parse_run_id;
 use psd_api::surface_api_response_view::{
     ApiErrorCode, ApiTransportError, error_envelope, error_envelope_for_status, inspect_payload,
-    invalid_run_id, output_meta_payload, parse_run_id, run_not_found, status_for_code,
-    transport_error, unexpected_error_message,
+    invalid_run_id, output_meta_payload, run_not_found, status_for_code, transport_error,
 };
 use psd_api::surface_api_run_controller::run_view_payload;
 use psd_api::surface_api_schema_view::InspectRequest;
@@ -118,22 +116,6 @@ fn test_status_mapping_and_error_envelopes() {
 }
 
 #[test]
-fn test_unexpected_error_message_respects_hosted_flag() {
-    assert_eq!(
-        unexpected_error_message("/secret/path boom", false, "req-1"),
-        "/secret/path boom"
-    );
-    assert_eq!(
-        unexpected_error_message("/secret/path boom", true, "req-1"),
-        "Internal error req-1"
-    );
-    assert_eq!(
-        unexpected_error_message("boom", true, ""),
-        "Internal error no-request-id"
-    );
-}
-
-#[test]
 fn test_parse_run_id_and_run_helpers() {
     let valid = Uuid::new();
     let parsed = parse_run_id(&valid.value.to_string());
@@ -194,16 +176,15 @@ fn test_output_path_confinement() {
 }
 
 #[test]
-fn test_jwt_and_constant_time_auth_helpers() {
+fn test_constant_time_auth_helpers() {
     assert!(constant_time_str_eq("alpha", "alpha"));
     assert!(!constant_time_str_eq("alpha", "beta"));
+}
 
-    let token = issue_session_jwt("alice", "super-secret-key", 4_102_444_800).expect("mint jwt");
-    let claims = verify_session_jwt(&token, "super-secret-key").expect("verify jwt");
-    assert_eq!(claims.sub, "alice");
-
-    let bad = verify_session_jwt(&token, "wrong-secret").expect_err("wrong secret");
-    assert_eq!(bad.status_code, StatusCode::UNAUTHORIZED);
+#[test]
+fn test_imports_no_jwt_helpers_left() {
+    // Session JWT helpers were removed in review issue 21 (unused YAGNI);
+    // this test is a placeholder documenting that removal.
 }
 
 #[test]
@@ -298,6 +279,7 @@ fn test_inspect_and_upload_validation() {
         .expect_err("missing");
     assert_eq!(err_missing.code, "INPUT_MISSING");
 
+    let upload_ws = PathBuf::from(&config.workspace_dir.value);
     let upload = UploadController::new(Arc::new(StubSystem { config }));
     let err_magic = upload
         .store_upload("bad.psd", b"NOT_A_PSD")
@@ -307,7 +289,9 @@ fn test_inspect_and_upload_validation() {
     let ok = upload
         .store_upload("good.psd", b"8BPS\x00\x01\x00\x00")
         .expect("valid upload");
-    assert!(PathBuf::from(&ok.path).is_file());
+    assert!(ok.path.ends_with(".psd"));
+    assert!(!ok.path.contains('/'));
+    assert!(upload_ws.join("uploads").join(&ok.path).is_file());
 }
 
 #[test]

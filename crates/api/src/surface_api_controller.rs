@@ -6,23 +6,21 @@
 //! "message", "stage"}}`.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, LazyLock};
+use std::sync::Arc;
 
+use axum::Router;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{DefaultBodyLimit, FromRequest, Path as AxumPath, Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
 use axum::middleware;
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{get, post};
-use axum::{Router, body::Body};
-use regex::Regex;
 use serde::de::DeserializeOwned;
 use tower_http::cors::{AllowOrigin, Any, CorsLayer};
 use utoipa::OpenApi;
 
 use psd_scripting::contract_scripting_aggregate::ScriptingAggregate;
-use psd_shared::taxonomy_common_vo::FilePath;
-use psd_shared::taxonomy_logging_constant::LOGGER_NAME;
+use psd_shared::taxonomy_common_vo::{FilePath, Uuid};
 use psd_shared::taxonomy_path_vo::PsdFilePathVO;
 use psd_shared::taxonomy_pipeline_state_vo::PipelineStage;
 use psd_shared::taxonomy_xdg_paths_vo::XDGPaths;
@@ -30,7 +28,7 @@ use psd_shared::utility_common_auth::{
     configured_auth_token, configured_auth_username, configured_password_hash, login_configured,
     verify_password,
 };
-use psd_shared::utility_common_network::{extra_cors_origins, hosted_profile_enabled};
+use psd_shared::utility_common_network::extra_cors_origins;
 use psd_shared::utility_common_output_policy::{
     any_output_allowed, resolve_for_write, under_managed_root,
 };
@@ -39,7 +37,9 @@ use psd_system::taxonomy_system_error::{SystemControllerError, SystemErrorCode};
 use psd_system::taxonomy_system_request_vo::SystemRequestVO;
 use psd_system::taxonomy_system_vo::{MessageVO, RenderRequestVO};
 
-use crate::surface_api_auth_controller::{authorize_mutating_request, constant_time_str_eq};
+use crate::surface_api_auth_controller::{
+    authorize_mutating_request, constant_time_str_eq, is_loopback_origin,
+};
 use crate::surface_api_events_controller::{
     __path_events_handler, EventsController, events_handler,
 };
@@ -50,11 +50,11 @@ use crate::surface_api_output_controller::{
     __path_download_output_handler, __path_output_meta_handler, OutputController,
     download_output_handler, output_meta_handler,
 };
-use crate::surface_api_request_controller::{current_async_request_id, request_id_middleware};
+use crate::surface_api_request_controller::request_id_middleware;
 use crate::surface_api_response_view::{
     ApiErrorCode, ApiTransportError, config_payload, error_envelope_for_status, invalid_run_id,
     parse_run_id, progress_payload, run_handle_payload, run_not_found, run_result_payload,
-    transport_error, transport_error_from_controller, unexpected_error_message,
+    transport_error, transport_error_from_controller, validate_input_path,
 };
 use crate::surface_api_run_controller::{
     __path_get_view_handler, __path_list_runs_handler, RunViewController, get_view_handler,
@@ -70,10 +70,7 @@ use crate::surface_api_schema_view::{
 use crate::surface_api_upload_controller::{
     __path_upload_handler, MAX_UPLOAD_BYTES, UploadController, upload_handler,
 };
-use crate::taxonomy_api_utility_vo::{ALLOW_ANY_OUTPUT_ENV_VAR, LOOPBACK_ORIGIN_REGEX};
-
-static LOOPBACK_ORIGIN: LazyLock<Option<Regex>> =
-    LazyLock::new(|| Regex::new(&format!("^(?:{LOOPBACK_ORIGIN_REGEX})$")).ok());
+use crate::taxonomy_api_utility_vo::ALLOW_ANY_OUTPUT_ENV_VAR;
 
 /// OpenAPI 3.0 document for the PSD Timelapse API.
 #[derive(OpenApi)]
@@ -226,10 +223,8 @@ impl ApiController {
             .allow_origin(AllowOrigin::predicate(
                 move |origin: &HeaderValue, _parts| {
                     origin.to_str().is_ok_and(|value| {
-                        let is_loopback = LOOPBACK_ORIGIN
-                            .as_ref()
-                            .is_some_and(|re| re.is_match(value));
-                        is_loopback || extra_origins.iter().any(|allowed| allowed == value)
+                        is_loopback_origin(value)
+                            || extra_origins.iter().any(|allowed| allowed == value)
                     })
                 },
             ))
@@ -319,6 +314,7 @@ impl ApiController {
         authorize_mutating_request(headers)?;
         let managed_dirs = self.managed_output_dirs();
         let output_path = validated_output_path(request.output_path.as_deref(), &managed_dirs)?;
+        validate_input_path(&request.input_path)?;
 
         let mut render_req = RenderRequestVO::new(PsdFilePathVO::new(request.input_path.clone()))
             .map_err(|err| transport_error(&err))?;
@@ -362,7 +358,7 @@ impl ApiController {
         let response = self
             .orchestrator
             .execute(SystemRequestVO::get_progress(Some(identifier)))
-            .map_err(|_| run_not_found(run_id))?;
+            .map_err(|err| transport_error(&err))?;
         let snapshot = response.progress.ok_or_else(|| run_not_found(run_id))?;
         Ok(progress_payload(&snapshot))
     }
@@ -377,18 +373,44 @@ impl ApiController {
         let response = self
             .orchestrator
             .execute(SystemRequestVO::get_run_result(Some(identifier)))
-            .map_err(|_| run_not_found(run_id))?;
+            .map_err(|err| transport_error(&err))?;
         let result = response.result.ok_or_else(|| run_not_found(run_id))?;
         Ok(run_result_payload(&result))
+    }
+
+    /// Return true when the controller tracks a terminal result or active snapshot for the run.
+    fn run_known(&self, run_id: Uuid) -> bool {
+        let has_result = self
+            .orchestrator
+            .execute(SystemRequestVO::get_run_result(Some(run_id)))
+            .ok()
+            .and_then(|resp| resp.result)
+            .is_some();
+        if has_result {
+            return true;
+        }
+        self.orchestrator
+            .execute(SystemRequestVO::get_progress(Some(run_id)))
+            .ok()
+            .and_then(|resp| resp.progress)
+            .is_some_and(|snap| snap.run_id == run_id)
     }
 
     /// Request cancellation of one run.
     ///
     /// # Errors
     ///
-    /// Returns `ApiTransportError` on invalid `run_id` or controller failure.
-    pub fn cancel_render(&self, run_id: &str) -> Result<CancelResponse, ApiTransportError> {
+    /// Returns `ApiTransportError` on auth failure, invalid `run_id` or controller failure.
+    pub fn cancel_render(
+        &self,
+        headers: &HeaderMap,
+        run_id: &str,
+    ) -> Result<CancelResponse, ApiTransportError> {
+        authorize_mutating_request(headers)?;
         let identifier = parse_run_id(run_id).ok_or_else(|| invalid_run_id(run_id))?;
+        if !self.run_known(identifier) {
+            return Err(run_not_found(run_id));
+        }
         let response = self
             .orchestrator
             .execute(SystemRequestVO::cancel_render(Some(identifier)))
@@ -402,8 +424,13 @@ impl ApiController {
     ///
     /// # Errors
     ///
-    /// Returns `ApiTransportError` on invalid/unknown `run_id` or active job conflict.
-    pub fn retry_render(&self, run_id: &str) -> Result<RunHandleResponse, ApiTransportError> {
+    /// Returns `ApiTransportError` on auth failure, invalid/unknown `run_id` or active job conflict.
+    pub fn retry_render(
+        &self,
+        headers: &HeaderMap,
+        run_id: &str,
+    ) -> Result<RunHandleResponse, ApiTransportError> {
+        authorize_mutating_request(headers)?;
         let identifier = parse_run_id(run_id).ok_or_else(|| invalid_run_id(run_id))?;
         let response = self
             .orchestrator
@@ -509,16 +536,6 @@ async fn fallback_handler() -> Response {
     (StatusCode::NOT_FOUND, Json(envelope)).into_response()
 }
 
-/// Format an unexpected internal error while hiding internals on hosted profiles.
-#[must_use]
-pub fn format_unexpected_error(detail: &str) -> Response {
-    let request_id = current_async_request_id();
-    tracing::error!(target: LOGGER_NAME, "unhandled-api-error: {}", detail);
-    let msg = unexpected_error_message(detail, hosted_profile_enabled(), &request_id);
-    let envelope = error_envelope_for_status(StatusCode::INTERNAL_SERVER_ERROR, &msg);
-    (StatusCode::INTERNAL_SERVER_ERROR, Json(envelope)).into_response()
-}
-
 /// Axum handler for `GET /api/health`.
 #[utoipa::path(
     get,
@@ -576,6 +593,8 @@ pub async fn login_handler(
     responses(
         (status = 200, description = "Accepted render handle", body = RunHandleResponse),
         (status = 400, description = "Malformed request or disallowed output path", body = ErrorResponse),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 403, description = "Forbidden (CSRF or cross-origin)", body = ErrorResponse),
         (status = 409, description = "Active job conflict", body = ErrorResponse),
         (status = 500, description = "Unexpected controller failure", body = ErrorResponse)
     )
@@ -634,14 +653,17 @@ pub async fn get_progress_handler(
     responses(
         (status = 200, description = "Cancellation status", body = CancelResponse),
         (status = 400, description = "Malformed run id", body = ErrorResponse),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 403, description = "Forbidden (CSRF or cross-origin)", body = ErrorResponse),
         (status = 404, description = "Unknown run", body = ErrorResponse)
     )
 )]
 pub async fn cancel_render_handler(
     State(controller): State<ApiController>,
+    headers: HeaderMap,
     AxumPath(run_id): AxumPath<String>,
 ) -> Result<Json<CancelResponse>, ApiTransportError> {
-    controller.cancel_render(&run_id).map(Json)
+    controller.cancel_render(&headers, &run_id).map(Json)
 }
 
 /// Axum handler for `POST /api/renders/{run_id}/retry`.
@@ -652,16 +674,16 @@ pub async fn cancel_render_handler(
     responses(
         (status = 200, description = "Retried render handle", body = RunHandleResponse),
         (status = 400, description = "Malformed run id", body = ErrorResponse),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 403, description = "Forbidden (CSRF or cross-origin)", body = ErrorResponse),
         (status = 404, description = "Unknown run", body = ErrorResponse),
         (status = 409, description = "Active job conflict", body = ErrorResponse)
     )
 )]
 pub async fn retry_render_handler(
     State(controller): State<ApiController>,
+    headers: HeaderMap,
     AxumPath(run_id): AxumPath<String>,
 ) -> Result<Json<RunHandleResponse>, ApiTransportError> {
-    controller.retry_render(&run_id).map(Json)
+    controller.retry_render(&headers, &run_id).map(Json)
 }
-
-/// Unused helper type alias to keep `Body` import used if needed in future middleware.
-pub type ApiBody = Body;

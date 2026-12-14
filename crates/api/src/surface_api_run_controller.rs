@@ -12,15 +12,15 @@ use axum::extract::{Path as AxumPath, State};
 
 use psd_shared::taxonomy_common_vo::Uuid;
 use psd_system::contract_system_aggregate::ISystemAggregate;
+use psd_system::taxonomy_system_error::SystemDomainError;
 use psd_system::taxonomy_system_request_vo::SystemRequestVO;
 use psd_system::taxonomy_system_vo::{ProgressSnapshotVO, RunResultVO};
 
 use crate::surface_api_response_view::{
-    ApiTransportError, invalid_run_id, parse_run_id, run_not_found, transport_error,
+    ApiTransportError, invalid_run_id, parse_run_id, run_error_detail, run_not_found,
+    transport_error,
 };
-use crate::surface_api_schema_view::{
-    ListRunsItemResponse, RunErrorDetail, RunListResponse, RunViewResponse,
-};
+use crate::surface_api_schema_view::{ListRunsItemResponse, RunListResponse, RunViewResponse};
 
 /// Expose one combined view of a run's state, progress, and evidence.
 #[derive(Clone)]
@@ -63,31 +63,33 @@ impl RunViewController {
     ///
     /// # Errors
     ///
-    /// Returns `ApiTransportError` when `run_id` is invalid (400) or unknown (404).
+    /// Returns `ApiTransportError` when `run_id` is invalid (400), unknown (404),
+    /// or when the System aggregate fails with a genuine error.
     pub fn get_view(&self, run_id: &str) -> Result<RunViewResponse, ApiTransportError> {
         let identifier = parse_run_id(run_id).ok_or_else(|| invalid_run_id(run_id))?;
-        let result = self
+        let result_response = self
             .orchestrator
             .execute(SystemRequestVO::get_run_result(Some(identifier)))
-            .ok()
-            .and_then(|resp| resp.result);
-        let snapshot = self.snapshot_for(identifier);
+            .map_err(|err| transport_error(&err))?;
+        let result = result_response.result;
+        let snapshot = self.snapshot_for(identifier)?;
         if result.is_none() && snapshot.is_none() {
             return Err(run_not_found(run_id));
         }
         run_view_payload(identifier, snapshot.as_ref(), result.as_ref())
     }
 
-    fn snapshot_for(&self, run_id: Uuid) -> Option<ProgressSnapshotVO> {
-        let snapshot = self
+    fn snapshot_for(&self, run_id: Uuid) -> Result<Option<ProgressSnapshotVO>, ApiTransportError> {
+        match self
             .orchestrator
             .execute(SystemRequestVO::get_progress(Some(run_id)))
-            .ok()
-            .and_then(|resp| resp.progress)?;
-        if snapshot.run_id == run_id {
-            Some(snapshot)
-        } else {
-            None
+        {
+            Ok(resp) => match resp.progress {
+                Some(snapshot) if snapshot.run_id == run_id => Ok(Some(snapshot)),
+                _ => Ok(None),
+            },
+            Err(SystemDomainError::UnknownRun(_)) => Ok(None),
+            Err(err) => Err(transport_error(&err)),
         }
     }
 }
@@ -115,13 +117,7 @@ pub fn run_view_payload(
         stage,
         progress: progress_percent(snapshot, result),
         output_path: output_path(result),
-        error: result.and_then(|res| {
-            res.error.as_ref().map(|err| RunErrorDetail {
-                code: err.code.as_str().to_owned(),
-                message: err.message.value.clone(),
-                stage: Some(err.stage.as_str().to_owned()),
-            })
-        }),
+        error: result.and_then(run_error_detail),
     })
 }
 

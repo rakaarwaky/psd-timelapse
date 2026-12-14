@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use axum::Json;
-use axum::extract::{Multipart, State};
+use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 
 use psd_shared::taxonomy_logging_constant::LOGGER_NAME;
@@ -18,7 +18,7 @@ use psd_system::taxonomy_system_error::SystemErrorCode;
 use psd_system::taxonomy_system_request_vo::SystemRequestVO;
 
 use crate::surface_api_auth_controller::authorize_mutating_request;
-use crate::surface_api_response_view::ApiTransportError;
+use crate::surface_api_response_view::{ApiMultipart, ApiTransportError};
 use crate::surface_api_schema_view::UploadResponse;
 
 /// Hard cap on the bytes the server will read while streaming an upload (500 MiB).
@@ -50,14 +50,7 @@ impl UploadController {
         filename: &str,
         bytes: &[u8],
     ) -> Result<UploadResponse, ApiTransportError> {
-        if !filename.to_ascii_lowercase().ends_with(".psd") {
-            return Err(ApiTransportError::new(
-                StatusCode::BAD_REQUEST,
-                SystemErrorCode::InputUnsupported.as_str(),
-                format!("Only .psd files can be uploaded: {filename}"),
-                Some(PipelineStage::Validating),
-            ));
-        }
+        validate_psd_filename(filename)?;
         if bytes.len() > MAX_UPLOAD_BYTES {
             return Err(oversized_upload_error(filename, MAX_UPLOAD_BYTES));
         }
@@ -101,7 +94,7 @@ impl UploadController {
         })?;
 
         let saved_name = format!("{}.psd", uuid::Uuid::new_v4());
-        let saved_path = upload_dir.join(saved_name);
+        let saved_path = upload_dir.join(&saved_name);
         std::fs::write(&saved_path, bytes).map_err(|err| {
             ApiTransportError::new(
                 StatusCode::INTERNAL_SERVER_ERROR,
@@ -111,7 +104,9 @@ impl UploadController {
             )
         })?;
 
-        let canonical = std::fs::canonicalize(&saved_path).unwrap_or(saved_path);
+        let canonical = saved_path
+            .canonicalize()
+            .unwrap_or_else(|_| saved_path.clone());
         tracing::info!(
             target: LOGGER_NAME,
             "upload-received: filename={} saved={} size={}",
@@ -119,10 +114,27 @@ impl UploadController {
             canonical.display(),
             bytes.len(),
         );
-        Ok(UploadResponse {
-            path: canonical.to_string_lossy().into_owned(),
-        })
+        // Return only the saved basename, not the absolute canonical path, so the
+        // response does not leak the server's filesystem layout.
+        Ok(UploadResponse { path: saved_name })
     }
+}
+
+/// Validate that `filename` ends with `.psd`.
+///
+/// # Errors
+///
+/// Returns `ApiTransportError` (400) when the suffix is not `.psd`.
+fn validate_psd_filename(filename: &str) -> Result<(), ApiTransportError> {
+    if !filename.to_ascii_lowercase().ends_with(".psd") {
+        return Err(ApiTransportError::new(
+            StatusCode::BAD_REQUEST,
+            SystemErrorCode::InputUnsupported.as_str(),
+            format!("Only .psd files can be uploaded: {filename}"),
+            Some(PipelineStage::Validating),
+        ));
+    }
+    Ok(())
 }
 
 fn oversized_upload_error(filename: &str, max_bytes: usize) -> ApiTransportError {
@@ -146,16 +158,19 @@ fn oversized_upload_error(filename: &str, max_bytes: usize) -> ApiTransportError
 #[utoipa::path(
     post,
     path = "/api/upload",
+    request_body = crate::surface_api_schema_view::MultipartUploadRequest,
     responses(
         (status = 200, description = "Uploaded PSD server path", body = UploadResponse),
         (status = 400, description = "Invalid upload", body = crate::surface_api_schema_view::ErrorResponse),
+        (status = 401, description = "Unauthorized", body = crate::surface_api_schema_view::ErrorResponse),
+        (status = 403, description = "Forbidden (CSRF or cross-origin)", body = crate::surface_api_schema_view::ErrorResponse),
         (status = 500, description = "Unexpected controller failure", body = crate::surface_api_schema_view::ErrorResponse)
     )
 )]
 pub async fn upload_handler(
     State(controller): State<UploadController>,
     headers: HeaderMap,
-    mut multipart: Multipart,
+    ApiMultipart(mut multipart): ApiMultipart,
 ) -> Result<Json<UploadResponse>, ApiTransportError> {
     authorize_mutating_request(&headers)?;
 
@@ -195,7 +210,17 @@ pub async fn upload_handler(
             buffer.extend_from_slice(&chunk);
         }
 
-        let response = controller.store_upload(&filename, &buffer)?;
+        let response =
+            tokio::task::spawn_blocking(move || controller.store_upload(&filename, &buffer))
+                .await
+                .map_err(|err| {
+                    ApiTransportError::new(
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        SystemErrorCode::OutputUnavailable.as_str(),
+                        format!("Upload task failed: {err}"),
+                        Some(PipelineStage::Validating),
+                    )
+                })??;
         return Ok(Json(response));
     }
 

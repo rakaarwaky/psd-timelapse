@@ -63,7 +63,6 @@ getrandom = "0.2"
 hex = "0.4"
 hmac = "0.12"
 http-body-util = "0.1"
-jsonwebtoken = { version = "10", features = ["rust_crypto"] }
 pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
 regex = "1"
 ring = "0.17"

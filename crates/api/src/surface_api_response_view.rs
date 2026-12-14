@@ -5,8 +5,10 @@
 //! Maps values only; owns no pipeline behavior.
 
 use std::fmt;
+use std::path::Path;
 
 use axum::Json;
+use axum::extract::{FromRequest, Multipart, multipart::MultipartRejection};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde_json::{Value, json};
@@ -36,8 +38,6 @@ pub enum ApiErrorCode {
     RunNotFound,
     /// Unexpected controller or internal error.
     ControllerError,
-    /// Operation not supported.
-    UnsupportedOperation,
 }
 
 impl ApiErrorCode {
@@ -48,7 +48,6 @@ impl ApiErrorCode {
             Self::RequestInvalid => "REQUEST_INVALID",
             Self::RunNotFound => "RUN_NOT_FOUND",
             Self::ControllerError => "CONTROLLER_ERROR",
-            Self::UnsupportedOperation => "UNSUPPORTED_OPERATION",
         }
     }
 }
@@ -103,6 +102,37 @@ impl IntoResponse for ApiTransportError {
         let envelope = error_envelope(&self.code, &self.message, self.stage);
         (self.status_code, Json(envelope)).into_response()
     }
+}
+
+/// Multipart extractor that maps missing-boundary/wrong-content-type failures
+/// to the unified `REQUEST_INVALID` error envelope (mirrors `ApiJson`).
+pub struct ApiMultipart(pub Multipart);
+
+#[axum::async_trait]
+impl<S> FromRequest<S> for ApiMultipart
+where
+    S: Send + Sync,
+{
+    type Rejection = ApiTransportError;
+
+    async fn from_request(req: axum::extract::Request, state: &S) -> Result<Self, Self::Rejection> {
+        match Multipart::from_request(req, state).await {
+            Ok(multipart) => Ok(Self(multipart)),
+            Err(rejection) => Err(map_multipart_rejection(&rejection)),
+        }
+    }
+}
+
+fn map_multipart_rejection(rejection: &MultipartRejection) -> ApiTransportError {
+    // `MultipartRejection` only carries InvalidBoundary in axum 0.7; map via
+    // its Display text rather than a status query to stay version-tolerant.
+    let _ = rejection;
+    ApiTransportError::new(
+        StatusCode::BAD_REQUEST,
+        ApiErrorCode::RequestInvalid.as_str(),
+        "Malformed multipart upload: invalid boundary",
+        None,
+    )
 }
 
 /// Map a `SystemErrorCode` to its HTTP status code.
@@ -204,6 +234,16 @@ pub fn run_not_found(run_id: &str) -> ApiTransportError {
     )
 }
 
+/// Project an optional run-error VO onto the transport `RunErrorDetail` view.
+#[must_use]
+pub fn run_error_detail(result: &RunResultVO) -> Option<RunErrorDetail> {
+    result.error.as_ref().map(|err| RunErrorDetail {
+        code: err.code.as_str().to_owned(),
+        message: err.message.value.clone(),
+        stage: Some(err.stage.as_str().to_owned()),
+    })
+}
+
 /// Return the bad-input failure for a malformed run identifier.
 #[must_use]
 pub fn invalid_run_id(run_id: &str) -> ApiTransportError {
@@ -219,6 +259,39 @@ pub fn invalid_run_id(run_id: &str) -> ApiTransportError {
 #[must_use]
 pub fn parse_run_id(value: &str) -> Option<Uuid> {
     uuid::Uuid::parse_str(value).ok().map(Uuid::from_uuid)
+}
+
+/// Validate a PSD `input_path` for render submission: reject `..` traversal
+/// and non-`.psd` suffix. File existence is deferred to the System pipeline
+/// (Python parity), so a not-yet-created path fails later with a pipeline error
+/// rather than at the transport gate.
+///
+/// # Errors
+///
+/// Returns `ApiTransportError` (400) when any check fails.
+pub fn validate_input_path(input_path: &str) -> Result<(), ApiTransportError> {
+    if psd_shared::utility_common_auth::has_parent_traversal(input_path) {
+        return Err(ApiTransportError::new(
+            StatusCode::BAD_REQUEST,
+            SystemErrorCode::InputUnsupported.as_str(),
+            "input_path must not contain '..' parent-directory segments",
+            None,
+        ));
+    }
+    let path = Path::new(input_path);
+    let is_psd = path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("psd"));
+    if !is_psd {
+        return Err(ApiTransportError::new(
+            StatusCode::BAD_REQUEST,
+            SystemErrorCode::InputUnsupported.as_str(),
+            format!("Only .psd input is supported: {}", path.display()),
+            None,
+        ));
+    }
+    Ok(())
 }
 
 /// Serialize local System configuration.
@@ -279,15 +352,14 @@ pub fn run_result_payload(result: &RunResultVO) -> RunResultResponse {
             .map(|p| p.value.clone()),
         total_frames: result.total_frames.value,
         fps: result.frame_rate.fps,
-        error: result.error.as_ref().map(|err| RunErrorDetail {
-            code: err.code.as_str().to_owned(),
-            message: err.message.value.clone(),
-            stage: Some(err.stage.as_str().to_owned()),
-        }),
+        error: run_error_detail(result),
     }
 }
 
 /// Serialize the controller's current state for the SSE `state` event.
+///
+/// For non-terminal events the JSON includes both `state` and `stage` fields
+/// for historical dashboard compatibility; consumers should prefer `state`.
 #[must_use]
 pub fn state_payload(stage: PipelineStage, run_id: Uuid, terminal: bool) -> Value {
     json!({

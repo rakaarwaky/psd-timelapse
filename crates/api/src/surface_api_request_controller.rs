@@ -54,16 +54,15 @@ pub async fn request_id_middleware(request: Request, next: Next) -> Response {
         })
         .await;
 
+    // Echo the bound id back; cap at 256 bytes so a hostile caller value does
+    // not bloat the response header (a longer value is silently dropped).
+    let echoed = request_id.chars().take(256).collect::<String>();
     if let (Ok(name), Ok(value)) = (
         HeaderName::from_bytes(REQUEST_ID_HEADER.as_bytes()),
-        HeaderValue::from_str(&request_id),
+        HeaderValue::from_str(&echoed),
     ) {
         response.headers_mut().insert(name, value);
     }
 
     response
 }
-
-/// Marker struct representing the request correlation controller surface.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct RequestController;

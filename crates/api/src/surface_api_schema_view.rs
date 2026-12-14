@@ -269,6 +269,11 @@ pub struct InspectResponse {
 /// Server-side path of the uploaded PSD.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct UploadResponse {
-    /// Absolute server path of the saved PSD.
+    /// Saved upload basename (relative to the workspace uploads dir).
     pub path: String,
 }
+
+/// Marker schema for `multipart/form-data` request body in `POST /api/upload`.
+/// The actual field is `file` (PSD file, max 500 MiB).
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct MultipartUploadRequest;

@@ -95,8 +95,9 @@ impl ApiContainer {
     }
 }
 
-/// Build the API feature graph for an application entrypoint.
+/// Construct the default `ScriptingAggregate` without building a `SystemContainer`.
+/// Intended for tests that need a real scripting surface alongside an injected mock system.
 #[must_use]
-pub fn build_api_feature(config_path: Option<FilePath>) -> ApiContainer {
-    ApiContainer::new(config_path)
+pub fn default_scripting() -> Arc<dyn ScriptingAggregate> {
+    Arc::new(ContainerScriptingAggregate(ScriptingContainer::new()))
 }

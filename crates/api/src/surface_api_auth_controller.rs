@@ -9,10 +9,8 @@
 use std::sync::LazyLock;
 
 use axum::http::{HeaderMap, StatusCode};
-use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation, decode, encode};
 use regex::Regex;
 use ring::hmac;
-use serde::{Deserialize, Serialize};
 
 use psd_shared::utility_common_auth::{
     bearer_token_valid, configured_auth_token, configured_csrf_token, csrf_token_valid,
@@ -27,13 +25,12 @@ use crate::taxonomy_api_utility_vo::LOOPBACK_ORIGIN_REGEX;
 static LOOPBACK_ORIGIN: LazyLock<Option<Regex>> =
     LazyLock::new(|| Regex::new(&format!("^(?:{LOOPBACK_ORIGIN_REGEX})$")).ok());
 
-/// Claims payload for optional HS256 session JWTs.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub struct SessionClaims {
-    /// Subject username.
-    pub sub: String,
-    /// Expiration timestamp (Unix seconds).
-    pub exp: usize,
+/// Return `true` when `origin` matches the loopback-origin pattern.
+#[must_use]
+pub fn is_loopback_origin(origin: &str) -> bool {
+    LOOPBACK_ORIGIN
+        .as_ref()
+        .is_some_and(|re| re.is_match(origin))
 }
 
 /// Constant-time string comparison backed by `ring::hmac`.
@@ -42,57 +39,6 @@ pub fn constant_time_str_eq(expected: &str, provided: &str) -> bool {
     let key = hmac::Key::new(hmac::HMAC_SHA256, b"psd-api-constant-time-eq");
     let tag = hmac::sign(&key, expected.as_bytes());
     hmac::verify(&key, provided.as_bytes(), tag.as_ref()).is_ok()
-}
-
-/// Mint a signed HS256 session JWT for `username` using `secret`.
-///
-/// # Errors
-///
-/// Returns `ApiTransportError` if JWT encoding fails.
-pub fn issue_session_jwt(
-    username: &str,
-    secret: &str,
-    exp_unix: usize,
-) -> Result<String, ApiTransportError> {
-    let claims = SessionClaims {
-        sub: username.to_owned(),
-        exp: exp_unix,
-    };
-    encode(
-        &Header::new(Algorithm::HS256),
-        &claims,
-        &EncodingKey::from_secret(secret.as_bytes()),
-    )
-    .map_err(|err| {
-        ApiTransportError::new(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            ApiErrorCode::ControllerError.as_str(),
-            format!("Failed to issue session token: {err}"),
-            None,
-        )
-    })
-}
-
-/// Verify an HS256 session JWT and return its claims.
-///
-/// # Errors
-///
-/// Returns `ApiTransportError` (401) if the token is invalid or expired.
-pub fn verify_session_jwt(token: &str, secret: &str) -> Result<SessionClaims, ApiTransportError> {
-    decode::<SessionClaims>(
-        token,
-        &DecodingKey::from_secret(secret.as_bytes()),
-        &Validation::new(Algorithm::HS256),
-    )
-    .map(|data| data.claims)
-    .map_err(|_| {
-        ApiTransportError::new(
-            StatusCode::UNAUTHORIZED,
-            ApiErrorCode::RequestInvalid.as_str(),
-            "Invalid or expired session token",
-            None,
-        )
-    })
 }
 
 fn header_str<'a>(headers: &'a HeaderMap, name: &str) -> &'a str {
@@ -114,9 +60,7 @@ fn loopback_origin_ok(headers: &HeaderMap) -> bool {
         origin
     };
 
-    LOOPBACK_ORIGIN
-        .as_ref()
-        .is_some_and(|re| re.is_match(candidate))
+    is_loopback_origin(candidate)
 }
 
 fn unauthorized_message(reason: &str, request_id: &str) -> String {

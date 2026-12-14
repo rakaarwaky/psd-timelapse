@@ -12,6 +12,7 @@ use psd_api::ApiContainer;
 use psd_api::surface_api_controller::verify_login_with;
 use psd_api::surface_api_schema_view::LoginRequest;
 use psd_shared::taxonomy_common_vo::{Duration, FilePath, FrameCount, FrameRate, Uuid};
+use psd_shared::taxonomy_path_vo::PsdFilePathVO;
 use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage};
 use psd_shared::utility_common_auth::hash_password;
 use psd_system::contract_system_aggregate::ISystemAggregate;
@@ -28,10 +29,12 @@ use psd_system::taxonomy_system_vo::{
 use serde_json::Value;
 use tempfile::tempdir;
 use tower::ServiceExt;
+use uuid::Uuid as StdUuid;
 
 #[derive(Default)]
 struct MockState {
     config: SystemConfigVO,
+    config_unavailable: bool,
     runs: HashMap<Uuid, RunResultVO>,
     progress: HashMap<Uuid, ProgressSnapshotVO>,
     conflict_on_start: bool,
@@ -61,7 +64,9 @@ impl ISystemAggregate for MockSystem {
                 resp.state = Some(PipelineStage::Idle);
             }
             SystemOperationVO::LoadConfig => {
-                resp.config = Some(guard.config.clone());
+                if !guard.config_unavailable {
+                    resp.config = Some(guard.config.clone());
+                }
             }
             SystemOperationVO::StartRender => {
                 if guard.conflict_on_start {
@@ -198,7 +203,7 @@ async fn integration_router_render_lifecycle_and_sse() {
     fs::write(&output_mp4, b"ftypmp42-fake-mp4").expect("write mp4");
 
     let system = Arc::new(MockSystem::new(cfg));
-    let scripting = ApiContainer::new(None).scripting().clone();
+    let scripting = psd_api::root_api_container::default_scripting();
     let container = ApiContainer::with_aggregates(system.clone(), scripting);
     let app = container.router();
 
@@ -410,7 +415,7 @@ async fn integration_router_upload_and_login_and_cors() {
     let dir = tempdir().expect("tempdir");
     let cfg = make_config(dir.path());
     let system = Arc::new(MockSystem::new(cfg));
-    let scripting = ApiContainer::new(None).scripting().clone();
+    let scripting = psd_api::root_api_container::default_scripting();
     let app = ApiContainer::with_aggregates(system, scripting).router();
 
     // Multipart upload
@@ -442,7 +447,9 @@ async fn integration_router_upload_and_login_and_cors() {
     assert_eq!(upload_resp.status(), StatusCode::OK);
     let upload_json = json_body(upload_resp).await;
     let saved = upload_json["path"].as_str().expect("path");
-    assert!(PathBuf::from(saved).is_file());
+    assert!(saved.ends_with(".psd"), "expected saved .psd basename");
+    assert!(!saved.contains('/'), "response must not leak server paths");
+    assert!(dir.path().join("workspace/uploads").join(saved).is_file());
 
     // CORS preflight loopback allowed
     let cors_ok = app
@@ -508,4 +515,379 @@ async fn integration_router_upload_and_login_and_cors() {
     )
     .expect_err("login bad");
     assert_eq!(login_bad.status_code, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn integration_router_unknown_run_404_and_malformed_400() {
+    let dir = tempdir().expect("tempdir");
+    let cfg = make_config(dir.path());
+    let system = Arc::new(MockSystem::new(cfg));
+    let scripting = psd_api::root_api_container::default_scripting();
+    let app = ApiContainer::with_aggregates(system, scripting).router();
+
+    let unknown = Uuid::new().value.to_string();
+
+    // Unknown ids -> 404 RUN_NOT_FOUND for every run-scoped route.
+    for path in [
+        format!("/api/renders/{unknown}"),
+        format!("/api/renders/{unknown}/progress"),
+        format!("/api/renders/{unknown}/view"),
+        format!("/api/renders/{unknown}/events"),
+        format!("/api/renders/{unknown}/output"),
+        format!("/api/renders/{unknown}/output/meta"),
+    ] {
+        let resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(&path)
+                    .body(Body::empty())
+                    .expect("req"),
+            )
+            .await
+            .expect("req");
+        assert_eq!(resp.status(), StatusCode::NOT_FOUND, "path {path}");
+        let body = json_body(resp).await;
+        assert_eq!(body["error"]["code"], "RUN_NOT_FOUND", "path {path}");
+    }
+
+    // POST /cancel and POST /retry with an unknown id -> 404.
+    for path in [
+        format!("/api/renders/{unknown}/cancel"),
+        format!("/api/renders/{unknown}/retry"),
+    ] {
+        let resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri(&path)
+                    .body(Body::empty())
+                    .expect("req"),
+            )
+            .await
+            .expect("req");
+        assert_eq!(resp.status(), StatusCode::NOT_FOUND, "path {path}");
+    }
+
+    // Malformed run ids -> 400 REQUEST_INVALID.
+    for path in [
+        "/api/renders/not-a-uuid".to_string(),
+        "/api/renders/not-a-uuid/progress".to_string(),
+        "/api/renders/not-a-uuid/view".to_string(),
+        "/api/renders/not-a-uuid/events".to_string(),
+        "/api/renders/not-a-uuid/output".to_string(),
+        "/api/renders/not-a-uuid/output/meta".to_string(),
+    ] {
+        let resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(&path)
+                    .body(Body::empty())
+                    .expect("req"),
+            )
+            .await
+            .expect("req");
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST, "path {path}");
+        let body = json_body(resp).await;
+        assert_eq!(body["error"]["code"], "REQUEST_INVALID", "path {path}");
+    }
+}
+
+#[tokio::test]
+async fn integration_router_output_conflicts_and_missing_file() {
+    let dir = tempdir().expect("tempdir");
+    let cfg = make_config(dir.path());
+    let missing_mp4 = PathBuf::from(&cfg.output_dir.value).join("missing.mp4");
+    // Completed run whose output file does not exist -> 404.
+    let system = Arc::new(MockSystem::new(cfg));
+    let scripting = psd_api::root_api_container::default_scripting();
+    let app = ApiContainer::with_aggregates(system, scripting).router();
+
+    // Start a render to get a run id; the mock records a completed run
+    // pointing at a nonexistent output path inside the managed output dir.
+    let start_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/renders")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::json!({
+                        "input_path": "/tmp/sample.psd",
+                        "output_path": missing_mp4.to_string_lossy(),
+                    })
+                    .to_string(),
+                ))
+                .expect("req"),
+        )
+        .await
+        .expect("start");
+    assert_eq!(start_resp.status(), StatusCode::OK);
+    let start_json = json_body(start_resp).await;
+    let run_id = start_json["run_id"].as_str().expect("run_id").to_owned();
+
+    // output/meta for a completed run with missing file -> 200, available false.
+    let meta_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/renders/{run_id}/output/meta"))
+                .body(Body::empty())
+                .expect("req"),
+        )
+        .await
+        .expect("meta");
+    assert_eq!(meta_resp.status(), StatusCode::OK);
+    let meta_json = json_body(meta_resp).await;
+    assert_eq!(meta_json["available"], false);
+
+    // output for a completed run with missing file -> 404.
+    let out_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/renders/{run_id}/output"))
+                .body(Body::empty())
+                .expect("req"),
+        )
+        .await
+        .expect("output");
+    assert_eq!(out_resp.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn integration_router_output_conflict_for_non_completed_run() {
+    let dir = tempdir().expect("tempdir");
+    let cfg = make_config(dir.path());
+    let run_id = Uuid::new();
+    let system = Arc::new(MockSystem::new(cfg));
+    system.state.lock().expect("lock").runs.insert(
+        run_id,
+        RunResultVO {
+            run_id,
+            state: PipelineStage::Failed,
+            input_path: PsdFilePathVO::new("/tmp/sample.psd"),
+            video_path: None,
+            scripting_manifest_path: None,
+            animator_manifest_path: None,
+            total_frames: FrameCount::new(0),
+            frame_rate: FrameRate::new(30.0),
+            duration: Duration::from_seconds(0.5),
+            started_at: Timestamp::now(),
+            ended_at: Some(Timestamp::now()),
+            error: None,
+            evidence_paths: vec![],
+            png_sequence: false,
+        },
+    );
+    let scripting = psd_api::root_api_container::default_scripting();
+    let app = ApiContainer::with_aggregates(system, scripting).router();
+
+    let id_str = run_id.value.to_string();
+    let meta_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/renders/{id_str}/output/meta"))
+                .body(Body::empty())
+                .expect("req"),
+        )
+        .await
+        .expect("meta");
+    assert_eq!(meta_resp.status(), StatusCode::OK);
+    let meta_json = json_body(meta_resp).await;
+    assert_eq!(meta_json["available"], false);
+
+    let out_resp = app
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/renders/{id_str}/output"))
+                .body(Body::empty())
+                .expect("req"),
+        )
+        .await
+        .expect("output");
+    assert_eq!(out_resp.status(), StatusCode::CONFLICT);
+    let out_json = json_body(out_resp).await;
+    assert_eq!(out_json["error"]["code"], "OUTPUT_UNAVAILABLE");
+}
+
+#[tokio::test]
+async fn integration_router_config_and_health() {
+    // ConfigUnavailable: LoadConfig returns None -> 400.
+    let dir = tempdir().expect("tempdir");
+    let cfg = make_config(dir.path());
+    let system = Arc::new(MockSystem {
+        state: Mutex::new(MockState {
+            config: cfg,
+            config_unavailable: true,
+            ..MockState::default()
+        }),
+    });
+    let scripting = psd_api::root_api_container::default_scripting();
+    let app = ApiContainer::with_aggregates(system, scripting).router();
+
+    let config_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/config")
+                .body(Body::empty())
+                .expect("req"),
+        )
+        .await
+        .expect("config");
+    assert_eq!(config_resp.status(), StatusCode::BAD_REQUEST);
+
+    // Health shape with default (config available) system.
+    let dir = tempdir().expect("tempdir");
+    let cfg = make_config(dir.path());
+    let system = Arc::new(MockSystem::new(cfg));
+    let scripting = psd_api::root_api_container::default_scripting();
+    let app = ApiContainer::with_aggregates(system, scripting).router();
+
+    let health_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/health")
+                .body(Body::empty())
+                .expect("req"),
+        )
+        .await
+        .expect("health");
+    assert_eq!(health_resp.status(), StatusCode::OK);
+    let health_json = json_body(health_resp).await;
+    assert_eq!(health_json["status"], "ok");
+}
+
+#[tokio::test]
+async fn integration_router_request_id_generation() {
+    let dir = tempdir().expect("tempdir");
+    let cfg = make_config(dir.path());
+    let system = Arc::new(MockSystem::new(cfg));
+    let scripting = psd_api::root_api_container::default_scripting();
+    let app = ApiContainer::with_aggregates(system, scripting).router();
+
+    // No X-Request-ID header -> server generates a UUID-shaped id.
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/health")
+                .body(Body::empty())
+                .expect("req"),
+        )
+        .await
+        .expect("health");
+    assert_eq!(resp.status(), StatusCode::OK);
+    let request_id = resp
+        .headers()
+        .get("x-request-id")
+        .and_then(|v| v.to_str().ok())
+        .expect("x-request-id header");
+    assert!(!request_id.is_empty());
+    assert!(
+        StdUuid::parse_str(request_id).is_ok(),
+        "uuid-shaped id: {request_id}"
+    );
+}
+
+/// Helper: run a render with a mock that emits multiple progress updates,
+/// then a terminal state, so we can verify SSE progress dedup and terminal payload.
+#[tokio::test]
+async fn integration_router_sse_progress_dedup_and_terminal_payload() {
+    let dir = tempdir().expect("tempdir");
+    let cfg = make_config(dir.path());
+    let system = Arc::new(MockSystem {
+        state: Mutex::new(MockState {
+            config: cfg.clone(),
+            ..MockState::default()
+        }),
+    });
+    let scripting = psd_api::root_api_container::default_scripting();
+    let app = ApiContainer::with_aggregates(system.clone(), scripting).router();
+
+    // Start a render.
+    let start_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/renders")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::json!({
+                        "input_path": "/tmp/sample.psd",
+                        "output_path": PathBuf::from(&cfg.output_dir.value)
+                            .join("render.mp4")
+                            .to_string_lossy(),
+                    })
+                    .to_string(),
+                ))
+                .expect("req"),
+        )
+        .await
+        .expect("start");
+    assert_eq!(start_resp.status(), StatusCode::OK);
+    let start_json = json_body(start_resp).await;
+    let run_id = start_json["run_id"].as_str().expect("run_id").to_owned();
+    let run_uuid = Uuid::from_uuid(StdUuid::parse_str(&run_id).expect("parse run id"));
+
+    // Directly mutate progress to simulate advancing steps.
+    {
+        let mut guard = system.state.lock().expect("lock");
+        if let Some(snap) = guard.progress.get_mut(&run_uuid) {
+            snap.progress.current = 15;
+            snap.overall_percent = 25.0;
+        }
+    }
+    // SSE stream immediately after a progress update.
+    let sse_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri(format!("/api/renders/{run_id}/events"))
+                .body(Body::empty())
+                .expect("req"),
+        )
+        .await
+        .expect("sse");
+    assert_eq!(sse_resp.status(), StatusCode::OK);
+    let sse_bytes = sse_resp
+        .into_body()
+        .collect()
+        .await
+        .expect("collect")
+        .to_bytes();
+    let sse_text = String::from_utf8_lossy(&sse_bytes);
+
+    // Should contain initial state, at least one progress (dedup: only changes emitted),
+    // and terminal.
+    assert!(sse_text.contains("event: state"));
+    // Terminal event should have a payload with run_id, state, video_path.
+    assert!(sse_text.contains("event: terminal"));
+    assert!(sse_text.contains(&run_id));
+    // Terminal payload includes video_path for completed runs.
+    assert!(sse_text.contains("video_path"));
+}
+
+/// Username mismatch in login returns 401 (unit-level test here for coverage).
+#[test]
+fn test_verify_login_username_mismatch() {
+    let pw_hash = hash_password("pass123").expect("hash");
+    let err = verify_login_with(
+        &LoginRequest {
+            username: "wronguser".to_owned(),
+            password: "pass123".to_owned(),
+        },
+        "admin",
+        &pw_hash,
+        "tok-abc",
+    )
+    .expect_err("login bad");
+    assert_eq!(err.status_code, StatusCode::UNAUTHORIZED);
 }

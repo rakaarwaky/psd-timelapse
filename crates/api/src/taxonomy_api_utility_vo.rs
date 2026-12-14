@@ -10,20 +10,3 @@ pub use psd_shared::taxonomy_transport_constant::{
     LOOPBACK_ORIGIN_REGEX, MAX_API_PORT, MIN_API_PORT, REQUEST_ID_ENV_VAR, REQUEST_ID_HEADER,
     TRUTHY_ENV_VALUES, WILDCARD_HOSTS,
 };
-
-/// Namespace type grouping the local API transport constants.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct ApiTransportVocabulary;
-
-impl ApiTransportVocabulary {
-    /// Default bind host (loopback IPv4).
-    pub const DEFAULT_HOST: &'static str = DEFAULT_API_HOST;
-    /// Default bind port.
-    pub const DEFAULT_PORT: u16 = DEFAULT_API_PORT;
-    /// Minimum valid TCP port.
-    pub const MIN_PORT: u16 = MIN_API_PORT;
-    /// Maximum valid TCP port.
-    pub const MAX_PORT: u16 = MAX_API_PORT;
-    /// Environment variable enabling hosted (non-loopback) profile.
-    pub const HOSTED_ENV: &'static str = HOSTED_PROFILE_ENV_VAR;
-}

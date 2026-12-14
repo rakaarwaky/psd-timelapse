@@ -20,6 +20,7 @@ use psd_system::taxonomy_system_vo::RunResultVO;
 
 use crate::surface_api_response_view::{
     ApiTransportError, invalid_run_id, output_meta_payload, parse_run_id, run_not_found,
+    transport_error,
 };
 use crate::surface_api_schema_view::OutputMetaResponse;
 
@@ -71,7 +72,7 @@ impl OutputController {
         let response = self
             .orchestrator
             .execute(SystemRequestVO::get_run_result(Some(identifier)))
-            .map_err(|_| run_not_found(run_id))?;
+            .map_err(|err| transport_error(&err))?;
         response.result.ok_or_else(|| run_not_found(run_id))
     }
 }
@@ -152,7 +153,7 @@ pub async fn download_output_handler(
     AxumPath(run_id): AxumPath<String>,
 ) -> Result<Response, ApiTransportError> {
     let path = controller.resolve_download(&run_id)?;
-    let bytes = tokio::fs::read(&path).await.map_err(|err| {
+    let file = tokio::fs::File::open(&path).await.map_err(|err| {
         ApiTransportError::new(
             StatusCode::NOT_FOUND,
             SystemErrorCode::OutputUnavailable.as_str(),
@@ -165,7 +166,23 @@ pub async fn download_output_handler(
         .and_then(|name| name.to_str())
         .unwrap_or("output.mp4");
 
-    let mut response = (StatusCode::OK, Body::from(bytes)).into_response();
+    use futures_util::stream::Stream;
+    use std::pin::Pin;
+    type StreamType = Pin<Box<dyn Stream<Item = Result<axum::body::Bytes, std::io::Error>> + Send>>;
+    let stream: StreamType = Box::pin(async_stream::try_stream! {
+        use tokio::io::AsyncReadExt;
+        let mut reader = tokio::io::BufReader::new(file);
+        let mut buf = vec![0u8; 64 * 1024];
+        loop {
+            let n: usize = reader.read(&mut buf).await?;
+            if n == 0 { break; }
+            let chunk = buf[..n].to_vec();
+            buf.clear();
+            yield axum::body::Bytes::from(chunk);
+        }
+    });
+    let body = Body::from_stream(stream);
+    let mut response = (StatusCode::OK, body).into_response();
     response
         .headers_mut()
         .insert(header::CONTENT_TYPE, HeaderValue::from_static("video/mp4"));

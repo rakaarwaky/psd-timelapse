@@ -54,21 +54,8 @@ impl EventsController {
     }
 
     fn is_known(&self, run_id: Uuid) -> bool {
-        if let Ok(result_resp) = self
-            .orchestrator
-            .execute(SystemRequestVO::get_run_result(Some(run_id)))
-            && result_resp.result.is_some()
-        {
-            return true;
-        }
-        if let Ok(progress_resp) = self
-            .orchestrator
-            .execute(SystemRequestVO::get_progress(Some(run_id)))
-            && let Some(snapshot) = progress_resp.progress
-        {
-            return snapshot.run_id == run_id;
-        }
-        false
+        let (result, snapshot) = self.snapshot(run_id);
+        result.is_some() || snapshot.is_some()
     }
 
     fn snapshot(&self, run_id: Uuid) -> (Option<RunResultVO>, Option<ProgressSnapshotVO>) {
@@ -100,6 +87,12 @@ impl EventsController {
     }
 
     /// Build the SSE event stream for an already-validated `run_id`.
+    ///
+    /// Disconnect handling: axum/hyper drops this stream future when the
+    /// client goes away, which cancels the pending `sleep` below — the only
+    /// `await` inside the loop — so no polling task outlives its connection.
+    /// Python polls `request.is_disconnected()` each iteration; the Rust
+    /// equivalent is future cancellation rather than an explicit flag.
     pub fn event_stream(
         self,
         run_id: Uuid,

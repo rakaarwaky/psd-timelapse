@@ -129,7 +129,8 @@ impl AnimatorOrchestrator {
         manifest: &ScriptingManifest,
         progress_callback: Option<&crate::contract_animator_protocol::ProgressCallback>,
     ) -> Result<AnimatorManifestVO, AnimatorDomainError> {
-        self.capability.calculate_timeline(manifest, progress_callback)
+        self.capability
+            .calculate_timeline(manifest, progress_callback)
     }
 
     /// Write one generated Animator manifest.
