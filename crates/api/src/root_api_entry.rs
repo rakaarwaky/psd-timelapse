@@ -35,7 +35,7 @@ use psd_system::taxonomy_system_constant::CONFIG_ENV_VAR;
 use psd_system::taxonomy_system_request_vo::SystemRequestVO;
 
 /// Parsed CLI flags: `(--host, --port, --config)`.
-pub(crate) type CliFlags = (Option<String>, Option<u16>, Option<String>);
+type CliFlags = (Option<String>, Option<u16>, Option<String>);
 
 /// Parse `psd-api` CLI arguments.
 ///
@@ -134,55 +134,95 @@ fn parse_cli_args() -> Result<CliFlags, ExitCode> {
     Ok(cli)
 }
 
-fn resolve_bind_host(cli: &CliFlags) -> Result<String, ExitCode> {
-    let host = match &cli.0 {
-        Some(h) => h.trim().to_owned(),
-        None => env::var(API_HOST_ENV_VAR)
-            .unwrap_or_else(|_| DEFAULT_API_HOST.to_owned())
-            .trim()
-            .to_owned(),
-    };
+/// Exit code for usage errors (bad flags, invalid host/port).
+const EXIT_USAGE: u8 = 2;
+
+/// Pure bind-host policy: loopback is always accepted; a non-loopback host is
+/// accepted only under the hosted profile, with a warning.
+fn resolve_host(
+    raw: Option<&str>,
+    hosted_profile: bool,
+) -> Result<(String, Option<String>), (u8, String)> {
+    let host = raw.unwrap_or(DEFAULT_API_HOST).trim().to_owned();
     if is_loopback_host(&host) {
-        return Ok(host);
+        return Ok((host, None));
     }
-    if !hosted_profile_enabled() {
-        eprintln!(
-            "Error: refusing to bind {:?} without authentication. \
-             {} must be a loopback address \
-             (127.0.0.1, localhost, ::1) unless {}=1.",
-            host, API_HOST_ENV_VAR, HOSTED_PROFILE_ENV_VAR,
-        );
-        return Err(ExitCode::from(2));
+    if !hosted_profile {
+        return Err((
+            EXIT_USAGE,
+            format!(
+                "Error: refusing to bind {host:?} without authentication. \
+                 {} must be a loopback address \
+                 (127.0.0.1, localhost, ::1) unless {}=1.",
+                API_HOST_ENV_VAR, HOSTED_PROFILE_ENV_VAR,
+            ),
+        ));
     }
-    tracing::warn!(
-        target: LOGGER_NAME,
-        "hosted-profile: binding API on non-loopback {}",
-        host
-    );
-    eprintln!(
-        "WARNING: Binding API to {host} (non-loopback): every host that can \
-         reach this port may start, cancel, and download renders."
-    );
-    Ok(host)
+    Ok((
+        host.clone(),
+        Some(format!(
+            "WARNING: Binding API to {host} (non-loopback): every host that can \
+             reach this port may start, cancel, and download renders."
+        )),
+    ))
+}
+
+/// Pure bind-port policy: CLI wins over a non-empty env value; a malformed env
+/// value is a usage error rather than a silent fallback to the default.
+fn resolve_port(cli_port: Option<u16>, env_port: Option<&str>) -> Result<u16, (u8, String)> {
+    let port = match cli_port {
+        Some(port) => port,
+        None => match env_port.map(str::trim).filter(|value| !value.is_empty()) {
+            Some(raw) => raw.parse::<u16>().map_err(|_| {
+                (
+                    EXIT_USAGE,
+                    format!(
+                        "Error: {API_PORT_ENV_VAR} must be a number in {MIN_API_PORT}-{MAX_API_PORT}, got: {raw:?}"
+                    ),
+                )
+            })?,
+            None => DEFAULT_API_PORT,
+        },
+    };
+    if !(MIN_API_PORT..=MAX_API_PORT).contains(&port) {
+        return Err((
+            EXIT_USAGE,
+            format!("Error: port must be {MIN_API_PORT}-{MAX_API_PORT}, got: {port}"),
+        ));
+    }
+    Ok(port)
+}
+
+fn resolve_bind_host(cli: &CliFlags) -> Result<String, ExitCode> {
+    let env_host = env::var(API_HOST_ENV_VAR).ok();
+    match resolve_host(
+        cli.0.as_deref().or(env_host.as_deref()),
+        hosted_profile_enabled(),
+    ) {
+        Ok((host, warning)) => {
+            if let Some(warning) = warning {
+                tracing::warn!(
+                    target: LOGGER_NAME,
+                    "hosted-profile: binding API on non-loopback {}",
+                    host
+                );
+                eprintln!("{warning}");
+            }
+            Ok(host)
+        }
+        Err((code, message)) => {
+            eprintln!("{message}");
+            Err(ExitCode::from(code))
+        }
+    }
 }
 
 fn resolve_bind_port(cli: &CliFlags) -> Result<u16, ExitCode> {
-    let port: u16 = match &cli.1 {
-        Some(p) => *p,
-        None => env::var(API_PORT_ENV_VAR)
-            .ok()
-            .filter(|v| !v.trim().is_empty())
-            .and_then(|v| v.trim().parse().ok())
-            .unwrap_or(DEFAULT_API_PORT),
-    };
-    if !(MIN_API_PORT..=MAX_API_PORT).contains(&port) {
-        eprintln!(
-            "Error: port must be {}-{}, got: {port}",
-            MIN_API_PORT, MAX_API_PORT
-        );
-        return Err(ExitCode::from(2));
-    }
-    Ok(port)
+    let env_port = env::var(API_PORT_ENV_VAR).ok();
+    resolve_port(cli.1, env_port.as_deref()).map_err(|(code, message)| {
+        eprintln!("{message}");
+        ExitCode::from(code)
+    })
 }
 
 async fn shutdown_signal(orchestrator: Arc<dyn ISystemAggregate>) {
@@ -219,7 +259,8 @@ async fn shutdown_signal(orchestrator: Arc<dyn ISystemAggregate>) {
 fn announce_startup() {
     // No tracing-subscriber crate in this workspace: `tracing::*` macros run
     // without a formatting backend. `CapabilitiesSystemLogging::info` writes
-    // the file banner; terminal feedback uses `eprintln!`.
+    // the file banner; user-facing banners use `println!`, and errors and
+    // warnings use `eprintln!`.
     let app_logger = CapabilitiesSystemLogging::default();
     app_logger.info("psd-api starting");
 }
@@ -279,4 +320,60 @@ async fn main() -> ExitCode {
     }
 
     ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn non_loopback_without_hosted_profile_is_rejected() {
+        let (code, _) = resolve_host(Some("0.0.0.0"), false).expect_err("expect clear rejection");
+        assert_eq!(code, 2);
+    }
+
+    #[test]
+    fn non_loopback_with_hosted_profile_is_accepted_with_warning() {
+        let (host, warning) = resolve_host(Some("192.168.1.10"), true).expect("hosted bind");
+        assert_eq!(host, "192.168.1.10");
+        assert!(warning.expect("warning").contains("non-loopback"));
+    }
+
+    #[test]
+    fn loopback_binds_without_hosted_profile() {
+        let (host, warning) = resolve_host(Some("127.0.0.1"), false).expect("loopback");
+        assert_eq!(host, "127.0.0.1");
+        assert!(warning.is_none());
+        let (host, _) = resolve_host(None, false).expect("default loopback");
+        assert_eq!(host, DEFAULT_API_HOST);
+    }
+
+    #[test]
+    fn zero_port_is_rejected() {
+        let (code, _) = resolve_port(Some(0), None).expect_err("zero port rejected");
+        assert_eq!(code, 2);
+    }
+
+    #[test]
+    fn env_port_above_u16_range_is_rejected() {
+        let err = resolve_port(None, Some("65536")).expect_err("out-of-range env port");
+        assert_eq!(err.0, 2);
+    }
+
+    #[test]
+    fn malformed_env_port_is_rejected_not_silently_defaulted() {
+        let err = resolve_port(None, Some("abc")).expect_err("malformed env port");
+        assert_eq!(err.0, 2);
+        assert!(err.1.contains(API_PORT_ENV_VAR));
+    }
+
+    #[test]
+    fn valid_ports_resolve() {
+        assert_eq!(resolve_port(Some(8080), None).expect("cli port"), 8080);
+        assert_eq!(resolve_port(None, Some("9090")).expect("env port"), 9090);
+        assert_eq!(
+            resolve_port(None, None).expect("default port"),
+            DEFAULT_API_PORT
+        );
+    }
 }

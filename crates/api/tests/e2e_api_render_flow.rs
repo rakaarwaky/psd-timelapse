@@ -1,5 +1,7 @@
 //! End-to-end API flow test: POST /api/renders -> SSE -> output meta -> MP4 download.
 
+mod common;
+use common::default_scripting;
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
@@ -85,26 +87,6 @@ impl ISystemAggregate for E2eSystem {
             _ => {}
         }
         Ok(resp)
-    }
-}
-
-/// Construct a `ScriptingAggregate` backed by a real `ScriptingContainer`.
-fn default_scripting() -> Arc<dyn psd_scripting::contract_scripting_aggregate::ScriptingAggregate> {
-    use psd_scripting::root_scripting_container::ScriptingContainer;
-    Arc::new(TestScriptingContainer(ScriptingContainer::new()))
-}
-
-struct TestScriptingContainer(psd_scripting::root_scripting_container::ScriptingContainer);
-
-impl psd_scripting::contract_scripting_aggregate::ScriptingAggregate for TestScriptingContainer {
-    fn execute(
-        &self,
-        request: psd_scripting::taxonomy_scripting_vo::ScriptingRequestVO,
-    ) -> Result<
-        psd_scripting::taxonomy_scripting_vo::ScriptingResponseVO,
-        psd_scripting::taxonomy_scripting_error::ScriptingError,
-    > {
-        self.0.orchestrator().execute(request)
     }
 }
 
@@ -336,4 +318,111 @@ async fn e2e_upload_then_start_render_round_trip() {
         .to_bytes();
     let start_json: Value = serde_json::from_slice(&start_bytes).expect("json");
     assert!(start_json["run_id"].as_str().is_some());
+}
+
+// ---------------------------------------------------------------------------
+// B1: upload → inspect round-trip. The `path` returned by
+// POST /api/upload must be usable verbatim as `input_path` on POST
+// /api/inspect (it is workspace-relative and resolves against the
+// configured workspace dir).
+// ---------------------------------------------------------------------------
+
+#[tokio::test]
+async fn e2e_upload_then_inspect_round_trip() {
+    let dir = tempdir().expect("tempdir");
+    let out = dir.path().join("out");
+    let ws = dir.path().join("ws");
+    fs::create_dir_all(&out).expect("out");
+    fs::create_dir_all(&ws).expect("ws");
+    let config = SystemConfigVO {
+        output_size: PixelDimension::new(1280, 720),
+        frame_rate: FrameRate::new(30.0),
+        codec: CodecVO::default(),
+        crf: CrfVO::default(),
+        preset: PresetVO::default(),
+        pixel_format: PixelFormatVO::default(),
+        output_dir: FilePath::new(out.to_string_lossy().into_owned()),
+        workspace_dir: FilePath::new(ws.to_string_lossy().into_owned()),
+        cleanup_on_failure: true,
+    };
+
+    let system = Arc::new(E2eSystem {
+        config: config.clone(),
+        runs: Mutex::new(HashMap::new()),
+        large_output: false,
+    });
+    let scripting = default_scripting();
+    let app = ApiContainer::with_aggregates(system, scripting).router();
+
+    // 1. Upload a real PSD from fixtures.
+    let fixture_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(|p| p.parent())
+        .expect("repo root")
+        .join("fixtures/fx-hoodie.psd");
+    let fixture_bytes = fs::read(&fixture_path).expect("read fixture PSD");
+    let boundary = "----roundtrip-boundary-inspect";
+    let mut body = Vec::new();
+    body.extend_from_slice(format!("--{boundary}\r\n").as_bytes());
+    body.extend_from_slice(
+        b"Content-Disposition: form-data; name=\"file\"; filename=\"art.psd\"\r\n",
+    );
+    body.extend_from_slice(b"Content-Type: application/octet-stream\r\n\r\n");
+    body.extend_from_slice(&fixture_bytes);
+    body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+
+    let upload_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/upload")
+                .header(
+                    "content-type",
+                    format!("multipart/form-data; boundary={boundary}"),
+                )
+                .body(Body::from(body))
+                .expect("req"),
+        )
+        .await
+        .expect("upload");
+    assert_eq!(upload_resp.status(), StatusCode::OK);
+    let upload_bytes = upload_resp
+        .into_body()
+        .collect()
+        .await
+        .expect("collect")
+        .to_bytes();
+    let upload_json: Value = serde_json::from_slice(&upload_bytes).expect("json");
+    let saved = upload_json["path"].as_str().expect("path");
+    assert!(
+        saved.starts_with("uploads/"),
+        "workspace-relative path expected, got: {saved}"
+    );
+    assert!(saved.ends_with(".psd"));
+
+    // 2. Feed the returned path straight back as input_path to /api/inspect.
+    let inspect_body = serde_json::json!({ "input_path": saved });
+    let inspect_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/inspect")
+                .header("content-type", "application/json")
+                .body(Body::from(inspect_body.to_string()))
+                .expect("req"),
+        )
+        .await
+        .expect("inspect");
+    assert_eq!(inspect_resp.status(), StatusCode::OK);
+    let inspect_bytes = inspect_resp
+        .into_body()
+        .collect()
+        .await
+        .expect("collect")
+        .to_bytes();
+    let inspect_json: Value = serde_json::from_slice(&inspect_bytes).expect("json");
+    assert!(inspect_json["valid"].as_bool().unwrap_or(false));
+    assert!(inspect_json["layer_count"].as_u64().unwrap_or(0) > 0);
 }

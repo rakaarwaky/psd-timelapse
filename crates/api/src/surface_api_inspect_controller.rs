@@ -9,6 +9,8 @@ use axum::http::{HeaderMap, StatusCode};
 use std::path::Path;
 use std::sync::Arc;
 
+use psd_system::contract_system_aggregate::ISystemAggregate;
+
 use crate::surface_api_auth_controller::authorize_mutating_request;
 use crate::surface_api_controller::ApiJson;
 use crate::surface_api_response_view::{ApiTransportError, inspect_payload};
@@ -25,13 +27,22 @@ use psd_system::taxonomy_system_error::SystemErrorCode;
 #[derive(Clone)]
 pub struct InspectController {
     scripting: Arc<dyn ScriptingAggregate>,
+    orchestrator: Arc<dyn ISystemAggregate>,
 }
 
 impl InspectController {
-    /// Construct an `InspectController` backed by a `ScriptingAggregate`.
+    /// Construct an `InspectController` backed by `ScriptingAggregate` and
+    /// `ISystemAggregate` (the latter resolves workspace-relative
+    /// `input_path` values against the configured workspace directory).
     #[must_use]
-    pub fn new(scripting: Arc<dyn ScriptingAggregate>) -> Self {
-        Self { scripting }
+    pub fn new(
+        scripting: Arc<dyn ScriptingAggregate>,
+        orchestrator: Arc<dyn ISystemAggregate>,
+    ) -> Self {
+        Self {
+            scripting,
+            orchestrator,
+        }
     }
 
     /// Validate one local PSD and transport the Scripting result.
@@ -39,11 +50,16 @@ impl InspectController {
     /// # Errors
     ///
     /// Returns `ApiTransportError` on auth failure, path traversal, non-`.psd`
-    /// suffix, missing file, or Scripting validation failure.
+    /// suffix, missing file, script validation failure, or a `500` when the
+    /// system configuration cannot be loaded for path resolution.
     ///
-    /// Absolute `.psd` paths outside managed roots are accepted under the
-    /// local-trust profile (loopback binding); `PSD_AUTH_TOKEN` is the
-    /// hosted-mode mitigation, per DESIGN DS-API-003 `inspect.trust`.
+    /// Relative `input_path` values (e.g. the workspace-relative
+    /// `uploads/<uuid>.psd` returned by `POST /api/upload`) are resolved
+    /// against the configured workspace directory, symmetrically with
+    /// `POST /api/renders`. Absolute `.psd` paths outside managed roots are
+    /// accepted under the local-trust profile (loopback binding);
+    /// `PSD_AUTH_TOKEN` is the hosted-mode mitigation, per DESIGN
+    /// DS-API-003 `inspect.trust`.
     pub fn inspect_input(
         &self,
         headers: &HeaderMap,
@@ -58,7 +74,12 @@ impl InspectController {
                 Some(PipelineStage::Validating),
             ));
         }
-        let path = Path::new(&request.input_path);
+        let config = crate::surface_api_controller::load_config_optional(&self.orchestrator);
+        let resolved = crate::surface_api_controller::resolve_workspace_input(
+            config.as_ref(),
+            &request.input_path,
+        )?;
+        let path = Path::new(&resolved);
         let is_psd = path
             .extension()
             .and_then(|ext| ext.to_str())
@@ -80,7 +101,7 @@ impl InspectController {
             ));
         }
 
-        let source = PsdFilePathVO::new(request.input_path.clone());
+        let source = PsdFilePathVO::new(resolved.clone());
         let info_resp = self
             .scripting
             .execute(ScriptingRequestVO::validate_psd(source.clone()))

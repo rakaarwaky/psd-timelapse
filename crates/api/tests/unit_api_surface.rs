@@ -27,7 +27,7 @@ use psd_system::taxonomy_system_vo::{
 use tempfile::tempdir;
 
 use psd_api::surface_api_auth_controller::{authorize_mutating_request_with, constant_time_str_eq};
-use psd_api::surface_api_controller::validated_output_path;
+use psd_api::surface_api_controller::{validated_output_path, validated_output_path_with};
 use psd_api::surface_api_inspect_controller::InspectController;
 use psd_api::surface_api_response_view::parse_run_id;
 use psd_api::surface_api_response_view::{
@@ -40,6 +40,20 @@ use psd_api::surface_api_upload_controller::UploadController;
 
 struct StubSystem {
     config: SystemConfigVO,
+}
+
+fn make_config(root: &std::path::Path) -> SystemConfigVO {
+    SystemConfigVO {
+        output_size: PixelDimension::new(1920, 1080),
+        frame_rate: FrameRate::new(30.0),
+        codec: CodecVO::default(),
+        crf: CrfVO::default(),
+        preset: PresetVO::default(),
+        pixel_format: PixelFormatVO::default(),
+        output_dir: FilePath::new(root.to_string_lossy().into_owned()),
+        workspace_dir: FilePath::new(root.to_string_lossy().into_owned()),
+        cleanup_on_failure: true,
+    }
 }
 
 impl ISystemAggregate for StubSystem {
@@ -148,9 +162,10 @@ fn test_output_path_confinement() {
     );
 
     // Non-.mp4 rejected
-    let err = validated_output_path(
+    let err = validated_output_path_with(
         Some(managed.join("out.mov").to_str().expect("str")),
         &managed_list,
+        false,
     )
     .expect_err("non-mp4");
     assert_eq!(err.status_code, StatusCode::BAD_REQUEST);
@@ -158,21 +173,86 @@ fn test_output_path_confinement() {
     // Existing directory rejected even if named .mp4
     let dir_mp4 = managed.join("dir.mp4");
     fs::create_dir_all(&dir_mp4).expect("dir.mp4");
-    let err_dir = validated_output_path(Some(dir_mp4.to_str().expect("str")), &managed_list)
-        .expect_err("dir");
+    let err_dir =
+        validated_output_path_with(Some(dir_mp4.to_str().expect("str")), &managed_list, false)
+            .expect_err("dir");
     assert_eq!(err_dir.status_code, StatusCode::BAD_REQUEST);
 
     // Outside managed dir rejected
     let outside_mp4 = outside.join("escape.mp4");
-    let err_out = validated_output_path(Some(outside_mp4.to_str().expect("str")), &managed_list)
-        .expect_err("outside");
+    let err_out = validated_output_path_with(
+        Some(outside_mp4.to_str().expect("str")),
+        &managed_list,
+        false,
+    )
+    .expect_err("outside");
     assert_eq!(err_out.status_code, StatusCode::BAD_REQUEST);
 
     // Inside managed dir accepted
     let inside_mp4 = managed.join("ok.mp4");
-    let ok = validated_output_path(Some(inside_mp4.to_str().expect("str")), &managed_list)
-        .expect("inside");
+    let ok = validated_output_path_with(
+        Some(inside_mp4.to_str().expect("str")),
+        &managed_list,
+        false,
+    )
+    .expect("inside");
     assert!(ok.is_some());
+}
+
+// Outside managed dir accepted when allow_any_output=true (env override)
+#[test]
+fn test_output_path_allow_any_override() {
+    let dir = tempdir().expect("tempdir");
+    let managed = dir.path().join("managed");
+    let outside = dir.path().join("outside");
+    fs::create_dir_all(&managed).expect("create managed");
+    fs::create_dir_all(&outside).expect("create outside");
+
+    let managed_list = vec![managed.clone()];
+
+    let outside_mp4 = outside.join("escape.mp4");
+    // With override, path outside managed dir is accepted
+    let ok = validated_output_path_with(
+        Some(outside_mp4.to_str().expect("str")),
+        &managed_list,
+        true,
+    )
+    .expect("override accepts outside");
+    assert!(ok.is_some());
+}
+
+// managed_output_dirs_from falls back to XDG data dir when config is None
+#[test]
+fn test_managed_output_dirs_from_xdg_fallback() {
+    let dirs = psd_api::surface_api_controller::managed_output_dirs_from(None);
+    assert_eq!(dirs.len(), 1);
+    // XDG data dir is `~/.local/share/psd-timelapse` — ends with the app name.
+    let xdg = dirs[0].to_string_lossy();
+    assert!(xdg.ends_with("psd-timelapse"), "unexpected XDG dir: {xdg}");
+}
+
+// resolve_workspace_input: relative paths resolve against workspace_dir;
+// a missing config snapshot is a 500 CONTROLLER_ERROR (N8 regression).
+#[test]
+fn test_resolve_workspace_input_relative_paths() {
+    use psd_api::surface_api_controller::resolve_workspace_input;
+
+    let dir = tempdir().expect("tempdir");
+    let config = make_config(dir.path());
+    let ws = PathBuf::from(&config.workspace_dir.value);
+
+    let resolved = resolve_workspace_input(Some(&config), "uploads/a.psd").expect("resolve");
+    assert_eq!(PathBuf::from(&resolved), ws.join("uploads/a.psd"));
+
+    // Absolute paths pass through without consulting the config.
+    let abs = "/tmp/absolute.psd";
+    let abs_resolved = resolve_workspace_input(None, abs).expect("absolute");
+    assert_eq!(abs_resolved, abs);
+
+    // Relative path with no config snapshot → 500 CONTROLLER_ERROR.
+    let err = resolve_workspace_input(None, "uploads/a.psd").expect_err("no config");
+    assert_eq!(err.status_code, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(err.code, "CONTROLLER_ERROR");
 }
 
 #[test]
@@ -239,7 +319,12 @@ fn test_inspect_and_upload_validation() {
         cleanup_on_failure: true,
     };
 
-    let inspect = InspectController::new(Arc::new(StubScripting));
+    let inspect = InspectController::new(
+        Arc::new(StubScripting),
+        Arc::new(StubSystem {
+            config: config.clone(),
+        }),
+    );
     let headers = HeaderMap::new();
 
     // Parent traversal rejected
@@ -550,7 +635,12 @@ fn test_inspect_populated_stub_happy_path() {
         classifications: Some(vec![cls]),
         fail_parse: false,
     };
-    let controller = InspectController::new(Arc::new(scripting));
+    let controller = InspectController::new(
+        Arc::new(scripting),
+        Arc::new(StubSystem {
+            config: make_config(dir.path()),
+        }),
+    );
     let headers = HeaderMap::new();
     let response = controller
         .inspect_input(
@@ -584,7 +674,12 @@ fn test_inspect_mid_sequence_failure() {
         classifications: None,
         fail_parse: true,
     };
-    let controller = InspectController::new(Arc::new(scripting));
+    let controller = InspectController::new(
+        Arc::new(scripting),
+        Arc::new(StubSystem {
+            config: make_config(dir.path()),
+        }),
+    );
     let headers = HeaderMap::new();
     let err = controller
         .inspect_input(

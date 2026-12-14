@@ -350,8 +350,9 @@ pub fn run_result_payload(result: &RunResultVO) -> RunResultResponse {
 
 /// Serialize the controller's current state for the SSE `state` event.
 ///
-/// For non-terminal events the JSON includes both `state` and `stage` fields
-/// for historical dashboard compatibility; consumers should prefer `state`.
+/// For non-terminal events the JSON includes both `state` and `stage` fields.
+/// The duplicate `stage` is retained for historical dashboard compatibility;
+/// consumers should prefer `state`.
 #[must_use]
 pub fn state_payload(stage: PipelineStage, run_id: Uuid, terminal: bool) -> Value {
     json!({

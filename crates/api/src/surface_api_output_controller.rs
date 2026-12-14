@@ -166,6 +166,11 @@ pub async fn download_output_handler(
         .and_then(|name| name.to_str())
         .unwrap_or("output.mp4");
 
+    // Query the size from the opened file descriptor so Content-Length always
+    // matches the stream we actually serve, even if the file on disk is
+    // replaced or removed between the open and this read.
+    let size = file.metadata().await.map(|meta| meta.len()).ok();
+
     use futures_util::stream::Stream;
     use std::pin::Pin;
     type StreamType = Pin<Box<dyn Stream<Item = Result<axum::body::Bytes, std::io::Error>> + Send>>;
@@ -178,7 +183,8 @@ pub async fn download_output_handler(
             if n == 0 {
                 break;
             }
-            yield axum::body::Bytes::from(buf[..n].to_vec());
+            buf.truncate(n);
+            yield axum::body::Bytes::from(buf);
         }
     });
     let body = Body::from_stream(stream);
@@ -186,7 +192,6 @@ pub async fn download_output_handler(
     response
         .headers_mut()
         .insert(header::CONTENT_TYPE, HeaderValue::from_static("video/mp4"));
-    let size = tokio::fs::metadata(&path).await.map(|meta| meta.len()).ok();
     if let Some(size) = size {
         response
             .headers_mut()

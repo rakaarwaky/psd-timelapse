@@ -25,7 +25,10 @@ pub use root_api_container::ApiContainer;
 pub use surface_api_auth_controller::{
     authorize_mutating_request, constant_time_str_eq, is_loopback_origin,
 };
-pub use surface_api_controller::{ApiController, ApiOpenApiDoc, validated_output_path};
+pub use surface_api_controller::{
+    ApiController, ApiOpenApiDoc, load_config_optional, managed_output_dirs_from,
+    resolve_workspace_input, validated_output_path,
+};
 pub use surface_api_events_controller::EventsController;
 pub use surface_api_inspect_controller::InspectController;
 pub use surface_api_output_controller::OutputController;

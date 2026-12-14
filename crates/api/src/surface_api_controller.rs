@@ -35,7 +35,7 @@ use psd_shared::utility_common_output_policy::{
 use psd_system::contract_system_aggregate::ISystemAggregate;
 use psd_system::taxonomy_system_error::{SystemControllerError, SystemErrorCode};
 use psd_system::taxonomy_system_request_vo::SystemRequestVO;
-use psd_system::taxonomy_system_vo::{MessageVO, RenderRequestVO};
+use psd_system::taxonomy_system_vo::{MessageVO, RenderRequestVO, SystemConfigVO};
 
 use crate::surface_api_auth_controller::{
     authorize_mutating_request, constant_time_str_eq, is_loopback_origin,
@@ -178,7 +178,8 @@ impl ApiController {
 
     /// Build the Axum `Router` with all `/api` routes, `/openapi.json`, CORS, and correlation middleware.
     pub fn router(&self) -> Router {
-        let inspect_ctrl = InspectController::new(Arc::clone(&self.scripting));
+        let inspect_ctrl =
+            InspectController::new(Arc::clone(&self.scripting), Arc::clone(&self.orchestrator));
         let output_ctrl = OutputController::new(Arc::clone(&self.orchestrator));
         let run_ctrl = RunViewController::new(Arc::clone(&self.orchestrator));
         let events_ctrl = EventsController::new(Arc::clone(&self.orchestrator));
@@ -310,18 +311,22 @@ impl ApiController {
     ///
     /// Relative `input_path` values (e.g. the workspace-relative
     /// `uploads/<uuid>.psd` returned by `POST /api/upload`) are resolved
-    /// against the configured workspace directory.
+    /// against the configured workspace directory; a relative path cannot be
+    /// resolved when the system configuration is unavailable (500).
     pub fn start_render(
         &self,
         headers: &HeaderMap,
         request: &StartRenderRequest,
     ) -> Result<RunHandleResponse, ApiTransportError> {
         authorize_mutating_request(headers)?;
-        let managed_dirs = self.managed_output_dirs();
+        // Load the config once and derive both the managed output dirs and
+        // the resolved input path from that single snapshot.
+        let config = load_config_optional(&self.orchestrator);
+        let managed_dirs = managed_output_dirs_from(config.as_ref());
         let output_path = validated_output_path(request.output_path.as_deref(), &managed_dirs)?;
         validate_input_path(&request.input_path)?;
 
-        let resolved_input = self.resolve_input_path(&request.input_path);
+        let resolved_input = resolve_workspace_input(config.as_ref(), &request.input_path)?;
         let mut render_req = RenderRequestVO::new(PsdFilePathVO::new(resolved_input))
             .map_err(|err| transport_error(&err))?;
         render_req.output_path = output_path;
@@ -338,39 +343,6 @@ impl ApiController {
             ))
         })?;
         Ok(run_handle_payload(&handle))
-    }
-
-    fn managed_output_dirs(&self) -> Vec<PathBuf> {
-        let Ok(response) = self.orchestrator.execute(SystemRequestVO::load_config()) else {
-            return vec![XDGPaths::data_dir()];
-        };
-        match response.config {
-            Some(config) => vec![
-                PathBuf::from(&config.output_dir.value),
-                PathBuf::from(&config.workspace_dir.value),
-                XDGPaths::data_dir(),
-            ],
-            None => vec![XDGPaths::data_dir()],
-        }
-    }
-
-    /// Resolve `input_path` against the workspace dir when it is relative,
-    /// so an upload response (`uploads/<uuid>.psd`) works verbatim.
-    fn resolve_input_path(&self, input_path: &str) -> String {
-        let candidate = Path::new(input_path);
-        if candidate.is_absolute() {
-            return input_path.to_owned();
-        }
-        let Ok(response) = self.orchestrator.execute(SystemRequestVO::load_config()) else {
-            return input_path.to_owned();
-        };
-        let Some(config) = response.config else {
-            return input_path.to_owned();
-        };
-        PathBuf::from(&config.workspace_dir.value)
-            .join(candidate)
-            .to_string_lossy()
-            .into_owned()
     }
 
     /// Return one run's progress snapshot.
@@ -501,6 +473,21 @@ pub fn validated_output_path(
     raw: Option<&str>,
     managed_dirs: &[PathBuf],
 ) -> Result<Option<FilePath>, ApiTransportError> {
+    validated_output_path_with(raw, managed_dirs, any_output_allowed())
+}
+
+/// Validate `output_path` against `managed_dirs` with an explicit override flag.
+///
+/// # Errors
+///
+/// Returns `ApiTransportError` (400 `REQUEST_INVALID`) when the path has a
+/// non-`.mp4` suffix, points to a directory, or resolves outside `managed_dirs`
+/// while `allow_any_output` is `false`.
+pub fn validated_output_path_with(
+    raw: Option<&str>,
+    managed_dirs: &[PathBuf],
+    allow_any_output: bool,
+) -> Result<Option<FilePath>, ApiTransportError> {
     let Some(raw_str) = raw else {
         return Ok(None);
     };
@@ -522,7 +509,7 @@ pub fn validated_output_path(
     if resolved.is_dir() || candidate.is_dir() {
         return Err(rejected_output_path(raw_str, "must not be a directory"));
     }
-    if any_output_allowed() || under_managed_root(&resolved, managed_dirs).is_some() {
+    if allow_any_output || under_managed_root(&resolved, managed_dirs).is_some() {
         return Ok(Some(FilePath::new(resolved.to_string_lossy().into_owned())));
     }
     let names = managed_dirs
@@ -548,6 +535,61 @@ fn rejected_output_path(raw: &str, reason: &str) -> ApiTransportError {
         format!("output_path {reason}: {raw}"),
         None,
     )
+}
+
+/// Load the system configuration once per request, returning `None` when the
+/// aggregate cannot load a config so callers can decide whether to fall back
+/// (output confinement) or fail fast (path resolution).
+#[must_use]
+pub fn load_config_optional(orchestrator: &Arc<dyn ISystemAggregate>) -> Option<SystemConfigVO> {
+    orchestrator
+        .execute(SystemRequestVO::load_config())
+        .ok()
+        .and_then(|response| response.config)
+}
+
+/// Derive the managed output directories from a config snapshot, falling back
+/// to the XDG data dir when the config is unavailable.
+#[must_use]
+pub fn managed_output_dirs_from(config: Option<&SystemConfigVO>) -> Vec<PathBuf> {
+    match config {
+        Some(config) => vec![
+            PathBuf::from(&config.output_dir.value),
+            PathBuf::from(&config.workspace_dir.value),
+            XDGPaths::data_dir(),
+        ],
+        None => vec![XDGPaths::data_dir()],
+    }
+}
+
+/// Resolve `input_path` against the configured workspace directory when it is
+/// relative, so an upload response (`uploads/<uuid>.psd`) works verbatim.
+///
+/// # Errors
+///
+/// Returns `ApiTransportError` (`500` `CONTROLLER_ERROR`) when a relative
+/// path is given but no config snapshot is available to resolve it against.
+/// Absolute paths are returned unchanged without consulting the config.
+pub fn resolve_workspace_input(
+    config: Option<&SystemConfigVO>,
+    input_path: &str,
+) -> Result<String, ApiTransportError> {
+    let candidate = Path::new(input_path);
+    if candidate.is_absolute() {
+        return Ok(input_path.to_owned());
+    }
+    let Some(config) = config else {
+        return Err(ApiTransportError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiErrorCode::ControllerError.as_str(),
+            "Failed to load configuration for path resolution",
+            None,
+        ));
+    };
+    Ok(PathBuf::from(&config.workspace_dir.value)
+        .join(candidate)
+        .to_string_lossy()
+        .into_owned())
 }
 
 async fn openapi_handler() -> Json<utoipa::openapi::OpenApi> {

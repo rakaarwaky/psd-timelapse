@@ -6,7 +6,7 @@ use utoipa::OpenApi;
 #[test]
 fn smoke_api_container_and_openapi() {
     let container = ApiContainer::new(None);
-    let _router = container.router();
+    let _ = container.router();
 
     let doc = ApiOpenApiDoc::openapi();
     assert_eq!(doc.info.title, "PSD Timelapse API");

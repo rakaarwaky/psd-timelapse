@@ -1,5 +1,7 @@
 //! Integration tests for the `psd-api` Axum router via `tower::ServiceExt`.
 
+mod common;
+use common::default_scripting;
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
@@ -30,26 +32,6 @@ use serde_json::Value;
 use tempfile::tempdir;
 use tower::ServiceExt;
 use uuid::Uuid as StdUuid;
-
-/// Construct a `ScriptingAggregate` backed by a real `ScriptingContainer`.
-fn default_scripting() -> Arc<dyn psd_scripting::contract_scripting_aggregate::ScriptingAggregate> {
-    use psd_scripting::root_scripting_container::ScriptingContainer;
-    Arc::new(TestScriptingContainer(ScriptingContainer::new()))
-}
-
-struct TestScriptingContainer(psd_scripting::root_scripting_container::ScriptingContainer);
-
-impl psd_scripting::contract_scripting_aggregate::ScriptingAggregate for TestScriptingContainer {
-    fn execute(
-        &self,
-        request: psd_scripting::taxonomy_scripting_vo::ScriptingRequestVO,
-    ) -> Result<
-        psd_scripting::taxonomy_scripting_vo::ScriptingResponseVO,
-        psd_scripting::taxonomy_scripting_error::ScriptingError,
-    > {
-        self.0.orchestrator().execute(request)
-    }
-}
 
 #[derive(Default)]
 struct MockState {
