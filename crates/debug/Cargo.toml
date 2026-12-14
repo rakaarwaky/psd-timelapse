@@ -1,0 +1,31 @@
+[package]
+name = "psd-debug"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "L2 visual-debug feature crate: contact sheets, safe-area overlays, cursor/brush debug frames, and scene-geometry inspection via psd-compositor's CPU IRasterizerProtocol (zero psd-render dependency)"
+
+[dependencies]
+# Internal workspace members
+psd-shared.workspace = true
+psd-scripting.workspace = true
+psd-animator.workspace = true
+psd-compositor.workspace = true
+
+# External dependencies
+image = "0.25"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "bench_debug_visualizer"
+harness = false
