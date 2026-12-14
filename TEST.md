@@ -68,4 +68,3 @@ lint-arwaky-cli scan modules/
 - README: [README.md](README.md)
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 - Debugging: [DEBUGGING.md](DEBUGGING.md)
-- AES Rules: [.agents/rules/RULES_AES.md](.agents/rules/RULES_AES.md)

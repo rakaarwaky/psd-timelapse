@@ -117,6 +117,6 @@ Next Action: Implement PR-2 parser utility + validate capability (gated on Open 
 | Artifact | Purpose | Link |
 |----------|---------|------|
 | PRD | Business goals and scope | [PRD.md](../../PRD.md) |
-| FRD | Functional requirement specification | [FRD.md](FRD.md) |
+| DATA | Data contracts and schemas | [DATA.md](DATA.md) |
 | Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |

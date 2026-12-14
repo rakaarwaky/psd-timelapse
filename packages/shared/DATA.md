@@ -112,5 +112,5 @@ This kernel manages the wire value objects for every API route, the HTTP client 
 | PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
 | ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | ARCHITECTURE | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
-| FRD | Feature specification and contract | [FRD.md](FRD.md) |
+| DATA | Feature specification and contract | [DATA.md](DATA.md) |
 | BACKLOG | Work tracking and status | [BACKLOG.md](BACKLOG.md) |
