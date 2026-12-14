@@ -54,6 +54,10 @@ impl AnimatorCommand {
     /// # Errors
     ///
     /// Returns [`CliError`] if either Scripting or Animator orchestration fails.
+    ///
+    /// The same underlying path string is carried through three VO types
+    /// (`PsdFilePathVO`, `ManifestPathVO`, `FilePath`); each `with_*`/`new`
+    /// is a cheap re-wrap and the chain is intentional VO discipline.
     pub fn run_psd_pipeline(
         &self,
         file_path: PsdFilePathVO,

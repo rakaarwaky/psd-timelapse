@@ -63,8 +63,9 @@ pub enum CliError {
     #[error(transparent)]
     Configuration(#[from] ConfigurationError),
 
-    /// Filesystem or terminal I/O failure.
-    #[error("{0}")]
+    /// Filesystem or terminal I/O failure. The `io:` prefix keeps the
+    /// Display stable so `clean_message`'s prefix strip works.
+    #[error("io: {0}")]
     Io(#[from] std::io::Error),
 }
 
@@ -124,6 +125,9 @@ impl CliError {
     }
 
     /// Return the human-readable message without redundant code prefix.
+    ///
+    /// Strips the `{code}: ` prefix that thiserror Display appends; the
+    /// prefix is load-bearing (Display changes must keep it).
     #[must_use]
     pub fn clean_message(&self) -> String {
         if let Self::System(SystemDomainError::Controller(ctrl)) = self {

@@ -65,12 +65,16 @@ pub struct CliErrorEnvelope {
 }
 
 /// Optional render flags passed from the CLI surface to `SystemCommand`.
+///
+/// Strings are owned (`Option<String>`) so callers can build options from
+/// any string source without lifetime constraints (matching the Python
+/// `RenderRequestVO` ownership discipline).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct CliRenderOptions<'a> {
+pub struct CliRenderOptions {
     /// Optional raster backend override (`"cpu"`, `"gpu"`, `"auto"`).
-    pub raster_backend: Option<&'a str>,
+    pub raster_backend: Option<String>,
     /// Whether to export a PNG frame sequence instead of an MP4.
     pub png_sequence: bool,
     /// Optional workspace background (`"black"`, `"white"`, `"gray"`).
-    pub background: Option<&'a str>,
+    pub background: Option<String>,
 }

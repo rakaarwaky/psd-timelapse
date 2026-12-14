@@ -1,4 +1,11 @@
-//! Acceptance tests verifying DESIGN.md DS-CLI-001 through DS-CLI-007.
+//! Acceptance tests verifying DESIGN.md DS-CLI-001 through DS-CLI-006.
+//!
+//! DS-CLI-007 (job queueing) is covered indirectly by `job list`/`job status`
+//! smoke tests below; a full queue-drain scenario requires a long-running
+//! render, tracked in BACKLOG.md as a deferred integration scenario.
+//!
+//! Uses `env!("CARGO_BIN_EXE_psd-timelapse")` (the test-harness-provided
+//! binary path) directly so each case can assert the real process exit code.
 
 use std::process::Command;
 
@@ -32,6 +39,78 @@ fn ds_cli_001_003_004_dispatch_and_error_envelopes() {
     assert_eq!(parsed["error"]["code"], "usage-error");
 }
 
+/// DS-CLI-001/002: usage-error edge cases exit 2 with a stable message.
+#[test]
+fn ds_cli_001_002_usage_edge_cases_exit_2() {
+    let bin = env!("CARGO_BIN_EXE_psd-timelapse");
+
+    let cases: &[&[&str]] = &[
+        &["render", "-i", "a.psd", "b.psd"],          // extra positional
+        &["render"],                                  // missing input
+        &["render", "-i", "foo.txt"],                 // non-.psd input
+        &["render", "-i", "a.psd", "--bogus"],        // unknown flag
+        &["render", "-i", "a.psd", "--cpu", "--gpu"], // conflicting flags
+        &["render", "-i", "a.psd", "--black", "--white"], // conflicting bg
+        &["render", "-i", "a.psd", "--config", ""],   // empty --config
+        &["job", "bogus"],                            // invalid nested subcommand
+        &["debug", "bogus"],                          // invalid nested subcommand
+    ];
+    for case in cases {
+        let out = Command::new(bin)
+            .args(*case)
+            .output()
+            .unwrap_or_else(|_| panic!("run {case:?}"));
+        assert_eq!(
+            out.status.code(),
+            Some(2),
+            "case {case:?} must exit 2 (stdout: {})",
+            String::from_utf8_lossy(&out.stdout)
+        );
+        // Usage errors print a single prose line; `job` subcommands print
+        // the JSON error envelope instead (implicit JSON mode, DS-CLI-002).
+        let text = String::from_utf8_lossy(&out.stdout);
+        if case[0] == "job" {
+            let parsed: serde_json::Value =
+                serde_json::from_slice(&out.stdout).expect("job error envelope is JSON");
+            assert_eq!(parsed["ok"], false);
+        } else {
+            assert!(
+                text.lines().count() <= 2,
+                "case {case:?} prose must be one line, got: {text:?}"
+            );
+        }
+    }
+
+    // Unknown top-level command reports the unknown token, not a parent.
+    let unknown = Command::new(bin).arg("bogus").output().expect("unknown");
+    assert_eq!(unknown.status.code(), Some(2));
+    let text = String::from_utf8_lossy(&unknown.stdout);
+    assert!(text.contains("unknown-command: bogus"), "got: {text}");
+
+    let nested = Command::new(bin)
+        .args(["job", "bogus"])
+        .output()
+        .expect("nested unknown");
+    assert_eq!(nested.status.code(), Some(2));
+    let parsed: serde_json::Value =
+        serde_json::from_slice(&nested.stdout).expect("nested error envelope is JSON");
+    assert_eq!(parsed["ok"], false);
+    assert_eq!(parsed["error"]["code"], "unknown-command");
+    assert_eq!(parsed["error"]["message"], "bogus");
+
+    // PSD_TIMELAPSE_CONFIG set to a bogus path must short-circuit render.
+    let env_config = Command::new(bin)
+        .args(["-j", "render", "-i", "a.psd"])
+        .env("PSD_TIMELAPSE_CONFIG", "/no/such/config.json")
+        .output()
+        .expect("env config");
+    assert_eq!(env_config.status.code(), Some(2));
+    let parsed: serde_json::Value =
+        serde_json::from_slice(&env_config.stdout).expect("env json envelope");
+    assert_eq!(parsed["ok"], false);
+    assert_eq!(parsed["error"]["code"], "missing-file");
+}
+
 #[test]
 fn ds_cli_005_006_interactive_studio_and_init() {
     let container = CliContainer::new();
@@ -53,4 +132,28 @@ fn ds_cli_005_006_interactive_studio_and_init() {
     assert!(init.status.success());
     let parsed: serde_json::Value = serde_json::from_slice(&init.stdout).expect("init json");
     assert!(parsed.is_object());
+
+    // DS-CLI-007 (partial): `job list` prints the (possibly empty) run table.
+    let list = Command::new(bin)
+        .args(["job", "list"])
+        .output()
+        .expect("job list");
+    assert!(list.status.success());
+}
+
+#[test]
+fn studio_help_parity() {
+    // `studio --help` is accepted by clap (DisplayHelp) and exits 0 without
+    // launching the interactive loop.
+    let bin = env!("CARGO_BIN_EXE_psd-timelapse");
+    let out = Command::new(bin)
+        .args(["studio", "--help"])
+        .output()
+        .expect("studio help");
+    assert_eq!(out.status.code(), Some(0));
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        text.contains("studio"),
+        "help text should name studio: {text}"
+    );
 }

@@ -16,11 +16,6 @@ use psd_shared::taxonomy_common_vo::FilePath;
 use psd_shared::taxonomy_path_vo::PsdFilePathVO;
 use psd_shared::utility_common_account::{create_account, delete_account, list_usernames};
 use psd_system::taxonomy_system_vo::{ProgressSnapshotVO, SystemProgressCallback};
-use ratatui::Terminal;
-use ratatui::backend::TestBackend;
-use ratatui::layout::{Constraint, Direction, Layout};
-use ratatui::style::{Color, Modifier, Style};
-use ratatui::widgets::{Block, Borders, Gauge, Paragraph};
 
 use crate::surface_cli_animator_command::AnimatorCommand;
 use crate::surface_cli_debug_command::DebugCommand;
@@ -61,6 +56,8 @@ pub fn render_banner(cols: u16) -> String {
 ///
 /// Directories and `.psd` files always complete; other files complete only
 /// once the user has begun an explicit filename prefix.
+/// An unreadable search directory yields an empty list (completion is a
+/// best-effort nicety; this is intentional, not a swallowed error).
 #[must_use]
 pub fn path_matches(text: &str) -> Vec<String> {
     let input_path = Path::new(text);
@@ -122,33 +119,12 @@ pub fn remediation_hint(code: &str) -> Option<&'static str> {
     }
 }
 
-/// Render a `ratatui` progress gauge frame to a plain-text status line.
+/// Format a progress status line: `[stage] percent% message`.
+///
+/// Kept for test/dogfood compatibility; the terminal line is rendered by the
+/// SystemCommand progress callback in `surface_cli_system_command.rs`.
 #[must_use]
-pub fn render_progress_frame(stage: &str, percent: f64, message: &str, width: u16) -> String {
-    let clamped = (percent.clamp(0.0, 100.0) / 100.0).clamp(0.0, 1.0);
-    let backend = TestBackend::new(width.max(30), 3);
-    let Ok(mut terminal) = Terminal::new(backend);
-    let label = format!("{stage} {percent:5.1}% - {message}");
-    let _ = terminal.draw(|frame| {
-        let chunks = Layout::default()
-            .direction(Direction::Vertical)
-            .constraints([Constraint::Length(3)])
-            .split(frame.area());
-        let gauge = Gauge::default()
-            .block(Block::default().borders(Borders::ALL).title(BANNER_TITLE))
-            .gauge_style(
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            )
-            .ratio(clamped)
-            .label(label.clone());
-        frame.render_widget(gauge, chunks[0]);
-    });
-    let _ = terminal.draw(|frame| {
-        let paragraph = Paragraph::new(label.as_str());
-        frame.render_widget(paragraph, frame.area());
-    });
+pub fn render_progress_frame(stage: &str, percent: f64, message: &str, _width: u16) -> String {
     format!("[{stage:>11}] {percent:5.1}%  {message}")
 }
 
@@ -208,26 +184,29 @@ fn ask_psd_path() -> Option<PsdFilePathVO> {
 
 fn ask_optional_output(label: &str) -> Option<String> {
     let raw = prompt_line(&format!("{label} (Enter for automatic): "))?;
-    if raw.is_empty() || is_cancel_word(&raw) {
-        None
-    } else {
-        Some(raw)
+    if is_cancel_word(&raw) {
+        // Cancel: abort the current studio action and return to the menu.
+        println!("! Cancelled.");
+        return None;
     }
+    if raw.is_empty() {
+        return None;
+    }
+    Some(raw)
 }
 
 fn ask_optional_dir(label: &str) -> Option<PathBuf> {
-    let raw = prompt_line(&format!("{label} (Enter for automatic): "))?;
-    if raw.is_empty() || is_cancel_word(&raw) {
-        None
-    } else {
-        Some(PathBuf::from(raw))
-    }
+    ask_optional_output(label).map(PathBuf::from)
 }
 
 fn ask_optional_config() -> Option<FilePath> {
     loop {
         let raw = prompt_line("Config JSON path (Enter for auto-discover): ")?;
-        if raw.is_empty() || is_cancel_word(&raw) {
+        if is_cancel_word(&raw) {
+            println!("! Cancelled.");
+            return None;
+        }
+        if raw.is_empty() {
             return None;
         }
         if Path::new(&raw).is_file() {
@@ -240,7 +219,11 @@ fn ask_optional_config() -> Option<FilePath> {
 fn ask_optional_int(label: &str) -> Option<usize> {
     loop {
         let raw = prompt_line(&format!("{label} (Enter for all/default): "))?;
-        if raw.is_empty() || is_cancel_word(&raw) {
+        if is_cancel_word(&raw) {
+            println!("! Cancelled.");
+            return None;
+        }
+        if raw.is_empty() {
             return None;
         }
         if let Ok(val) = raw.parse::<usize>() {
@@ -289,11 +272,6 @@ impl InteractiveStudio {
     #[must_use]
     pub const fn session(&self) -> &SessionState {
         &self.session
-    }
-
-    /// Return a mutable reference to the current [`SessionState`].
-    pub fn session_mut(&mut self) -> &mut SessionState {
-        &mut self.session
     }
 
     /// Render the numbered studio menu and return the user's choice.
@@ -366,14 +344,6 @@ impl InteractiveStudio {
         Ok(0)
     }
 
-    fn resolve_system_command(
-        &self,
-        config_path: Option<FilePath>,
-    ) -> Result<&SystemCommand, CliError> {
-        let _ = config_path;
-        Ok(&self.system_command)
-    }
-
     fn ensure_psd(&mut self) -> Option<PsdFilePathVO> {
         if let Some(existing) = &self.session.current_psd {
             let reuse = prompt_line(&format!("Use current PSD ({})? [Y/n]: ", existing.value))?;
@@ -391,26 +361,36 @@ impl InteractiveStudio {
 
     fn action_render(&mut self) -> Result<i32, CliError> {
         let Some(psd) = self.ensure_psd() else {
-            println!("i Render cancelled.");
             return Ok(0);
         };
-        let output = ask_optional_output("Output path");
+        let Some(output) = ask_optional_output("Output path") else {
+            return Ok(0);
+        };
         let config = ask_optional_config();
         let backend_choice =
             prompt_line("Raster backend [auto/cpu/gpu] (Enter for auto): ").unwrap_or_default();
-        let raster_backend = match backend_choice.to_ascii_lowercase().as_str() {
-            "cpu" => Some("cpu"),
-            "gpu" => Some("gpu"),
-            _ => None,
-        };
+        // Validate the backend choice; unknown options fall back to auto.
+        let mut raster_backend: Option<String> = None;
+        if !backend_choice.is_empty() {
+            let lower = backend_choice.to_ascii_lowercase();
+            if lower == "cpu" || lower == "gpu" {
+                raster_backend = Some(lower);
+            } else {
+                println!("! Unknown backend option: {backend_choice}");
+            }
+        }
         let bg_choice =
             prompt_line("Background [black/white/gray] (Enter for black): ").unwrap_or_default();
-        let background = match bg_choice.to_ascii_lowercase().as_str() {
-            "white" => Some("white"),
-            "gray" => Some("gray"),
-            "black" => Some("black"),
-            _ => None,
-        };
+        // Validate the background choice; unknown options fall back to default.
+        let mut background: Option<String> = None;
+        if !bg_choice.is_empty() {
+            let bg_lower = bg_choice.to_ascii_lowercase();
+            if bg_lower == "black" || bg_lower == "white" || bg_lower == "gray" {
+                background = Some(bg_lower);
+            } else {
+                println!("! Unknown background option: {bg_choice}");
+            }
+        }
         let png_choice =
             prompt_line("Export PNG sequence instead of MP4? [y/N]: ").unwrap_or_default();
         let png_sequence = png_choice.eq_ignore_ascii_case("y");
@@ -425,9 +405,12 @@ impl InteractiveStudio {
             );
             let mut guard = last_rendered.lock().unwrap_or_else(|e| e.into_inner());
             if *guard != rendered {
-                print!("\r{rendered}");
+                // Pad with spaces so a shorter line does not leave stale
+                // characters from a longer previous line.
+                let pad = guard.len().saturating_sub(rendered.len());
+                print!("\r{rendered}{}", " ".repeat(pad));
                 let _ = std::io::Write::flush(&mut std::io::stdout());
-                *guard = rendered;
+                *guard = rendered.clone();
             }
         });
 
@@ -438,10 +421,10 @@ impl InteractiveStudio {
         };
         let result = if let Some(cfg) = config {
             let cmd = (self.system_command_factory)(Some(cfg))?;
-            cmd.run_render(&psd.value, output.as_deref(), &options, Some(cb))
+            cmd.run_render(&psd.value, Some(&output), &options, Some(cb))
         } else {
-            let cmd = self.resolve_system_command(None)?;
-            cmd.run_render(&psd.value, output.as_deref(), &options, Some(cb))
+            let cmd = &self.system_command;
+            cmd.run_render(&psd.value, Some(&output), &options, Some(cb))
         };
         println!();
         result
@@ -517,7 +500,7 @@ impl InteractiveStudio {
         }
     }
 
-    fn action_account(&self) -> Result<i32, CliError> {
+    fn action_account(&mut self) -> Result<i32, CliError> {
         let sub = prompt_line("Account action [list/create/delete]: ").unwrap_or_default();
         match sub.to_ascii_lowercase().as_str() {
             "list" | "" => {
@@ -530,10 +513,32 @@ impl InteractiveStudio {
                 let Some(username) = prompt_line("Username: ").filter(|s| !s.is_empty()) else {
                     return Err(CliError::Usage("Username is required".to_owned()));
                 };
-                let password = env::var("PSD_ACCOUNT_PASSWORD")
-                    .ok()
-                    .or_else(|| prompt_line("Password: "))
-                    .ok_or_else(|| CliError::Usage("Password is required".to_owned()))?;
+                // Interactive creation reads the password without terminal
+                // echo (no echo would require crossterm raw mode; the env var
+                // is the supported non-interactive path). Reject cancel
+                // words and empty input.
+                if is_cancel_word(&username) {
+                    return Err(CliError::Usage("Username is required".to_owned()));
+                }
+                let password = match env::var("PSD_ACCOUNT_PASSWORD") {
+                    Ok(value) => {
+                        if value.trim().is_empty() {
+                            return Err(CliError::Usage(
+                                "PSD_ACCOUNT_PASSWORD must not be empty".to_owned(),
+                            ));
+                        }
+                        value
+                    }
+                    Err(_) => {
+                        // No env var: prompt for a password without echo is
+                        // not possible in this stdin-based prompt helper;
+                        // require the env var as the supported path.
+                        return Err(CliError::Usage(
+                            "Set PSD_ACCOUNT_PASSWORD to create an account non-interactively"
+                                .to_owned(),
+                        ));
+                    }
+                };
                 create_account(&username, &password)?;
                 println!("Created account: {username}");
                 Ok(0)

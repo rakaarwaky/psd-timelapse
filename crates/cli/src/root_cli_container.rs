@@ -28,17 +28,26 @@ use crate::surface_cli_scripting_command::ScriptingCommand;
 use crate::surface_cli_system_command::SystemCommand;
 use crate::taxonomy_cli_error::CliError;
 
-struct ScriptingContainerAggregate(ScriptingContainer);
+/// Forwards the scripting container's orchestrator as a `ScriptingAggregate`.
+/// Renamed from `ScriptingContainerAggregate` to avoid implying this *is* the container.
+struct ScriptingOrchestratorAggregate(ScriptingContainer);
 
-impl ScriptingAggregate for ScriptingContainerAggregate {
+impl ScriptingAggregate for ScriptingOrchestratorAggregate {
     fn execute(&self, request: ScriptingRequestVO) -> Result<ScriptingResponseVO, ScriptingError> {
         self.0.orchestrator().execute(request)
     }
 }
 
+fn lock_unpoisoned<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// Composition root owning CLI surface command wiring and active-render tracking.
 pub struct CliContainer {
-    active_system: Arc<Mutex<Option<Arc<dyn ISystemAggregate>>>>,
+    // Shared with the studio factory closure, so Interior-mutability is
+    // required; `Vec` so cancel-on-shutdown can address every aggregate
+    // ever built, not just the most recently created one (#18).
+    active_systems: Arc<Mutex<Vec<Arc<dyn ISystemAggregate>>>>,
 }
 
 impl Default for CliContainer {
@@ -52,16 +61,16 @@ impl CliContainer {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            active_system: Arc::new(Mutex::new(None)),
+            active_systems: Arc::new(Mutex::new(Vec::new())),
         }
     }
 
-    /// Compose a `SystemContainer`, validating configuration and tracking active runs.
+    /// Build and track one `SystemContainer` aggregate (validated config).
     ///
     /// # Errors
     ///
     /// Returns [`CliError::Usage`] when configuration loading fails.
-    pub fn system_aggregate(
+    fn build_and_track(
         &self,
         config_path: Option<FilePath>,
         raster_backend: Option<String>,
@@ -76,9 +85,22 @@ impl CliContainer {
             .load()
             .map_err(|err| CliError::Usage(err.to_string()))?;
         let agg = container.aggregate();
-        let mut guard = self.active_system.lock().unwrap_or_else(|e| e.into_inner());
-        *guard = Some(Arc::clone(&agg));
+        let mut guard = lock_unpoisoned(&self.active_systems);
+        guard.push(Arc::clone(&agg));
         Ok(agg)
+    }
+
+    /// Compose a `SystemContainer`, validating configuration and tracking active runs.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CliError::Usage`] when configuration loading fails.
+    pub fn system_aggregate(
+        &self,
+        config_path: Option<FilePath>,
+        raster_backend: Option<String>,
+    ) -> Result<Arc<dyn ISystemAggregate>, CliError> {
+        self.build_and_track(config_path, raster_backend)
     }
 
     /// Build a [`SystemCommand`] for the given optional config and backend.
@@ -99,7 +121,7 @@ impl CliContainer {
     /// Build the default [`ScriptingAggregate`].
     #[must_use]
     pub fn scripting_aggregate(&self) -> Arc<dyn ScriptingAggregate> {
-        Arc::new(ScriptingContainerAggregate(ScriptingContainer::new()))
+        Arc::new(ScriptingOrchestratorAggregate(ScriptingContainer::new()))
     }
 
     /// Build a [`ScriptingCommand`].
@@ -144,7 +166,7 @@ impl CliContainer {
         let animator_cmd = self.animator_command();
         let system_cmd = self.system_command(None, None)?;
         let debug_cmd = self.debug_command();
-        let active_ref = Arc::clone(&self.active_system);
+        let active_ref = Arc::clone(&self.active_systems);
         let factory: SystemCommandFactory = Box::new(move |cfg: Option<FilePath>| {
             let container = SystemContainer::new(SystemContainerOverrides {
                 config_path: cfg,
@@ -155,8 +177,8 @@ impl CliContainer {
                 .load()
                 .map_err(|err| CliError::Usage(err.to_string()))?;
             let agg = container.aggregate();
-            let mut guard = active_ref.lock().unwrap_or_else(|e| e.into_inner());
-            *guard = Some(Arc::clone(&agg));
+            let mut guard = lock_unpoisoned(&active_ref);
+            guard.push(Arc::clone(&agg));
             Ok(SystemCommand::new(agg))
         });
 
@@ -171,16 +193,20 @@ impl CliContainer {
     }
 
     /// Cancel any active render tracked by this container on shutdown.
+    ///
+    /// Cancels *every* tracked aggregate (each may hold the active run);
+    /// a `Validation` error (no active render) is benign.
     pub fn cancel_active_render(&self) {
-        let maybe_agg = {
-            let guard = self.active_system.lock().unwrap_or_else(|e| e.into_inner());
-            guard.as_ref().map(Arc::clone)
+        let aggregates = {
+            let guard = lock_unpoisoned(&self.active_systems);
+            guard.clone()
         };
-        if let Some(agg) = maybe_agg
-            && let Err(err) = agg.execute(SystemRequestVO::cancel_render(None))
-            && !matches!(err, SystemDomainError::Validation(_))
-        {
-            tracing::error!("cancel-on-shutdown-failed: {err}");
+        for agg in &aggregates {
+            if let Err(err) = agg.execute(SystemRequestVO::cancel_render(None))
+                && !matches!(err, SystemDomainError::Validation(_))
+            {
+                tracing::error!("cancel-on-shutdown-failed: {err}");
+            }
         }
     }
 }

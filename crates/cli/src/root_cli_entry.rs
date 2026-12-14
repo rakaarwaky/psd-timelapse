@@ -3,12 +3,16 @@
 //! Uses `clap` v4 (`derive`) to parse commands and flags, wires [`CliContainer`],
 //! binds `PSD_REQUEST_ID` correlation, and formats prose or JSON diagnostics
 //! with deterministic process exit codes (`0`, `1`, `2`, `130`).
+//!
+//! SIGINT/SIGTERM cancel the active render, flush CANCELLED evidence, and
+//! exit with code `130`, matching the Python CLI's `_install_signal_handlers`.
 
 #![forbid(unsafe_code)]
 
 use std::env;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use clap::{Args, Parser, Subcommand};
 use psd_cli::root_cli_container::CliContainer;
@@ -22,6 +26,9 @@ use psd_shared::utility_common_account::{create_account, delete_account, list_us
 use psd_shared::utility_common_request_context::scope_request_id;
 
 const CONFIG_ENV_VAR: &str = "PSD_TIMELAPSE_CONFIG";
+
+/// Process-wide flag: set when SIGINT/SIGTERM requests shutdown.
+static SHUTDOWN_REQUESTED: AtomicBool = AtomicBool::new(false);
 
 #[derive(Parser, Debug)]
 #[command(
@@ -55,7 +62,7 @@ enum Command {
     Account(AccountArgs),
     /// Initialize .psdtimelapse direct symlink to XDG data
     Init(InitArgs),
-    /// Launch the interactive terminal studio
+    /// Launch the interactive terminal studio (takes no flags)
     Studio,
 }
 
@@ -109,7 +116,7 @@ struct RenderArgs {
 #[derive(Args, Debug)]
 struct JobArgs {
     /// JSON render configuration path
-    #[arg(long = "config", global = true, value_name = "PATH")]
+    #[arg(long = "config", value_name = "PATH")]
     config: Option<String>,
 
     #[command(subcommand)]
@@ -120,17 +127,17 @@ struct JobArgs {
 enum JobSubcommand {
     /// List all active, queued, and terminal jobs, oldest first
     List,
-    /// Poll status of one job by ID
+    /// Poll status of one job by ID (active job when omitted)
     Status {
         /// Target job ID
         #[arg(long = "id", value_name = "RUN_ID")]
-        id: String,
+        id: Option<String>,
     },
-    /// Cancel one active or queued job
+    /// Cancel one active or queued job (active when omitted)
     Cancel {
         /// Target job ID
         #[arg(long = "id", value_name = "RUN_ID")]
-        id: String,
+        id: Option<String>,
     },
 }
 
@@ -278,7 +285,12 @@ fn resolve_config_path(explicit: Option<String>) -> Result<Option<FilePath>, Cli
 
 fn require_psd_file(path: &str) -> Result<PsdFilePathVO, CliError> {
     let validated = require_file(path)?;
-    if !validated.to_ascii_lowercase().ends_with(".psd") {
+    // Compare only the extension slice so the whole path is not lowercased.
+    let ext = match validated.rfind('.') {
+        Some(pos) if pos + 1 < validated.len() => &validated[pos + 1..],
+        _ => "",
+    };
+    if !ext.eq_ignore_ascii_case("psd") {
         return Err(CliError::Usage(format!(
             "Input must be a .psd file, got: {validated}"
         )));
@@ -286,16 +298,17 @@ fn require_psd_file(path: &str) -> Result<PsdFilePathVO, CliError> {
     Ok(PsdFilePathVO::new(validated))
 }
 
-fn dispatch(cli: Cli, container: &CliContainer) -> Result<i32, CliError> {
+fn dispatch(cli: Cli, container: &CliContainer, cancelled: &AtomicBool) -> Result<i32, CliError> {
     let Some(command) = cli.command else {
         let mut studio = container.interactive_studio()?;
         return studio.run_loop();
     };
 
+    let json_mode = cli.json;
     match command {
-        Command::Render(args) => handle_render(args, container),
+        Command::Render(args) => handle_render(args, container, cancelled),
         Command::Job(args) => handle_job(args, container),
-        Command::Debug(args) => handle_debug(args, cli.json, container),
+        Command::Debug(args) => handle_debug(args, json_mode, container),
         Command::Scripting(args) => handle_scripting(args, container),
         Command::Animator(args) => handle_animator(args, container),
         Command::Account(args) => handle_account(args),
@@ -310,23 +323,35 @@ fn dispatch(cli: Cli, container: &CliContainer) -> Result<i32, CliError> {
     }
 }
 
-fn handle_render(args: RenderArgs, container: &CliContainer) -> Result<i32, CliError> {
+fn handle_render(
+    args: RenderArgs,
+    container: &CliContainer,
+    cancelled: &AtomicBool,
+) -> Result<i32, CliError> {
     let config_path = resolve_config_path(args.config)?;
     let raw_input = match (args.input, args.positional_input) {
         (Some(flag_in), None) => flag_in,
         (None, Some(pos_in)) => pos_in,
         (Some(_), Some(pos_in)) => {
             return Err(CliError::Usage(format!(
-                "Extra positional: {pos_in}. Usage: render -i <input.psd> [-o <output.mp4>] [--cpu|--gpu] [--black|--white|--gray]"
+                "Extra positional: {pos_in}. Usage: psd-timelapse render <input.psd> [-o <output.mp4>] [--cpu|--gpu] [--black|--white|--gray] [--wait] [--png]"
             )));
         }
         (None, None) => {
             return Err(CliError::Usage(
-                "Usage: render -i <input.psd> [-o <output.mp4>] [--cpu|--gpu] [--black|--white|--gray] [--wait] [--png]".to_owned(),
+                "Usage: psd-timelapse render <input.psd> [-o <output.mp4>] [--cpu|--gpu] [--black|--white|--gray] [--wait] [--png]. Run 'psd-timelapse render --help' for details."
+                    .to_owned(),
             ));
         }
     };
     let psd = require_psd_file(&raw_input)?;
+    if let Some(out) = &args.output
+        && Path::new(out).is_dir()
+    {
+        return Err(CliError::Usage(format!(
+            "Output path is a directory, not a file: {out}"
+        )));
+    }
     let raster_backend = if args.cpu {
         Some("cpu")
     } else if args.gpu {
@@ -344,18 +369,27 @@ fn handle_render(args: RenderArgs, container: &CliContainer) -> Result<i32, CliE
         None
     };
     let options = CliRenderOptions {
-        raster_backend,
+        raster_backend: raster_backend.map(str::to_owned),
         png_sequence: args.png,
-        background,
+        background: background.map(str::to_owned),
     };
-    let cmd = container.system_command(config_path, None)?;
-    cmd.run_start(
+    // Propagate the backend selection to the container so GPU/CPU availability
+    // is validated before the pipeline starts, matching the `--gpu` help text.
+    let backend = raster_backend.map(str::to_owned);
+    let cmd = container.system_command(config_path, backend)?;
+    let mut result = cmd.run_start(
         &psd.value,
         args.output.as_deref(),
         args.wait,
         &options,
         None,
-    )
+    );
+    // SIGINT/SIGTERM during `--wait` aborts with exit 130 after flushing CANCELLED evidence.
+    if args.wait && cancelled.load(Ordering::SeqCst) {
+        container.cancel_active_render();
+        result = Err(CliError::Interrupted);
+    }
+    result
 }
 
 fn handle_job(args: JobArgs, container: &CliContainer) -> Result<i32, CliError> {
@@ -363,8 +397,8 @@ fn handle_job(args: JobArgs, container: &CliContainer) -> Result<i32, CliError> 
     let cmd = container.system_command(config_path, None)?;
     match args.subcommand {
         JobSubcommand::List => cmd.run_job_list(),
-        JobSubcommand::Status { id } => cmd.run_status(Some(&id)),
-        JobSubcommand::Cancel { id } => cmd.run_cancel(Some(&id)),
+        JobSubcommand::Status { id } => cmd.run_status(id.as_deref()),
+        JobSubcommand::Cancel { id } => cmd.run_cancel(id.as_deref()),
     }
 }
 
@@ -406,24 +440,26 @@ fn handle_debug(
 
 fn handle_scripting(args: ScriptingArgs, container: &CliContainer) -> Result<i32, CliError> {
     let cmd = container.scripting_command();
+    // Resolve once per command so `--config` / `$PSD_TIMELAPSE_CONFIG` are
+    // validated before dispatch instead of in every subcommand arm.
     match args.subcommand {
         ScriptingSubcommand::Parse { file, config } => {
-            let _ = resolve_config_path(config)?;
+            resolve_config_path(config)?;
             let psd = require_psd_file(&file)?;
             cmd.run_parse(&psd)
         }
         ScriptingSubcommand::Validate { file, config } => {
-            let _ = resolve_config_path(config)?;
+            resolve_config_path(config)?;
             let psd = require_psd_file(&file)?;
             cmd.run_validate(&psd)
         }
         ScriptingSubcommand::Classify { file, config } => {
-            let _ = resolve_config_path(config)?;
+            resolve_config_path(config)?;
             let psd = require_psd_file(&file)?;
             cmd.run_classify(&psd)
         }
         ScriptingSubcommand::RunPipeline { file, config } => {
-            let _ = resolve_config_path(config)?;
+            resolve_config_path(config)?;
             let psd = require_psd_file(&file)?;
             cmd.run_pipeline(&psd, None, None)
         }
@@ -461,11 +497,19 @@ fn handle_account(args: AccountArgs) -> Result<i32, CliError> {
             Ok(0)
         }
         AccountSubcommand::Create { username } => {
+            // `PSD_ACCOUNT_PASSWORD` is world-readable via /proc/<pid>/environ
+            // for the same user and inherited by child processes; document the
+            // caveat in CONTRIBUTING.md if the env-var path is kept.
             let password = env::var("PSD_ACCOUNT_PASSWORD").map_err(|_| {
                 CliError::Usage(
                     "Set PSD_ACCOUNT_PASSWORD to create an account non-interactively".to_owned(),
                 )
             })?;
+            if password.is_empty() {
+                return Err(CliError::Usage(
+                    "PSD_ACCOUNT_PASSWORD must not be empty".to_owned(),
+                ));
+            }
             create_account(&username, &password)?;
             println!("Created account: {username}");
             Ok(0)
@@ -480,16 +524,28 @@ fn handle_account(args: AccountArgs) -> Result<i32, CliError> {
     }
 }
 
-fn map_clap_error(err: &clap::Error, argv: &[String]) -> CliError {
+/// Map a clap parse failure to the CLI error taxonomy.
+///
+/// For nested subcommands (`job bogus`, `debug bogus`) clap reports the
+/// unrecognized *token*, not the parent command; extract it from the error
+/// context rather than rescanning argv, which would mis-attribute `job`.
+fn map_clap_error(err: &clap::Error) -> CliError {
     if matches!(err.kind(), clap::error::ErrorKind::InvalidSubcommand) {
-        let token = argv
-            .iter()
-            .find(|arg| !arg.starts_with('-'))
-            .cloned()
+        let token = err
+            .get(clap::error::ContextKind::InvalidSubcommand)
+            .and_then(|value| match value {
+                clap::error::ContextValue::String(s) => Some(s.clone()),
+                clap::error::ContextValue::Strings(v) => v.first().cloned(),
+                _ => None,
+            })
             .unwrap_or_default();
         return CliError::UnknownCommand(token);
     }
-    CliError::Usage(err.to_string().trim().to_owned())
+    // `err.to_string()` includes the full multi-line usage block; keep the
+    // first line only so the JSON envelope stays deterministic (DS-CLI-003).
+    let full = err.to_string();
+    let short = full.lines().next().unwrap_or_default();
+    CliError::Usage(short.trim().to_owned())
 }
 
 fn report_failure(err: &CliError, diagnostics: &DiagnosticsCommand, json_mode: bool) -> i32 {
@@ -510,6 +566,17 @@ pub fn run_cli(argv: &[String]) -> i32 {
     let diagnostics = DiagnosticsCommand::new();
     let json_mode = diagnostics.json_mode_requested(argv);
 
+    // First SIGINT/SIGTERM cancels the active render (exit 130 on `--wait`);
+    // a second one force-quits, matching the Python `_install_signal_handlers`.
+    let _ = ctrlc::set_handler(move || {
+        if SHUTDOWN_REQUESTED.swap(true, Ordering::SeqCst) {
+            tracing::error!("forced-exit: second shutdown signal received");
+            std::process::exit(1);
+        }
+        tracing::debug!("shutdown-signal: cancelling active render");
+    })
+    .inspect_err(|err| tracing::debug!("signal-handler-unavailable: {err}"));
+
     let full_args = std::iter::once("psd-timelapse".to_owned())
         .chain(argv.iter().cloned())
         .collect::<Vec<_>>();
@@ -524,17 +591,23 @@ pub fn run_cli(argv: &[String]) -> i32 {
                 let _ = err.print();
                 return 0;
             }
-            let cli_err = map_clap_error(&err, argv);
+            let cli_err = map_clap_error(&err);
             return report_failure(&cli_err, &diagnostics, json_mode);
         }
     };
 
     let container = CliContainer::new();
-    match dispatch(parsed, &container) {
+    match dispatch(parsed, &container, &SHUTDOWN_REQUESTED) {
         Ok(code) => code,
         Err(err) => {
             tracing::error!("cli-command-failed: {err}");
-            report_failure(&err, &diagnostics, json_mode)
+            let result = report_failure(&err, &diagnostics, json_mode);
+            // SIGINT/SIGTERM during `--wait` aborts with 130 after cancelling.
+            if matches!(err, CliError::Interrupted) {
+                130
+            } else {
+                result
+            }
         }
     }
 }

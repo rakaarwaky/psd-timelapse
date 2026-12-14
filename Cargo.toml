@@ -32,7 +32,6 @@ psd-compositor = { path = "crates/compositor" }
 psd-render = { path = "crates/render" }
 psd-debug = { path = "crates/debug" }
 psd-system = { path = "crates/system" }
-psd-cli = { path = "crates/cli" }
 
 # craft-libs shared foundation (local path-deps pinned to rev 8a50c7b)
 craft-psd = { path = "/home/raka/Project/craft-libs/crates/psd" }

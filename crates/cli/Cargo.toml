@@ -10,6 +10,10 @@ description = "L3 CLI surface crate and psd-timelapse binary over System, Script
 name = "psd-timelapse"
 path = "src/root_cli_entry.rs"
 
+[[bench]]
+name = "bench_cli_startup"
+harness = false
+
 [dependencies]
 # Internal workspace members (all 7 feature/shared crates)
 psd-shared.workspace = true
@@ -23,7 +27,7 @@ psd-system.workspace = true
 # External dependencies
 clap.workspace = true
 crossterm.workspace = true
-ratatui.workspace = true
+ctrlc = "3.4"
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

@@ -22,12 +22,6 @@ impl ScriptingCommand {
         Self { orchestrator }
     }
 
-    /// Return a reference to the underlying `ScriptingAggregate`.
-    #[must_use]
-    pub fn aggregate(&self) -> &Arc<dyn ScriptingAggregate> {
-        &self.orchestrator
-    }
-
     /// Print ordered layer names from one PSD.
     ///
     /// # Errors

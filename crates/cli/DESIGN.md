@@ -34,13 +34,14 @@ The CLI surface is the local operator boundary for PSD Timelapse. A human or a s
 
 | Variant | Use case | Token | Value |
 |---------|----------|-------|-------|
-| Success | Command completes | `envelope.ok` | Exit `0`; human path prints summary text, JSON path prints `{"ok": true, ...}` |
-| Render start | Render accepted (active or queued) | `envelope.render-start` | Exit `0`; prints job ID; `--wait` polls until terminal |
+| Success | Command completes | `envelope.ok` | Exit `0`; human path prints summary text, JSON path prints the command's own JSON payload (no `{"ok": true}` wrapper) |
+| Render start | Render accepted (active or queued) | `envelope.render-start` | Exit `0`; prints job ID; `--wait` polls until terminal (exit code mirrors render outcome: `0` completed, `1` otherwise) |
 | Queued | Render queued behind active job | `envelope.render-queued` | Exit `0`; prints "Queued: waiting for active job to finish." |
 | Usage / validation | Bad arguments or missing file | `envelope.usage` | Usage or missing-file error → exit `2`; JSON body carries `error.code` |
 | Controller failure | System controller failure raised by aggregate | `envelope.controller` | Diagnostics resolves taxonomy code, message, and stage; exit `1` |
 | Unexpected failure | Any other failure | `envelope.generic` | Wrapped as `execution-failed`, exit `1` |
 | Interactive error | Studio menu action fails | `envelope.studio` | Print taxonomy code plus remediation hint; exit `1`, menu re-prompts |
+| Interrupted | SIGINT/SIGTERM cancels active render | `envelope.interrupted` | Flushed CANCELLED evidence; exit `130`, `Interrupted` prose line |
 
 ### DS-CLI-004: Error taxonomy and remediation
 
@@ -57,9 +58,9 @@ The CLI surface is the local operator boundary for PSD Timelapse. A human or a s
 | Variant | Use case | Token | Value |
 |---------|----------|-------|-------|
 | Banner | Studio header | `studio.banner` | Title "PSD Timelapse Interactive" framed with `=` rule; collapses to single line below 40 cols |
-| Menu rows | Seven numbered actions plus exit | `studio.menu` | Row format: `N) LETTER description`; current PSD shown in row 2 and 3 subtitles |
+| Menu rows | Seven numbered actions plus exit | `studio.menu` | Row format: `N) LETTER description`; current PSD shown once as `Current PSD: <path>` under the banner |
 | Session state | Current PSD retained across actions | `studio.session` | Current PSD tracked in session state; reused or re-asked across actions |
-| Progress bar | Live render progress | `studio.progress` | Terminal progress gauge with bar, stage label, percent, elapsed; owned by studio |
+| Progress bar | Live render progress | `studio.progress` | One-line `[stage] percent% message` printed to the terminal with `\r` refresh (no bar widget in emitted output) |
 | Path completion | Tab completion candidates | `studio.completion` | Directories and `*.psd` always complete; other files complete only once a prefix is typed |
 | Error display | Menu action failure | `studio.error` | `! {code}: {message}` plus `-> hint` line keyed on taxonomy enum |
 | Cancellation | User declines confirmation | `studio.cancel` | `i Render cancelled.` and exit `0`; `q`/`quit`/`cancel`/`back` exit the studio |

@@ -16,11 +16,20 @@ impl DiagnosticsCommand {
 
     /// Return whether one invocation asked for machine-readable output.
     ///
+    /// Scans tokens *before* `--` so a `-j` used as another flag's value
+    /// (e.g. `render -o -j.psd`) does not flip JSON mode on. Post-parse,
+    /// callers use clap's `cli.json` (one source of truth).
+    ///
     /// JSON mode is opt-in through `-j`/`--json` and implicit for every `job`
     /// subcommand, which already print JSON.
     #[must_use]
     pub fn json_mode_requested(&self, argv: &[String]) -> bool {
-        if argv.iter().any(|arg| arg == "-j" || arg == "--json") {
+        let pre_double_dash: Vec<&String> =
+            argv.iter().take_while(|arg| arg.as_str() != "--").collect();
+        if pre_double_dash
+            .iter()
+            .any(|arg| arg.as_str() == "-j" || arg.as_str() == "--json")
+        {
             return true;
         }
         argv.first().is_some_and(|cmd| cmd == "job")
@@ -49,10 +58,16 @@ impl DiagnosticsCommand {
     }
 
     /// Print one failure envelope to stdout, the machine-readable channel.
+    ///
+    /// Serialisation failure is logged rather than swallowed silently.
     pub fn print_error_envelope(&self, err: &CliError) {
         let envelope = self.error_envelope(err);
-        if let Ok(rendered) = serde_json::to_string_pretty(&envelope) {
-            println!("{rendered}");
+        match serde_json::to_string_pretty(&envelope) {
+            Ok(rendered) => println!("{rendered}"),
+            Err(serr) => {
+                tracing::error!("error-envelope-serialise-failed: {serr}");
+                println!("{}", err.prose_line());
+            }
         }
     }
 }

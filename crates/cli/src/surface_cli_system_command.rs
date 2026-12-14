@@ -15,6 +15,15 @@ use serde_json::json;
 use crate::taxonomy_cli_error::CliError;
 use crate::taxonomy_cli_vo::CliRenderOptions;
 
+/// Print a JSON value, converting serialisation failures into `CliError`
+/// instead of silently swallowing them (exit 0 with empty stdout).
+fn print_json<T: serde::Serialize>(value: &T) -> Result<(), CliError> {
+    let formatted = serde_json::to_string_pretty(value)
+        .map_err(|e| CliError::ExecutionFailed(format!("failed to serialise result: {e}")))?;
+    println!("{formatted}");
+    Ok(())
+}
+
 /// Delegate CLI lifecycle actions to the injected System aggregate seam.
 pub struct SystemCommand {
     orchestrator: Arc<dyn ISystemAggregate>,
@@ -27,13 +36,13 @@ impl SystemCommand {
         Self { orchestrator }
     }
 
-    /// Return a reference to the underlying `ISystemAggregate`.
-    #[must_use]
-    pub fn aggregate(&self) -> &Arc<dyn ISystemAggregate> {
-        &self.orchestrator
-    }
-
     /// Start one render, print the run ID, and optionally wait for progress.
+    ///
+    /// Exit-code semantics: with `--wait`, the returned code is `0` when the
+    /// render completed and `1` otherwise (matching Python). Without
+    /// `--wait` the render is handed to the in-process job queue and this
+    /// process exits immediately with `0`; the queue is process-local so a
+    /// detached render does not outlive this invocation (DS-CLI-007).
     ///
     /// # Errors
     ///
@@ -43,7 +52,7 @@ impl SystemCommand {
         input_path: &str,
         output_path: Option<&str>,
         wait: bool,
-        options: &CliRenderOptions<'_>,
+        options: &CliRenderOptions,
         progress_callback: Option<SystemProgressCallback>,
     ) -> Result<i32, CliError> {
         let mut request = RenderRequestVO::new(PsdFilePathVO::new(input_path))?;
@@ -51,11 +60,11 @@ impl SystemCommand {
             request = request.with_output_path(FilePath::new(out));
         }
         request = request.with_png_sequence(options.png_sequence);
-        if let Some(backend) = options.raster_backend {
-            request = request.with_raster_backend(backend);
+        if let Some(backend) = &options.raster_backend {
+            request = request.with_raster_backend(backend.clone());
         }
-        if let Some(bg) = options.background {
-            request = request.with_background(bg)?;
+        if let Some(bg) = &options.background {
+            request = request.with_background(bg.clone())?;
         }
         request.validate()?;
 
@@ -86,6 +95,11 @@ impl SystemCommand {
             .handle
             .ok_or_else(|| CliError::ExecutionFailed("no active render to start".to_owned()))?;
 
+        // Progress callbacks may have left a `\r` line on screen without a
+        // newline; terminate it before printing the identifier lines.
+        if !caller_owns_progress {
+            println!();
+        }
         println!("Job ID: {}", handle.run_id);
         if let Some(out) = &handle.output_path {
             println!("Output: {}", out.value);
@@ -95,16 +109,15 @@ impl SystemCommand {
         }
 
         if wait {
-            if !caller_owns_progress {
-                println!();
-            }
             let wait_resp = self
                 .orchestrator
                 .execute(SystemRequestVO::wait_for_completion(handle.run_id))?;
             let result = wait_resp.result.ok_or_else(|| {
                 CliError::ExecutionFailed("wait_for_completion returned no result".to_owned())
             })?;
-            Self::print_result(&result);
+            // On `--wait` (which owns stdout), the terminal JSON result is
+            // printed before the job identifiers.
+            Self::print_result(&result)?;
             return Ok(i32::from(!result.completed()));
         }
         Ok(0)
@@ -119,7 +132,7 @@ impl SystemCommand {
         &self,
         input_path: &str,
         output_path: Option<&str>,
-        options: &CliRenderOptions<'_>,
+        options: &CliRenderOptions,
         progress_callback: Option<SystemProgressCallback>,
     ) -> Result<i32, CliError> {
         self.run_start(input_path, output_path, true, options, progress_callback)
@@ -144,17 +157,19 @@ impl SystemCommand {
                 })
             })
             .collect();
-        if let Ok(formatted) = serde_json::to_string_pretty(&rows) {
-            println!("{formatted}");
-        }
+        print_json(&rows)?;
         Ok(0)
     }
 
     /// Print the current controller state and progress for one run.
     ///
+    /// Terminal (completed/cancelled/failed/queued) runs tolerantly report
+    /// `percent: 0.0` with their state rather than erroring: `job status`
+    /// must work for any run id (DS-CLI-007).
+    ///
     /// # Errors
     ///
-    /// Returns [`CliError`] if `run_id` is invalid or no active render exists.
+    /// Returns [`CliError`] if `run_id` is invalid or no state exists.
     pub fn run_status(&self, run_id: Option<&str>) -> Result<i32, CliError> {
         let parsed_id = Self::parse_run_id(run_id)?;
         let state_response = self
@@ -166,20 +181,30 @@ impl SystemCommand {
         let progress_response = self
             .orchestrator
             .execute(SystemRequestVO::get_progress(parsed_id))?;
-        let progress = progress_response
-            .progress
-            .ok_or_else(|| CliError::ExecutionFailed("no active render to show".to_owned()))?;
+        // Terminal/queued runs have no progress snapshot; report their
+        // state with a zeroed progress cell instead of erroring.
+        let progress_opt = progress_response.progress;
+        let progress_id = progress_opt.as_ref().map(|p| p.run_id.to_string());
+        let (percent, stage, message) = match progress_opt {
+            Some(p) => (
+                p.percent(),
+                p.progress.stage.as_str().to_owned(),
+                p.message.value.clone(),
+            ),
+            None => (0.0, state.as_str().to_owned(), String::new()),
+        };
 
         let payload = json!({
-            "run_id": progress.run_id.to_string(),
+            "run_id": parsed_id
+                .map(|id| id.to_string())
+                .or(progress_id)
+                .unwrap_or_else(|| "<unknown>".to_owned()),
             "state": state.as_str(),
-            "percent": progress.percent(),
-            "stage": progress.progress.stage.as_str(),
-            "message": progress.message.value,
+            "percent": percent,
+            "stage": stage,
+            "message": message,
         });
-        if let Ok(formatted) = serde_json::to_string_pretty(&payload) {
-            println!("{formatted}");
-        }
+        print_json(&payload)?;
         Ok(0)
     }
 
@@ -198,9 +223,9 @@ impl SystemCommand {
                 "no active render to cancel".to_owned(),
             ));
         }
-        if let Ok(formatted) = serde_json::to_string(&json!({ "cancelled": true })) {
-            println!("{formatted}");
-        }
+        let formatted = serde_json::to_string(&json!({ "cancelled": true }))
+            .map_err(|e| CliError::ExecutionFailed(format!("failed to serialise result: {e}")))?;
+        println!("{formatted}");
         Ok(0)
     }
 
@@ -214,9 +239,7 @@ impl SystemCommand {
             target_dir.map(FilePath::new),
         ))?;
         let result = response.workspace_init.unwrap_or_default();
-        if let Ok(formatted) = serde_json::to_string_pretty(&result) {
-            println!("{formatted}");
-        }
+        print_json(&result)?;
         Ok(0)
     }
 
@@ -231,7 +254,7 @@ impl SystemCommand {
         }
     }
 
-    fn print_result(result: &RunResultVO) {
+    fn print_result(result: &RunResultVO) -> Result<(), CliError> {
         let payload = json!({
             "run_id": result.run_id.to_string(),
             "state": result.state.as_str(),
@@ -247,8 +270,9 @@ impl SystemCommand {
                 "stage": err.stage.as_str(),
             })),
         });
-        if let Ok(formatted) = serde_json::to_string_pretty(&payload) {
-            println!("{formatted}");
-        }
+        let formatted = serde_json::to_string_pretty(&payload)
+            .map_err(|e| CliError::ExecutionFailed(format!("failed to serialise result: {e}")))?;
+        println!("{formatted}");
+        Ok(())
     }
 }
