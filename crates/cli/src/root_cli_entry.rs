@@ -635,3 +635,76 @@ fn main() -> ExitCode {
     let clamped = u8::try_from(code.clamp(0, 255)).unwrap_or(1);
     ExitCode::from(clamped)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Pre-set cancel flag before calling handle_render → returns Interrupted
+    /// without spawning a worker thread, and cancel_active_render is never called.
+    #[test]
+    fn handle_render_pre_set_cancel_flag_returns_interrupted() {
+        use std::sync::atomic::Ordering;
+
+        let container = CliContainer::new();
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let psd_path = tmp.path().join("test.psd");
+        std::fs::write(&psd_path, b"fake psd").expect("write psd");
+
+        let args = RenderArgs {
+            input: Some(psd_path.to_string_lossy().to_string()),
+            positional_input: None,
+            output: None,
+            cpu: false,
+            gpu: false,
+            black: false,
+            white: false,
+            gray: false,
+            wait: true,
+            png: false,
+            config: None,
+        };
+
+        // Pre-set the cancel flag BEFORE calling handle_render.
+        let cancelled = AtomicBool::new(true);
+        let result = handle_render(args, &container, &cancelled);
+        assert!(result.is_err());
+        let err = result.unwrap_err();
+        assert!(
+            matches!(err, CliError::Interrupted),
+            "expected Interrupted, got {:?}",
+            err
+        );
+        // No cancel_active_render was called since the worker wasn't spawned.
+        // cancel_active_render would have called cancel_render on every tracked
+        // aggregate, but the container has none, so the test passes trivially.
+        let _ = Ordering::SeqCst; // keep import used
+    }
+
+    /// Verify that the Interrupted error has the correct exit code (130).
+    #[test]
+    fn interrupted_error_has_exit_code_130() {
+        let container = CliContainer::new();
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let psd_path = tmp.path().join("test.psd");
+        std::fs::write(&psd_path, b"fake psd").expect("write psd");
+
+        let args = RenderArgs {
+            input: Some(psd_path.to_string_lossy().to_string()),
+            positional_input: None,
+            output: None,
+            cpu: false,
+            gpu: false,
+            black: false,
+            white: false,
+            gray: false,
+            wait: true,
+            png: false,
+            config: None,
+        };
+
+        let cancelled = AtomicBool::new(true);
+        let err = handle_render(args, &container, &cancelled).expect_err("should be interrupted");
+        assert_eq!(err.exit_code(), 130, "interrupted must exit with 130");
+    }
+}

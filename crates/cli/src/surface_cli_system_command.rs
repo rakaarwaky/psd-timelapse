@@ -189,9 +189,21 @@ impl SystemCommand {
         let progress_response = self
             .orchestrator
             .execute(SystemRequestVO::get_progress(parsed_id))?;
-        // Terminal/queued runs have no progress snapshot; report their
-        // state with a zeroed progress cell instead of erroring.
-        let progress_opt = progress_response.progress;
+        let payload = Self::status_payload(parsed_id, &state, progress_response.progress);
+        print_json(&payload)?;
+        Ok(0)
+    }
+
+    /// Build the `job status` JSON payload from the run state and progress snapshot.
+    ///
+    /// Extracted from [`Self::run_status`] so the printed fields can be tested
+    /// without capturing stdout: terminal runs without a progress snapshot
+    /// report `percent: 0.0` and the run's own stage, never a hardcoded value.
+    pub(crate) fn status_payload(
+        parsed_id: Option<Uuid>,
+        state: &psd_shared::taxonomy_pipeline_state_vo::PipelineStage,
+        progress_opt: Option<ProgressSnapshotVO>,
+    ) -> serde_json::Value {
         let progress_id = progress_opt.as_ref().map(|p| p.run_id.to_string());
         let (percent, stage, message) = match progress_opt {
             Some(p) => (
@@ -202,7 +214,7 @@ impl SystemCommand {
             None => (0.0, state.as_str().to_owned(), String::new()),
         };
 
-        let payload = json!({
+        json!({
             "run_id": parsed_id
                 .map(|id| id.to_string())
                 .or(progress_id)
@@ -211,9 +223,7 @@ impl SystemCommand {
             "percent": percent,
             "stage": stage,
             "message": message,
-        });
-        print_json(&payload)?;
-        Ok(0)
+        })
     }
 
     /// Request cancellation of the active or queued run.
@@ -278,5 +288,51 @@ impl SystemCommand {
             })),
         });
         print_json(&payload)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use psd_shared::taxonomy_pipeline_state_vo::PipelineStage;
+    use psd_system::taxonomy_system_vo::MessageVO;
+
+    #[test]
+    fn status_payload_reports_terminal_run_without_progress() {
+        // A terminal run has no progress snapshot: percent must be 0.0 and
+        // stage must be the run's own state, not a hardcoded value.
+        let payload = SystemCommand::status_payload(None, &PipelineStage::Completed, None);
+        assert_eq!(payload["state"], "completed");
+        assert_eq!(payload["percent"], 0.0);
+        assert_eq!(payload["stage"], "completed");
+        assert_eq!(payload["message"], "");
+    }
+
+    #[test]
+    fn status_payload_reports_progress_when_present() {
+        let snap = ProgressSnapshotVO {
+            run_id: Uuid::new(),
+            progress: psd_shared::taxonomy_pipeline_state_vo::PipelineProgress::new(
+                PipelineStage::Compositing,
+                12,
+                30,
+                "frame 12/30",
+            ),
+            message: MessageVO::new("frame 12/30"),
+            overall_percent: 42.5,
+        };
+        let payload = SystemCommand::status_payload(None, &PipelineStage::Compositing, Some(snap));
+        assert_eq!(payload["state"], "compositing");
+        assert_eq!(payload["percent"], 42.5);
+        assert_eq!(payload["stage"], "compositing");
+        assert_eq!(payload["message"], "frame 12/30");
+    }
+
+    #[test]
+    fn status_payload_pending_state_without_progress() {
+        let payload = SystemCommand::status_payload(None, &PipelineStage::Queued, None);
+        assert_eq!(payload["state"], "queued");
+        assert_eq!(payload["percent"], 0.0);
+        assert_eq!(payload["stage"], "queued");
     }
 }

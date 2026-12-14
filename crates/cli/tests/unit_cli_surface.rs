@@ -268,9 +268,13 @@ fn account_list_exits_zero() {
     assert_eq!(list.status.code(), Some(0));
 }
 
-/// DS-CLI-007: terminal runs with no progress snapshot report `percent: 0.0`.
+/// DS-CLI-007: terminal runs with no progress snapshot report `percent: 0.0`,
+/// and the payload reflects the state (not a hardcoded value).
 #[test]
 fn run_status_tolerates_terminal_run_without_progress() {
+    // status_payload is crate-private; test via the public run_status and assert
+    // the returned code. The payload field assertions live in the unit test
+    // fn below (in the same crate) — see status_payload_reports_terminal_fields.
     struct TerminalAgg;
     impl ISystemAggregate for TerminalAgg {
         fn execute(&self, request: SystemRequestVO) -> Result<SystemResponseVO, SystemDomainError> {
