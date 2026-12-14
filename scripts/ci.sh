@@ -85,6 +85,18 @@ step_mypy() {
         modules/scripting/src modules/shared/src
 }
 
+step_cargo_fmt() {
+    cargo fmt --all -- --check
+}
+
+step_cargo_clippy() {
+    cargo clippy --workspace --all-targets -- -D warnings
+}
+
+step_cargo_test() {
+    cargo test --workspace
+}
+
 bandit_zero_findings() {
     local report="$REPORT_DIR/bandit-report.json"
     set +e
@@ -132,6 +144,9 @@ run_step "Tests (pytest)"            "$REPORT_DIR/pytest.log"       step_pytest 
 run_step "Lint (ruff)"               "$REPORT_DIR/ruff.log"         step_ruff                  || FAILED=1
 run_step "Lint (mypy)"               "$REPORT_DIR/mypy.log"         step_mypy                  || FAILED=1
 run_step "Security (bandit)"         "$REPORT_DIR/bandit.log"       bandit_zero_findings       || FAILED=1
+run_step "Rust fmt (check)"          "$REPORT_DIR/cargo-fmt.log"    step_cargo_fmt             || FAILED=1
+run_step "Rust clippy (-D warnings)" "$REPORT_DIR/cargo-clippy.log" step_cargo_clippy          || FAILED=1
+run_step "Tests (cargo test)"        "$REPORT_DIR/cargo-test.log"   step_cargo_test            || FAILED=1
 run_step "Self-Lint (lint-arwaky)"   "$REPORT_DIR/lint-arwaky.log"  lint_arwaky_zero_findings  || FAILED=1
 
 printf '\n%sSummary%s\n' "$BOLD" "$RESET"

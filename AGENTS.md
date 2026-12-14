@@ -13,12 +13,12 @@ PSD Timelapse converts PSD layer trees into MP4 renders: a human author's Photos
 
 | Aspect | Detail |
 |--------|--------|
-| Language | Python >= 3.14 |
+| Language | Rust >= 1.95 (edition 2024, workspace resolver 3); Python >= 3.14 retained for `modules/` during migration |
 | Environment | Isolated XDG venv at `$HOME/.local/share/psd-timelapse/venv` (uv); in-tree `.venv` is a symlink, never create another in-tree venv |
 | Artifacts | `.mp4` via the default output path; never `/tmp` |
-| Package Manager | uv, with `uv.lock` |
-| Version Probe | `python --version` |
-| Setup | `uv sync` |
+| Package Manager | uv, with `uv.lock` (Python); cargo, with `Cargo.lock` (Rust workspace in `crates/`) |
+| Version Probe | `cargo --version` / `rustc --version`; `python --version` for the retained Python harness |
+| Setup | `uv sync` (Python) and `cargo build --workspace` (Rust) |
 | Activation | `export UV_PROJECT_ENVIRONMENT="$HOME/.local/share/psd-timelapse/venv"` |
 
 ## Project Structure

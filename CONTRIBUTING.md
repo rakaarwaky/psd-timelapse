@@ -25,8 +25,8 @@ Before making changes, observe these non-negotiable rules. Each rule states the 
 | Step | Action | Detail |
 |------|--------|--------|
 | 1 | Identify contribution path | Choose feature module, bug fix, dependency, tooling, or docs-only update |
-| 2 | Clone and provision | `git clone <repo-url>`, `export UV_PROJECT_ENVIRONMENT="$HOME/.local/share/psd-timelapse/venv"`, `uv sync` |
-| 3 | Verify | Run `uv run pytest modules/`, `npm test -- --run`, `uv run ruff check modules/`, `uv run ruff format --check modules/`, `uv run mypy`, `lint-arwaky-cli scan .` |
+| 2 | Clone and provision | `git clone <repo-url>`, `export UV_PROJECT_ENVIRONMENT="$HOME/.local/share/psd-timelapse/venv"`, `uv sync`, `cargo build --workspace` |
+| 3 | Verify | Run `bash scripts/ci.sh` (runs Python pytest/ruff/mypy/bandit, Rust `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, and `lint-arwaky-cli scan .`) and `npm test -- --run` |
 | 4 | Commit | Use conventional-commit prefixes; prefix `docs:` for documentation changes |
 
 ---

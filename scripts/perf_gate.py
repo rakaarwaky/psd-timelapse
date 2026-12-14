@@ -49,6 +49,9 @@ USAGE
     uv run python scripts/perf_gate.py --runs 50 --warmup 5 \
         --budget keyframe-selection=1.5 --budget camera-sampling=4.0 \
         --json perf-gate.json
+    uv run python scripts/perf_gate.py --with-rust-benches
+        # appends `cargo bench --workspace` output (report-only) after the
+        # Python stages; does not extend --budget scope
 """
 
 from __future__ import annotations
@@ -58,6 +61,7 @@ import json
 import math
 import platform
 import resource
+import subprocess
 import sys
 import time
 from collections.abc import Callable
@@ -276,6 +280,16 @@ def main(argv: list[str] | None = None) -> int:
         help="fail when STAGE's p95 exceeds MILLISECONDS (repeatable)",
     )
     parser.add_argument("--json", type=Path, default=None)
+    parser.add_argument(
+        "--with-rust-benches",
+        action="store_true",
+        help=(
+            "also invoke `cargo bench --workspace` after the Python stages; "
+            "the Rust bench output is appended verbatim to the report. "
+            "Report-only like every other stage here — budgets apply to the "
+            "Python stages only (they stay report-only until a baseline is agreed)."
+        ),
+    )
     args = parser.parse_args(argv)
     if args.runs < 1 or args.warmup < 0:
         raise SystemExit("--runs must be >= 1 and --warmup >= 0")
@@ -289,6 +303,22 @@ def main(argv: list[str] | None = None) -> int:
         results.append(_time_stage(name, args.warmup, args.runs, body))
 
     _print_report(results, args.runs, args.warmup)
+
+    rust_bench_rc: int | None = None
+    if args.with_rust_benches:
+        # Report-only: the Rust benches are informational alongside the Python
+        # stages, mirroring this script's own no-budget default. They are not
+        # wired into the threshold logic — budgets keep their current scope.
+        print()
+        print("cargo bench --workspace (report-only)")
+        proc = subprocess.run(
+            ["cargo", "bench", "--workspace", "--release"],
+            check=False,
+            cwd=REPO_ROOT,
+        )
+        rust_bench_rc = proc.returncode
+        if rust_bench_rc != 0:
+            print(f"cargo bench exited {rust_bench_rc}")
 
     failures: list[str] = []
     for name, budget in budgets.items():
@@ -324,6 +354,11 @@ def main(argv: list[str] | None = None) -> int:
             "budgets": budgets,
             "failures": failures,
         }
+        if args.with_rust_benches:
+            payload["rust_benches"] = {
+                "exit_code": rust_bench_rc,
+                "note": "report-only cargo bench --workspace; informational, not a budget gate",
+            }
         args.json.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
         print(f"wrote {args.json}")
 

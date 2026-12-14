@@ -80,8 +80,49 @@ jobs:
       - name: Sync deps
         run: |
           uv sync --locked --all-extras
-      - name: Run tests
+      - name: Run Python tests
         env:
           PSD_RASTER_BACKEND: cpu
         run: |
           uv run pytest -v --tb=short
+
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+      - name: Rust fmt (check)
+        run: cargo fmt --all -- --check
+      - name: Rust clippy (-D warnings)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Tests (cargo test)
+        run: cargo test --workspace
+      - name: Self-Lint (lint-arwaky)
+        run: |
+          sudo curl -sSL https://github.com/rakaarwaky/lint-arwaky/releases/latest/download/lint-arwaky-cli -o /usr/local/bin/lint-arwaky-cli
+          sudo chmod +x /usr/local/bin/lint-arwaky-cli
+          lint-arwaky-cli scan --format json | tee lint-arwaky-report.json
+          scan_status=${PIPESTATUS[0]}
+          if [ ! -s lint-arwaky-report.json ]; then
+            echo "::error::lint-arwaky scan exited with code $scan_status and produced no report — see output above"
+            exit 1
+          fi
+          violations=$(python3 -c 'import json; d=json.load(open("lint-arwaky-report.json")); rs=d.get("results",[]); print(sum(1 for r in rs if str(r.get("severity","")).lower() in ("high","medium","med","critical")))')
+          if [ "$violations" -gt 0 ]; then
+            echo "::error::lint-arwaky reported $violations blocking (HIGH/MED/Critical) violation(s) — CI must stay at 0"
+            exit 1
+          fi
+          echo "lint-arwaky: 0 blocking violations — PASS (LOW findings tolerated)"
