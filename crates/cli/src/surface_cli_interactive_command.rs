@@ -381,21 +381,11 @@ impl InteractiveStudio {
         })
     }
 
-    /// Run the interactive studio loop until the user quits or EOF is reached.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`CliError`] only on unrecoverable terminal failures.
+    /// Dispatch one menu choice, reading follow-up prompts from stdin.
     pub fn run_once(&mut self, choice: &str) -> Option<i32> {
         let stdin = std::io::stdin();
         let mut locked = stdin.lock();
         self.dispatch(choice, &mut locked)
-    }
-
-    /// Run the interactive studio loop for the given choice, feeding `input`
-    /// through `input` (defaults to a fresh stdin lock).
-    pub fn run_once_with_input(&mut self, choice: &str, input: &mut dyn BufRead) -> Option<i32> {
-        self.dispatch(choice, input)
     }
 
     /// Run the interactive studio loop until the user quits or EOF is reached.
@@ -597,15 +587,18 @@ impl InteractiveStudio {
         };
         match sub.as_str() {
             "list" => self.system_command.run_job_list(),
-            "status" => {
-                let id =
-                    prompt_line(input, "Run ID (Enter for active): ").filter(|s| !s.is_empty());
-                self.system_command.run_status(id.as_deref())
-            }
-            "cancel" => {
-                let id =
-                    prompt_line(input, "Run ID (Enter for active): ").filter(|s| !s.is_empty());
-                self.system_command.run_cancel(id.as_deref())
+            "status" | "cancel" => {
+                let raw = prompt_line(input, "Run ID (Enter for active): ");
+                if raw.as_deref().is_some_and(is_cancel_word) {
+                    println!("! Cancelled.");
+                    return Ok(0);
+                }
+                let id = raw.filter(|s| !s.is_empty());
+                if sub == "status" {
+                    self.system_command.run_status(id.as_deref())
+                } else {
+                    self.system_command.run_cancel(id.as_deref())
+                }
             }
             other => Err(CliError::UnknownCommand(format!("job {other}"))),
         }

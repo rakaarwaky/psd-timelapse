@@ -408,7 +408,21 @@ fn handle_render(
         }
         std::thread::sleep(SHUTDOWN_POLL_SLICE);
     }
-    worker.join().map_err(|_| CliError::Interrupted)?
+    // Propagate worker result or panic as ExecutionFailed, preserving
+    // the panic payload for debugging while keeping exit code 1.
+    match worker.join() {
+        Ok(result) => result, // result is Result<i32, CliError>
+        Err(panic_payload) => {
+            let msg = panic_payload
+                .downcast_ref::<String>()
+                .map(|s| s.as_str())
+                .or_else(|| panic_payload.downcast_ref::<&str>().copied())
+                .unwrap_or("unknown panic");
+            Err(CliError::ExecutionFailed(format!(
+                "render worker panicked: {msg}"
+            )))
+        }
+    }
 }
 
 fn handle_job(args: JobArgs, container: &CliContainer) -> Result<i32, CliError> {
@@ -512,7 +526,7 @@ fn handle_account(args: AccountArgs) -> Result<i32, CliError> {
                     "Set PSD_ACCOUNT_PASSWORD to create an account non-interactively".to_owned(),
                 )
             })?;
-            if password.is_empty() {
+            if password.trim().is_empty() {
                 return Err(CliError::Usage(
                     "PSD_ACCOUNT_PASSWORD must not be empty".to_owned(),
                 ));
