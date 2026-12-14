@@ -49,7 +49,7 @@ The installer creates an isolated venv at
 
 | Binary | Purpose |
 |--------|---------|
-| `psd-timelapse` / `psd` | CLI pipeline surface (render, inspect, manifest, debug, job, studio) |
+| `psd-timelapse` / `psd` | CLI pipeline surface (render, job, debug, scripting, animator, account, init, studio) |
 | `psd-api` | FastAPI local transport (uvicorn, default `127.0.0.1:8000`) |
 
 Data locations (never `/tmp`, never in-tree):
@@ -65,7 +65,7 @@ state/log ~/.local/state/psd-timelapse/
 
 ```bash
 psd-timelapse --help
-psd-timelapse inspect fixtures/sycan-pants.psd -j | head
+psd-timelapse debug inspect fixtures/sycan-pants.psd -j | head
 psd-timelapse render fixtures/sycan-pants.psd -o ~/check.mp4   # one full render
 ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,pix_fmt \
   -of default=nw=1 ~/check.mp4                                  # h264 1080x1920 yuv420p
@@ -113,12 +113,7 @@ you knowingly expose it.
 ## 6. Release flow (repo maintainers)
 
 Before step 1, `main` needs a branch-protection ruleset, or every gate listed below
-stays advisory and a red CI run still merges. `./scripts/github-rulesets.sh` prints the
-current rulesets and the payload it would send (dry run by default); `--apply` creates
-or updates "Protect main - quality gates": PR required, the six `ci.yml` job checks
-green, stale reviews dismissed, no force push, no branch deletion. Scope is `main`
-alone by owner decision (2026-09-16): `develop` is where every lane lands its PRs, and
-protecting it would add an up-to-date-branch gate to each of them.
+stays advisory and a red CI run still merges. Mergify validates `.mergify.yml` on every PR (the `Mergify config` CI job), so a broken config never reaches the default branch.
 
 1. Feature/fix branches merge via PR → `develop`. CI gates: `pytest modules/`,
    `ruff check modules/`, mypy on `modules/scripting/src` and `modules/shared/src`,

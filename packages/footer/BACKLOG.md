@@ -1,8 +1,7 @@
 # Feature Backlog: Web UI footer
 
-FRD: [FRD.md](FRD.md)
+DESIGN: [DESIGN.md](DESIGN.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
-AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
 Last Updated: 2026-11-25
 
 ## Progress Overview
@@ -48,5 +47,4 @@ Coverage target: 80% lines / 80% branches for the footer package (documented her
 | ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | ARCHITECTURE | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | DESIGN | Visual and interaction contract | [DESIGN.md](DESIGN.md) |
-| FRD | Functional requirement specification | [FRD.md](FRD.md) |
 | Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |

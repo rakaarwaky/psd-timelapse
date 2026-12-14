@@ -112,7 +112,7 @@ Auth provides `LoginSurface` (a passive modal form with inline error feedback, c
 
 | As a | I want | So that | Priority |
 |------|--------|---------|----------|
-| Operator | to run `render`, `inspect`, `manifest`, `debug`, `job`, `init`, `studio`, and `account` commands from the terminal | I can render timelapses, inspect PSDs, and manage local accounts in one command | P1 |
+| Operator | to run `render`, `job`, `debug`, `scripting`, `animator`, `account`, `init`, and `studio` commands from the terminal | I can render timelapses, inspect PSDs, and manage local accounts in one command | P1 |
 
 #### Proposed Solution
 

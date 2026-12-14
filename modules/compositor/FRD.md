@@ -1,6 +1,6 @@
 # FRD — PSD Timelapse Compositor
 
-**Architecture:** this module follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
+**Architecture:** this module follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md). The AES rule index in that file is enforced by `lint-arwaky-cli`.
 
 ## Feature Overview
 

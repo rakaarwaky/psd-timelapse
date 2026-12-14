@@ -1,6 +1,6 @@
 # Full-Rust Migration Plan — psd-timelapse
 
-> Status: draft · 2026-12-12 · **rev 3**
+> **rev 3** · 2026-12-12
 > Scope: port all 9 Python modules under `modules/` to a Rust cargo workspace
 > `crates/`, **one crate per Python module** (9 crates), conforming to
 > `ARCHITECTURE.md` (AES 7-layer, Groups 1–7) at every step. PhotoCraft +
@@ -43,9 +43,9 @@ have concrete, verified Rust equivalents:
 
 - **PSD parsing** — `craft-psd` (MIT/Apache, clean-room, byte-exact
   round-trip, `#![forbid(unsafe_code)]`, 15 fuzz targets). Replaces
-  `psd-tools` + the three Python helpers
+  `psd-tools` + the Python helpers
   (`capabilities_psdtools_adapter.py`,
-  `utility_scripting_psdtools_helpers.py`, `utility_psd_loader.py`).
+  `utility_psd_loader.py`).
 - **Video encode + MP4 mux** — `craft_media` (`isobmff::Mp4Writer`) +
   `craft_video` (feature-gated H.264/HEVC/ProRes/DNxHR/AV1 encoders).
   Replaces the `ffmpeg` subprocess in `utility_video_encoder.py`.
@@ -342,13 +342,13 @@ One engineer ~8–9 weeks; two engineers ~5 weeks.
 - `capabilities_compositor_runner.rs`, `_scene_assembly.rs`,
   `_frame_composition.rs`, `capabilities_camera_projection.rs`,
   `capabilities_canvas_mapping.rs`, `capabilities_design_mockup.rs`,
-  `capabilities_interaction_ui.rs`, `capabilities_photoshop_ui.rs`.
+  `capabilities_interaction_ui.rs`.
 - `utility_software_rasterizer.rs` (CPU raster, `image` crate),
   `utility_texture_registry.rs` (LRU, `lru` crate),
   `utility_brush_reveal.rs` (masked reveal),
-  `utility_psd_loader.rs` → folded into `scripting`'s adapter (the Python
-  loader in compositor is a duplicate of `capabilities_psdtools_adapter`);
-  compositor receives raster data via the scripting aggregate instead.
+  `utility_psd_loader.rs` (layer raster extraction and silhouette
+  discovery, currently used by `capabilities_compositor_scene_assembly`
+  and `capabilities_design_mockup`).
 - Own taxonomy for scene/math types (see §5):
   `taxonomy_compositor_scene_vo.rs`, `taxonomy_compositor_blend_vo.rs`,
   `taxonomy_compositor_warp_vo.rs`.
@@ -455,8 +455,8 @@ Shared foundation (path-deps pinned to `rev`): `craft-psd`,
 
 | Question | Answer |
 |---|---|
-| Does `scripting` (L1) carry `root_scripting_container.rs`? | Group 7: `root_*` files appear in L2/L3 members and `shared`; L1 rule members do not carry `root_*` files. **Python `root_scripting_container.py` in `modules/scripting/` is therefore an AES702 deviation today.** In Rust, `scripting` exposes its aggregate through a plain `pub fn build_scripting_orchestrator()` in `capabilities_scripting_runner.rs`; the composition root (`root_system_container.rs`, `root_cli_container.rs`, `root_api_container.rs`) wires it. |
-| Where does `utility_psd_loader.py` (in compositor) go? | Folded into `scripting`'s PSD adapter. Compositor receives raster data via the `ScriptingAggregate` — no cross-feature utility import. |
+| Does `scripting` (L1) carry `root_scripting_container.rs`? | Group 7: `root_*` files appear in L2/L3 members and `shared`; L1 rule members do not carry `root_*` files. **Python `modules/scripting/src/root_scripting_container.py` (the `ScriptingContainer` builder) is therefore an AES702 deviation today**, imported by `root_api_container.py`, `root_compositor_container.py`, and `root_debug_container.py`. In Rust, `scripting` exposes its aggregate through a plain `pub fn build_scripting_orchestrator()` in `capabilities_scripting_runner.rs`; the composition roots (`root_system_container.rs`, `root_cli_container.rs`, `root_api_container.rs`) wire it. |
+| Where does `utility_psd_loader.py` (in compositor) go? | Ported to `crates/compositor/src/utility_psd_loader.rs`: it is used by `capabilities_compositor_scene_assembly` and `capabilities_design_mockup`, not by the scripting adapter. |
 | Where do `api`'s `utility_common_*` files go? | `crates/shared/src/utility_common_*.rs` (AES703). Imported by the surface through the API container. |
 | Does `animator`'s `silk_ease` utility get imported by compositor? | No direct utility→utility import (AES201 #5). Compositor's capability calls the `AnimatorAggregate` method that wraps `silk_ease`. |
 
@@ -476,9 +476,10 @@ Shared foundation (path-deps pinned to `rev`): `craft-psd`,
     (one public function), `integration_*` (module + DI wiring),
     `acceptance_*` (business requirement), `bench_*` in `benches/`.
   - CPU vs GPU compositor parity (golden-image diff < 1/255 per pixel).
-- **Parity gate**: `scripts/parity_check.py` runs Python (`modules/`) and
-  Rust (`crates/`) pipelines on the same fixtures; MP4 frame hashes must
-  match. Python stays as a test harness until the last phase ships.
+- **Parity gate**: `scripts/parity_check.py` (to be added as part of the
+  migration) runs Python (`modules/`) and Rust (`crates/`) pipelines on
+  the same fixtures; MP4 frame hashes must match. Python stays as a test
+  harness until the last phase ships.
 - **Perf gate**: `scripts/perf_gate.py` extended to the Rust `render`
   benchmark; p95 < 2 s/frame on 4-core CI (matches the Python target).
 - **Doc gate** (AES601–610 + AES701/702/703/706): every crate ships its
@@ -495,7 +496,7 @@ Shared foundation (path-deps pinned to `rev`): `craft-psd`,
 | craft-libs crates still young (workspace 0.1.0) | Medium | Path-deps pinned to `rev` in `Cargo.toml`; vendor into the workspace if upstream moves fast. |
 | Motion-blur parity (Python GPU vs Rust wgpu) | Medium | Cross-test CPU + GPU on identical frames; golden-image diff. |
 | `SmartObject` resolution for linked (non-embedded) files | Low | `image-codecs` for flat; `craft_raw` for raw; fail-soft to a placeholder tile + warning log. |
-| `modules/system` 969-line orchestrator is gnarly | Low | Split into 6 capability modules mirroring the Python seams (already AES-aligned). |
+| `modules/system` 956-line orchestrator is gnarly | Low | Split into 6 capability modules mirroring the Python seams (already AES-aligned). |
 | Audio track (if added later) | Low | `craft_media` MP4 muxer supports audio; add `aac`/`flac`/`pcm` via `craft_video` when needed. |
 
 ---
@@ -524,7 +525,8 @@ Shared foundation (path-deps pinned to `rev`): `craft-psd`,
   test suite (ported).
 - p95 frame time on 4-core CI ≤ 2 s (CPU path).
 - No Python on the pixel path: the only Python that remains is
-  `scripts/parity_check.py` (test harness, deleted in the final cleanup PR).
+  `scripts/parity_check.py` (test harness, added during the migration,
+  deleted in the final cleanup PR).
 
 ---
 

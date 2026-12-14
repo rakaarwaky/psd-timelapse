@@ -1,8 +1,7 @@
 # BACKLOG — API
 
-FRD: [FRD.md](FRD.md)
+DESIGN: [DESIGN.md](DESIGN.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
-AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
 Last Updated: 2026-12-06
 
 ## Progress Overview
@@ -16,7 +15,7 @@ State: Done — DS-API-001..DS-API-009 (local profile) shipped and green; the `P
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | One delegate-only controller (`surface_api_controller.py`) serves every operation; 81 tests green on this branch tip. Every route declares a `response_model` and its error statuses, and `GET /openapi.json` is the machine-readable promise (`unit_api_local_surface.py::test_openapi_json_is_served_with_the_documented_routes`, `::test_openapi_documents_a_typed_body_for_every_json_success`). `surface_api_response_view.py` owns the envelope, the `ApiErrorCode` enum, and the controller-code-to-HTTP mapping; `unit_api_envelope.py` pins the shape. |
+| Done | One delegate-only controller (`surface_api_controller.py`) serves every operation; 81 tests green on this branch tip. Every route declares a `response_model` and its error statuses, and `GET /openapi.json` is the machine-readable promise (`unit_api_local_surface.py::test_openapi_json_is_served_with_the_documented_routes`, `::test_openapi_documents_a_typed_body_for_every_json_success`). `surface_api_response_view.py` owns the envelope, the `ApiErrorCode` enum, and the controller-code-to-HTTP mapping; `unit_api_support_envelope.py` pins the shape. |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-11-24 |

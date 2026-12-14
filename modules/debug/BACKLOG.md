@@ -2,7 +2,6 @@
 
 FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
-AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
 Last Updated: 2026-12-09
 
 ## Progress Overview
@@ -16,7 +15,7 @@ State: In progress — FR-DEBUG-001 and FR-DEBUG-002 are implemented. Current ga
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | `run_ui`, `run_mockup`, `run_mockup_from_scene`, `run_cursor`, and `run_cursor_from_scene` stage manifests, render frames, and write optional contact sheets. Out-of-range frame indices raise a domain error before frame output. `unit_debug_composition.py`, `unit_debug_inspection.py`, `acceptance_debug_cli.py`, `e2e_debug.py`, and `integration_debug_render.py` are green. |
+| Done | `run_mockup` and `run_cursor` stage manifests, render frames, and write optional contact sheets; `run_inspect` audits geometry without writing frames. Out-of-range frame indices raise a domain error before frame output. `unit_debug_composition.py`, `unit_debug_inspection.py`, `acceptance_debug_cli.py`, `e2e_debug.py`, and `integration_debug_render.py` are green. |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-12-09 |

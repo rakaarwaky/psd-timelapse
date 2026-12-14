@@ -1,6 +1,6 @@
 # Feature Backlog: Web UI Auth
 
-FRD: [FRD.md](FRD.md)
+DESIGN: [DESIGN.md](DESIGN.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 Last Updated: 2026-12-06
 
