@@ -14,7 +14,7 @@ use psd_shared::utility_common_request_context::{
     current_request_id, new_request_id, scope_request_id,
 };
 
-use crate::taxonomy_api_utility_vo::REQUEST_ID_HEADER;
+use crate::taxonomy_api_utility_constant::REQUEST_ID_HEADER;
 
 tokio::task_local! {
     static ASYNC_REQUEST_ID: String;

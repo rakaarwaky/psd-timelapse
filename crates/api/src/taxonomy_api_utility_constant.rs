@@ -1,8 +1,8 @@
-//! Local transport policy vocabulary for the API boundary (taxonomy layer).
+//! Local transport policy constant vocabulary for the API boundary (taxonomy layer).
 //!
-//! Concern-local rename of Python's `taxonomy_system_utility_vo` so AES101
-//! concern naming (`api`) stays accurate. Compile-time constants and value
-//! objects only; environment predicates live in `psd_shared::utility_common_network`.
+//! Concern-local rename of Python's `taxonomy_system_utility_constant` so AES101
+//! concern naming (`api`) stays accurate. Compile-time constants only;
+//! environment predicates live in `psd_shared::utility_common_network`.
 
 pub use psd_shared::taxonomy_transport_constant::{
     ALLOW_ANY_OUTPUT_ENV_VAR, API_CORS_ORIGINS_ENV_VAR, API_HOST_ENV_VAR, API_PORT_ENV_VAR,

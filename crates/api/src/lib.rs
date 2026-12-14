@@ -18,8 +18,8 @@ pub mod surface_api_response_view;
 pub mod surface_api_run_controller;
 pub mod surface_api_schema_view;
 pub mod surface_api_upload_controller;
-pub mod taxonomy_api_auth_vo;
-pub mod taxonomy_api_utility_vo;
+pub mod taxonomy_api_auth_constant;
+pub mod taxonomy_api_utility_constant;
 
 pub use root_api_container::ApiContainer;
 pub use surface_api_auth_controller::{

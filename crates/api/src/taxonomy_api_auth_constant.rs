@@ -1,7 +1,7 @@
-//! Authorization vocabulary for the API boundary (taxonomy layer).
+//! Authorization constant vocabulary for the API boundary (taxonomy layer).
 //!
 //! Names the environment variables and HTTP headers the opt-in bearer/CSRF auth
-//! check reads. Concern-local rename of Python's `taxonomy_system_auth_vo` so
+//! check reads. Concern-local rename of Python's `taxonomy_system_auth_constant` so
 //! AES101 concern naming (`api`) stays accurate.
 
 pub use psd_shared::taxonomy_auth_constant::{

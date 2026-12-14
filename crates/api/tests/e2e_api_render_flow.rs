@@ -27,6 +27,8 @@ use tower::ServiceExt;
 struct E2eSystem {
     config: SystemConfigVO,
     runs: Mutex<HashMap<Uuid, RunResultVO>>,
+    // When set, StartRender writes a large file (100 KiB) instead of the 16-byte stub.
+    large_output: bool,
 }
 
 impl ISystemAggregate for E2eSystem {
@@ -41,7 +43,13 @@ impl ISystemAggregate for E2eSystem {
                 let out_path = req.output_path.clone().unwrap_or_else(|| {
                     FilePath::new(format!("{}/e2e.mp4", self.config.output_dir.value))
                 });
-                fs::write(&out_path.value, b"\x00\x00\x00\x18ftypmp42").expect("write mp4");
+                if self.large_output {
+                    let mut payload = vec![0x42u8; 200 * 1024];
+                    payload[..12].copy_from_slice(b"\x00\x00\x00\x18ftypmp42");
+                    fs::write(&out_path.value, &payload).expect("write large mp4");
+                } else {
+                    fs::write(&out_path.value, b"\x00\x00\x00\x18ftypmp42").expect("write mp4");
+                }
                 resp.handle = Some(RunHandleVO {
                     run_id,
                     state: PipelineStage::Validating,
@@ -80,6 +88,26 @@ impl ISystemAggregate for E2eSystem {
     }
 }
 
+/// Construct a `ScriptingAggregate` backed by a real `ScriptingContainer`.
+fn default_scripting() -> Arc<dyn psd_scripting::contract_scripting_aggregate::ScriptingAggregate> {
+    use psd_scripting::root_scripting_container::ScriptingContainer;
+    Arc::new(TestScriptingContainer(ScriptingContainer::new()))
+}
+
+struct TestScriptingContainer(psd_scripting::root_scripting_container::ScriptingContainer);
+
+impl psd_scripting::contract_scripting_aggregate::ScriptingAggregate for TestScriptingContainer {
+    fn execute(
+        &self,
+        request: psd_scripting::taxonomy_scripting_vo::ScriptingRequestVO,
+    ) -> Result<
+        psd_scripting::taxonomy_scripting_vo::ScriptingResponseVO,
+        psd_scripting::taxonomy_scripting_error::ScriptingError,
+    > {
+        self.0.orchestrator().execute(request)
+    }
+}
+
 #[tokio::test]
 async fn e2e_post_render_then_sse_then_download_mp4() {
     let dir = tempdir().expect("tempdir");
@@ -102,8 +130,9 @@ async fn e2e_post_render_then_sse_then_download_mp4() {
     let system = Arc::new(E2eSystem {
         config,
         runs: Mutex::new(HashMap::new()),
+        large_output: true,
     });
-    let scripting = psd_api::root_api_container::default_scripting();
+    let scripting = default_scripting();
     let app = ApiContainer::with_aggregates(system, scripting).router();
 
     let start_resp = app
@@ -189,6 +218,16 @@ async fn e2e_post_render_then_sse_then_download_mp4() {
         .await
         .expect("dl");
     assert_eq!(dl_resp.status(), StatusCode::OK);
+    // Streaming must deliver the entire 200 KiB file (B1 regression: the old
+    // loop truncated at 64 KiB) and advertise the length up front (B4).
+    let content_length = dl_resp
+        .headers()
+        .get("content-length")
+        .and_then(|v| v.to_str().ok())
+        .expect("content-length header")
+        .parse::<u64>()
+        .expect("content-length number");
+    assert_eq!(content_length, 200 * 1024);
     let mp4_bytes = dl_resp
         .into_body()
         .collect()
@@ -196,4 +235,105 @@ async fn e2e_post_render_then_sse_then_download_mp4() {
         .expect("collect")
         .to_bytes();
     assert!(mp4_bytes.starts_with(b"\x00\x00\x00\x18ftypmp42"));
+    assert_eq!(mp4_bytes.len(), 200 * 1024);
+}
+
+// ---------------------------------------------------------------------------
+// B2: upload → start_render round-trip. The `path` returned by
+// POST /api/upload must be usable verbatim as `input_path` on POST
+// /api/renders (it is workspace-relative and resolves against the
+// configured workspace dir).
+// ---------------------------------------------------------------------------
+
+#[tokio::test]
+async fn e2e_upload_then_start_render_round_trip() {
+    let dir = tempdir().expect("tempdir");
+    let out = dir.path().join("out");
+    let ws = dir.path().join("ws");
+    fs::create_dir_all(&out).expect("out");
+    fs::create_dir_all(&ws).expect("ws");
+    let config = SystemConfigVO {
+        output_size: PixelDimension::new(1280, 720),
+        frame_rate: FrameRate::new(30.0),
+        codec: CodecVO::default(),
+        crf: CrfVO::default(),
+        preset: PresetVO::default(),
+        pixel_format: PixelFormatVO::default(),
+        output_dir: FilePath::new(out.to_string_lossy().into_owned()),
+        workspace_dir: FilePath::new(ws.to_string_lossy().into_owned()),
+        cleanup_on_failure: true,
+    };
+
+    let system = Arc::new(E2eSystem {
+        config: config.clone(),
+        runs: Mutex::new(HashMap::new()),
+        large_output: false,
+    });
+    let scripting = default_scripting();
+    let app = ApiContainer::with_aggregates(system, scripting).router();
+
+    // 1. Upload a minimal PSD.
+    let boundary = "----roundtrip-boundary";
+    let mut body = Vec::new();
+    body.extend_from_slice(format!("--{boundary}\r\n").as_bytes());
+    body.extend_from_slice(
+        b"Content-Disposition: form-data; name=\"file\"; filename=\"art.psd\"\r\n",
+    );
+    body.extend_from_slice(b"Content-Type: application/octet-stream\r\n\r\n");
+    body.extend_from_slice(b"8BPS\x00\x01\x00\x00ROUNDTRIP");
+    body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+
+    let upload_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/upload")
+                .header(
+                    "content-type",
+                    format!("multipart/form-data; boundary={boundary}"),
+                )
+                .body(Body::from(body))
+                .expect("req"),
+        )
+        .await
+        .expect("upload");
+    assert_eq!(upload_resp.status(), StatusCode::OK);
+    let upload_bytes = upload_resp
+        .into_body()
+        .collect()
+        .await
+        .expect("collect")
+        .to_bytes();
+    let upload_json: Value = serde_json::from_slice(&upload_bytes).expect("json");
+    let saved = upload_json["path"].as_str().expect("path");
+    assert!(
+        saved.starts_with("uploads/"),
+        "workspace-relative path expected, got: {saved}"
+    );
+    assert!(saved.ends_with(".psd"));
+
+    // 2. Feed the returned path straight back as input_path.
+    let start_body = serde_json::json!({ "input_path": saved });
+    let start_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/api/renders")
+                .header("content-type", "application/json")
+                .body(Body::from(start_body.to_string()))
+                .expect("req"),
+        )
+        .await
+        .expect("start");
+    assert_eq!(start_resp.status(), StatusCode::OK);
+    let start_bytes = start_resp
+        .into_body()
+        .collect()
+        .await
+        .expect("collect")
+        .to_bytes();
+    let start_json: Value = serde_json::from_slice(&start_bytes).expect("json");
+    assert!(start_json["run_id"].as_str().is_some());
 }

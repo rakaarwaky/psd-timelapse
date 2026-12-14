@@ -172,13 +172,13 @@ pub async fn download_output_handler(
     let stream: StreamType = Box::pin(async_stream::try_stream! {
         use tokio::io::AsyncReadExt;
         let mut reader = tokio::io::BufReader::new(file);
-        let mut buf = vec![0u8; 64 * 1024];
         loop {
-            let n: usize = reader.read(&mut buf).await?;
-            if n == 0 { break; }
-            let chunk = buf[..n].to_vec();
-            buf.clear();
-            yield axum::body::Bytes::from(chunk);
+            let mut buf = vec![0u8; 64 * 1024];
+            let n = reader.read(&mut buf).await?;
+            if n == 0 {
+                break;
+            }
+            yield axum::body::Bytes::from(buf[..n].to_vec());
         }
     });
     let body = Body::from_stream(stream);
@@ -186,6 +186,12 @@ pub async fn download_output_handler(
     response
         .headers_mut()
         .insert(header::CONTENT_TYPE, HeaderValue::from_static("video/mp4"));
+    let size = tokio::fs::metadata(&path).await.map(|meta| meta.len()).ok();
+    if let Some(size) = size {
+        response
+            .headers_mut()
+            .insert(header::CONTENT_LENGTH, HeaderValue::from(size));
+    }
     if let Ok(disposition) = HeaderValue::from_str(&format!("attachment; filename=\"{filename}\""))
     {
         response

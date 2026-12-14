@@ -94,10 +94,3 @@ impl ApiContainer {
         &self.scripting
     }
 }
-
-/// Construct the default `ScriptingAggregate` without building a `SystemContainer`.
-/// Intended for tests that need a real scripting surface alongside an injected mock system.
-#[must_use]
-pub fn default_scripting() -> Arc<dyn ScriptingAggregate> {
-    Arc::new(ContainerScriptingAggregate(ScriptingContainer::new()))
-}

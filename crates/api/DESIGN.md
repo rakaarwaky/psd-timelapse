@@ -11,7 +11,7 @@ The Web API Transport surface is the local HTTP boundary for PSD Timelapse. It e
 | Variant | Use case | Token | Value |
 |---------|----------|-------|-------|
 | Error envelope | Every failure across all routes | `envelope.error` | `{"error": {"code": str, "message": str, "stage": str \| null}}`; emitted by `surface_api_response_view::error_envelope` |
-| ApiErrorCode | Transport-level codes the System taxonomy does not own | `error.code` | `REQUEST_INVALID`, `RUN_NOT_FOUND`, `CONTROLLER_ERROR`, `UNSUPPORTED_OPERATION` |
+| ApiErrorCode | Transport-level codes the System taxonomy does not own | `error.code` | `REQUEST_INVALID`, `RUN_NOT_FOUND`, `CONTROLLER_ERROR` |
 | Status mapping | How a controller code becomes HTTP | `status.for-code` | `ACTIVE_JOB_CONFLICT`→409, `INPUT_MISSING`/`INPUT_UNSUPPORTED`/`CONFIG_INVALID`/`VALIDATION_FAILED`→400, `OUTPUT_UNAVAILABLE`→409, otherwise 500 |
 | Framework failures | Router-generated 4xx/5xx without an `ApiTransportError` | `envelope.framework` | `error_envelope_for_status`: 404→`RUN_NOT_FOUND`, other 4xx→`REQUEST_INVALID`, 5xx→`CONTROLLER_ERROR` |
 | Unmapped failure | Any unhandled exception | `envelope.unexpected` | `CONTROLLER_ERROR` envelope; raw text only on loopback, otherwise `Internal error {request_id}` (hosted profile) |
@@ -34,6 +34,7 @@ The Web API Transport surface is the local HTTP boundary for PSD Timelapse. It e
 | Bad suffix | Input is not `.psd` | `inspect.bad-suffix` | 400, `INPUT_UNSUPPORTED`, stage `validating` |
 | Missing file | Path does not exist | `inspect.missing` | 400, `INPUT_MISSING`, stage `validating` |
 | Validation failure | Aggregate rejects the PSD | `inspect.rejected` | 400, `VALIDATION_FAILED`, stage `validating` |
+| Local-trust assumption | Absolute paths outside managed roots are accepted | `inspect.trust` | The local profile binds loopback by default; `PSD_AUTH_TOKEN` is the mitigation in hosted mode. Absolute `.psd` paths the server user can read are accepted — no managed-root confinement for `inspect` |
 
 ### DS-API-004: Render lifecycle — start, progress, result
 
@@ -77,7 +78,7 @@ The Web API Transport surface is the local HTTP boundary for PSD Timelapse. It e
 
 | Variant | Use case | Token | Value |
 |---------|----------|-------|-------|
-| Correlation header | Tie app log, evidence, and error envelope to one call | `request.id` | `X-Request-ID` from caller or generated; bound by `RequestController` middleware, echoed on the response |
+| Correlation header | Tie app log, evidence, and error envelope to one call | `request.id` | `X-Request-ID` from caller or generated; bound by `request_id_middleware` in `surface_api_request_controller`, echoed on the response |
 | CORS allow-list | Loopback origins by default | `cors.loopback` | `LOOPBACK_ORIGIN_REGEX` matches `localhost`, `127/8`, `[::1]` on any port |
 | CORS extras | `PSD_API_CORS_ORIGINS` env var | `cors.extras` | Comma-separated origins appended to the loopback set; a `*` entry is dropped, never installed as a wildcard |
 | Methods | Allowed verbs | `cors.methods` | `GET`, `POST`, `OPTIONS` |

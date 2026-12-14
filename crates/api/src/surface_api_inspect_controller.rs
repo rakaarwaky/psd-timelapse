@@ -40,6 +40,10 @@ impl InspectController {
     ///
     /// Returns `ApiTransportError` on auth failure, path traversal, non-`.psd`
     /// suffix, missing file, or Scripting validation failure.
+    ///
+    /// Absolute `.psd` paths outside managed roots are accepted under the
+    /// local-trust profile (loopback binding); `PSD_AUTH_TOKEN` is the
+    /// hosted-mode mitigation, per DESIGN DS-API-003 `inspect.trust`.
     pub fn inspect_input(
         &self,
         headers: &HeaderMap,

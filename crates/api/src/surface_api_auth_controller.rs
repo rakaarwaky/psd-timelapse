@@ -19,8 +19,8 @@ use psd_shared::utility_common_network::hosted_profile_enabled;
 
 use crate::surface_api_request_controller::current_async_request_id;
 use crate::surface_api_response_view::{ApiErrorCode, ApiTransportError};
-use crate::taxonomy_api_auth_vo::{AUTHORIZATION_HEADER, CSRF_HEADER};
-use crate::taxonomy_api_utility_vo::LOOPBACK_ORIGIN_REGEX;
+use crate::taxonomy_api_auth_constant::{AUTHORIZATION_HEADER, CSRF_HEADER};
+use crate::taxonomy_api_utility_constant::LOOPBACK_ORIGIN_REGEX;
 
 static LOOPBACK_ORIGIN: LazyLock<Option<Regex>> =
     LazyLock::new(|| Regex::new(&format!("^(?:{LOOPBACK_ORIGIN_REGEX})$")).ok());

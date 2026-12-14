@@ -124,13 +124,19 @@ where
 }
 
 fn map_multipart_rejection(rejection: &MultipartRejection) -> ApiTransportError {
-    // `MultipartRejection` only carries InvalidBoundary in axum 0.7; map via
-    // its Display text rather than a status query to stay version-tolerant.
-    let _ = rejection;
+    // `MultipartRejection` covers two caller mistakes: an absent/invalid
+    // boundary and a `Content-Type` that is not `multipart/form-data`.
+    // Match on Display text so the error message is not actively misleading.
+    let display = rejection.to_string();
+    let message = if display.contains("boundary") {
+        "Malformed multipart upload: missing or invalid boundary"
+    } else {
+        "Malformed multipart upload: Content-Type must be multipart/form-data"
+    };
     ApiTransportError::new(
         StatusCode::BAD_REQUEST,
         ApiErrorCode::RequestInvalid.as_str(),
-        "Malformed multipart upload: invalid boundary",
+        message,
         None,
     )
 }
@@ -178,20 +184,6 @@ pub fn error_envelope_for_status(status: StatusCode, message: &str) -> ErrorResp
         ApiErrorCode::ControllerError.as_str()
     };
     error_envelope(code, message, None)
-}
-
-/// Return the text an unmapped failure may show a client (hiding internals when hosted).
-#[must_use]
-pub fn unexpected_error_message(detail: &str, hosted: bool, request_id: &str) -> String {
-    if !hosted {
-        return detail.to_owned();
-    }
-    let id = if request_id.is_empty() {
-        "no-request-id"
-    } else {
-        request_id
-    };
-    format!("Internal error {id}")
 }
 
 /// Project a `SystemControllerError` onto the transport error contract.

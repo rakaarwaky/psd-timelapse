@@ -289,9 +289,14 @@ fn test_inspect_and_upload_validation() {
     let ok = upload
         .store_upload("good.psd", b"8BPS\x00\x01\x00\x00")
         .expect("valid upload");
+    // The response path is now workspace-relative: `uploads/<uuid>.psd`.
+    assert!(
+        ok.path.starts_with("uploads/"),
+        "expected uploads/ prefix, got: {}",
+        ok.path
+    );
     assert!(ok.path.ends_with(".psd"));
-    assert!(!ok.path.contains('/'));
-    assert!(upload_ws.join("uploads").join(&ok.path).is_file());
+    assert!(upload_ws.join(&ok.path).is_file());
 }
 
 #[test]
@@ -361,5 +366,235 @@ fn test_run_view_and_inspect_payloads() {
 
     let mismatch: Result<_, ApiTransportError> =
         inspect_payload(&info, &[], &[LayerClassificationVO::default()]);
-    assert!(mismatch.is_err());
+    let mismatch_err = mismatch.expect_err("mismatch");
+    assert_eq!(mismatch_err.status_code, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(mismatch_err.code, "CONTROLLER_ERROR");
+    assert_eq!(mismatch_err.stage, Some(PipelineStage::Validating));
+}
+
+// ---------------------------------------------------------------------------
+// S4: Payload mapper unit tests
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_config_payload_mapper() {
+    let dir = tempdir().expect("tempdir");
+    let config = SystemConfigVO {
+        output_size: PixelDimension::new(1920, 1080),
+        frame_rate: FrameRate::new(30.0),
+        codec: CodecVO::default(),
+        crf: CrfVO::default(),
+        preset: PresetVO::default(),
+        pixel_format: PixelFormatVO::default(),
+        output_dir: FilePath::new(dir.path().to_string_lossy().into_owned()),
+        workspace_dir: FilePath::new(dir.path().to_string_lossy().into_owned()),
+        cleanup_on_failure: false,
+    };
+    let payload = psd_api::surface_api_response_view::config_payload(&config);
+    assert_eq!(payload.width, 1920);
+    assert_eq!(payload.height, 1080);
+    assert_eq!(payload.fps, 30.0);
+    assert_eq!(payload.crf, config.crf.value);
+    assert_eq!(payload.output_dir, dir.path().to_string_lossy());
+    assert_eq!(payload.workspace_dir, dir.path().to_string_lossy());
+    assert!(!payload.cleanup_on_failure);
+}
+
+#[test]
+fn test_run_handle_payload_mapper() {
+    let run_id = Uuid::new();
+    let handle = psd_system::taxonomy_system_vo::RunHandleVO {
+        run_id,
+        state: PipelineStage::Validating,
+        input_path: "/tmp/input.psd".into(),
+        queued: false,
+        output_path: None,
+    };
+    let payload = psd_api::surface_api_response_view::run_handle_payload(&handle);
+    assert_eq!(payload.run_id, run_id.value.to_string());
+    assert_eq!(payload.state, "validating");
+    assert_eq!(payload.input_path, "/tmp/input.psd");
+}
+
+#[test]
+fn test_progress_payload_mapper() {
+    let run_id = Uuid::new();
+    let snap = ProgressSnapshotVO {
+        run_id,
+        progress: PipelineProgress {
+            stage: PipelineStage::Compositing,
+            current: 50,
+            total: 100,
+            message: "half".to_owned(),
+        },
+        message: MessageVO::new("half"),
+        overall_percent: 50.0,
+    };
+    let payload = psd_api::surface_api_response_view::progress_payload(&snap);
+    assert_eq!(payload.run_id, run_id.value.to_string());
+    assert_eq!(payload.stage, "compositing");
+    assert_eq!(payload.current, 50);
+    assert_eq!(payload.total, 100);
+    assert_eq!(payload.percent, 50.0);
+    assert_eq!(payload.message, "half");
+}
+
+#[test]
+fn test_run_result_payload_mapper() {
+    let run_id = Uuid::new();
+    let result = RunResultVO {
+        run_id,
+        state: PipelineStage::Completed,
+        input_path: "/tmp/in.psd".into(),
+        video_path: Some(FilePath::new(std::borrow::Cow::Owned(
+            "/tmp/out.mp4".to_string(),
+        ))),
+        scripting_manifest_path: None,
+        animator_manifest_path: None,
+        total_frames: FrameCount::new(300),
+        frame_rate: FrameRate::new(30.0),
+        duration: Duration::from_seconds(10.0),
+        started_at: Timestamp::now(),
+        ended_at: Some(Timestamp::now()),
+        error: None,
+        evidence_paths: vec![],
+        png_sequence: false,
+    };
+    let payload = psd_api::surface_api_response_view::run_result_payload(&result);
+    assert_eq!(payload.run_id, run_id.value.to_string());
+    assert_eq!(payload.state, "completed");
+    assert_eq!(payload.input_path, "/tmp/in.psd");
+    assert_eq!(payload.video_path.as_deref(), Some("/tmp/out.mp4"));
+    assert_eq!(payload.total_frames, 300);
+    assert_eq!(payload.fps, 30.0);
+    assert!(payload.error.is_none());
+}
+
+#[test]
+fn test_state_payload_mapper() {
+    let run_id = Uuid::new();
+    // Non-terminal: includes both state and stage.
+    let non_terminal = psd_api::surface_api_response_view::state_payload(
+        PipelineStage::Compositing,
+        run_id,
+        false,
+    );
+    assert_eq!(non_terminal["state"], "compositing");
+    assert_eq!(non_terminal["stage"], "compositing");
+
+    // Terminal: stage is null.
+    let terminal =
+        psd_api::surface_api_response_view::state_payload(PipelineStage::Completed, run_id, true);
+    assert_eq!(terminal["state"], "completed");
+    assert!(terminal["stage"].is_null());
+}
+
+// ---------------------------------------------------------------------------
+// N10: Populated scripting stub and mid-sequence failure
+// ---------------------------------------------------------------------------
+
+struct PopulatedScripting {
+    psd_info: Option<PsdInfoVO>,
+    layers: Option<Vec<LayerVO>>,
+    classifications: Option<Vec<LayerClassificationVO>>,
+    fail_parse: bool,
+}
+
+impl ScriptingAggregate for PopulatedScripting {
+    fn execute(&self, request: ScriptingRequestVO) -> Result<ScriptingResponseVO, ScriptingError> {
+        let mut resp = ScriptingResponseVO::new(request.operation);
+        match request.operation {
+            psd_scripting::taxonomy_scripting_vo::ScriptingOperationVO::ValidatePsd => {
+                resp.psd_info = self.psd_info;
+            }
+            psd_scripting::taxonomy_scripting_vo::ScriptingOperationVO::ParsePsd => {
+                if self.fail_parse {
+                    return Err(ScriptingError::PsdParse(
+                        "mid-sequence parse failure".into(),
+                    ));
+                }
+                resp.layers = self.layers.clone();
+            }
+            psd_scripting::taxonomy_scripting_vo::ScriptingOperationVO::ClassifyLayers => {
+                resp.classifications = self.classifications.clone();
+            }
+            _ => {}
+        }
+        Ok(resp)
+    }
+}
+
+#[test]
+fn test_inspect_populated_stub_happy_path() {
+    let dir = tempdir().expect("tempdir");
+    let psd_path = dir.path().join("good.psd");
+    fs::write(&psd_path, b"8BPS\x00\x01\x00\x00").expect("write psd");
+
+    let layer = LayerVO::new("l1", "Background");
+    let cls = LayerClassificationVO {
+        category: "background".to_owned(),
+        reveal_style: RevealStyleVO::None,
+        ..LayerClassificationVO::default()
+    };
+    let info = PsdInfoVO {
+        has_layers: true,
+        width: 100,
+        height: 200,
+        layer_count: 1,
+        top_level_count: 1,
+    };
+
+    let scripting = PopulatedScripting {
+        psd_info: Some(info),
+        layers: Some(vec![layer]),
+        classifications: Some(vec![cls]),
+        fail_parse: false,
+    };
+    let controller = InspectController::new(Arc::new(scripting));
+    let headers = HeaderMap::new();
+    let response = controller
+        .inspect_input(
+            &headers,
+            &InspectRequest {
+                input_path: psd_path.to_string_lossy().into_owned(),
+            },
+        )
+        .expect("inspect ok");
+    assert!(response.valid);
+    assert_eq!(response.layer_count, 1);
+    assert_eq!(response.layers[0].name, "Background");
+}
+
+#[test]
+fn test_inspect_mid_sequence_failure() {
+    let dir = tempdir().expect("tempdir");
+    let psd_path = dir.path().join("bad.psd");
+    fs::write(&psd_path, b"8BPS\x00\x01\x00\x00").expect("write psd");
+
+    // ValidatePsd succeeds, ParsePsd fails → 400 VALIDATION_FAILED (not 500).
+    let scripting = PopulatedScripting {
+        psd_info: Some(PsdInfoVO {
+            has_layers: true,
+            width: 10,
+            height: 10,
+            layer_count: 0,
+            top_level_count: 0,
+        }),
+        layers: None,
+        classifications: None,
+        fail_parse: true,
+    };
+    let controller = InspectController::new(Arc::new(scripting));
+    let headers = HeaderMap::new();
+    let err = controller
+        .inspect_input(
+            &headers,
+            &InspectRequest {
+                input_path: psd_path.to_string_lossy().into_owned(),
+            },
+        )
+        .expect_err("parse fail");
+    assert_eq!(err.status_code, StatusCode::BAD_REQUEST);
+    assert_eq!(err.code, "VALIDATION_FAILED");
+    assert_eq!(err.stage, Some(PipelineStage::Validating));
 }

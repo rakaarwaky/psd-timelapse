@@ -31,6 +31,26 @@ use tempfile::tempdir;
 use tower::ServiceExt;
 use uuid::Uuid as StdUuid;
 
+/// Construct a `ScriptingAggregate` backed by a real `ScriptingContainer`.
+fn default_scripting() -> Arc<dyn psd_scripting::contract_scripting_aggregate::ScriptingAggregate> {
+    use psd_scripting::root_scripting_container::ScriptingContainer;
+    Arc::new(TestScriptingContainer(ScriptingContainer::new()))
+}
+
+struct TestScriptingContainer(psd_scripting::root_scripting_container::ScriptingContainer);
+
+impl psd_scripting::contract_scripting_aggregate::ScriptingAggregate for TestScriptingContainer {
+    fn execute(
+        &self,
+        request: psd_scripting::taxonomy_scripting_vo::ScriptingRequestVO,
+    ) -> Result<
+        psd_scripting::taxonomy_scripting_vo::ScriptingResponseVO,
+        psd_scripting::taxonomy_scripting_error::ScriptingError,
+    > {
+        self.0.orchestrator().execute(request)
+    }
+}
+
 #[derive(Default)]
 struct MockState {
     config: SystemConfigVO,
@@ -203,7 +223,7 @@ async fn integration_router_render_lifecycle_and_sse() {
     fs::write(&output_mp4, b"ftypmp42-fake-mp4").expect("write mp4");
 
     let system = Arc::new(MockSystem::new(cfg));
-    let scripting = psd_api::root_api_container::default_scripting();
+    let scripting = default_scripting();
     let container = ApiContainer::with_aggregates(system.clone(), scripting);
     let app = container.router();
 
@@ -415,7 +435,7 @@ async fn integration_router_upload_and_login_and_cors() {
     let dir = tempdir().expect("tempdir");
     let cfg = make_config(dir.path());
     let system = Arc::new(MockSystem::new(cfg));
-    let scripting = psd_api::root_api_container::default_scripting();
+    let scripting = default_scripting();
     let app = ApiContainer::with_aggregates(system, scripting).router();
 
     // Multipart upload
@@ -447,9 +467,18 @@ async fn integration_router_upload_and_login_and_cors() {
     assert_eq!(upload_resp.status(), StatusCode::OK);
     let upload_json = json_body(upload_resp).await;
     let saved = upload_json["path"].as_str().expect("path");
-    assert!(saved.ends_with(".psd"), "expected saved .psd basename");
-    assert!(!saved.contains('/'), "response must not leak server paths");
-    assert!(dir.path().join("workspace/uploads").join(saved).is_file());
+    assert!(
+        saved.starts_with("uploads/"),
+        "expected workspace-relative uploads/ path"
+    );
+    assert!(saved.ends_with(".psd"));
+    let saved_filename = saved.strip_prefix("uploads/").expect("uploads prefix");
+    assert!(
+        dir.path()
+            .join("workspace/uploads")
+            .join(saved_filename)
+            .is_file()
+    );
 
     // CORS preflight loopback allowed
     let cors_ok = app
@@ -522,7 +551,7 @@ async fn integration_router_unknown_run_404_and_malformed_400() {
     let dir = tempdir().expect("tempdir");
     let cfg = make_config(dir.path());
     let system = Arc::new(MockSystem::new(cfg));
-    let scripting = psd_api::root_api_container::default_scripting();
+    let scripting = default_scripting();
     let app = ApiContainer::with_aggregates(system, scripting).router();
 
     let unknown = Uuid::new().value.to_string();
@@ -602,7 +631,7 @@ async fn integration_router_output_conflicts_and_missing_file() {
     let missing_mp4 = PathBuf::from(&cfg.output_dir.value).join("missing.mp4");
     // Completed run whose output file does not exist -> 404.
     let system = Arc::new(MockSystem::new(cfg));
-    let scripting = psd_api::root_api_container::default_scripting();
+    let scripting = default_scripting();
     let app = ApiContainer::with_aggregates(system, scripting).router();
 
     // Start a render to get a run id; the mock records a completed run
@@ -683,7 +712,7 @@ async fn integration_router_output_conflict_for_non_completed_run() {
             png_sequence: false,
         },
     );
-    let scripting = psd_api::root_api_container::default_scripting();
+    let scripting = default_scripting();
     let app = ApiContainer::with_aggregates(system, scripting).router();
 
     let id_str = run_id.value.to_string();
@@ -727,7 +756,7 @@ async fn integration_router_config_and_health() {
             ..MockState::default()
         }),
     });
-    let scripting = psd_api::root_api_container::default_scripting();
+    let scripting = default_scripting();
     let app = ApiContainer::with_aggregates(system, scripting).router();
 
     let config_resp = app
@@ -746,7 +775,7 @@ async fn integration_router_config_and_health() {
     let dir = tempdir().expect("tempdir");
     let cfg = make_config(dir.path());
     let system = Arc::new(MockSystem::new(cfg));
-    let scripting = psd_api::root_api_container::default_scripting();
+    let scripting = default_scripting();
     let app = ApiContainer::with_aggregates(system, scripting).router();
 
     let health_resp = app
@@ -769,7 +798,7 @@ async fn integration_router_request_id_generation() {
     let dir = tempdir().expect("tempdir");
     let cfg = make_config(dir.path());
     let system = Arc::new(MockSystem::new(cfg));
-    let scripting = psd_api::root_api_container::default_scripting();
+    let scripting = default_scripting();
     let app = ApiContainer::with_aggregates(system, scripting).router();
 
     // No X-Request-ID header -> server generates a UUID-shaped id.
@@ -808,7 +837,7 @@ async fn integration_router_sse_progress_dedup_and_terminal_payload() {
             ..MockState::default()
         }),
     });
-    let scripting = psd_api::root_api_container::default_scripting();
+    let scripting = default_scripting();
     let app = ApiContainer::with_aggregates(system.clone(), scripting).router();
 
     // Start a render.

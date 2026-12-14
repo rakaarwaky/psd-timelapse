@@ -17,9 +17,12 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use psd_api::root_api_container::ApiContainer;
-use psd_api::taxonomy_api_utility_vo::{
-    API_HOST_ENV_VAR, API_PORT_ENV_VAR, DEFAULT_API_HOST, DEFAULT_API_PORT, HOSTED_PROFILE_ENV_VAR,
-    MAX_API_PORT, MIN_API_PORT, REQUEST_ID_ENV_VAR,
+use psd_api::taxonomy_api_auth_constant::{
+    AUTH_PASSWORD_HASH_ENV_VAR, AUTH_TOKEN_ENV_VAR, AUTH_USERNAME_ENV_VAR, CSRF_TOKEN_ENV_VAR,
+};
+use psd_api::taxonomy_api_utility_constant::{
+    API_CORS_ORIGINS_ENV_VAR, API_HOST_ENV_VAR, API_PORT_ENV_VAR, DEFAULT_API_HOST,
+    DEFAULT_API_PORT, HOSTED_PROFILE_ENV_VAR, MAX_API_PORT, MIN_API_PORT, REQUEST_ID_ENV_VAR,
 };
 use psd_shared::taxonomy_common_vo::FilePath;
 use psd_shared::taxonomy_logging_constant::LOGGER_NAME;
@@ -31,13 +34,8 @@ use psd_system::contract_system_protocol::ISystemLoggingProtocol;
 use psd_system::taxonomy_system_constant::CONFIG_ENV_VAR;
 use psd_system::taxonomy_system_request_vo::SystemRequestVO;
 
-/// CLI arguments resolved for `psd-api`.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-struct CliArgs {
-    host: Option<String>,
-    port: Option<u16>,
-    config: Option<String>,
-}
+/// Parsed CLI flags: `(--host, --port, --config)`.
+pub(crate) type CliFlags = (Option<String>, Option<u16>, Option<String>);
 
 /// Parse `psd-api` CLI arguments.
 ///
@@ -45,15 +43,15 @@ struct CliArgs {
 ///
 /// Exits with `ExitCode::from(2)` on unknown flags or an unparseable `--port`;
 /// prints a summary of flags and env vars on `--help`/`-h`.
-fn parse_cli_args() -> Result<CliArgs, ExitCode> {
+fn parse_cli_args() -> Result<CliFlags, ExitCode> {
     let args: Vec<String> = env::args().skip(1).collect();
-    let mut cli = CliArgs::default();
+    let mut cli: CliFlags = (None, None, None);
 
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
             "-h" | "--help" => {
-                eprintln!(
+                println!(
                     "Usage: psd-api [FLAGS]\n\n\
                      Flags:\n\
                      \x20 --host <ADDR>    bind address (env {host_env}; default {default_host})\n\
@@ -76,12 +74,12 @@ fn parse_cli_args() -> Result<CliArgs, ExitCode> {
                     default_port = DEFAULT_API_PORT,
                     config_env = CONFIG_ENV_VAR,
                     hosted_env = HOSTED_PROFILE_ENV_VAR,
-                    cors_env = psd_api::taxonomy_api_utility_vo::API_CORS_ORIGINS_ENV_VAR,
+                    cors_env = API_CORS_ORIGINS_ENV_VAR,
                     req_env = REQUEST_ID_ENV_VAR,
-                    auth_token_env = psd_api::taxonomy_api_auth_vo::AUTH_TOKEN_ENV_VAR,
-                    auth_csrf_env = psd_api::taxonomy_api_auth_vo::CSRF_TOKEN_ENV_VAR,
-                    auth_user_env = psd_api::taxonomy_api_auth_vo::AUTH_USERNAME_ENV_VAR,
-                    auth_pass_env = psd_api::taxonomy_api_auth_vo::AUTH_PASSWORD_HASH_ENV_VAR,
+                    auth_token_env = AUTH_TOKEN_ENV_VAR,
+                    auth_csrf_env = CSRF_TOKEN_ENV_VAR,
+                    auth_user_env = AUTH_USERNAME_ENV_VAR,
+                    auth_pass_env = AUTH_PASSWORD_HASH_ENV_VAR,
                 );
                 return Err(ExitCode::SUCCESS);
             }
@@ -94,7 +92,7 @@ fn parse_cli_args() -> Result<CliArgs, ExitCode> {
                     eprintln!("Error: --host requires a value");
                     return Err(ExitCode::from(2));
                 };
-                cli.host = Some(value.clone());
+                cli.0 = Some(value.clone());
                 i += 1;
             }
             "--port" => {
@@ -108,7 +106,7 @@ fn parse_cli_args() -> Result<CliArgs, ExitCode> {
                     );
                     return Err(ExitCode::from(2));
                 };
-                cli.port = Some(port);
+                cli.1 = Some(port);
                 i += 1;
             }
             "--config" => {
@@ -116,7 +114,11 @@ fn parse_cli_args() -> Result<CliArgs, ExitCode> {
                     eprintln!("Error: --config requires a value");
                     return Err(ExitCode::from(2));
                 };
-                cli.config = Some(value.clone());
+                if value.trim().is_empty() {
+                    eprintln!("Error: --config must be a non-empty path");
+                    return Err(ExitCode::from(2));
+                }
+                cli.2 = Some(value.clone());
                 i += 1;
             }
             other => {
@@ -132,8 +134,8 @@ fn parse_cli_args() -> Result<CliArgs, ExitCode> {
     Ok(cli)
 }
 
-fn resolve_bind_host(cli: &CliArgs) -> Result<String, ExitCode> {
-    let host = match &cli.host {
+fn resolve_bind_host(cli: &CliFlags) -> Result<String, ExitCode> {
+    let host = match &cli.0 {
         Some(h) => h.trim().to_owned(),
         None => env::var(API_HOST_ENV_VAR)
             .unwrap_or_else(|_| DEFAULT_API_HOST.to_owned())
@@ -164,22 +166,19 @@ fn resolve_bind_host(cli: &CliArgs) -> Result<String, ExitCode> {
     Ok(host)
 }
 
-fn resolve_bind_port(cli: &CliArgs) -> Result<u16, ExitCode> {
-    let raw = match &cli.port {
-        Some(port) => port.to_string(),
-        None => env::var(API_PORT_ENV_VAR).unwrap_or_else(|_| DEFAULT_API_PORT.to_string()),
+fn resolve_bind_port(cli: &CliFlags) -> Result<u16, ExitCode> {
+    let port: u16 = match &cli.1 {
+        Some(p) => *p,
+        None => env::var(API_PORT_ENV_VAR)
+            .ok()
+            .filter(|v| !v.trim().is_empty())
+            .and_then(|v| v.trim().parse().ok())
+            .unwrap_or(DEFAULT_API_PORT),
     };
-    let Ok(port) = raw.trim().parse::<u16>() else {
+    if !(MIN_API_PORT..=MAX_API_PORT).contains(&port) {
         eprintln!(
-            "Error: {} must be {}-{}, got: {:?}",
-            API_PORT_ENV_VAR, MIN_API_PORT, MAX_API_PORT, raw
-        );
-        return Err(ExitCode::from(2));
-    };
-    if port < MIN_API_PORT {
-        eprintln!(
-            "Error: {} must be {}-{}, got: {:?}",
-            API_PORT_ENV_VAR, MIN_API_PORT, MAX_API_PORT, raw
+            "Error: port must be {}-{}, got: {port}",
+            MIN_API_PORT, MAX_API_PORT
         );
         return Err(ExitCode::from(2));
     }
@@ -217,12 +216,10 @@ async fn shutdown_signal(orchestrator: Arc<dyn ISystemAggregate>) {
     }
 }
 
-fn install_tracing_subscriber() {
-    // No tracing-subscriber crate: the workspace logs through
-    // `CapabilitiesSystemLogging` (rotating file) and plain `eprintln!` for
-    // terminal feedback, so `tracing::*` macros run without a formatting
-    // backend. The `eprintln!` below gives the "listening on" line Raka asked
-    // for; `CapabilitiesSystemLogging::info` writes the file banner.
+fn announce_startup() {
+    // No tracing-subscriber crate in this workspace: `tracing::*` macros run
+    // without a formatting backend. `CapabilitiesSystemLogging::info` writes
+    // the file banner; terminal feedback uses `eprintln!`.
     let app_logger = CapabilitiesSystemLogging::default();
     app_logger.info("psd-api starting");
 }
@@ -234,7 +231,7 @@ async fn main() -> ExitCode {
         Err(code) => return code,
     };
 
-    install_tracing_subscriber();
+    announce_startup();
 
     let host = match resolve_bind_host(&cli) {
         Ok(h) => h,
@@ -249,7 +246,7 @@ async fn main() -> ExitCode {
     let _request_guard = scope_request_id(&request_id);
 
     let config_path = cli
-        .config
+        .2
         .clone()
         .map(|path| path.trim().to_owned())
         .filter(|path| !path.is_empty())
@@ -271,7 +268,7 @@ async fn main() -> ExitCode {
         }
     };
 
-    eprintln!("psd-api listening on http://{host}:{port}");
+    println!("psd-api listening on http://{host}:{port}");
     tracing::info!(target: LOGGER_NAME, "psd-api listening on {}:{}", host, port);
     if let Err(err) = axum::serve(listener, router)
         .with_graceful_shutdown(shutdown_signal(orchestrator))

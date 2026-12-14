@@ -70,7 +70,7 @@ use crate::surface_api_schema_view::{
 use crate::surface_api_upload_controller::{
     __path_upload_handler, MAX_UPLOAD_BYTES, UploadController, upload_handler,
 };
-use crate::taxonomy_api_utility_vo::ALLOW_ANY_OUTPUT_ENV_VAR;
+use crate::taxonomy_api_utility_constant::ALLOW_ANY_OUTPUT_ENV_VAR;
 
 /// OpenAPI 3.0 document for the PSD Timelapse API.
 #[derive(OpenApi)]
@@ -305,7 +305,12 @@ impl ApiController {
     ///
     /// # Errors
     ///
-    /// Returns `ApiTransportError` on auth failure, invalid output path, or controller error.
+    /// Returns `ApiTransportError` on auth failure, invalid output path, or
+    /// controller error.
+    ///
+    /// Relative `input_path` values (e.g. the workspace-relative
+    /// `uploads/<uuid>.psd` returned by `POST /api/upload`) are resolved
+    /// against the configured workspace directory.
     pub fn start_render(
         &self,
         headers: &HeaderMap,
@@ -316,7 +321,8 @@ impl ApiController {
         let output_path = validated_output_path(request.output_path.as_deref(), &managed_dirs)?;
         validate_input_path(&request.input_path)?;
 
-        let mut render_req = RenderRequestVO::new(PsdFilePathVO::new(request.input_path.clone()))
+        let resolved_input = self.resolve_input_path(&request.input_path);
+        let mut render_req = RenderRequestVO::new(PsdFilePathVO::new(resolved_input))
             .map_err(|err| transport_error(&err))?;
         render_req.output_path = output_path;
 
@@ -346,6 +352,25 @@ impl ApiController {
             ],
             None => vec![XDGPaths::data_dir()],
         }
+    }
+
+    /// Resolve `input_path` against the workspace dir when it is relative,
+    /// so an upload response (`uploads/<uuid>.psd`) works verbatim.
+    fn resolve_input_path(&self, input_path: &str) -> String {
+        let candidate = Path::new(input_path);
+        if candidate.is_absolute() {
+            return input_path.to_owned();
+        }
+        let Ok(response) = self.orchestrator.execute(SystemRequestVO::load_config()) else {
+            return input_path.to_owned();
+        };
+        let Some(config) = response.config else {
+            return input_path.to_owned();
+        };
+        PathBuf::from(&config.workspace_dir.value)
+            .join(candidate)
+            .to_string_lossy()
+            .into_owned()
     }
 
     /// Return one run's progress snapshot.
@@ -378,29 +403,12 @@ impl ApiController {
         Ok(run_result_payload(&result))
     }
 
-    /// Return true when the controller tracks a terminal result or active snapshot for the run.
-    fn run_known(&self, run_id: Uuid) -> bool {
-        let has_result = self
-            .orchestrator
-            .execute(SystemRequestVO::get_run_result(Some(run_id)))
-            .ok()
-            .and_then(|resp| resp.result)
-            .is_some();
-        if has_result {
-            return true;
-        }
-        self.orchestrator
-            .execute(SystemRequestVO::get_progress(Some(run_id)))
-            .ok()
-            .and_then(|resp| resp.progress)
-            .is_some_and(|snap| snap.run_id == run_id)
-    }
-
     /// Request cancellation of one run.
     ///
     /// # Errors
     ///
-    /// Returns `ApiTransportError` on auth failure, invalid `run_id` or controller failure.
+    /// Returns `ApiTransportError` on auth failure, invalid `run_id`, unknown
+    /// run (404), or controller failure.
     pub fn cancel_render(
         &self,
         headers: &HeaderMap,
@@ -408,6 +416,10 @@ impl ApiController {
     ) -> Result<CancelResponse, ApiTransportError> {
         authorize_mutating_request(headers)?;
         let identifier = parse_run_id(run_id).ok_or_else(|| invalid_run_id(run_id))?;
+        // The system layer returns `cancelled: false` when nothing matches.
+        // Pre-check with `run_known` so we still return 404 for genuinely
+        // unknown run ids (per DS-API-006), while allowing queued runs to
+        // cancel through (B3 regression).
         if !self.run_known(identifier) {
             return Err(run_not_found(run_id));
         }
@@ -418,6 +430,17 @@ impl ApiController {
         Ok(CancelResponse {
             cancelled: response.cancelled,
         })
+    }
+
+    /// Return `true` when the system layer knows this run in any state
+    /// (queued, active, or terminal).
+    fn run_known(&self, run_id: Uuid) -> bool {
+        let id_str = run_id.value.to_string();
+        let Ok(response) = self.orchestrator.execute(SystemRequestVO::list_runs()) else {
+            return false;
+        };
+        let list = response.runs_list.unwrap_or_default();
+        list.iter().any(|item| item.run_id == id_str)
     }
 
     /// Retry one terminal run and return its new handle.

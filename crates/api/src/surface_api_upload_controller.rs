@@ -114,9 +114,12 @@ impl UploadController {
             canonical.display(),
             bytes.len(),
         );
-        // Return only the saved basename, not the absolute canonical path, so the
-        // response does not leak the server's filesystem layout.
-        Ok(UploadResponse { path: saved_name })
+        // Return the workspace-relative uploads path so the value is directly
+        // usable as `input_path` on the next `start_render` / `inspect` call
+        // (those resolve relative paths against the configured workspace dir).
+        Ok(UploadResponse {
+            path: format!("uploads/{saved_name}"),
+        })
     }
 }
 
@@ -186,14 +189,7 @@ pub async fn upload_handler(
             continue;
         }
         let filename = field.file_name().unwrap_or("").to_owned();
-        if !filename.to_ascii_lowercase().ends_with(".psd") {
-            return Err(ApiTransportError::new(
-                StatusCode::BAD_REQUEST,
-                SystemErrorCode::InputUnsupported.as_str(),
-                format!("Only .psd files can be uploaded: {filename}"),
-                Some(PipelineStage::Validating),
-            ));
-        }
+        validate_psd_filename(&filename)?;
 
         let mut buffer = Vec::new();
         while let Some(chunk) = field.chunk().await.map_err(|err| {

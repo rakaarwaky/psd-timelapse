@@ -269,7 +269,8 @@ pub struct InspectResponse {
 /// Server-side path of the uploaded PSD.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct UploadResponse {
-    /// Saved upload basename (relative to the workspace uploads dir).
+    /// Workspace-relative upload path (`uploads/<uuid>.psd`), usable verbatim
+    /// as `input_path` on the next `start_render` / `inspect` call.
     pub path: String,
 }
 
