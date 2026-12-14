@@ -12,7 +12,9 @@
 use std::env;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use clap::{Args, Parser, Subcommand};
 use psd_cli::root_cli_container::CliContainer;
@@ -27,8 +29,14 @@ use psd_shared::utility_common_request_context::scope_request_id;
 
 const CONFIG_ENV_VAR: &str = "PSD_TIMELAPSE_CONFIG";
 
+/// How often the `--wait` poll checks for a shutdown request.
+const SHUTDOWN_POLL_SLICE: Duration = Duration::from_millis(50);
+
 /// Process-wide flag: set when SIGINT/SIGTERM requests shutdown.
 static SHUTDOWN_REQUESTED: AtomicBool = AtomicBool::new(false);
+
+/// Second-signal flag: the wait poll force-exits instead of blocking.
+static SHUTDOWN_FORCE: AtomicBool = AtomicBool::new(false);
 
 #[derive(Parser, Debug)]
 #[command(
@@ -193,34 +201,22 @@ enum ScriptingSubcommand {
     Parse {
         /// Input PSD file
         file: String,
-        /// Optional configuration path
-        #[arg(long = "config", value_name = "PATH")]
-        config: Option<String>,
     },
     /// Print validated PSD dimensions and layer counts
     Validate {
         /// Input PSD file
         file: String,
-        /// Optional configuration path
-        #[arg(long = "config", value_name = "PATH")]
-        config: Option<String>,
     },
     /// Print deterministic layer classifications and reveal styles
     Classify {
         /// Input PSD file
         file: String,
-        /// Optional configuration path
-        #[arg(long = "config", value_name = "PATH")]
-        config: Option<String>,
     },
     /// Generate one Scripting manifest
     #[command(name = "run-pipeline")]
     RunPipeline {
         /// Input PSD file
         file: String,
-        /// Optional configuration path
-        #[arg(long = "config", value_name = "PATH")]
-        config: Option<String>,
     },
 }
 
@@ -228,9 +224,6 @@ enum ScriptingSubcommand {
 struct AnimatorArgs {
     /// Input .psd file or Scripting .json manifest
     file: String,
-    /// Optional configuration path
-    #[arg(long = "config", value_name = "PATH")]
-    config: Option<String>,
 }
 
 #[derive(Args, Debug)]
@@ -377,19 +370,45 @@ fn handle_render(
     // is validated before the pipeline starts, matching the `--gpu` help text.
     let backend = raster_backend.map(str::to_owned);
     let cmd = container.system_command(config_path, backend)?;
-    let mut result = cmd.run_start(
-        &psd.value,
-        args.output.as_deref(),
-        args.wait,
-        &options,
-        None,
-    );
-    // SIGINT/SIGTERM during `--wait` aborts with exit 130 after flushing CANCELLED evidence.
-    if args.wait && cancelled.load(Ordering::SeqCst) {
-        container.cancel_active_render();
-        result = Err(CliError::Interrupted);
+
+    // A signal delivered before the render starts cancels nothing; report the
+    // interruption so the exit-130 path is taken without spawning a worker.
+    if cancelled.load(Ordering::SeqCst) {
+        return Err(CliError::Interrupted);
     }
-    result
+
+    // Run the render on a worker thread and poll it in slices so the signal
+    // handler can observe the shutdown flag *during* the `--wait` block (#1).
+    // The worker is joined on every path, so no thread leaks.
+    let input_owned = psd.value.clone();
+    let output_owned = args.output.clone();
+    let options_arc = Arc::new(options.clone());
+    let worker = std::thread::spawn(move || {
+        cmd.run_start(
+            &input_owned,
+            output_owned.as_deref(),
+            args.wait,
+            &options_arc,
+            None,
+        )
+    });
+
+    // Poll the worker until it finishes or a shutdown request is observed.
+    while !worker.is_finished() {
+        if cancelled.load(Ordering::SeqCst) {
+            // A signal arrived mid-wait: flush CANCELLED evidence on the
+            // aggregate that owns this render and report the interruption.
+            container.cancel_active_render();
+            let _ = worker.join();
+            return Err(CliError::Interrupted);
+        }
+        if SHUTDOWN_FORCE.load(Ordering::SeqCst) {
+            // Second signal: force-exit without blocking on destructors.
+            std::process::exit(130);
+        }
+        std::thread::sleep(SHUTDOWN_POLL_SLICE);
+    }
+    worker.join().map_err(|_| CliError::Interrupted)?
 }
 
 fn handle_job(args: JobArgs, container: &CliContainer) -> Result<i32, CliError> {
@@ -440,34 +459,22 @@ fn handle_debug(
 
 fn handle_scripting(args: ScriptingArgs, container: &CliContainer) -> Result<i32, CliError> {
     let cmd = container.scripting_command();
-    // Resolve once per command so `--config` / `$PSD_TIMELAPSE_CONFIG` are
-    // validated before dispatch instead of in every subcommand arm.
+    let file = match &args.subcommand {
+        ScriptingSubcommand::Parse { file }
+        | ScriptingSubcommand::Validate { file }
+        | ScriptingSubcommand::Classify { file }
+        | ScriptingSubcommand::RunPipeline { file } => file,
+    };
+    let psd = require_psd_file(file)?;
     match args.subcommand {
-        ScriptingSubcommand::Parse { file, config } => {
-            resolve_config_path(config)?;
-            let psd = require_psd_file(&file)?;
-            cmd.run_parse(&psd)
-        }
-        ScriptingSubcommand::Validate { file, config } => {
-            resolve_config_path(config)?;
-            let psd = require_psd_file(&file)?;
-            cmd.run_validate(&psd)
-        }
-        ScriptingSubcommand::Classify { file, config } => {
-            resolve_config_path(config)?;
-            let psd = require_psd_file(&file)?;
-            cmd.run_classify(&psd)
-        }
-        ScriptingSubcommand::RunPipeline { file, config } => {
-            resolve_config_path(config)?;
-            let psd = require_psd_file(&file)?;
-            cmd.run_pipeline(&psd, None, None)
-        }
+        ScriptingSubcommand::Parse { .. } => cmd.run_parse(&psd),
+        ScriptingSubcommand::Validate { .. } => cmd.run_validate(&psd),
+        ScriptingSubcommand::Classify { .. } => cmd.run_classify(&psd),
+        ScriptingSubcommand::RunPipeline { .. } => cmd.run_pipeline(&psd, None, None),
     }
 }
 
 fn handle_animator(args: AnimatorArgs, container: &CliContainer) -> Result<i32, CliError> {
-    let _ = resolve_config_path(args.config)?;
     let validated = require_file(&args.file)?;
     let cmd = container.animator_command();
     let lower = validated.to_ascii_lowercase();
@@ -566,12 +573,14 @@ pub fn run_cli(argv: &[String]) -> i32 {
     let diagnostics = DiagnosticsCommand::new();
     let json_mode = diagnostics.json_mode_requested(argv);
 
-    // First SIGINT/SIGTERM cancels the active render (exit 130 on `--wait`);
-    // a second one force-quits, matching the Python `_install_signal_handlers`.
+    // First SIGINT/SIGTERM requests shutdown (the wait poll cancels the
+    // active render and exits 130); a second one sets the force flag so the
+    // poll force-exits instead of blocking on destructors (#1).
     let _ = ctrlc::set_handler(move || {
         if SHUTDOWN_REQUESTED.swap(true, Ordering::SeqCst) {
             tracing::error!("forced-exit: second shutdown signal received");
-            std::process::exit(1);
+            SHUTDOWN_FORCE.store(true, Ordering::SeqCst);
+            return;
         }
         tracing::debug!("shutdown-signal: cancelling active render");
     })
@@ -601,13 +610,7 @@ pub fn run_cli(argv: &[String]) -> i32 {
         Ok(code) => code,
         Err(err) => {
             tracing::error!("cli-command-failed: {err}");
-            let result = report_failure(&err, &diagnostics, json_mode);
-            // SIGINT/SIGTERM during `--wait` aborts with 130 after cancelling.
-            if matches!(err, CliError::Interrupted) {
-                130
-            } else {
-                result
-            }
+            report_failure(&err, &diagnostics, json_mode)
         }
     }
 }

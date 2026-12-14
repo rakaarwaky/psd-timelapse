@@ -1,8 +1,8 @@
 //! Acceptance tests verifying DESIGN.md DS-CLI-001 through DS-CLI-006.
 //!
-//! DS-CLI-007 (job queueing) is covered indirectly by `job list`/`job status`
-//! smoke tests below; a full queue-drain scenario requires a long-running
-//! render, tracked in BACKLOG.md as a deferred integration scenario.
+//! DS-CLI-007 (job queueing) is covered in part by `job list` and omitted-`--id`
+//! `job status`/`job cancel` checks below; a full queue-drain scenario requires
+//! a long-running render and is tracked in BACKLOG.md.
 //!
 //! Uses `env!("CARGO_BIN_EXE_psd-timelapse")` (the test-harness-provided
 //! binary path) directly so each case can assert the real process exit code.
@@ -73,10 +73,13 @@ fn ds_cli_001_002_usage_edge_cases_exit_2() {
             let parsed: serde_json::Value =
                 serde_json::from_slice(&out.stdout).expect("job error envelope is JSON");
             assert_eq!(parsed["ok"], false);
+            assert!(parsed["error"]["code"].is_string());
+            assert!(!parsed["error"]["code"].as_str().unwrap().is_empty());
+            assert!(!parsed["error"]["message"].as_str().unwrap().contains('\n'));
         } else {
             assert!(
-                text.lines().count() <= 2,
-                "case {case:?} prose must be one line, got: {text:?}"
+                text.trim().lines().count() == 1,
+                "case {case:?} prose must be exactly one line, got: {text:?}"
             );
         }
     }
@@ -139,6 +142,27 @@ fn ds_cli_005_006_interactive_studio_and_init() {
         .output()
         .expect("job list");
     assert!(list.status.success());
+
+    // DS-CLI-007: `job status` without --id reports the active (or idle) run.
+    let status = Command::new(bin)
+        .args(["job", "status"])
+        .output()
+        .expect("job status no-id");
+    assert!(status.status.success());
+    let parsed: serde_json::Value = serde_json::from_slice(&status.stdout).expect("status json");
+    assert_eq!(parsed["state"], "idle");
+    assert_eq!(parsed["percent"], 0.0);
+
+    // DS-CLI-007: `job cancel` without --id on an empty queue returns exit 1
+    // with a JSON envelope rather than a clap "missing required argument".
+    let cancel = Command::new(bin)
+        .args(["job", "cancel"])
+        .output()
+        .expect("job cancel no-id");
+    assert_eq!(cancel.status.code(), Some(1));
+    let parsed: serde_json::Value = serde_json::from_slice(&cancel.stdout).expect("cancel json");
+    assert_eq!(parsed["ok"], false);
+    assert_eq!(parsed["error"]["code"], "execution-failed");
 }
 
 #[test]

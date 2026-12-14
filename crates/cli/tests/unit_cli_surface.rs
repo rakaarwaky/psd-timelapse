@@ -7,12 +7,17 @@ use psd_cli::surface_cli_diagnostics_command::DiagnosticsCommand;
 use psd_cli::surface_cli_interactive_command::{
     path_matches, remediation_hint, render_banner, render_progress_frame,
 };
+use psd_cli::surface_cli_system_command::SystemCommand;
 use psd_cli::taxonomy_cli_error::CliError;
 use psd_cli::taxonomy_cli_vo::CliErrorCode;
 use psd_shared::taxonomy_pipeline_state_error::PipelineStateError;
 use psd_shared::taxonomy_pipeline_state_vo::PipelineStage;
+use psd_system::contract_system_aggregate::ISystemAggregate;
 use psd_system::taxonomy_system_error::{
     SystemControllerError, SystemDomainError, SystemErrorCode,
+};
+use psd_system::taxonomy_system_request_vo::{
+    SystemOperationVO, SystemRequestVO, SystemResponseVO,
 };
 use psd_system::taxonomy_system_vo::MessageVO;
 
@@ -165,13 +170,13 @@ fn path_matches_prioritizes_directories_and_psd_files() {
 }
 
 #[test]
-fn remediation_hints_and_ratatui_progress_render() {
+fn remediation_hints_and_progress_render() {
     assert!(remediation_hint("missing-file").is_some());
     assert!(remediation_hint("usage-error").is_some());
     assert!(remediation_hint("ACTIVE_JOB_CONFLICT").is_some());
     assert!(remediation_hint("unknown-token").is_none());
 
-    let line = render_progress_frame("compositing", 42.5, "frame 12/30", 80);
+    let line = render_progress_frame("compositing", 42.5, "frame 12/30");
     assert!(line.contains("compositing"));
     assert!(line.contains("42.5%"));
     assert!(line.contains("frame 12/30"));
@@ -204,5 +209,226 @@ fn debug_command_resolves_debug_dir() {
     let dir = debug_cmd
         .debug_dir("ui-test", None)
         .expect("debug_dir resolves");
-    assert!(dir.to_string_lossy().contains("ui-test") || dir.is_dir());
+    assert_eq!(dir.file_name().and_then(|n| n.to_str()), Some("ui-test"));
+
+    // Explicit path overrides the XDG subdir layout.
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let explicit = tmp.path().join("ui-explicit");
+    let explicit_dir = debug_cmd
+        .debug_dir("ignored", Some(&explicit))
+        .expect("explicit debug dir resolves");
+    assert!(explicit_dir.starts_with(&explicit));
+
+    // Path-escape subdirs are rejected before touching the filesystem.
+    assert!(debug_cmd.debug_dir("../escape", None).is_err());
+    assert!(debug_cmd.debug_dir("", None).is_err());
+}
+
+#[test]
+fn account_create_requires_password_env() {
+    let bin = env!("CARGO_BIN_EXE_psd-timelapse");
+
+    // Missing env var → usage error exit 2.
+    let missing = std::process::Command::new(bin)
+        .args(["account", "create", "alice"])
+        .env_remove("PSD_ACCOUNT_PASSWORD")
+        .output()
+        .expect("account create no password");
+    assert_eq!(missing.status.code(), Some(2));
+    assert!(
+        String::from_utf8_lossy(&missing.stdout).contains("PSD_ACCOUNT_PASSWORD"),
+        "stdout: {}",
+        String::from_utf8_lossy(&missing.stdout)
+    );
+
+    // Empty env value → usage error exit 2.
+    let empty = std::process::Command::new(bin)
+        .args(["account", "create", "alice"])
+        .env("PSD_ACCOUNT_PASSWORD", "")
+        .output()
+        .expect("account create empty password");
+    assert_eq!(empty.status.code(), Some(2));
+    assert!(
+        String::from_utf8_lossy(&empty.stdout).contains("must not be empty"),
+        "stdout: {}",
+        String::from_utf8_lossy(&empty.stdout)
+    );
+
+    // Whitespace-only password is rejected by the studio path too, but the
+    // binary path only asserts the empty-string case above.
+}
+
+#[test]
+fn account_list_exits_zero() {
+    let bin = env!("CARGO_BIN_EXE_psd-timelapse");
+    let list = std::process::Command::new(bin)
+        .args(["account", "list"])
+        .output()
+        .expect("account list");
+    assert_eq!(list.status.code(), Some(0));
+}
+
+/// DS-CLI-007: terminal runs with no progress snapshot report `percent: 0.0`.
+#[test]
+fn run_status_tolerates_terminal_run_without_progress() {
+    struct TerminalAgg;
+    impl ISystemAggregate for TerminalAgg {
+        fn execute(&self, request: SystemRequestVO) -> Result<SystemResponseVO, SystemDomainError> {
+            let mut resp = SystemResponseVO::new(request.operation);
+            match request.operation {
+                SystemOperationVO::GetState => {
+                    resp.state = Some(PipelineStage::Completed);
+                }
+                SystemOperationVO::GetProgress => {
+                    resp.progress = None;
+                }
+                _ => {}
+            }
+            Ok(resp)
+        }
+    }
+
+    let cmd = SystemCommand::new(std::sync::Arc::new(TerminalAgg));
+    let code = cmd.run_status(None).expect("run_status");
+    assert_eq!(code, 0);
+}
+
+/// DS-CLI-005: studio action_render cancels on cancel word and proceeds on empty output.
+#[test]
+fn action_render_prompt_semantics_cancel_vs_empty() {
+    use std::io::Cursor;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use psd_cli::root_cli_container::CliContainer;
+    use psd_cli::surface_cli_interactive_command::InteractiveStudio;
+    use psd_cli::surface_cli_system_command::SystemCommand;
+    use psd_shared::taxonomy_common_vo::{Duration, FilePath, FrameCount, FrameRate, Uuid};
+    use psd_shared::taxonomy_path_vo::PsdFilePathVO;
+    use psd_system::contract_system_aggregate::ISystemAggregate;
+    use psd_system::taxonomy_system_request_vo::{
+        SystemOperationVO, SystemRequestVO, SystemResponseVO,
+    };
+    use psd_system::taxonomy_system_vo::{RunHandleVO, RunResultVO, Timestamp};
+
+    // Counter to track execute calls on the fake aggregate
+    let execute_count = Arc::new(AtomicUsize::new(0));
+    let count_clone = Arc::clone(&execute_count);
+
+    struct CountingAgg {
+        execute_count: Arc<AtomicUsize>,
+    }
+    impl ISystemAggregate for CountingAgg {
+        fn execute(&self, request: SystemRequestVO) -> Result<SystemResponseVO, SystemDomainError> {
+            self.execute_count.fetch_add(1, Ordering::SeqCst);
+            match request.operation {
+                SystemOperationVO::StartRender => {
+                    let mut resp = SystemResponseVO::new(request.operation);
+                    resp.handle = Some(RunHandleVO {
+                        run_id: Uuid::new(),
+                        state: PipelineStage::Validating,
+                        input_path: PsdFilePathVO::new("input.psd"),
+                        queued: false,
+                        output_path: None,
+                    });
+                    return Ok(resp);
+                }
+                SystemOperationVO::WaitForCompletion => {
+                    let mut resp = SystemResponseVO::new(request.operation);
+                    resp.result = Some(RunResultVO {
+                        run_id: Uuid::new(),
+                        state: PipelineStage::Completed,
+                        input_path: PsdFilePathVO::new("input.psd"),
+                        video_path: Some(FilePath::new("output.mp4")),
+                        scripting_manifest_path: None,
+                        animator_manifest_path: None,
+                        total_frames: FrameCount::new(0),
+                        frame_rate: FrameRate::new(30.0),
+                        duration: Duration::from_seconds(0.0),
+                        started_at: Timestamp::now(),
+                        ended_at: None,
+                        error: None,
+                        evidence_paths: Vec::new(),
+                        png_sequence: false,
+                    });
+                    return Ok(resp);
+                }
+                SystemOperationVO::GetState => {
+                    let mut resp = SystemResponseVO::new(request.operation);
+                    resp.state = Some(PipelineStage::Idle);
+                    return Ok(resp);
+                }
+                _ => {}
+            }
+            Ok(SystemResponseVO::new(request.operation))
+        }
+    }
+
+    let fake_agg: Arc<dyn ISystemAggregate> = Arc::new(CountingAgg {
+        execute_count: count_clone,
+    });
+    let container = CliContainer::new();
+    let make_studio = || {
+        let agg_for_factory = Arc::clone(&fake_agg);
+        InteractiveStudio::new(
+            container.scripting_command(),
+            container.animator_command(),
+            SystemCommand::new(Arc::clone(&fake_agg)),
+            container.scripting_aggregate(),
+            container.debug_command(),
+            Box::new(move |_| Ok(SystemCommand::new(Arc::clone(&agg_for_factory)))),
+        )
+    };
+
+    // Create a temp PSD file for the test
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let psd_path = tmp.path().join("test.psd");
+    std::fs::write(&psd_path, b"fake psd").expect("write psd");
+
+    // Test 1: Empty output/config/backend/bg/png prompts → proceeds and executes
+    // StartRender + WaitForCompletion (2 aggregate calls).
+    let mut studio = make_studio();
+    let input1 = format!("{}\n\n\n\n\n\n", psd_path.display());
+    let mut cursor1 = Cursor::new(input1.as_bytes());
+    let result1 = studio.dispatch("r", &mut cursor1);
+    assert_eq!(result1, Some(0), "empty output should proceed with code 0");
+    assert_eq!(
+        execute_count.load(Ordering::SeqCst),
+        2,
+        "StartRender + WaitForCompletion should run for empty optional prompts"
+    );
+
+    execute_count.store(0, Ordering::SeqCst);
+
+    // Test 2: "q" at output prompt → aborts without calling execute
+    let mut studio2 = make_studio();
+    let input2 = format!("{}\nq\n", psd_path.display());
+    let mut cursor2 = Cursor::new(input2.as_bytes());
+    let result2 = studio2.dispatch("r", &mut cursor2);
+    assert_eq!(
+        result2,
+        Some(0),
+        "cancel at output should abort with code 0"
+    );
+    assert_eq!(
+        execute_count.load(Ordering::SeqCst),
+        0,
+        "execute should NOT be called when cancelled at output prompt"
+    );
+
+    // Test 3: "q" at raster backend prompt → aborts without calling execute
+    let mut studio3 = make_studio();
+    let input3 = format!("{}\n\n\nq\n", psd_path.display());
+    let mut cursor3 = Cursor::new(input3.as_bytes());
+    let result3 = studio3.dispatch("r", &mut cursor3);
+    assert_eq!(
+        result3,
+        Some(0),
+        "cancel at backend should abort with code 0"
+    );
+    assert_eq!(
+        execute_count.load(Ordering::SeqCst),
+        0,
+        "execute should NOT be called when cancelled at backend prompt"
+    );
 }

@@ -38,11 +38,13 @@ impl SystemCommand {
 
     /// Start one render, print the run ID, and optionally wait for progress.
     ///
-    /// Exit-code semantics: with `--wait`, the returned code is `0` when the
-    /// render completed and `1` otherwise (matching Python). Without
-    /// `--wait` the render is handed to the in-process job queue and this
-    /// process exits immediately with `0`; the queue is process-local so a
-    /// detached render does not outlive this invocation (DS-CLI-007).
+    /// Exit-code semantics: with `--wait`, blocks until completion, streams
+    /// progress, prints the terminal `RunResultVO` JSON, and exits `0` when
+    /// completed or `1` otherwise. Without `--wait`, starts the job on the
+    /// orchestrator's in-process worker thread and returns `0` immediately;
+    /// because Rust does not join detached threads when `main` exits, a
+    /// non-`--wait` CLI process terminates any still-running in-process worker
+    /// upon exit (pass `--wait` for completion and progress; DS-CLI-007).
     ///
     /// # Errors
     ///
@@ -80,7 +82,7 @@ impl SystemCommand {
                     snapshot.percent(),
                     snapshot.message.value
                 );
-                let mut guard = last_line_len.lock().unwrap_or_else(|e| e.into_inner());
+                let mut guard = crate::root_cli_container::lock_unpoisoned(&last_line_len);
                 let pad = guard.saturating_sub(line.len());
                 print!("{line}{}", " ".repeat(pad));
                 let _ = io::stdout().flush();
@@ -108,6 +110,12 @@ impl SystemCommand {
             println!("Queued: waiting for active job to finish.");
         }
 
+        if !wait {
+            println!(
+                "Started in-process; use --wait to stream progress until the render finishes."
+            );
+        }
+
         if wait {
             let wait_resp = self
                 .orchestrator
@@ -116,7 +124,7 @@ impl SystemCommand {
                 CliError::ExecutionFailed("wait_for_completion returned no result".to_owned())
             })?;
             // On `--wait` (which owns stdout), the terminal JSON result is
-            // printed before the job identifiers.
+            // printed after the job identifiers (prose first, then JSON).
             Self::print_result(&result)?;
             return Ok(i32::from(!result.completed()));
         }
@@ -223,9 +231,8 @@ impl SystemCommand {
                 "no active render to cancel".to_owned(),
             ));
         }
-        let formatted = serde_json::to_string(&json!({ "cancelled": true }))
-            .map_err(|e| CliError::ExecutionFailed(format!("failed to serialise result: {e}")))?;
-        println!("{formatted}");
+        let payload = json!({ "cancelled": true });
+        print_json(&payload)?;
         Ok(0)
     }
 
@@ -270,9 +277,6 @@ impl SystemCommand {
                 "stage": err.stage.as_str(),
             })),
         });
-        let formatted = serde_json::to_string_pretty(&payload)
-            .map_err(|e| CliError::ExecutionFailed(format!("failed to serialise result: {e}")))?;
-        println!("{formatted}");
-        Ok(())
+        print_json(&payload)
     }
 }

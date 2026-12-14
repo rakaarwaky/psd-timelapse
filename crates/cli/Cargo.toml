@@ -15,12 +15,10 @@ name = "bench_cli_startup"
 harness = false
 
 [dependencies]
-# Internal workspace members (all 7 feature/shared crates)
+# Internal workspace members
 psd-shared.workspace = true
 psd-scripting.workspace = true
 psd-animator.workspace = true
-psd-compositor.workspace = true
-psd-render.workspace = true
 psd-debug.workspace = true
 psd-system.workspace = true
 
@@ -36,6 +34,8 @@ uuid.workspace = true
 
 [dev-dependencies]
 craft-media = { workspace = true, features = ["isobmff"] }
+psd-compositor.workspace = true
+psd-render.workspace = true
 tempfile.workspace = true
 
 [lints]

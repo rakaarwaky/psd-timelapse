@@ -8,6 +8,7 @@
 
 use std::env;
 use std::fs;
+use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -34,11 +35,180 @@ const CANCEL_WORDS: &[&str] = &["q", "quit", "cancel", "back"];
 pub type SystemCommandFactory =
     Box<dyn Fn(Option<FilePath>) -> Result<SystemCommand, CliError> + Send + Sync>;
 
-/// Mutable session state retained across interactive studio actions.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub struct SessionState {
-    /// Currently selected PSD file path for the session.
-    pub current_psd: Option<PsdFilePathVO>,
+/// Tri-state prompt outcome: user explicitly cancelled, accepted the default,
+/// or supplied a value.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Prompt<T> {
+    Cancel,
+    UseDefault,
+    Value(T),
+}
+
+/// Prompt the user with `message` and read one line from `input`.
+/// Returns `None` on EOF/error (treated as cancel by callers).
+fn prompt_line(input: &mut dyn BufRead, message: &str) -> Option<String> {
+    print!("{message}");
+    let _ = std::io::stdout().flush();
+    let mut line = String::new();
+    match input.read_line(&mut line) {
+        Ok(0) | Err(_) => {
+            println!();
+            None
+        }
+        Ok(_) => Some(line.trim().to_owned()),
+    }
+}
+
+fn is_cancel_word(input: &str) -> bool {
+    let lower = input.trim().to_ascii_lowercase();
+    CANCEL_WORDS.contains(&lower.as_str())
+}
+
+/// Ask for a required file path; loops until a valid path is given or the user cancels.
+fn ask_file_path(
+    input: &mut dyn BufRead,
+    label: &str,
+    allowed_suffixes: &[&str],
+) -> Prompt<FilePath> {
+    loop {
+        let Some(raw) = prompt_line(input, &format!("{label} (or 'q' to cancel): ")) else {
+            return Prompt::Cancel;
+        };
+        if is_cancel_word(&raw) {
+            return Prompt::Cancel;
+        }
+        if raw.is_empty() {
+            println!("! Please enter a file path.");
+            continue;
+        }
+        let path = Path::new(&raw);
+        if !path.is_file() {
+            println!("! File not found: {raw}");
+            continue;
+        }
+        let lower = raw.to_ascii_lowercase();
+        if !allowed_suffixes
+            .iter()
+            .any(|suffix| lower.ends_with(suffix))
+        {
+            println!(
+                "! Expected file ending with {}; got: {raw}",
+                allowed_suffixes.join(" or ")
+            );
+            continue;
+        }
+        return Prompt::Value(FilePath::new(raw));
+    }
+}
+
+fn ask_psd_path(input: &mut dyn BufRead) -> Prompt<PsdFilePathVO> {
+    ask_file_path(input, "PSD file path", &[".psd"]).map(|fp| PsdFilePathVO::new(fp.value))
+}
+
+/// Ask for an optional output path; empty input means "use automatic default".
+/// Returns `Prompt::Cancel` on cancel word/EOF, `Prompt::UseDefault` on empty input,
+/// `Prompt::Value(path)` on a provided path.
+fn ask_optional_output(input: &mut dyn BufRead, label: &str) -> Prompt<String> {
+    let Some(raw) = prompt_line(input, &format!("{label} (Enter for automatic): ")) else {
+        return Prompt::Cancel;
+    };
+    if is_cancel_word(&raw) {
+        println!("! Cancelled.");
+        return Prompt::Cancel;
+    }
+    if raw.is_empty() {
+        return Prompt::UseDefault;
+    }
+    Prompt::Value(raw)
+}
+
+fn ask_optional_dir(input: &mut dyn BufRead, label: &str) -> Prompt<PathBuf> {
+    ask_optional_output(input, label).map(PathBuf::from)
+}
+
+fn ask_optional_config(input: &mut dyn BufRead) -> Prompt<FilePath> {
+    loop {
+        let Some(raw) = prompt_line(input, "Config JSON path (Enter for auto-discover): ") else {
+            return Prompt::Cancel;
+        };
+        if is_cancel_word(&raw) {
+            println!("! Cancelled.");
+            return Prompt::Cancel;
+        }
+        if raw.is_empty() {
+            return Prompt::UseDefault;
+        }
+        if Path::new(&raw).is_file() {
+            return Prompt::Value(FilePath::new(raw));
+        }
+        println!("! Config file not found: {raw}");
+    }
+}
+
+fn ask_optional_int(input: &mut dyn BufRead, label: &str) -> Prompt<usize> {
+    loop {
+        let Some(raw) = prompt_line(input, &format!("{label} (Enter for all/default): ")) else {
+            return Prompt::Cancel;
+        };
+        if is_cancel_word(&raw) {
+            println!("! Cancelled.");
+            return Prompt::Cancel;
+        }
+        if raw.is_empty() {
+            return Prompt::UseDefault;
+        }
+        if let Ok(val) = raw.parse::<usize>() {
+            return Prompt::Value(val);
+        }
+        println!("! Expected a non-negative integer, got: {raw}");
+    }
+}
+
+/// Ask for a choice among known options; unknown non-cancel values re-prompt.
+fn ask_choice(input: &mut dyn BufRead, label: &str, choices: &[&str]) -> Prompt<String> {
+    let choices_str = choices.join("/");
+    loop {
+        let Some(raw) = prompt_line(
+            input,
+            &format!("{label} [{choices_str}] (Enter for default): "),
+        ) else {
+            return Prompt::Cancel;
+        };
+        if is_cancel_word(&raw) {
+            println!("! Cancelled.");
+            return Prompt::Cancel;
+        }
+        if raw.is_empty() {
+            return Prompt::UseDefault;
+        }
+        let lower = raw.to_ascii_lowercase();
+        if choices.iter().any(|c| c.to_ascii_lowercase() == lower) {
+            return Prompt::Value(lower);
+        }
+        println!("! Unknown option: {raw}");
+    }
+}
+
+/// Ask a yes/no question; empty = no, cancel = abort.
+fn ask_yes_no(input: &mut dyn BufRead, label: &str) -> Prompt<bool> {
+    let Some(raw) = prompt_line(input, &format!("{label} [y/N]: ")) else {
+        return Prompt::Cancel;
+    };
+    if is_cancel_word(&raw) {
+        println!("! Cancelled.");
+        return Prompt::Cancel;
+    }
+    let lower = raw.to_ascii_lowercase();
+    Prompt::Value(lower == "y" || lower == "yes")
+}
+
+/// Format a progress status line: `[stage] percent% message`.
+///
+/// Kept for test/dogfood compatibility; the terminal line is rendered by the
+/// SystemCommand progress callback in `surface_cli_system_command.rs`.
+#[must_use]
+pub fn render_progress_frame(stage: &str, percent: f64, message: &str) -> String {
+    format!("[{stage:>11}] {percent:5.1}%  {message}")
 }
 
 /// Build the studio banner sized to the terminal, collapsing when very narrow.
@@ -119,120 +289,6 @@ pub fn remediation_hint(code: &str) -> Option<&'static str> {
     }
 }
 
-/// Format a progress status line: `[stage] percent% message`.
-///
-/// Kept for test/dogfood compatibility; the terminal line is rendered by the
-/// SystemCommand progress callback in `surface_cli_system_command.rs`.
-#[must_use]
-pub fn render_progress_frame(stage: &str, percent: f64, message: &str, _width: u16) -> String {
-    format!("[{stage:>11}] {percent:5.1}%  {message}")
-}
-
-fn is_cancel_word(input: &str) -> bool {
-    let lower = input.trim().to_ascii_lowercase();
-    CANCEL_WORDS.contains(&lower.as_str())
-}
-
-fn prompt_line(message: &str) -> Option<String> {
-    print!("{message}");
-    let _ = std::io::Write::flush(&mut std::io::stdout());
-    let mut line = String::new();
-    let stdin = std::io::stdin();
-    let mut locked = stdin.lock();
-    match std::io::BufRead::read_line(&mut locked, &mut line) {
-        Ok(0) | Err(_) => {
-            println!();
-            None
-        }
-        Ok(_) => Some(line.trim().to_owned()),
-    }
-}
-
-fn ask_file_path(label: &str, allowed_suffixes: &[&str]) -> Option<FilePath> {
-    loop {
-        let raw = prompt_line(&format!("{label} (or 'q' to cancel): "))?;
-        if is_cancel_word(&raw) {
-            return None;
-        }
-        if raw.is_empty() {
-            println!("! Please enter a file path.");
-            continue;
-        }
-        let path = Path::new(&raw);
-        if !path.is_file() {
-            println!("! File not found: {raw}");
-            continue;
-        }
-        let lower = raw.to_ascii_lowercase();
-        if !allowed_suffixes
-            .iter()
-            .any(|suffix| lower.ends_with(suffix))
-        {
-            println!(
-                "! Expected file ending with {}; got: {raw}",
-                allowed_suffixes.join(" or ")
-            );
-            continue;
-        }
-        return Some(FilePath::new(raw));
-    }
-}
-
-fn ask_psd_path() -> Option<PsdFilePathVO> {
-    ask_file_path("PSD file path", &[".psd"]).map(|fp| PsdFilePathVO::new(fp.value))
-}
-
-fn ask_optional_output(label: &str) -> Option<String> {
-    let raw = prompt_line(&format!("{label} (Enter for automatic): "))?;
-    if is_cancel_word(&raw) {
-        // Cancel: abort the current studio action and return to the menu.
-        println!("! Cancelled.");
-        return None;
-    }
-    if raw.is_empty() {
-        return None;
-    }
-    Some(raw)
-}
-
-fn ask_optional_dir(label: &str) -> Option<PathBuf> {
-    ask_optional_output(label).map(PathBuf::from)
-}
-
-fn ask_optional_config() -> Option<FilePath> {
-    loop {
-        let raw = prompt_line("Config JSON path (Enter for auto-discover): ")?;
-        if is_cancel_word(&raw) {
-            println!("! Cancelled.");
-            return None;
-        }
-        if raw.is_empty() {
-            return None;
-        }
-        if Path::new(&raw).is_file() {
-            return Some(FilePath::new(raw));
-        }
-        println!("! Config file not found: {raw}");
-    }
-}
-
-fn ask_optional_int(label: &str) -> Option<usize> {
-    loop {
-        let raw = prompt_line(&format!("{label} (Enter for all/default): "))?;
-        if is_cancel_word(&raw) {
-            println!("! Cancelled.");
-            return None;
-        }
-        if raw.is_empty() {
-            return None;
-        }
-        if let Ok(val) = raw.parse::<usize>() {
-            return Some(val);
-        }
-        println!("! Expected a non-negative integer, got: {raw}");
-    }
-}
-
 /// Interactive terminal studio wrapping all CLI command surfaces.
 pub struct InteractiveStudio {
     scripting_command: ScriptingCommand,
@@ -241,7 +297,7 @@ pub struct InteractiveStudio {
     scripting_orchestrator: Arc<dyn ScriptingAggregate>,
     debug_command: DebugCommand,
     system_command_factory: SystemCommandFactory,
-    session: SessionState,
+    current_psd: Option<PsdFilePathVO>,
     diagnostics: DiagnosticsCommand,
 }
 
@@ -263,15 +319,9 @@ impl InteractiveStudio {
             scripting_orchestrator,
             debug_command,
             system_command_factory,
-            session: SessionState::default(),
+            current_psd: None,
             diagnostics: DiagnosticsCommand::new(),
         }
-    }
-
-    /// Return a reference to the current [`SessionState`].
-    #[must_use]
-    pub const fn session(&self) -> &SessionState {
-        &self.session
     }
 
     /// Render the numbered studio menu and return the user's choice.
@@ -280,7 +330,6 @@ impl InteractiveStudio {
         let cols = crossterm::terminal::size().map(|(c, _)| c).unwrap_or(80);
         let banner = render_banner(cols);
         let psd_label = self
-            .session
             .current_psd
             .as_ref()
             .map_or_else(|| "none selected".to_owned(), |p| p.value.clone());
@@ -300,24 +349,28 @@ impl InteractiveStudio {
     }
 
     /// Print the menu and prompt for one choice; returns `None` on EOF.
-    #[must_use]
     pub fn render_menu(&self) -> Option<String> {
         println!("{}", self.format_menu());
-        prompt_line("Select action: ")
+        let stdin = std::io::stdin();
+        let mut locked = stdin.lock();
+        prompt_line(&mut locked, "Select action: ")
     }
 
-    /// Dispatch a single menu choice; returns `None` when the user exits.
-    pub fn run_once(&mut self, choice: &str) -> Option<i32> {
+    /// Dispatch a single menu choice, reading prompts from `input`.
+    ///
+    /// Split out of [`Self::run_once`] so tests and callers can inject a
+    /// stubbed reader; `run_once` binds this to a lock on stdin.
+    pub fn dispatch(&mut self, choice: &str, input: &mut dyn BufRead) -> Option<i32> {
         let normalized = choice.trim().to_ascii_lowercase();
         let outcome = match normalized.as_str() {
             "q" | "quit" | "exit" => return None,
-            "1" | "r" | "render" => self.action_render(),
-            "2" | "s" | "scripting" => self.action_scripting(),
-            "3" | "a" | "animator" => self.action_animator(),
-            "4" | "d" | "debug" => self.action_debug(),
-            "5" | "j" | "job" => self.action_job(),
-            "6" | "u" | "account" => self.action_account(),
-            "7" | "i" | "init" => self.action_init(),
+            "1" | "r" | "render" => self.action_render(input),
+            "2" | "s" | "scripting" => self.action_scripting(input),
+            "3" | "a" | "animator" => self.action_animator(input),
+            "4" | "d" | "debug" => self.action_debug(input),
+            "5" | "j" | "job" => self.action_job(input),
+            "6" | "u" | "account" => self.action_account(input),
+            "7" | "i" | "init" => self.action_init(input),
             "h" | "?" | "help" => self.action_help(),
             "" => Ok(0),
             other => Err(CliError::UnknownCommand(other.to_owned())),
@@ -326,6 +379,23 @@ impl InteractiveStudio {
             Ok(code) => code,
             Err(err) => self.report_error(&err),
         })
+    }
+
+    /// Run the interactive studio loop until the user quits or EOF is reached.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CliError`] only on unrecoverable terminal failures.
+    pub fn run_once(&mut self, choice: &str) -> Option<i32> {
+        let stdin = std::io::stdin();
+        let mut locked = stdin.lock();
+        self.dispatch(choice, &mut locked)
+    }
+
+    /// Run the interactive studio loop for the given choice, feeding `input`
+    /// through `input` (defaults to a fresh stdin lock).
+    pub fn run_once_with_input(&mut self, choice: &str, input: &mut dyn BufRead) -> Option<i32> {
+        self.dispatch(choice, input)
     }
 
     /// Run the interactive studio loop until the user quits or EOF is reached.
@@ -344,9 +414,16 @@ impl InteractiveStudio {
         Ok(0)
     }
 
-    fn ensure_psd(&mut self) -> Option<PsdFilePathVO> {
-        if let Some(existing) = &self.session.current_psd {
-            let reuse = prompt_line(&format!("Use current PSD ({})? [Y/n]: ", existing.value))?;
+    fn ensure_psd(&mut self, input: &mut dyn BufRead) -> Option<PsdFilePathVO> {
+        if let Some(existing) = &self.current_psd {
+            let reuse = prompt_line(
+                input,
+                &format!("Use current PSD ({})? [Y/n]: ", existing.value),
+            )?;
+            if is_cancel_word(&reuse) {
+                println!("! Cancelled.");
+                return None;
+            }
             if reuse.is_empty()
                 || reuse.eq_ignore_ascii_case("y")
                 || reuse.eq_ignore_ascii_case("yes")
@@ -354,46 +431,50 @@ impl InteractiveStudio {
                 return Some(existing.clone());
             }
         }
-        let picked = ask_psd_path()?;
-        self.session.current_psd = Some(picked.clone());
-        Some(picked)
+        match ask_psd_path(input) {
+            Prompt::Value(p) => {
+                self.current_psd = Some(p.clone());
+                Some(p)
+            }
+            _ => None,
+        }
     }
 
-    fn action_render(&mut self) -> Result<i32, CliError> {
-        let Some(psd) = self.ensure_psd() else {
+    fn action_render(&mut self, input: &mut dyn BufRead) -> Result<i32, CliError> {
+        let Some(psd) = self.ensure_psd(input) else {
             return Ok(0);
         };
-        let Some(output) = ask_optional_output("Output path") else {
-            return Ok(0);
+        let output = match ask_optional_output(input, "Output path") {
+            Prompt::Cancel => return Ok(0),
+            Prompt::UseDefault => None,
+            Prompt::Value(v) => Some(v),
         };
-        let config = ask_optional_config();
-        let backend_choice =
-            prompt_line("Raster backend [auto/cpu/gpu] (Enter for auto): ").unwrap_or_default();
-        // Validate the backend choice; unknown options fall back to auto.
-        let mut raster_backend: Option<String> = None;
-        if !backend_choice.is_empty() {
-            let lower = backend_choice.to_ascii_lowercase();
-            if lower == "cpu" || lower == "gpu" {
-                raster_backend = Some(lower);
-            } else {
-                println!("! Unknown backend option: {backend_choice}");
+        let config = match ask_optional_config(input) {
+            Prompt::Cancel => return Ok(0),
+            Prompt::UseDefault => None,
+            Prompt::Value(v) => Some(v),
+        };
+        let raster_backend = match ask_choice(input, "Raster backend", &["auto", "cpu", "gpu"]) {
+            Prompt::Cancel => return Ok(0),
+            Prompt::UseDefault => None,
+            Prompt::Value(v) => {
+                if v == "auto" {
+                    None
+                } else {
+                    Some(v)
+                }
             }
-        }
-        let bg_choice =
-            prompt_line("Background [black/white/gray] (Enter for black): ").unwrap_or_default();
-        // Validate the background choice; unknown options fall back to default.
-        let mut background: Option<String> = None;
-        if !bg_choice.is_empty() {
-            let bg_lower = bg_choice.to_ascii_lowercase();
-            if bg_lower == "black" || bg_lower == "white" || bg_lower == "gray" {
-                background = Some(bg_lower);
-            } else {
-                println!("! Unknown background option: {bg_choice}");
-            }
-        }
-        let png_choice =
-            prompt_line("Export PNG sequence instead of MP4? [y/N]: ").unwrap_or_default();
-        let png_sequence = png_choice.eq_ignore_ascii_case("y");
+        };
+        let background = match ask_choice(input, "Background", &["black", "white", "gray"]) {
+            Prompt::Cancel => return Ok(0),
+            Prompt::UseDefault => None,
+            Prompt::Value(v) => Some(v),
+        };
+        let png_sequence = match ask_yes_no(input, "Export PNG sequence instead of MP4?") {
+            Prompt::Cancel => return Ok(0),
+            Prompt::UseDefault => false,
+            Prompt::Value(v) => v,
+        };
 
         let last_rendered = Arc::new(Mutex::new(String::new()));
         let cb: SystemProgressCallback = Arc::new(move |snapshot: ProgressSnapshotVO| {
@@ -401,12 +482,9 @@ impl InteractiveStudio {
                 snapshot.progress.stage.as_str(),
                 snapshot.percent(),
                 &snapshot.message.value,
-                80,
             );
-            let mut guard = last_rendered.lock().unwrap_or_else(|e| e.into_inner());
+            let mut guard = crate::root_cli_container::lock_unpoisoned(&last_rendered);
             if *guard != rendered {
-                // Pad with spaces so a shorter line does not leave stale
-                // characters from a longer previous line.
                 let pad = guard.len().saturating_sub(rendered.len());
                 print!("\r{rendered}{}", " ".repeat(pad));
                 let _ = std::io::Write::flush(&mut std::io::stdout());
@@ -421,34 +499,39 @@ impl InteractiveStudio {
         };
         let result = if let Some(cfg) = config {
             let cmd = (self.system_command_factory)(Some(cfg))?;
-            cmd.run_render(&psd.value, Some(&output), &options, Some(cb))
+            cmd.run_render(&psd.value, output.as_deref(), &options, Some(cb))
         } else {
             let cmd = &self.system_command;
-            cmd.run_render(&psd.value, Some(&output), &options, Some(cb))
+            cmd.run_render(&psd.value, output.as_deref(), &options, Some(cb))
         };
         println!();
         result
     }
 
-    fn action_scripting(&mut self) -> Result<i32, CliError> {
-        let Some(psd) = self.ensure_psd() else {
+    fn action_scripting(&mut self, input: &mut dyn BufRead) -> Result<i32, CliError> {
+        let Some(psd) = self.ensure_psd(input) else {
             return Ok(0);
         };
-        let sub = prompt_line("Scripting action [parse/validate/classify/pipeline]: ")
-            .unwrap_or_default();
-        match sub.to_ascii_lowercase().as_str() {
+        let sub = match ask_choice(
+            input,
+            "Scripting action",
+            &["parse", "validate", "classify", "pipeline"],
+        ) {
+            Prompt::Cancel => return Ok(0),
+            Prompt::UseDefault => "pipeline".to_owned(),
+            Prompt::Value(v) => v,
+        };
+        match sub.as_str() {
             "parse" => self.scripting_command.run_parse(&psd),
             "validate" => self.scripting_command.run_validate(&psd),
             "classify" => self.scripting_command.run_classify(&psd),
-            "pipeline" | "run-pipeline" | "" => {
-                self.scripting_command.run_pipeline(&psd, None, None)
-            }
+            "pipeline" => self.scripting_command.run_pipeline(&psd, None, None),
             other => Err(CliError::UnknownCommand(format!("scripting {other}"))),
         }
     }
 
-    fn action_animator(&mut self) -> Result<i32, CliError> {
-        let Some(psd) = self.ensure_psd() else {
+    fn action_animator(&mut self, input: &mut dyn BufRead) -> Result<i32, CliError> {
+        let Some(psd) = self.ensure_psd(input) else {
             return Ok(0);
         };
         self.animator_command.run_psd_pipeline(
@@ -459,66 +542,96 @@ impl InteractiveStudio {
         )
     }
 
-    fn action_debug(&mut self) -> Result<i32, CliError> {
-        let Some(psd) = self.ensure_psd() else {
+    fn action_debug(&mut self, input: &mut dyn BufRead) -> Result<i32, CliError> {
+        let Some(psd) = self.ensure_psd(input) else {
             return Ok(0);
         };
-        let sub = prompt_line("Debug action [inspect/mockup/cursor]: ").unwrap_or_default();
-        match sub.to_ascii_lowercase().as_str() {
-            "inspect" | "" => self.debug_command.run_inspect(psd, false),
+        let sub = match ask_choice(input, "Debug action", &["inspect", "mockup", "cursor"]) {
+            Prompt::Cancel => return Ok(0),
+            Prompt::UseDefault => "inspect".to_owned(),
+            Prompt::Value(v) => v,
+        };
+        match sub.as_str() {
+            "inspect" => self.debug_command.run_inspect(psd, false),
             "mockup" => {
-                let frame = ask_optional_int("Frame index");
-                let dir = ask_optional_dir("Output directory");
-                let sheet = prompt_line("Generate contact sheet? [y/N]: ")
-                    .unwrap_or_default()
-                    .eq_ignore_ascii_case("y");
+                let frame = match ask_optional_int(input, "Frame index") {
+                    Prompt::Cancel => return Ok(0),
+                    Prompt::UseDefault => None,
+                    Prompt::Value(v) => Some(v),
+                };
+                let dir = match ask_optional_dir(input, "Output directory") {
+                    Prompt::Cancel => return Ok(0),
+                    Prompt::UseDefault => None,
+                    Prompt::Value(v) => Some(v),
+                };
+                let sheet = match ask_yes_no(input, "Generate contact sheet?") {
+                    Prompt::Cancel => return Ok(0),
+                    Prompt::UseDefault => false,
+                    Prompt::Value(v) => v,
+                };
                 self.debug_command
                     .run_mockup(psd, frame, dir.as_deref(), sheet)
             }
             "cursor" => {
-                let frame = ask_optional_int("Frame index");
-                let dir = ask_optional_dir("Output directory");
+                let frame = match ask_optional_int(input, "Frame index") {
+                    Prompt::Cancel => return Ok(0),
+                    Prompt::UseDefault => None,
+                    Prompt::Value(v) => Some(v),
+                };
+                let dir = match ask_optional_dir(input, "Output directory") {
+                    Prompt::Cancel => return Ok(0),
+                    Prompt::UseDefault => None,
+                    Prompt::Value(v) => Some(v),
+                };
                 self.debug_command.run_cursor(psd, frame, dir.as_deref())
             }
             other => Err(CliError::UnknownCommand(format!("debug {other}"))),
         }
     }
 
-    fn action_job(&self) -> Result<i32, CliError> {
-        let sub = prompt_line("Job action [list/status/cancel]: ").unwrap_or_default();
-        match sub.to_ascii_lowercase().as_str() {
-            "list" | "" => self.system_command.run_job_list(),
+    fn action_job(&self, input: &mut dyn BufRead) -> Result<i32, CliError> {
+        let sub = match ask_choice(input, "Job action", &["list", "status", "cancel"]) {
+            Prompt::Cancel => return Ok(0),
+            Prompt::UseDefault => "list".to_owned(),
+            Prompt::Value(v) => v,
+        };
+        match sub.as_str() {
+            "list" => self.system_command.run_job_list(),
             "status" => {
-                let id = prompt_line("Run ID (Enter for active): ").filter(|s| !s.is_empty());
+                let id =
+                    prompt_line(input, "Run ID (Enter for active): ").filter(|s| !s.is_empty());
                 self.system_command.run_status(id.as_deref())
             }
             "cancel" => {
-                let id = prompt_line("Run ID (Enter for active): ").filter(|s| !s.is_empty());
+                let id =
+                    prompt_line(input, "Run ID (Enter for active): ").filter(|s| !s.is_empty());
                 self.system_command.run_cancel(id.as_deref())
             }
             other => Err(CliError::UnknownCommand(format!("job {other}"))),
         }
     }
 
-    fn action_account(&mut self) -> Result<i32, CliError> {
-        let sub = prompt_line("Account action [list/create/delete]: ").unwrap_or_default();
-        match sub.to_ascii_lowercase().as_str() {
-            "list" | "" => {
+    fn action_account(&mut self, input: &mut dyn BufRead) -> Result<i32, CliError> {
+        let sub = match ask_choice(input, "Account action", &["list", "create", "delete"]) {
+            Prompt::Cancel => return Ok(0),
+            Prompt::UseDefault => "list".to_owned(),
+            Prompt::Value(v) => v,
+        };
+        match sub.as_str() {
+            "list" => {
                 for name in list_usernames() {
                     println!("{name}");
                 }
                 Ok(0)
             }
             "create" => {
-                let Some(username) = prompt_line("Username: ").filter(|s| !s.is_empty()) else {
+                let Some(username) = prompt_line(input, "Username: ").filter(|s| !s.is_empty())
+                else {
                     return Err(CliError::Usage("Username is required".to_owned()));
                 };
-                // Interactive creation reads the password without terminal
-                // echo (no echo would require crossterm raw mode; the env var
-                // is the supported non-interactive path). Reject cancel
-                // words and empty input.
                 if is_cancel_word(&username) {
-                    return Err(CliError::Usage("Username is required".to_owned()));
+                    println!("! Cancelled.");
+                    return Ok(0);
                 }
                 let password = match env::var("PSD_ACCOUNT_PASSWORD") {
                     Ok(value) => {
@@ -530,9 +643,6 @@ impl InteractiveStudio {
                         value
                     }
                     Err(_) => {
-                        // No env var: prompt for a password without echo is
-                        // not possible in this stdin-based prompt helper;
-                        // require the env var as the supported path.
                         return Err(CliError::Usage(
                             "Set PSD_ACCOUNT_PASSWORD to create an account non-interactively"
                                 .to_owned(),
@@ -544,9 +654,14 @@ impl InteractiveStudio {
                 Ok(0)
             }
             "delete" => {
-                let Some(username) = prompt_line("Username: ").filter(|s| !s.is_empty()) else {
+                let Some(username) = prompt_line(input, "Username: ").filter(|s| !s.is_empty())
+                else {
                     return Err(CliError::Usage("Username is required".to_owned()));
                 };
+                if is_cancel_word(&username) {
+                    println!("! Cancelled.");
+                    return Ok(0);
+                }
                 if !delete_account(&username)? {
                     return Err(CliError::Usage(format!("Account not found: {username}")));
                 }
@@ -557,8 +672,8 @@ impl InteractiveStudio {
         }
     }
 
-    fn action_init(&self) -> Result<i32, CliError> {
-        let target = prompt_line("Target directory (Enter for current directory): ")
+    fn action_init(&self, input: &mut dyn BufRead) -> Result<i32, CliError> {
+        let target = prompt_line(input, "Target directory (Enter for current directory): ")
             .filter(|s| !s.is_empty());
         self.system_command.run_init(target.as_deref())
     }
@@ -580,5 +695,15 @@ impl InteractiveStudio {
             println!("  -> {hint}");
         }
         1
+    }
+}
+
+impl<T> Prompt<T> {
+    fn map<U>(self, f: impl FnOnce(T) -> U) -> Prompt<U> {
+        match self {
+            Prompt::Cancel => Prompt::Cancel,
+            Prompt::UseDefault => Prompt::UseDefault,
+            Prompt::Value(v) => Prompt::Value(f(v)),
+        }
     }
 }

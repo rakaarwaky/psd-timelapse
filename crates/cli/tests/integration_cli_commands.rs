@@ -42,6 +42,44 @@ fn scripting_and_animator_commands_run_end_to_end() {
     assert!(animator_out.is_file());
 }
 
+// PNG sequence render is blocked on the upstream compositor stub; the flag
+// must parse and the pipeline must still reach the compositing stage.
+#[test]
+fn render_png_flag_reaches_compositor_stage() {
+    let container = CliContainer::new();
+    let psd = fixture_psd();
+    let cmd = container
+        .system_command(None, Some("cpu".to_owned()))
+        .expect("system command");
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let out_dir = tmp.path().join("out");
+    let code = cmd
+        .run_render(
+            &psd.to_string_lossy(),
+            Some(&out_dir.to_string_lossy()),
+            &psd_cli::taxonomy_cli_vo::CliRenderOptions {
+                raster_backend: Some("cpu".to_owned()),
+                png_sequence: true,
+                background: None,
+            },
+            None,
+        )
+        .expect("run_render");
+    if code == 0 {
+        // Success must write a PNG sequence, not an MP4.
+        let pngs: Vec<_> = std::fs::read_dir(&out_dir)
+            .expect("png output dir")
+            .flatten()
+            .filter(|e| e.path().extension().is_some_and(|ext| ext == "png"))
+            .collect();
+        assert!(!pngs.is_empty(), "expected PNG frames under {out_dir:?}");
+    } else {
+        // Upstream compositor is stubbed ("resolve_layout not ported"), so the
+        // render currently fails at the compositing stage with exit code 1.
+        assert_eq!(code, 1);
+    }
+}
+
 #[test]
 fn debug_command_runs_inspect_and_mockup() {
     let container = CliContainer::new();

@@ -38,7 +38,7 @@ impl ScriptingAggregate for ScriptingOrchestratorAggregate {
     }
 }
 
-fn lock_unpoisoned<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+pub(crate) fn lock_unpoisoned<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|e| e.into_inner())
 }
 
@@ -71,7 +71,7 @@ impl CliContainer {
     ///
     /// Returns [`CliError::Usage`] when configuration loading fails.
     fn build_and_track(
-        &self,
+        active_systems: &Mutex<Vec<Arc<dyn ISystemAggregate>>>,
         config_path: Option<FilePath>,
         raster_backend: Option<String>,
     ) -> Result<Arc<dyn ISystemAggregate>, CliError> {
@@ -85,7 +85,7 @@ impl CliContainer {
             .load()
             .map_err(|err| CliError::Usage(err.to_string()))?;
         let agg = container.aggregate();
-        let mut guard = lock_unpoisoned(&self.active_systems);
+        let mut guard = lock_unpoisoned(active_systems);
         guard.push(Arc::clone(&agg));
         Ok(agg)
     }
@@ -100,7 +100,7 @@ impl CliContainer {
         config_path: Option<FilePath>,
         raster_backend: Option<String>,
     ) -> Result<Arc<dyn ISystemAggregate>, CliError> {
-        self.build_and_track(config_path, raster_backend)
+        Self::build_and_track(&self.active_systems, config_path, raster_backend)
     }
 
     /// Build a [`SystemCommand`] for the given optional config and backend.
@@ -168,17 +168,7 @@ impl CliContainer {
         let debug_cmd = self.debug_command();
         let active_ref = Arc::clone(&self.active_systems);
         let factory: SystemCommandFactory = Box::new(move |cfg: Option<FilePath>| {
-            let container = SystemContainer::new(SystemContainerOverrides {
-                config_path: cfg,
-                ..SystemContainerOverrides::default()
-            });
-            container
-                .configuration
-                .load()
-                .map_err(|err| CliError::Usage(err.to_string()))?;
-            let agg = container.aggregate();
-            let mut guard = lock_unpoisoned(&active_ref);
-            guard.push(Arc::clone(&agg));
+            let agg = Self::build_and_track(&active_ref, cfg, None)?;
             Ok(SystemCommand::new(agg))
         });
 
@@ -194,14 +184,28 @@ impl CliContainer {
 
     /// Cancel any active render tracked by this container on shutdown.
     ///
-    /// Cancels *every* tracked aggregate (each may hold the active run);
-    /// a `Validation` error (no active render) is benign.
+    /// Cancels each tracked aggregate *only if* it reports an active render,
+    /// so earlier actions' aggregates are not touched.
     pub fn cancel_active_render(&self) {
         let aggregates = {
             let guard = lock_unpoisoned(&self.active_systems);
             guard.clone()
         };
         for agg in &aggregates {
+            // `get_state(None)` returns the active/last run's stage; only
+            // cancel when the run is not yet terminal (so we don't touch
+            // aggregates that finished their work).
+            let state = match agg.execute(SystemRequestVO::get_state(None)) {
+                Ok(resp) => resp.state,
+                Err(err) => {
+                    tracing::debug!("cancel-on-shutdown-state-check-failed: {err}");
+                    continue;
+                }
+            };
+            let Some(stage) = state else { continue };
+            if stage.is_terminal() {
+                continue;
+            }
             if let Err(err) = agg.execute(SystemRequestVO::cancel_render(None))
                 && !matches!(err, SystemDomainError::Validation(_))
             {

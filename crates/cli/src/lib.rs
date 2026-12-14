@@ -22,8 +22,8 @@ pub use surface_cli_animator_command::AnimatorCommand;
 pub use surface_cli_debug_command::DebugCommand;
 pub use surface_cli_diagnostics_command::DiagnosticsCommand;
 pub use surface_cli_interactive_command::{
-    InteractiveStudio, SessionState, SystemCommandFactory, path_matches, remediation_hint,
-    render_banner, render_progress_frame,
+    InteractiveStudio, SystemCommandFactory, path_matches, remediation_hint, render_banner,
+    render_progress_frame,
 };
 pub use surface_cli_scripting_command::ScriptingCommand;
 pub use surface_cli_system_command::SystemCommand;

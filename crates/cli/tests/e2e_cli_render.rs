@@ -217,10 +217,24 @@ fn e2e_binary_render_executes_pipeline_through_compositor_stage() {
     assert!(stdout.contains("Output:"));
     // Upstream `CapabilitiesCompositorSceneAssembly::resolve_layout` is currently
     // a stub returning "PSD extraction not yet ported to Rust". If it completes,
-    // exit code is 0 and the MP4 exists; if it hits the upstream stub, it exits
-    // 1 at stage "compositing" with a structured RunResultVO JSON block.
+    // exit code is 0 with state "completed"; if it hits the upstream stub, it
+    // exits 1 at stage "compositing" with a structured RunResultVO JSON block.
+    let stdout_str = stdout.to_string();
+    let json_start = stdout_str
+        .rfind("Job ID:")
+        .and_then(|j| stdout_str[j..].find('{').map(|i| j + i))
+        .expect("RunResultVO JSON object in stdout");
+    let result_json: serde_json::Value =
+        serde_json::from_str(&stdout_str[json_start..]).expect("RunResultVO JSON block");
+
     if output.status.code() == Some(0) {
+        assert_eq!(
+            result_json.get("state").and_then(|s| s.as_str()),
+            Some("completed")
+        );
+        assert!(result_json.get("error").is_none() || result_json["error"].is_null());
         assert!(output_mp4.is_file());
+        assert!(fs::metadata(&output_mp4).expect("mp4 meta").len() > 128);
     } else {
         // The pipeline must report the expected failure stage and exit 1.
         assert_eq!(
@@ -228,21 +242,13 @@ fn e2e_binary_render_executes_pipeline_through_compositor_stage() {
             Some(1),
             "compositor-stage failure must exit 1"
         );
-        let stdout_str = stdout.to_string();
-        assert!(stdout_str.contains(PipelineStage::Compositing.as_str()));
-        // The terminal result JSON block is the last pretty-printed object in
-        // stdout (preceded by "Job ID:"/"Output:" prose and progress lines
-        // that may lack a trailing newline before the opening `{`).
-        let json_search_from = stdout_str.rfind("Job ID:").unwrap_or(0);
-        let json_start = stdout_str[json_search_from..]
-            .find('{')
-            .map(|idx| json_search_from + idx)
-            .expect("RunResultVO JSON object in stdout");
-        let result_json: serde_json::Value =
-            serde_json::from_str(&stdout_str[json_start..]).expect("RunResultVO JSON block");
         assert_eq!(
             result_json.get("state").and_then(|s| s.as_str()),
             Some("failed")
+        );
+        assert_eq!(
+            result_json.pointer("/error/stage").and_then(|s| s.as_str()),
+            Some("compositing")
         );
     }
 }
