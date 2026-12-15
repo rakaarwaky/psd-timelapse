@@ -4,9 +4,9 @@
 
 ## Feature Overview
 
-The Animator crate (`psd-animator`, L2 composition root) is the animation stage of the sequential PSD-to-MP4 pipeline. It reads the `ScriptingManifest` produced by `psd-scripting` (L1), converts layer reveal windows into deterministic keyframe tracks, and writes the `AnimatorManifestVO` JSON file that `psd-compositor` consumes.
+The Animator crate (`psd-animator`, L2 composition root) reads the `ScriptingManifest` produced by `psd-scripting` (L1), derives deterministic layer and camera animation tracks, and writes the `AnimatorManifestVO` JSON file consumed by `psd-compositor`.
 
-The crate generates motion keyframes, brush keyframes, and drag keyframes for each layer using PSD-native geometry. The `silk_ease` and `natural_arc` curves are exposed as crate-level functions so downstream capability crates can import them directly.
+The crate generates motion, brush, and drag keyframes from PSD-native geometry. It also owns canvas mapping and camera projection calculations needed to produce compositor-ready coordinates and camera keyframes. The animator manifest is the handoff contract: it contains the complete layer and camera keyframes needed by the compositor to apply the animation to EffectCraft. The `silk_ease` and `natural_arc` curves are exposed as crate-level functions for internal and downstream use.
 
 `AnimatorOrchestrator` is the single production agent entrypoint. `AnimatorContainer` wires `AnimatorCapability`, `BrushPathAnimator`, `DragPathAnimator`, and `ManifestWriter` into `AnimatorOrchestrator` for default composition, while L3 composition roots may inject custom protocols via `build_animator_orchestrator(...)`.
 
@@ -208,6 +208,97 @@ ScriptingManifest → AnimatorOrchestrator::execute()
 |---------------|-------|
 | Easing parity | Within 1e-3 of Python reference values |
 
+### FR-ANIMATOR-006: Build shared canvas mapping
+
+**Description:** The Animator shall map PSD-native scene coordinates into the target output canvas and provide one deterministic mapping for layer, cursor, brush, and camera calculations.
+
+#### Business Logic
+
+- Build a `CanvasMapping` from output dimensions, scene dimensions and origin, and an optional document rectangle.
+- Use the configured output size; the EffectCraft compositor target defaults to vertical 1080×1920.
+- Compute scene-fit scale and coordinate conversions once per composition so every generated track uses the same mapping.
+- Clamp invalid or non-positive output dimensions to a safe 1×1 mapping, preserving the current behavior of `CapabilitiesCanvasMapping`.
+
+#### Edge Cases
+
+- Missing document rectangle defaults to the full output canvas.
+- Zero-sized scene dimensions use a minimum divisor of one for scale calculations.
+- Invalid output dimensions produce the safe fallback mapping and do not panic.
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| Protocol | `ICanvasMappingProtocol` |
+| Method | `build_canvas_mapping` |
+| Input | Output size, scene size, scene origin, optional document rectangle. |
+| Output | A shared `CanvasMapping` with coordinate conversion and scene-fit data. |
+| Error | None; invalid output dimensions use the safe fallback. |
+| Event | None |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| 1080×1920 output with valid scene bounds | Build mapping | Mapping retains output/scene bounds and computes a positive fit scale. |
+| Missing document rectangle | Build mapping | Document rectangle covers the full output. |
+| Zero output dimension | Build mapping | Safe 1×1 output mapping is returned. |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
+| Coordinate Mapping Determinism | 100% for equal inputs |
+
+### FR-ANIMATOR-007: Project camera motion
+
+**Description:** The Animator shall calculate camera projection and per-frame camera state from layer motion, framing configuration, and camera keyframes, then serialize the camera track into the animator manifest for the compositor to apply in EffectCraft.
+
+#### Business Logic
+
+- Build a scene-scoped camera timeline from the scripting manifest and reuse it while calculating frame samples.
+- Derive camera pan/follow-track behavior from animated layer positions and visible ranges.
+- Support camera zoom in/out keyframes independently of the followed layer motion.
+- Calculate camera state, world anchors, and the plane scale needed to cover the output frame from the shared canvas mapping and framing configuration.
+- Use deterministic interpolation and the animator easing functions for generated camera transitions.
+- Write complete camera keyframes (frame index, pan/position, orientation/tilt, and zoom) into `AnimatorManifestVO` JSON.
+- Keep projection calculations in Animator; the compositor consumes the resulting camera track and applies it to EffectCraft.
+
+#### Edge Cases
+
+- No animated layers produces a canonical stationary camera track.
+- A configured follow target missing from the scripting manifest falls back to the mapped scene center.
+- Non-finite or non-positive camera zoom uses the validated default zoom.
+- Output dimensions that are zero or negative use the safe canvas mapping fallback.
+- Camera keyframe times outside the composition range are clamped to valid frame indices.
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| Protocol | `ICameraProjectionProtocol` |
+| Methods | `compute_frame_camera_state`, `camera_state_from_motion`, `world_anchor_for_output_point`, `plane_scale_for_full_frame` |
+| Input | Scripting manifest layers, animator layer tracks, camera framing config, camera motion/timeline, frame index, output size. |
+| Output | Deterministic camera state/projection values and serialized camera keyframes in `AnimatorManifestVO`. |
+| Error | Animator domain error for invalid framing or projection values. |
+| Event | None |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Animated target layer with valid motion | Generate camera track | Camera follow keys track the target deterministically. |
+| Zoom-in then zoom-out camera config | Generate camera track | Camera zoom keys preserve both transitions and frame indices. |
+| No animated target | Generate camera track | Canonical stationary camera track is emitted. |
+| Equal manifests and config | Generate camera track twice | Both camera tracks are byte-for-byte equivalent after serialization. |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
+| Camera Track Determinism | 100% for equal inputs |
+| Camera Keyframe Frame Accuracy | < 1 frame offset |
+
 ## Public Interface
 
 | Aspect | Detail |
@@ -216,7 +307,9 @@ ScriptingManifest → AnimatorOrchestrator::execute()
 | Aggregate | `AnimatorAggregate` |
 | Method | `execute` |
 | Request | `AnimatorRequestVO` |
-| Response | `AnimatorResponseVO` |
+| Response | `AnimatorResponseVO` containing `AnimatorManifestVO` with layer, brush, drag, and camera keyframe tracks |
+| Animator-owned capabilities | `CapabilitiesCanvasMapping`, `CapabilitiesCameraProjection` |
+| Downstream contract | Compositor consumes the complete manifest and applies its tracks to EffectCraft |
 
 ## Reference
 
