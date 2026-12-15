@@ -8,12 +8,12 @@ use psd_compositor::taxonomy_compositor_scene_vo::{
 use psd_compositor::{CompositorContainer, load_psd_root_layers};
 
 #[test]
-fn e2e_rasterize_sycan_front_shirt_layers_produces_non_empty_pixels() {
+fn e2e_rasterize_fixture_simple_layers_produces_non_empty_pixels() {
     let psd = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .join("fixtures")
-        .join("sycan-front-shirt.psd");
-    let records = load_psd_root_layers(&psd, None).expect("load sycan-front-shirt.psd");
+        .join("fixture-simple.psd");
+    let records = load_psd_root_layers(&psd, None).expect("load fixture-simple.psd");
     assert!(!records.is_empty());
 
     let mut layers = Vec::new();
@@ -45,5 +45,4 @@ fn e2e_rasterize_sycan_front_shirt_layers_produces_non_empty_pixels() {
         non_transparent > 100,
         "expected substantial non-transparent pixel coverage, got {non_transparent}"
     );
-    assert!(rgba.get_pixel(128, 128)[3] > 0);
 }

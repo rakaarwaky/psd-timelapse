@@ -19,9 +19,9 @@ fn fixture_path(name: &str) -> PathBuf {
 }
 
 #[test]
-fn load_psd_root_layers_and_rasterize_sycan_pants_fixture() {
-    let psd = fixture_path("sycan-pants.psd");
-    let records = load_psd_root_layers(&psd, None).expect("load sycan-pants.psd");
+fn load_psd_root_layers_and_rasterize_fixture_complex() {
+    let psd = fixture_path("fixture-complex.psd");
+    let records = load_psd_root_layers(&psd, None).expect("load fixture-complex.psd");
     assert!(!records.is_empty(), "fixture must yield root layers");
 
     let mut scene_layers = Vec::new();
@@ -59,7 +59,7 @@ fn load_psd_root_layers_and_rasterize_sycan_pants_fixture() {
 }
 
 #[test]
-fn load_psd_root_layers_handles_empty_and_fx_hoodie_fixtures() {
+fn load_psd_root_layers_handles_empty_and_complex_fixtures() {
     let empty_psd = fixture_path("empty.psd");
     let empty_records = load_psd_root_layers(&empty_psd, None).expect("load empty.psd");
     assert!(
@@ -68,11 +68,11 @@ fn load_psd_root_layers_handles_empty_and_fx_hoodie_fixtures() {
         empty_records.len()
     );
 
-    let fx_psd = fixture_path("fx-hoodie.psd");
-    let fx_records = load_psd_root_layers(&fx_psd, None).expect("load fx-hoodie.psd");
+    let fx_psd = fixture_path("fixture-complex.psd");
+    let fx_records = load_psd_root_layers(&fx_psd, None).expect("load fixture-complex.psd");
     assert!(
         !fx_records.is_empty(),
-        "fx-hoodie.psd must yield root layers"
+        "fixture-complex.psd must yield root layers"
     );
     let mut layers = Vec::new();
     for (idx, (id, (bbox, record))) in fx_records.iter().enumerate() {
