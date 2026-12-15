@@ -12,10 +12,6 @@ All scene planes (workspace background, document canvas, design mockup layers, P
 
 ## Functional Requirements
 
-### EffectCraft Integration Capabilities
-
-These five capabilities form the EffectCraft-driven path. Each one turns scripting/animator manifest data into EffectCraft CLI commands and saves the result into one `.ecproj` file.
-
 ### FR-COMPOSITOR-010: EffectCraft Composition Setup Capability
 
 **Description:** Creates a new EffectCraft project (`.ecproj`) and a vertical 1080×1920 composition with the frame rate, total duration, and work area from the manifests.
