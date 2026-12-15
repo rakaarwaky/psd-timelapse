@@ -77,6 +77,8 @@ pub struct SceneLayoutVO {
     pub frame_mapping: CanvasMapping,
     /// Native-scene to output transform.
     pub screen_transform: ScreenSpaceTransform,
+    /// Scripting manifest layers with FX clip sidecar markers applied.
+    pub tagged_scripting_layers: Vec<Value>,
 }
 
 // ── AES402 single-entry-point envelopes ────────────────────────────────────

@@ -382,6 +382,7 @@ fn scene_assembly_assemble_scene_builds_valid_scene_and_propagates_errors() {
         runtime_document_rect: (0, 0, 128, 128),
         frame_mapping: mapping,
         screen_transform,
+        tagged_scripting_layers: vec![],
     };
     let config = psd_shared::taxonomy_pipeline_state_vo::PsdToMp4Config {
         width: 128,

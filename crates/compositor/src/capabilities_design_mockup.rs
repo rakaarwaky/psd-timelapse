@@ -115,8 +115,6 @@ impl IDesignMockupProtocol for CapabilitiesDesignMockup {
             store_texture(&texture_path.to_string_lossy(), image);
             let z_index = total - index as i32 - 1;
             let position = scene_position_for_bounds(*bounds, z_index, canvas_size, scene_origin);
-            let layer_w = (bounds.2 - bounds.0) as f32;
-            let layer_h = (bounds.3 - bounds.1) as f32;
             let mut layer = SceneLayer::new(
                 layer_id.clone(),
                 name,
@@ -127,7 +125,7 @@ impl IDesignMockupProtocol for CapabilitiesDesignMockup {
             layer.transform = SceneTransform::new(
                 position,
                 Default::default(),
-                Scale3::new(layer_w, layer_h, 1.0),
+                Scale3::new(1.0, 1.0, 1.0),
             );
             layer.opacity = as_float(manifest_layer.get("opacity"), 1.0).clamp(0.0, 1.0);
             layer.blend_mode = manifest_layer
@@ -140,6 +138,7 @@ impl IDesignMockupProtocol for CapabilitiesDesignMockup {
                 .get("visible")
                 .and_then(Value::as_bool)
                 .unwrap_or(true);
+            layer.mask_texture_path = resolve_mask_texture_path(manifest_layer, texture_dir);
             layers.push(layer);
         }
         layers
@@ -298,6 +297,25 @@ impl IDesignMockupProtocol for CapabilitiesDesignMockup {
 }
 
 // ─── Block 3: Module Helpers ──────────────────────────────────────────────────
+
+/// Resolve a manifest-relative mask marker against the scene texture dir.
+///
+/// The Scripting manifest carries PSD masks as an absolute path while the
+/// compositor re-tags FX layers with a bare sidecar filename, so resolve
+/// the marker against `texture_dir` only when it is not already absolute
+/// (mirrors the Python `_resolve_mask_texture_path`).
+fn resolve_mask_texture_path(manifest_layer: &Value, texture_dir: &Path) -> Option<String> {
+    let marker = manifest_layer.get("mask_texture_path")?.as_str()?;
+    if marker.is_empty() {
+        return None;
+    }
+    let path = Path::new(marker);
+    if path.is_absolute() {
+        Some(marker.to_owned())
+    } else {
+        Some(texture_dir.join(marker).to_string_lossy().into_owned())
+    }
+}
 
 impl CapabilitiesDesignMockup {
     /// Construct the capability.

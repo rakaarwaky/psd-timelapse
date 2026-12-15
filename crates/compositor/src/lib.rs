@@ -42,6 +42,7 @@ pub mod utility_photoshop_chrome;
 pub mod utility_photoshop_geometry;
 pub mod utility_photoshop_layers;
 pub mod utility_psd_loader;
+pub mod utility_scene_geometry;
 pub mod utility_scene_planes;
 pub mod utility_software_rasterizer;
 pub mod utility_texture_registry;

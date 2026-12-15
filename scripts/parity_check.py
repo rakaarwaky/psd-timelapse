@@ -49,13 +49,18 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_FIXTURES = [
-    "fixtures/corrupt.psd",
-    "fixtures/empty.psd",
+# Positive fixtures render to MP4 through both pipelines and are compared
+# frame-by-frame. Negative fixtures must be rejected by both pipelines.
+POSITIVE_FIXTURES = [
     "fixtures/fx-hoodie.psd",
     "fixtures/sycan-front-shirt.psd",
     "fixtures/sycan-pants.psd",
 ]
+NEGATIVE_FIXTURES = [
+    "fixtures/corrupt.psd",
+    "fixtures/empty.psd",
+]
+DEFAULT_FIXTURES = POSITIVE_FIXTURES
 PSNR_FLOOR = "recorded_psnr_floor.json"
 
 
@@ -63,6 +68,19 @@ PSNR_FLOOR = "recorded_psnr_floor.json"
 
 def _run(cmd: Sequence[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(cmd, capture_output=True, text=True, cwd=cwd, check=False)
+
+
+def _format_proc_failure(label: str, proc: subprocess.CompletedProcess[str]) -> str:
+    stderr = (proc.stderr or "").strip()
+    stdout = (proc.stdout or "").strip()
+    detail = []
+    if stdout:
+        detail.append(f"--- stdout ---\n{stdout[:4000]}")
+    if stderr:
+        detail.append(f"--- stderr ---\n{stderr[:4000]}")
+    if not detail:
+        detail.append("(no stdout/stderr captured)")
+    return f"{label}: rc={proc.returncode}\n" + "\n".join(detail)
 
 
 def _python_pipeline_render(psd: Path, out: Path, cwd: Path) -> None:
@@ -81,9 +99,7 @@ def _python_pipeline_render(psd: Path, out: Path, cwd: Path) -> None:
     ]
     proc = _run(cmd, cwd)
     if proc.returncode != 0:
-        raise RuntimeError(
-            f"Python render failed for {psd.name}: rc={proc.returncode}\n{proc.stderr[:2000]}"
-        )
+        raise RuntimeError(_format_proc_failure(f"Python render failed for {psd.name}", proc))
 
 
 def _rust_pipeline_render(rust_bin: Path, psd: Path, out: Path, cwd: Path) -> None:
@@ -100,9 +116,37 @@ def _rust_pipeline_render(rust_bin: Path, psd: Path, out: Path, cwd: Path) -> No
     ]
     proc = _run(cmd, cwd)
     if proc.returncode != 0:
-        raise RuntimeError(
-            f"Rust render failed for {psd.name}: rc={proc.returncode}\n{proc.stderr[:2000]}"
-        )
+        raise RuntimeError(_format_proc_failure(f"Rust render failed for {psd.name}", proc))
+
+
+def _python_reject(psd: Path, cwd: Path) -> subprocess.CompletedProcess[str]:
+    cmd = [
+        sys.executable,
+        "-m",
+        "modules.root_cli_main_entry",
+        "render",
+        "--input",
+        str(psd),
+        "--output",
+        "/tmp/parity-reject-python.mp4",
+        "--wait",
+        "--cpu",
+    ]
+    return _run(cmd, cwd)
+
+
+def _rust_reject(rust_bin: Path, psd: Path, cwd: Path) -> subprocess.CompletedProcess[str]:
+    cmd = [
+        str(rust_bin),
+        "render",
+        "--input",
+        str(psd),
+        "--output",
+        "/tmp/parity-reject-rust.mp4",
+        "--wait",
+        "--cpu",
+    ]
+    return _run(cmd, cwd)
 
 
 # ── frame inspection ───────────────────────────────────────────────────────
@@ -202,6 +246,26 @@ def _max_per_channel_diff(a: bytes, b: bytes) -> int:
 
 # ── per-fixture check ──────────────────────────────────────────────────────
 
+def check_reject_fixture(psd: Path, rust_bin: Path) -> dict[str, Any]:
+    """Assert both pipelines reject an invalid PSD (non-zero exit)."""
+    py = _python_reject(psd, REPO_ROOT)
+    rs = _rust_reject(rust_bin, psd, REPO_ROOT)
+    result: dict[str, Any] = {
+        "fixture": psd.stem,
+        "kind": "reject",
+        "python_rc": py.returncode,
+        "rust_rc": rs.returncode,
+    }
+    problems = []
+    if py.returncode == 0:
+        problems.append("Python accepted an invalid fixture")
+    if rs.returncode == 0:
+        problems.append("Rust accepted an invalid fixture")
+    if problems:
+        result["failure"] = "; ".join(problems)
+    return result
+
+
 def check_fixture(
     psd: Path,
     rust_bin: Path,
@@ -209,6 +273,7 @@ def check_fixture(
     work_dir: Path,
     update_golden: bool,
     max_frame_drift: int,
+    reuse_existing: bool = False,
 ) -> dict[str, Any]:
     """Render one fixture through both pipelines and compare frames."""
     name = psd.stem
@@ -216,8 +281,14 @@ def check_fixture(
     rust_mp4 = work_dir / f"{name}-rust.mp4"
     golden_mp4 = golden_dir / f"{name}.golden.mp4"
 
-    _python_pipeline_render(psd, python_mp4, REPO_ROOT)
-    _rust_pipeline_render(rust_bin, psd, rust_mp4, REPO_ROOT)
+    if reuse_existing and python_mp4.exists():
+        print(f"{name}: reusing {python_mp4.name}")
+    else:
+        _python_pipeline_render(psd, python_mp4, REPO_ROOT)
+    if reuse_existing and rust_mp4.exists():
+        print(f"{name}: reusing {rust_mp4.name}")
+    else:
+        _rust_pipeline_render(rust_bin, psd, rust_mp4, REPO_ROOT)
 
     py_frames = _ffprobe_frame_count(python_mp4)
     rs_frames = _ffprobe_frame_count(rust_mp4)
@@ -332,6 +403,16 @@ def main(argv: list[str] | None = None) -> int:
         default=1,
         help="Maximum allowed frame-count difference (default: 1)",
     )
+    parser.add_argument(
+        "--reuse-existing",
+        action="store_true",
+        help="Reuse already-rendered python/rust MP4s in the work dir when present",
+    )
+    parser.add_argument(
+        "--include-reject",
+        action="store_true",
+        help="Also verify negative/invalid fixtures are rejected by both pipelines",
+    )
     args = parser.parse_args(argv)
 
     rust_bin = Path(args.python_bin)
@@ -350,12 +431,22 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: fixture(s) not found: {[str(p) for p in missing]}", file=sys.stderr)
         return 2
 
+    negative_set = {REPO_ROOT / f for f in NEGATIVE_FIXTURES}
     args.work_dir.mkdir(parents=True, exist_ok=True)
     floor = _load_floor(args.golden_dir)
 
     results: list[dict[str, Any]] = []
     failures: list[str] = []
     for psd in fixture_paths:
+        if psd in negative_set:
+            result = check_reject_fixture(psd, rust_bin)
+            results.append(result)
+            label = result["fixture"]
+            print(f"{label} (reject): python_rc={result['python_rc']} rust_rc={result['rust_rc']}")
+            if result.get("failure"):
+                failures.append(f"{label}: {result['failure']}")
+            continue
+
         result = check_fixture(
             psd,
             rust_bin,
@@ -363,6 +454,7 @@ def main(argv: list[str] | None = None) -> int:
             args.work_dir,
             args.update_golden,
             args.max_frame_drift,
+            reuse_existing=args.reuse_existing,
         )
         results.append(result)
         label = result["fixture"]
@@ -383,8 +475,21 @@ def main(argv: list[str] | None = None) -> int:
                     f"{label}: PSNR {measured} dB below recorded floor {recorded} dB"
                 )
 
+    if args.include_reject and args.fixtures is None:
+        for neg in NEGATIVE_FIXTURES:
+            psd = REPO_ROOT / neg
+            result = check_reject_fixture(psd, rust_bin)
+            results.append(result)
+            label = result["fixture"]
+            print(f"{label} (reject): python_rc={result['python_rc']} rust_rc={result['rust_rc']}")
+            if result.get("failure"):
+                failures.append(f"{label}: {result['failure']}")
+
     if args.update_golden:
-        _save_floor(args.golden_dir, floor)
+        # Merge into existing floor on disk so single-fixture runs do not clobber other fixtures.
+        existing = _load_floor(args.golden_dir)
+        existing.update(floor)
+        _save_floor(args.golden_dir, existing)
         print(f"parity: recorded PSNR floor -> {args.golden_dir / PSNR_FLOOR}")
 
     if failures:

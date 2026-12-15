@@ -762,13 +762,31 @@ pub fn composite_layer_rgba(
     warped: &image::RgbaImage,
     mode_key: &str,
 ) {
+    composite_layer_rgba_region(canvas, warped, mode_key, 0, 0);
+}
+
+/// Composite `warped` onto `canvas` at `(ox, oy)` using `mode_key`.
+///
+/// Equivalent to `composite_layer_rgba` on a full-canvas `warped`, but touches
+/// only the region covered by `warped`, so per-layer cost scales with the
+/// layer's bounding box rather than the whole canvas.
+pub fn composite_layer_rgba_region(
+    canvas: &mut image::RgbaImage,
+    warped: &image::RgbaImage,
+    mode_key: &str,
+    ox: u32,
+    oy: u32,
+) {
     let mode = parse_blend_mode(mode_key);
-    let width = canvas.width().min(warped.width());
-    let height = canvas.height().min(warped.height());
+    let width = warped.width().min(canvas.width().saturating_sub(ox));
+    let height = warped.height().min(canvas.height().saturating_sub(oy));
+    if width == 0 || height == 0 {
+        return;
+    }
     if mode == BlendMode::Normal {
         for y in 0..height {
             for x in 0..width {
-                let dst = canvas.get_pixel_mut(x, y);
+                let dst = canvas.get_pixel_mut(x + ox, y + oy);
                 let src = warped.get_pixel(x, y);
                 let sa = f32::from(src[3]) / 255.0;
                 if sa <= 0.0 {
@@ -792,19 +810,23 @@ pub fn composite_layer_rgba(
         return;
     }
 
-    if canvas.dimensions() == warped.dimensions() {
-        if let Ok(blended) = blend_nonnormal(canvas, warped, mode_key) {
-            *canvas = blended;
+    // Non-normal blend: crop the covered subregion of the warp, blend only
+    // that region, and write it back. Pixels under zero-alpha sources are the
+    // identity in the W3C model, so blending only the covered region matches
+    // blending a full-canvas aligned image.
+    let mut base_region = image::RgbaImage::new(width, height);
+    let mut warp_region = image::RgbaImage::new(width, height);
+    for y in 0..height {
+        for x in 0..width {
+            base_region.put_pixel(x, y, *canvas.get_pixel(x + ox, y + oy));
+            warp_region.put_pixel(x, y, *warped.get_pixel(x, y));
         }
-    } else {
-        let mut aligned = image::RgbaImage::new(canvas.width(), canvas.height());
+    }
+    if let Ok(blended) = blend_nonnormal(&base_region, &warp_region, mode_key) {
         for y in 0..height {
             for x in 0..width {
-                aligned.put_pixel(x, y, *warped.get_pixel(x, y));
+                canvas.put_pixel(x + ox, y + oy, *blended.get_pixel(x, y));
             }
-        }
-        if let Ok(blended) = blend_nonnormal(canvas, &aligned, mode_key) {
-            *canvas = blended;
         }
     }
 }

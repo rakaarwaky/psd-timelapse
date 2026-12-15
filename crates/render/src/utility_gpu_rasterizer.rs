@@ -19,7 +19,7 @@ use psd_compositor::taxonomy_compositor_warp_vo::{
 use crate::taxonomy_renderer_egl_vo::EglPipelineState;
 use crate::taxonomy_renderer_error::RendererError;
 use crate::taxonomy_renderer_vo::{
-    Mat4, RenderBackendKind, accumulate_rgba_linear_light, composite_layer_rgba, lerp_layer_matrix,
+    Mat4, RenderBackendKind, accumulate_rgba_linear_light, composite_layer_rgba_region, lerp_layer_matrix,
     lerp_view_projection, mat4_mul, resolve_layer_pixels,
 };
 
@@ -95,27 +95,27 @@ pub fn release_gpu_pipeline() {
     }
 }
 
-fn warp_rgba_perspective(
+/// Warp `src` with perspective coefficients sampled at canvas-absolute
+/// coordinates, emitting only the `bw x bh` region whose top-left sits at
+/// `(dst_x0, dst_y0)` in canvas space. Sampling `fy = dy + dst_y0` keeps the
+/// output bytes identical to a full-canvas warp cropped to that region.
+fn warp_rgba_perspective_region(
     src: &image::RgbaImage,
     coeffs: [f32; 8],
     out_w: u32,
     out_h: u32,
-    bbox: (i32, i32, i32, i32),
+    dst_x0: i32,
+    dst_y0: i32,
 ) -> image::RgbaImage {
     let mut out = image::RgbaImage::new(out_w, out_h);
-    let (min_x, min_y, max_x, max_y) = bbox;
-    let x0 = min_x.max(0) as u32;
-    let y0 = min_y.max(0) as u32;
-    let x1 = (max_x + 1).min(out_w as i32).max(0) as u32;
-    let y1 = (max_y + 1).min(out_h as i32).max(0) as u32;
     let sw = src.width() as f32;
     let sh = src.height() as f32;
     let [a, b, c, d, e, f, g, h] = coeffs;
 
-    for dy in y0..y1 {
-        let fy = dy as f32;
-        for dx in x0..x1 {
-            let fx = dx as f32;
+    for dy in 0..out_h {
+        let fy = (dy as f32) + dst_y0 as f32;
+        for dx in 0..out_w {
+            let fx = (dx as f32) + dst_x0 as f32;
             let denom = g * fx + h * fy + 1.0;
             if denom.abs() <= 1e-8 {
                 continue;
@@ -143,14 +143,20 @@ fn bilinear_sample(img: &image::RgbaImage, x: f32, y: f32) -> image::Rgba<u8> {
     let y1 = (y0 + 1).min(max_y);
     let fx = x - x0 as f32;
     let fy = y - y0 as f32;
-    let p00 = img.get_pixel(x0, y0);
-    let p10 = img.get_pixel(x1, y0);
-    let p01 = img.get_pixel(x0, y1);
-    let p11 = img.get_pixel(x1, y1);
+    let raw = img.as_raw();
+    let w = img.width() as usize;
+    let i00 = ((y0 as usize) * w + (x0 as usize)) * 4;
+    let i10 = ((y0 as usize) * w + (x1 as usize)) * 4;
+    let i01 = ((y1 as usize) * w + (x0 as usize)) * 4;
+    let i11 = ((y1 as usize) * w + (x1 as usize)) * 4;
     let mut rgba = [0u8; 4];
     for c in 0..4 {
-        let top = f32::from(p00[c]) * (1.0 - fx) + f32::from(p10[c]) * fx;
-        let bot = f32::from(p01[c]) * (1.0 - fx) + f32::from(p11[c]) * fx;
+        let p00 = f32::from(raw[i00 + c]);
+        let p10 = f32::from(raw[i10 + c]);
+        let p01 = f32::from(raw[i01 + c]);
+        let p11 = f32::from(raw[i11 + c]);
+        let top = p00 * (1.0 - fx) + p10 * fx;
+        let bot = p01 * (1.0 - fx) + p11 * fx;
         rgba[c] = (top * (1.0 - fy) + bot * fy).round().clamp(0.0, 255.0) as u8;
     }
     image::Rgba(rgba)
@@ -198,14 +204,15 @@ fn draw_layer_onto_canvas(
     let by = bbox.y.floor() as i32;
     let bw = bbox.width.ceil() as i32;
     let bh = bbox.height.ceil() as i32;
-    let warped = warp_rgba_perspective(
+    let warped = warp_rgba_perspective_region(
         pixels,
         coeffs,
-        canvas.width(),
-        canvas.height(),
-        (bx, by, bx + bw, by + bh),
+        bw as u32,
+        bh as u32,
+        bx,
+        by,
     );
-    composite_layer_rgba(canvas, &warped, &layer.blend_mode);
+    composite_layer_rgba_region(canvas, &warped, &layer.blend_mode, bx as u32, by as u32);
 }
 
 /// Render a single `SceneFrame` through the GPU/null pipeline.
