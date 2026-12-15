@@ -34,27 +34,27 @@ psd-render = { path = "crates/render" }
 psd-debug = { path = "crates/debug" }
 psd-system = { path = "crates/system" }
 
-# craft-libs shared foundation (local path-deps pinned to rev 8a50c7b)
-craft-psd = { path = "/home/raka/Project/craft-libs/crates/psd" }
-craft-timeline = { path = "/home/raka/Project/craft-libs/crates/timeline" }
-craft-ease = { path = "/home/raka/Project/craft-libs/crates/ease" }
-craft-gpu = { path = "/home/raka/Project/craft-libs/crates/gpu" }
-craft-gpu-wgpu = { path = "/home/raka/Project/craft-libs/crates/gpu-wgpu" }
-craft-gpu-null = { path = "/home/raka/Project/craft-libs/crates/gpu-null" }
-craft-gpu-device = { path = "/home/raka/Project/craft-libs/crates/gpu-device" }
-craft-gpu-yuv = { path = "/home/raka/Project/craft-libs/crates/gpu-yuv" }
-craft-gpu-providers = { path = "/home/raka/Project/craft-libs/crates/gpu-providers" }
-craft-cms = { path = "/home/raka/Project/craft-libs/crates/cms" }
-craft-color = { path = "/home/raka/Project/craft-libs/crates/color" }
-craft-color-transform = { path = "/home/raka/Project/craft-libs/crates/color-transform" }
-craft-frame = { path = "/home/raka/Project/craft-libs/crates/frame" }
-craft-media = { path = "/home/raka/Project/craft-libs/crates/media", default-features = false }
-craft-video = { path = "/home/raka/Project/craft-libs/crates/video" }
-craft-y4m = { path = "/home/raka/Project/craft-libs/crates/y4m" }
-craft-image-codecs = { path = "/home/raka/Project/craft-libs/crates/image-codecs" }
-craft-jpeg = { path = "/home/raka/Project/craft-libs/crates/jpeg" }
-craft-png = { path = "/home/raka/Project/craft-libs/crates/png" }
-craft-tiff = { path = "/home/raka/Project/craft-libs/crates/tiff" }
+# craft-libs shared foundation, pinned to a reproducible upstream commit.
+craft-psd = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
+craft-timeline = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
+craft-ease = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
+craft-gpu = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
+craft-gpu-wgpu = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
+craft-gpu-null = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
+craft-gpu-device = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
+craft-gpu-yuv = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
+craft-gpu-providers = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
+craft-cms = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
+craft-color = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
+craft-color-transform = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
+craft-frame = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
+craft-media = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26", default-features = false }
+craft-video = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
+craft-y4m = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
+craft-image-codecs = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
+craft-jpeg = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
+craft-png = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
+craft-tiff = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
 
 # Core external dependencies
 async-stream = "0.3"
