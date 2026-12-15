@@ -122,18 +122,15 @@ impl IDesignMockupProtocol for CapabilitiesDesignMockup {
                 texture_path.to_string_lossy(),
             )
             .unwrap_or_else(|_| SceneLayer::default());
-            layer.transform = SceneTransform::new(
-                position,
-                Default::default(),
-                Scale3::new(1.0, 1.0, 1.0),
-            );
+            layer.transform =
+                SceneTransform::new(position, Default::default(), Scale3::new(1.0, 1.0, 1.0));
             layer.opacity = as_float(manifest_layer.get("opacity"), 1.0).clamp(0.0, 1.0);
             layer.blend_mode = manifest_layer
                 .get("blend_mode")
                 .and_then(Value::as_str)
                 .unwrap_or("normal")
                 .to_lowercase();
-            layer.shared_image_data = Some(std::sync::Arc::new(image.clone()));
+            layer.shared_image_data = Some(image.clone());
             layer.visible = manifest_layer
                 .get("visible")
                 .and_then(Value::as_bool)
@@ -292,7 +289,7 @@ impl IDesignMockupProtocol for CapabilitiesDesignMockup {
         let records = load_root_layers(psd_path, None)?;
         Ok(records
             .into_iter()
-            .map(|(id, (bbox, record))| (id, (bbox, record.image)))
+            .map(|(id, (bbox, record))| (id, (bbox, std::sync::Arc::new(record.image))))
             .collect())
     }
 

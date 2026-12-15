@@ -69,7 +69,7 @@ fn e2e_run_mockup_and_cursor_from_scene_on_real_fixture() -> Result<(), Box<dyn 
     let records = load_psd_root_layers(&psd, None)?;
     let layer_images: LayerImageMap = records
         .into_iter()
-        .map(|(k, (bbox, rec))| (k, (bbox, rec.image)))
+        .map(|(k, (bbox, rec))| (k, (bbox, std::sync::Arc::new(rec.image))))
         .collect();
     let (scene_size, scene_origin) = infer_scene_bounds(&layer_images)?;
 

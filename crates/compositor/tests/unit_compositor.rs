@@ -157,7 +157,10 @@ fn design_mockup_infers_scene_space_from_union_bounds() {
     let mut layer_images: LayerImageMap = HashMap::new();
     layer_images.insert(
         "a".to_owned(),
-        ((10, 20, 110, 220), RgbaImage::new(100, 200)),
+        (
+            (10, 20, 110, 220),
+            std::sync::Arc::new(RgbaImage::new(100, 200)),
+        ),
     );
     let space = capability.infer_scene_space(&layer_images);
     assert_eq!(space.size, (100, 200));
@@ -169,7 +172,10 @@ fn interaction_ui_generates_brush_sprite_and_rejects_missing_mapping() {
     let mut layer_images: LayerImageMap = HashMap::new();
     layer_images.insert(
         "layer_1".to_owned(),
-        ((0, 0, 100, 100), RgbaImage::new(100, 100)),
+        (
+            (0, 0, 100, 100),
+            std::sync::Arc::new(RgbaImage::new(100, 100)),
+        ),
     );
     let mut animator_layers = HashMap::new();
     animator_layers.insert(
@@ -443,7 +449,7 @@ fn frame_composition_build_scene_frame_with_layers_and_interaction_overlay() {
         "layer_1".to_owned(),
         (
             (0, 0, 32, 32),
-            RgbaImage::from_pixel(32, 32, Rgba([100, 150, 200, 255])),
+            std::sync::Arc::new(RgbaImage::from_pixel(32, 32, Rgba([100, 150, 200, 255]))),
         ),
     );
     let mut animator_layers = HashMap::new();

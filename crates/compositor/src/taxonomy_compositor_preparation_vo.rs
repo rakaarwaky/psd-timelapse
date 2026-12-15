@@ -188,10 +188,7 @@ impl CompositorRequestVO {
 
     /// Build a `BuildFrame` request for lazy frame streaming.
     #[must_use]
-    pub fn build_frame(
-        scene: std::sync::Arc<CompositedSceneVO>,
-        frame_index: usize,
-    ) -> Self {
+    pub fn build_frame(scene: std::sync::Arc<CompositedSceneVO>, frame_index: usize) -> Self {
         Self {
             operation: CompositorOperationVO::BuildFrame,
             shared_scene: Some(scene),

@@ -728,7 +728,7 @@ fn load_layer_image_map(psd_path: &Path) -> Result<LayerImageMap, DebugDomainErr
     let records = load_psd_root_layers(psd_path, None)?;
     Ok(records
         .into_iter()
-        .map(|(id, (bbox, record))| (id, (bbox, record.image)))
+        .map(|(id, (bbox, record))| (id, (bbox, std::sync::Arc::new(record.image))))
         .collect())
 }
 

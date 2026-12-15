@@ -4,7 +4,7 @@
 
 ## Feature Overview
 
-`psd-compositor` (L2 feature member) converts an extracted PSD document and its Scripting/Animator manifests into an immutable `Vec<SceneFrame>` stream through a layered 2.5D scene pipeline. `CompositorOrchestrator` exposes the single `CompositorAggregate::execute` entry point and delegates per-stage verbs to `CompositorCapability` (`ICompositorProtocol`).
+`psd-compositor` (L2 feature member) converts an extracted PSD document and its Scripting/Animator manifests into `SceneFrame` streams through a layered 2.5D scene pipeline. `CompositorOrchestrator` exposes the single `CompositorAggregate::execute` entry point and delegates per-stage verbs to `CompositorCapability` (`ICompositorProtocol`). Static layer pixel data is shared with `std::sync::Arc<image::RgbaImage>` through `LayerImageMap` and `SceneLayer::shared_image_data`; per-frame builds can stream lazily through `BuildFrame` instead of materializing the entire timeline.
 
 All scene planes (workspace background, document canvas, design mockup layers, Photoshop chrome, cursor, and brush overlays) share one `CanvasMapping` and are projected through `CapabilitiesCameraProjection`. `CompositorContainer` wires `ScriptingAggregate`, `AnimatorAggregate`, all Compositor capabilities, `CapabilitiesSoftwareRasterizer` (`IRasterizerProtocol`), and `NoopSurfaceDigestProtocol` (`ISurfaceDigestProtocol`), carrying zero `render` dependencies.
 
@@ -138,9 +138,9 @@ All scene planes (workspace background, document canvas, design mockup layers, P
 | Aspect | Detail |
 |--------|--------|
 | Protocol | `ICompositorProtocol` |
-| Method | `prepare_scene`, `iter_frames`, `set_progress_callback`, `cancel`, `active`, `stage` |
-| Input | PSD path, work directory, and `CompositedSceneVO`. |
-| Output | `CompositedSceneVO` and `Vec<SceneFrame>`. |
+| Method | `prepare_scene`, `iter_frames`, `build_frame`, `set_progress_callback`, `cancel`, `active`, `stage` |
+| Input | PSD path, work directory, shared prepared scene, and `CompositedSceneVO`. |
+| Output | `CompositedSceneVO`, `Vec<SceneFrame>` for legacy batch requests, and one `SceneFrame` for `BuildFrame`. |
 | Error | `RunReservationError`, `PipelineCancelledError`, or `CompositorDomainError`. |
 | Event | `PipelineProgress` |
 
@@ -261,6 +261,48 @@ All scene planes (workspace background, document canvas, design mockup layers, P
 | Target Metric | Value |
 |---------------|-------|
 | Frame Stack Determinism | 100% |
+
+### FR-COMPOSITOR-009: Lazy Frame Streaming and Shared Pixel Buffers
+
+**Description:** Supports on-demand single-frame construction and shared pixel payload buffers for long renders.
+
+#### Business Logic
+
+- `ICompositorProtocol::build_frame` builds one immutable `SceneFrame` for a prepared scene without materializing all frames.
+- `CompositorRequestVO::BuildFrame` carries a shared `Arc<CompositedSceneVO>` and a frame index.
+- `LayerImageMap` stores layer pixels as `Arc<image::RgbaImage>` so cloned frame requests share pixel buffers.
+- `SceneLayer` can use `shared_image_data` for zero-copy pixel references in addition to `image_data`.
+
+#### Edge Cases
+
+- `BuildFrame` without a prepared scene returns `CompositorDomainError::Validation`.
+- `BuildFrame` without a frame index returns `CompositorDomainError::Validation`.
+- Cancellation stops lazy frame construction at the next digest boundary.
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| Protocol | `ICompositorProtocol`, `CompositorAggregate` |
+| Method | `build_frame` |
+| Input | `Arc<CompositedSceneVO>` and `frame_index`. |
+| Output | `CompositorResponseVO::frame` containing one `SceneFrame`. |
+| Error | `CompositorDomainError::Validation`, `RunReservationError`, or `PipelineCancelledError`. |
+| Event | `PipelineProgress` |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Prepared scene with 306 frames | `BuildFrame` requests one index | Only that frame is returned; other frames are not materialized |
+| Cloned `DesignMockupFrameRequest` layer map | Per-frame mockup generation runs | Layer pixel buffers are shared through `Arc` rather than copied |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
+| Per-frame static pixel allocation | 0 bytes for shared layers |
+| Lazy frame materialization | bounded by one `SceneFrame` plus shared scene data |
 
 ### FR-COMPOSITOR-008: Camera Projection & CPU Software Rasterizer Capabilities
 

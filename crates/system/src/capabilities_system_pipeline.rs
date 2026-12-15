@@ -121,9 +121,10 @@ impl ISystemPipelineProtocol for CapabilitiesSystemPipeline {
             Arc::new(std::sync::Mutex::new(None));
         let frame_error_slot = Arc::clone(&frame_error);
         let stream = (0..declared_total_frames).map_while(move |frame_index| {
-            match compositor_for_stream
-                .execute(CompositorRequestVO::build_frame(Arc::clone(&shared_scene), frame_index))
-            {
+            match compositor_for_stream.execute(CompositorRequestVO::build_frame(
+                Arc::clone(&shared_scene),
+                frame_index,
+            )) {
                 Ok(resp) => resp.frame,
                 Err(err) => {
                     if let Ok(mut guard) = frame_error_slot.lock() {

@@ -8,7 +8,9 @@ use std::sync::Arc;
 use crate::contract_compositor_protocol::{
     ICanvasMappingProtocol, ICompositorSceneAssemblyProtocol, IDesignMockupProtocol,
 };
-use crate::taxonomy_compositor_constant::{DEFAULT_CAMERA_DISTANCE, DOCUMENT_CANVAS_PLANE_Z, DOCUMENT_SAFE_INSET_PX};
+use crate::taxonomy_compositor_constant::{
+    DEFAULT_CAMERA_DISTANCE, DOCUMENT_CANVAS_PLANE_Z, DOCUMENT_SAFE_INSET_PX,
+};
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_preparation_vo::{
     CompositorManifestsVO, CompositorRunPathsVO, CompositorTimingVO, SceneLayoutVO,
@@ -16,7 +18,9 @@ use crate::taxonomy_compositor_preparation_vo::{
 use crate::taxonomy_compositor_vo::{CanvasRect, CompositedSceneVO, ScreenSpaceTransform};
 use crate::utility_psd_loader::write_fx_clip_sidecar;
 use crate::utility_scene_geometry::document_viewport_rect;
-use crate::utility_scene_planes::{build_document_canvas_plane, build_workspace_background_plane, resolve_background_color};
+use crate::utility_scene_planes::{
+    build_document_canvas_plane, build_workspace_background_plane, resolve_background_color,
+};
 use psd_shared::is_fx_layer;
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
@@ -44,13 +48,19 @@ impl ICompositorSceneAssemblyProtocol for CapabilitiesCompositorSceneAssembly {
             )));
         }
 
-        let layer_images = self.design_mockup.load_psd_root_layers(&paths.source_path)?;
+        let layer_images = self
+            .design_mockup
+            .load_psd_root_layers(&paths.source_path)?;
         let scene_space = self.design_mockup.infer_scene_space(&layer_images);
         let canvas_size = scene_space.size;
         let scene_origin = scene_space.origin;
 
         let mut tagged_scripting_layers = manifests.scripting_layers.clone();
-        self._write_fx_clip_sidecars(&layer_images, &mut tagged_scripting_layers, &paths.scene_tex_dir)?;
+        self._write_fx_clip_sidecars(
+            &layer_images,
+            &mut tagged_scripting_layers,
+            &paths.scene_tex_dir,
+        )?;
 
         let design_mockup_layers = self.design_mockup.map_layers(
             &layer_images,
@@ -189,10 +199,18 @@ impl CapabilitiesCompositorSceneAssembly {
             if layer.get("visible").and_then(serde_json::Value::as_bool) == Some(false) {
                 return None;
             }
-            if is_fx_layer(layer.get("name").and_then(serde_json::Value::as_str).unwrap_or("")) {
+            if is_fx_layer(
+                layer
+                    .get("name")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or(""),
+            ) {
                 return None;
             }
-            let layer_id = layer.get("id").and_then(serde_json::Value::as_str).unwrap_or("");
+            let layer_id = layer
+                .get("id")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("");
             if layer_images.contains_key(layer_id) {
                 Some(layer_id.to_owned())
             } else {
@@ -216,32 +234,34 @@ impl CapabilitiesCompositorSceneAssembly {
         let marker_path = texture_dir.join(&marker);
 
         // Build a RootLayerRecordMap from LayerImageMap for the sidecar writer.
-        let root_layer_map: crate::taxonomy_compositor_vo::RootLayerRecordMap =
-            layer_images
-                .iter()
-                .map(|(id, (bbox, img))| {
+        let root_layer_map: crate::taxonomy_compositor_vo::RootLayerRecordMap = layer_images
+            .iter()
+            .map(|(id, (bbox, img))| {
+                (
+                    id.clone(),
                     (
-                        id.clone(),
-                        (
-                            *bbox,
-                            crate::taxonomy_compositor_vo::RootLayerRecord {
-                                layer_id: id.clone(),
-                                bbox: *bbox,
-                                image: img.clone(),
-                                is_visible: true,
-                                display_name: String::new(),
-                            },
-                        ),
-                    )
-                })
-                .collect();
+                        *bbox,
+                        crate::taxonomy_compositor_vo::RootLayerRecord {
+                            layer_id: id.clone(),
+                            bbox: *bbox,
+                            image: (**img).clone(),
+                            is_visible: true,
+                            display_name: String::new(),
+                        },
+                    ),
+                )
+            })
+            .collect();
 
         write_fx_clip_sidecar(&marker_path, (left, top, right, bottom), &root_layer_map)?;
 
         // Tag FX layers with the sidecar marker.
         let mut tagged = false;
         for layer in manifest_layers.iter_mut() {
-            let name = layer.get("name").and_then(serde_json::Value::as_str).unwrap_or("");
+            let name = layer
+                .get("name")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("");
             let has_mask = layer.get("mask_texture_path").is_some();
             if is_fx_layer(name) && !has_mask {
                 layer["mask_texture_path"] = serde_json::Value::String(marker.clone());
@@ -293,9 +313,17 @@ impl CapabilitiesCompositorSceneAssembly {
         output_size: (u32, u32),
         canvas_scale: f32,
         background_color: [u8; 4],
-    ) -> Result<(crate::taxonomy_compositor_scene_vo::SceneLayer, crate::taxonomy_compositor_scene_vo::SceneLayer), CompositorDomainError> {
-        let background_plane = build_workspace_background_plane(texture_dir, output_size, background_color);
-        let canvas_plane = build_document_canvas_plane(texture_dir, output_size, canvas_scale, background_color);
+    ) -> Result<
+        (
+            crate::taxonomy_compositor_scene_vo::SceneLayer,
+            crate::taxonomy_compositor_scene_vo::SceneLayer,
+        ),
+        CompositorDomainError,
+    > {
+        let background_plane =
+            build_workspace_background_plane(texture_dir, output_size, background_color);
+        let canvas_plane =
+            build_document_canvas_plane(texture_dir, output_size, canvas_scale, background_color);
         Ok((background_plane, canvas_plane))
     }
 }

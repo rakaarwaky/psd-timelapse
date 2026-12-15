@@ -21,11 +21,17 @@ fn infer_scene_bounds_computes_union_size_and_origin() -> Result<(), Box<dyn std
     let mut map: LayerImageMap = HashMap::new();
     map.insert(
         "layer_1".to_owned(),
-        ((10, 20, 110, 120), RgbaImage::new(100, 100)),
+        (
+            (10, 20, 110, 120),
+            std::sync::Arc::new(RgbaImage::new(100, 100)),
+        ),
     );
     map.insert(
         "layer_2".to_owned(),
-        ((50, 10, 250, 210), RgbaImage::new(200, 200)),
+        (
+            (50, 10, 250, 210),
+            std::sync::Arc::new(RgbaImage::new(200, 200)),
+        ),
     );
     let (size, origin) = infer_scene_bounds(&map)?;
     assert_eq!(origin, (10, 10));

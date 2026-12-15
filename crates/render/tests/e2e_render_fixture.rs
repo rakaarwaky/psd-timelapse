@@ -105,6 +105,7 @@ fn e2e_real_psd_fixture_renders_to_valid_mp4() {
         .execute(RendererRequestVO {
             operation: RendererOperationVO::RenderVideo,
             frames: Some(frames),
+            frame_stream: None,
             total_frames: 2,
             fps: 30.0,
             output_path: Some(out_mp4.clone()),

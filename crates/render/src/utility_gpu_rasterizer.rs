@@ -21,8 +21,8 @@ use rayon::prelude::*;
 use crate::taxonomy_renderer_egl_vo::EglPipelineState;
 use crate::taxonomy_renderer_error::RendererError;
 use crate::taxonomy_renderer_vo::{
-    Mat4, RenderBackendKind, accumulate_rgba_linear_light, composite_layer_rgba_region, lerp_layer_matrix,
-    lerp_view_projection, mat4_mul, resolve_layer_pixels,
+    Mat4, RenderBackendKind, accumulate_rgba_linear_light, composite_layer_rgba_region,
+    lerp_layer_matrix, lerp_view_projection, mat4_mul, resolve_layer_pixels,
 };
 
 static GPU_PIPELINE_STATE: LazyLock<Mutex<EglPipelineState>> =
@@ -376,14 +376,7 @@ fn draw_layer_onto_canvas(
     let by = bbox.y.floor() as i32;
     let bw = bbox.width.ceil() as i32;
     let bh = bbox.height.ceil() as i32;
-    let warped = warp_rgba_perspective_region(
-        pixels,
-        coeffs,
-        bw as u32,
-        bh as u32,
-        bx,
-        by,
-    );
+    let warped = warp_rgba_perspective_region(pixels, coeffs, bw as u32, bh as u32, bx, by);
     composite_layer_rgba_region(canvas, &warped, &layer.blend_mode, bx as u32, by as u32);
 }
 

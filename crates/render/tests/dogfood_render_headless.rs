@@ -63,6 +63,7 @@ fn dogfood_png_sequence_output_and_cancel_cleanup() {
         .execute(RendererRequestVO {
             operation: RendererOperationVO::RenderVideo,
             frames: Some(frames),
+            frame_stream: None,
             total_frames: 2,
             fps: 30.0,
             output_path: Some(seq_dir.clone()),
@@ -128,6 +129,7 @@ fn dogfood_runner_cancel_during_active_render_video() {
         .execute(RendererRequestVO {
             operation: RendererOperationVO::RenderVideo,
             frames: Some(frames),
+            frame_stream: None,
             total_frames: 4,
             fps: 30.0,
             output_path: Some(out_mp4.clone()),
