@@ -21,7 +21,7 @@ Agent Renderer Orchestrator (RendererAggregate::execute)
 +--------------------------------------------------------+
 ```
 
-`psd-render` (L2 feature member) consumes the Compositor's immutable `SceneFrame` stream and produces one deterministic 9:16 H.264 MP4 (or RGBA PNG sequence). Controlled by `RendererOrchestrator`, one render run processes one video sequentially: it rasterizes each scene frame (with adaptive camera-relative temporal supersampling in linear light) into raw RGBA pixels, converts RGBA to I420 YUV, encodes H.264 packets, and muxes them into a faststart MP4 container. The renderer is compute-agnostic: `craft-gpu-wgpu` / `craft-gpu-device` when a hardware GPU adapter is available, `craft-gpu-null` and the software fallback otherwise, sharing one bounded surface cache regardless of backend.
+`psd-render` (L2 feature member) consumes the Compositor's immutable `SceneFrame` stream and produces one deterministic 9:16 H.264 MP4 (or RGBA PNG sequence). Controlled by `RendererOrchestrator`, one render run processes one video sequentially at the run level: it rasterizes each scene frame (with adaptive camera-relative temporal supersampling in linear light) into raw RGBA pixels and encodes in bounded parallel windows over the frame stream. The renderer is compute-agnostic: `craft-gpu-wgpu` / `craft-gpu-device` when a hardware GPU adapter is available, `craft-gpu-null` and the software fallback otherwise, sharing one bounded surface cache regardless of backend.
 
 ## Functional Requirements
 
@@ -112,7 +112,7 @@ Agent Renderer Orchestrator (RendererAggregate::execute)
 
 ### FR-RENDERER-003: Frame rasterizer capability
 
-**Description:** The Frame Rasterizer capability projects and draws all scene planes of one `SceneFrame` into raw RGBA bytes, including adaptive centered shutter sub-samples for camera-relative motion blur in linear light.
+**Description:** The Frame Rasterizer capability projects and draws all scene planes of one `SceneFrame` into raw RGBA bytes, including adaptive centered shutter sub-samples for camera-relative motion blur in linear light. Rayon parallelizes the hot pixel loops; a Normal-blend axis-aligned fast path avoids perspective warp work for static 2D planes.
 
 #### Business Logic
 
@@ -154,7 +154,7 @@ Agent Renderer Orchestrator (RendererAggregate::execute)
 
 ### FR-RENDERER-004: Video encoder capability
 
-**Description:** The Video Encoder capability converts raw RGBA frames to I420 YUV via `craft-gpu-yuv`, encodes H.264 via `craft-video`, and muxes progressive faststart MP4 via `craft-media` (`Mp4Writer`), with PNG sequence support and an optional `ffmpeg-h264` fallback feature.
+**Description:** The Video Encoder capability converts raw RGBA frames to I420 YUV (parallel per-row via Rayon, matching BT.709 limited-range), encodes H.264 via `craft-video`, and muxes progressive faststart MP4 via `craft-media` (`Mp4Writer`), with PNG sequence support and an optional `ffmpeg-h264` fallback feature. Encoding runs on a dedicated thread via a bounded `mpsc` channel (window size 4) so rasterization of batch N+1 overlaps H.264 encoding of batch N.
 
 #### Business Logic
 
@@ -197,12 +197,14 @@ Agent Renderer Orchestrator (RendererAggregate::execute)
 
 ### FR-RENDERER-005: Renderer orchestrator and container wiring
 
-**Description:** `RendererOrchestrator` implements `RendererAggregate::execute` and coordinates the five injected protocols (`IRendererProtocol`, `IRenderContextProtocol`, `ISurfaceManagerProtocol`, `IFrameRasterizerProtocol`, `IVideoEncoderProtocol`). `RenderContainer` wires the concrete capabilities and exposes `build_renderer_orchestrator`.
+**Description:** `RendererOrchestrator` implements `RendererAggregate::execute` and coordinates the five injected protocols (`IRendererProtocol`, `IRenderContextProtocol`, `ISurfaceManagerProtocol`, `IFrameRasterizerProtocol`, `IVideoEncoderProtocol`). `RenderContainer` wires the concrete capabilities and exposes `build_renderer_orchestrator`. Frame batches are rasterized in parallel and streamed through a bounded `mpsc` channel to a dedicated encoder thread.
 
 #### Business Logic
 
 - Enforces single-active-run exclusivity via an atomic/mutex guard.
 - Streams `SceneFrame` items sequentially, applying adaptive motion-blur shutter sampling, reporting progress, and checking cancellation at each frame boundary.
+- Rasterizes batches of up to 4 frames in parallel via Rayon and sends ready frames through a bounded `mpsc` channel to the encoder thread so the next rasterization batch runs beside encoding.
+- `RendererRequestVO::frame_stream` provides a lazy iterator; `RendererRequestVO::frames` remains for batch input.
 - Rejects zero `total_frames`, `fps < 1.0`, or truncated frame streams.
 
 #### Edge Cases
@@ -232,6 +234,46 @@ Agent Renderer Orchestrator (RendererAggregate::execute)
 | Target Metric | Value |
 |---------------|-------|
 | Single-run exclusivity enforcement | 100% |
+
+### FR-RENDERER-006: Bounded Parallel Streaming Pipeline
+
+**Description:** The render path processes `SceneFrame`s through a bounded windowed pipeline rather than materializing or serializing all frames, mirroring the pattern used in `effectcraft-export`.
+
+#### Business Logic
+
+- `stream_frames` consumes the `Iterator<Item = SceneFrame>` lazily and processes frames in batches of up to 4.
+- Rasterization for each batch runs in parallel via Rayon; encoded frames are sent over a bounded `sync_channel` to a dedicated encoder thread.
+- The encoder thread writes frames in input order, reporting progress every `PROGRESS_REPORT_INTERVAL` frames.
+- `frame_stream` on `RendererRequestVO` allows callers to avoid cloning `Vec<SceneFrame>`.
+
+#### Edge Cases
+
+- Truncated stream → encoder thread exits, error propagates, partial output is removed.
+- Cancellation before encoding completes → encoder is cancelled, partial output is removed.
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| **Input** | Lazy `Iterator<Item = SceneFrame>` via `RendererRequestVO::frame_stream` |
+| **Output** | Written MP4 file or PNG sequence directory |
+| **Protocol** | `IRendererProtocol` |
+| **Method** | `render_video` |
+| **Event** | `PipelineProgress` |
+| **Error** | `RendererError` |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Lazy frame stream of 306 frames | `RendererAggregate::execute` runs | MP4 produced without materializing all frames |
+| Bounded encoder channel | Producer fills channel while encoder is busy | No unbounded memory growth; memory stays bounded |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
+| Peak memory (decoded frames) | < 200 MB for a 1080x1920 306-frame timeline |
 
 ## Public Interface
 
