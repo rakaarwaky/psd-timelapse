@@ -16,6 +16,7 @@ craft-psd.workspace = true
 # External dependencies
 image = "0.25"
 lru = "0.12"
+rayon.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 serde.workspace = true

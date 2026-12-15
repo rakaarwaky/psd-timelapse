@@ -75,6 +75,26 @@ impl CompositorAggregate for CompositorOrchestrator {
                     .with_frames(frames)
                     .with_stage(cap.stage()))
             }
+            CompositorOperationVO::BuildFrame => {
+                let scene = request
+                    .shared_scene
+                    .as_deref()
+                    .or(request.scene.as_ref())
+                    .ok_or_else(|| {
+                        CompositorDomainError::Validation(
+                            "BUILD_FRAME requires a prepared scene".to_owned(),
+                        )
+                    })?;
+                let frame_index = request.frame_index.ok_or_else(|| {
+                    CompositorDomainError::Validation(
+                        "BUILD_FRAME requires frame_index on the request".to_owned(),
+                    )
+                })?;
+                let frame = cap.build_frame(scene, frame_index)?;
+                Ok(CompositorResponseVO::new(request.operation)
+                    .with_frame(frame)
+                    .with_stage(cap.stage()))
+            }
             CompositorOperationVO::SetProgressCallback => {
                 let callback = request.progress_callback.as_ref().ok_or_else(|| {
                     CompositorDomainError::Validation(

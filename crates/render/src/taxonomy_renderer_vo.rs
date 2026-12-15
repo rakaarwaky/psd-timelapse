@@ -214,6 +214,8 @@ pub struct RendererRequestVO {
     pub operation: RendererOperationVO,
     /// Scene frames to render (for `RenderVideo`).
     pub frames: Option<Vec<SceneFrame>>,
+    /// Lazy frame stream to render (takes precedence over `frames` when set).
+    pub frame_stream: Option<Box<dyn Iterator<Item = SceneFrame> + Send>>,
     /// Declared total frame count (for `RenderVideo`).
     pub total_frames: usize,
     /// Output frame rate (for `RenderVideo`).
@@ -231,6 +233,7 @@ impl Default for RendererRequestVO {
         Self {
             operation: RendererOperationVO::RenderVideo,
             frames: None,
+            frame_stream: None,
             total_frames: 0,
             fps: 30.0,
             output_path: None,
@@ -245,6 +248,7 @@ impl std::fmt::Debug for RendererRequestVO {
         f.debug_struct("RendererRequestVO")
             .field("operation", &self.operation)
             .field("frames_len", &self.frames.as_ref().map(Vec::len))
+            .field("has_frame_stream", &self.frame_stream.is_some())
             .field("total_frames", &self.total_frames)
             .field("fps", &self.fps)
             .field("output_path", &self.output_path)
@@ -660,7 +664,7 @@ pub fn apply_mask_and_opacity(mut img: image::RgbaImage, layer: &SceneLayer) -> 
 ///
 /// Returns `RendererError::Image` or `RendererError::Io` if reading `layer.texture_path` fails.
 pub fn resolve_layer_pixels(layer: &SceneLayer) -> Result<image::RgbaImage, RendererError> {
-    let base = if let Some(ref inline) = layer.image_data {
+    let base = if let Some(inline) = layer.pixels_ref() {
         Some(inline.clone())
     } else if !layer.texture_path.is_empty() {
         let tex_path = &layer.texture_path;
@@ -690,7 +694,9 @@ pub fn resolve_layer_pixels(layer: &SceneLayer) -> Result<image::RgbaImage, Rend
 /// Build the canonical dedupe key for one layer's cached pixels.
 #[must_use]
 pub fn layer_cache_key(layer: &SceneLayer) -> Option<String> {
-    let source = if let Some(ref inline) = layer.image_data {
+    let source = if let Some(ref shared) = layer.shared_image_data {
+        format!("arc:{:p}", std::sync::Arc::as_ptr(shared))
+    } else if let Some(ref inline) = layer.image_data {
         format!("sha:{}", image_content_digest(inline))
     } else if !layer.texture_path.is_empty() {
         format!("path:{}", layer.texture_path)
@@ -784,29 +790,50 @@ pub fn composite_layer_rgba_region(
         return;
     }
     if mode == BlendMode::Normal {
-        for y in 0..height {
-            for x in 0..width {
-                let dst = canvas.get_pixel_mut(x + ox, y + oy);
-                let src = warped.get_pixel(x, y);
-                let sa = f32::from(src[3]) / 255.0;
-                if sa <= 0.0 {
-                    continue;
+        use rayon::prelude::*;
+        let cw = canvas.width() as usize;
+        let ww = warped.width() as usize;
+        let ox_u = ox as usize;
+        let oy_u = oy as usize;
+        let row_w = width as usize;
+        let row_h = height as usize;
+        let warped_raw = warped.as_raw();
+        let canvas_raw = canvas.as_mut();
+        let stride = cw * 4;
+        canvas_raw[oy_u * stride..(oy_u + row_h) * stride]
+            .par_chunks_mut(stride)
+            .enumerate()
+            .for_each(|(y, dst_row)| {
+                let src_row_start = y * ww * 4;
+                for x in 0..row_w {
+                    let si = src_row_start + x * 4;
+                    let sa_u8 = warped_raw[si + 3];
+                    if sa_u8 == 0 {
+                        continue;
+                    }
+                    let di = (ox_u + x) * 4;
+                    if sa_u8 == 255 {
+                        dst_row[di..di + 4].copy_from_slice(&warped_raw[si..si + 4]);
+                        continue;
+                    }
+                    let sa = f32::from(sa_u8) / 255.0;
+                    let da = f32::from(dst_row[di + 3]) / 255.0;
+                    let inv_sa = 1.0 - sa;
+                    let out_a = sa + da * inv_sa;
+                    if out_a <= 0.0 {
+                        dst_row[di..di + 4].copy_from_slice(&[0, 0, 0, 0]);
+                        continue;
+                    }
+                    let inv_out_a = 1.0 / out_a;
+                    for c in 0..3 {
+                        let sc = f32::from(warped_raw[si + c]) / 255.0;
+                        let dc = f32::from(dst_row[di + c]) / 255.0;
+                        let out_c = (sc * sa + dc * da * inv_sa) * inv_out_a;
+                        dst_row[di + c] = (out_c * 255.0).round().clamp(0.0, 255.0) as u8;
+                    }
+                    dst_row[di + 3] = (out_a * 255.0).round().clamp(0.0, 255.0) as u8;
                 }
-                let da = f32::from(dst[3]) / 255.0;
-                let out_a = sa + da * (1.0 - sa);
-                if out_a <= 0.0 {
-                    *dst = image::Rgba([0, 0, 0, 0]);
-                    continue;
-                }
-                for c in 0..3 {
-                    let sc = f32::from(src[c]) / 255.0;
-                    let dc = f32::from(dst[c]) / 255.0;
-                    let out_c = (sc * sa + dc * da * (1.0 - sa)) / out_a;
-                    dst[c] = (out_c * 255.0).round().clamp(0.0, 255.0) as u8;
-                }
-                dst[3] = (out_a * 255.0).round().clamp(0.0, 255.0) as u8;
-            }
-        }
+            });
         return;
     }
 
@@ -868,32 +895,43 @@ pub fn accumulate_rgba_linear_light(
         *slot = (i as f32 / 255.0).powf(MOTION_BLUR_GAMMA);
     }
 
+    use rayon::prelude::*;
     let norm_weights: Vec<f32> = weights.iter().map(|w| w / total_weight).collect();
     let inv_gamma = 1.0 / MOTION_BLUR_GAMMA;
     let mut output = vec![0u8; expected];
+    let row_bytes = width * 4;
 
-    for px in 0..(width * height) {
-        let base = px * 4;
-        let mut r_lin = 0.0f32;
-        let mut g_lin = 0.0f32;
-        let mut b_lin = 0.0f32;
-        let mut a_acc = 0.0f32;
-        for (sample, &w) in samples.iter().zip(&norm_weights) {
-            r_lin += lut[usize::from(sample[base])] * w;
-            g_lin += lut[usize::from(sample[base + 1])] * w;
-            b_lin += lut[usize::from(sample[base + 2])] * w;
-            a_acc += f32::from(sample[base + 3]) * w;
-        }
-        output[base] = (r_lin.max(0.0).powf(inv_gamma) * 255.0)
-            .round()
-            .clamp(0.0, 255.0) as u8;
-        output[base + 1] = (g_lin.max(0.0).powf(inv_gamma) * 255.0)
-            .round()
-            .clamp(0.0, 255.0) as u8;
-        output[base + 2] = (b_lin.max(0.0).powf(inv_gamma) * 255.0)
-            .round()
-            .clamp(0.0, 255.0) as u8;
-        output[base + 3] = a_acc.round().clamp(0.0, 255.0) as u8;
+    if row_bytes > 0 {
+        output
+            .par_chunks_mut(row_bytes)
+            .enumerate()
+            .for_each(|(y, out_row)| {
+                let row_offset = y * row_bytes;
+                for x in 0..width {
+                    let px_off = x * 4;
+                    let base = row_offset + px_off;
+                    let mut r_lin = 0.0f32;
+                    let mut g_lin = 0.0f32;
+                    let mut b_lin = 0.0f32;
+                    let mut a_acc = 0.0f32;
+                    for (sample, &w) in samples.iter().zip(&norm_weights) {
+                        r_lin += lut[usize::from(sample[base])] * w;
+                        g_lin += lut[usize::from(sample[base + 1])] * w;
+                        b_lin += lut[usize::from(sample[base + 2])] * w;
+                        a_acc += f32::from(sample[base + 3]) * w;
+                    }
+                    out_row[px_off] = (r_lin.max(0.0).powf(inv_gamma) * 255.0)
+                        .round()
+                        .clamp(0.0, 255.0) as u8;
+                    out_row[px_off + 1] = (g_lin.max(0.0).powf(inv_gamma) * 255.0)
+                        .round()
+                        .clamp(0.0, 255.0) as u8;
+                    out_row[px_off + 2] = (b_lin.max(0.0).powf(inv_gamma) * 255.0)
+                        .round()
+                        .clamp(0.0, 255.0) as u8;
+                    out_row[px_off + 3] = a_acc.round().clamp(0.0, 255.0) as u8;
+                }
+            });
     }
 
     Ok(output)

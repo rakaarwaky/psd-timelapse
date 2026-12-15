@@ -205,13 +205,17 @@ impl IVideoEncoderProtocol for CapabilitiesVideoEncoder {
                 track_id,
                 frame_duration,
             } => {
-                let conversion = Conversion::new(Format::I420, Matrix::Bt709, Range::Limited);
-                let yuv_bytes = rgba_to_yuv_cpu(
-                    raw_bytes, w as u32, h as u32, conversion, w as u32, h as u32,
-                )
-                .map_err(|err| {
-                    RendererError::VideoEncoding(format!("YUV convert failed: {err}"))
-                })?;
+                let yuv_bytes = if w.is_multiple_of(2) && h.is_multiple_of(2) {
+                    rgba_to_i420_bt709_limited_parallel(raw_bytes, w, h)
+                } else {
+                    let conversion = Conversion::new(Format::I420, Matrix::Bt709, Range::Limited);
+                    rgba_to_yuv_cpu(
+                        raw_bytes, w as u32, h as u32, conversion, w as u32, h as u32,
+                    )
+                    .map_err(|err| {
+                        RendererError::VideoEncoding(format!("YUV convert failed: {err}"))
+                    })?
+                };
 
                 let y_len = w * h;
                 let uv_len = (w / 2) * (h / 2);
@@ -531,4 +535,56 @@ impl CapabilitiesVideoEncoder {
             status: status.to_owned(),
         }
     }
+}
+
+/// Parallel BT.709 limited-range RGBA8 -> I420 (YUV420p) conversion, matching `effectcraft-export`.
+#[cfg(not(feature = "ffmpeg-h264"))]
+fn rgba_to_i420_bt709_limited_parallel(rgba: &[u8], w: usize, h: usize) -> Vec<u8> {
+    use rayon::prelude::*;
+
+    let cw = w / 2;
+    let ch = h / 2;
+    let y_len = w * h;
+    let uv_len = cw * ch;
+    let mut out = vec![0u8; y_len + 2 * uv_len];
+    let (y_plane, uv_planes) = out.split_at_mut(y_len);
+    let (u_plane, v_plane) = uv_planes.split_at_mut(uv_len);
+
+    y_plane
+        .par_chunks_mut(w * 2)
+        .zip(u_plane.par_chunks_mut(cw))
+        .zip(v_plane.par_chunks_mut(cw))
+        .enumerate()
+        .for_each(|(cy, ((y_rows, u_row), v_row))| {
+            let row0 = cy * 2;
+            let row1 = row0 + 1;
+            let src0 = &rgba[row0 * w * 4..(row0 + 1) * w * 4];
+            let src1 = &rgba[row1 * w * 4..(row1 + 1) * w * 4];
+            let (y0, y1) = y_rows.split_at_mut(w);
+
+            for cx in 0..cw {
+                let x0 = cx * 2;
+                let x1 = x0 + 1;
+                let mut u_sum = 0i32;
+                let mut v_sum = 0i32;
+
+                for (src_row, y_dst) in [(src0, &mut *y0), (src1, &mut *y1)] {
+                    for x in [x0, x1] {
+                        let p = x * 4;
+                        let r = i32::from(src_row[p]);
+                        let g = i32::from(src_row[p + 1]);
+                        let b = i32::from(src_row[p + 2]);
+                        // BT.709 limited range (fixed-point * 65536)
+                        let y_val = (11966 * r + 40254 * g + 4064 * b + (16 << 16) + 32768) >> 16;
+                        y_dst[x] = y_val.clamp(16, 235) as u8;
+                        u_sum += -6596 * r - 22192 * g + 28788 * b;
+                        v_sum += 28788 * r - 26149 * g - 2639 * b;
+                    }
+                }
+                u_row[cx] = (((u_sum >> 2) + (128 << 16) + 32768) >> 16).clamp(16, 240) as u8;
+                v_row[cx] = (((v_sum >> 2) + (128 << 16) + 32768) >> 16).clamp(16, 240) as u8;
+            }
+        });
+
+    out
 }

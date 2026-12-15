@@ -90,6 +90,8 @@ pub enum CompositorOperationVO {
     PrepareScene,
     /// Stream per-frame scene descriptors.
     IterFrames,
+    /// Build a single frame descriptor on demand for lazy streaming.
+    BuildFrame,
     /// Register a progress callback.
     SetProgressCallback,
     /// Request cancellation at the next safe boundary.
@@ -114,6 +116,10 @@ pub struct CompositorRequestVO {
     pub work_dir: Option<PathBuf>,
     /// Prepared scene for `IterFrames`.
     pub scene: Option<CompositedSceneVO>,
+    /// Shared prepared scene for `BuildFrame` (avoids cloning per frame).
+    pub shared_scene: Option<std::sync::Arc<CompositedSceneVO>>,
+    /// Frame index for `BuildFrame`.
+    pub frame_index: Option<usize>,
     /// Optional background name overriding the config for this run.
     pub background: Option<String>,
     /// Progress callback for `SetProgressCallback`.
@@ -143,6 +149,8 @@ impl Default for CompositorRequestVO {
             psd_path: None,
             work_dir: None,
             scene: None,
+            shared_scene: None,
+            frame_index: None,
             background: None,
             progress_callback: None,
         }
@@ -174,6 +182,20 @@ impl CompositorRequestVO {
         Self {
             operation: CompositorOperationVO::IterFrames,
             scene: Some(scene),
+            ..Self::default()
+        }
+    }
+
+    /// Build a `BuildFrame` request for lazy frame streaming.
+    #[must_use]
+    pub fn build_frame(
+        scene: std::sync::Arc<CompositedSceneVO>,
+        frame_index: usize,
+    ) -> Self {
+        Self {
+            operation: CompositorOperationVO::BuildFrame,
+            shared_scene: Some(scene),
+            frame_index: Some(frame_index),
             ..Self::default()
         }
     }
@@ -225,6 +247,8 @@ pub struct CompositorResponseVO {
     pub scene: Option<CompositedSceneVO>,
     /// Generated scene frames for `IterFrames`.
     pub frames: Option<Vec<SceneFrame>>,
+    /// Single generated scene frame for `BuildFrame`.
+    pub frame: Option<SceneFrame>,
     /// Whether a video is actively processing (`GetActive`).
     pub active: bool,
     /// Current pipeline stage.
@@ -239,6 +263,7 @@ impl CompositorResponseVO {
             operation,
             scene: None,
             frames: None,
+            frame: None,
             active: false,
             stage: PipelineStage::Idle,
         }
@@ -255,6 +280,13 @@ impl CompositorResponseVO {
     #[must_use]
     pub fn with_frames(mut self, frames: Vec<SceneFrame>) -> Self {
         self.frames = Some(frames);
+        self
+    }
+
+    /// Attach the single generated scene frame.
+    #[must_use]
+    pub fn with_frame(mut self, frame: SceneFrame) -> Self {
+        self.frame = Some(frame);
         self
     }
 

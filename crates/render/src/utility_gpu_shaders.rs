@@ -5,6 +5,7 @@
 
 use crate::taxonomy_renderer_constant::{
     WGSL_ACCUM_SHADER, WGSL_QUAD_FRAGMENT_SHADER, WGSL_QUAD_VERTEX_SHADER, WGSL_RESOLVE_SHADER,
+    WGSL_YUV420_COMPUTE_SHADER,
 };
 use crate::taxonomy_renderer_error::RendererError;
 use crate::taxonomy_renderer_gl_vo::ShaderProgramSpec;
@@ -42,6 +43,18 @@ pub const fn resolve_shader_spec() -> ShaderProgramSpec {
         fragment_wgsl: WGSL_RESOLVE_SHADER,
         vertex_entry: "vs_main",
         fragment_entry: "fs_resolve",
+    }
+}
+
+/// Build the BT.709 I420 compute shader specification (mirrors `effectcraft-gpu`).
+#[must_use]
+pub const fn yuv420_shader_spec() -> ShaderProgramSpec {
+    ShaderProgramSpec {
+        label: "psd_yuv420_compute",
+        vertex_wgsl: WGSL_QUAD_VERTEX_SHADER,
+        fragment_wgsl: WGSL_YUV420_COMPUTE_SHADER,
+        vertex_entry: "vs_main",
+        fragment_entry: "cs_yuv420",
     }
 }
 

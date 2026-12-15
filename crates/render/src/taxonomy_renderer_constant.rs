@@ -137,3 +137,30 @@ fn fs_resolve(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
     return vec4<f32>(srgb, clamp(c.a, 0.0, 1.0));
 }
 "#;
+
+/// WGSL compute shader for BT.709 limited-range RGBA -> I420 (YUV420p) conversion,
+/// mirroring `effectcraft-gpu/src/shaders/yuv.wgsl`.
+pub const WGSL_YUV420_COMPUTE_SHADER: &str = r#"
+struct YuvParams {
+    width: u32,
+    height: u32,
+    chroma_width: u32,
+    plane_stride: u32,
+};
+@group(0) @binding(0) var<uniform> params: YuvParams;
+@group(0) @binding(1) var input_tex: texture_2d<f32>;
+@group(0) @binding(2) var<storage, read_write> out_planes: array<u32>;
+
+@compute @workgroup_size(8, 8, 1)
+fn cs_yuv420(@builtin(global_invocation_id) gid: vec3<u32>) {
+    if (gid.x >= params.width || gid.y >= params.height) {
+        return;
+    }
+    let px = textureLoad(input_tex, vec2<i32>(i32(gid.x), i32(gid.y)), 0);
+    let luma = 0.2126 * px.r + 0.7152 * px.g + 0.0722 * px.b;
+    let y_byte = u32(clamp(round(16.0 + 219.0 * luma), 16.0, 235.0));
+    let idx = gid.y * params.width + gid.x;
+    out_planes[idx >> 2u] = (out_planes[idx >> 2u] & ~(0xffu << ((idx & 3u) * 8u)))
+        | (y_byte << ((idx & 3u) * 8u));
+}
+"#;

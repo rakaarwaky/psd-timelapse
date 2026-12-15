@@ -228,7 +228,7 @@ fn interaction_sprite_planes(
             String::new(),
         )
         .unwrap_or_else(|_| SceneLayer::default());
-        layer.image_data = Some(cursor.clone());
+        layer.shared_image_data = Some(Arc::new(cursor.clone()));
         layer.transform.position.z = crate::taxonomy_compositor_constant::INTERACTION_PLANE_Z;
         planes.push(layer);
     }
@@ -240,7 +240,7 @@ fn interaction_sprite_planes(
             String::new(),
         )
         .unwrap_or_else(|_| SceneLayer::default());
-        layer.image_data = Some(brush.clone());
+        layer.shared_image_data = Some(Arc::new(brush.clone()));
         layer.transform.position.z = crate::taxonomy_compositor_constant::INTERACTION_PLANE_Z;
         planes.push(layer);
     }

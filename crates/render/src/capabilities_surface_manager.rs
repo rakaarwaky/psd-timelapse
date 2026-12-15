@@ -126,7 +126,7 @@ impl CapabilitiesSurfaceManager {
 
     fn oversized_source(layer: &SceneLayer) -> Option<(u32, u32)> {
         let mut sizes = Vec::new();
-        if let Some(ref inline) = layer.image_data {
+        if let Some(inline) = layer.pixels_ref() {
             sizes.push(inline.dimensions());
         } else if !layer.texture_path.is_empty()
             && let Some(dims) = Self::probe_header(&layer.texture_path)

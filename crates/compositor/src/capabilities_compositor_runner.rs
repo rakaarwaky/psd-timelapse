@@ -128,6 +128,27 @@ impl ICompositorProtocol for CompositorCapability {
         }
         Ok(frames)
     }
+
+    fn build_frame(
+        &self,
+        scene: &CompositedSceneVO,
+        frame_index: usize,
+    ) -> Result<SceneFrame, CompositorDomainError> {
+        self.ensure_not_cancelled()?;
+        self.surface_digest.invalidate_digest_cache();
+        let frame = self
+            .frame_composition
+            .build_scene_frame(scene, frame_index)?;
+        if (frame_index + 1).is_multiple_of(PROGRESS_REPORT_INTERVAL) {
+            self.emit_progress(
+                PipelineStage::Compositing,
+                (frame_index + 1) as u64,
+                u64::from(scene.total_frames),
+                "Compositing sequential frames",
+            );
+        }
+        Ok(frame)
+    }
 }
 
 // ─── Block 3: Module Helpers ──────────────────────────────────────────────────

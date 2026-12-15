@@ -57,7 +57,7 @@ fn chrome_plane(layer_id: &str, name: &str, rect: FloatRect, fill: [u8; 4]) -> S
         format!("chrome-{layer_id}.png"),
     )
     .unwrap_or_else(|_| SceneLayer::default());
-    layer.image_data = Some(image);
+    layer.shared_image_data = Some(std::sync::Arc::new(image));
     layer
 }
 
@@ -109,7 +109,7 @@ mod tests {
         let planes = build_photoshop_chrome_planes((540, 960));
         assert_eq!(planes.len(), 4);
         for plane in &planes {
-            assert!(plane.image_data.is_some());
+            assert!(plane.pixels_ref().is_some());
         }
     }
 }

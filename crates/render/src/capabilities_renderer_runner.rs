@@ -319,48 +319,106 @@ impl CapabilitiesRendererRunner {
         expected_size: (usize, usize),
         output_path: &Path,
     ) -> Result<usize, RendererError> {
+        use rayon::prelude::*;
+
+        const RENDER_BATCH_WINDOW: usize = 4;
+
         let mut encoded_count = 0usize;
         let mut previous: Option<SceneFrame> = None;
         let mut current = frames.next();
         let mut following = frames.next();
 
-        while let Some(curr) = current {
-            self.ensure_not_cancelled(output_path)?;
-            let curr_size = (curr.output_size.0 as usize, curr.output_size.1 as usize);
-            if curr_size != expected_size {
-                return Err(RendererError::Validation(format!(
-                    "Frame {} output_size {}x{} does not match normalized encoder dimensions {}x{}",
-                    curr.frame_index, curr_size.0, curr_size.1, expected_size.0, expected_size.1
-                )));
+        std::thread::scope(|scope| {
+            let (tx, rx) = std::sync::mpsc::sync_channel::<Result<Vec<u8>, RendererError>>(
+                RENDER_BATCH_WINDOW,
+            );
+            let encoder = Arc::clone(&self.video_encoder);
+
+            let encoder_handle = scope.spawn(move || -> Result<usize, RendererError> {
+                let mut written = 0usize;
+                for msg in rx {
+                    let data = msg?;
+                    encoder.add_frame(&data)?;
+                    written += 1;
+                    if written.is_multiple_of(PROGRESS_REPORT_INTERVAL) || written == total_frames {
+                        self.emit_progress(
+                            PipelineStage::Encoding,
+                            written,
+                            total_frames,
+                            "Encoding frame",
+                        );
+                    }
+                }
+                Ok(written)
+            });
+
+            let mut producer_err: Option<RendererError> = None;
+            while current.is_some() {
+                if let Err(err) = self.ensure_not_cancelled(output_path) {
+                    producer_err = Some(err);
+                    break;
+                }
+
+                let mut batch: Vec<(Vec<SceneFrame>, Vec<f32>)> =
+                    Vec::with_capacity(RENDER_BATCH_WINDOW);
+                while batch.len() < RENDER_BATCH_WINDOW {
+                    let Some(curr) = current.take() else {
+                        break;
+                    };
+                    let curr_size = (curr.output_size.0 as usize, curr.output_size.1 as usize);
+                    if curr_size != expected_size {
+                        producer_err = Some(RendererError::Validation(format!(
+                            "Frame {} output_size {}x{} does not match normalized encoder dimensions {}x{}",
+                            curr.frame_index,
+                            curr_size.0,
+                            curr_size.1,
+                            expected_size.0,
+                            expected_size.1
+                        )));
+                        break;
+                    }
+                    let (samples, weights) =
+                        centered_shutter_samples(previous.as_ref(), &curr, following.as_ref());
+                    batch.push((samples, weights));
+                    previous = Some(curr);
+                    current = following;
+                    following = frames.next();
+                }
+
+                if producer_err.is_some() || batch.is_empty() {
+                    break;
+                }
+
+                let rendered: Vec<Result<Vec<u8>, RendererError>> = batch
+                    .par_iter()
+                    .map(|(samples, weights)| {
+                        let buf = if samples.len() > 1 {
+                            self.frame_rasterizer
+                                .rasterize_batch_accumulated(samples, weights)?
+                        } else {
+                            self.frame_rasterizer.rasterize(&samples[0])?
+                        };
+                        Ok(buf.data)
+                    })
+                    .collect();
+
+                for item in rendered {
+                    if tx.send(item).is_err() {
+                        break;
+                    }
+                }
+                invalidate_digest_cache();
             }
-            let (samples, weights) =
-                centered_shutter_samples(previous.as_ref(), &curr, following.as_ref());
-            let buf = if samples.len() > 1 {
-                self.frame_rasterizer
-                    .rasterize_batch_accumulated(&samples, &weights)?
-            } else {
-                self.frame_rasterizer.rasterize(&curr)?
-            };
-            self.video_encoder.add_frame(&buf.data)?;
-            invalidate_digest_cache();
 
-            previous = Some(curr);
-            current = following;
-            following = frames.next();
-            encoded_count += 1;
-
-            if encoded_count.is_multiple_of(PROGRESS_REPORT_INTERVAL)
-                || encoded_count == total_frames
-            {
-                self.emit_progress(
-                    PipelineStage::Encoding,
-                    encoded_count,
-                    total_frames,
-                    "Encoding frame",
-                );
+            drop(tx);
+            let encoder_res = encoder_handle.join().map_err(|_| {
+                RendererError::VideoEncoding("Encoder worker thread panicked".to_owned())
+            })?;
+            if let Some(err) = producer_err {
+                return Err(err);
             }
-        }
-
-        Ok(encoded_count)
+            encoded_count = encoder_res?;
+            Ok(encoded_count)
+        })
     }
 }

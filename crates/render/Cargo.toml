@@ -29,6 +29,7 @@ craft-video = { workspace = true, features = ["h264"] }
 # External dependencies
 image = "0.25"
 lru = "0.12"
+rayon.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

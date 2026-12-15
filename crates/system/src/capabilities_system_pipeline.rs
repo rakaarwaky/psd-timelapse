@@ -114,11 +114,25 @@ impl ISystemPipelineProtocol for CapabilitiesSystemPipeline {
         let declared_total_frames = scene.total_frames as usize;
         let fps = scene.fps;
 
-        let frames_resp = self
-            .compositor
-            .execute(CompositorRequestVO::iter_frames(scene))
-            .map_err(Self::map_compositor_error)?;
-        let frames = frames_resp.frames.unwrap_or_default();
+        // Stream frames lazily one by one instead of materializing all SceneFrames in RAM.
+        let shared_scene = Arc::new(scene);
+        let compositor_for_stream = Arc::clone(&self.compositor);
+        let frame_error: Arc<std::sync::Mutex<Option<SystemDomainError>>> =
+            Arc::new(std::sync::Mutex::new(None));
+        let frame_error_slot = Arc::clone(&frame_error);
+        let stream = (0..declared_total_frames).map_while(move |frame_index| {
+            match compositor_for_stream
+                .execute(CompositorRequestVO::build_frame(Arc::clone(&shared_scene), frame_index))
+            {
+                Ok(resp) => resp.frame,
+                Err(err) => {
+                    if let Ok(mut guard) = frame_error_slot.lock() {
+                        *guard = Some(Self::map_compositor_error(err));
+                    }
+                    None
+                }
+            }
+        });
 
         let mut render_cfg = self.render_config.clone();
         render_cfg.width = frame_width;
@@ -128,7 +142,8 @@ impl ISystemPipelineProtocol for CapabilitiesSystemPipeline {
         let cb_for_render: RendererProgressCallback = progress_callback;
         let render_req = RendererRequestVO {
             operation: RendererOperationVO::RenderVideo,
-            frames: Some(frames),
+            frames: None,
+            frame_stream: Some(Box::new(stream)),
             total_frames: declared_total_frames,
             fps,
             output_path: Some(PathBuf::from(&output_path.value)),
@@ -136,13 +151,22 @@ impl ISystemPipelineProtocol for CapabilitiesSystemPipeline {
             progress_callback: Some(cb_for_render),
         };
 
-        let render_resp = self.renderer.execute(render_req).map_err(|err| {
-            SystemControllerError::new(
-                SystemErrorCode::EncodingFailed,
-                MessageVO::new(err.to_string()),
-                PipelineStage::Encoding,
-            )
-        })?;
+        let render_resp = match self.renderer.execute(render_req) {
+            Ok(resp) => resp,
+            Err(err) => {
+                if let Ok(mut guard) = frame_error.lock()
+                    && let Some(comp_err) = guard.take()
+                {
+                    return Err(comp_err);
+                }
+                return Err(SystemControllerError::new(
+                    SystemErrorCode::EncodingFailed,
+                    MessageVO::new(err.to_string()),
+                    PipelineStage::Encoding,
+                )
+                .into());
+            }
+        };
         let Some(render_result) = render_resp.result else {
             return Err(SystemControllerError::new(
                 SystemErrorCode::EncodingFailed,

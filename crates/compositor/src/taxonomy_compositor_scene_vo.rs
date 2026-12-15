@@ -5,6 +5,8 @@
 //! `object` slot) — here the typed `image::RgbaImage`; the `texture_path`
 //! branch stays the canonical external reference for the GPU path.
 
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 
 use crate::taxonomy_compositor_constant::{DEFAULT_CAMERA_DISTANCE, DEFAULT_FOCAL_LENGTH};
@@ -258,6 +260,8 @@ pub struct SceneLayer {
     /// Inline decoded pixels (the Python `image_data` slot). `Some` wins over
     /// the texture path at resolve time.
     pub image_data: Option<image::RgbaImage>,
+    /// Shared zero-copy reference to decoded pixels; checked before `image_data`.
+    pub shared_image_data: Option<Arc<image::RgbaImage>>,
 }
 
 /// Structural view of the one surface-manager method the rasterizers use.
@@ -283,11 +287,19 @@ impl Default for SceneLayer {
             mask_texture_path: None,
             visible: true,
             image_data: None,
+            shared_image_data: None,
         }
     }
 }
 
 impl SceneLayer {
+    /// Return a borrowed reference to inline or shared pixel data, if present.
+    #[must_use]
+    pub fn pixels_ref(&self) -> Option<&image::RgbaImage> {
+        self.shared_image_data
+            .as_deref()
+            .or(self.image_data.as_ref())
+    }
     /// Construct a scene layer, validating the Python invariants.
     pub fn new(
         layer_id: impl Into<String>,
@@ -318,6 +330,7 @@ impl SceneLayer {
             mask_texture_path: None,
             visible: true,
             image_data: None,
+            shared_image_data: None,
         })
     }
 }

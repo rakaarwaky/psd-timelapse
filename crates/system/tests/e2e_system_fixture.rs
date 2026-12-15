@@ -94,6 +94,13 @@ impl CompositorAggregate for FixtureCompositorAdapter {
                 Ok(CompositorResponseVO::new(CompositorOperationVO::IterFrames)
                     .with_frames(self.frames.clone()))
             }
+            CompositorOperationVO::BuildFrame => {
+                let idx = request.frame_index.unwrap_or(0);
+                let frame = self.frames.get(idx).cloned().ok_or_else(|| {
+                    CompositorDomainError::Validation(format!("frame {idx} out of range"))
+                })?;
+                Ok(CompositorResponseVO::new(CompositorOperationVO::BuildFrame).with_frame(frame))
+            }
             CompositorOperationVO::SetProgressCallback => Ok(CompositorResponseVO::new(
                 CompositorOperationVO::SetProgressCallback,
             )),

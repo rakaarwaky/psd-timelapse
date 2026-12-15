@@ -5,6 +5,7 @@
 //! specs split into `utility_gpu_shaders.rs` per AES301). Imports `taxonomy_*`
 //! only (AES201 #5).
 
+use std::borrow::Cow;
 use std::sync::{LazyLock, Mutex};
 
 use craft_gpu::{GpuContext, WorkerKind};
@@ -15,6 +16,7 @@ use psd_compositor::taxonomy_compositor_warp_vo::{
     cached_perspective_coeffs, layer_bounding_box, layer_model_matrix, look_at, perspective,
     project_layer_corners,
 };
+use rayon::prelude::*;
 
 use crate::taxonomy_renderer_egl_vo::EglPipelineState;
 use crate::taxonomy_renderer_error::RendererError;
@@ -61,21 +63,37 @@ pub fn init_gpu_pipeline(width: usize, height: usize) -> Result<RenderBackendKin
 
     let backend = probe_gpu_backend();
     let _ = craft_gpu_providers::register_all();
-    match backend {
+    let effective_backend = match backend {
         RenderBackendKind::Gpu => {
             let ctx = WgpuContext::new(WorkerKind::Main);
-            let caps = GpuContext::caps(&ctx);
-            *guard =
-                EglPipelineState::initialized(caps.backend_name, caps.device_name, (width, height));
+            if ctx.has_device() && !ctx.is_device_lost() {
+                let caps = GpuContext::caps(&ctx);
+                *guard = EglPipelineState::initialized(
+                    caps.backend_name,
+                    caps.device_name,
+                    (width, height),
+                );
+                RenderBackendKind::Gpu
+            } else {
+                let null_ctx = NullContext::new(WorkerKind::Main);
+                let caps = GpuContext::caps(&null_ctx);
+                *guard = EglPipelineState::initialized(
+                    caps.backend_name,
+                    caps.device_name,
+                    (width, height),
+                );
+                RenderBackendKind::Cpu
+            }
         }
         RenderBackendKind::Cpu => {
             let ctx = NullContext::new(WorkerKind::Main);
             let caps = GpuContext::caps(&ctx);
             *guard =
                 EglPipelineState::initialized(caps.backend_name, caps.device_name, (width, height));
+            RenderBackendKind::Cpu
         }
-    }
-    Ok(backend)
+    };
+    Ok(effective_backend)
 }
 
 /// Return a snapshot of the current pipeline state and registered provider count.
@@ -108,29 +126,39 @@ fn warp_rgba_perspective_region(
     dst_y0: i32,
 ) -> image::RgbaImage {
     let mut out = image::RgbaImage::new(out_w, out_h);
+    if out_w == 0 || out_h == 0 {
+        return out;
+    }
     let sw = src.width() as f32;
     let sh = src.height() as f32;
     let [a, b, c, d, e, f, g, h] = coeffs;
+    let row_bytes = (out_w as usize) * 4;
+    let dst_x0_f = dst_x0 as f32;
+    let dst_y0_f = dst_y0 as f32;
 
-    for dy in 0..out_h {
-        let fy = (dy as f32) + dst_y0 as f32;
-        for dx in 0..out_w {
-            let fx = (dx as f32) + dst_x0 as f32;
-            let denom = g * fx + h * fy + 1.0;
-            if denom.abs() <= 1e-8 {
-                continue;
+    out.as_mut()
+        .par_chunks_mut(row_bytes)
+        .enumerate()
+        .for_each(|(dy, out_row)| {
+            let fy = (dy as f32) + dst_y0_f;
+            for dx in 0..(out_w as usize) {
+                let fx = (dx as f32) + dst_x0_f;
+                let denom = g * fx + h * fy + 1.0;
+                if denom.abs() <= 1e-8 {
+                    continue;
+                }
+                let sx = (a * fx + b * fy + c) / denom;
+                let sy = (d * fx + e * fy + f) / denom;
+                if sx < -0.5 || sx > sw + 0.5 || sy < -0.5 || sy > sh + 0.5 {
+                    continue;
+                }
+                let px = bilinear_sample(src, sx, sy);
+                if px[3] > 0 {
+                    let off = dx * 4;
+                    out_row[off..off + 4].copy_from_slice(&px.0);
+                }
             }
-            let sx = (a * fx + b * fy + c) / denom;
-            let sy = (d * fx + e * fy + f) / denom;
-            if sx < -0.5 || sx > sw + 0.5 || sy < -0.5 || sy > sh + 0.5 {
-                continue;
-            }
-            let px = bilinear_sample(src, sx, sy);
-            if px[3] > 0 {
-                out.put_pixel(dx, dy, px);
-            }
-        }
-    }
+        });
     out
 }
 
@@ -162,15 +190,154 @@ fn bilinear_sample(img: &image::RgbaImage, x: f32, y: f32) -> image::Rgba<u8> {
     image::Rgba(rgba)
 }
 
-fn resolve_layer_image_with(
-    layer: &SceneLayer,
+fn resolve_layer_image_with<'a>(
+    layer: &'a SceneLayer,
     resolver: Option<&dyn SurfaceImageResolver>,
-) -> Result<image::RgbaImage, RendererError> {
-    if let Some(res) = resolver {
-        Ok(res.resolve_layer_image(layer))
-    } else {
-        resolve_layer_pixels(layer)
+) -> Result<Cow<'a, image::RgbaImage>, RendererError> {
+    if let Some(inline) = layer.pixels_ref()
+        && layer.mask_texture_path.is_none()
+        && (layer.opacity - 1.0).abs() <= 1e-6
+    {
+        return Ok(Cow::Borrowed(inline));
     }
+    if let Some(res) = resolver {
+        Ok(Cow::Owned(res.resolve_layer_image(layer)))
+    } else {
+        Ok(Cow::Owned(resolve_layer_pixels(layer)?))
+    }
+}
+
+#[inline]
+fn blend_normal_pixel(dst: &mut [u8], src: [u8; 4]) {
+    let sa_u8 = src[3];
+    if sa_u8 == 0 {
+        return;
+    }
+    if sa_u8 == 255 {
+        dst[..4].copy_from_slice(&src);
+        return;
+    }
+    let sa = f32::from(sa_u8) / 255.0;
+    let da = f32::from(dst[3]) / 255.0;
+    let inv_sa = 1.0 - sa;
+    let out_a = sa + da * inv_sa;
+    if out_a <= 0.0 {
+        dst[..4].copy_from_slice(&[0, 0, 0, 0]);
+        return;
+    }
+    let inv_out_a = 1.0 / out_a;
+    for c in 0..3 {
+        let sc = f32::from(src[c]) / 255.0;
+        let dc = f32::from(dst[c]) / 255.0;
+        let out_c = (sc * sa + dc * da * inv_sa) * inv_out_a;
+        dst[c] = (out_c * 255.0).round().clamp(0.0, 255.0) as u8;
+    }
+    dst[3] = (out_a * 255.0).round().clamp(0.0, 255.0) as u8;
+}
+
+/// Fast-path for 2D axis-aligned Normal-blended layers (no perspective/rotation).
+/// Fuses sampling and alpha compositing in one parallel pass with zero temp buffer.
+fn try_draw_axis_aligned_normal(
+    canvas: &mut image::RgbaImage,
+    pixels: &image::RgbaImage,
+    dst_arr: [(f32, f32); 4],
+) -> bool {
+    let [(x0, y0), (x1, y1), (x2, y2), (x3, y3)] = dst_arr;
+    if (x0 - x1).abs() > 1e-2
+        || (x2 - x3).abs() > 1e-2
+        || (y0 - y3).abs() > 1e-2
+        || (y1 - y2).abs() > 1e-2
+        || x2 <= x0
+        || y1 <= y0
+    {
+        return false;
+    }
+    let out_w = canvas.width() as i32;
+    let out_h = canvas.height() as i32;
+    let dst_w_f = x2 - x0;
+    let dst_h_f = y1 - y0;
+    let sw = pixels.width() as f32;
+    let sh = pixels.height() as f32;
+
+    let cx0 = (x0.floor() as i32).max(0);
+    let cy0 = (y0.floor() as i32).max(0);
+    let cx1 = (x2.ceil() as i32).min(out_w);
+    let cy1 = (y1.ceil() as i32).min(out_h);
+    if cx1 <= cx0 || cy1 <= cy0 {
+        return true;
+    }
+
+    let scale_x = sw / dst_w_f;
+    let scale_y = sh / dst_h_f;
+    let is_1to1 = (scale_x - 1.0).abs() < 1e-3
+        && (scale_y - 1.0).abs() < 1e-3
+        && (x0 - x0.round()).abs() < 1e-2
+        && (y0 - y0.round()).abs() < 1e-2;
+    let stride = (out_w as usize) * 4;
+    let cx0_u = cx0 as usize;
+    let cx1_u = cx1 as usize;
+    let cy0_u = cy0 as usize;
+    let cy1_u = cy1 as usize;
+
+    if is_1to1 {
+        let src_w = pixels.width() as i32;
+        let src_h = pixels.height() as i32;
+        let src_raw = pixels.as_raw();
+        let ox = x0.round() as i32;
+        let oy = y0.round() as i32;
+        canvas.as_mut()[cy0_u * stride..cy1_u * stride]
+            .par_chunks_mut(stride)
+            .enumerate()
+            .for_each(|(dy, dst_row)| {
+                let sy = (cy0 + dy as i32) - oy;
+                if sy < 0 || sy >= src_h {
+                    return;
+                }
+                let src_row_off = (sy as usize) * (src_w as usize) * 4;
+                for dx in cx0_u..cx1_u {
+                    let sx = (dx as i32) - ox;
+                    if sx < 0 || sx >= src_w {
+                        continue;
+                    }
+                    let si = src_row_off + (sx as usize) * 4;
+                    let di = dx * 4;
+                    blend_normal_pixel(
+                        &mut dst_row[di..di + 4],
+                        [
+                            src_raw[si],
+                            src_raw[si + 1],
+                            src_raw[si + 2],
+                            src_raw[si + 3],
+                        ],
+                    );
+                }
+            });
+        return true;
+    }
+
+    canvas.as_mut()[cy0_u * stride..cy1_u * stride]
+        .par_chunks_mut(stride)
+        .enumerate()
+        .for_each(|(dy, dst_row)| {
+            let fy = (cy0 + dy as i32) as f32;
+            let sy = (fy - y0) * scale_y;
+            if sy < -0.5 || sy > sh + 0.5 {
+                return;
+            }
+            for dx in cx0_u..cx1_u {
+                let fx = dx as f32;
+                let sx = (fx - x0) * scale_x;
+                if sx < -0.5 || sx > sw + 0.5 {
+                    continue;
+                }
+                let px = bilinear_sample(pixels, sx, sy);
+                if px[3] > 0 {
+                    let di = dx * 4;
+                    blend_normal_pixel(&mut dst_row[di..di + 4], px.0);
+                }
+            }
+        });
+    true
 }
 
 fn draw_layer_onto_canvas(
@@ -194,6 +361,11 @@ fn draw_layer_onto_canvas(
         dst_corners[2],
         dst_corners[3],
     ];
+    if layer.blend_mode.eq_ignore_ascii_case("normal")
+        && try_draw_axis_aligned_normal(canvas, pixels, dst_arr)
+    {
+        return;
+    }
     let sw = pixels.width() as f32;
     let sh = pixels.height() as f32;
     let src_corners = [(0.0, 0.0), (0.0, sh), (sw, sh), (sw, 0.0)];
@@ -261,7 +433,7 @@ pub fn render_batch_gpu(
     resolver: Option<&dyn SurfaceImageResolver>,
 ) -> Result<Vec<image::RgbaImage>, RendererError> {
     scene_frames
-        .iter()
+        .par_iter()
         .map(|sf| render_frame_gpu(sf, resolver))
         .collect()
 }

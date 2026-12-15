@@ -33,30 +33,41 @@ impl RendererAggregate for RendererOrchestrator {
     fn execute(&self, request: RendererRequestVO) -> Result<RendererResponseVO, RendererError> {
         match request.operation {
             RendererOperationVO::RenderVideo => {
-                let frames = request.frames.ok_or_else(|| {
-                    RendererError::Validation(
-                        "RenderVideo requires frames on the request".to_owned(),
-                    )
-                })?;
                 let output_path = request.output_path.ok_or_else(|| {
                     RendererError::Validation(
                         "RenderVideo requires output_path on the request".to_owned(),
                     )
                 })?;
-                let total_frames = if request.total_frames == 0 && !frames.is_empty() {
-                    frames.len()
+                let result = if let Some(mut stream) = request.frame_stream {
+                    self.capability.render_video(
+                        &mut *stream,
+                        request.total_frames,
+                        request.fps,
+                        &output_path,
+                        request.config.as_ref(),
+                        request.progress_callback,
+                    )?
                 } else {
-                    request.total_frames
+                    let frames = request.frames.ok_or_else(|| {
+                        RendererError::Validation(
+                            "RenderVideo requires frames on the request".to_owned(),
+                        )
+                    })?;
+                    let total_frames = if request.total_frames == 0 && !frames.is_empty() {
+                        frames.len()
+                    } else {
+                        request.total_frames
+                    };
+                    let mut iter = frames.into_iter();
+                    self.capability.render_video(
+                        &mut iter,
+                        total_frames,
+                        request.fps,
+                        &output_path,
+                        request.config.as_ref(),
+                        request.progress_callback,
+                    )?
                 };
-                let mut iter = frames.into_iter();
-                let result = self.capability.render_video(
-                    &mut iter,
-                    total_frames,
-                    request.fps,
-                    &output_path,
-                    request.config.as_ref(),
-                    request.progress_callback,
-                )?;
                 Ok(RendererResponseVO {
                     operation: RendererOperationVO::RenderVideo,
                     result: Some(result),

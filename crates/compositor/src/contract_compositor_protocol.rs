@@ -143,6 +143,17 @@ pub trait ICompositorProtocol: Send + Sync {
         &self,
         scene: &CompositedSceneVO,
     ) -> Result<Vec<SceneFrame>, CompositorDomainError>;
+
+    /// Build one immutable frame descriptor on demand for lazy streaming.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Err` when cancelled or frame composition fails.
+    fn build_frame(
+        &self,
+        scene: &CompositedSceneVO,
+        frame_index: usize,
+    ) -> Result<SceneFrame, CompositorDomainError>;
 }
 
 /// Reserve the run work layout and validate the manifests it generates.

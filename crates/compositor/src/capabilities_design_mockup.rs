@@ -133,7 +133,7 @@ impl IDesignMockupProtocol for CapabilitiesDesignMockup {
                 .and_then(Value::as_str)
                 .unwrap_or("normal")
                 .to_lowercase();
-            layer.image_data = Some(image.clone());
+            layer.shared_image_data = Some(std::sync::Arc::new(image.clone()));
             layer.visible = manifest_layer
                 .get("visible")
                 .and_then(Value::as_bool)
@@ -225,24 +225,29 @@ impl IDesignMockupProtocol for CapabilitiesDesignMockup {
                     .get("source_direction")
                     .and_then(Value::as_str)
                     .unwrap_or("top");
-                if let Some(image_data) = &plane.image_data {
-                    plane.image_data = Some(apply_brush_reveal(
+                if progress < 1.0
+                    && let Some(image_data) = plane.pixels_ref()
+                {
+                    plane.shared_image_data = Some(std::sync::Arc::new(apply_brush_reveal(
                         image_data, progress, direction, 16.0, None,
-                    ));
+                    )));
+                    plane.image_data = None;
                 }
                 let clip_progress = manifest_clip_progress(manifest_layer, frame_index, 30.0);
-                if let (Some(image_data), Some((sil_bbox, sil_image))) =
-                    (plane.image_data.clone(), silhouette.as_ref())
+                if clip_progress < 1.0
+                    && let (Some(image_data), Some((sil_bbox, sil_image))) =
+                        (plane.pixels_ref().cloned(), silhouette.as_ref())
                     && let Ok(mut cache) = self.silhouette_cache.lock()
                 {
-                    plane.image_data = Some(clip_brush_to_silhouette(
+                    plane.shared_image_data = Some(std::sync::Arc::new(clip_brush_to_silhouette(
                         &image_data,
                         (request.scene_origin.0 as i64, request.scene_origin.1 as i64),
                         Some((*sil_bbox, sil_image)),
                         clip_progress,
                         direction,
                         &mut cache,
-                    ));
+                    )));
+                    plane.image_data = None;
                 }
             } else if animation_type == "drag" {
                 let animator_layer = request

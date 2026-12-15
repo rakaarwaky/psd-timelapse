@@ -13,6 +13,7 @@ use crate::taxonomy_renderer_vo::{
 use crate::utility_gpu_rasterizer::{init_gpu_pipeline, probe_gpu_backend, release_gpu_pipeline};
 use crate::utility_gpu_shaders::{
     accum_shader_spec, quad_shader_spec, resolve_shader_spec, validate_shader_spec,
+    yuv420_shader_spec,
 };
 
 // ─── Block 1: Module Declaration ───
@@ -55,6 +56,7 @@ impl IRenderContextProtocol for CapabilitiesRenderContext {
         validate_shader_spec(&quad_shader_spec())?;
         validate_shader_spec(&accum_shader_spec())?;
         validate_shader_spec(&resolve_shader_spec())?;
+        validate_shader_spec(&yuv420_shader_spec())?;
 
         let backend = init_gpu_pipeline(config.width, config.height).unwrap_or_else(|err| {
             tracing::warn!(

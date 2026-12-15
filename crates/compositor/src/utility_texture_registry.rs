@@ -49,7 +49,7 @@ pub fn peek_texture(path_str: &str) -> Option<RgbaImage> {
 pub fn with_inline_pixels(layers: &[SceneLayer]) -> Vec<SceneLayer> {
     let mut resolved = Vec::with_capacity(layers.len());
     for layer in layers {
-        if layer.image_data.is_none() && !layer.texture_path.is_empty() {
+        if layer.pixels_ref().is_none() && !layer.texture_path.is_empty() {
             let pixels = peek_texture(&layer.texture_path).or_else(|| {
                 image::open(std::path::Path::new(&layer.texture_path))
                     .ok()
@@ -57,7 +57,7 @@ pub fn with_inline_pixels(layers: &[SceneLayer]) -> Vec<SceneLayer> {
             });
             if let Some(pixels) = pixels {
                 let mut copy = layer.clone();
-                copy.image_data = Some(pixels);
+                copy.shared_image_data = Some(std::sync::Arc::new(pixels));
                 resolved.push(copy);
                 continue;
             }
