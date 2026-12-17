@@ -2,10 +2,11 @@
 //!
 //! Implements `IConfigWriterProtocol` for the Configuration feature.
 
-use std::path::PathBuf;
+use psd_shared::taxonomy_common_vo::FilePath;
 
 use crate::contract_config_protocol::IConfigWriterProtocol;
-use crate::taxonomy_config_vo::ConfigDomainError;
+use crate::taxonomy_config_error::ConfigError;
+use crate::taxonomy_config_vo::{ConfigKeyVO, ConfigValueVO, ConfigWriteResultVO};
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -18,17 +19,17 @@ pub struct CapabilitiesConfigWriter;
 impl IConfigWriterProtocol for CapabilitiesConfigWriter {
     fn write_config(
         &self,
-        key: &str,
-        value: &str,
-        config_path: &PathBuf,
-    ) -> Result<(), ConfigDomainError> {
-        let raw = match std::fs::read_to_string(config_path) {
+        key: &ConfigKeyVO,
+        value: &ConfigValueVO,
+        config_path: &FilePath,
+    ) -> Result<ConfigWriteResultVO, ConfigError> {
+        let raw = match std::fs::read_to_string(&config_path.value) {
             Ok(raw) => raw,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
             Err(error) => {
-                return Err(ConfigDomainError::new(format!(
+                return Err(ConfigError::file_read_failed(format!(
                     "failed to read configuration file '{}': {error}",
-                    config_path.display()
+                    config_path.value
                 )));
             }
         };
@@ -38,8 +39,8 @@ impl IConfigWriterProtocol for CapabilitiesConfigWriter {
         let mut new_lines: Vec<String> = Vec::with_capacity(lines.len() + 1);
 
         for line in &lines {
-            if line.contains(&format!("{key}=")) {
-                new_lines.push(format!("{key}={value}"));
+            if line.contains(&format!("{}=", key.as_str())) {
+                new_lines.push(format!("{}={}", key.as_str(), value.as_str()));
                 replaced = true;
             } else {
                 new_lines.push(line.clone());
@@ -47,28 +48,29 @@ impl IConfigWriterProtocol for CapabilitiesConfigWriter {
         }
 
         if !replaced {
-            new_lines.push(format!("{key}={value}"));
+            new_lines.push(format!("{}={}", key.as_str(), value.as_str()));
         }
 
         let new_content = new_lines.join("\n") + "\n";
 
-        if let Some(parent) = config_path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        let config_file_path = std::path::PathBuf::from(&config_path.value);
+        if let Some(parent) = config_file_path.parent().filter(|p| !p.as_os_str().is_empty()) {
             std::fs::create_dir_all(parent).map_err(|error| {
-                ConfigDomainError::new(format!(
+                ConfigError::file_read_failed(format!(
                     "failed to create configuration directory '{}': {error}",
                     parent.display()
                 ))
             })?;
         }
 
-        std::fs::write(config_path, new_content).map_err(|error| {
-            ConfigDomainError::new(format!(
+        std::fs::write(&config_path.value, new_content).map_err(|error| {
+            ConfigError::file_read_failed(format!(
                 "failed to write configuration file '{}': {error}",
-                config_path.display()
+                config_path.value
             ))
         })?;
 
-        Ok(())
+        Ok(ConfigWriteResultVO::success())
     }
 }
 

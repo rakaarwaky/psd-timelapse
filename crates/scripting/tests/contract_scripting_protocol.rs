@@ -32,13 +32,18 @@ fn contract_capabilities_implement_protocols_and_are_send_sync() {
 
     let capability: Arc<dyn IScriptingProtocol> = Arc::new(ScriptingCapability::new(
         Arc::clone(&psd_adapter),
+        Arc::clone(&layer_classifier),
+        Arc::clone(&timeline_calculator),
+        Arc::clone(&manifest_writer),
+    ));
+
+    let orchestrator: Arc<dyn ScriptingAggregate> = Arc::new(ScriptingOrchestrator::new(
+        Arc::clone(&psd_adapter),
         layer_classifier,
         timeline_calculator,
         manifest_writer,
+        capability,
     ));
-
-    let orchestrator: Arc<dyn ScriptingAggregate> =
-        Arc::new(ScriptingOrchestrator::new(psd_adapter, capability));
 
     // Exercise dynamic dispatch through Arc<dyn ScriptingAggregate>.
     let err = orchestrator

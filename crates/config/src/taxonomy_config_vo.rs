@@ -1,36 +1,73 @@
-//! Configuration value objects and error types.
+//! `psd-config` — Configuration value objects for the taxonomy layer.
+//!
+//! AES701: pure value objects, immutable, no I/O.
+//! Public/domain fields avoid raw primitives; use other VOs.
 
-use psd_shared::taxonomy_common_vo::{ErrorMessage, FilePath};
+use std::fmt;
+
+use psd_shared::taxonomy_common_vo::FilePath;
 use serde::{Deserialize, Serialize};
-use thiserror::Error;
 
-/// Domain error for configuration operations.
-#[derive(Debug, Clone, PartialEq, Eq, Error)]
-#[error("Configuration error: {0}")]
-pub struct ConfigDomainError(pub ErrorMessage);
+/// The configuration key to read or write.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct ConfigKeyVO(String);
 
-impl ConfigDomainError {
+impl ConfigKeyVO {
+    /// Construct a `ConfigKeyVO` from a key string.
     #[must_use]
-    pub fn new(message: impl Into<ErrorMessage>) -> Self {
-        Self(message.into())
+    pub fn new(key: impl Into<String>) -> Self {
+        Self(key.into())
+    }
+
+    /// Return the key as a string slice.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
     }
 }
 
-impl From<ErrorMessage> for ConfigDomainError {
-    fn from(msg: ErrorMessage) -> Self {
-        Self::new(msg)
+impl fmt::Display for ConfigKeyVO {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
     }
 }
 
-impl From<&str> for ConfigDomainError {
-    fn from(s: &str) -> Self {
-        Self::new(ErrorMessage::new(s))
+/// The value to read from or write to a configuration file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConfigValueVO(String);
+
+impl ConfigValueVO {
+    /// Construct a `ConfigValueVO` from a value string.
+    #[must_use]
+    pub fn new(value: impl Into<String>) -> Self {
+        Self(value.into())
+    }
+
+    /// Return the value as a string slice.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
     }
 }
 
-impl From<String> for ConfigDomainError {
-    fn from(s: String) -> Self {
-        Self::new(ErrorMessage::new(s))
+impl fmt::Display for ConfigValueVO {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+/// Confirmation that a configuration write succeeded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConfigWriteResultVO {
+    /// Whether the write completed successfully.
+    pub written: bool,
+}
+
+impl ConfigWriteResultVO {
+    /// Construct a success result.
+    #[must_use]
+    pub fn success() -> Self {
+        Self { written: true }
     }
 }
 
@@ -44,46 +81,53 @@ pub enum ConfigOperationVO {
     Write,
 }
 
+impl fmt::Display for ConfigOperationVO {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Read => write!(f, "read"),
+            Self::Write => write!(f, "write"),
+        }
+    }
+}
+
 /// One requested Configuration verb and its operands.
 #[derive(Debug, Clone)]
 pub struct ConfigRequestVO {
     /// The operation to dispatch.
     pub operation: ConfigOperationVO,
     /// The configuration key to read or write.
-    pub key: Option<String>,
+    pub key: Option<ConfigKeyVO>,
     /// The value to write (for Write operation).
-    pub value: Option<String>,
+    pub value: Option<ConfigValueVO>,
     /// Optional file path for configuration file location.
     pub config_path: Option<FilePath>,
 }
 
 impl ConfigRequestVO {
+    /// Construct a read request.
     #[must_use]
-    pub fn new(operation: ConfigOperationVO) -> Self {
+    pub fn read(key: impl Into<String>, config_path: FilePath) -> Self {
         Self {
-            operation,
-            key: None,
+            operation: ConfigOperationVO::Read,
+            key: Some(ConfigKeyVO::new(key)),
             value: None,
-            config_path: None,
+            config_path: Some(config_path),
         }
     }
 
+    /// Construct a write request.
     #[must_use]
-    pub fn with_key(mut self, key: String) -> Self {
-        self.key = Some(key);
-        self
-    }
-
-    #[must_use]
-    pub fn with_value(mut self, value: String) -> Self {
-        self.value = Some(value);
-        self
-    }
-
-    #[must_use]
-    pub fn with_config_path(mut self, path: FilePath) -> Self {
-        self.config_path = Some(path);
-        self
+    pub fn write(
+        key: impl Into<String>,
+        value: impl Into<String>,
+        config_path: FilePath,
+    ) -> Self {
+        Self {
+            operation: ConfigOperationVO::Write,
+            key: Some(ConfigKeyVO::new(key)),
+            value: Some(ConfigValueVO::new(value)),
+            config_path: Some(config_path),
+        }
     }
 }
 
@@ -93,30 +137,29 @@ pub struct ConfigResponseVO {
     /// The operation performed.
     pub operation: ConfigOperationVO,
     /// The value read (for Read operation).
-    pub value: Option<String>,
-    /// Confirmation of write success.
-    pub written: bool,
+    pub value: Option<ConfigValueVO>,
+    /// Write confirmation.
+    pub write_result: Option<ConfigWriteResultVO>,
 }
 
 impl ConfigResponseVO {
+    /// Construct a read response.
     #[must_use]
-    pub fn new(operation: ConfigOperationVO) -> Self {
+    pub fn read_result(value: ConfigValueVO) -> Self {
         Self {
-            operation,
-            value: None,
-            written: false,
+            operation: ConfigOperationVO::Read,
+            value: Some(value),
+            write_result: None,
         }
     }
 
+    /// Construct a write response.
     #[must_use]
-    pub fn with_value(mut self, value: String) -> Self {
-        self.value = Some(value);
-        self
-    }
-
-    #[must_use]
-    pub fn with_written(mut self) -> Self {
-        self.written = true;
-        self
+    pub fn write_result() -> Self {
+        Self {
+            operation: ConfigOperationVO::Write,
+            value: None,
+            write_result: Some(ConfigWriteResultVO::success()),
+        }
     }
 }

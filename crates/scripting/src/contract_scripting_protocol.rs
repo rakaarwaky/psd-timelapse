@@ -17,7 +17,7 @@ use crate::taxonomy_scripting_entity::TimelineEntity;
 use crate::taxonomy_scripting_error::ScriptingError;
 use crate::taxonomy_scripting_vo::{
     LayerClassificationVO, LayerVO, ManifestContextVO, MotionAxis, PsdInfoVO, RevealStyleVO,
-    StageProgressCallback, TimelineConfigVO,
+    StageProgressCallback, TimelineAction, TimelineConfigVO,
 };
 
 /// Contract for extracting and classifying PSD layers (FR-SCRIPTING-002).
@@ -104,34 +104,6 @@ pub trait IManifestWriterProtocol: Send + Sync {
 
 /// Per-stage verbs the Scripting aggregate dispatches onto.
 pub trait IScriptingProtocol: Send + Sync {
-    /// Read ordered top-level layers from one PSD.
-    fn parse_psd(&self, file_path: &PsdFilePathVO) -> Result<Vec<LayerVO>, ScriptingError>;
-
-    /// Validate one PSD and return its metadata.
-    fn validate_psd(&self, file_path: &PsdFilePathVO) -> Result<PsdInfoVO, ScriptingError>;
-
-    /// Classify ordered layers deterministically.
-    fn classify_layers(
-        &self,
-        layers: &[LayerVO],
-    ) -> Result<Vec<LayerClassificationVO>, ScriptingError>;
-
-    /// Build one sequential timeline.
-    fn generate_timeline(
-        &self,
-        layers: &[LayerVO],
-        config: Option<TimelineConfigVO>,
-    ) -> Result<TimelineEntity, ScriptingError>;
-
-    /// Serialize one timeline manifest to disk.
-    fn generate_manifest(
-        &self,
-        timeline: &TimelineEntity,
-        context: &ManifestContextVO,
-        output_path: Option<&ManifestPathVO>,
-        psd_path: Option<&PsdFilePathVO>,
-    ) -> Result<ManifestPathVO, ScriptingError>;
-
     /// Run parse, validation, classification, timing, and manifest writing.
     fn orchestrate(
         &self,
@@ -149,4 +121,72 @@ pub trait ITimelineCalculatorProtocol: Send + Sync {
 
     /// Calculate the post-reveal silhouette clip duration.
     fn calculate_clip_duration(&self, reveal_style: RevealStyleVO) -> Duration;
+
+    /// Build a complete sequential timeline from ordered layers and their classifications.
+    fn build_timeline(
+        &self,
+        layers: &[LayerVO],
+        classifications: &[LayerClassificationVO],
+        config: Option<TimelineConfigVO>,
+    ) -> Result<TimelineEntity, ScriptingError> {
+        use crate::taxonomy_scripting_constant::{
+            INTRO_DURATION, INTRO_ZOOM_DURATION, OUTRO_DURATION,
+        };
+        let resolved_config = config.unwrap_or_default();
+        let mut ordered_layers: Vec<LayerVO> = layers.to_vec();
+        ordered_layers.sort_by_key(|layer| layer.z_layer.rank());
+
+        let mut actions = Vec::with_capacity(ordered_layers.len());
+        let mut animated_remaining = classifications
+            .iter()
+            .filter(|c| c.reveal_style != RevealStyleVO::None)
+            .count();
+        let has_animated = animated_remaining > 0;
+        let mut current_time = if has_animated {
+            INTRO_DURATION + INTRO_ZOOM_DURATION
+        } else {
+            0.0
+        };
+
+        for (layer, classification) in ordered_layers.iter().zip(classifications.iter()) {
+            let mut duration = 0.0;
+            let mut clip_duration = 0.0;
+            if classification.reveal_style != RevealStyleVO::None {
+                duration = self
+                    .calculate_duration(classification.reveal_style)
+                    .seconds;
+                clip_duration = self
+                    .calculate_clip_duration(classification.reveal_style)
+                    .seconds;
+                animated_remaining = animated_remaining.saturating_sub(1);
+            }
+
+            actions.push(TimelineAction {
+                layer_id: layer.layer_id.value.clone(),
+                start_time: current_time,
+                duration,
+                reveal_style: classification.reveal_style,
+                motion: classification.motion.clone(),
+                source_direction: classification.source_direction.clone(),
+                clip_duration,
+            });
+
+            current_time += duration + clip_duration;
+            if duration > 0.0 && animated_remaining > 0 {
+                current_time += resolved_config.hold_after_reveal.max(0.0);
+            }
+        }
+
+        let total_duration = if has_animated {
+            current_time + OUTRO_DURATION
+        } else {
+            INTRO_DURATION
+        };
+
+        Ok(TimelineEntity::new(
+            Some(FrameRate::new(resolved_config.fps)),
+            Some(Duration::from_seconds(total_duration)),
+            actions,
+        ))
+    }
 }

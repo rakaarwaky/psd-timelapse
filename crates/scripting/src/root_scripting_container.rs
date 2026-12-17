@@ -23,11 +23,17 @@ pub fn build_scripting_orchestrator(
 ) -> ScriptingOrchestrator {
     let capability: Arc<dyn IScriptingProtocol> = Arc::new(ScriptingCapability::new(
         Arc::clone(&psd_adapter),
-        layer_classifier,
-        timeline_calculator,
-        manifest_writer,
+        Arc::clone(&layer_classifier),
+        Arc::clone(&timeline_calculator),
+        Arc::clone(&manifest_writer),
     ));
-    ScriptingOrchestrator::new(psd_adapter, capability)
+    ScriptingOrchestrator::new(
+        Arc::clone(&psd_adapter),
+        Arc::clone(&layer_classifier),
+        Arc::clone(&timeline_calculator),
+        Arc::clone(&manifest_writer),
+        capability,
+    )
 }
 
 /// Own the concrete dependencies for the single Scripting main stream.

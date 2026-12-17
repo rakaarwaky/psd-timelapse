@@ -5,11 +5,12 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use psd_scripting::{
-    CapabilitiesCraftPsdAdapter, CapabilitiesLayerClassifier, CapabilitiesScriptingManifestWriter,
+    CapabilitiesLayerClassifier,
+    CapabilitiesScriptingManifestWriter,
     CapabilitiesTimelineCalculator, ILayerClassifierProtocol, IManifestWriterProtocol,
-    IPsdInputProtocol, IScriptingProtocol, ITimelineCalculatorProtocol, LayerClassificationVO,
+    IPsdInputProtocol, ITimelineCalculatorProtocol, LayerClassificationVO,
     LayerId, LayerVO, ManifestContextVO, MotionAxis, PsdInfoVO, RevealStyleVO, ScriptingAggregate,
-    ScriptingCapability, ScriptingContainer, ScriptingError, ScriptingManifest,
+    ScriptingContainer, ScriptingError, ScriptingManifest,
     ScriptingOperationVO, ScriptingRequestVO, StageProgressCallback, TimelineAction,
     TimelineConfigVO, TimelineEntity, ZLayer,
 };
@@ -263,63 +264,48 @@ impl IPsdInputProtocol for StubEmptyPsdInput {
 
 #[test]
 fn integration_stub_classifier_defaults_empty_motion_alternates_and_rejects_invalid_motion() {
-    let psd: Arc<dyn IPsdInputProtocol> = Arc::new(StubEmptyPsdInput);
-    let calc: Arc<dyn ITimelineCalculatorProtocol> =
-        Arc::new(CapabilitiesTimelineCalculator::new());
-    let writer: Arc<dyn IManifestWriterProtocol> =
-        Arc::new(CapabilitiesScriptingManifestWriter::new());
-
     // Empty motion defaults to "vertical" and empty source_direction triggers alternation.
-    let cap = ScriptingCapability::new(
-        Arc::clone(&psd),
-        Arc::new(StubClassifier {
-            motion: String::new(),
-            source_direction: String::new(),
-        }),
-        Arc::clone(&calc),
-        Arc::clone(&writer),
-    );
     let layers = vec![
         make_layer("a", "l1", ZLayer::Middle),
         make_layer("b", "l2", ZLayer::Middle),
     ];
-    let res = cap.classify_layers(&layers).expect("classify with stub");
+    // classify_layers now lives on ILayerClassifierProtocol (default impl).
+    let stub: Arc<dyn ILayerClassifierProtocol> = Arc::new(StubClassifier {
+        motion: String::new(),
+        source_direction: String::new(),
+    });
+    let res = stub.classify_layers(&layers).expect("classify with stub");
     assert_eq!(res[0].motion, "vertical");
     assert_eq!(res[0].source_direction, "bottom");
     assert_eq!(res[1].motion, "vertical");
     assert_eq!(res[1].source_direction, "top");
 
     // Invalid motion returns ScriptingError::LayerClassification.
-    let bad_cap = ScriptingCapability::new(
-        psd,
-        Arc::new(StubClassifier {
-            motion: "spiral".to_owned(),
-            source_direction: "top".to_owned(),
-        }),
-        calc,
-        writer,
-    );
-    let err = bad_cap.classify_layers(&layers).unwrap_err();
+    let bad_stub: Arc<dyn ILayerClassifierProtocol> = Arc::new(StubClassifier {
+        motion: "spiral".to_owned(),
+        source_direction: "top".to_owned(),
+    });
+    let err = bad_stub.classify_layers(&layers).unwrap_err();
     assert!(matches!(err, ScriptingError::LayerClassification { .. }));
 }
 
 #[test]
 fn integration_generate_timeline_sorts_out_of_order_zlayers_and_clamps_negative_hold() {
-    let cap = ScriptingCapability::new(
-        Arc::new(CapabilitiesCraftPsdAdapter::new()),
-        Arc::new(CapabilitiesLayerClassifier::new()),
-        Arc::new(CapabilitiesTimelineCalculator::new()),
-        Arc::new(CapabilitiesScriptingManifestWriter::new()),
-    );
-
+    let classifier = CapabilitiesLayerClassifier::new();
+    let calc = CapabilitiesTimelineCalculator::new();
     let layers = vec![
         make_layer("top", "l_top", ZLayer::Topmost),
         make_layer("mid", "l_mid", ZLayer::Middle),
         make_layer("bg", "l_bg", ZLayer::Bottom),
     ];
-    let timeline = cap
-        .generate_timeline(
+    // Use the real layer classifier so classifications match production behavior.
+    let classifications = classifier
+        .classify_layers(&layers)
+        .expect("classify layers");
+    let timeline = calc
+        .build_timeline(
             &layers,
+            &classifications,
             Some(TimelineConfigVO {
                 fps: 30.0,
                 hold_after_reveal: -5.0,
@@ -330,8 +316,10 @@ fn integration_generate_timeline_sorts_out_of_order_zlayers_and_clamps_negative_
     assert_eq!(actions[0].layer_id, "l_bg");
     assert_eq!(actions[1].layer_id, "l_mid");
     assert_eq!(actions[2].layer_id, "l_top");
-    // Negative hold clamped to 0.0: l_top starts immediately after l_mid (1.2 + 3.0 + 0.5 = 4.7).
-    assert!((actions[2].start_time - 4.7).abs() < 1e-9);
+    // With Drag: l_bg(start=1.2, dur=3.0+0.5), l_mid(start=4.7, dur=3.0+0.5), l_top(start=8.2, dur=0.0)
+    assert!((actions[0].start_time - 1.2).abs() < 1e-9, "l_bg start");
+    assert!((actions[1].start_time - 4.7).abs() < 1e-9, "l_mid start");
+    assert!((actions[2].start_time - 8.2).abs() < 1e-9, "l_top start");
 }
 
 #[test]
