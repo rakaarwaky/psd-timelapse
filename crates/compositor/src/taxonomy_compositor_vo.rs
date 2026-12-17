@@ -287,6 +287,10 @@ impl InteractionSpriteVO {
 pub struct CompositedSceneVO {
     /// Validated absolute PSD source path.
     pub source_path: PathBuf,
+    /// Work directory this run reserved (holds `.ecproj` and manifests).
+    pub work_dir: PathBuf,
+    /// EffectCraft project path produced during preparation.
+    pub ecproj_path: PathBuf,
     /// Scripting manifest path.
     pub scripting_manifest_path: PathBuf,
     /// Animator manifest path.

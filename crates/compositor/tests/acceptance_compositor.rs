@@ -57,6 +57,8 @@ fn synthetic_scene(total_frames: u32, work_dir: &std::path::Path) -> CompositedS
 
     CompositedSceneVO {
         source_path: work_dir.join("synthetic.psd"),
+        work_dir: work_dir.clone(),
+        ecproj_path: work_dir.join("psd-timelapse.ecproj"),
         scripting_manifest_path: work_dir.join("scripting-manifest.json"),
         animator_manifest_path: work_dir.join("animator-manifest.json"),
         output_size: (128, 128),

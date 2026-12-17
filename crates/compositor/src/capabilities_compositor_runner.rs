@@ -335,6 +335,8 @@ impl CompositorCapability {
 
     fn build_scene_vo(
         source_path: PathBuf,
+        work_dir: PathBuf,
+        ecproj_path: PathBuf,
         scripting_manifest_path: PathBuf,
         animator_manifest_path: PathBuf,
         total_frames: u32,
@@ -344,6 +346,8 @@ impl CompositorCapability {
     ) -> CompositedSceneVO {
         CompositedSceneVO {
             source_path,
+            work_dir,
+            ecproj_path,
             scripting_manifest_path,
             animator_manifest_path,
             total_frames,
@@ -535,6 +539,8 @@ impl CompositorCapability {
 
         let scene = Self::build_scene_vo(
             source_path,
+            work_dir.to_path_buf(),
+            ecproj_path.clone(),
             scripting_manifest_path,
             animator_manifest_path,
             total_frames_u64 as u32,
