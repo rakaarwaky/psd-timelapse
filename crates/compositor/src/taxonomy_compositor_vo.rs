@@ -28,7 +28,60 @@ pub use psd_shared::taxonomy_common_vo::Rect2D as _Rect2DReexport;
 
 pub use psd_animator::{
     CameraFramingConfig, CameraKeyframe, CameraMotion, CameraTimeline, ScreenSpaceTransform,
+    MotionKeyframeVO, BrushKeyframeVO,
 };
+
+// ── Mask reveal (rounded-rectangle capsule brush) VOs ───────────────────────
+
+/// Axis along which a brush mask reveal sweeps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SweepAxis {
+    /// Sweep along the X axis (grow `width`).
+    #[default]
+    Horizontal,
+    /// Sweep along the Y axis (grow `height`).
+    Vertical,
+}
+
+/// Config for a rounded-rectangle (capsule) mask reveal.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RoundedRectRevealConfig {
+    /// Axis along which the capsule grows.
+    pub sweep_axis: SweepAxis,
+    /// Frame rate of the composition.
+    pub fps: f64,
+    /// Name of the created shape layer.
+    pub shape_name: String,
+    /// Roundedness percentage (0..=100); 100 yields a capsule.
+    pub roundedness: u8,
+}
+
+impl Default for RoundedRectRevealConfig {
+    fn default() -> Self {
+        Self {
+            sweep_axis: SweepAxis::Horizontal,
+            fps: 30.0,
+            shape_name: "BrushReveal".to_owned(),
+            roundedness: 100,
+        }
+    }
+}
+
+impl RoundedRectRevealConfig {
+    /// Validate roundedness and frame rate.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.roundedness > 100 {
+            return Err("Roundedness must be between 0 and 100".to_owned());
+        }
+        if self.fps <= 0.0 {
+            return Err("Reveal config fps must be positive".to_owned());
+        }
+        if self.shape_name.trim().is_empty() {
+            return Err("Reveal shape layer name must not be empty".to_owned());
+        }
+        Ok(())
+    }
+}
 
 /// Axis-aligned rectangle in canvas coordinates.
 #[derive(Debug, Clone, Copy, Default, PartialEq, PartialOrd, Serialize, Deserialize)]

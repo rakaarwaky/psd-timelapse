@@ -11,6 +11,7 @@ pub mod agent_compositor_orchestrator;
 pub mod capabilities_compositor_camera;
 pub mod capabilities_compositor_importer;
 pub mod capabilities_compositor_keyframe;
+pub mod capabilities_compositor_mask_reveal;
 pub mod capabilities_compositor_setup;
 pub mod capabilities_compositor_timeline;
 pub mod contract_compositor_aggregate;
@@ -43,6 +44,7 @@ pub use contract_compositor_protocol::{
     ICompositorEffectcraftCameraProtocol,
     ICompositorEffectcraftImporterProtocol,
     ICompositorEffectcraftKeyframeProtocol,
+    ICompositorEffectcraftMaskRevealProtocol,
     ICompositorEffectcraftSetupProtocol,
     ICompositorEffectcraftTimelineProtocol,
     ICompositorProtocol,

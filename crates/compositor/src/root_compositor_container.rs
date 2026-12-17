@@ -9,13 +9,14 @@ use std::sync::Arc;
 use crate::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera;
 use crate::capabilities_compositor_importer::CapabilitiesCompositorEffectcraftImporter;
 use crate::capabilities_compositor_keyframe::CapabilitiesCompositorEffectcraftKeyframe;
+use crate::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
 use crate::capabilities_compositor_setup::CapabilitiesCompositorEffectcraftSetup;
 use crate::capabilities_compositor_timeline::CapabilitiesCompositorEffectcraftTimeline;
 use crate::contract_compositor_aggregate::{CompositorAggregate, CompositorDependencies};
 use crate::contract_compositor_protocol::{
     ICompositorEffectcraftCameraProtocol, ICompositorEffectcraftImporterProtocol,
-    ICompositorEffectcraftKeyframeProtocol, ICompositorEffectcraftSetupProtocol,
-    ICompositorEffectcraftTimelineProtocol,
+    ICompositorEffectcraftKeyframeProtocol, ICompositorEffectcraftMaskRevealProtocol,
+    ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
 };
 
 /// Own the concrete EffectCraft compositor dependencies.
@@ -25,6 +26,7 @@ pub struct CompositorContainer {
     effectcraft_timeline: Arc<dyn ICompositorEffectcraftTimelineProtocol>,
     effectcraft_keyframe: Arc<dyn ICompositorEffectcraftKeyframeProtocol>,
     effectcraft_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
+    effectcraft_mask_reveal: Arc<dyn ICompositorEffectcraftMaskRevealProtocol>,
 }
 
 impl CompositorContainer {
@@ -37,6 +39,7 @@ impl CompositorContainer {
             effectcraft_timeline: Arc::new(CapabilitiesCompositorEffectcraftTimeline::new()),
             effectcraft_keyframe: Arc::new(CapabilitiesCompositorEffectcraftKeyframe::new()),
             effectcraft_camera: Arc::new(CapabilitiesCompositorEffectcraftCamera::new()),
+            effectcraft_mask_reveal: Arc::new(CapabilitiesCompositorEffectcraftMaskReveal::new()),
         }
     }
 
