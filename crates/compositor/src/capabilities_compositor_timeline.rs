@@ -1,8 +1,9 @@
 //! EffectCraft timeline capability.
 //!
-//! Shifts layers on the EffectCraft timeline so each layer appears at the
-//! frame its animation begins and stays visible until the composition ends.
+//! Applies layer timing (in/out points) to the active EffectCraft
+//! composition so each PSD layer appears only during its reveal window.
 
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 use crate::contract_compositor_protocol::ICompositorEffectcraftTimelineProtocol;
@@ -10,7 +11,7 @@ use crate::taxonomy_compositor_error::CompositorDomainError;
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
 
-/// Capability that sets layer timeline in/out points in EffectCraft.
+/// Capability that applies layer timing to an EffectCraft composition.
 #[derive(Debug, Default)]
 pub struct CapabilitiesCompositorEffectcraftTimeline;
 
@@ -19,18 +20,15 @@ pub struct CapabilitiesCompositorEffectcraftTimeline;
 impl ICompositorEffectcraftTimelineProtocol for CapabilitiesCompositorEffectcraftTimeline {
     fn apply_timeline(
         &self,
+        ecproj_path: &Path,
         layer_id: &str,
         start_sec: f64,
         end_sec: f64,
         total_duration: f64,
     ) -> Result<(), CompositorDomainError> {
-        let effective_end = if end_sec > total_duration {
-            total_duration
-        } else {
-            end_sec
-        };
-        let params = format!("{{\"layers\": [{layer_id}], \"in\": {start_sec}, \"out\": {effective_end}}}");
-        self.run_effectcraft(&["exec", "layer.timing", "--params", &params])?;
+        let out = end_sec.min(total_duration);
+        let params = format!("{{\"layers\": [{layer_id}], \"in\": {start_sec}, \"out\": {out}}}");
+        let _ = self.run_effectcraft(ecproj_path, &["exec", "layer.timing", "--params", &params])?;
         Ok(())
     }
 }
@@ -44,9 +42,18 @@ impl CapabilitiesCompositorEffectcraftTimeline {
         Self
     }
 
-    fn run_effectcraft(&self, args: &[&str]) -> Result<serde_json::Value, CompositorDomainError> {
-        let output = Command::new("effectcraft-cli")
-            .args(args)
+    fn run_effectcraft(
+        &self,
+        ecproj_path: &Path,
+        args: &[&str],
+    ) -> Result<serde_json::Value, CompositorDomainError> {
+        let mut cmd = Command::new("effectcraft-cli");
+        cmd.arg("--project").arg(ecproj_path);
+        cmd.args(args);
+        if args.first().copied() == Some("exec") {
+            cmd.arg("--save-as").arg(ecproj_path);
+        }
+        let output = cmd
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .output()
@@ -60,12 +67,13 @@ impl CapabilitiesCompositorEffectcraftTimeline {
             )));
         }
         let stdout = String::from_utf8_lossy(&output.stdout);
-        if stdout.trim().is_empty() {
+        let trimmed = stdout.trim();
+        if trimmed.is_empty() {
             return Ok(serde_json::Value::Null);
         }
-        serde_json::from_str(&stdout).map_err(|e| {
+        serde_json::from_str(trimmed).map_err(|e| {
             CompositorDomainError::Validation(format!(
-                "Failed to parse effectcraft-cli JSON output: {e}"
+                "Failed to parse effectcraft-cli JSON output: {e}; stdout: {trimmed}"
             ))
         })
     }

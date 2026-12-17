@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-description = "L2 compositor crate: PSD layer tree → immutable SceneFrame iterator through 2.5D scene assembly, camera projection, and frame composition; owns IRasterizerProtocol and CPU software rasterizer capability; zero render imports"
+description = "L2 compositor crate: EffectCraft capability adapter for the System job pipeline (project setup, PSD media import, timeline, keyframes, camera) and zero GPU render dependencies"
 
 [dependencies]
 # Internal workspace members

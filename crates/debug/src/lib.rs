@@ -4,7 +4,7 @@
 //! contact sheets, isolated cursor/brush overlay frames, and 2.5D scene
 //! geometry inspection reports. Reaches the CPU `IRasterizerProtocol`
 //! implementation through `psd-compositor`'s `CompositorContainer` (§5 step 2)
-//! and carries zero `psd-render` dependency.
+//! and carries zero GPU render dependency.
 
 #![forbid(unsafe_code)]
 

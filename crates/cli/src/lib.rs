@@ -2,7 +2,7 @@
 //!
 //! Provides the local command-line and interactive studio surface over
 //! `psd-system`, `psd-scripting`, `psd-animator`, `psd-debug`,
-//! `psd-compositor`, `psd-render`, and `psd-shared`, plus the `psd-timelapse`
+//! `psd-compositor`, and `psd-shared`, plus the `psd-timelapse`
 //! binary entrypoint.
 
 #![forbid(unsafe_code)]

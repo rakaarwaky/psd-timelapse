@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-description = "L2 visual-debug feature crate: contact sheets, safe-area overlays, cursor/brush debug frames, and scene-geometry inspection via psd-compositor's CPU IRasterizerProtocol (zero psd-render dependency)"
+description = "L2 visual-debug feature crate: contact sheets, safe-area overlays, cursor/brush debug frames, and scene-geometry inspection via psd-compositor's CPU IRasterizerProtocol"
 
 [dependencies]
 # Internal workspace members

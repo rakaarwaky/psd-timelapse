@@ -35,7 +35,6 @@ uuid.workspace = true
 [dev-dependencies]
 craft-media = { workspace = true, features = ["isobmff"] }
 psd-compositor.workspace = true
-psd-render.workspace = true
 tempfile.workspace = true
 
 [lints]

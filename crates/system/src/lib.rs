@@ -3,16 +3,16 @@
 //! Coordinates sequential PSD-to-MP4 render runs through an injected 6-protocol
 //! `SystemOrchestrator` (`ISystemAggregate`): configuration, XDG workspace and
 //! orphan cleanup, monotonic progress aggregation, JSONL run evidence,
-//! `tracing-appender` rotating app logging, and lazy-wired Compositor + Render
-//! pipeline execution.
+//! `tracing-appender` rotating app logging, and an EffectCraft-backed pipeline
+//! that lists, runs, and stops jobs end-to-end.
 
 #![forbid(unsafe_code)]
 
 pub mod agent_system_orchestrator;
 pub mod capabilities_system_configuration;
 pub mod capabilities_system_evidence;
+pub mod capabilities_system_effectcraft_pipeline;
 pub mod capabilities_system_logging;
-pub mod capabilities_system_pipeline;
 pub mod capabilities_system_progress;
 pub mod capabilities_system_workspace;
 pub mod contract_system_aggregate;
@@ -31,7 +31,6 @@ pub use capabilities_system_evidence::CapabilitiesSystemEvidence;
 pub use capabilities_system_logging::{
     CapabilitiesSystemLogging, file_logging_enabled, log_file_path,
 };
-pub use capabilities_system_pipeline::CapabilitiesSystemPipeline;
 pub use capabilities_system_progress::CapabilitiesSystemProgress;
 pub use capabilities_system_workspace::CapabilitiesSystemWorkspace;
 pub use contract_system_aggregate::ISystemAggregate;
@@ -40,6 +39,7 @@ pub use contract_system_protocol::{
     ISystemPipelineProtocol, ISystemProgressProtocol, ISystemWorkspaceProtocol,
     PipelineProgressCallback,
 };
+pub use capabilities_system_effectcraft_pipeline::CapabilitiesSystemEffectcraftPipeline;
 pub use root_system_container::{
     SystemContainer, SystemContainerOverrides, build_system_orchestrator,
 };

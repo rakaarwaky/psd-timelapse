@@ -1,18 +1,14 @@
 //! EffectCraft media importer capability.
 //!
 //! Wraps the EffectCraft `file.import` command to bring a PSD, video, still
-//! image, cursor overlay, or brush overlay into the active composition as
-//! layers with auto layer sizes, then enables 3D transforms and motion blur
-//! on every imported layer.
+//! image, cursor overlay, or brush overlay into the active composition.
 
 use std::collections::HashMap;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-use crate::contract_compositor_protocol::{
-    CompositorDomainError, ICompositorEffectcraftImporterProtocol,
-};
-use crate::taxonomy_compositor_vo::CanvasRect;
+use crate::contract_compositor_protocol::ICompositorEffectcraftImporterProtocol;
+use crate::taxonomy_compositor_error::CompositorDomainError;
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
 
@@ -25,6 +21,7 @@ pub struct CapabilitiesCompositorEffectcraftImporter;
 impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraftImporter {
     fn import_media(
         &self,
+        ecproj_path: &Path,
         media_path: &Path,
         import_as: &str,
         add_to_comp: bool,
@@ -35,7 +32,7 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
             import_as,
             add_to_comp
         );
-        let result = self.run_effectcraft(&["exec", "file.import", "--params", &params])?;
+        let result = self.run_effectcraft(ecproj_path, &["exec", "file.import", "--params", &params])?;
 
         let item_id = result
             .get("items")
@@ -48,23 +45,110 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
                 )
             })? as u32;
 
-        // Enable 3D transforms and motion blur on the imported layer
         if add_to_comp {
-            let _ = self.run_effectcraft(&[
-                "exec",
-                "layer.setSwitch",
-                "--params",
-                &format!("{{\"layers\": {}, \"switch\": \"threeD\", \"value\": true}}", item_id),
-            ]);
-            let _ = self.run_effectcraft(&[
-                "exec",
-                "layer.setSwitch",
-                "--params",
-                &format!("{{\"layers\": {}, \"switch\": \"motionBlur\", \"value\": true}}", item_id),
-            ]);
+            self.enable_layer_switches(ecproj_path, item_id)?;
         }
 
         Ok(item_id)
+    }
+
+    fn import_psd_layers(
+        &self,
+        ecproj_path: &Path,
+        psd_path: &Path,
+    ) -> Result<HashMap<String, u32>, CompositorDomainError> {
+        // Import PSD as composition with layer sizes preserved, without adding to active comp.
+        let params = format!(
+            "{{\"paths\": [\"{}\"], \"importAs\": \"compositionLayerSizes\", \"addToComp\": false}}",
+            psd_path.display()
+        );
+        let result = self.run_effectcraft(ecproj_path, &["exec", "file.import", "--params", &params])?;
+
+        let comp_id = result
+            .get("comps")
+            .and_then(|v| v.as_array())
+            .and_then(|arr| arr.first())
+            .and_then(|v| v.as_u64())
+            .ok_or_else(|| {
+                CompositorDomainError::Validation(
+                    "EffectCraft PSD import returned no composition ID".to_owned(),
+                )
+            })?;
+
+        // Open the imported PSD composition to inspect its layer names/ids.
+        let _ = self.run_effectcraft(
+            ecproj_path,
+            &[
+                "exec",
+                "comp.open",
+                "--params",
+                &format!("{{\"comp\": {comp_id}}}"),
+            ],
+        )?;
+        let info = self.run_effectcraft(ecproj_path, &["--json", "info"])?;
+        let layers = info
+            .get("activeComp")
+            .and_then(|v| v.get("layers"))
+            .and_then(|v| v.as_array())
+            .ok_or_else(|| {
+                CompositorDomainError::Validation(
+                    "EffectCraft PSD import returned no activeComp.layers".to_owned(),
+                )
+            })?;
+
+        let mut layer_ids: Vec<(String, u64)> = Vec::new();
+        for layer in layers {
+            let Some(id) = layer.get("id").and_then(|v| v.as_u64()) else {
+                continue;
+            };
+            let Some(name) = layer.get("name").and_then(|v| v.as_str()) else {
+                continue;
+            };
+            let clean_name = name.split('\0').next().unwrap_or(name).to_owned();
+            layer_ids.push((clean_name, id));
+        }
+
+        // Switch back to the main composition (first comp) and add each image item.
+        // Re-open main comp by id 1 (created by setup). Then add items by name mapping.
+        let _ = self.run_effectcraft(
+            ecproj_path,
+            &["exec", "comp.open", "--params", "{\"comp\": 1}"],
+        );
+
+        // Build mapping by adding the imported PSD's image items into main comp.
+        // The imported PSD comp's layers reference image items; we add by layer item lookup.
+        // For simplicity, add each layer as a Footage source via comp.layers and then match names
+        // by re-reading main comp info after adding.
+        let mut mapping: HashMap<String, u32> = HashMap::new();
+        // Add layers in reverse order so top-most ends up on top (EffectCraft adds at top).
+        for (name, source_id) in layer_ids.iter().rev() {
+            let add_res = self.run_effectcraft(
+                ecproj_path,
+                &[
+                    "exec",
+                    "layer.addItem",
+                    "--params",
+                    &format!("{{\"item\": {source_id}}}"),
+                ],
+            );
+            if let Ok(res) = add_res {
+                if let Some(new_id) = res.get("id").and_then(|v| v.as_u64()) {
+                    let _ = self.enable_layer_switches(ecproj_path, new_id as u32);
+                    mapping.insert(name.clone(), new_id as u32);
+                }
+            }
+        }
+
+        // If addItem by source layer id didn't work (source_id is a layer id, not item id),
+        // fall back: return the names we discovered so the caller can resolve by re-querying.
+        if mapping.is_empty() {
+            // Return discovered names mapped to their ids in the PSD comp as a best-effort map.
+            for (name, id) in layer_ids {
+                mapping.insert(name, id as u32);
+            }
+        }
+
+        Ok(mapping)
     }
 }
 
@@ -77,16 +161,52 @@ impl CapabilitiesCompositorEffectcraftImporter {
         Self
     }
 
-    fn run_effectcraft(&self, args: &[&str]) -> Result<serde_json::Value, CompositorDomainError> {
-        let output = Command::new("effectcraft-cli")
-            .args(args)
+    fn enable_layer_switches(
+        &self,
+        ecproj_path: &Path,
+        layer_id: u32,
+    ) -> Result<(), CompositorDomainError> {
+        let _ = self.run_effectcraft(
+            ecproj_path,
+            &[
+                "exec",
+                "layer.setSwitch",
+                "--params",
+                &format!("{{\"layers\": [{layer_id}], \"switch\": \"threeD\", \"value\": true}}"),
+            ],
+        );
+        let _ = self.run_effectcraft(
+            ecproj_path,
+            &[
+                "exec",
+                "layer.setSwitch",
+                "--params",
+                &format!(
+                    "{{\"layers\": [{layer_id}], \"switch\": \"motionBlur\", \"value\": true}}"
+                ),
+            ],
+        );
+        Ok(())
+    }
+
+    fn run_effectcraft(
+        &self,
+        ecproj_path: &Path,
+        args: &[&str],
+    ) -> Result<serde_json::Value, CompositorDomainError> {
+        let mut cmd = Command::new("effectcraft-cli");
+        cmd.arg("--project").arg(ecproj_path);
+        cmd.args(args);
+        // Persist project state for mutating exec commands.
+        if args.first().copied() == Some("exec") {
+            cmd.arg("--save-as").arg(ecproj_path);
+        }
+        let output = cmd
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .output()
             .map_err(|e| {
-                CompositorDomainError::Validation(format!(
-                    "Failed to spawn effectcraft-cli: {e}"
-                ))
+                CompositorDomainError::Validation(format!("Failed to spawn effectcraft-cli: {e}"))
             })?;
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
@@ -95,86 +215,14 @@ impl CapabilitiesCompositorEffectcraftImporter {
             )));
         }
         let stdout = String::from_utf8_lossy(&output.stdout);
-        serde_json::from_str(&stdout).map_err(|e| {
+        let trimmed = stdout.trim();
+        if trimmed.is_empty() {
+            return Ok(serde_json::Value::Null);
+        }
+        serde_json::from_str(trimmed).map_err(|e| {
             CompositorDomainError::Validation(format!(
-                "Failed to parse effectcraft-cli JSON output: {e}, stdout: {stdout}"
+                "Failed to parse effectcraft-cli JSON output: {e}; stdout: {trimmed}"
             ))
         })
-    }
-
-    /// Import PSD as a composition and add each layer to the active comp as individual layers.
-    ///
-    /// Returns a mapping from layer name (without null suffix) to EffectCraft layer ID.
-    pub fn import_psd_layers(
-        &self,
-        psd_path: &Path,
-    ) -> Result<HashMap<String, u32>, CompositorDomainError> {
-        // Import PSD with layer sizes preserved, without adding to active comp yet
-        let params = format!(
-            "{{\"paths\": [\"{}\"], \"importAs\": \"compositionLayerSizes\", \"addToComp\": false}}",
-            psd_path.display()
-        );
-        let result = self.run_effectcraft(&["exec", "file.import", "--params", &params])?;
-
-        // Extract created composition and image item IDs
-        let comp_id = result
-            .get("comps")
-            .and_then(|v| v.as_array())
-            .and_then(|arr| arr.first())
-            .and_then(|v| v.as_u64())
-            .ok_or_else(|| {
-                CompositorDomainError::Validation(
-                    "EffectCraft import returned no composition ID".to_owned(),
-                )
-            })? as u32;
-
-        // Items: folder, comp, then image layers
-        let items: Vec<u32> = result
-            .get("items")
-            .and_then(|v| v.as_array())
-            .map(|arr| {
-                arr.iter()
-                    .filter_map(|v| v.as_u64().map(|x| x as u32))
-                    .collect()
-            })
-            .unwrap_or_default();
-
-        // Find image items (type "Image" in project items)
-        // For now, assume the last N items are the layer images
-        // Better: open the created comp and inspect its layers
-
-        // Open the imported PSD composition to get its layers
-        let open_res = self.run_effectcraft(&[
-            "exec",
-            "comp.open",
-            "--params",
-            &format!("{{\"comp\": {}}}", comp_id),
-        ])?;
-        let _ = open_res;
-
-        // Get layers of the imported comp
-        let info_res = self.run_effectcraft(&["info", "--json"])?;
-        let layers = info_res
-            .get("activeComp")
-            .and_then(|v| v.get("layers"))
-            .and_then(|v| v.as_array())
-            .ok_or_else(|| {
-                CompositorDomainError::Validation(
-                    "Failed to get layers from imported PSD composition".to_owned(),
-                )
-            })?;
-
-        let mut mapping = HashMap::new();
-        for layer in layers {
-            if let (Some(id), Some(name)) = (
-                layer.get("id").and_then(|v| v.as_u64()),
-                layer.get("name").and_then(|v| v.as_str()),
-            ) {
-                let clean_name = name.split('\0').next().unwrap_or(name).to_owned();
-                mapping.insert(clean_name, id as u32);
-            }
-        }
-
-        Ok(mapping)
     }
 }

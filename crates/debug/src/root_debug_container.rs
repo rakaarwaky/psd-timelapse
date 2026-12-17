@@ -58,7 +58,7 @@ impl DebugContainer {
     /// Wire the default production Debug capabilities and upstream aggregates.
     ///
     /// Reaches the CPU `IRasterizerProtocol` implementation through
-    /// `CompositorContainer` (§5 step 2), with zero `psd-render` dependency.
+    /// `CompositorContainer` (§5 step 2), with zero GPU render dependency.
     #[must_use]
     pub fn new(
         scripting: Option<Arc<dyn ScriptingAggregate>>,

@@ -5,7 +5,6 @@ members = [
     "crates/scripting",
     "crates/animator",
     "crates/compositor",
-    "crates/render",
     "crates/debug",
     "crates/system",
     "crates/api",
@@ -30,7 +29,6 @@ psd-shared = { path = "crates/shared" }
 psd-scripting = { path = "crates/scripting" }
 psd-animator = { path = "crates/animator" }
 psd-compositor = { path = "crates/compositor" }
-psd-render = { path = "crates/render" }
 psd-debug = { path = "crates/debug" }
 psd-system = { path = "crates/system" }
 

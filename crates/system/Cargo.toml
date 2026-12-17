@@ -11,7 +11,6 @@ description = "L2 system crate: local sequential PSD-to-MP4 render controller, c
 psd-shared.workspace = true
 psd-scripting.workspace = true
 psd-compositor.workspace = true
-psd-render.workspace = true
 
 # External dependencies
 chrono.workspace = true
