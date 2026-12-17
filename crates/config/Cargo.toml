@@ -1,0 +1,16 @@
+[package]
+name = "psd-config"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "PSD Timelapse configuration crate: read and replace values in configuration files"
+
+[dependencies]
+psd-shared.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

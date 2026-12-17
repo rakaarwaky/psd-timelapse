@@ -5,8 +5,6 @@
 //! delegates to. Wires sibling capabilities strictly through protocol trait
 //! objects (AES201 #8: no capability-to-capability imports within the crate).
 
-use std::collections::HashMap;
-use std::str::FromStr;
 use std::sync::Arc;
 
 use psd_shared::taxonomy_common_vo::{Duration, FrameRate};
@@ -20,7 +18,7 @@ use crate::taxonomy_scripting_constant::{INTRO_DURATION, INTRO_ZOOM_DURATION, OU
 use crate::taxonomy_scripting_entity::TimelineEntity;
 use crate::taxonomy_scripting_error::ScriptingError;
 use crate::taxonomy_scripting_vo::{
-    LayerClassificationVO, LayerVO, ManifestContextVO, MotionAxis, PsdInfoVO, RevealStyleVO,
+    LayerClassificationVO, LayerVO, ManifestContextVO, PsdInfoVO, RevealStyleVO,
     StageProgressCallback, TimelineAction, TimelineConfigVO,
 };
 
@@ -57,29 +55,7 @@ impl IScriptingProtocol for ScriptingCapability {
         &self,
         layers: &[LayerVO],
     ) -> Result<Vec<LayerClassificationVO>, ScriptingError> {
-        let mut last_source: HashMap<MotionAxis, String> = HashMap::new();
-        let mut results = Vec::with_capacity(layers.len());
-
-        for layer in layers {
-            let mut classification = self.layer_classifier.classify_layer(layer);
-            if classification.reveal_style == RevealStyleVO::None {
-                classification.motion.clear();
-                classification.source_direction.clear();
-                results.push(classification);
-                continue;
-            }
-
-            if classification.motion.is_empty() {
-                classification.motion = "vertical".to_owned();
-            }
-            let axis = MotionAxis::from_str(&classification.motion)
-                .map_err(ScriptingError::layer_classification)?;
-            classification.source_direction =
-                self.resolve_source_direction(&classification, layer, axis, &mut last_source);
-            results.push(classification);
-        }
-
-        Ok(results)
+        self.layer_classifier.classify_layers(layers)
     }
 
     fn generate_timeline(
@@ -214,23 +190,5 @@ impl ScriptingCapability {
             timeline_calculator,
             manifest_writer,
         }
-    }
-
-    fn resolve_source_direction(
-        &self,
-        classification: &LayerClassificationVO,
-        layer: &LayerVO,
-        axis: MotionAxis,
-        last_source: &mut HashMap<MotionAxis, String>,
-    ) -> String {
-        let previous = last_source.get(&axis).map(String::as_str);
-        let source_direction = if !classification.source_direction.is_empty() {
-            classification.source_direction.clone()
-        } else {
-            self.layer_classifier
-                .resolve_source_direction(layer, axis, previous)
-        };
-        last_source.insert(axis, source_direction.clone());
-        source_direction
     }
 }

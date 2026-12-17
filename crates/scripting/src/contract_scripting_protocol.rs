@@ -6,6 +6,9 @@
 //! it); the remaining traits are the per-capability seams injected into
 //! `ScriptingCapability` and `ScriptingOrchestrator`.
 
+use std::collections::HashMap;
+use std::str::FromStr;
+
 use psd_shared::taxonomy_common_vo::{Duration, FilePath, FrameRate};
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 
@@ -29,6 +32,41 @@ pub trait ILayerClassifierProtocol: Send + Sync {
         axis: MotionAxis,
         previous: Option<&str>,
     ) -> String;
+
+    /// Classify ordered layers deterministically, tracking per-axis source direction
+    /// so sequential layers alternate rather than repeat the same side (FR-SCRIPTING-002).
+    fn classify_layers(
+        &self,
+        layers: &[LayerVO],
+    ) -> Result<Vec<LayerClassificationVO>, ScriptingError> {
+        let mut last_source: HashMap<MotionAxis, String> = HashMap::new();
+        let mut results = Vec::with_capacity(layers.len());
+
+        for layer in layers {
+            let mut classification = self.classify_layer(layer);
+            if classification.reveal_style == RevealStyleVO::None {
+                classification.motion.clear();
+                classification.source_direction.clear();
+                results.push(classification);
+                continue;
+            }
+
+            if classification.motion.is_empty() {
+                classification.motion = "vertical".to_owned();
+            }
+            let axis = MotionAxis::from_str(&classification.motion)
+                .map_err(ScriptingError::layer_classification)?;
+            classification.source_direction = self.resolve_source_direction(
+                layer,
+                axis,
+                last_source.get(&axis).map(String::as_str),
+            );
+            last_source.insert(axis, classification.source_direction.clone());
+            results.push(classification);
+        }
+
+        Ok(results)
+    }
 }
 
 /// Protocol for the PSD operations required by the active Scripting agent (FR-SCRIPTING-001).

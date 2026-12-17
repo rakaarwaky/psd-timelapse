@@ -1,0 +1,31 @@
+//! Contract protocols for the Workspace feature.
+//!
+//! One file per member: every protocol class the Workspace boundary publishes
+//! lives here. The aggregate hides the capabilities from the Surface; the
+//! per-capability seams are injected by the orchestrator.
+
+use std::path::Path;
+
+use crate::taxonomy_workspace_vo::WorkspaceDomainError;
+
+/// Protocol for keeping `.psd` files out of version control.
+pub trait IWorkspaceGitignoreProtocol: Send + Sync {
+    /// Ensure `.psd` is listed in the `.gitignore` at `workspace_root`.
+    ///
+    /// Returns the path of the `.gitignore` file that was ensured.
+    fn ensure_psd_gitignored(
+        &self,
+        workspace_root: &Path,
+    ) -> Result<std::path::PathBuf, WorkspaceDomainError>;
+}
+
+/// Protocol for linking the XDG data directory into the workspace.
+pub trait IWorkspacePsdProtocol: Send + Sync {
+    /// Create a symlink from the XDG data directory to the workspace root.
+    ///
+    /// Returns the path of the created (or already-present) symlink.
+    fn link_xdg_data(
+        &self,
+        workspace_root: &Path,
+    ) -> Result<std::path::PathBuf, WorkspaceDomainError>;
+}

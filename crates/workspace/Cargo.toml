@@ -1,0 +1,16 @@
+[package]
+name = "psd-workspace"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "PSD Timelapse workspace crate: .psd gitignore and XDG data symlinks"
+
+[dependencies]
+psd-shared.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

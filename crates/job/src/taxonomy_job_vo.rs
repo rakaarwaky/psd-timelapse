@@ -1,0 +1,284 @@
+//! `psd-job` — Job value objects for the taxonomy layer.
+//!
+//! AES701: pure value objects, immutable, no I/O.
+//! Public/domain fields avoid raw primitives; use other VOs.
+
+use std::fmt;
+use std::sync::Mutex;
+
+use uuid::Uuid;
+
+use serde::{Deserialize, Serialize};
+
+/// Status of a job at any point in its lifecycle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum JobStatusVO {
+    /// Job is queued, not yet started.
+    Queued,
+    /// Job is actively running.
+    Running,
+    /// Job completed successfully.
+    Completed,
+    /// Job was cancelled before completion.
+    Cancelled,
+    /// Job failed with an error.
+    Failed,
+}
+
+impl JobStatusVO {
+    /// Returns a human-readable label for the status.
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            JobStatusVO::Queued => "queued",
+            JobStatusVO::Running => "running",
+            JobStatusVO::Completed => "completed",
+            JobStatusVO::Cancelled => "cancelled",
+            JobStatusVO::Failed => "failed",
+        }
+    }
+}
+
+impl fmt::Display for JobStatusVO {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.label())
+    }
+}
+
+/// Telemetry snapshot for a running job.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct JobProgressVO {
+    /// Job identifier.
+    pub job_id: Uuid,
+    /// Current pipeline stage label.
+    pub stage: String,
+    /// Current progress value (0..=100).
+    pub percent: u8,
+    /// Human-readable status message.
+    pub message: String,
+}
+
+impl JobProgressVO {
+    #[must_use]
+    pub fn new(
+        job_id: Uuid,
+        stage: impl Into<String>,
+        percent: u8,
+        message: impl Into<String>,
+    ) -> Self {
+        Self {
+            job_id,
+            stage: stage.into(),
+            percent,
+            message: message.into(),
+        }
+    }
+}
+
+/// A completed or in-flight job record, suitable for the list view.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct JobListItemVO {
+    /// Job identifier.
+    pub job_id: Uuid,
+    /// Job status.
+    pub status: JobStatusVO,
+    /// Input PSD path.
+    pub input_path: String,
+    /// Output MP4 path.
+    pub output_path: String,
+    /// Wall-clock duration in seconds, if completed.
+    pub duration_s: Option<f64>,
+}
+
+impl JobListItemVO {
+    #[must_use]
+    pub fn new(
+        job_id: Uuid,
+        status: JobStatusVO,
+        input_path: impl Into<String>,
+        output_path: impl Into<String>,
+    ) -> Self {
+        Self {
+            job_id,
+            status,
+            input_path: input_path.into(),
+            output_path: output_path.into(),
+            duration_s: None,
+        }
+    }
+
+    /// Set the duration and return self.
+    #[must_use]
+    pub fn with_duration(mut self, seconds: f64) -> Self {
+        self.duration_s = Some(seconds);
+        self
+    }
+}
+
+/// The in-memory job record kept while a job is running.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct JobRunVO {
+    /// Job identifier.
+    pub job_id: Uuid,
+    /// Current status.
+    pub status: JobStatusVO,
+    /// Input PSD path.
+    pub input_path: String,
+    /// Output MP4 path.
+    pub output_path: String,
+    /// Progress snapshot, if available.
+    pub progress: Option<JobProgressVO>,
+    /// Error message, if failed.
+    pub error: Option<String>,
+}
+
+impl JobRunVO {
+    #[must_use]
+    pub fn new(
+        job_id: Uuid,
+        status: JobStatusVO,
+        input_path: impl Into<String>,
+        output_path: impl Into<String>,
+    ) -> Self {
+        Self {
+            job_id,
+            status,
+            input_path: input_path.into(),
+            output_path: output_path.into(),
+            progress: None,
+            error: None,
+        }
+    }
+}
+
+/// Configuration for a job run.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct JobConfigVO {
+    /// Optional output directory override.
+    pub output_dir: Option<String>,
+    /// Optional preset name.
+    pub preset: Option<String>,
+}
+
+/// Operation verbs for the Job feature.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum JobOperationVO {
+    /// Run a new job.
+    Run,
+    /// List all jobs.
+    List,
+    /// Query live status for a running job.
+    Status,
+    /// Cancel a running or queued job.
+    Cancel,
+}
+
+impl fmt::Display for JobOperationVO {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            JobOperationVO::Run => write!(f, "run"),
+            JobOperationVO::List => write!(f, "list"),
+            JobOperationVO::Status => write!(f, "status"),
+            JobOperationVO::Cancel => write!(f, "cancel"),
+        }
+    }
+}
+
+/// Input PSD file path value object.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InputPathVO(pub String);
+
+impl InputPathVO {
+    #[must_use]
+    pub fn new(value: impl Into<String>) -> Self {
+        Self(value.into())
+    }
+}
+
+/// Output MP4 file path value object.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutputPathVO(pub String);
+
+impl OutputPathVO {
+    #[must_use]
+    pub fn new(value: impl Into<String>) -> Self {
+        Self(value.into())
+    }
+}
+
+/// Error detail message value object.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JobErrorDetailVO(pub String);
+
+impl JobErrorDetailVO {
+    #[must_use]
+    pub fn new(message: impl Into<String>) -> Self {
+        Self(message.into())
+    }
+}
+
+/// In-memory registry shared across the Job capability suite.
+///
+/// Holds one [`JobRunVO`] per running or finished job; the agent wires one
+/// registry into every capability so run/list/status/cancel see the same state.
+#[derive(Debug, Default)]
+pub struct JobRegistry {
+    inner: Mutex<Vec<JobRunVO>>,
+}
+
+impl JobRegistry {
+    /// Construct an empty registry.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            inner: Mutex::new(Vec::new()),
+        }
+    }
+
+    /// Insert a new job record.
+    pub fn insert(&self, run: JobRunVO) {
+        let mut guard = self
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        guard.push(run);
+    }
+
+    /// Find a job by id, if present.
+    #[must_use]
+    pub fn get(&self, job_id: &Uuid) -> Option<JobRunVO> {
+        let guard = self
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        guard.iter().find(|run| run.job_id == *job_id).cloned()
+    }
+
+    /// Update the status of a job in place.
+    pub fn update_status(&self, job_id: &Uuid, status: JobStatusVO) {
+        let mut guard = self
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(run) = guard.iter_mut().find(|run| run.job_id == *job_id) {
+            run.status = status;
+        }
+    }
+
+    /// Snapshot all records as list items.
+    #[must_use]
+    pub fn list_items(&self) -> Vec<JobListItemVO> {
+        let guard = self
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        guard
+            .iter()
+            .map(|run| {
+                JobListItemVO::new(run.job_id, run.status, &run.input_path, &run.output_path)
+            })
+            .collect()
+    }
+}

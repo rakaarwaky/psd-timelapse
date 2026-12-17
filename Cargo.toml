@@ -5,10 +5,9 @@ members = [
     "crates/scripting",
     "crates/animator",
     "crates/compositor",
-    "crates/debug",
-    "crates/system",
-    "crates/api",
-    "crates/cli",
+    "crates/job",
+    "crates/config",
+    "crates/workspace",
 ]
 
 [workspace.package]
@@ -29,8 +28,9 @@ psd-shared = { path = "crates/shared" }
 psd-scripting = { path = "crates/scripting" }
 psd-animator = { path = "crates/animator" }
 psd-compositor = { path = "crates/compositor" }
-psd-debug = { path = "crates/debug" }
-psd-system = { path = "crates/system" }
+psd-job = { path = "crates/job" }
+psd-config = { path = "crates/config" }
+psd-workspace = { path = "crates/workspace" }
 
 # craft-libs shared foundation, pinned to a reproducible upstream commit.
 craft-psd = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }

@@ -1,0 +1,143 @@
+//! `psd-job` — Aggregate request payloads for the Job feature.
+//!
+//! AES707: request enums carry VO payload fields in their variants and
+//! expose a named constructor per verb so callers never build the enum by hand.
+
+use uuid::Uuid;
+
+use crate::taxonomy_job_vo::JobOperationVO;
+
+/// Inbound request for a Job aggregate operation.
+#[derive(Debug, Clone)]
+pub enum JobRequest {
+    /// Start a new job run.
+    Run {
+        /// Input PSD file path.
+        input_path: String,
+        /// Optional preset name.
+        preset: Option<String>,
+    },
+    /// List all known jobs.
+    List,
+    /// Query live status for a running job.
+    Status {
+        /// Job identifier to query.
+        job_id: Uuid,
+    },
+    /// Cancel a running or queued job.
+    Cancel {
+        /// Job identifier to cancel.
+        job_id: Uuid,
+    },
+}
+
+impl JobRequest {
+    /// Construct a `Run` request.
+    #[must_use]
+    pub fn run(input_path: impl Into<String>, preset: Option<String>) -> Self {
+        Self::Run {
+            input_path: input_path.into(),
+            preset,
+        }
+    }
+
+    /// Construct a `List` request.
+    #[must_use]
+    pub fn list() -> Self {
+        Self::List
+    }
+
+    /// Construct a `Status` request.
+    #[must_use]
+    pub fn status(job_id: Uuid) -> Self {
+        Self::Status { job_id }
+    }
+
+    /// Construct a `Cancel` request.
+    #[must_use]
+    pub fn cancel(job_id: Uuid) -> Self {
+        Self::Cancel { job_id }
+    }
+
+    /// Return the operation verb for this request.
+    #[must_use]
+    pub fn operation(&self) -> JobOperationVO {
+        match self {
+            Self::Run { .. } => JobOperationVO::Run,
+            Self::List => JobOperationVO::List,
+            Self::Status { .. } => JobOperationVO::Status,
+            Self::Cancel { .. } => JobOperationVO::Cancel,
+        }
+    }
+
+    /// Return the job identifier, if this request carries one.
+    #[must_use]
+    pub fn job_id(&self) -> Option<Uuid> {
+        match self {
+            Self::Status { job_id } | Self::Cancel { job_id } => Some(*job_id),
+            _ => None,
+        }
+    }
+
+    /// Return the input path, if this is a `Run` request.
+    #[must_use]
+    pub fn input_path(&self) -> Option<&str> {
+        match self {
+            Self::Run { input_path, .. } => Some(input_path),
+            _ => None,
+        }
+    }
+}
+
+/// Request for a Job aggregate operation (backward-compatible VO).
+#[derive(Debug, Clone)]
+pub struct JobRequestVO {
+    /// The operation to perform.
+    pub operation: JobOperationVO,
+    /// Input PSD file path, used for `Run`.
+    pub input_path: Option<String>,
+    /// Job identifier, used for `Status` and `Cancel`.
+    pub job_id: Option<Uuid>,
+}
+
+impl JobRequestVO {
+    /// Construct a run request.
+    #[must_use]
+    pub fn run(input_path: impl Into<String>) -> Self {
+        Self {
+            operation: JobOperationVO::Run,
+            input_path: Some(input_path.into()),
+            job_id: None,
+        }
+    }
+
+    /// Construct a list request.
+    #[must_use]
+    pub fn list() -> Self {
+        Self {
+            operation: JobOperationVO::List,
+            input_path: None,
+            job_id: None,
+        }
+    }
+
+    /// Construct a status request.
+    #[must_use]
+    pub fn status(job_id: Uuid) -> Self {
+        Self {
+            operation: JobOperationVO::Status,
+            input_path: None,
+            job_id: Some(job_id),
+        }
+    }
+
+    /// Construct a cancel request.
+    #[must_use]
+    pub fn cancel(job_id: Uuid) -> Self {
+        Self {
+            operation: JobOperationVO::Cancel,
+            input_path: None,
+            job_id: Some(job_id),
+        }
+    }
+}
