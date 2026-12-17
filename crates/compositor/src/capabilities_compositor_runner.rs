@@ -426,12 +426,14 @@ impl CompositorCapability {
                 .and_then(|v| v.as_u64())
                 .unwrap_or(total_frames_u64 - 1);
             if let Some(ec_layer_id) = layer_mapping.get(layer_id) {
+                let total_duration = scene.total_frames as f64 / scene.fps as f64;
                 self.ec_timeline.apply_timeline(
                     &ecproj_path,
+                    &scene,
                     &ec_layer_id.to_string(),
                     start_frame as f64 / fps_f64,
                     (end_frame + 1) as f64 / fps_f64,
-                    duration_sec,
+                    total_duration,
                 )?;
             }
         }
@@ -480,29 +482,6 @@ impl CompositorCapability {
 
         self.ensure_not_cancelled()?;
 
-        let scene = CompositedSceneVO {
-            source_path,
-            scripting_manifest_path,
-            animator_manifest_path,
-            total_frames: total_frames_u64 as u32,
-            fps: fps_f64 as f32,
-            output_size: (1080, 1920),
-            scene_tex_dir: manifest_dir,
-            manifest_layers,
-            animator_layers: std::collections::HashMap::new(),
-            layer_images: std::collections::HashMap::new(),
-            canvas_size: (1080, 1920),
-            scene_origin: (0, 0),
-            design_mockup_layers: Vec::new(),
-            background_plane: SceneLayer::default(),
-            canvas_plane: SceneLayer::default(),
-            runtime_document_rect: (0, 0, 1080, 1920),
-            doc_canvas_rect: CanvasRect::new(0.0, 0.0, 1080.0, 1920.0),
-            screen_transform: ScreenSpaceTransform::identity(),
-            camera_distance: 1.0,
-            scene_fit_scale: 1.0,
-            ui_scale: 1.0,
-        };
         scene
             .validate()
             .map_err(|msg| CompositorDomainError::Validation(msg))?;
