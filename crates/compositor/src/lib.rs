@@ -8,7 +8,9 @@
 #![forbid(unsafe_code)]
 
 pub mod agent_compositor_orchestrator;
+pub mod capabilities_compositor_brush_keyframe;
 pub mod capabilities_compositor_camera;
+pub mod capabilities_compositor_drag_keyframe;
 pub mod capabilities_compositor_importer;
 pub mod capabilities_compositor_keyframe;
 pub mod capabilities_compositor_mask_reveal;
@@ -41,12 +43,10 @@ pub mod utility_texture_registry;
 pub use agent_compositor_orchestrator::CompositorOrchestrator;
 pub use contract_compositor_aggregate::{CompositorAggregate, CompositorDependencies};
 pub use contract_compositor_protocol::{
-    ICompositorEffectcraftCameraProtocol,
-    ICompositorEffectcraftImporterProtocol,
-    ICompositorEffectcraftKeyframeProtocol,
-    ICompositorEffectcraftMaskRevealProtocol,
-    ICompositorEffectcraftSetupProtocol,
-    ICompositorEffectcraftTimelineProtocol,
+    ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftCameraProtocol,
+    ICompositorEffectcraftDragKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
+    ICompositorEffectcraftKeyframeProtocol, ICompositorEffectcraftMaskRevealProtocol,
+    ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
     ICompositorProtocol,
 };
 

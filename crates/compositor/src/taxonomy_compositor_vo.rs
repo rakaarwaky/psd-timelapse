@@ -83,6 +83,48 @@ impl RoundedRectRevealConfig {
     }
 }
 
+// ── CanvasMapping ────────────────────────────────────────────────────────────
+
+/// Canvas coordinate mapping from source scene bounds to output canvas.
+///
+/// Mirrors `modules/compositor/src/taxonomy_compositor_vo.py` `CanvasMapping`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CanvasMapping {
+    /// Output frame size in pixels.
+    pub output_size: (u32, u32),
+    /// Scene size in pixels.
+    pub scene_size: (u32, u32),
+    /// Scene origin in canvas coordinates.
+    pub scene_origin: (u32, u32),
+    /// Document canvas rectangle.
+    pub document_rect: Option<(u32, u32, u32, u32)>,
+    /// Scene-to-output scale factor.
+    pub scene_fit_scale: f32,
+}
+
+impl CanvasMapping {
+    /// Construct a mapping from source and target dimensions.
+    pub fn from_scene_bounds(
+        output_size: (u32, u32),
+        scene_size: (u32, u32),
+        scene_origin: (u32, u32),
+        document_rect: Option<(u32, u32, u32, u32)>,
+    ) -> Self {
+        let scene_fit_scale = if output_size.0 > 0 && scene_size.0 > 0 {
+            output_size.0 as f32 / scene_size.0 as f32
+        } else {
+            1.0
+        };
+        Self {
+            output_size,
+            scene_size,
+            scene_origin,
+            document_rect,
+            scene_fit_scale,
+        }
+    }
+}
+
 /// Axis-aligned rectangle in canvas coordinates.
 #[derive(Debug, Clone, Copy, Default, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct CanvasRect {

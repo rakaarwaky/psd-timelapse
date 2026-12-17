@@ -108,6 +108,29 @@ pub trait ICompositorEffectcraftImporterProtocol: Send + Sync {
         add_to_comp: bool,
     ) -> Result<u32, CompositorDomainError>;
 
+    /// Import shared overlay assets (brush.png, cursor.png) by name.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when any import fails.
+    fn import_shared_assets(
+        &self,
+        ecproj_path: &std::path::Path,
+        assets_dir: &std::path::Path,
+    ) -> Result<std::collections::HashMap<String, u32>, CompositorDomainError>;
+
+    /// Import PSD layers plus shared overlay assets in one call.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when any import fails.
+    fn import_psd_with_shared_assets(
+        &self,
+        ecproj_path: &std::path::Path,
+        psd_path: &std::path::Path,
+        assets_dir: &std::path::Path,
+    ) -> Result<std::collections::HashMap<String, u32>, CompositorDomainError>;
+
     /// Import a PSD as individual layer-sized items, add them to the active
     /// composition, and return a mapping from layer name to EffectCraft item id.
     ///
@@ -153,6 +176,43 @@ pub trait ICompositorEffectcraftKeyframeProtocol: Send + Sync {
         time_sec: f64,
         value: f64,
     ) -> Result<(), CompositorDomainError>;
+}
+
+/// EffectCraft drag keyframe: apply drag-manifest.json keyframes to layers.
+pub trait ICompositorEffectcraftDragKeyframeProtocol: Send + Sync {
+    /// Apply all drag keyframes from drag-manifest.json.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the manifest is invalid or
+    /// a CLI invocation fails.
+    fn apply_drag_keyframes(
+        &self,
+        ecproj_path: &std::path::Path,
+        keyframe: &dyn ICompositorEffectcraftKeyframeProtocol,
+        layer_mapping: &std::collections::HashMap<String, u32>,
+        manifest_path: &std::path::Path,
+        fps: f64,
+    ) -> Result<std::collections::HashMap<String, u32>, CompositorDomainError>;
+}
+
+/// EffectCraft brush keyframe: apply brush-manifest.json keyframes to the
+/// brush overlay layer.
+pub trait ICompositorEffectcraftBrushKeyframeProtocol: Send + Sync {
+    /// Apply brush keyframes from brush-manifest.json to the brush overlay layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the manifest is invalid or a
+    /// CLI invocation fails.
+    fn apply_brush_keyframes(
+        &self,
+        ecproj_path: &std::path::Path,
+        keyframe: &dyn ICompositorEffectcraftKeyframeProtocol,
+        importer: &dyn ICompositorEffectcraftImporterProtocol,
+        manifest_path: &std::path::Path,
+        fps: f64,
+    ) -> Result<u32, CompositorDomainError>;
 }
 
 /// EffectCraft camera: create a 3D camera and apply camera keyframes.

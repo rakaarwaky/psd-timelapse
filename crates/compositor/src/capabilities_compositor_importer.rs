@@ -193,6 +193,95 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
 
         Ok(mapping)
     }
+
+    /// Import shared assets (brush.png and cursor.png) into the EffectCraft project.
+    ///
+    /// # Arguments
+    /// * `ecproj_path` - Path to EffectCraft project
+    /// * `assets_dir` - Directory containing `crates/shared/assets`
+    ///
+    /// # Returns
+    /// Map from asset name to EffectCraft item id.
+    fn import_shared_assets(
+        &self,
+        ecproj_path: &Path,
+        assets_dir: &Path,
+    ) -> Result<HashMap<String, u32>, CompositorDomainError> {
+        let mut mapping: HashMap<String, u32> = HashMap::new();
+        
+        for asset_name in ["brush.png", "cursor.png"] {
+            let asset_path = assets_dir.join(asset_name);
+            if asset_path.exists() {
+                let item_id = self.import_media(
+                    ecproj_path,
+                    &asset_path,
+                    "image",
+                    false, // don't add to comp yet
+                )?;
+                mapping.insert(asset_name.to_owned(), item_id);
+            }
+        }
+        
+        Ok(mapping)
+    }
+
+    /// Import PSD and shared assets together.
+    ///
+    /// # Arguments
+    /// * `ecproj_path` - Path to EffectCraft project
+    /// * `psd_path` - Path to PSD file
+    /// * `assets_dir` - Directory containing shared assets
+    ///
+    /// # Returns
+    /// Map from layer name to EffectCraft layer id.
+    fn import_psd_with_shared_assets(
+        &self,
+        ecproj_path: &Path,
+        psd_path: &Path,
+        assets_dir: &Path,
+    ) -> Result<HashMap<String, u32>, CompositorDomainError> {
+        // 1) Import PSD layers
+        let mut psd_mapping = self.import_psd_layers(ecproj_path, psd_path)?;
+        
+        // 2) Import shared assets
+        let assets = self.import_shared_assets(ecproj_path, assets_dir)?;
+        
+        // 3) Add brush.png and cursor.png as image layers to main comp
+        for (asset_name, item_id) in assets {
+            let add_res = self.run_effectcraft(
+                ecproj_path,
+                &[
+                    "exec",
+                    "layer.addItem",
+                    "--params",
+                    &format!("{{\"item\": {item_id}}}"),
+                ],
+            )?;
+            let layer_id = add_res
+                .get("result")
+                .and_then(|v| v.get("id"))
+                .and_then(|v| v.as_u64())
+                .or_else(|| add_res.get("id").and_then(|v| v.as_u64()))
+                .ok_or_else(|| {
+                    CompositorDomainError::Validation(format!(
+                        "EffectCraft layer.addItem returned no layer id for asset {asset_name}"
+                    ))
+                })? as u32;
+            let _ = self.enable_layer_switches(ecproj_path, layer_id);
+            let _ = self.run_effectcraft(
+                ecproj_path,
+                &[
+                    "exec",
+                    "layer.rename",
+                    "--params",
+                    &format!("{{\"layers\": [{layer_id}], \"name\": \"{}\"}}", asset_name.replace(".png", "")),
+                ],
+            );
+            psd_mapping.insert(asset_name, layer_id);
+        }
+        
+        Ok(psd_mapping)
+    }
 }
 
 // ─── Block 3: Module Helpers ──────────────────────────────────────────────────
@@ -224,9 +313,7 @@ impl CapabilitiesCompositorEffectcraftImporter {
                 "exec",
                 "layer.setSwitch",
                 "--params",
-                &format!(
-                    "{{\"layers\": [{layer_id}], \"switch\": \"motionBlur\", \"value\": true}}"
-                ),
+                &format!("{{\"layers\": [{layer_id}], \"switch\": \"motionBlur\", \"value\": true}}"),
             ],
         );
         Ok(())
@@ -240,7 +327,6 @@ impl CapabilitiesCompositorEffectcraftImporter {
         let mut cmd = Command::new("effectcraft-cli");
         cmd.arg("--project").arg(ecproj_path);
         cmd.args(args);
-        // Persist project state for mutating exec commands.
         if args.first().copied() == Some("exec") {
             cmd.arg("--save-as").arg(ecproj_path);
         }

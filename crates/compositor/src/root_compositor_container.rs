@@ -6,7 +6,9 @@
 
 use std::sync::Arc;
 
+use crate::capabilities_compositor_brush_keyframe::CapabilitiesCompositorEffectcraftBrushKeyframe;
 use crate::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera;
+use crate::capabilities_compositor_drag_keyframe::CapabilitiesCompositorEffectcraftDragKeyframe;
 use crate::capabilities_compositor_importer::CapabilitiesCompositorEffectcraftImporter;
 use crate::capabilities_compositor_keyframe::CapabilitiesCompositorEffectcraftKeyframe;
 use crate::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
@@ -14,7 +16,8 @@ use crate::capabilities_compositor_setup::CapabilitiesCompositorEffectcraftSetup
 use crate::capabilities_compositor_timeline::CapabilitiesCompositorEffectcraftTimeline;
 use crate::contract_compositor_aggregate::{CompositorAggregate, CompositorDependencies};
 use crate::contract_compositor_protocol::{
-    ICompositorEffectcraftCameraProtocol, ICompositorEffectcraftImporterProtocol,
+    ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftCameraProtocol,
+    ICompositorEffectcraftDragKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
     ICompositorEffectcraftKeyframeProtocol, ICompositorEffectcraftMaskRevealProtocol,
     ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
 };
@@ -27,6 +30,8 @@ pub struct CompositorContainer {
     effectcraft_keyframe: Arc<dyn ICompositorEffectcraftKeyframeProtocol>,
     effectcraft_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
     effectcraft_mask_reveal: Arc<dyn ICompositorEffectcraftMaskRevealProtocol>,
+    effectcraft_brush_keyframe: Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol>,
+    effectcraft_drag_keyframe: Arc<dyn ICompositorEffectcraftDragKeyframeProtocol>,
 }
 
 impl CompositorContainer {
@@ -40,6 +45,10 @@ impl CompositorContainer {
             effectcraft_keyframe: Arc::new(CapabilitiesCompositorEffectcraftKeyframe::new()),
             effectcraft_camera: Arc::new(CapabilitiesCompositorEffectcraftCamera::new()),
             effectcraft_mask_reveal: Arc::new(CapabilitiesCompositorEffectcraftMaskReveal::new()),
+            effectcraft_brush_keyframe: Arc::new(
+                CapabilitiesCompositorEffectcraftBrushKeyframe::new(),
+            ),
+            effectcraft_drag_keyframe: Arc::new(CapabilitiesCompositorEffectcraftDragKeyframe::new()),
         }
     }
 
@@ -59,6 +68,24 @@ impl CompositorContainer {
     #[must_use]
     pub fn effectcraft_timeline(&self) -> &Arc<dyn ICompositorEffectcraftTimelineProtocol> {
         &self.effectcraft_timeline
+    }
+
+    /// Return the EffectCraft mask reveal capability.
+    #[must_use]
+    pub fn effectcraft_mask_reveal(&self) -> &Arc<dyn ICompositorEffectcraftMaskRevealProtocol> {
+        &self.effectcraft_mask_reveal
+    }
+
+    /// Return the EffectCraft brush keyframe capability.
+    #[must_use]
+    pub fn effectcraft_brush_keyframe(&self) -> &Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol> {
+        &self.effectcraft_brush_keyframe
+    }
+
+    /// Return the EffectCraft drag keyframe capability.
+    #[must_use]
+    pub fn effectcraft_drag_keyframe(&self) -> &Arc<dyn ICompositorEffectcraftDragKeyframeProtocol> {
+        &self.effectcraft_drag_keyframe
     }
 
     /// Return the EffectCraft keyframe capability.
