@@ -3,7 +3,9 @@
 //! Provides deterministic camera state computation and world-space anchoring
 /// that downstream EffectCraft adapters consume.
 use crate::contract_animator_protocol::ICameraProjectionProtocol;
-use crate::taxonomy_animator_camera_vo::{CameraMotion, CameraState};
+use crate::taxonomy_animator_camera_vo::{
+    CameraMotion, CameraState, CameraTransformKeyframe,
+};
 use crate::taxonomy_animator_canvas_vo::CameraFramingConfig;
 use crate::taxonomy_animator_constant::{
     DEFAULT_CAMERA_DISTANCE, DEFAULT_FOCAL_LENGTH, OUTPUT_SIZE_ERROR,
@@ -32,7 +34,7 @@ pub struct CapabilitiesCameraProjection {
 // ─── Block 2: Module Contract ────────────────────────────────────────────────
 
 impl ICameraProjectionProtocol for CapabilitiesCameraProjection {
-    fn compute_frame_camera_state(
+    fn compute_frame_camera_transform(
         &self,
         manifest_layers: &[Value],
         layer_images: &HashMap<String, ((u32, u32, u32, u32), std::sync::Arc<image::RgbaImage>)>,
@@ -40,7 +42,7 @@ impl ICameraProjectionProtocol for CapabilitiesCameraProjection {
         frame_index: usize,
         framing: &CameraFramingConfig,
         timeline: Option<&crate::taxonomy_animator_camera_vo::CameraTimeline>,
-    ) -> Result<CameraState, AnimatorDomainError> {
+    ) -> Result<CameraTransformKeyframe, AnimatorDomainError> {
         let resolved_framing = CameraFramingConfig {
             target_center: if framing.target_center.0 > 0.0 && framing.target_center.1 > 0.0 {
                 framing.target_center
@@ -62,7 +64,7 @@ impl ICameraProjectionProtocol for CapabilitiesCameraProjection {
             },
             ..*framing
         };
-        Ok(compute_cam(
+        let state = compute_cam(
             manifest_layers,
             layer_images,
             animator_layers,
@@ -70,15 +72,27 @@ impl ICameraProjectionProtocol for CapabilitiesCameraProjection {
             &resolved_framing,
             ease_f32,
             timeline,
-        ))
+        );
+        let zoom = resolved_framing.camera_distance / state.position.z.max(1e-6);
+        Ok(CameraTransformKeyframe {
+            frame_index,
+            position: state.position,
+            target: state.target,
+            up: state.up,
+            pan_x: state.target.x,
+            pan_y: state.target.y,
+            tilt_x_degrees: 0.0,
+            tilt_y_degrees: 0.0,
+            zoom: zoom.clamp(1e-6, f32::MAX),
+        })
     }
 
-    fn camera_state_from_motion(
+    fn camera_transform_from_motion(
         &self,
         frame_index: usize,
         motion: &CameraMotion,
         output_size: (u32, u32),
-    ) -> Result<CameraState, AnimatorDomainError> {
+    ) -> Result<CameraTransformKeyframe, AnimatorDomainError> {
         validate_positive_size(
             (output_size.0 as f32, output_size.1 as f32),
             OUTPUT_SIZE_ERROR,
@@ -102,13 +116,17 @@ impl ICameraProjectionProtocol for CapabilitiesCameraProjection {
             distance * pitch.sin(),
             horizontal_distance * yaw.cos(),
         );
-        Ok(CameraState {
-            position: target.add(&offset),
+        let position = target.add(&offset);
+        Ok(CameraTransformKeyframe {
+            frame_index,
+            position,
             target,
             up: Vector3::new(0.0, pitch.cos(), pitch.sin()),
-            focal_length: self.default_focal_length,
-            near_clip: 10.0,
-            far_clip: (distance * 20.0).max(10_000.0),
+            pan_x: pose.pan_x,
+            pan_y: pose.pan_y,
+            tilt_x_degrees: pose.tilt_x_degrees,
+            tilt_y_degrees: pose.tilt_y_degrees,
+            zoom: pose.zoom,
         })
     }
 

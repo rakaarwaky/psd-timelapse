@@ -1,20 +1,23 @@
 //! Coordinate the Scripting-to-Animator manifest transformation.
 //!
-//! The agent owns the `AnimatorAggregate` surface and delegates per-stage verbs
-//! to the injected `IAnimatorProtocol` capability (AES402/AES405). It holds a
-//! single public `capability` seam, matching the Python orchestrator
-//! (`modules/animator/src/agent_animator_orchestrator.py` holds only
-//! `_capability`). Downstream composition roots swap the capability's
-//! subsystems by constructing the capability from custom protocols (see
-//! `build_animator_orchestrator`), not through this agent.
+//! The agent owns the `AnimatorAggregate` surface. `orchestrate` delegates to
+//! the injected `IAnimatorProtocol` capability; the individual per-stage verbs
+//! (read, calculate, write) call their subsystem protocols directly.
+//!
+//! AES405-11: the agent holds a single subsystem capability plus the injected
+//! per-capability seams the orchestrator dispatches to. Custom protocols are
+//! wired into the capability, not duplicated here as storage-only fields.
 
 use std::sync::Arc;
 
 use psd_scripting::ScriptingManifest;
 use psd_shared::taxonomy_common_vo::FilePath;
 
+use crate::capabilities_animator_runner::AnimatorCapability;
 use crate::contract_animator_aggregate::AnimatorAggregate;
-use crate::contract_animator_protocol::IAnimatorProtocol;
+use crate::contract_animator_protocol::{
+    IAnimateBrushProtocol, IAnimatorProtocol, IDragPathGeneratorProtocol, IManifestWriterProtocol,
+};
 use crate::taxonomy_animator_error::{AnimatorDomainError, AnimatorError};
 use crate::taxonomy_animator_vo::{
     AnimatorManifestVO, AnimatorOperationVO, AnimatorRequestVO, AnimatorResponseVO,
@@ -25,13 +28,15 @@ use crate::taxonomy_animator_vo::{
 /// Single entry point over the Animator feature.
 ///
 /// AES402 shape: the aggregate surface is exactly one `execute` method,
-/// dispatching on the request operation and delegating to the injected
-/// protocol capability. AES405-11: the agent keeps a single subsystem
-/// capability (matching Python's `_capability`); custom protocols are wired
-/// into the capability, not duplicated here as storage-only fields.
+/// dispatching on the request operation. AES405-11: the agent keeps a single
+/// subsystem capability plus the injected per-capability seams.
 pub struct AnimatorOrchestrator {
-    /// Read / calculate / orchestrate seam.
-    pub capability: Arc<dyn IAnimatorProtocol>,
+    /// Subsystem protocols dispatched to by per-stage verbs.
+    manifest_writer: Arc<dyn IManifestWriterProtocol>,
+    brush_animator: Arc<dyn IAnimateBrushProtocol>,
+    drag_animator: Arc<dyn IDragPathGeneratorProtocol>,
+    /// Orchestration seam.
+    capability: Arc<dyn IAnimatorProtocol>,
 }
 
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
@@ -41,7 +46,6 @@ impl AnimatorAggregate for AnimatorOrchestrator {
         &self,
         request: AnimatorRequestVO,
     ) -> Result<AnimatorResponseVO, AnimatorDomainError> {
-        let cap = &self.capability;
         match request.operation {
             AnimatorOperationVO::ReadManifest => {
                 let manifest_path = request.manifest_path.clone().ok_or_else(|| {
@@ -49,7 +53,7 @@ impl AnimatorAggregate for AnimatorOrchestrator {
                         "read_manifest requires manifest_path",
                     ))
                 })?;
-                let read_value = cap.read_manifest(manifest_path)?;
+                let read_value = self.manifest_writer.read_scripting_manifest(manifest_path)?;
                 Ok(AnimatorResponseVO::new(AnimatorOperationVO::ReadManifest)
                     .with_scripting_manifest(read_value))
             }
@@ -59,7 +63,7 @@ impl AnimatorAggregate for AnimatorOrchestrator {
                         "calculate_timeline requires scripting_manifest",
                     ))
                 })?;
-                let timeline_value = cap.calculate_timeline(&manifest, None)?;
+                let timeline_value = self.calculate_timeline(&manifest)?;
                 Ok(
                     AnimatorResponseVO::new(AnimatorOperationVO::CalculateTimeline)
                         .with_animator_manifest(timeline_value),
@@ -71,7 +75,7 @@ impl AnimatorAggregate for AnimatorOrchestrator {
                         "write_manifest requires animator_manifest",
                     ))
                 })?;
-                let write_path = cap.write_manifest(
+                let write_path = self.write_manifest(
                     &animator_manifest,
                     request.output_path.as_ref(),
                     request.psd_path.as_ref(),
@@ -85,7 +89,7 @@ impl AnimatorAggregate for AnimatorOrchestrator {
                         "orchestrate requires manifest_path",
                     ))
                 })?;
-                let orch_path = cap.orchestrate(
+                let orch_path = self.capability.orchestrate(
                     manifest_path,
                     request.output_path.as_ref(),
                     request.psd_path.as_ref(),
@@ -101,10 +105,20 @@ impl AnimatorAggregate for AnimatorOrchestrator {
 // ─── Block 3: Module Helpers ────────────────────────────────────────────────
 
 impl AnimatorOrchestrator {
-    /// Construct an `AnimatorOrchestrator` from the single injected capability protocol.
+    /// Construct an `AnimatorOrchestrator` from its injected subsystem protocols.
     #[must_use]
-    pub fn new(capability: Arc<dyn IAnimatorProtocol>) -> Self {
-        Self { capability }
+    pub fn new(
+        manifest_writer: Arc<dyn IManifestWriterProtocol>,
+        brush_animator: Arc<dyn IAnimateBrushProtocol>,
+        drag_animator: Arc<dyn IDragPathGeneratorProtocol>,
+        capability: Arc<dyn IAnimatorProtocol>,
+    ) -> Self {
+        Self {
+            manifest_writer,
+            brush_animator,
+            drag_animator,
+            capability,
+        }
     }
 
     /// Read one typed, bounds-bearing Scripting manifest.
@@ -112,7 +126,7 @@ impl AnimatorOrchestrator {
         &self,
         file_path: FilePath,
     ) -> Result<ScriptingManifest, AnimatorDomainError> {
-        self.capability.read_manifest(file_path)
+        self.manifest_writer.read_scripting_manifest(file_path)
     }
 
     /// Generate geometry-aware keyframes while preserving layer metadata.
@@ -120,7 +134,7 @@ impl AnimatorOrchestrator {
         &self,
         manifest: &ScriptingManifest,
     ) -> Result<AnimatorManifestVO, AnimatorDomainError> {
-        self.capability.calculate_timeline(manifest, None)
+        self.calculate_timeline_with_progress(manifest, None)
     }
 
     /// Generate geometry-aware keyframes while reporting per-layer progress.
@@ -129,8 +143,12 @@ impl AnimatorOrchestrator {
         manifest: &ScriptingManifest,
         progress_callback: Option<&crate::contract_animator_protocol::ProgressCallback>,
     ) -> Result<AnimatorManifestVO, AnimatorDomainError> {
-        self.capability
-            .calculate_timeline(manifest, progress_callback)
+        let capability = AnimatorCapability::new(
+            Arc::clone(&self.manifest_writer),
+            Arc::clone(&self.drag_animator),
+            Arc::clone(&self.brush_animator),
+        );
+        capability.calculate_timeline(manifest, progress_callback)
     }
 
     /// Write one generated Animator manifest.
@@ -140,8 +158,12 @@ impl AnimatorOrchestrator {
         output_path: Option<&FilePath>,
         psd_path: Option<&FilePath>,
     ) -> Result<FilePath, AnimatorDomainError> {
-        self.capability
-            .write_manifest(animator_manifest, output_path, psd_path)
+        self.manifest_writer.create_animator_manifest(
+            animator_manifest,
+            output_path,
+            psd_path,
+            None,
+        )
     }
 
     /// Run read, geometry-aware calculation, and write in order.
@@ -151,8 +173,7 @@ impl AnimatorOrchestrator {
         output_path: Option<&FilePath>,
         psd_path: Option<&FilePath>,
     ) -> Result<FilePath, AnimatorDomainError> {
-        self.capability
-            .orchestrate(manifest_path, output_path, psd_path, None)
+        self.capability.orchestrate(manifest_path, output_path, psd_path, None)
     }
 
     /// Run read, geometry-aware calculation, and write while reporting progress.

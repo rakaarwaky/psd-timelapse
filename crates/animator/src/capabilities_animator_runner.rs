@@ -1,9 +1,9 @@
 //! Animator capability implementing the `IAnimatorProtocol` seam.
 //!
-//! Owns the per-stage verb implementations (read, calculate, write, orchestrate)
-//! that `AnimatorOrchestrator::execute` delegates to. Wires sibling capabilities
-//! strictly through protocol trait objects (AES201 #8: no capability-to-capability
-//! imports within the crate).
+//! Delegates every per-stage verb to the three injected subsystem protocols
+//! (AES201 #8: no capability-to-capability imports within the crate).
+//! `IAnimatorProtocol` exposes only `orchestrate`; the orchestrator calls
+//! the subsystem protocols directly for individual stage verbs.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -17,7 +17,9 @@ use crate::contract_animator_protocol::{
     IAnimateBrushProtocol, IAnimatorProtocol, IDragPathGeneratorProtocol, IManifestWriterProtocol,
     ProgressCallback,
 };
-use crate::taxonomy_animator_camera_vo::{CameraKeyframe, CameraMotion};
+use crate::taxonomy_animator_camera_vo::{
+    CameraKeyframe, CameraMotion, CameraTransformKeyframe,
+};
 use crate::taxonomy_animator_canvas_vo::{CameraFramingConfig, CanvasMapping};
 use crate::taxonomy_animator_constant::{
     ANIMATION_TYPE_BRUSH, ANIMATION_TYPE_DRAG, ANIMATION_TYPE_NONE, BG_FADE_ENABLED,
@@ -37,7 +39,7 @@ use crate::utility_motion_quality::motion_quality_issues;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
-/// Per-stage Animator verbs: read, calculate, write, orchestrate.
+/// Per-stage Animator verbs delegated to subsystem protocols.
 pub struct AnimatorCapability {
     manifest_writer: Arc<dyn IManifestWriterProtocol>,
     drag_animator: Arc<dyn IDragPathGeneratorProtocol>,
@@ -47,11 +49,44 @@ pub struct AnimatorCapability {
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
 
 impl IAnimatorProtocol for AnimatorCapability {
-    fn read_manifest(&self, file_path: FilePath) -> Result<ScriptingManifest, AnimatorDomainError> {
-        self.manifest_writer.read_scripting_manifest(file_path)
+    fn orchestrate(
+        &self,
+        manifest_path: FilePath,
+        output_path: Option<&FilePath>,
+        psd_path: Option<&FilePath>,
+        progress_callback: Option<&ProgressCallback>,
+    ) -> Result<FilePath, AnimatorDomainError> {
+        let scripting_manifest = self.read_manifest(&manifest_path)?;
+        let animator_manifest = self.calculate_timeline(&scripting_manifest, progress_callback)?;
+        let resolved_psd_path: Option<FilePath> = psd_path
+            .cloned()
+            .or_else(|| scripting_manifest.psd_path.clone().map(FilePath::new));
+        self.write_manifest(&animator_manifest, output_path, resolved_psd_path.as_ref())
+    }
+}
+
+// ─── Block 3: Module Helpers ────────────────────────────────────────────────
+
+impl AnimatorCapability {
+    /// Construct an `AnimatorCapability` from its three injected capability protocols.
+    #[must_use]
+    pub fn new(
+        manifest_writer: Arc<dyn IManifestWriterProtocol>,
+        drag_animator: Arc<dyn IDragPathGeneratorProtocol>,
+        brush_animator: Arc<dyn IAnimateBrushProtocol>,
+    ) -> Self {
+        Self {
+            manifest_writer,
+            drag_animator,
+            brush_animator,
+        }
     }
 
-    fn calculate_timeline(
+    fn read_manifest(&self, file_path: &FilePath) -> Result<ScriptingManifest, AnimatorDomainError> {
+        self.manifest_writer.read_scripting_manifest(file_path.clone())
+    }
+
+    pub fn calculate_timeline(
         &self,
         manifest: &ScriptingManifest,
         progress_callback: Option<&ProgressCallback>,
@@ -93,9 +128,6 @@ impl IAnimatorProtocol for AnimatorCapability {
                     );
                 }
                 ANIMATION_TYPE_NONE => {
-                    // BG_FADE_ENABLED off: a `none` layer has no keyframes and keeps
-                    // its Photoshop opacity on every frame, so shot boundaries are
-                    // a hard cut.  See taxonomy_animator_constant for the rationale.
                     if BG_FADE_ENABLED {
                         motion_keyframes =
                             generate_bg_fade_keyframes(manifest, &layer.id, full_start, full_end);
@@ -173,6 +205,14 @@ impl IAnimatorProtocol for AnimatorCapability {
             animator_layers_json.insert(id.clone(), value);
         }
 
+        let mut camera_transform_keyframes: Vec<CameraTransformKeyframe> =
+            Vec::with_capacity(
+                manifest
+                    .total_frames
+                    .saturating_sub(1)
+                    .try_into()
+                    .unwrap_or(usize::MAX),
+            );
         let mut camera_keyframes: Vec<CameraKeyframe> = Vec::with_capacity(
             manifest
                 .total_frames
@@ -193,6 +233,11 @@ impl IAnimatorProtocol for AnimatorCapability {
             let keyframe =
                 keyframe_from_camera_state(frame_index as usize, &camera_state, &framing);
             camera_keyframes.push(keyframe);
+            camera_transform_keyframes.push(transform_keyframe_from_camera_state(
+                frame_index as usize,
+                &camera_state,
+                &framing,
+            ));
         }
 
         let camera_motion = CameraMotion::new(camera_keyframes.clone()).ok();
@@ -208,7 +253,8 @@ impl IAnimatorProtocol for AnimatorCapability {
             Some(camera_keyframes),
             camera_motion,
             Some(framing),
-        ))
+        )
+        .with_camera_transform_keyframes(Some(camera_transform_keyframes)))
     }
 
     fn write_manifest(
@@ -217,45 +263,16 @@ impl IAnimatorProtocol for AnimatorCapability {
         output_path: Option<&FilePath>,
         psd_path: Option<&FilePath>,
     ) -> Result<FilePath, AnimatorDomainError> {
-        self.manifest_writer.create_animator_manifest(
+        let animator_path = self.manifest_writer.create_animator_manifest(
             animator_manifest,
             output_path,
             psd_path,
             None,
-        )
-    }
-
-    fn orchestrate(
-        &self,
-        manifest_path: FilePath,
-        output_path: Option<&FilePath>,
-        psd_path: Option<&FilePath>,
-        progress_callback: Option<&ProgressCallback>,
-    ) -> Result<FilePath, AnimatorDomainError> {
-        let scripting_manifest = self.read_manifest(manifest_path)?;
-        let animator_manifest = self.calculate_timeline(&scripting_manifest, progress_callback)?;
-        let resolved_psd_path: Option<FilePath> = psd_path
-            .cloned()
-            .or_else(|| scripting_manifest.psd_path.clone().map(FilePath::new));
-        self.write_manifest(&animator_manifest, output_path, resolved_psd_path.as_ref())
-    }
-}
-
-// ─── Block 3: Module Helpers ────────────────────────────────────────────────
-
-impl AnimatorCapability {
-    /// Construct an `AnimatorCapability` from its three injected capability protocols.
-    #[must_use]
-    pub fn new(
-        manifest_writer: Arc<dyn IManifestWriterProtocol>,
-        drag_animator: Arc<dyn IDragPathGeneratorProtocol>,
-        brush_animator: Arc<dyn IAnimateBrushProtocol>,
-    ) -> Self {
-        Self {
-            manifest_writer,
-            drag_animator,
-            brush_animator,
-        }
+        )?;
+        let _camera_path = self
+            .manifest_writer
+            .create_camera_manifest(animator_manifest, output_path, psd_path, None)?;
+        Ok(animator_path)
     }
 }
 
@@ -334,4 +351,26 @@ fn keyframe_from_camera_state(
         zoom.clamp(1e-6, f32::MAX),
     )
     .expect("zoom clamped to positive finite")
+}
+
+/// Convert a sampled `CameraState` into a `CameraTransformKeyframe` carrying
+/// world-space position, look-at target, and pan/tilt/zoom transform.
+#[must_use]
+fn transform_keyframe_from_camera_state(
+    frame_index: usize,
+    camera_state: &crate::taxonomy_animator_camera_vo::CameraState,
+    framing: &CameraFramingConfig,
+) -> CameraTransformKeyframe {
+    let zoom = framing.camera_distance / camera_state.position.z.max(1e-6);
+    CameraTransformKeyframe {
+        frame_index,
+        position: camera_state.position,
+        target: camera_state.target,
+        up: camera_state.up,
+        pan_x: camera_state.target.x,
+        pan_y: camera_state.target.y,
+        tilt_x_degrees: 0.0,
+        tilt_y_degrees: 0.0,
+        zoom: zoom.clamp(1e-6, f32::MAX),
+    }
 }

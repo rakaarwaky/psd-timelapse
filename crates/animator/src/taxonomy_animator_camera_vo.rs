@@ -121,6 +121,75 @@ impl CameraKeyframe {
     }
 }
 
+/// Transform keyframe for a 3D camera: position, target, up, pan/tilt, zoom.
+///
+/// Represents the camera's world-space transformation applied at a frame:
+/// - `position` – camera world position (scene coordinates)
+/// - `target`   – look-at target point (where the camera points)
+/// - `up`       – local up vector
+/// - `pan_x/pan_y` – horizontal pan (scene units)
+/// - `tilt_x_degrees/tilt_y_degrees` – pitch/yaw (rotation around vertical axis)
+/// - `zoom`     – effective focal distance divisor (scale)
+#[derive(Debug, Clone, Copy, Default, PartialEq, PartialOrd, Serialize, Deserialize)]
+pub struct CameraTransformKeyframe {
+    /// Frame index this pose applies to.
+    pub frame_index: usize,
+    /// World position of the camera.
+    pub position: Vector3,
+    /// Look-at target point.
+    pub target: Vector3,
+    /// Local up direction.
+    pub up: Vector3,
+    /// Horizontal pan in scene units.
+    pub pan_x: f32,
+    /// Vertical pan in scene units.
+    pub pan_y: f32,
+    /// Pitch tilt in degrees.
+    pub tilt_x_degrees: f32,
+    /// Yaw tilt in degrees.
+    pub tilt_y_degrees: f32,
+    /// Zoom factor (distance divisor).
+    pub zoom: f32,
+}
+
+impl CameraTransformKeyframe {
+    /// Construct a keyframe, validating invariants.
+    pub fn new(
+        frame_index: usize,
+        position: Vector3,
+        target: Vector3,
+        up: Vector3,
+        pan_x: f32,
+        pan_y: f32,
+        tilt_x_degrees: f32,
+        tilt_y_degrees: f32,
+        zoom: f32,
+    ) -> Result<Self, String> {
+        if !pan_x.is_finite()
+            || !pan_y.is_finite()
+            || !tilt_x_degrees.is_finite()
+            || !tilt_y_degrees.is_finite()
+            || !zoom.is_finite()
+        {
+            return Err("Camera keyframe values must be finite".to_owned());
+        }
+        if zoom <= 0.0 {
+            return Err("Camera keyframe zoom must be positive".to_owned());
+        }
+        Ok(Self {
+            frame_index,
+            position,
+            target,
+            up,
+            pan_x,
+            pan_y,
+            tilt_x_degrees,
+            tilt_y_degrees,
+            zoom,
+        })
+    }
+}
+
 /// Ordered camera keyframes with deterministic linear interpolation.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CameraMotion {

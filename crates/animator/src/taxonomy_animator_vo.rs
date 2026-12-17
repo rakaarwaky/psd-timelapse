@@ -265,6 +265,12 @@ pub struct AnimatorManifestVO {
     /// Camera framing geometry used to compute the track.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub camera_framing_config: Option<crate::taxonomy_animator_canvas_vo::CameraFramingConfig>,
+    /// Per-frame camera transform keyframes (position, rotation, zoom) for
+    /// writing the standalone camera-manifest.json. Kept in memory for the
+    /// writer; not part of the animator-manifest.json contract.
+    #[serde(default, skip_serializing)]
+    pub camera_transform_keyframes:
+        Option<Vec<crate::taxonomy_animator_camera_vo::CameraTransformKeyframe>>,
 }
 
 impl AnimatorManifestVO {
@@ -284,6 +290,7 @@ impl AnimatorManifestVO {
             camera_keyframes: None,
             camera_motion: None,
             camera_framing_config: None,
+            camera_transform_keyframes: None,
         }
     }
 
@@ -303,6 +310,19 @@ impl AnimatorManifestVO {
             camera_keyframes,
             camera_motion,
             camera_framing_config,
+            ..self
+        }
+    }
+
+    /// Set the per-frame camera transform keyframes written to the
+    /// standalone camera manifest.
+    #[must_use]
+    pub fn with_camera_transform_keyframes(
+        self,
+        keyframes: Option<Vec<crate::taxonomy_animator_camera_vo::CameraTransformKeyframe>>,
+    ) -> Self {
+        Self {
+            camera_transform_keyframes: keyframes,
             ..self
         }
     }

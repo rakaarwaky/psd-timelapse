@@ -14,7 +14,9 @@ use psd_shared::Vector3;
 use psd_shared::taxonomy_common_vo::{FilePath, Rect2D};
 use serde_json::Value;
 
-use crate::taxonomy_animator_camera_vo::{CameraMotion, CameraState, CameraTimeline};
+use crate::taxonomy_animator_camera_vo::{
+    CameraMotion, CameraState, CameraTimeline, CameraTransformKeyframe,
+};
 use crate::taxonomy_animator_canvas_vo::{CameraFramingConfig, CanvasMapping, CanvasRect};
 use crate::taxonomy_animator_vo::{
     AnimatorManifestVO, BrushKeyframeVO, DragKeyframeVO, FrameRangeVO, MotionKeyframeVO,
@@ -70,6 +72,19 @@ pub trait IManifestWriterProtocol: Send + Sync {
         psd_path: Option<&FilePath>,
         run_timestamp: Option<&str>,
     ) -> Result<FilePath, crate::taxonomy_animator_error::AnimatorDomainError>;
+
+    /// Persist the standalone camera manifest (`camera-manifest.json`) from the
+    /// Animator manifest's camera transform keyframes (position, rotation, scale).
+    ///
+    /// Returns the written path. Errors when the manifest carries no camera
+    /// transform keyframes.
+    fn create_camera_manifest(
+        &self,
+        manifest: &AnimatorManifestVO,
+        output_path: Option<&FilePath>,
+        psd_path: Option<&FilePath>,
+        run_timestamp: Option<&str>,
+    ) -> Result<FilePath, crate::taxonomy_animator_error::AnimatorDomainError>;
 }
 
 /// Per-stage verbs the Animator aggregate dispatches onto.
@@ -77,27 +92,6 @@ pub trait IManifestWriterProtocol: Send + Sync {
 pub use crate::taxonomy_animator_vo::ProgressCallback;
 
 pub trait IAnimatorProtocol: Send + Sync {
-    /// Read the upstream Scripting manifest.
-    fn read_manifest(
-        &self,
-        file_path: FilePath,
-    ) -> Result<ScriptingManifest, crate::taxonomy_animator_error::AnimatorDomainError>;
-
-    /// Generate deterministic Animator keyframes from one manifest.
-    fn calculate_timeline(
-        &self,
-        manifest: &ScriptingManifest,
-        progress_callback: Option<&ProgressCallback>,
-    ) -> Result<AnimatorManifestVO, crate::taxonomy_animator_error::AnimatorDomainError>;
-
-    /// Persist the Animator manifest for Compositor consumption.
-    fn write_manifest(
-        &self,
-        animator_manifest: &AnimatorManifestVO,
-        output_path: Option<&FilePath>,
-        psd_path: Option<&FilePath>,
-    ) -> Result<FilePath, crate::taxonomy_animator_error::AnimatorDomainError>;
-
     /// Run read, calculate, and write in order.
     fn orchestrate(
         &self,
@@ -132,7 +126,7 @@ pub trait ICanvasMappingProtocol: Send + Sync {
 /// Camera projection protocol — deterministic camera state computation and
 /// world-space anchoring for EffectCraft camera application.
 pub trait ICameraProjectionProtocol: Send + Sync {
-    /// Compute dynamic tracking camera state for a frame from the full manifest.
+    /// Compute dynamic tracking camera transform for a frame from the full manifest.
     ///
     /// # Arguments
     /// * `manifest_layers` - Scripting manifest layers with bounds and animation metadata.
@@ -142,8 +136,8 @@ pub trait ICameraProjectionProtocol: Send + Sync {
     /// * `framing` - Camera framing configuration for the scene.
     /// * `timeline` - Pre-built scene-scoped camera timeline (optional; builds inline if omitted).
     ///
-    /// Returns the sampled `CameraState` for the frame.
-    fn compute_frame_camera_state(
+    /// Returns the sampled `CameraTransformKeyframe` for the frame.
+    fn compute_frame_camera_transform(
         &self,
         manifest_layers: &[Value],
         layer_images: &HashMap<String, ((u32, u32, u32, u32), Arc<RgbaImage>)>,
@@ -151,22 +145,22 @@ pub trait ICameraProjectionProtocol: Send + Sync {
         frame_index: usize,
         framing: &CameraFramingConfig,
         timeline: Option<&CameraTimeline>,
-    ) -> Result<CameraState, crate::taxonomy_animator_error::AnimatorDomainError>;
+    ) -> Result<CameraTransformKeyframe, crate::taxonomy_animator_error::AnimatorDomainError>;
 
-    /// Sample camera state from a pre-computed `CameraMotion` sequence.
+    /// Sample camera transform from a pre-computed `CameraMotion` sequence.
     ///
     /// # Arguments
     /// * `frame_index` - Zero-based frame index.
     /// * `motion` - Validated camera keyframe sequence.
     /// * `output_size` - Target output `(width, height)`.
     ///
-    /// Returns a `CameraState` interpolated from the motion keyframes.
-    fn camera_state_from_motion(
+    /// Returns a `CameraTransformKeyframe` interpolated from the motion keyframes.
+    fn camera_transform_from_motion(
         &self,
         frame_index: usize,
         motion: &CameraMotion,
         output_size: (u32, u32),
-    ) -> Result<CameraState, crate::taxonomy_animator_error::AnimatorDomainError>;
+    ) -> Result<CameraTransformKeyframe, crate::taxonomy_animator_error::AnimatorDomainError>;
 
     /// Compute the world-space point at a layer depth under an output pixel anchor.
     ///
