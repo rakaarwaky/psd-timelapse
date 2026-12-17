@@ -48,4 +48,22 @@ pub struct CompositorDependencies {
     pub surface_digest: Arc<dyn crate::contract_compositor_protocol::ISurfaceDigestProtocol>,
     /// CPU rasterizer implementation (§5 step 2).
     pub rasterizer: Arc<dyn IRasterizerProtocol>,
+    /// EffectCraft composition setup capability.
+    pub effectcraft_setup:
+        Arc<dyn crate::contract_compositor_protocol::ICompositorEffectcraftSetupProtocol>,
+    /// EffectCraft media importer capability.
+    pub effectcraft_importer:
+        Arc<dyn crate::contract_compositor_protocol::ICompositorEffectcraftImporterProtocol>,
+    /// EffectCraft timeline capability.
+    pub effectcraft_timeline:
+        Arc<dyn crate::contract_compositor_protocol::ICompositorEffectcraftTimelineProtocol>,
+    /// EffectCraft keyframe capability.
+    pub effectcraft_keyframe:
+        Arc<dyn crate::contract_compositor_protocol::ICompositorEffectcraftKeyframeProtocol>,
+    /// EffectCraft camera capability.
+    pub effectcraft_camera:
+        Arc<dyn crate::contract_compositor_protocol::ICompositorEffectcraftCameraProtocol>,
+    /// EffectCraft render runner.
+    pub effectcraft_runner:
+        Arc<dyn crate::contract_compositor_protocol::ICompositorEffectcraftRunnerProtocol>,
 }

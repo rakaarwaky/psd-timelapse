@@ -379,6 +379,24 @@ pub trait ICompositorEffectcraftCameraProtocol: Send + Sync {
     ) -> Result<(), CompositorDomainError>;
 }
 
+/// EffectCraft render runner: drives `effectcraft-cli render` over a saved
+/// `.ecproj` and returns the encoded media path.
+pub trait ICompositorEffectcraftRunnerProtocol: Send + Sync {
+    /// Render the composition in `ecproj_path` to `output_path`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails or the
+    /// render produces no output file.
+    fn render_composition(
+        &self,
+        ecproj_path: &std::path::Path,
+        output_path: &std::path::Path,
+        comp: Option<&str>,
+        gpu: bool,
+    ) -> Result<std::path::PathBuf, CompositorDomainError>;
+}
+
 /// Contract for rasterizing one `SceneFrame` into an RGBA image (§5 step 2).
 ///
 /// Lives in `compositor` (not `render`, not `shared`): the renderer implements
