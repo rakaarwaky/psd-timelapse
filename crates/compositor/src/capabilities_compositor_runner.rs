@@ -1,15 +1,14 @@
 //! Compositor capability implementing the `ICompositorProtocol` seam.
 //!
-//! Drives the full EffectCraft pipeline: reserve a run, build scripting and
-//! animator manifests, create the EffectCraft project, import PSD layers,
-//! apply timeline and keyframe edits, and hand the `.ecproj` back to the
-//! renderer.
+//! Owns the per-stage verb implementations (`prepare_scene`, `iter_frames`,
+//! `cancel`) that the agent's `execute` dispatch arm delegates to.
 //!
-//! AES402: the agent keeps only the aggregate surface; this capability owns
-//! the per-stage verbs (`prepare_scene`, `iter_frames`, `cancel`).
-//!
-//! AES201 #8: no direct capability-to-capability imports; all injected
-//! subsystems are held as `Arc<dyn Protocol>`.
+//! `prepare_scene` drives the full EffectCraft pipeline: it reserves a run,
+//! builds the scripting and animator manifests, creates the `.ecproj`,
+//! imports the PSD layers, applies per-layer timing, and returns a
+//! `CompositedSceneVO` describing the run-static scene. The frame
+//! descriptors in `iter_frames` are thin — the renderer consumes the
+//! `.ecproj` directly via `effectcraft-cli render`.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -31,11 +30,12 @@ use crate::contract_compositor_protocol::{
 };
 use crate::taxonomy_compositor_error::{CompositorDomainError, CompositorError, RunReservationError};
 use crate::taxonomy_compositor_preparation_vo::ProgressCallback;
-use crate::taxonomy_compositor_scene_vo::{CameraState, SceneFrame, SceneLayer};
-use crate::taxonomy_compositor_vo::CompositedSceneVO;
+use crate::taxonomy_compositor_scene_vo::{SceneFrame, SceneLayer};
+use crate::taxonomy_compositor_vo::{CanvasRect, CompositedSceneVO, ScreenSpaceTransform};
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
+/// Mutable run-lifecycle fields for one `CompositorCapability` instance.
 #[derive(Default)]
 struct CompositorRunState {
     active: bool,
@@ -44,6 +44,7 @@ struct CompositorRunState {
     progress_callback: Option<ProgressCallback>,
 }
 
+/// Releases the run reservation on drop.
 struct RunReservationGuard<'a> {
     state: &'a Mutex<CompositorRunState>,
 }
@@ -116,7 +117,7 @@ impl ICompositorProtocol for CompositorCapability {
         let mut frames = Vec::with_capacity(total);
         for frame_index in 0..total {
             self.ensure_not_cancelled()?;
-            frames.push(self.build_scene_frame(scene, frame_index));
+            frames.push(Self::build_scene_frame(scene, frame_index));
             self.emit_progress(
                 PipelineStage::Compositing,
                 (frame_index + 1) as u64,
@@ -133,7 +134,7 @@ impl ICompositorProtocol for CompositorCapability {
         frame_index: usize,
     ) -> Result<SceneFrame, CompositorDomainError> {
         self.ensure_not_cancelled()?;
-        Ok(self.build_scene_frame(scene, frame_index))
+        Ok(Self::build_scene_frame(scene, frame_index))
     }
 }
 
@@ -165,6 +166,16 @@ impl CompositorCapability {
             ec_brush,
             ec_drag,
             state: Mutex::new(CompositorRunState::default()),
+        }
+    }
+
+    /// Build a single frame descriptor for lazy streaming.
+    fn build_scene_frame(scene: &CompositedSceneVO, frame_index: usize) -> SceneFrame {
+        SceneFrame {
+            layers: Vec::new(),
+            camera: psd_animator::CameraState::canonical(),
+            output_size: scene.output_size,
+            frame_index: frame_index as u32,
         }
     }
 
@@ -248,10 +259,7 @@ impl CompositorCapability {
             .and_then(|s| s.to_str())
             .map(str::to_ascii_lowercase);
         if ext.as_deref() != Some("psd") {
-            let suffix = resolved
-                .extension()
-                .and_then(|s| s.to_str())
-                .unwrap_or("");
+            let suffix = resolved.extension().and_then(|s| s.to_str()).unwrap_or("");
             return Err(CompositorDomainError::Validation(format!(
                 "Unsupported PSD extension: .{suffix}. Only .psd files are supported."
             )));
@@ -259,24 +267,70 @@ impl CompositorCapability {
         Ok(resolved)
     }
 
-    fn build_scene_frame(&self, scene: &CompositedSceneVO, frame_index: usize) -> SceneFrame {
-        SceneFrame {
-            layers: vec![],
-            camera: CameraState::canonical(),
-            output_size: scene.output_size,
-            frame_index: frame_index as u32,
-        }
+    fn generate_manifests(
+        &self,
+        source_path: &Path,
+        manifest_dir: &Path,
+    ) -> Result<
+        (PathBuf, PathBuf, PathBuf, PathBuf, PathBuf),
+        CompositorDomainError,
+    > {
+        let scripting_manifest_path = manifest_dir.join("scripting-manifest.json");
+        let animator_manifest_path = manifest_dir.join("animator-manifest.json");
+        let camera_manifest_path = manifest_dir.join("camera-manifest.json");
+        let brush_manifest_path = manifest_dir.join("brush-manifest.json");
+        let drag_manifest_path = manifest_dir.join("drag-manifest.json");
+
+        let psd_str = source_path.to_string_lossy().into_owned();
+        let scripting_out = scripting_manifest_path.to_string_lossy().into_owned();
+
+        self.emit_progress(PipelineStage::Planning, 0, 0, "Building scripting manifest");
+        let scripting_req = ScriptingRequestVO {
+            operation: ScriptingOperationVO::Orchestrate,
+            psd_path: Some(PsdFilePathVO::new(psd_str.clone())),
+            output_path: Some(ManifestPathVO::new(scripting_out.clone())),
+            ..ScriptingRequestVO::default()
+        };
+        self.scripting
+            .execute(scripting_req)
+            .map_err(|err| {
+                CompositorDomainError::Compositor(CompositorError::new(err.to_string()))
+            })?;
+        self.ensure_not_cancelled()?;
+
+        self.emit_progress(
+            PipelineStage::Animating,
+            0,
+            0,
+            "Building animator manifest",
+        );
+        let animator_out = animator_manifest_path.to_string_lossy().into_owned();
+        let animator_req = AnimatorRequestVO::orchestrate(FilePath::new(scripting_out))
+            .with_output_path(FilePath::new(animator_out))
+            .with_psd_path(FilePath::new(psd_str));
+        self.animator
+            .execute(animator_req)
+            .map_err(|err| {
+                CompositorDomainError::Compositor(CompositorError::new(err.to_string()))
+            })?;
+        self.ensure_not_cancelled()?;
+
+        Ok((
+            scripting_manifest_path,
+            animator_manifest_path,
+            camera_manifest_path,
+            brush_manifest_path,
+            drag_manifest_path,
+        ))
     }
 
     fn execute_preparation(
         &self,
         psd_path: &Path,
         work_dir: &Path,
-    ) -> Result<CompositorDomainError::Output, CompositorDomainError> {
-        // 1. Validate PSD source.
+    ) -> Result<CompositedSceneVO, CompositorDomainError> {
         let source_path = Self::validate_psd_source(psd_path)?;
 
-        // 2. Create work directory structure.
         let manifest_dir = work_dir.join("manifest");
         let ecproj_path = work_dir.join("psd-timelapse.ecproj");
         std::fs::create_dir_all(&manifest_dir).map_err(|e| {
@@ -286,115 +340,83 @@ impl CompositorCapability {
             ))
         })?;
 
-        let scripting_manifest_path = manifest_dir.join("scripting-manifest.json");
-        let animator_manifest_path = manifest_dir.join("animator-manifest.json");
-        let camera_manifest_path = manifest_dir.join("camera-manifest.json");
-        let brush_manifest_path = manifest_dir.join("brush-manifest.json");
-        let drag_manifest_path = manifest_dir.join("drag-manifest.json");
+        let (
+            scripting_manifest_path,
+            animator_manifest_path,
+            camera_manifest_path,
+            brush_manifest_path,
+            drag_manifest_path,
+        ) = self.generate_manifests(&source_path, &manifest_dir)?;
 
-        // 3. Build scripting manifest.
-        self.emit_progress(
-            PipelineStage::Planning,
-            0,
-            0,
-            "Building scripting manifest",
-        );
-        let psd_str = source_path.to_string_lossy().into_owned();
-        let scripting_out = scripting_manifest_path.to_string_lossy().into_owned();
-        let scripting_req = ScriptingRequestVO {
-            operation: ScriptingOperationVO::Orchestrate,
-            psd_path: Some(PsdFilePathVO::new(psd_str.clone())),
-            output_path: Some(ManifestPathVO::new(scripting_out.clone())),
-            ..ScriptingRequestVO::default()
-        };
-        let scripting_resp = self
-            .scripting
-            .execute(scripting_req)
-            .map_err(|err| CompositorDomainError::Compositor(CompositorError::new(err.to_string())))?;
-        self.ensure_not_cancelled()?;
-
-        // 4. Build animator manifest.
-        self.emit_progress(
-            PipelineStage::Animating,
-            0,
-            0,
-            "Building animator manifest",
-        );
-        let animator_out = animator_manifest_path.to_string_lossy().into_owned();
-        let animator_req = AnimatorRequestVO::orchestrate(FilePath::new(scripting_out))
-            .with_output_path(FilePath::new(animator_out.clone()))
-            .with_psd_path(FilePath::new(psd_str.clone()));
-        self.animator
-            .execute(animator_req)
-            .map_err(|err| CompositorDomainError::Compositor(CompositorError::new(err.to_string())))?;
-        self.ensure_not_cancelled()?;
-
-        // 5. Read scripting manifest for fps and layer count.
-        let scripting_json: serde_json::Value =
-            serde_json::from_str(
-                &std::fs::read_to_string(&scripting_manifest_path).map_err(|e| {
-                    CompositorDomainError::Io(format!(
-                        "failed to read scripting manifest '{}': {e}",
-                        scripting_manifest_path.display()
-                    ))
-                })?,
-            )
-            .map_err(|e| {
+        let scripting_raw = std::fs::read_to_string(&scripting_manifest_path).map_err(|e| {
+            CompositorDomainError::Io(format!(
+                "failed to read scripting manifest '{}': {e}",
+                scripting_manifest_path.display()
+            ))
+        })?;
+        let scripting_json: serde_json::Value = serde_json::from_str(&scripting_raw).map_err(
+            |e| {
                 CompositorDomainError::Validation(format!(
                     "invalid scripting manifest JSON: {e}"
                 ))
-            })?;
-        let fps = scripting_json
+            },
+        )?;
+
+        let fps_f64 = scripting_json
             .get("fps")
             .and_then(|v| v.as_f64())
+            .filter(|f| *f > 0.0)
             .unwrap_or(30.0);
-        let total_frames = scripting_json
+        let total_frames_u64 = scripting_json
             .get("total_frames")
             .and_then(|v| v.as_u64())
+            .filter(|n| *n > 0)
             .unwrap_or(1);
-        let duration_sec = total_frames as f64 / fps.max(1.0);
-        let layers = scripting_json
+        let manifest_layers = scripting_json
             .get("layers")
             .and_then(|v| v.as_array())
             .cloned()
             .unwrap_or_default();
+        let scene = Self::build_scene(
+            &source_path,
+            &scripting_manifest_path,
+            &animator_manifest_path,
+            total_frames_u64 as u32,
+            fps_f64,
+            &manifest_dir,
+            manifest_layers,
+        );
 
-        // 6. Create EffectCraft project and composition.
         self.emit_progress(
             PipelineStage::Compositing,
             0,
-            0,
+            total_frames_u64,
             "Creating EffectCraft project",
         );
-        self.ec_setup.create_effectcraft_comp(
-            &ecproj_path,
-            fps as u32,
-            duration_sec,
-            &source_path,
-        )?;
+        self.ec_setup.create_effectcraft_comp(&ecproj_path, &scene)?;
         self.ensure_not_cancelled()?;
 
-        // 7. Import PSD layers into the composition.
         self.emit_progress(
             PipelineStage::Compositing,
             1,
-            total_frames as u64,
+            total_frames_u64,
             "Importing PSD layers",
         );
-        let layer_mapping =
-            self.ec_importer.import_psd_layers(&ecproj_path, &source_path)?;
+        let layer_mapping = self.ec_importer.import_psd_layers(&ecproj_path, &source_path)?;
         self.ensure_not_cancelled()?;
 
-        // 8. Apply per-layer timeline (in/out points).
-        let fps_f64 = fps.max(1.0);
-        for layer_value in &layers {
+        self.emit_progress(
+            PipelineStage::Compositing,
+            2,
+            total_frames_u64,
+            "Applying layer timing",
+        );
+        for layer_value in &manifest_layers {
             let layer_id = layer_value
                 .get("id")
                 .and_then(|v| v.as_str())
-                .unwrap_or("unknown");
-            let visible_range = layer_value
-                .get("visible_range")
-                .and_then(|v| v.as_array());
+                .unwrap_or_default();
+            let visible_range = layer_value.get("visible_range").and_then(|v| v.as_array());
             let start_frame = visible_range
                 .and_then(|r| r.first())
                 .and_then(|v| v.as_u64())
@@ -402,44 +424,50 @@ impl CompositorCapability {
             let end_frame = visible_range
                 .and_then(|r| r.get(1))
                 .and_then(|v| v.as_u64())
-                .unwrap_or(total_frames - 1);
-            let start_sec = start_frame as f64 / fps_f64;
-            let end_sec = (end_frame + 1) as f64 / fps_f64;
+                .unwrap_or(total_frames_u64 - 1);
             if let Some(ec_layer_id) = layer_mapping.get(layer_id) {
                 self.ec_timeline.apply_timeline(
                     &ecproj_path,
                     &ec_layer_id.to_string(),
-                    start_sec,
-                    end_sec,
+                    start_frame as f64 / fps_f64,
+                    (end_frame + 1) as f64 / fps_f64,
                     duration_sec,
                 )?;
             }
         }
         self.ensure_not_cancelled()?;
 
-        // 9. Apply drag keyframes (cursor overlay).
+        self.emit_progress(
+            PipelineStage::Compositing,
+            3,
+            total_frames_u64,
+            "Applying keyframes",
+        );
         if drag_manifest_path.is_file() {
             let _ = self.ec_drag.apply_drag_keyframes(
                 &ecproj_path,
-                self.ec_keyframe.as_ref() as &dyn crate::contract_compositor_protocol::ICompositorEffectcraftKeyframeProtocol,
+                &*self.ec_keyframe,
                 &layer_mapping,
                 &drag_manifest_path,
                 fps_f64,
             );
         }
-
-        // 10. Apply brush keyframes (brush overlay).
         if brush_manifest_path.is_file() {
             let _ = self.ec_brush.apply_brush_keyframes(
                 &ecproj_path,
-                self.ec_keyframe.as_ref() as &dyn crate::contract_compositor_protocol::ICompositorEffectcraftKeyframeProtocol,
-                self.ec_importer.as_ref() as &dyn crate::contract_compositor_protocol::ICompositorEffectcraftImporterProtocol,
+                &*self.ec_keyframe,
+                &*self.ec_importer,
                 &brush_manifest_path,
                 fps_f64,
             );
         }
 
-        // 11. Create camera and apply camera keyframes.
+        self.emit_progress(
+            PipelineStage::Compositing,
+            4,
+            total_frames_u64,
+            "Applying camera",
+        );
         if camera_manifest_path.is_file() {
             let camera_id = self.ec_camera.add_camera(&ecproj_path)?;
             let _ = self.ec_camera.apply_camera_keyframes_from_manifest(
@@ -452,33 +480,32 @@ impl CompositorCapability {
 
         self.ensure_not_cancelled()?;
 
-        // 12. Build and return the CompositedSceneVO.
         let scene = CompositedSceneVO {
             source_path,
             scripting_manifest_path,
             animator_manifest_path,
-            total_frames: total_frames as u32,
+            total_frames: total_frames_u64 as u32,
             fps: fps_f64 as f32,
             output_size: (1080, 1920),
-            scene_tex_dir: manifest_dir.clone(),
-            manifest_layers: layers,
+            scene_tex_dir: manifest_dir,
+            manifest_layers,
             animator_layers: std::collections::HashMap::new(),
             layer_images: std::collections::HashMap::new(),
             canvas_size: (1080, 1920),
             scene_origin: (0, 0),
-            design_mockup_layers: vec![],
+            design_mockup_layers: Vec::new(),
             background_plane: SceneLayer::default(),
             canvas_plane: SceneLayer::default(),
             runtime_document_rect: (0, 0, 1080, 1920),
-            doc_canvas_rect: crate::taxonomy_compositor_vo::CanvasRect::new(0.0, 0.0, 1080.0, 1920.0),
-            screen_transform: crate::taxonomy_compositor_vo::ScreenSpaceTransform::default(),
+            doc_canvas_rect: CanvasRect::new(0.0, 0.0, 1080.0, 1920.0),
+            screen_transform: ScreenSpaceTransform::identity(),
             camera_distance: 1.0,
             scene_fit_scale: 1.0,
             ui_scale: 1.0,
         };
-        scene.validate().map_err(|msg| {
-            CompositorDomainError::Validation(msg)
-        })?;
+        scene
+            .validate()
+            .map_err(|msg| CompositorDomainError::Validation(msg))?;
         Ok(scene)
     }
 }

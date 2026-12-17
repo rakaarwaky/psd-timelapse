@@ -14,6 +14,7 @@ pub mod capabilities_compositor_drag_keyframe;
 pub mod capabilities_compositor_importer;
 pub mod capabilities_compositor_keyframe;
 pub mod capabilities_compositor_mask_reveal;
+pub mod capabilities_compositor_runner;
 pub mod capabilities_compositor_setup;
 pub mod capabilities_compositor_timeline;
 pub mod contract_compositor_aggregate;
@@ -41,6 +42,7 @@ pub mod utility_software_rasterizer;
 pub mod utility_texture_registry;
 
 pub use agent_compositor_orchestrator::CompositorOrchestrator;
+pub use capabilities_compositor_runner::CompositorCapability;
 pub use contract_compositor_aggregate::{CompositorAggregate, CompositorDependencies};
 pub use contract_compositor_protocol::{
     ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftCameraProtocol,

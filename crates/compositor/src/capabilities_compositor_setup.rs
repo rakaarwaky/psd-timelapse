@@ -1,14 +1,15 @@
 //! EffectCraft composition setup capability.
 //!
 //! Creates a new EffectCraft project (`.ecproj`) and a vertical 1080×1920
-//! composition with the frame rate, total duration, and work area from the
-//! manifests.
+//! composition using the frame rate and total duration carried by the
+//! prepared scene.
 
 use std::path::Path;
 use std::process::{Command, Stdio};
 
 use crate::contract_compositor_protocol::ICompositorEffectcraftSetupProtocol;
 use crate::taxonomy_compositor_error::CompositorDomainError;
+use crate::taxonomy_compositor_vo::CompositedSceneVO;
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
 
@@ -22,14 +23,15 @@ impl ICompositorEffectcraftSetupProtocol for CapabilitiesCompositorEffectcraftSe
     fn create_effectcraft_comp(
         &self,
         ecproj_path: &Path,
-        fps: u32,
-        duration_sec: f64,
-        psd_path: &Path,
+        scene: &CompositedSceneVO,
     ) -> Result<(), CompositorDomainError> {
-        let effective_fps = if fps == 0 { 30 } else { fps };
+        // Frame rate defaults to 30 when the scene carries a zero fps.
+        let effective_fps = if scene.fps == 0.0 { 30.0 } else { scene.fps as f64 };
+        let duration_sec = scene.total_frames as f64 / effective_fps;
         let comp_name = format!(
             "PSD Timelapse {}",
-            psd_path
+            scene
+                .source_path
                 .file_stem()
                 .and_then(|s| s.to_str())
                 .unwrap_or("untitled")

@@ -237,6 +237,20 @@ pub trait ICompositorEffectcraftCameraProtocol: Send + Sync {
         time_sec: f64,
         value: f64,
     ) -> Result<(), CompositorDomainError>;
+
+    /// Apply every keyframe entry in `camera-manifest.json` to a camera layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the manifest is invalid or a CLI
+    /// invocation fails.
+    fn apply_camera_keyframes_from_manifest(
+        &self,
+        ecproj_path: &std::path::Path,
+        camera_layer_id: u32,
+        manifest_path: &std::path::Path,
+        fps: f64,
+    ) -> Result<usize, CompositorDomainError>;
 }
 
 /// EffectCraft mask reveal: rounded-rectangle (capsule) brush reveal.

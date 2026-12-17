@@ -1,17 +1,20 @@
 //! Composition root for the Compositor feature (AES702).
 //!
-//! Wires EffectCraft capability implementations and the (optional) legacy
-//! compositor aggregate capability. The EffectCraft capabilities are the
-//! Phase-2 surface used by the System job pipeline.
+//! Wires EffectCraft capability implementations and the runner capability
+//! into one `CompositorOrchestrator`. The runner drives the full EffectCraft
+//! pipeline; the individual EffectCraft capabilities are the per-stage seams
+//! it delegates to.
 
 use std::sync::Arc;
 
+use crate::agent_compositor_orchestrator::CompositorOrchestrator;
 use crate::capabilities_compositor_brush_keyframe::CapabilitiesCompositorEffectcraftBrushKeyframe;
 use crate::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera;
 use crate::capabilities_compositor_drag_keyframe::CapabilitiesCompositorEffectcraftDragKeyframe;
 use crate::capabilities_compositor_importer::CapabilitiesCompositorEffectcraftImporter;
 use crate::capabilities_compositor_keyframe::CapabilitiesCompositorEffectcraftKeyframe;
 use crate::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
+use crate::capabilities_compositor_runner::CompositorCapability;
 use crate::capabilities_compositor_setup::CapabilitiesCompositorEffectcraftSetup;
 use crate::capabilities_compositor_timeline::CapabilitiesCompositorEffectcraftTimeline;
 use crate::contract_compositor_aggregate::{CompositorAggregate, CompositorDependencies};
@@ -32,6 +35,7 @@ pub struct CompositorContainer {
     effectcraft_mask_reveal: Arc<dyn ICompositorEffectcraftMaskRevealProtocol>,
     effectcraft_brush_keyframe: Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol>,
     effectcraft_drag_keyframe: Arc<dyn ICompositorEffectcraftDragKeyframeProtocol>,
+    orchestrator: Option<Arc<dyn CompositorAggregate>>,
 }
 
 impl CompositorContainer {
@@ -49,7 +53,48 @@ impl CompositorContainer {
                 CapabilitiesCompositorEffectcraftBrushKeyframe::new(),
             ),
             effectcraft_drag_keyframe: Arc::new(CapabilitiesCompositorEffectcraftDragKeyframe::new()),
+            orchestrator: None,
         }
+    }
+
+    /// Return the wired orchestrator, or `None` when the upstream scripting
+    /// and animator aggregates have not been injected.
+    #[must_use]
+    pub fn orchestrator(&self) -> Option<&Arc<dyn CompositorAggregate>> {
+        self.orchestrator.as_ref()
+    }
+
+    /// Inject the upstream scripting and animator aggregates and build the
+    /// wired `CompositorOrchestrator`. Must be called before `orchestrator()`
+    /// returns a value.
+    pub fn with_aggregates(
+        mut self,
+        scripting: Arc<dyn psd_scripting::contract_scripting_aggregate::ScriptingAggregate>,
+        animator: Arc<dyn psd_animator::contract_animator_aggregate::AnimatorAggregate>,
+    ) -> Self {
+        let deps = CompositorDependencies {
+            capability: Arc::new(CompositorCapability::new(
+                Arc::clone(&scripting),
+                Arc::clone(&animator),
+                Arc::clone(&self.effectcraft_setup),
+                Arc::clone(&self.effectcraft_importer),
+                Arc::clone(&self.effectcraft_timeline),
+                Arc::clone(&self.effectcraft_keyframe),
+                Arc::clone(&self.effectcraft_camera),
+                Arc::clone(&self.effectcraft_brush_keyframe),
+                Arc::clone(&self.effectcraft_drag_keyframe),
+            )),
+            effectcraft_setup: Arc::clone(&self.effectcraft_setup),
+            effectcraft_importer: Arc::clone(&self.effectcraft_importer),
+            effectcraft_timeline: Arc::clone(&self.effectcraft_timeline),
+            effectcraft_keyframe: Arc::clone(&self.effectcraft_keyframe),
+            effectcraft_camera: Arc::clone(&self.effectcraft_camera),
+        };
+        self.orchestrator = Some(Arc::new(CompositorOrchestrator::new(
+            deps.capability.clone(),
+            &deps,
+        )));
+        self
     }
 
     /// Return the EffectCraft setup capability.
@@ -102,8 +147,9 @@ impl CompositorContainer {
 
     /// Build a dependency bundle for callers that still need the aggregate seam.
     ///
-    /// The legacy aggregate is not wired by this container because the
-    /// frame-composition path was removed in the render-crate deletion.
+    /// The `capability` argument is the `ICompositorProtocol` implementation
+    /// (typically a `CompositorCapability`) that drives the EffectCraft
+    /// pipeline.
     #[must_use]
     pub fn dependencies(
         &self,
@@ -117,12 +163,6 @@ impl CompositorContainer {
             effectcraft_keyframe: Arc::clone(&self.effectcraft_keyframe),
             effectcraft_camera: Arc::clone(&self.effectcraft_camera),
         }
-    }
-
-    /// Placeholder: no legacy aggregate is wired in the EffectCraft-only container.
-    #[must_use]
-    pub fn orchestrator(&self) -> Option<Arc<dyn CompositorAggregate>> {
-        None
     }
 }
 

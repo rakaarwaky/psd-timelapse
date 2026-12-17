@@ -1,13 +1,15 @@
 //! EffectCraft timeline capability.
 //!
 //! Applies layer timing (in/out points) to the active EffectCraft
-//! composition so each PSD layer appears only during its reveal window.
+//! composition using timing from the prepared scene so each PSD layer
+//! appears only during its reveal window.
 
 use std::path::Path;
 use std::process::{Command, Stdio};
 
 use crate::contract_compositor_protocol::ICompositorEffectcraftTimelineProtocol;
 use crate::taxonomy_compositor_error::CompositorDomainError;
+use crate::taxonomy_compositor_vo::CompositedSceneVO;
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
 
@@ -21,12 +23,14 @@ impl ICompositorEffectcraftTimelineProtocol for CapabilitiesCompositorEffectcraf
     fn apply_timeline(
         &self,
         ecproj_path: &Path,
+        scene: &CompositedSceneVO,
         layer_id: &str,
         start_sec: f64,
         end_sec: f64,
         total_duration: f64,
     ) -> Result<(), CompositorDomainError> {
-        let out = end_sec.min(total_duration);
+        // Clamp out to scene total duration.
+        let out = end_sec.min(scene.total_frames as f64 / scene.fps as f64);
         let params = format!("{{\"layers\": [{layer_id}], \"in\": {start_sec}, \"out\": {out}}}");
         let _ = self.run_effectcraft(ecproj_path, &["exec", "layer.timing", "--params", &params])?;
         Ok(())
