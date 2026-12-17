@@ -57,6 +57,78 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
         let _ = self.run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
         Ok(())
     }
+
+    fn apply_camera_keyframes_from_manifest(
+        &self,
+        ecproj_path: &Path,
+        camera_layer_id: u32,
+        manifest_path: &Path,
+        fps: f64,
+    ) -> Result<usize, CompositorDomainError> {
+        let content = std::fs::read_to_string(manifest_path)
+            .map_err(|e| CompositorDomainError::Validation(format!("Failed to read camera manifest: {e}")))?;
+        let value: serde_json::Value = serde_json::from_str(&content)
+            .map_err(|e| CompositorDomainError::Validation(format!("Invalid camera manifest JSON: {e}")))?;
+
+        let entries = value
+            .get("camera_keyframes")
+            .and_then(|v| v.as_array())
+            .ok_or_else(|| CompositorDomainError::Validation(
+                "camera_keyframes array not found in camera-manifest.json".to_owned(),
+            ))?;
+
+        let layer_id_str = camera_layer_id.to_string();
+        let mut applied = 0usize;
+
+        for entry in entries {
+            let frame = entry.get("frame").and_then(|v| v.as_u64()).unwrap_or(0);
+            let time = frame as f64 / fps;
+
+            if let Some(pos) = entry.get("position") {
+                for (idx, prop) in [
+                    ("x", "transform.position[0]"),
+                    ("y", "transform.position[1]"),
+                    ("z", "transform.position[2]"),
+                ] {
+                    if let Some(val) = pos.get(idx).and_then(|v| v.as_f64()) {
+                        self.apply_camera_keyframe(ecproj_path, &layer_id_str, prop, time, val)?;
+                    }
+                }
+            }
+
+            if let Some(rot) = entry.get("rotation") {
+                for (idx, prop) in [
+                    ("x", "transform.orientation[0]"),
+                    ("y", "transform.orientation[1]"),
+                ] {
+                    if let Some(degrees) = rot.get(idx).and_then(|v| v.as_f64()) {
+                        let radians = degrees * std::f64::consts::PI / 180.0;
+                        self.apply_camera_keyframe(ecproj_path, &layer_id_str, prop, time, radians)?;
+                    }
+                }
+            }
+
+            if let Some(pan) = entry.get("pan") {
+                for (idx, prop) in [
+                    ("x", "cameraPan[0]"),
+                    ("y", "cameraPan[1]"),
+                ] {
+                    if let Some(val) = pan.get(idx).and_then(|v| v.as_f64()) {
+                        self.apply_camera_keyframe(ecproj_path, &layer_id_str, prop, time, val)?;
+                    }
+                }
+            }
+
+            if let Some(zoom) = entry.get("scale").and_then(|v| v.as_f64()) {
+                self.apply_camera_keyframe(ecproj_path, &layer_id_str, "transform.scale[0]", time, zoom)?;
+                self.apply_camera_keyframe(ecproj_path, &layer_id_str, "transform.scale[1]", time, zoom)?;
+            }
+
+            applied += 1;
+        }
+
+        Ok(applied)
+    }
 }
 
 // ─── Block 3: Module Helpers ──────────────────────────────────────────────────

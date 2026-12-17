@@ -1,15 +1,14 @@
 //! EffectCraft composition setup capability.
 //!
 //! Creates a new EffectCraft project (`.ecproj`) and a vertical 1080×1920
-//! composition using the frame rate and total duration carried by the
-//! prepared scene.
+//! composition with the frame rate, total duration, and work area from the
+//! manifests.
 
 use std::path::Path;
 use std::process::{Command, Stdio};
 
 use crate::contract_compositor_protocol::ICompositorEffectcraftSetupProtocol;
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use crate::taxonomy_compositor_vo::CompositedSceneVO;
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
 
@@ -23,15 +22,14 @@ impl ICompositorEffectcraftSetupProtocol for CapabilitiesCompositorEffectcraftSe
     fn create_effectcraft_comp(
         &self,
         ecproj_path: &Path,
-        scene: &CompositedSceneVO,
+        fps: u32,
+        duration_sec: f64,
+        psd_path: &Path,
     ) -> Result<(), CompositorDomainError> {
-        // Frame rate defaults to 30 when the scene carries a zero fps.
-        let effective_fps = if scene.fps == 0.0 { 30.0 } else { scene.fps as f64 };
-        let duration_sec = scene.total_frames as f64 / effective_fps;
+        let effective_fps = if fps == 0 { 30 } else { fps };
         let comp_name = format!(
             "PSD Timelapse {}",
-            scene
-                .source_path
+            psd_path
                 .file_stem()
                 .and_then(|s| s.to_str())
                 .unwrap_or("untitled")
@@ -92,6 +90,26 @@ impl ICompositorEffectcraftSetupProtocol for CapabilitiesCompositorEffectcraftSe
             return Err(CompositorDomainError::Validation(format!(
                 "effectcraft-cli did not save the project at {}",
                 ecproj_path.display()
+            )));
+        }
+        Ok(())
+    }
+
+    fn save_project(&self, ecproj_path: &Path) -> Result<(), CompositorDomainError> {
+        let ecproj = ecproj_path.display().to_string();
+        let save_params = format!("{{\"path\": \"{ecproj}\"}}");
+
+        let status = Command::new("effectcraft-cli")
+            .args(["run", "file.save", &save_params])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .status()
+            .map_err(|e| {
+                CompositorDomainError::Validation(format!("Failed to spawn effectcraft-cli: {e}"))
+            })?;
+        if !status.success() {
+            return Err(CompositorDomainError::Validation(format!(
+                "effectcraft-cli save_project failed with status {status}"
             )));
         }
         Ok(())

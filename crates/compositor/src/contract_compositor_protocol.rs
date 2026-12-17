@@ -91,6 +91,18 @@ pub trait ICompositorEffectcraftSetupProtocol: Send + Sync {
         duration_sec: f64,
         psd_path: &std::path::Path,
     ) -> Result<(), CompositorDomainError>;
+
+    /// Persist the active EffectCraft composition to disk.
+    ///
+    /// Invokes `file.save` on `effectcraft-cli`, writing the current
+    /// in-memory project state back to `ecproj_path` so that the
+    /// composition is fully saved before the runner hands off to the
+    /// renderer.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
+    fn save_project(&self, ecproj_path: &std::path::Path) -> Result<(), CompositorDomainError>;
 }
 
 /// EffectCraft media importer: import PSD layers and reusable overlay assets.
