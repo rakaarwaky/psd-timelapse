@@ -373,7 +373,6 @@ fn scene_assembly_assemble_scene_builds_valid_scene_and_propagates_errors() {
         total_frames: 12,
         fps: 30.0,
     };
-    let mapping = CanvasMapping::from_scene_bounds((128, 128), (64, 64), (0, 0), None);
     let screen_transform = ScreenSpaceTransform::from_source_bounds(
         (0.0, 0.0, 64.0, 64.0),
         (0.0, 0.0, 128.0, 128.0),
@@ -386,7 +385,6 @@ fn scene_assembly_assemble_scene_builds_valid_scene_and_propagates_errors() {
         scene_origin: (0, 0),
         design_mockup_layers: vec![],
         runtime_document_rect: (0, 0, 128, 128),
-        frame_mapping: mapping,
         screen_transform,
         tagged_scripting_layers: vec![],
     };

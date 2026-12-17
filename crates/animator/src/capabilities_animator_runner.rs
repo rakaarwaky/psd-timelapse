@@ -20,11 +20,11 @@ use crate::contract_animator_protocol::{
 use crate::taxonomy_animator_camera_vo::{
     CameraKeyframe, CameraMotion, CameraTransformKeyframe,
 };
-use crate::taxonomy_animator_canvas_vo::{CameraFramingConfig, CanvasMapping};
+use crate::taxonomy_animator_canvas_vo::{CameraFramingConfig};
 use crate::taxonomy_animator_constant::{
     ANIMATION_TYPE_BRUSH, ANIMATION_TYPE_DRAG, ANIMATION_TYPE_NONE, BG_FADE_ENABLED,
     CANONICAL_ANIMATOR_HEIGHT, CANONICAL_ANIMATOR_WIDTH, CANVAS_CENTER_X, CANVAS_CENTER_Y,
-    DEFAULT_CAMERA_DISTANCE, DEFAULT_FOCAL_LENGTH,
+    DEFAULT_CAMERA_DISTANCE, DEFAULT_FOCAL_LENGTH, SAFE_ZONE_FIT_FACTOR,
 };
 use crate::taxonomy_animator_error::{AnimatorDomainError, TrajectoryGenerationError};
 use crate::taxonomy_animator_vo::{
@@ -179,13 +179,16 @@ impl AnimatorCapability {
             (CANONICAL_ANIMATOR_WIDTH.round() as u32).max(1),
             (CANONICAL_ANIMATOR_HEIGHT.round() as u32).max(1),
         );
-        let canvas_mapping =
-            CanvasMapping::from_scene_bounds(output_size, scene_size, scene_origin, None);
+        let doc_width = output_size.0.max(1) as f32;
+        let doc_height = output_size.1.max(1) as f32;
+        let scene_fit_scale = (doc_width / scene_size.0.max(1) as f32)
+            .min(doc_height / scene_size.1.max(1) as f32)
+            * SAFE_ZONE_FIT_FACTOR;
 
         let framing = CameraFramingConfig {
             scene_size,
             scene_origin,
-            scene_scale: canvas_mapping.scene_fit_scale,
+            scene_scale: scene_fit_scale,
             camera_distance: DEFAULT_CAMERA_DISTANCE,
             target_center: (CANVAS_CENTER_X, CANVAS_CENTER_Y),
             output_size,
@@ -248,8 +251,7 @@ impl AnimatorCapability {
             manifest.duration_seconds,
             layers_keyframes,
         )
-        .with_canvas_and_camera(
-            Some(canvas_mapping),
+        .with_camera(
             Some(camera_keyframes),
             camera_motion,
             Some(framing),
@@ -269,9 +271,18 @@ impl AnimatorCapability {
             psd_path,
             None,
         )?;
+        // Camera manifest is core; brush/drag manifests are optional per-layer
+        // path outputs and must not fail the whole orchestrate when a layer
+        // type has no corresponding keyframes.
         let _camera_path = self
             .manifest_writer
             .create_camera_manifest(animator_manifest, output_path, psd_path, None)?;
+        let _ = self
+            .manifest_writer
+            .create_brush_manifest(animator_manifest, output_path, psd_path, None);
+        let _ = self
+            .manifest_writer
+            .create_drag_manifest(animator_manifest, output_path, psd_path, None);
         Ok(animator_path)
     }
 }

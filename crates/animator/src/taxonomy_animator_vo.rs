@@ -253,9 +253,6 @@ pub struct AnimatorManifestVO {
     pub fps: f64,
     pub duration_seconds: f64,
     pub layers: HashMap<String, AnimatorLayerManifestVO>,
-    /// Shared 9:16 canvas mapping for the compositor to apply to EffectCraft.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub canvas_mapping: Option<crate::taxonomy_animator_canvas_vo::CanvasMapping>,
     /// Camera keyframes generated from layer motion (follow-track + zoom).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub camera_keyframes: Option<Vec<crate::taxonomy_animator_camera_vo::CameraKeyframe>>,
@@ -286,7 +283,6 @@ impl AnimatorManifestVO {
             fps,
             duration_seconds,
             layers,
-            canvas_mapping: None,
             camera_keyframes: None,
             camera_motion: None,
             camera_framing_config: None,
@@ -294,19 +290,17 @@ impl AnimatorManifestVO {
         }
     }
 
-    /// Populate the canvas-mapping and camera fields with the values computed
-    /// by the animator runner. All four fields are set to `None` by [`new`];
-    /// this builder makes them explicit at the call site.
+    /// Populate the camera fields with the values computed by the animator
+    /// runner. All fields are set to `None` by [`new`]; this builder makes
+    /// them explicit at the call site.
     #[must_use]
-    pub fn with_canvas_and_camera(
+    pub fn with_camera(
         self,
-        canvas_mapping: Option<crate::taxonomy_animator_canvas_vo::CanvasMapping>,
         camera_keyframes: Option<Vec<crate::taxonomy_animator_camera_vo::CameraKeyframe>>,
         camera_motion: Option<crate::taxonomy_animator_camera_vo::CameraMotion>,
         camera_framing_config: Option<crate::taxonomy_animator_canvas_vo::CameraFramingConfig>,
     ) -> Self {
         Self {
-            canvas_mapping,
             camera_keyframes,
             camera_motion,
             camera_framing_config,

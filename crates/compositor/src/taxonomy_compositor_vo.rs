@@ -10,6 +10,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::taxonomy_compositor_scene_vo::{CameraState, SceneLayer};
@@ -26,9 +27,41 @@ pub fn clean_layer_name(raw: &str) -> String {
 pub use psd_shared::taxonomy_common_vo::Rect2D as _Rect2DReexport;
 
 pub use psd_animator::{
-    CameraFramingConfig, CameraKeyframe, CameraMotion, CameraTimeline, CanvasMapping, CanvasRect,
-    ScreenSpaceTransform,
+    CameraFramingConfig, CameraKeyframe, CameraMotion, CameraTimeline, ScreenSpaceTransform,
 };
+
+/// Axis-aligned rectangle in canvas coordinates.
+#[derive(Debug, Clone, Copy, Default, PartialEq, PartialOrd, Serialize, Deserialize)]
+pub struct CanvasRect {
+    /// Left edge.
+    pub left: f32,
+    /// Top edge.
+    pub top: f32,
+    /// Right edge.
+    pub right: f32,
+    /// Bottom edge.
+    pub bottom: f32,
+}
+
+impl CanvasRect {
+    /// Construct from edges.
+    #[must_use]
+    pub const fn new(left: f32, top: f32, right: f32, bottom: f32) -> Self {
+        Self { left, top, right, bottom }
+    }
+
+    /// Width (`right - left`).
+    #[must_use]
+    pub fn width(&self) -> f32 {
+        self.right - self.left
+    }
+
+    /// Height (`bottom - top`).
+    #[must_use]
+    pub fn height(&self) -> f32 {
+        self.bottom - self.top
+    }
+}
 
 /// One extracted root layer: stable id, pixels, visibility, and display name.
 ///
@@ -106,8 +139,6 @@ pub struct InteractionFrameContext {
     pub animator_layers: HashMap<String, Value>,
     /// Native-scene to output transform, when resolved.
     pub screen_transform: Option<ScreenSpaceTransform>,
-    /// Shared canvas mapping, when resolved.
-    pub canvas_mapping: Option<CanvasMapping>,
     /// Camera state, when the live per-frame planes are available.
     pub camera_state: Option<CameraState>,
     /// Live per-frame design planes by layer id; required together with
@@ -195,8 +226,6 @@ pub struct CompositedSceneVO {
     pub doc_canvas_rect: CanvasRect,
     /// Native-scene to output transform.
     pub screen_transform: ScreenSpaceTransform,
-    /// Shared canvas mapping.
-    pub mapping: CanvasMapping,
     /// Camera distance used for the scene.
     pub camera_distance: f32,
     /// Scene-fit scale into the document rectangle.

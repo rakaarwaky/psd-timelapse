@@ -164,6 +164,125 @@ impl IManifestWriterProtocol for ManifestWriter {
         })?;
         Ok(FilePath::from(file_path))
     }
+
+    fn create_brush_manifest(
+        &self,
+        manifest: &AnimatorManifestVO,
+        output_path: Option<&FilePath>,
+        psd_path: Option<&FilePath>,
+        run_timestamp: Option<&str>,
+    ) -> Result<FilePath, AnimatorDomainError> {
+        // Collect only layers with non-empty motion keyframes (brush reveal path).
+        let mut has_brush = false;
+        let entries: Vec<Value> = manifest
+            .layers
+            .values()
+            .filter_map(|layer| {
+                if layer.motion_keyframes.is_empty() {
+                    return None;
+                }
+                has_brush = true;
+                Some(serde_json::json!({
+                    "layer_id": layer.layer_id,
+                    "name": layer.name,
+                    "animation_type": layer.animation_type,
+                    "motion_keyframes": layer.motion_keyframes.iter().map(|k| serde_json::json!({
+                        "frame": k.frame,
+                        "x": k.x,
+                        "y": k.y,
+                        "opacity": k.opacity,
+                    })).collect::<Vec<_>>(),
+                }))
+            })
+            .collect();
+        if !has_brush {
+            return Err(AnimatorDomainError::from(AnimatorManifestError::new(
+                "animator manifest carries no brush motion keyframes",
+            )));
+        }
+        let psd_value: Option<String> = psd_path.map(|p| p.value.clone());
+        let file_path = Self::resolve_sub_manifest_output_file(
+            output_path,
+            psd_value.as_deref(),
+            run_timestamp,
+            "brush-manifest",
+        );
+        if let Some(parent) = file_path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            fs::create_dir_all(parent).map_err(|error| {
+                AnimatorDomainError::from(AnimatorManifestError::new(format!(
+                    "failed to create brush manifest directory '{}': {error}",
+                    parent.display()
+                )))
+            })?;
+        }
+        let json = Self::sub_manifest_json("brush_layers", &entries)?;
+        fs::write(&file_path, json).map_err(|error| {
+            AnimatorDomainError::from(AnimatorManifestError::new(format!(
+                "failed to write brush manifest '{}': {error}",
+                file_path.display()
+            )))
+        })?;
+        Ok(FilePath::from(file_path))
+    }
+
+    fn create_drag_manifest(
+        &self,
+        manifest: &AnimatorManifestVO,
+        output_path: Option<&FilePath>,
+        psd_path: Option<&FilePath>,
+        run_timestamp: Option<&str>,
+    ) -> Result<FilePath, AnimatorDomainError> {
+        let mut has_drag = false;
+        let entries: Vec<Value> = manifest
+            .layers
+            .values()
+            .filter_map(|layer| {
+                if layer.drag_keyframes.is_empty() {
+                    return None;
+                }
+                has_drag = true;
+                Some(serde_json::json!({
+                    "layer_id": layer.layer_id,
+                    "name": layer.name,
+                    "animation_type": layer.animation_type,
+                    "source_direction": layer.source_direction,
+                    "drag_keyframes": layer.drag_keyframes.iter().map(|k| serde_json::json!({
+                        "frame": k.frame,
+                        "x": k.x,
+                        "y": k.y,
+                    })).collect::<Vec<_>>(),
+                }))
+            })
+            .collect();
+        if !has_drag {
+            return Err(AnimatorDomainError::from(AnimatorManifestError::new(
+                "animator manifest carries no drag keyframes",
+            )));
+        }
+        let psd_value: Option<String> = psd_path.map(|p| p.value.clone());
+        let file_path = Self::resolve_sub_manifest_output_file(
+            output_path,
+            psd_value.as_deref(),
+            run_timestamp,
+            "drag-manifest",
+        );
+        if let Some(parent) = file_path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            fs::create_dir_all(parent).map_err(|error| {
+                AnimatorDomainError::from(AnimatorManifestError::new(format!(
+                    "failed to create drag manifest directory '{}': {error}",
+                    parent.display()
+                )))
+            })?;
+        }
+        let json = Self::sub_manifest_json("drag_layers", &entries)?;
+        fs::write(&file_path, json).map_err(|error| {
+            AnimatorDomainError::from(AnimatorManifestError::new(format!(
+                "failed to write drag manifest '{}': {error}",
+                file_path.display()
+            )))
+        })?;
+        Ok(FilePath::from(file_path))
+    }
 }
 
 // ─── Block 3: Module Helpers ────────────────────────────────────────────────
@@ -210,22 +329,31 @@ impl ManifestWriter {
         psd_value: Option<&str>,
         run_timestamp: Option<&str>,
     ) -> PathBuf {
+        Self::resolve_sub_manifest_output_file(output_path, psd_value, run_timestamp, "camera-manifest")
+    }
+
+    fn resolve_sub_manifest_output_file(
+        output_path: Option<&FilePath>,
+        psd_value: Option<&str>,
+        run_timestamp: Option<&str>,
+        stem: &str,
+    ) -> PathBuf {
         let psd_stem = psd_value
             .filter(|v| !v.is_empty())
             .and_then(|psd| Path::new(psd).file_stem().and_then(|s| s.to_str()))
             .map(str::to_owned);
 
         let Some(out) = output_path.filter(|p| !p.value.is_empty()) else {
-            if let Some(stem) = psd_stem {
-                return XDGPaths::psd_output_dir(&stem, run_timestamp)
+            if let Some(s) = psd_stem {
+                return XDGPaths::psd_output_dir(&s, run_timestamp)
                     .join("manifest")
-                    .join("camera-manifest.json");
+                    .join(format!("{stem}.json"));
             }
             let timestamp_owned = run_timestamp
                 .map(str::to_owned)
                 .unwrap_or_else(manifest_timestamp);
             return XDGPaths::manifest_dir()
-                .join(format!("camera-manifest-{timestamp_owned}.json"));
+                .join(format!("{stem}-{timestamp_owned}.json"));
         };
 
         let path = Path::new(&out.value);
@@ -234,30 +362,43 @@ impl ManifestWriter {
             || out.value.ends_with(std::path::MAIN_SEPARATOR);
         if is_dir {
             let filename = match psd_stem {
-                Some(stem) => format!("camera-manifest-{stem}.json"),
+                Some(s) => format!("{stem}-{s}.json"),
                 None => {
                     let ts = run_timestamp
                         .map(str::to_owned)
                         .unwrap_or_else(manifest_timestamp);
-                    format!("camera-manifest-{ts}.json")
+                    format!("{stem}-{ts}.json")
                 }
             };
             return path.join(filename);
         }
-        // If the caller passed a concrete file, swap the stem to camera-manifest.
-        let mut camera_path = path.to_path_buf();
-        if let Some(stem) = camera_path.file_stem().and_then(|s| s.to_str()) {
-            if stem.starts_with("animator-manifest") {
+        let mut sub_path = path.to_path_buf();
+        if let Some(file_stem) = sub_path.file_stem().and_then(|s| s.to_str()) {
+            if file_stem.starts_with("animator-manifest") {
                 let renamed = format!(
                     "{}.json",
-                    stem.replace("animator-manifest", "camera-manifest")
+                    file_stem.replacen("animator-manifest", stem, 1)
                 );
-                camera_path.set_file_name(renamed);
+                sub_path.set_file_name(renamed);
             } else {
-                camera_path.set_file_name(format!("camera-{stem}.json"));
+                sub_path.set_file_name(format!("{stem}-{file_stem}.json"));
             }
         }
-        camera_path
+        sub_path
+    }
+
+    fn sub_manifest_json(
+        root_key: &str,
+        entries: &[Value],
+    ) -> Result<String, AnimatorDomainError> {
+        let value = Value::Object(serde_json::Map::from_iter([
+            (root_key.to_owned(), Value::Array(entries.to_vec())),
+        ]));
+        serde_json::to_string_pretty(&value).map_err(|error| {
+            AnimatorDomainError::from(AnimatorManifestError::new(format!(
+                "failed to serialize {root_key} manifest: {error}"
+            )))
+        })
     }
 
     fn resolve_output_file(

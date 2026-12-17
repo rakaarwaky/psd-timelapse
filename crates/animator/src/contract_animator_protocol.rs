@@ -17,7 +17,7 @@ use serde_json::Value;
 use crate::taxonomy_animator_camera_vo::{
     CameraMotion, CameraState, CameraTimeline, CameraTransformKeyframe,
 };
-use crate::taxonomy_animator_canvas_vo::{CameraFramingConfig, CanvasMapping, CanvasRect};
+use crate::taxonomy_animator_canvas_vo::{CameraFramingConfig};
 use crate::taxonomy_animator_vo::{
     AnimatorManifestVO, BrushKeyframeVO, DragKeyframeVO, FrameRangeVO, MotionKeyframeVO,
     SourceDirectionVO,
@@ -85,6 +85,32 @@ pub trait IManifestWriterProtocol: Send + Sync {
         psd_path: Option<&FilePath>,
         run_timestamp: Option<&str>,
     ) -> Result<FilePath, crate::taxonomy_animator_error::AnimatorDomainError>;
+
+    /// Persist the standalone brush manifest (`brush-manifest.json`) carrying
+    /// only per-layer transformation path data (frame, x, y, opacity) for
+    /// EffectCraft brush reveal application.
+    ///
+    /// Returns the written path. Errors when no brush keyframes exist.
+    fn create_brush_manifest(
+        &self,
+        manifest: &AnimatorManifestVO,
+        output_path: Option<&FilePath>,
+        psd_path: Option<&FilePath>,
+        run_timestamp: Option<&str>,
+    ) -> Result<FilePath, crate::taxonomy_animator_error::AnimatorDomainError>;
+
+    /// Persist the standalone drag manifest (`drag-manifest.json`) carrying
+    /// only per-layer transformation path data (frame, x, y) for EffectCraft
+    /// drag application.
+    ///
+    /// Returns the written path. Errors when no drag keyframes exist.
+    fn create_drag_manifest(
+        &self,
+        manifest: &AnimatorManifestVO,
+        output_path: Option<&FilePath>,
+        psd_path: Option<&FilePath>,
+        run_timestamp: Option<&str>,
+    ) -> Result<FilePath, crate::taxonomy_animator_error::AnimatorDomainError>;
 }
 
 /// Per-stage verbs the Animator aggregate dispatches onto.
@@ -100,27 +126,6 @@ pub trait IAnimatorProtocol: Send + Sync {
         psd_path: Option<&FilePath>,
         progress_callback: Option<&ProgressCallback>,
     ) -> Result<FilePath, crate::taxonomy_animator_error::AnimatorDomainError>;
-}
-
-/// Canvas mapping protocol — deterministic coordinate conversion for layer,
-/// brush, cursor, and camera calculations.
-pub trait ICanvasMappingProtocol: Send + Sync {
-    /// Create the shared 9:16 mapping for one animator run.
-    ///
-    /// # Arguments
-    /// * `output_size` - Target output frame `(width, height)` in pixels (default 1080×1920).
-    /// * `scene_size` - Native scene dimensions `(width, height)` in pixels.
-    /// * `scene_origin` - Scene origin `(x, y)` in canvas coordinates.
-    /// * `document_rect` - Optional document rectangle inside output frame.
-    ///
-    /// Returns a `CanvasMapping` with scene-fit scale and coordinate conversion methods.
-    fn build_canvas_mapping(
-        &self,
-        output_size: (u32, u32),
-        scene_size: (u32, u32),
-        scene_origin: (u32, u32),
-        document_rect: Option<CanvasRect>,
-    ) -> CanvasMapping;
 }
 
 /// Camera projection protocol — deterministic camera state computation and

@@ -5,14 +5,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use psd_compositor::contract_compositor_aggregate::CompositorAggregate;
 use psd_compositor::contract_compositor_protocol::{
-    ICanvasMappingProtocol, IRasterizerProtocol, ISurfaceDigestProtocol, NoopSurfaceDigestProtocol,
+    IRasterizerProtocol, ISurfaceDigestProtocol, NoopSurfaceDigestProtocol,
 };
 use psd_compositor::taxonomy_compositor_scene_vo::{
     CameraState, SceneFrame, SceneLayer, SceneLayerKind, SurfaceImageResolver,
 };
 use psd_compositor::taxonomy_compositor_vo::{CompositorOperationVO, CompositorRequestVO};
 use psd_compositor::{
-    CapabilitiesCanvasMapping, CapabilitiesSoftwareRasterizer, CompositorContainer,
+    CapabilitiesSoftwareRasterizer, CompositorContainer,
 };
 
 struct CountingDigest(AtomicUsize);
@@ -95,13 +95,4 @@ fn surface_digest_protocol_dispatches_and_noop_succeeds() {
 
     let noop = NoopSurfaceDigestProtocol;
     noop.invalidate_digest_cache();
-}
-
-#[test]
-fn canvas_mapping_protocol_builds_valid_mapping() {
-    let cap: Arc<dyn ICanvasMappingProtocol> = Arc::new(CapabilitiesCanvasMapping::new());
-    let mapping = cap.build_canvas_mapping((1080, 1920), (1920, 1080), (0, 0), None);
-    assert_eq!(mapping.output_size, (1080, 1920));
-    assert_eq!(mapping.document_rect.right, 1080.0);
-    assert_eq!(mapping.document_rect.bottom, 1920.0);
 }

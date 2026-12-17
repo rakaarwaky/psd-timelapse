@@ -14,7 +14,7 @@ use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage};
 use serde_json::Value;
 
 use crate::taxonomy_compositor_scene_vo::{SceneFrame, SceneLayer};
-use crate::taxonomy_compositor_vo::{CanvasMapping, CompositedSceneVO, ScreenSpaceTransform};
+use crate::taxonomy_compositor_vo::{CompositedSceneVO, ScreenSpaceTransform};
 
 /// One run keeps every generated scene texture under this work-directory folder.
 pub const SCENE_TEXTURE_DIR: &str = "scene-textures";
@@ -73,8 +73,6 @@ pub struct SceneLayoutVO {
     pub design_mockup_layers: Vec<SceneLayer>,
     /// Runtime document rectangle `(left, top, right, bottom)`.
     pub runtime_document_rect: (u32, u32, u32, u32),
-    /// Shared frame mapping.
-    pub frame_mapping: CanvasMapping,
     /// Native-scene to output transform.
     pub screen_transform: ScreenSpaceTransform,
     /// Scripting manifest layers with FX clip sidecar markers applied.
