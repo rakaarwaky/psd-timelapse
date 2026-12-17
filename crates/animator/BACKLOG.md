@@ -65,7 +65,27 @@ In Progress: None. Blocked: None.
 | Done | `silk_ease` and `natural_arc` exposed as crate-level `pub fn`s in `utility_animator_silk_easing.rs`, re-exported from `lib.rs`. `silk_ease` uses `craft_ease::Easing::cubic_bezier` with a bisection fallback matching Python exactly. |
 | In Progress | None |
 | Risk | None |
-| Updated | 2026-12-13 |
+| Updated | 2026-12-16 |
+
+### FR-ANIMATOR-006: Build shared canvas mapping
+
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | `CapabilitiesCanvasMapping` implements `ICanvasMappingProtocol`; `CanvasMapping`, `CanvasRect`, `ScreenSpaceTransform`, `CameraFramingConfig` VOs owned by animator. Deterministic PSD-native-to-output-canvas coordinate conversion for layer, brush, cursor, and camera. |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-12-16 |
+
+### FR-ANIMATOR-007: Project camera motion
+
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | `CapabilitiesCameraProjection` implements `ICameraProjectionProtocol`; `CameraState`, `CameraKeyframe`, `CameraMotion`, `CameraTimeline` VOs owned by animator. `utility_animator_camera_projection.rs` provides stateless projection helpers. Animator manifest now emits `canvas_mapping`, `camera_keyframes`, `camera_motion`, `camera_framing_config`. Runner builds mapping and computes per-frame camera state/motion. |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-12-16 |
 
 ## Reference
 

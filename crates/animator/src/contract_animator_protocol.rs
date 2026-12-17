@@ -5,9 +5,17 @@
 //! per-stage verb off the single-entry-point `AnimatorAggregate::execute` onto
 //! it); the remaining classes are the per-capability seams the orchestrator injects.
 
-use psd_scripting::ScriptingManifest;
-use psd_shared::taxonomy_common_vo::{FilePath, Rect2D};
+use std::collections::HashMap;
+use std::sync::Arc;
 
+use image::RgbaImage;
+use psd_scripting::ScriptingManifest;
+use psd_shared::Vector3;
+use psd_shared::taxonomy_common_vo::{FilePath, Rect2D};
+use serde_json::Value;
+
+use crate::taxonomy_animator_camera_vo::{CameraMotion, CameraState, CameraTimeline};
+use crate::taxonomy_animator_canvas_vo::{CameraFramingConfig, CanvasMapping, CanvasRect};
 use crate::taxonomy_animator_vo::{
     AnimatorManifestVO, BrushKeyframeVO, DragKeyframeVO, FrameRangeVO, MotionKeyframeVO,
     SourceDirectionVO,
@@ -98,4 +106,101 @@ pub trait IAnimatorProtocol: Send + Sync {
         psd_path: Option<&FilePath>,
         progress_callback: Option<&ProgressCallback>,
     ) -> Result<FilePath, crate::taxonomy_animator_error::AnimatorDomainError>;
+}
+
+/// Canvas mapping protocol — deterministic coordinate conversion for layer,
+/// brush, cursor, and camera calculations.
+pub trait ICanvasMappingProtocol: Send + Sync {
+    /// Create the shared 9:16 mapping for one animator run.
+    ///
+    /// # Arguments
+    /// * `output_size` - Target output frame `(width, height)` in pixels (default 1080×1920).
+    /// * `scene_size` - Native scene dimensions `(width, height)` in pixels.
+    /// * `scene_origin` - Scene origin `(x, y)` in canvas coordinates.
+    /// * `document_rect` - Optional document rectangle inside output frame.
+    ///
+    /// Returns a `CanvasMapping` with scene-fit scale and coordinate conversion methods.
+    fn build_canvas_mapping(
+        &self,
+        output_size: (u32, u32),
+        scene_size: (u32, u32),
+        scene_origin: (u32, u32),
+        document_rect: Option<CanvasRect>,
+    ) -> CanvasMapping;
+}
+
+/// Camera projection protocol — deterministic camera state computation and
+/// world-space anchoring for EffectCraft camera application.
+pub trait ICameraProjectionProtocol: Send + Sync {
+    /// Compute dynamic tracking camera state for a frame from the full manifest.
+    ///
+    /// # Arguments
+    /// * `manifest_layers` - Scripting manifest layers with bounds and animation metadata.
+    /// * `layer_images` - Extracted layer pixel maps keyed by manifest id.
+    /// * `animator_layers` - Animator-generated keyframes keyed by layer id.
+    /// * `frame_index` - Zero-based frame index to compute.
+    /// * `framing` - Camera framing configuration for the scene.
+    /// * `timeline` - Pre-built scene-scoped camera timeline (optional; builds inline if omitted).
+    ///
+    /// Returns the sampled `CameraState` for the frame.
+    fn compute_frame_camera_state(
+        &self,
+        manifest_layers: &[Value],
+        layer_images: &HashMap<String, ((u32, u32, u32, u32), Arc<RgbaImage>)>,
+        animator_layers: &HashMap<String, Value>,
+        frame_index: usize,
+        framing: &CameraFramingConfig,
+        timeline: Option<&CameraTimeline>,
+    ) -> Result<CameraState, crate::taxonomy_animator_error::AnimatorDomainError>;
+
+    /// Sample camera state from a pre-computed `CameraMotion` sequence.
+    ///
+    /// # Arguments
+    /// * `frame_index` - Zero-based frame index.
+    /// * `motion` - Validated camera keyframe sequence.
+    /// * `output_size` - Target output `(width, height)`.
+    ///
+    /// Returns a `CameraState` interpolated from the motion keyframes.
+    fn camera_state_from_motion(
+        &self,
+        frame_index: usize,
+        motion: &CameraMotion,
+        output_size: (u32, u32),
+    ) -> Result<CameraState, crate::taxonomy_animator_error::AnimatorDomainError>;
+
+    /// Compute the world-space point at a layer depth under an output pixel anchor.
+    ///
+    /// # Arguments
+    /// * `output_size` - Target output `(width, height)`.
+    /// * `output_point` - Pixel coordinates `(x, y)` in output space.
+    /// * `camera` - Current camera state.
+    /// * `plane_z` - Layer plane Z depth in world units.
+    ///
+    /// Returns the world-space `Vector3` at the plane depth.
+    fn world_anchor_for_output_point(
+        &self,
+        output_size: (u32, u32),
+        output_point: (f32, f32),
+        camera: &CameraState,
+        plane_z: f32,
+    ) -> Vector3;
+
+    /// Compute the scale needed for an output-sized plane to cover the viewport.
+    ///
+    /// # Arguments
+    /// * `output_size` - Target output `(width, height)`.
+    /// * `camera` - Current camera state.
+    /// * `plane_z` - Layer plane Z depth in world units.
+    /// * `plane_center` - Optional plane center offset; defaults to origin.
+    /// * `margin` - Safety margin multiplier (≥1.0).
+    ///
+    /// Returns the required plane scale factor.
+    fn plane_scale_for_full_frame(
+        &self,
+        output_size: (u32, u32),
+        camera: &CameraState,
+        plane_z: f32,
+        plane_center: Option<Vector3>,
+        margin: f32,
+    ) -> Result<f32, crate::taxonomy_animator_error::AnimatorDomainError>;
 }

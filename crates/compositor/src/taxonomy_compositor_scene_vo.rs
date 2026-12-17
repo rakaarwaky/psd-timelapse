@@ -9,82 +9,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-use crate::taxonomy_compositor_constant::{DEFAULT_CAMERA_DISTANCE, DEFAULT_FOCAL_LENGTH};
-
-/// Position or direction in scene coordinates.
-#[derive(Debug, Clone, Copy, Default, PartialEq, PartialOrd, Serialize, Deserialize)]
-pub struct Vector3 {
-    /// X coordinate.
-    pub x: f32,
-    /// Y coordinate.
-    pub y: f32,
-    /// Z coordinate.
-    pub z: f32,
-}
-
-impl Vector3 {
-    /// Construct a `Vector3`.
-    #[must_use]
-    pub const fn new(x: f32, y: f32, z: f32) -> Self {
-        Self { x, y, z }
-    }
-
-    /// Return the vector sum with `other`.
-    #[must_use]
-    pub fn add(&self, other: &Self) -> Self {
-        Self {
-            x: self.x + other.x,
-            y: self.y + other.y,
-            z: self.z + other.z,
-        }
-    }
-
-    /// Return the difference with `other`.
-    #[must_use]
-    pub fn sub(&self, other: &Self) -> Self {
-        Self {
-            x: self.x - other.x,
-            y: self.y - other.y,
-            z: self.z - other.z,
-        }
-    }
-
-    /// Scale by a scalar.
-    #[must_use]
-    pub fn scale(&self, scalar: f32) -> Self {
-        Self {
-            x: self.x * scalar,
-            y: self.y * scalar,
-            z: self.z * scalar,
-        }
-    }
-
-    /// Return the Euclidean length.
-    #[must_use]
-    pub fn length(&self) -> f32 {
-        (self.x * self.x + self.y * self.y + self.z * self.z).sqrt()
-    }
-
-    /// Return a unit vector in the same direction, or zero vector on a near-zero vector.
-    #[must_use]
-    pub fn normalize(&self) -> Self {
-        let length = self.length();
-        if length <= 1e-9 {
-            return Self::default();
-        }
-        self.scale(1.0 / length)
-    }
-
-    /// Cross product with `other`.
-    #[must_use]
-    pub fn cross(&self, other: &Self) -> Self {
-        Self {
-            x: self.y * other.z - self.z * other.y,
-            y: self.z * other.x - self.x * other.z,
-            z: self.x * other.y - self.y * other.x,
-        }
-    }
-}
+pub use psd_shared::Vector3;
 
 /// Default plane center for full-frame camera projection (origin in scene space).
 pub const DEFAULT_PLANE_CENTER: Vector3 = Vector3 {
@@ -335,62 +260,10 @@ impl SceneLayer {
     }
 }
 
-/// Perspective camera state used for one rendered frame.
-#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Serialize, Deserialize)]
-pub struct CameraState {
-    /// Camera world position.
-    pub position: Vector3,
-    /// Look-at target.
-    pub target: Vector3,
-    /// World up direction.
-    pub up: Vector3,
-    /// Focal length in millimetres.
-    pub focal_length: f32,
-    /// Near clip plane distance.
-    pub near_clip: f32,
-    /// Far clip plane distance.
-    pub far_clip: f32,
-}
-
-impl CameraState {
-    /// Neutral front-facing camera centered on the origin (Python `canonical`).
-    #[must_use]
-    pub fn canonical() -> Self {
-        Self {
-            position: Vector3::new(0.0, 0.0, DEFAULT_CAMERA_DISTANCE),
-            target: Vector3::default(),
-            up: Vector3::new(0.0, 1.0, 0.0),
-            focal_length: DEFAULT_FOCAL_LENGTH,
-            near_clip: 10.0,
-            far_clip: 10_000.0,
-        }
-    }
-
-    /// Neutral front-facing camera at an explicit distance and focal length.
-    #[must_use]
-    pub fn canonical_with(distance: f32, focal_length: f32, far_clip: f32) -> Self {
-        Self {
-            position: Vector3::new(0.0, 0.0, distance),
-            target: Vector3::default(),
-            up: Vector3::new(0.0, 1.0, 0.0),
-            focal_length,
-            near_clip: 10.0,
-            far_clip,
-        }
-    }
-
-    /// Validate the Python `__post_init__` invariants.
-    #[must_use]
-    pub fn is_valid(&self) -> bool {
-        self.focal_length > 0.0 && self.near_clip > 0.0 && self.far_clip > self.near_clip
-    }
-}
-
-impl Default for CameraState {
-    fn default() -> Self {
-        Self::canonical()
-    }
-}
+/// Perspective camera state owned by the Animator crate; re-exported here so
+/// existing `compositor` scene imports keep their import paths (move-not-copy,
+/// AES305).
+pub use psd_animator::CameraState;
 
 /// All independent layers needed to render a single frame.
 #[derive(Debug, Clone, PartialEq)]

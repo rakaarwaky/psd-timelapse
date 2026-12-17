@@ -285,6 +285,100 @@ pub trait IInteractionUIProtocol: Send + Sync {
     ) -> Result<InteractionSpriteVO, CompositorDomainError>;
 }
 
+// ─── EffectCraft capability protocols (Phase 2) ───────────────────────────────
+//
+// The EffectCraft execution contract lives in the compositor crate: the
+// orchestrator dispatches per-stage verbs to these seams, and the compositor
+// implementation shells out to `effectcraft-cli` (v0.26.0) through
+// `effectcraft-cli run` step files.
+
+/// EffectCraft composition setup: create `.ecproj` and a vertical comp.
+pub trait ICompositorEffectcraftSetupProtocol: Send + Sync {
+    /// Create a new EffectCraft project and a 1080×1920 composition.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails or the
+    /// manifest values are invalid.
+    fn create_effectcraft_comp(
+        &self,
+        ecproj_path: &std::path::Path,
+        fps: u32,
+        duration_sec: f64,
+        psd_path: &std::path::Path,
+    ) -> Result<(), CompositorDomainError>;
+}
+
+/// EffectCraft media importer: import PSD layers and reusable overlay assets.
+pub trait ICompositorEffectcraftImporterProtocol: Send + Sync {
+    /// Import a media file into the active composition.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the import fails.
+    fn import_media(
+        &self,
+        media_path: &std::path::Path,
+        import_as: &str,
+        add_to_comp: bool,
+    ) -> Result<u32, CompositorDomainError>;
+}
+
+/// EffectCraft timeline: set layer in/out points.
+pub trait ICompositorEffectcraftTimelineProtocol: Send + Sync {
+    /// Apply layer timeline (in/out points) for one layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
+    fn apply_timeline(
+        &self,
+        layer_id: &str,
+        start_sec: f64,
+        end_sec: f64,
+        total_duration: f64,
+    ) -> Result<(), CompositorDomainError>;
+}
+
+/// EffectCraft keyframe: apply animator keyframes to layer properties.
+pub trait ICompositorEffectcraftKeyframeProtocol: Send + Sync {
+    /// Apply one property keyframe at a time.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
+    fn apply_keyframe(
+        &self,
+        layer_id: &str,
+        prop_path: &str,
+        time_sec: f64,
+        value: f64,
+    ) -> Result<(), CompositorDomainError>;
+}
+
+/// EffectCraft camera: create a 3D camera and apply camera keyframes.
+pub trait ICompositorEffectcraftCameraProtocol: Send + Sync {
+    /// Create a 3D camera in the active composition.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
+    fn add_camera(&self) -> Result<(), CompositorDomainError>;
+
+    /// Apply one camera keyframe (position/orientation/zoom).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
+    fn apply_camera_keyframe(
+        &self,
+        layer_id: &str,
+        prop_path: &str,
+        time_sec: f64,
+        value: f64,
+    ) -> Result<(), CompositorDomainError>;
+}
+
 /// Contract for rasterizing one `SceneFrame` into an RGBA image (§5 step 2).
 ///
 /// Lives in `compositor` (not `render`, not `shared`): the renderer implements

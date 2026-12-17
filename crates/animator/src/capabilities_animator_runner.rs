@@ -8,15 +8,21 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use image::RgbaImage;
 use psd_scripting::ScriptingManifest;
 use psd_shared::taxonomy_common_vo::FilePath;
+use serde_json::Value;
 
 use crate::contract_animator_protocol::{
     IAnimateBrushProtocol, IAnimatorProtocol, IDragPathGeneratorProtocol, IManifestWriterProtocol,
     ProgressCallback,
 };
+use crate::taxonomy_animator_camera_vo::{CameraKeyframe, CameraMotion};
+use crate::taxonomy_animator_canvas_vo::{CameraFramingConfig, CanvasMapping};
 use crate::taxonomy_animator_constant::{
     ANIMATION_TYPE_BRUSH, ANIMATION_TYPE_DRAG, ANIMATION_TYPE_NONE, BG_FADE_ENABLED,
+    CANONICAL_ANIMATOR_HEIGHT, CANONICAL_ANIMATOR_WIDTH, CANVAS_CENTER_X, CANVAS_CENTER_Y,
+    DEFAULT_CAMERA_DISTANCE, DEFAULT_FOCAL_LENGTH,
 };
 use crate::taxonomy_animator_error::{AnimatorDomainError, TrajectoryGenerationError};
 use crate::taxonomy_animator_vo::{
@@ -24,6 +30,7 @@ use crate::taxonomy_animator_vo::{
     FrameRangeVO, MotionKeyframeVO, SourceDirectionVO,
 };
 use crate::utility_animator_bg_fade::generate_bg_fade_keyframes;
+use crate::utility_animator_camera_projection::compute_frame_camera_state as compute_camera_state;
 use crate::utility_animator_clip_warning::warn_clip_clamped;
 use crate::utility_animator_timeline::compute_reveal_frame_range;
 use crate::utility_motion_quality::motion_quality_issues;
@@ -132,11 +139,75 @@ impl IAnimatorProtocol for AnimatorCapability {
             );
         }
 
+        // Build canvas mapping from the union of all layer bounds in the scripting
+        // manifest. Scene size is the bounding box; scene origin is the minimum
+        // coordinates; output is the canonical 1080×1920 9:16 frame.
+        let (scene_size, scene_origin) = scene_bounds_from_layers(manifest);
+        let output_size: (u32, u32) = (
+            (CANONICAL_ANIMATOR_WIDTH.round() as u32).max(1),
+            (CANONICAL_ANIMATOR_HEIGHT.round() as u32).max(1),
+        );
+        let canvas_mapping =
+            CanvasMapping::from_scene_bounds(output_size, scene_size, scene_origin, None);
+
+        let framing = CameraFramingConfig {
+            scene_size,
+            scene_origin,
+            scene_scale: canvas_mapping.scene_fit_scale,
+            camera_distance: DEFAULT_CAMERA_DISTANCE,
+            target_center: (CANVAS_CENTER_X, CANVAS_CENTER_Y),
+            output_size,
+            focal_length: DEFAULT_FOCAL_LENGTH,
+        };
+
+        // Build per-frame camera keyframes by sampling `compute_frame_camera_state`
+        // at every frame of the timeline. The layer image map is empty here
+        // (animator does not hold pixel data); the projection utility falls back
+        // to the layer bounds centre when no pixel map is available.
+        let manifest_layers_json = manifest_to_json_layers(manifest);
+        let empty_images: HashMap<String, ((u32, u32, u32, u32), Arc<RgbaImage>)> = HashMap::new();
+        let mut animator_layers_json: HashMap<String, Value> = HashMap::new();
+        for (id, layer_vo) in &layers_keyframes {
+            let value = serde_json::to_value(layer_vo)
+                .unwrap_or_else(|_| Value::Object(Default::default()));
+            animator_layers_json.insert(id.clone(), value);
+        }
+
+        let mut camera_keyframes: Vec<CameraKeyframe> = Vec::with_capacity(
+            manifest
+                .total_frames
+                .saturating_sub(1)
+                .try_into()
+                .unwrap_or(usize::MAX),
+        );
+        for frame_index in 0..manifest.total_frames {
+            let camera_state = compute_camera_state(
+                &manifest_layers_json,
+                &empty_images,
+                &animator_layers_json,
+                frame_index as usize,
+                &framing,
+                ease_f32,
+                None,
+            );
+            let keyframe =
+                keyframe_from_camera_state(frame_index as usize, &camera_state, &framing);
+            camera_keyframes.push(keyframe);
+        }
+
+        let camera_motion = CameraMotion::new(camera_keyframes.clone()).ok();
+
         Ok(AnimatorManifestVO::new(
             manifest.total_frames,
             manifest.fps,
             manifest.duration_seconds,
             layers_keyframes,
+        )
+        .with_canvas_and_camera(
+            Some(canvas_mapping),
+            Some(camera_keyframes),
+            camera_motion,
+            Some(framing),
         ))
     }
 
@@ -186,4 +257,81 @@ impl AnimatorCapability {
             brush_animator,
         }
     }
+}
+
+/// Adapt the animator's `f64` silk-ease curve to the camera framing `f32` math.
+fn ease_f32(progress: f32) -> f32 {
+    crate::utility_animator_silk_easing::silk_ease(f64::from(progress)) as f32
+}
+
+/// Compute scene size and origin as the bounding box of all layer `bounds`
+/// fields in the scripting manifest. Returns `(1, 1), (0, 0)` when the
+/// manifest has no layers so the canvas mapping remains well-defined.
+#[must_use]
+fn scene_bounds_from_layers(manifest: &ScriptingManifest) -> ((u32, u32), (u32, u32)) {
+    if manifest.layers.is_empty() {
+        return ((1, 1), (0, 0));
+    }
+    let mut min_x = f64::MAX;
+    let mut min_y = f64::MAX;
+    let mut max_x = f64::MIN;
+    let mut max_y = f64::MIN;
+    for layer in &manifest.layers {
+        let b = layer.bounds;
+        min_x = min_x.min(b.x);
+        min_y = min_y.min(b.y);
+        max_x = max_x.max(b.x + b.width);
+        max_y = max_y.max(b.y + b.height);
+    }
+    let scene_width = (max_x - min_x).max(1.0).round() as u32;
+    let scene_height = (max_y - min_y).max(1.0).round() as u32;
+    let scene_size = (scene_width, scene_height);
+    let scene_origin = (min_x.round() as u32, min_y.round() as u32);
+    (scene_size, scene_origin)
+}
+
+/// Convert scripting manifest layers to the `Value` array shape consumed by
+/// `compute_frame_camera_state` (reads `animation_type`, `visible_range`, `bounds`,
+/// `source_direction`, and `name` keys).
+fn manifest_to_json_layers(manifest: &ScriptingManifest) -> Vec<Value> {
+    manifest
+        .layers
+        .iter()
+        .map(|layer| {
+            serde_json::json!({
+                "id": layer.id,
+                "name": layer.name,
+                "animation_type": layer.animation_type,
+                "source_direction": layer.source_direction,
+                "visible_range": [layer.visible_range.0, layer.visible_range.1],
+                "bounds": {
+                    "x": layer.bounds.x,
+                    "y": layer.bounds.y,
+                    "width": layer.bounds.width,
+                    "height": layer.bounds.height
+                }
+            })
+        })
+        .collect()
+}
+
+/// Convert a sampled `CameraState` into a single `CameraKeyframe` using the
+/// canonical 2-D pan/zoom parameters. Pitch and yaw are left at 0° (the
+/// animator's camera stays axis-aligned; tilt is a compositor rendering concern).
+#[must_use]
+fn keyframe_from_camera_state(
+    frame_index: usize,
+    camera_state: &crate::taxonomy_animator_camera_vo::CameraState,
+    framing: &CameraFramingConfig,
+) -> CameraKeyframe {
+    let zoom = framing.camera_distance / camera_state.position.z.max(1e-6);
+    CameraKeyframe::new(
+        frame_index,
+        camera_state.target.x,
+        camera_state.target.y,
+        0.0,
+        0.0,
+        zoom.clamp(1e-6, f32::MAX),
+    )
+    .expect("zoom clamped to positive finite")
 }

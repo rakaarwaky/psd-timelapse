@@ -1753,8 +1753,10 @@ name = "psd-animator"
 version = "0.1.0"
 dependencies = [
  "craft-ease",
+ "image",
  "psd-scripting",
  "psd-shared",
+ "rayon",
  "serde",
  "serde_json",
  "tempfile",

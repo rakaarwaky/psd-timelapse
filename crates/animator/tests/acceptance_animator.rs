@@ -85,9 +85,20 @@ fn acceptance_fx_hoodie_animator_manifest_matches_python_schema() {
         .keys()
         .map(String::as_str)
         .collect();
-    let expected_top: BTreeSet<&str> = ["fps", "layers", "total_frames", "duration_seconds"]
-        .into_iter()
-        .collect();
+    // The Python animator schema is the base set; the Rust animator additionally
+    // emits the animator-owned canvas/camera payload the compositor consumes.
+    let expected_top: BTreeSet<&str> = [
+        "fps",
+        "layers",
+        "total_frames",
+        "duration_seconds",
+        "canvas_mapping",
+        "camera_keyframes",
+        "camera_motion",
+        "camera_framing_config",
+    ]
+    .into_iter()
+    .collect();
     assert_eq!(top_keys, expected_top);
 
     let layer_val = raw_val["layers"].as_object().expect("layers object");

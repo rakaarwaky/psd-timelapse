@@ -8,6 +8,8 @@ The Animator crate (`psd-animator`, L2 composition root) reads the `ScriptingMan
 
 The crate generates motion, brush, and drag keyframes from PSD-native geometry. It also owns canvas mapping and camera projection calculations needed to produce compositor-ready coordinates and camera keyframes. The animator manifest is the handoff contract: it contains the complete layer and camera keyframes needed by the compositor to apply the animation to EffectCraft. The `silk_ease` and `natural_arc` curves are exposed as crate-level functions for internal and downstream use.
 
+**Ownership:** canvas mapping and camera projection are implemented in `psd-animator` (`capabilities_animator_canvas_mapping`, `capabilities_animator_camera_projection`, `utility_animator_camera_projection`). The compositor depends on these through thin adapters (`capabilities_canvas_mapping`, `capabilities_camera_projection`) that delegate to the animator crates and only map errors. The compositor's older duplicated VO definitions and camera math were removed (move-not-copy, AES305).
+
 `AnimatorOrchestrator` is the single production agent entrypoint. `AnimatorContainer` wires `AnimatorCapability`, `BrushPathAnimator`, `DragPathAnimator`, and `ManifestWriter` into `AnimatorOrchestrator` for default composition, while L3 composition roots may inject custom protocols via `build_animator_orchestrator(...)`.
 
 ```text
@@ -250,6 +252,10 @@ ScriptingManifest → AnimatorOrchestrator::execute()
 |---------------|-------|
 | Coordinate Mapping Determinism | 100% for equal inputs |
 
+#### Status
+
+**Done** — implemented in `capabilities_animator_canvas_mapping.rs`; VOs in `taxonomy_animator_canvas_vo.rs`. Acceptance tests verify determinism and safe fallback.
+
 ### FR-ANIMATOR-007: Project camera motion
 
 **Description:** The Animator shall calculate camera projection and per-frame camera state from layer motion, framing configuration, and camera keyframes, then serialize the camera track into the animator manifest for the compositor to apply in EffectCraft.
@@ -298,6 +304,10 @@ ScriptingManifest → AnimatorOrchestrator::execute()
 |---------------|-------|
 | Camera Track Determinism | 100% for equal inputs |
 | Camera Keyframe Frame Accuracy | < 1 frame offset |
+
+#### Status
+
+**Done** — implemented in `capabilities_animator_camera_projection.rs` and `utility_animator_camera_projection.rs`; VOs in `taxonomy_animator_camera_vo.rs`. Animator runner emits `canvas_mapping`, `camera_keyframes`, `camera_motion`, `camera_framing_config` in `AnimatorManifestVO`. Acceptance tests verify determinism and frame accuracy.
 
 ## Public Interface
 

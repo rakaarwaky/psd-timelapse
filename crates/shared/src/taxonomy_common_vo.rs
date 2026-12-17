@@ -94,6 +94,102 @@ impl AsRef<Path> for FilePath {
     }
 }
 
+/// Position or direction in scene coordinates.
+#[derive(Debug, Clone, Copy, Default, PartialEq, PartialOrd, Serialize, Deserialize)]
+pub struct Vector3 {
+    /// X coordinate.
+    pub x: f32,
+    /// Y coordinate.
+    pub y: f32,
+    /// Z coordinate.
+    pub z: f32,
+}
+
+impl Vector3 {
+    /// Construct a `Vector3`.
+    #[must_use]
+    pub const fn new(x: f32, y: f32, z: f32) -> Self {
+        Self { x, y, z }
+    }
+
+    /// Return the vector sum with `other`.
+    #[must_use]
+    pub fn add(&self, other: &Self) -> Self {
+        Self {
+            x: self.x + other.x,
+            y: self.y + other.y,
+            z: self.z + other.z,
+        }
+    }
+
+    /// Return the difference with `other`.
+    #[must_use]
+    pub fn sub(&self, other: &Self) -> Self {
+        Self {
+            x: self.x - other.x,
+            y: self.y - other.y,
+            z: self.z - other.z,
+        }
+    }
+
+    /// Scale by a scalar.
+    #[must_use]
+    pub fn scale(&self, scalar: f32) -> Self {
+        Self {
+            x: self.x * scalar,
+            y: self.y * scalar,
+            z: self.z * scalar,
+        }
+    }
+
+    /// Return the Euclidean length.
+    #[must_use]
+    pub fn length(&self) -> f32 {
+        (self.x * self.x + self.y * self.y + self.z * self.z).sqrt()
+    }
+
+    /// Return a unit vector in the same direction, or the zero vector on a near-zero vector.
+    #[must_use]
+    pub fn normalize(&self) -> Self {
+        let length = self.length();
+        if length <= 1e-9 {
+            return Self::default();
+        }
+        self.scale(1.0 / length)
+    }
+
+    /// Cross product with `other`.
+    #[must_use]
+    pub fn cross(&self, other: &Self) -> Self {
+        Self {
+            x: self.y * other.z - self.z * other.y,
+            y: self.z * other.x - self.x * other.z,
+            z: self.x * other.y - self.y * other.x,
+        }
+    }
+}
+
+/// Reject a size whose width and height is not strictly positive.
+///
+/// # Errors
+///
+/// Returns `Err(message)` when either dimension is zero or negative.
+pub fn validate_positive_size(size: (f32, f32), message: &str) -> Result<(), String> {
+    if size.0 <= 0.0 || size.1 <= 0.0 {
+        return Err(message.to_owned());
+    }
+    Ok(())
+}
+
+/// Convert a JSON value to `f32`, returning a deterministic default on failure.
+#[must_use]
+pub fn as_float(value: Option<&serde_json::Value>, default: f32) -> f32 {
+    match value {
+        Some(serde_json::Value::Number(n)) => n.as_f64().map_or(default, |v| v as f32),
+        _ => default,
+    }
+}
+
 /// Time duration in seconds.
 #[derive(Debug, Clone, Copy, Default, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct Duration {
