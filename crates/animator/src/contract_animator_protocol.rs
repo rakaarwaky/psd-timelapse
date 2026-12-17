@@ -118,6 +118,31 @@ pub trait IManifestWriterProtocol: Send + Sync {
 pub use crate::taxonomy_animator_vo::ProgressCallback;
 
 pub trait IAnimatorProtocol: Send + Sync {
+    /// Read one typed, bounds-bearing Scripting manifest.
+    fn read_scripting_manifest(
+        &self,
+        file_path: FilePath,
+    ) -> Result<ScriptingManifest, crate::taxonomy_animator_error::AnimatorDomainError>;
+
+    /// Generate geometry-aware keyframes while preserving layer metadata.
+    fn calculate_timeline(
+        &self,
+        manifest: &ScriptingManifest,
+        progress_callback: Option<&ProgressCallback>,
+    ) -> Result<
+        crate::taxonomy_animator_vo::AnimatorManifestVO,
+        crate::taxonomy_animator_error::AnimatorDomainError,
+    >;
+
+    /// Persist one Animator manifest.
+    fn create_animator_manifest(
+        &self,
+        animator_manifest: &crate::taxonomy_animator_vo::AnimatorManifestVO,
+        output_path: Option<&FilePath>,
+        psd_path: Option<&FilePath>,
+        run_timestamp: Option<&str>,
+    ) -> Result<FilePath, crate::taxonomy_animator_error::AnimatorDomainError>;
+
     /// Run read, calculate, and write in order.
     fn orchestrate(
         &self,

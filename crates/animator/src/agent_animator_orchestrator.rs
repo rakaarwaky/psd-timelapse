@@ -4,20 +4,17 @@
 //! the injected `IAnimatorProtocol` capability; the individual per-stage verbs
 //! (read, calculate, write) call their subsystem protocols directly.
 //!
-//! AES405-11: the agent holds a single subsystem capability plus the injected
-//! per-capability seams the orchestrator dispatches to. Custom protocols are
-//! wired into the capability, not duplicated here as storage-only fields.
+//! AES405-11: the agent injects a single subsystem capability
+//! (`IAnimatorProtocol`) and delegates every per-stage verb through it.
+//! Subsystem protocols are wired into the capability, not held here.
 
 use std::sync::Arc;
 
 use psd_scripting::ScriptingManifest;
 use psd_shared::taxonomy_common_vo::FilePath;
 
-use crate::capabilities_animator_runner::AnimatorCapability;
 use crate::contract_animator_aggregate::AnimatorAggregate;
-use crate::contract_animator_protocol::{
-    IAnimateBrushProtocol, IAnimatorProtocol, IDragPathGeneratorProtocol, IManifestWriterProtocol,
-};
+use crate::contract_animator_protocol::{IAnimatorProtocol, ProgressCallback};
 use crate::taxonomy_animator_error::{AnimatorDomainError, AnimatorError};
 use crate::taxonomy_animator_vo::{
     AnimatorManifestVO, AnimatorOperationVO, AnimatorRequestVO, AnimatorResponseVO,
@@ -28,14 +25,10 @@ use crate::taxonomy_animator_vo::{
 /// Single entry point over the Animator feature.
 ///
 /// AES402 shape: the aggregate surface is exactly one `execute` method,
-/// dispatching on the request operation. AES405-11: the agent keeps a single
-/// subsystem capability plus the injected per-capability seams.
+/// dispatching on the request operation. AES405-11: the agent injects a single
+/// subsystem capability plus the per-capability seams it dispatches to.
 pub struct AnimatorOrchestrator {
-    /// Subsystem protocols dispatched to by per-stage verbs.
-    manifest_writer: Arc<dyn IManifestWriterProtocol>,
-    brush_animator: Arc<dyn IAnimateBrushProtocol>,
-    drag_animator: Arc<dyn IDragPathGeneratorProtocol>,
-    /// Orchestration seam.
+    /// Orchestration seam — the single capability the agent dispatches to.
     capability: Arc<dyn IAnimatorProtocol>,
 }
 
@@ -53,7 +46,7 @@ impl AnimatorAggregate for AnimatorOrchestrator {
                         "read_manifest requires manifest_path",
                     ))
                 })?;
-                let read_value = self.manifest_writer.read_scripting_manifest(manifest_path)?;
+                let read_value = self.capability.read_scripting_manifest(manifest_path)?;
                 Ok(AnimatorResponseVO::new(AnimatorOperationVO::ReadManifest)
                     .with_scripting_manifest(read_value))
             }
@@ -107,18 +100,8 @@ impl AnimatorAggregate for AnimatorOrchestrator {
 impl AnimatorOrchestrator {
     /// Construct an `AnimatorOrchestrator` from its injected subsystem protocols.
     #[must_use]
-    pub fn new(
-        manifest_writer: Arc<dyn IManifestWriterProtocol>,
-        brush_animator: Arc<dyn IAnimateBrushProtocol>,
-        drag_animator: Arc<dyn IDragPathGeneratorProtocol>,
-        capability: Arc<dyn IAnimatorProtocol>,
-    ) -> Self {
-        Self {
-            manifest_writer,
-            brush_animator,
-            drag_animator,
-            capability,
-        }
+    pub fn new(capability: Arc<dyn IAnimatorProtocol>) -> Self {
+        Self { capability }
     }
 
     /// Read one typed, bounds-bearing Scripting manifest.
@@ -126,7 +109,7 @@ impl AnimatorOrchestrator {
         &self,
         file_path: FilePath,
     ) -> Result<ScriptingManifest, AnimatorDomainError> {
-        self.manifest_writer.read_scripting_manifest(file_path)
+        self.capability.read_scripting_manifest(file_path)
     }
 
     /// Generate geometry-aware keyframes while preserving layer metadata.
@@ -141,14 +124,9 @@ impl AnimatorOrchestrator {
     pub fn calculate_timeline_with_progress(
         &self,
         manifest: &ScriptingManifest,
-        progress_callback: Option<&crate::contract_animator_protocol::ProgressCallback>,
+        progress_callback: Option<&ProgressCallback>,
     ) -> Result<AnimatorManifestVO, AnimatorDomainError> {
-        let capability = AnimatorCapability::new(
-            Arc::clone(&self.manifest_writer),
-            Arc::clone(&self.drag_animator),
-            Arc::clone(&self.brush_animator),
-        );
-        capability.calculate_timeline(manifest, progress_callback)
+        self.capability.calculate_timeline(manifest, progress_callback)
     }
 
     /// Write one generated Animator manifest.
@@ -158,7 +136,7 @@ impl AnimatorOrchestrator {
         output_path: Option<&FilePath>,
         psd_path: Option<&FilePath>,
     ) -> Result<FilePath, AnimatorDomainError> {
-        self.manifest_writer.create_animator_manifest(
+        self.capability.create_animator_manifest(
             animator_manifest,
             output_path,
             psd_path,
@@ -182,7 +160,7 @@ impl AnimatorOrchestrator {
         manifest_path: FilePath,
         output_path: Option<&FilePath>,
         psd_path: Option<&FilePath>,
-        progress_callback: Option<&crate::contract_animator_protocol::ProgressCallback>,
+        progress_callback: Option<&ProgressCallback>,
     ) -> Result<FilePath, AnimatorDomainError> {
         self.capability
             .orchestrate(manifest_path, output_path, psd_path, progress_callback)

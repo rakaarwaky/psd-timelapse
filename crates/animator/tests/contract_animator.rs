@@ -48,7 +48,7 @@ fn contract_capability_and_orchestrator_constructible_from_protocols() {
         drag.clone(),
         brush.clone(),
     ));
-    let orch = AnimatorOrchestrator::new(writer, brush, drag, cap);
+    let orch = AnimatorOrchestrator::new(cap);
     let err = orch
         .execute(AnimatorRequestVO::new(AnimatorOperationVO::ReadManifest))
         .expect_err("missing manifest_path");

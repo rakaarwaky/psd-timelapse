@@ -49,6 +49,36 @@ pub struct AnimatorCapability {
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
 
 impl IAnimatorProtocol for AnimatorCapability {
+    fn read_scripting_manifest(
+        &self,
+        file_path: FilePath,
+    ) -> Result<ScriptingManifest, AnimatorDomainError> {
+        self.manifest_writer.read_scripting_manifest(file_path)
+    }
+
+    fn calculate_timeline(
+        &self,
+        manifest: &ScriptingManifest,
+        progress_callback: Option<&ProgressCallback>,
+    ) -> Result<AnimatorManifestVO, AnimatorDomainError> {
+        self.calculate_timeline_impl(manifest, progress_callback)
+    }
+
+    fn create_animator_manifest(
+        &self,
+        animator_manifest: &AnimatorManifestVO,
+        output_path: Option<&FilePath>,
+        psd_path: Option<&FilePath>,
+        run_timestamp: Option<&str>,
+    ) -> Result<FilePath, AnimatorDomainError> {
+        self.manifest_writer.create_animator_manifest(
+            animator_manifest,
+            output_path,
+            psd_path,
+            run_timestamp,
+        )
+    }
+
     fn orchestrate(
         &self,
         manifest_path: FilePath,
@@ -56,12 +86,37 @@ impl IAnimatorProtocol for AnimatorCapability {
         psd_path: Option<&FilePath>,
         progress_callback: Option<&ProgressCallback>,
     ) -> Result<FilePath, AnimatorDomainError> {
-        let scripting_manifest = self.read_manifest(&manifest_path)?;
+        let scripting_manifest = self.read_scripting_manifest(manifest_path)?;
         let animator_manifest = self.calculate_timeline(&scripting_manifest, progress_callback)?;
         let resolved_psd_path: Option<FilePath> = psd_path
             .cloned()
             .or_else(|| scripting_manifest.psd_path.clone().map(FilePath::new));
-        self.write_manifest(&animator_manifest, output_path, resolved_psd_path.as_ref())
+        let animator_path = self.manifest_writer.create_animator_manifest(
+            &animator_manifest,
+            output_path,
+            resolved_psd_path.as_ref(),
+            None,
+        )?;
+        // Sidecar manifests for camera, brush, and drag paths.
+        let _camera_path = self.manifest_writer.create_camera_manifest(
+            &animator_manifest,
+            output_path,
+            resolved_psd_path.as_ref(),
+            None,
+        )?;
+        let _ = self.manifest_writer.create_brush_manifest(
+            &animator_manifest,
+            output_path,
+            resolved_psd_path.as_ref(),
+            None,
+        );
+        let _ = self.manifest_writer.create_drag_manifest(
+            &animator_manifest,
+            output_path,
+            resolved_psd_path.as_ref(),
+            None,
+        );
+        Ok(animator_path)
     }
 }
 
@@ -82,11 +137,7 @@ impl AnimatorCapability {
         }
     }
 
-    fn read_manifest(&self, file_path: &FilePath) -> Result<ScriptingManifest, AnimatorDomainError> {
-        self.manifest_writer.read_scripting_manifest(file_path.clone())
-    }
-
-    pub fn calculate_timeline(
+    fn calculate_timeline_impl(
         &self,
         manifest: &ScriptingManifest,
         progress_callback: Option<&ProgressCallback>,
@@ -259,32 +310,6 @@ impl AnimatorCapability {
         .with_camera_transform_keyframes(Some(camera_transform_keyframes)))
     }
 
-    fn write_manifest(
-        &self,
-        animator_manifest: &AnimatorManifestVO,
-        output_path: Option<&FilePath>,
-        psd_path: Option<&FilePath>,
-    ) -> Result<FilePath, AnimatorDomainError> {
-        let animator_path = self.manifest_writer.create_animator_manifest(
-            animator_manifest,
-            output_path,
-            psd_path,
-            None,
-        )?;
-        // Camera manifest is core; brush/drag manifests are optional per-layer
-        // path outputs and must not fail the whole orchestrate when a layer
-        // type has no corresponding keyframes.
-        let _camera_path = self
-            .manifest_writer
-            .create_camera_manifest(animator_manifest, output_path, psd_path, None)?;
-        let _ = self
-            .manifest_writer
-            .create_brush_manifest(animator_manifest, output_path, psd_path, None);
-        let _ = self
-            .manifest_writer
-            .create_drag_manifest(animator_manifest, output_path, psd_path, None);
-        Ok(animator_path)
-    }
 }
 
 /// Adapt the animator's `f64` silk-ease curve to the camera framing `f32` math.
