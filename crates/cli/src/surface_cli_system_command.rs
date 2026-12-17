@@ -68,6 +68,9 @@ impl SystemCommand {
         if let Some(bg) = &options.background {
             request = request.with_background(bg.clone())?;
         }
+        if options.no_render {
+            request = request.with_no_render();
+        }
         request.validate()?;
 
         let caller_owns_progress = progress_callback.is_some();

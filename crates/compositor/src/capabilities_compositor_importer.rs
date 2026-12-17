@@ -35,7 +35,8 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
         let result = self.run_effectcraft(ecproj_path, &["exec", "file.import", "--params", &params])?;
 
         let item_id = result
-            .get("items")
+            .get("result")
+            .and_then(|v| v.get("items"))
             .and_then(|v| v.as_array())
             .and_then(|arr| arr.first())
             .and_then(|v| v.as_u64())
@@ -64,7 +65,9 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
         );
         let result = self.run_effectcraft(ecproj_path, &["exec", "file.import", "--params", &params])?;
 
-        let comp_id = result
+        let result_obj = result.get("result").unwrap_or(&result);
+
+        let comp_id = result_obj
             .get("comps")
             .and_then(|v| v.as_array())
             .and_then(|arr| arr.first())
@@ -75,7 +78,13 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
                 )
             })?;
 
-        // Open the imported PSD composition to inspect its layer names/ids.
+        let imported_item_ids: Vec<u64> = result_obj
+            .get("items")
+            .and_then(|v| v.as_array())
+            .map(|arr| arr.iter().filter_map(|v| v.as_u64()).collect())
+            .unwrap_or_default();
+
+        // Open the imported PSD composition to read its layer names in order.
         let _ = self.run_effectcraft(
             ecproj_path,
             &[
@@ -86,7 +95,7 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
             ],
         )?;
         let info = self.run_effectcraft(ecproj_path, &["--json", "info"])?;
-        let layers = info
+        let psd_layers = info
             .get("activeComp")
             .and_then(|v| v.get("layers"))
             .and_then(|v| v.as_array())
@@ -96,56 +105,90 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
                 )
             })?;
 
-        let mut layer_ids: Vec<(String, u64)> = Vec::new();
-        for layer in layers {
-            let Some(id) = layer.get("id").and_then(|v| v.as_u64()) else {
-                continue;
-            };
-            let Some(name) = layer.get("name").and_then(|v| v.as_str()) else {
-                continue;
-            };
-            let clean_name = name.split('\0').next().unwrap_or(name).to_owned();
-            layer_ids.push((clean_name, id));
+        let layer_names: Vec<String> = psd_layers
+            .iter()
+            .filter_map(|layer| layer.get("name").and_then(|v| v.as_str()))
+            .map(|name| name.split('\0').next().unwrap_or(name).to_owned())
+            .collect();
+
+        // Resolve which imported items are the image items (skip folder/comp items).
+        let project_items = info
+            .get("project")
+            .and_then(|v| v.get("items"))
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+
+        let mut image_item_ids: Vec<u64> = Vec::new();
+        for item_id in &imported_item_ids {
+            let is_image = project_items.iter().any(|it| {
+                it.get("id").and_then(|v| v.as_u64()) == Some(*item_id)
+                    && it.get("type").and_then(|v| v.as_str()) == Some("Image")
+            });
+            if is_image {
+                image_item_ids.push(*item_id);
+            }
+        }
+        // Fallback: if we couldn't classify by type, use all non-comp/non-folder ids in order.
+        if image_item_ids.is_empty() {
+            for item_id in &imported_item_ids {
+                let is_non_image_container = project_items.iter().any(|it| {
+                    it.get("id").and_then(|v| v.as_u64()) == Some(*item_id)
+                        && matches!(
+                            it.get("type").and_then(|v| v.as_str()),
+                            Some("Composition") | Some("Folder")
+                        )
+                });
+                if !is_non_image_container {
+                    image_item_ids.push(*item_id);
+                }
+            }
         }
 
-        // Switch back to the main composition (first comp) and add each image item.
-        // Re-open main comp by id 1 (created by setup). Then add items by name mapping.
+        // Switch back to the main composition (id 1, created by setup).
         let _ = self.run_effectcraft(
             ecproj_path,
             &["exec", "comp.open", "--params", "{\"comp\": 1}"],
-        );
+        )?;
 
-        // Build mapping by adding the imported PSD's image items into main comp.
-        // The imported PSD comp's layers reference image items; we add by layer item lookup.
-        // For simplicity, add each layer as a Footage source via comp.layers and then match names
-        // by re-reading main comp info after adding.
+        // Add image items to main comp in reverse order so top-most layer ends up on top.
+        // EffectCraft adds new layers at the top of the stack.
         let mut mapping: HashMap<String, u32> = HashMap::new();
-        // Add layers in reverse order so top-most ends up on top (EffectCraft adds at top).
-        for (name, source_id) in layer_ids.iter().rev() {
+        let count = layer_names.len().min(image_item_ids.len());
+        for i in (0..count).rev() {
+            let name = &layer_names[i];
+            let item_id = image_item_ids[i];
             let add_res = self.run_effectcraft(
                 ecproj_path,
                 &[
                     "exec",
                     "layer.addItem",
                     "--params",
-                    &format!("{{\"item\": {source_id}}}"),
+                    &format!("{{\"item\": {item_id}}}"),
+                ],
+            )?;
+            let new_layer_id = add_res
+                .get("result")
+                .and_then(|v| v.get("id"))
+                .and_then(|v| v.as_u64())
+                .or_else(|| add_res.get("id").and_then(|v| v.as_u64()))
+                .ok_or_else(|| {
+                    CompositorDomainError::Validation(format!(
+                        "EffectCraft layer.addItem returned no layer id for item {item_id}"
+                    ))
+                })? as u32;
+            let _ = self.enable_layer_switches(ecproj_path, new_layer_id);
+            // Rename the layer to the PSD layer name for stable manifest mapping.
+            let _ = self.run_effectcraft(
+                ecproj_path,
+                &[
+                    "exec",
+                    "layer.rename",
+                    "--params",
+                    &format!("{{\"layers\": [{new_layer_id}], \"name\": \"{}\"}}", name.replace('"', "\\\"")),
                 ],
             );
-            if let Ok(res) = add_res {
-                if let Some(new_id) = res.get("id").and_then(|v| v.as_u64()) {
-                    let _ = self.enable_layer_switches(ecproj_path, new_id as u32);
-                    mapping.insert(name.clone(), new_id as u32);
-                }
-            }
-        }
-
-        // If addItem by source layer id didn't work (source_id is a layer id, not item id),
-        // fall back: return the names we discovered so the caller can resolve by re-querying.
-        if mapping.is_empty() {
-            // Return discovered names mapped to their ids in the PSD comp as a best-effort map.
-            for (name, id) in layer_ids {
-                mapping.insert(name, id as u32);
-            }
+            mapping.insert(name.clone(), new_layer_id);
         }
 
         Ok(mapping)

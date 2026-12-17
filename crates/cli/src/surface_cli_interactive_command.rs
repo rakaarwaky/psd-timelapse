@@ -19,7 +19,7 @@ use psd_shared::utility_common_account::{create_account, delete_account, list_us
 use psd_system::taxonomy_system_vo::{ProgressSnapshotVO, SystemProgressCallback};
 
 use crate::surface_cli_animator_command::AnimatorCommand;
-use crate::surface_cli_debug_command::DebugCommand;
+
 use crate::surface_cli_diagnostics_command::DiagnosticsCommand;
 use crate::surface_cli_scripting_command::ScriptingCommand;
 use crate::surface_cli_system_command::SystemCommand;
@@ -295,7 +295,7 @@ pub struct InteractiveStudio {
     animator_command: AnimatorCommand,
     system_command: SystemCommand,
     scripting_orchestrator: Arc<dyn ScriptingAggregate>,
-    debug_command: DebugCommand,
+
     system_command_factory: SystemCommandFactory,
     current_psd: Option<PsdFilePathVO>,
     diagnostics: DiagnosticsCommand,
@@ -309,7 +309,7 @@ impl InteractiveStudio {
         animator_command: AnimatorCommand,
         system_command: SystemCommand,
         scripting_orchestrator: Arc<dyn ScriptingAggregate>,
-        debug_command: DebugCommand,
+    
         system_command_factory: SystemCommandFactory,
     ) -> Self {
         Self {
@@ -317,7 +317,7 @@ impl InteractiveStudio {
             animator_command,
             system_command,
             scripting_orchestrator,
-            debug_command,
+
             system_command_factory,
             current_psd: None,
             diagnostics: DiagnosticsCommand::new(),
@@ -367,7 +367,6 @@ impl InteractiveStudio {
             "1" | "r" | "render" => self.action_render(input),
             "2" | "s" | "scripting" => self.action_scripting(input),
             "3" | "a" | "animator" => self.action_animator(input),
-            "4" | "d" | "debug" => self.action_debug(input),
             "5" | "j" | "job" => self.action_job(input),
             "6" | "u" | "account" => self.action_account(input),
             "7" | "i" | "init" => self.action_init(input),
@@ -486,6 +485,7 @@ impl InteractiveStudio {
             raster_backend,
             png_sequence,
             background,
+            no_render: false,
         };
         let result = if let Some(cfg) = config {
             let cmd = (self.system_command_factory)(Some(cfg))?;
@@ -530,53 +530,6 @@ impl InteractiveStudio {
             None,
             None,
         )
-    }
-
-    fn action_debug(&mut self, input: &mut dyn BufRead) -> Result<i32, CliError> {
-        let Some(psd) = self.ensure_psd(input) else {
-            return Ok(0);
-        };
-        let sub = match ask_choice(input, "Debug action", &["inspect", "mockup", "cursor"]) {
-            Prompt::Cancel => return Ok(0),
-            Prompt::UseDefault => "inspect".to_owned(),
-            Prompt::Value(v) => v,
-        };
-        match sub.as_str() {
-            "inspect" => self.debug_command.run_inspect(psd, false),
-            "mockup" => {
-                let frame = match ask_optional_int(input, "Frame index") {
-                    Prompt::Cancel => return Ok(0),
-                    Prompt::UseDefault => None,
-                    Prompt::Value(v) => Some(v),
-                };
-                let dir = match ask_optional_dir(input, "Output directory") {
-                    Prompt::Cancel => return Ok(0),
-                    Prompt::UseDefault => None,
-                    Prompt::Value(v) => Some(v),
-                };
-                let sheet = match ask_yes_no(input, "Generate contact sheet?") {
-                    Prompt::Cancel => return Ok(0),
-                    Prompt::UseDefault => false,
-                    Prompt::Value(v) => v,
-                };
-                self.debug_command
-                    .run_mockup(psd, frame, dir.as_deref(), sheet)
-            }
-            "cursor" => {
-                let frame = match ask_optional_int(input, "Frame index") {
-                    Prompt::Cancel => return Ok(0),
-                    Prompt::UseDefault => None,
-                    Prompt::Value(v) => Some(v),
-                };
-                let dir = match ask_optional_dir(input, "Output directory") {
-                    Prompt::Cancel => return Ok(0),
-                    Prompt::UseDefault => None,
-                    Prompt::Value(v) => Some(v),
-                };
-                self.debug_command.run_cursor(psd, frame, dir.as_deref())
-            }
-            other => Err(CliError::UnknownCommand(format!("debug {other}"))),
-        }
     }
 
     fn action_job(&self, input: &mut dyn BufRead) -> Result<i32, CliError> {

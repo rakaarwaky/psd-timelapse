@@ -1607,7 +1607,6 @@ dependencies = [
  "ctrlc",
  "psd-animator",
  "psd-compositor",
- "psd-debug",
  "psd-scripting",
  "psd-shared",
  "psd-system",

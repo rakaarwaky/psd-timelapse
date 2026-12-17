@@ -77,4 +77,6 @@ pub struct CliRenderOptions {
     pub png_sequence: bool,
     /// Optional workspace background (`"black"`, `"white"`, `"gray"`).
     pub background: Option<String>,
+    /// If true, stop after EffectCraft project setup + import; skip render to MP4.
+    pub no_render: bool,
 }

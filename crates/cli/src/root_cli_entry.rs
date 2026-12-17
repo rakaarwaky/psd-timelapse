@@ -10,7 +10,7 @@
 #![forbid(unsafe_code)]
 
 use std::env;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -58,10 +58,8 @@ struct Cli {
 enum Command {
     /// Start a PSD render; returns the job ID immediately unless --wait is set
     Render(RenderArgs),
-    /// Inspect or cancel render jobs
+    /// Start, inspect, or cancel render jobs
     Job(JobArgs),
-    /// Render visual debugging frames and safe-area audits
-    Debug(DebugArgs),
     /// Run Scripting diagnostics and manifest generation
     Scripting(ScriptingArgs),
     /// Generate an Animator manifest from a PSD or Scripting manifest
@@ -116,23 +114,44 @@ struct RenderArgs {
     #[arg(long = "png")]
     png: bool,
 
+    /// If true, stop after EffectCraft project setup + import; skip render to MP4.
+    #[arg(long = "no-render")]
+    no_render: bool,
+
     /// JSON render configuration path (default: auto-discover)
     #[arg(long = "config", value_name = "PATH")]
     config: Option<String>,
 }
 
 #[derive(Args, Debug)]
-struct JobArgs {
+struct JobStartArgs {
     /// JSON render configuration path
     #[arg(long = "config", value_name = "PATH")]
     config: Option<String>,
+    /// Input PSD file
+    #[arg(short = 'i', long = "input", value_name = "PATH")]
+    input: Option<String>,
+    /// Skip render step (stop after project setup + import)
+    #[arg(long = "no-render")]
+    no_render: bool,
+    /// Wait for job completion and stream progress
+    #[arg(long = "wait")]
+    wait: bool,
+}
 
+#[derive(Args, Debug)]
+struct JobArgs {
+    /// JSON render configuration path (default: auto-discover)
+    #[arg(long = "config", value_name = "PATH")]
+    config: Option<String>,
     #[command(subcommand)]
     subcommand: JobSubcommand,
 }
 
 #[derive(Subcommand, Debug)]
 enum JobSubcommand {
+    /// Start a new job (setup + import, optionally skip render)
+    Start(JobStartArgs),
     /// List all active, queued, and terminal jobs, oldest first
     List,
     /// Poll status of one job by ID (active job when omitted)
@@ -146,46 +165,6 @@ enum JobSubcommand {
         /// Target job ID
         #[arg(long = "id", value_name = "RUN_ID")]
         id: Option<String>,
-    },
-}
-
-#[derive(Args, Debug)]
-struct DebugArgs {
-    #[command(subcommand)]
-    subcommand: DebugSubcommand,
-}
-
-#[derive(Subcommand, Debug)]
-enum DebugSubcommand {
-    /// Print 2.5D scene geometry metrics and safe-area audit
-    Inspect {
-        /// Input PSD file
-        file: String,
-    },
-    /// Render design mockup debug frames
-    Mockup {
-        /// Input PSD file
-        file: String,
-        /// Target frame index
-        #[arg(short = 'f', long = "frame")]
-        frame: Option<usize>,
-        /// Output directory
-        #[arg(short = 'o', long = "output-dir", visible_alias = "output")]
-        output_dir: Option<PathBuf>,
-        /// Generate horizontal contact sheet
-        #[arg(long = "contact-sheet")]
-        contact_sheet: bool,
-    },
-    /// Render isolated cursor overlay debug frames
-    Cursor {
-        /// Input PSD file
-        file: String,
-        /// Target frame index
-        #[arg(short = 'f', long = "frame")]
-        frame: Option<usize>,
-        /// Output directory
-        #[arg(short = 'o', long = "output-dir", visible_alias = "output")]
-        output_dir: Option<PathBuf>,
     },
 }
 
@@ -297,11 +276,10 @@ fn dispatch(cli: Cli, container: &CliContainer, cancelled: &AtomicBool) -> Resul
         return studio.run_loop();
     };
 
-    let json_mode = cli.json;
+    let _json_mode = cli.json;
     match command {
         Command::Render(args) => handle_render(args, container, cancelled),
         Command::Job(args) => handle_job(args, container),
-        Command::Debug(args) => handle_debug(args, json_mode, container),
         Command::Scripting(args) => handle_scripting(args, container),
         Command::Animator(args) => handle_animator(args, container),
         Command::Account(args) => handle_account(args),
@@ -365,6 +343,7 @@ fn handle_render(
         raster_backend: raster_backend.map(str::to_owned),
         png_sequence: args.png,
         background: background.map(str::to_owned),
+        no_render: args.no_render,
     };
     // Propagate the backend selection to the container so GPU/CPU availability
     // is validated before the pipeline starts, matching the `--gpu` help text.
@@ -426,47 +405,37 @@ fn handle_render(
 }
 
 fn handle_job(args: JobArgs, container: &CliContainer) -> Result<i32, CliError> {
-    let config_path = resolve_config_path(args.config)?;
-    let cmd = container.system_command(config_path, None)?;
-    match args.subcommand {
-        JobSubcommand::List => cmd.run_job_list(),
-        JobSubcommand::Status { id } => cmd.run_status(id.as_deref()),
-        JobSubcommand::Cancel { id } => cmd.run_cancel(id.as_deref()),
-    }
-}
-
-fn handle_debug(
-    args: DebugArgs,
-    json_mode: bool,
-    container: &CliContainer,
-) -> Result<i32, CliError> {
-    let cmd = container.debug_command();
-    match args.subcommand {
-        DebugSubcommand::Inspect { file } => {
-            let validated = require_file(&file)?;
-            cmd.run_inspect(PsdFilePathVO::new(validated), json_mode)
+    let JobArgs { config, subcommand } = args;
+    match subcommand {
+        JobSubcommand::Start(start_args) => {
+            let config_path = resolve_config_path(start_args.config.or(config))?;
+            let raw_input = start_args.input.ok_or_else(|| {
+                CliError::Usage("job start requires -i <input.psd>".to_owned())
+            })?;
+            let psd = require_psd_file(&raw_input)?;
+            let options = CliRenderOptions {
+                raster_backend: None,
+                png_sequence: false,
+                background: None,
+                no_render: start_args.no_render,
+            };
+            let cmd = container.system_command(config_path, None)?;
+            cmd.run_start(&psd.value, None, start_args.wait, &options, None)
         }
-        DebugSubcommand::Mockup {
-            file,
-            frame,
-            output_dir,
-            contact_sheet,
-        } => {
-            let validated = require_file(&file)?;
-            cmd.run_mockup(
-                PsdFilePathVO::new(validated),
-                frame,
-                output_dir.as_deref(),
-                contact_sheet,
-            )
+        JobSubcommand::List => {
+            let config_path = resolve_config_path(config)?;
+            let cmd = container.system_command(config_path, None)?;
+            cmd.run_job_list()
         }
-        DebugSubcommand::Cursor {
-            file,
-            frame,
-            output_dir,
-        } => {
-            let validated = require_file(&file)?;
-            cmd.run_cursor(PsdFilePathVO::new(validated), frame, output_dir.as_deref())
+        JobSubcommand::Status { id } => {
+            let config_path = resolve_config_path(config)?;
+            let cmd = container.system_command(config_path, None)?;
+            cmd.run_status(id.as_deref())
+        }
+        JobSubcommand::Cancel { id } => {
+            let config_path = resolve_config_path(config)?;
+            let cmd = container.system_command(config_path, None)?;
+            cmd.run_cancel(id.as_deref())
         }
     }
 }
@@ -662,6 +631,7 @@ mod tests {
             gray: false,
             wait: true,
             png: false,
+            no_render: false,
             config: None,
         };
 
@@ -700,6 +670,7 @@ mod tests {
             gray: false,
             wait: true,
             png: false,
+            no_render: false,
             config: None,
         };
 

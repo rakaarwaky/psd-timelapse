@@ -1,7 +1,7 @@
 //! Domain error types for the PSD Timelapse CLI surface.
 
 use psd_animator::taxonomy_animator_error::AnimatorDomainError;
-use psd_debug::taxonomy_debug_error::DebugDomainError;
+
 use psd_scripting::taxonomy_scripting_error::ScriptingError;
 use psd_shared::taxonomy_common_error::ConfigurationError;
 use psd_shared::taxonomy_pipeline_state_error::PipelineStateError;
@@ -51,10 +51,6 @@ pub enum CliError {
     #[error(transparent)]
     Animator(#[from] AnimatorDomainError),
 
-    /// Upstream Debug aggregate failure.
-    #[error(transparent)]
-    Debug(#[from] DebugDomainError),
-
     /// Upstream PipelineState failure.
     #[error(transparent)]
     PipelineState(#[from] PipelineStateError),
@@ -88,7 +84,6 @@ impl CliError {
             | Self::System(_)
             | Self::Scripting(_)
             | Self::Animator(_)
-            | Self::Debug(_)
             | Self::PipelineState(_)
             | Self::Io(_) => CliErrorCode::ExecutionFailed,
         }
@@ -156,7 +151,6 @@ impl CliError {
             | Self::System(_)
             | Self::Scripting(_)
             | Self::Animator(_)
-            | Self::Debug(_)
             | Self::PipelineState(_)
             | Self::Io(_) => 1,
         }

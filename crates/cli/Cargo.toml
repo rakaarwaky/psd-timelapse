@@ -19,7 +19,6 @@ harness = false
 psd-shared.workspace = true
 psd-scripting.workspace = true
 psd-animator.workspace = true
-psd-debug.workspace = true
 psd-system.workspace = true
 
 # External dependencies

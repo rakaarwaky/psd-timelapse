@@ -9,7 +9,6 @@ use std::sync::{Arc, Mutex};
 
 use psd_animator::contract_animator_aggregate::AnimatorAggregate;
 use psd_animator::root_animator_container::build_animator_orchestrator;
-use psd_debug::root_debug_container::DebugContainer;
 use psd_scripting::contract_scripting_aggregate::ScriptingAggregate;
 use psd_scripting::root_scripting_container::ScriptingContainer;
 use psd_scripting::taxonomy_scripting_error::ScriptingError;
@@ -21,7 +20,6 @@ use psd_system::taxonomy_system_error::SystemDomainError;
 use psd_system::taxonomy_system_request_vo::SystemRequestVO;
 
 use crate::surface_cli_animator_command::AnimatorCommand;
-use crate::surface_cli_debug_command::DebugCommand;
 use crate::surface_cli_diagnostics_command::DiagnosticsCommand;
 use crate::surface_cli_interactive_command::{InteractiveStudio, SystemCommandFactory};
 use crate::surface_cli_scripting_command::ScriptingCommand;
@@ -142,12 +140,7 @@ impl CliContainer {
         AnimatorCommand::new(self.animator_aggregate())
     }
 
-    /// Build a [`DebugCommand`].
-    #[must_use]
-    pub fn debug_command(&self) -> DebugCommand {
-        let container = DebugContainer::default();
-        DebugCommand::new(container.debug_aggregate())
-    }
+    
 
     /// Build a [`DiagnosticsCommand`].
     #[must_use]
@@ -165,7 +158,6 @@ impl CliContainer {
         let scripting_cmd = ScriptingCommand::new(Arc::clone(&scripting_agg));
         let animator_cmd = self.animator_command();
         let system_cmd = self.system_command(None, None)?;
-        let debug_cmd = self.debug_command();
         let active_ref = Arc::clone(&self.active_systems);
         let factory: SystemCommandFactory = Box::new(move |cfg: Option<FilePath>| {
             let agg = Self::build_and_track(&active_ref, cfg, None)?;
@@ -177,7 +169,6 @@ impl CliContainer {
             animator_cmd,
             system_cmd,
             scripting_agg,
-            debug_cmd,
             factory,
         ))
     }
