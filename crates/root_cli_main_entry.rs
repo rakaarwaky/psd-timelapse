@@ -334,7 +334,7 @@ mod surface_debug_command {
             .with_psd_path(psd_path_vo);
 
         match orchestrator.execute(orchestrate_req) {
-            Ok(resp) => {
+            Ok(_resp) => {
                 // The animator capability writes 3 files:
                 // camera-manifest.json, brush-manifest.json, drag-manifest.json
                 // into the work_dir when output_path is provided.

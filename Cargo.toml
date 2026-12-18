@@ -30,56 +30,24 @@ psd-animator = { path = "crates/animator" }
 psd-compositor = { path = "crates/compositor" }
 psd-job = { path = "crates/job" }
 psd-workspace = { path = "crates/workspace" }
-psd-cli = { path = "crates/cli" }
 
 # craft-libs shared foundation, pinned to a reproducible upstream commit.
 craft-psd = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
-craft-timeline = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
 craft-ease = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
-craft-gpu = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
-craft-gpu-wgpu = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
-craft-gpu-null = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
-craft-gpu-device = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
-craft-gpu-yuv = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
-craft-gpu-providers = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
-craft-cms = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
-craft-color = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
-craft-color-transform = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
-craft-frame = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
-craft-media = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26", default-features = false }
-craft-video = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
-craft-y4m = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
-craft-image-codecs = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
-craft-jpeg = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
-craft-png = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
-craft-tiff = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
 
-# Core external dependencies
-async-stream = "0.3"
-axum = { version = "0.7", features = ["multipart"] }
+# Core external dependencies (only those used by member crates)
 base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
-futures-util = "0.3"
-clap = { version = "4", features = ["derive"] }
-crossterm = "0.29"
 getrandom = "0.2"
 hex = "0.4"
 hmac = "0.12"
-http-body-util = "0.1"
 pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
 rayon = "1"
-regex = "1"
-ring = "0.17"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 subtle = "2"
 tempfile = "3"
 thiserror = "2"
-tokio = { version = "1", features = ["full"] }
-tower = { version = "0.5", features = ["util"] }
-tower-http = { version = "0.6", features = ["cors", "trace"] }
 tracing = "0.1"
-tracing-appender = "0.2"
-utoipa = { version = "5", features = ["axum_extras"] }
 uuid = { version = "1", features = ["v4", "serde"] }

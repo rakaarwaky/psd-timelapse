@@ -30,8 +30,6 @@ pub struct CompositorRunPathsVO {
     pub scene_tex_dir: PathBuf,
     /// Path the Scripting manifest is written to.
     pub scripting_manifest_path: PathBuf,
-    /// Path the Animator manifest is written to.
-    pub animator_manifest_path: PathBuf,
 }
 
 /// Layer payloads of both generated manifests and the declared timeline.
@@ -43,15 +41,15 @@ pub struct CompositorRunPathsVO {
 pub struct CompositorManifestsVO {
     /// Scripting manifest layers.
     pub scripting_layers: Vec<Value>,
-    /// Animator manifest layers keyed by id.
+    /// Animator layer payloads keyed by layer id.
     pub animator_layers: HashMap<String, Value>,
-    /// Declared total frames from the animator manifest.
+    /// Declared total frames from the scripting manifest.
     pub declared_total_frames: u32,
-    /// Declared FPS from the animator manifest.
+    /// Declared FPS from the scripting manifest.
     pub declared_fps: f32,
 }
 
-/// Validated timeline of one run, read from the animator manifest.
+/// Validated timeline of one run, read from the scripting manifest.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CompositorTimingVO {
     /// Total frames in the run.
