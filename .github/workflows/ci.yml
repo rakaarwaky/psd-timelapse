@@ -94,16 +94,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-      - name: Set up Python 3.14
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.14"
-      - name: Sync deps
-        run: |
-          uv sync --locked --all-extras
-      - name: Run tests
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run Rust tests
         env:
           PSD_RASTER_BACKEND: cpu
         run: |
-          uv run pytest -v --tb=short
+          cargo test --workspace --verbose
