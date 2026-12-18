@@ -7,9 +7,9 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use crate::taxonomy_compositor_cache_vo::as_float;
 use crate::taxonomy_compositor_scene_vo::CameraState;
 use crate::taxonomy_compositor_vo::{CanvasMapping, ScreenSpaceTransform};
+use psd_shared::taxonomy_common_vo::as_float;
 
 /// Axis-aligned rectangle `(left, top, right, bottom)`.
 pub type FloatRect = (f32, f32, f32, f32);

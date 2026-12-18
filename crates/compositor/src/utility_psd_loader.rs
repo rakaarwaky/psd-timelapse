@@ -15,6 +15,7 @@ use image::{GrayImage, Luma, RgbaImage};
 use crate::taxonomy_compositor_constant::PSD_EXTRACTION_MAX_BYTES;
 use crate::taxonomy_compositor_error::PsdExtractionBudgetError;
 use crate::taxonomy_compositor_vo::{RootLayerEntry, RootLayerRecord, RootLayerRecordMap};
+use psd_shared::taxonomy_common_vo::sanitize_name;
 
 /// Load every root-level layer, keyed on the stable Scripting `layer_<id>` token.
 ///
@@ -202,16 +203,6 @@ pub fn generate_layer_id(record: &LayerRecord, index: usize, depth: usize) -> St
         return format!("layer_{lid}");
     }
     format!("layer_{depth}_{index}")
-}
-
-/// Return the null-stripped display name the Scripting stage sanitizes.
-#[must_use]
-pub fn sanitize_name(raw: &str) -> String {
-    raw.chars()
-        .filter(|c| !c.is_ascii_control() && *c != '\u{7f}')
-        .collect::<String>()
-        .trim()
-        .to_owned()
 }
 
 /// Find the first visible static manifest layer that has a rendered image.

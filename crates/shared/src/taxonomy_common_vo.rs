@@ -190,6 +190,23 @@ pub fn as_float(value: Option<&serde_json::Value>, default: f32) -> f32 {
     }
 }
 
+/// Strip export artifacts from a display name: ASCII control characters
+/// (`0x00..=0x1F`, `0x7F`) and edge whitespace.
+///
+/// Preserves meaningful content (case, unicode, inner spaces); removes only
+/// non-printable padding such as trailing null bytes emitted by PSD tools.
+#[must_use]
+pub fn sanitize_name(raw: &str) -> String {
+    raw.chars()
+        .filter(|&ch| {
+            let code = ch as u32;
+            !(code <= 0x1f || code == 0x7f)
+        })
+        .collect::<String>()
+        .trim()
+        .to_owned()
+}
+
 /// Time duration in seconds.
 #[derive(Debug, Clone, Copy, Default, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct Duration {

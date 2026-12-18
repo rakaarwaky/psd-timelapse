@@ -17,9 +17,9 @@ use crate::taxonomy_scripting_constant::PSD_OBJECT_CACHE_MAX_SIZE;
 use crate::taxonomy_scripting_error::ScriptingError;
 use crate::taxonomy_scripting_vo::{LayerId, LayerVO, PsdInfoVO, ZLayer};
 use crate::utility_scripting_geometry::{
-    exceeds_raster_budget, extract_bbox, oriented_extent_from_alpha, sanitize_name,
-    tight_content_bbox_from_alpha,
+    exceeds_raster_budget, extract_bbox, oriented_extent_from_alpha, tight_content_bbox_from_alpha,
 };
+use psd_shared::taxonomy_common_vo::sanitize_name;
 
 type CacheKey = (String, u128);
 
