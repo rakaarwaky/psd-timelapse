@@ -5,7 +5,6 @@
 - Primary runner: `cargo test --workspace` (all Rust crates under `crates/`)
 - Per-crate runs: `cargo test -p psd-<member>`
 - Lint gates: `cargo fmt --all -- --check` and `cargo clippy --workspace --all-targets -- -D warnings`
-- Frontend: run from `packages` with `npm test` (web UI feature units)
 - Parity gate (fixture corpus): `python3 scripts/parity_check.py check` — golden MP4s + PSNR floor (see `scripts/parity_check.py` docstring for tolerances)
 - P0 acceptance is end-to-end: one `.psd` in, one `.mp4` out, through the sequential controller
 

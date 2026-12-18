@@ -71,8 +71,7 @@ protecting it would add an up-to-date-branch gate to each of them.
 1. Feature/fix branches merge via PR → `develop`. CI gates: `cargo fmt --all -- --check`,
    `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`,
    `lint-arwaky-cli scan .`, and the Python parity harness (`scripts/parity_check.py check`)
-   — see `scripts/ci.sh`. The web UI is gated by the `web`
-   CI job (vitest + build + count guard) — see `packages/BACKLOG.md` `DASH-02`.
+   — see `scripts/ci.sh`.
 2. `release.yml` (run via `workflow_dispatch`) computes the next SemVer from the
    last `vX.Y.Z` tag and opens a versioned release PR `main` ← `release/vX.Y.Z`
    carrying the `release` label.

@@ -2,7 +2,7 @@
 
 This document outlines the workflow, CLI commands, and diagnostic methodology for troubleshooting rendering, layer geometry, safe zones, and cursor motion issues in the PSD-to-MP4 pipeline.
 
-The commands below mirror the debug subset of the CLI. [modules/cli/DESIGN.md](modules/cli/DESIGN.md) owns the accepted verbs, flags, JSON error envelope, and exit codes; [TEST.md](TEST.md) covers the fixtures and acceptance matrix they run against.
+The commands below mirror the debug subset of the CLI. [crates/cli/DESIGN.md](crates/cli/DESIGN.md) owns the accepted verbs, flags, JSON error envelope, and exit codes; [TEST.md](TEST.md) covers the fixtures and acceptance matrix they run against.
 
 ---
 
@@ -29,17 +29,17 @@ All diagnostic features can be executed directly using the `psd-timelapse` CLI o
 
 **Diagnostic Command:**
 ```bash
-psd-timelapse debug inspect fixtures/sycan-front-shirt.psd
+psd-timelapse debug inspect fixtures/fixture-simple.psd
 ```
 
 **Example Output:**
 ```text
-Parsed 4 layers from fixtures/sycan-front-shirt.psd:
+Parsed 4 layers from fixtures/fixture-simple.psd:
   1. mockup only hoodie
   2. design left
   3. design right
   4. design center
-2.5D Scene Geometry for fixtures/sycan-front-shirt.psd:
+2.5D Scene Geometry for fixtures/fixture-simple.psd:
   Scene Size   : 1254 x 1298 px
   Scene Origin : (145, 80)
   Doc Rect     : (109, 259) 971 x 1358 px
@@ -49,12 +49,12 @@ Parsed 4 layers from fixtures/sycan-front-shirt.psd:
 Add `-j` to `debug inspect` for the machine-readable form of the same geometry:
 
 ```bash
-psd-timelapse debug inspect fixtures/sycan-front-shirt.psd -j
+psd-timelapse debug inspect fixtures/fixture-simple.psd -j
 ```
 
 ```json
 {
-  "file": "fixtures/sycan-front-shirt.psd",
+  "file": "fixtures/fixture-simple.psd",
   "scene_size": { "width": 1254, "height": 1298 },
   "scene_origin": { "x": 145, "y": 80 },
   "document_rect": { "x": 109, "y": 259, "width": 971, "height": 1358 },
@@ -77,7 +77,7 @@ psd-timelapse debug inspect fixtures/sycan-front-shirt.psd -j
 **Diagnostic Command:**
 ```bash
 # Render frame 50 into the debug directory
-psd-timelapse debug mockup fixtures/sycan-front-shirt.psd --frame 50 --output-dir "${XDG_DATA_HOME:-$HOME/.local/share}/psd-timelapse/debug/mockup"
+psd-timelapse debug mockup fixtures/fixture-simple.psd --frame 50 --output-dir "${XDG_DATA_HOME:-$HOME/.local/share}/psd-timelapse/debug/mockup"
 ```
 
 **Overlay Line & Region Legend (`frame-0050.png`):**
@@ -97,7 +97,7 @@ psd-timelapse debug mockup fixtures/sycan-front-shirt.psd --frame 50 --output-di
 
 **Diagnostic Command:**
 ```bash
-psd-timelapse debug mockup fixtures/sycan-front-shirt.psd --output-dir "${XDG_DATA_HOME:-$HOME/.local/share}/psd-timelapse/debug/mockup" --contact-sheet
+psd-timelapse debug mockup fixtures/fixture-simple.psd --output-dir "${XDG_DATA_HOME:-$HOME/.local/share}/psd-timelapse/debug/mockup" --contact-sheet
 ```
 
 **Outcome:**
@@ -114,7 +114,7 @@ psd-timelapse debug mockup fixtures/sycan-front-shirt.psd --output-dir "${XDG_DA
 
 **Diagnostic Command:**
 ```bash
-psd-timelapse debug cursor fixtures/sycan-front-shirt.psd --frame 50 --output-dir "${XDG_DATA_HOME:-$HOME/.local/share}/psd-timelapse/debug/cursor"
+psd-timelapse debug cursor fixtures/fixture-simple.psd --frame 50 --output-dir "${XDG_DATA_HOME:-$HOME/.local/share}/psd-timelapse/debug/cursor"
 ```
 
 **Outcome:**
@@ -125,29 +125,21 @@ psd-timelapse debug cursor fixtures/sycan-front-shirt.psd --frame 50 --output-di
 
 ## 🏛️ Architecture & Module Organization
 
-The layer model behind these files: [ARCHITECTURE.md](ARCHITECTURE.md). The naming, import, and orphan checks CI enforces: [.agents/rules/RULES_AES.md](.agents/rules/RULES_AES.md).
+The layer model behind these files: [ARCHITECTURE.md](ARCHITECTURE.md). The naming, import, and orphan checks CI enforces: `lint-arwaky-cli scan .` ([AGENTS.md](AGENTS.md)).
 
-All debugging utilities adhere to the **Agentic Engineering System (AES)** standard. AES702 keeps feature `src/` folders to `capabilities_*` and `agent_*` files. The debug feature is owned by `modules/debug/`, which composes the visual-debug surface via `DebugContainer` (AES505) and `DebugOrchestrator` (AES402):
+All debugging utilities adhere to the **Agentic Engineering System (AES)** standard. AES702 keeps feature `src/` folders to `capabilities_*` and `agent_*` files. The debug feature is owned by `crates/cli/`, which composes the visual-debug surface via `DebugContainer` (AES505) and `DebugOrchestrator` (AES402):
 
 ```
-modules/
-├── cli/
-│   ├── src/
-│   │   └── surface_cli_debug_command.py     # Smart Surface: DebugCommand (mockup, ui, cursor, inspect)
-│   └── tests/
-│       └── test_cli_debug_command.py         # Automated acceptance & unit tests
-└── debug/
-    ├── src/
-    │   ├── agent_debug_orchestrator.py       # Agent: DebugOrchestrator (DebugAggregate)
-    │   ├── root_debug_container.py           # Container: DebugContainer (AES505)
-    │   ├── capabilities_debug_composition.py # Capability: DebugAggregateImpl (frame composition, I/O)
-    │   ├── capabilities_debug_inspection.py  # Capability: CapabilitiesDebugInspection (IDebugInspectionProtocol)
-    │   ├── contract_debug_aggregate.py      # Contract: DebugAggregate ABC
-    │   ├── contract_debug_protocol.py       # Contract: IDebugInspectionProtocol
-    │   ├── taxonomy_debug_vo.py              # Taxonomy: DebugRequestVO, DebugResponseVO, DebugOperationVO
-    │   └── utility_debug_visualizer.py      # Utility: Grid, checkerboard, contact sheet
-    ├── FRD.md
-    └── BACKLOG.md
-└── root_cli_main_entry.py                   # Canonical CLI entrypoint (psd & psd-timelapse)
+crates/cli/
+├── DESIGN.md                          # CLI verb/flag/exit-code contract
+├── BACKLOG.md
+├── Cargo.toml
+└── src/
+    ├── lib.rs
+    ├── surface_debug_command.rs      # Smart Surface: debug verb (scripting, animator, compositor)
+    ├── surface_help_command.rs       # Smart Surface: help text
+    ├── surface_init_command.rs
+    ├── surface_job_command.rs
+    └── taxonomy_cli_error.rs         # Taxonomy: CLI error envelope & exit codes
 ```
 

@@ -167,15 +167,6 @@ with open('$TS_LOCK_FILE', 'w') as f: json.dump(data, f, indent=2, ensure_ascii=
   fi
 }
 
-stamp_modules() {
-  local ver="$1"
-  for f in $MODULE_VERSION_FILES; do
-    [[ -f "$f" ]] || continue
-    sed -i -E "s/^version *= *\"[^\"]*\"/version = \"${ver}\"/" "$f"
-    echo "  ✓ Updated $f: $ver"
-  done
-}
-
 generate_changelog() {
   local ver="$1"
   if [[ ! -f "$CHANGELOG" ]]; then
@@ -266,7 +257,7 @@ echo "  New:      $NEW"
 echo ""
 
 if $DRY_RUN; then
-  echo "[DRY-RUN] Would update: $VERSION_FILE, $TS_VERSION_FILE, $MODULE_VERSION_FILES, $CHANGELOG"
+  echo "[DRY-RUN] Would update: $VERSION_FILE, $TS_VERSION_FILE, $CHANGELOG"
   exit 0
 fi
 
@@ -281,7 +272,6 @@ stamp_version "$NEW"
 echo "  ✓ Updated $VERSION_FILE: $NEW"
 ts_stamp_version "$NEW"
 echo "  ✓ Updated $TS_VERSION_FILE: $NEW"
-stamp_modules "$NEW"
 
 if ! $NO_CHANGELOG; then
   generate_changelog "$NEW"
@@ -293,7 +283,7 @@ sync_lockfile "$NEW"
 # ── Commit ────────────────────────────────────────────────────────────────────
 
 if [[ "$NO_COMMIT" = false ]]; then
-  git add "$VERSION_FILE" "$TS_VERSION_FILE" "$TS_LOCK_FILE" "$CHANGELOG" $MODULE_VERSION_FILES 2>/dev/null || true
+  git add "$VERSION_FILE" "$TS_VERSION_FILE" "$TS_LOCK_FILE" "$CHANGELOG" 2>/dev/null || true
   [[ -f "$CLIFF_TOML" ]] && git add "$CLIFF_TOML" 2>/dev/null || true
   [[ -f "scripts/bump.sh" ]] && git add "scripts/bump.sh"
   [[ -n "$LOCK_FILE" && -f "$LOCK_FILE" ]] && git add "$LOCK_FILE" 2>/dev/null || true
