@@ -43,16 +43,17 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
         layer_id: &str,
         prop_path: &str,
         time_sec: f64,
-        value: f64,
+        value: [f64; 3],
     ) -> Result<(), CompositorDomainError> {
         let params = format!(
-            "{{\"layer\": {layer_id}, \"path\": \"{prop_path}\", \"time\": {time_sec}, \"value\": {value}}}"
+            "{{\"layer\": {layer_id}, \"path\": \"{prop_path}\", \"time\": {time_sec}, \"value\": [{},{},{}]}}",
+            value[0], value[1], value[2]
         );
         let _ = self.run_effectcraft(
             ecproj_path,
             &["exec", "prop.toggleAnimation", "--params", &params],
         );
-        let _ = self.run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
+        self.run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
         Ok(())
     }
 
@@ -87,57 +88,60 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
             let time = frame as f64 / fps;
 
             if let Some(pos) = entry.get("position") {
-                for (idx, prop) in [
-                    ("x", "transform.position[0]"),
-                    ("y", "transform.position[1]"),
-                    ("z", "transform.position[2]"),
-                ] {
-                    if let Some(val) = pos.get(idx).and_then(|v| v.as_f64()) {
-                        self.apply_camera_keyframe(ecproj_path, &layer_id_str, prop, time, val)?;
-                    }
-                }
+                let pos_val = pos.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                let pos_y = pos.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                let pos_z = pos.get("z").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                self.apply_camera_keyframe(
+                    ecproj_path,
+                    &layer_id_str,
+                    "transform/position",
+                    time,
+                    [pos_val, pos_y, pos_z],
+                )?;
             }
 
             if let Some(rot) = entry.get("rotation") {
-                for (idx, prop) in [
-                    ("x", "transform.orientation[0]"),
-                    ("y", "transform.orientation[1]"),
-                ] {
-                    if let Some(degrees) = rot.get(idx).and_then(|v| v.as_f64()) {
-                        let radians = degrees * std::f64::consts::PI / 180.0;
-                        self.apply_camera_keyframe(
-                            ecproj_path,
-                            &layer_id_str,
-                            prop,
-                            time,
-                            radians,
-                        )?;
-                    }
-                }
+                let rot_x = rot
+                    .get("x")
+                    .and_then(|v| v.as_f64())
+                    .unwrap_or(0.0)
+                    * std::f64::consts::PI
+                    / 180.0;
+                let rot_y = rot
+                    .get("y")
+                    .and_then(|v| v.as_f64())
+                    .unwrap_or(0.0)
+                    * std::f64::consts::PI
+                    / 180.0;
+                self.apply_camera_keyframe(
+                    ecproj_path,
+                    &layer_id_str,
+                    "transform/orientation",
+                    time,
+                    [rot_x, rot_y, 0.0],
+                )?;
             }
 
-            if let Some(pan) = entry.get("pan") {
-                for (idx, prop) in [("x", "cameraPan[0]"), ("y", "cameraPan[1]")] {
-                    if let Some(val) = pan.get(idx).and_then(|v| v.as_f64()) {
-                        self.apply_camera_keyframe(ecproj_path, &layer_id_str, prop, time, val)?;
-                    }
-                }
+            if let Some(target) = entry.get("target") {
+                let target_val = target.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                let target_y = target.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                let target_z = target.get("z").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                self.apply_camera_keyframe(
+                    ecproj_path,
+                    &layer_id_str,
+                    "transform/poi",
+                    time,
+                    [target_val, target_y, target_z],
+                )?;
             }
 
             if let Some(zoom) = entry.get("scale").and_then(|v| v.as_f64()) {
                 self.apply_camera_keyframe(
                     ecproj_path,
                     &layer_id_str,
-                    "transform.scale[0]",
+                    "transform/scale",
                     time,
-                    zoom,
-                )?;
-                self.apply_camera_keyframe(
-                    ecproj_path,
-                    &layer_id_str,
-                    "transform.scale[1]",
-                    time,
-                    zoom,
+                    [zoom, zoom, zoom],
                 )?;
             }
 

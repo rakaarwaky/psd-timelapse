@@ -81,50 +81,36 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
 
         // 5) Apply keyframes from manifest
         for brush_layer in &brush_layers {
-            // Apply motion keyframes (position x, y)
+            // Apply motion keyframes (full position vec3).
             for mk in &brush_layer.motion_keyframes {
                 let time = mk.frame as f64 / fps;
-                self.apply_keyframe(
+                self.apply_vec3_keyframe(
                     ecproj_path,
                     &brush_layer_id.to_string(),
-                    "transform.position[0]",
+                    "transform/position",
                     time,
-                    mk.x,
-                )?;
-                self.apply_keyframe(
-                    ecproj_path,
-                    &brush_layer_id.to_string(),
-                    "transform.position[1]",
-                    time,
-                    mk.y,
+                    [mk.x, mk.y, 0.0],
                 )?;
             }
 
-            // Apply brush keyframes (size and opacity)
+            // Apply brush keyframes (size and opacity).
             for bk in &brush_layer.brush_keyframes {
                 let time = bk.frame as f64 / fps;
-                // size -> transform.scale
-                self.apply_keyframe(
+                // size -> transform.scale (vec3, uniform)
+                self.apply_vec3_keyframe(
                     ecproj_path,
                     &brush_layer_id.to_string(),
-                    "transform.scale[0]",
+                    "transform/scale",
                     time,
-                    bk.size,
-                )?;
-                self.apply_keyframe(
-                    ecproj_path,
-                    &brush_layer_id.to_string(),
-                    "transform.scale[1]",
-                    time,
-                    bk.size,
+                    [bk.size, bk.size, 100.0],
                 )?;
                 // opacity
-                self.apply_keyframe(
+                self.apply_scalar_keyframe(
                     ecproj_path,
                     &brush_layer_id.to_string(),
-                    "transform.opacity",
+                    "transform/opacity",
                     time,
-                    bk.opacity,
+                    bk.opacity * 100.0,
                 )?;
             }
         }
@@ -133,6 +119,45 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
     }
 
     fn apply_keyframe(
+        &self,
+        ecproj_path: &Path,
+        layer_id: &str,
+        prop_path: &str,
+        time_sec: f64,
+        value: f64,
+    ) -> Result<(), CompositorDomainError> {
+        let params = format!(
+            "{{\"layer\": {layer_id}, \"path\": \"{prop_path}\", \"time\": {time_sec}, \"value\": {value}}}"
+        );
+        let _ = self.run_effectcraft(
+            ecproj_path,
+            &["exec", "prop.toggleAnimation", "--params", &params],
+        );
+        let _ = self.run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
+        Ok(())
+    }
+
+    fn apply_vec3_keyframe(
+        &self,
+        ecproj_path: &Path,
+        layer_id: &str,
+        prop_path: &str,
+        time_sec: f64,
+        value: [f64; 3],
+    ) -> Result<(), CompositorDomainError> {
+        let params = format!(
+            "{{\"layer\": {layer_id}, \"path\": \"{prop_path}\", \"time\": {time_sec}, \"value\": [{},{},{}]}}",
+            value[0], value[1], value[2]
+        );
+        let _ = self.run_effectcraft(
+            ecproj_path,
+            &["exec", "prop.toggleAnimation", "--params", &params],
+        );
+        let _ = self.run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
+        Ok(())
+    }
+
+    fn apply_scalar_keyframe(
         &self,
         ecproj_path: &Path,
         layer_id: &str,

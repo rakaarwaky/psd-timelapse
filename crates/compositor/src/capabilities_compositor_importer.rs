@@ -170,6 +170,8 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
 
         // Add image items to main comp in reverse order so top-most layer ends up on top.
         // EffectCraft adds new layers at the top of the stack.
+        // After adding each layer, set its position and anchor from the PSD layer bounds
+        // so layers appear in their original positions, not at comp center.
         let mut mapping: HashMap<String, u32> = HashMap::new();
         let count = layer_names.len().min(image_item_ids.len());
         for i in (0..count).rev() {
@@ -203,7 +205,23 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
                     ),
                 ],
             );
+            // Restore the PSD layer's anchor and position from the imported
+            // composition so the layer sits where Photoshop placed it, not
+            // at the comp center.
+            let _ = self.set_layer_anchor_from_imported(
+                ecproj_path,
+                comp_id,
+                i,
+                new_layer_id,
+                name,
+            );
             mapping.insert(name.clone(), new_layer_id);
+            // Also key by the manifest's canonical layer id ("layer_3").
+            // "Layer 3" → "layer_3"; "Layer 3/fixture-simple.psd" → "layer_3".
+            let manifest_key = Self::layer_manifest_key(name);
+            if !manifest_key.is_empty() {
+                mapping.insert(manifest_key, new_layer_id);
+            }
         }
 
         Ok(mapping)
@@ -306,6 +324,102 @@ impl CapabilitiesCompositorEffectcraftImporter {
         Self
     }
 
+    /// Read the anchor/position of layer `layer_index` (top-most first) in the
+    /// imported PSD composition and apply them to the newly-added layer in
+    /// the main composition via `layer.setTransform`.
+    ///
+    /// The `--json info` layer objects omit `props`, so the imported layer id
+    /// is resolved from the active comp's layer array, then `prop.get` reads
+    /// `transform/position` and `transform/anchor` (1-based stack index
+    /// also works; we use the explicit layer id).
+    fn set_layer_anchor_from_imported(
+        &self,
+        ecproj_path: &Path,
+        imported_comp_id: u64,
+        layer_index: usize,
+        main_layer_id: u32,
+        layer_name: &str,
+    ) -> Result<(), CompositorDomainError> {
+        // Open the imported comp and read its layer ids.
+        let _ = self.run_effectcraft(
+            ecproj_path,
+            &[
+                "exec",
+                "comp.open",
+                "--params",
+                &format!("{{\"comp\": {imported_comp_id}}}"),
+            ],
+        )?;
+        let info = self.run_effectcraft(ecproj_path, &["--json", "info"])?;
+        let imported_layer_id: u64 = info
+            .get("activeComp")
+            .and_then(|v| v.get("layers"))
+            .and_then(|v| v.get(layer_index))
+            .and_then(|v| v.get("id"))
+            .and_then(|v| v.as_u64())
+            .unwrap_or(0);
+        if imported_layer_id == 0 {
+            // Could not resolve the layer; switch back and bail out.
+            let _ = self.run_effectcraft(
+                ecproj_path,
+                &["exec", "comp.open", "--params", "{\"comp\": 1}"],
+            );
+            return Ok(());
+        }
+
+        // Read position and anchor via prop.get.
+        let pos_params =
+            format!("{{\"layer\": {imported_layer_id}, \"path\": \"transform/position\"}}");
+        let pos_res =
+            self.run_effectcraft(ecproj_path, &["exec", "prop.get", "--params", &pos_params])?;
+        let pos_value = pos_res
+            .get("result")
+            .and_then(|v| v.get("value"))
+            .cloned();
+        let anc_params =
+            format!("{{\"layer\": {imported_layer_id}, \"path\": \"transform/anchor\"}}");
+        let anc_res =
+            self.run_effectcraft(ecproj_path, &["exec", "prop.get", "--params", &anc_params])?;
+        let anc_value = anc_res.get("result").and_then(|v| v.get("value")).cloned();
+
+        // Switch back to the main comp.
+        let _ = self.run_effectcraft(
+            ecproj_path,
+            &["exec", "comp.open", "--params", "{\"comp\": 1}"],
+        )?;
+
+        if let Some(pos) = pos_value {
+            let val = serde_json::to_string(&pos).unwrap_or_default();
+            let _ = self.run_effectcraft(
+                ecproj_path,
+                &[
+                    "exec",
+                    "layer.setTransform",
+                    "--params",
+                    &format!(
+                        "{{\"layers\": [{main_layer_id}], \"prop\": \"position\", \"value\": {val}}}"
+                    ),
+                ],
+            );
+        }
+        if let Some(anc) = anc_value {
+            let val = serde_json::to_string(&anc).unwrap_or_default();
+            let _ = self.run_effectcraft(
+                ecproj_path,
+                &[
+                    "exec",
+                    "layer.setTransform",
+                    "--params",
+                    &format!(
+                        "{{\"layers\": [{main_layer_id}], \"prop\": \"anchor\", \"value\": {val}}}"
+                    ),
+                ],
+            );
+        }
+        let _ = layer_name; // suppresses unused-var warning
+        Ok(())
+    }
+
     fn enable_layer_switches(
         &self,
         ecproj_path: &Path,
@@ -334,14 +448,31 @@ impl CapabilitiesCompositorEffectcraftImporter {
         Ok(())
     }
 
-    /// Extract a layer/item id from an EffectCraft `layer.addItem` response.
+    /// Convert a PSD layer name to the manifest's canonical layer id.
     ///
-    /// Handles multiple response shapes the CLI may return:
-    /// - `{"result": {"id": N}}`
-    /// - `{"id": N}`
-    /// - `{"result": N}` (result is the numeric id directly)
-    /// - `{"layer": N}` (top-level `layer` field)
-    /// - `N` (bare number response)
+    /// The scripting manifest keys layers by `"layer_1"`, `"layer_2"`, …
+    /// (see `generate_layer_id`). PSD layer names look like `"Layer 1"` or
+    /// `"Layer 1/fixture-simple.psd"`; both must map to `"layer_1"`.
+    ///
+    /// Returns an empty string when no numeric suffix is present, so callers
+    /// can skip inserting the alias.
+    fn layer_manifest_key(name: &str) -> String {
+        // Take the part before any path separator or extension.
+        let base = name
+            .split('/')
+            .next()
+            .unwrap_or(name)
+            .split('\\')
+            .next()
+            .unwrap_or(name);
+        // Expect a leading numeric suffix: "Layer 1" / "Layer 1/fixture-simple.psd"
+        let Some(num) = base.rsplit_once(' ').and_then(|(_, rest)| rest.parse::<usize>().ok()) else {
+            return String::new();
+        };
+        format!("layer_{num}")
+    }
+
+    /// Extract a layer/item id from an EffectCraft `layer.addItem` response.
     fn parse_layer_id(response: &serde_json::Value) -> Option<u64> {
         // {"result": {"id": N}}
         response
