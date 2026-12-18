@@ -30,7 +30,7 @@ JobRequest → JobOrchestrator::execute()
 
 #### Edge Cases
 
-- Missing `input_path` for `Run` → `JobError`.
+- Missing `input_path` or an input that is not an existing file for `Run` → `JobError`; no record is created.
 - Missing `job_id` for `Status`/`Cancel` → `JobError`.
 - Cancelling a `Completed`/`Failed` job → `JobError`.
 

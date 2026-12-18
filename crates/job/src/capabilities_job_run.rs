@@ -22,7 +22,7 @@ impl IJobRunProtocol for CapabilitiesJobRun {
     /// Start a new job for the given request against the shared registry.
     ///
     /// Returns the record for the newly queued job. Errors if the request
-    /// operation is not `Run` or if `input_path` is missing.
+    /// operation is not `Run` or if `input_path` is missing or not an existing file.
     fn run_job(
         &self,
         registry: &JobRegistry,
@@ -39,6 +39,12 @@ impl IJobRunProtocol for CapabilitiesJobRun {
         })?;
 
         let input = Path::new(&input_path);
+        if !input.is_file() {
+            return Err(JobError::new(format!(
+                "input path is not an existing file: {}",
+                input.display()
+            )));
+        }
         let stem = input
             .file_stem()
             .and_then(|s| s.to_str())
