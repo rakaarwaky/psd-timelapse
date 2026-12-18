@@ -2,9 +2,9 @@
 
 ## Project Overview
 
-PSD Timelapse converts Adobe Photoshop `.psd` layer trees into `.mp4` video renders. The pipeline runs PSD → Scripting → Animator → Compositor → Renderer → MP4. Output is H.264, 1080x1920, 30fps, CRF 18.
+PSD Timelapse converts Adobe Photoshop `.psd` layer trees into `.mp4` video renders. The target pipeline is PSD → Scripting → Animator → Compositor → EffectCraft render queue → MP4 (H.264, 1080x1920, 30fps, CRF 18). This end-to-end flow is not yet implemented.
 
-Compositing and rendering are delegated to [EffectCraft](https://github.com/storytold/effectcraft). The Compositor crate shells out to `effectcraft-cli` to build an EffectCraft `.ecproj` composition (PSD import, timeline shifts, keyframes, 3D camera) and then runs `effectcraft-cli render` to produce the frames that the Renderer encodes to MP4.
+Compositing and rendering are delegated to [EffectCraft](https://github.com/storytold/effectcraft). The Compositor crate shells out to `effectcraft-cli` to build an EffectCraft `.ecproj` composition (PSD import, timeline shifts, keyframes, 3D camera) The intended encoder is EffectCraft’s render queue, but invoking it and configuring its MP4 settings are not yet implemented. `job run` currently queues a record only; it does not produce a video.
 
 ## Prerequisites
 

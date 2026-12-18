@@ -6,7 +6,7 @@
 - Crate tests: unit, contract, integration, e2e, dogfood, smoke, and
 acceptance suites live in `crates/<name>/tests/`; benches live in
 `crates/<name>/benches/` (report-only perf gate, see below)
-- End-to-End Rendering: executed directly via CLI tool (`./target/debug/psd-timelapse job run fixtures/<file>.psd`)
+- End-to-end rendering is not yet implemented or verified; `job run` only records a queued job.
 - P0 acceptance is end-to-end: one `.psd` in, one `.mp4` out, through the
 sequential controller
 
@@ -33,7 +33,7 @@ cargo test --workspace
 cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings
 
-# CLI End-to-End Render Test
+# Job submission only — does not render an MP4
 ./target/debug/psd-timelapse job run fixtures/fixture-simple.psd
 
 # Inspect and manage render jobs
@@ -65,6 +65,10 @@ The pipeline stages are also exposed individually for debugging:
 `cargo bench --workspace` runs the self-contained benchmark suites under
 `crates/{animator,compositor,scripting,shared}/benches`.
 
+
+## UAT Results & Sign-off
+
+Not yet run or signed off: the P0 PSD-to-MP4 flow is not implemented. Release acceptance requires a real end-to-end render and independent verification.
 
 ## Fixtures
 

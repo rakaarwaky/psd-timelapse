@@ -2,7 +2,9 @@
 
 ## Progress Overview
 
-The Rust workspace now carries the full PSD-to-MP4 pipeline: shared kernel, scripting, animator, compositor (EffectCraft adapter), job queue, and workspace layout. The TypeScript `packages/` tree and the Python `modules/` tree have been removed. Rendering is delegated to EffectCraft; the in-repo renderer crate is retired.
+The Rust workspace contains shared, scripting, animator, compositor, job, and workspace components, but they are not connected into an end-to-end PSD-to-MP4 pipeline. Job submissions currently remain queued; sequential execution and MP4 encoding are not implemented. The TypeScript `packages/` tree and the Python `modules/` tree have been removed. The in-repo renderer crate is retired; the intended render and encoding owner is EffectCraft’s render queue, but integration remains outstanding.
+
+A requirement is Done only with executable passing evidence for its acceptance criteria or recorded manual UAT sign-off. Risks remain open while any related audit finding is unresolved.
 
 ## Roadmap Status
 
@@ -11,7 +13,7 @@ The Rust workspace now carries the full PSD-to-MP4 pipeline: shared kernel, scri
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
 | Priority     | P0                                        |
-| State        | Done                                      |
+| State        | In Progress — acceptance evidence incomplete |
 | Backlog      | [BACKLOG.md](crates/animator/BACKLOG.md)  |
 
 ### PR-PSD-002: job
@@ -19,7 +21,7 @@ The Rust workspace now carries the full PSD-to-MP4 pipeline: shared kernel, scri
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
 | Priority     | P0                                        |
-| State        | Done                                      |
+| State        | In Progress — acceptance evidence incomplete |
 | Backlog      | [BACKLOG.md](crates/job/BACKLOG.md)      |
 
 ### PR-PSD-003: workspace
@@ -27,7 +29,7 @@ The Rust workspace now carries the full PSD-to-MP4 pipeline: shared kernel, scri
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
 | Priority     | P0                                        |
-| State        | Done                                      |
+| State        | In Progress — acceptance evidence incomplete |
 | Backlog      | [BACKLOG.md](crates/workspace/BACKLOG.md)  |
 
 ### PR-PSD-004: cli
@@ -37,7 +39,7 @@ Scope change: standalone render, scripting, animator, account and studio command
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
 | Priority     | P1                                        |
-| State        | Done                                      |
+| State        | In Progress — acceptance evidence incomplete |
 | Backlog      | [BACKLOG.md](crates/cli/BACKLOG.md)      |
 
 ### PR-PSD-005: compositor
@@ -45,7 +47,7 @@ Scope change: standalone render, scripting, animator, account and studio command
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
 | Priority     | P1                                        |
-| State        | Done                                      |
+| State        | In Progress — acceptance evidence incomplete |
 | Backlog      | [BACKLOG.md](crates/compositor/BACKLOG.md)|
 
 ### PR-PSD-006: scripting
@@ -53,7 +55,7 @@ Scope change: standalone render, scripting, animator, account and studio command
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
 | Priority     | P1                                        |
-| State        | Done                                      |
+| State        | In Progress — acceptance evidence incomplete |
 | Backlog      | [BACKLOG.md](crates/scripting/BACKLOG.md) |
 
 ## Reference

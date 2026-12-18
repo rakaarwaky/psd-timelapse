@@ -12,7 +12,7 @@ FR-JOB-001..FR-JOB-004 implemented in `crates/job/src/` (`psd-job`, L2 compositi
 - **`root_job_container.rs`**: provided in `crates/job/src/root_job_container.rs` (matching AES702). Custom wiring available via `build_job_orchestrator(...)`, `JobContainer::new()`.
 - **AES501 resolution**: `FRD.md` + `BACKLOG.md` at feature root satisfy AES6xx doc invariants and AES501 orphan entry-point check.
 
-In Progress: None. Blocked: None.
+In Progress: end-to-end execution, durable FIFO queueing and real progress. Blocked: EffectCraft MP4 integration and end-to-end acceptance are not yet verified.
 
 ## Backlog Status
 

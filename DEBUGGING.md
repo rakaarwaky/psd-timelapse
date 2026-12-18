@@ -47,7 +47,7 @@ psd-timelapse debug animator fixtures/fixture-simple.psd
 
 ### `debug compositor <input.psd>`
 
-Runs the full pipeline: Scripting → Animator → Compositor. The Compositor crate builds an EffectCraft `.ecproj` via `effectcraft-cli` and renders it with `effectcraft-cli render`.
+Runs Scripting → Animator → Compositor. The Compositor builds an EffectCraft `.ecproj` via `effectcraft-cli`; this command does not render or encode an MP4. The intended final encoder is EffectCraft’s render queue, whose integration is still outstanding.
 
 ```bash
 psd-timelapse debug compositor fixtures/fixture-simple.psd
