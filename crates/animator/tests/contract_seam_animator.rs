@@ -32,6 +32,57 @@ impl IManifestWriterProtocol for RecordingWriter {
         )))
     }
 
+    fn create_camera_manifest(
+        &self,
+        manifest: &AnimatorManifestVO,
+        _output_path: Option<&FilePath>,
+        _psd_path: Option<&FilePath>,
+        _run_timestamp: Option<&str>,
+    ) -> Result<FilePath, AnimatorDomainError> {
+        let psd_label = _psd_path.map(|p| p.value.clone()).unwrap_or_default();
+        self.calls
+            .lock()
+            .expect("lock")
+            .push(format!("write:camera total={} psd={psd_label}", manifest.total_frames));
+        Ok(FilePath::new("stub-camera-written.json".to_owned()))
+    }
+
+    fn create_brush_manifest(
+        &self,
+        manifest: &AnimatorManifestVO,
+        _output_path: Option<&FilePath>,
+        _psd_path: Option<&FilePath>,
+        _run_timestamp: Option<&str>,
+    ) -> Result<FilePath, AnimatorDomainError> {
+        let psd_label = _psd_path.map(|p| p.value.clone()).unwrap_or_default();
+        self.calls
+            .lock()
+            .expect("lock")
+            .push(format!(
+                "write:brush total={} psd={psd_label}",
+                manifest.total_frames,
+            ));
+        Ok(FilePath::new("stub-brush-written.json".to_owned()))
+    }
+
+    fn create_drag_manifest(
+        &self,
+        manifest: &AnimatorManifestVO,
+        _output_path: Option<&FilePath>,
+        _psd_path: Option<&FilePath>,
+        _run_timestamp: Option<&str>,
+    ) -> Result<FilePath, AnimatorDomainError> {
+        let psd_label = _psd_path.map(|p| p.value.clone()).unwrap_or_default();
+        self.calls
+            .lock()
+            .expect("lock")
+            .push(format!(
+                "write:drag total={} psd={psd_label}",
+                manifest.total_frames,
+            ));
+        Ok(FilePath::new("stub-drag-written.json".to_owned()))
+    }
+
     fn create_animator_manifest(
         &self,
         manifest: &AnimatorManifestVO,
