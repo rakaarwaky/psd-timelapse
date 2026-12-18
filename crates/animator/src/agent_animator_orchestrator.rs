@@ -16,9 +16,9 @@ use psd_shared::taxonomy_common_vo::FilePath;
 use crate::contract_animator_aggregate::AnimatorAggregate;
 use crate::contract_animator_protocol::{IAnimatorProtocol, ProgressCallback};
 use crate::taxonomy_animator_error::{AnimatorDomainError, AnimatorError};
-use crate::taxonomy_animator_vo::{
-    AnimatorManifestVO, AnimatorOperationVO, AnimatorRequestVO, AnimatorResponseVO,
-};
+use crate::taxonomy_animator_request::{AnimatorOperationVO, AnimatorRequestVO};
+use crate::taxonomy_animator_response::AnimatorResponseVO;
+use crate::taxonomy_animator_vo::{AnimatorManifestVO};
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 

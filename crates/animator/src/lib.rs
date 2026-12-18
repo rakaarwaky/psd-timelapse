@@ -26,6 +26,8 @@ pub mod taxonomy_animator_camera_vo;
 pub mod taxonomy_animator_canvas_vo;
 pub mod taxonomy_animator_constant;
 pub mod taxonomy_animator_error;
+pub mod taxonomy_animator_request;
+pub mod taxonomy_animator_response;
 pub mod taxonomy_animator_vo;
 pub mod utility_animator_bg_fade;
 pub mod utility_animator_camera_projection;
@@ -69,10 +71,11 @@ pub use taxonomy_animator_error::{
     AnimatorDomainError, AnimatorError, AnimatorManifestError, BrushPathError, DragPathError,
     KeyframeInterpolationError, TrajectoryGenerationError,
 };
+pub use taxonomy_animator_request::{AnimatorOperationVO, AnimatorRequestVO};
+pub use taxonomy_animator_response::AnimatorResponseVO;
 pub use taxonomy_animator_vo::{
-    AnimatorLayerManifestVO, AnimatorManifestVO, AnimatorOperationVO, AnimatorRequestVO,
-    AnimatorResponseVO, BrushKeyframeVO, DragKeyframeVO, FrameNumber, FrameRangeVO,
-    MotionKeyframeVO, SourceDirectionVO,
+    AnimatorLayerManifestVO, AnimatorManifestVO, BrushKeyframeVO, DragKeyframeVO, FrameNumber,
+    FrameRangeVO, MotionKeyframeVO, SourceDirectionVO,
 };
 pub use utility_animator_bg_fade::generate_bg_fade_keyframes;
 pub use utility_animator_camera_projection::{

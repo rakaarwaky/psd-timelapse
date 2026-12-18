@@ -24,6 +24,8 @@ pub mod taxonomy_manifest_vo;
 pub mod taxonomy_scripting_constant;
 pub mod taxonomy_scripting_entity;
 pub mod taxonomy_scripting_error;
+pub mod taxonomy_scripting_request;
+pub mod taxonomy_scripting_response;
 pub mod taxonomy_scripting_vo;
 pub mod utility_scripting_geometry;
 
@@ -50,10 +52,11 @@ pub use taxonomy_scripting_constant::{
 };
 pub use taxonomy_scripting_entity::TimelineEntity;
 pub use taxonomy_scripting_error::ScriptingError;
+pub use taxonomy_scripting_request::{ScriptingOperationVO, ScriptingRequestVO};
+pub use taxonomy_scripting_response::ScriptingResponseVO;
 pub use taxonomy_scripting_vo::{
     LayerClassificationVO, LayerId, LayerVO, ManifestContextVO, MotionAxis, PsdInfoVO,
-    RevealStyleVO, ScriptingOperationVO, ScriptingRequestVO, ScriptingResponseVO,
-    StageProgressCallback, TimelineAction, TimelineConfigVO, ZLayer,
+    RevealStyleVO, StageProgressCallback, TimelineAction, TimelineConfigVO, ZLayer,
 };
 pub use utility_scripting_geometry::{
     exceeds_raster_budget, extract_bbox, oriented_extent_from_alpha, sanitize_name,

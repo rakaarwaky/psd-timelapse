@@ -18,9 +18,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use psd_animator::contract_animator_aggregate::AnimatorAggregate;
-use psd_animator::taxonomy_animator_vo::AnimatorRequestVO;
+use psd_animator::taxonomy_animator_request::AnimatorRequestVO;
 use psd_scripting::contract_scripting_aggregate::ScriptingAggregate;
-use psd_scripting::taxonomy_scripting_vo::{ScriptingOperationVO, ScriptingRequestVO};
+use psd_scripting::taxonomy_scripting_request::{ScriptingOperationVO, ScriptingRequestVO};
 use psd_shared::taxonomy_common_vo::FilePath;
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 use psd_shared::taxonomy_pipeline_state_error::PipelineCancelledError;

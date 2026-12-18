@@ -7,9 +7,10 @@ use std::sync::Arc;
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use psd_scripting::contract_scripting_aggregate::ScriptingAggregate;
 use psd_scripting::taxonomy_scripting_error::ScriptingError;
+use psd_scripting::taxonomy_scripting_request::{ScriptingOperationVO, ScriptingRequestVO};
+use psd_scripting::taxonomy_scripting_response::ScriptingResponseVO;
 use psd_scripting::taxonomy_scripting_vo::{
-    LayerClassificationVO, LayerVO, PsdInfoVO, RevealStyleVO, ScriptingRequestVO,
-    ScriptingResponseVO,
+    LayerClassificationVO, LayerVO, PsdInfoVO, RevealStyleVO,
 };
 use psd_shared::taxonomy_common_vo::{Duration, FilePath, FrameCount, FrameRate, Uuid};
 use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage};
@@ -589,10 +590,10 @@ impl ScriptingAggregate for PopulatedScripting {
     fn execute(&self, request: ScriptingRequestVO) -> Result<ScriptingResponseVO, ScriptingError> {
         let mut resp = ScriptingResponseVO::new(request.operation);
         match request.operation {
-            psd_scripting::taxonomy_scripting_vo::ScriptingOperationVO::ValidatePsd => {
+            ScriptingOperationVO::ValidatePsd => {
                 resp.psd_info = self.psd_info;
             }
-            psd_scripting::taxonomy_scripting_vo::ScriptingOperationVO::ParsePsd => {
+            ScriptingOperationVO::ParsePsd => {
                 if self.fail_parse {
                     return Err(ScriptingError::PsdParse(
                         "mid-sequence parse failure".into(),
@@ -600,7 +601,7 @@ impl ScriptingAggregate for PopulatedScripting {
                 }
                 resp.layers = self.layers.clone();
             }
-            psd_scripting::taxonomy_scripting_vo::ScriptingOperationVO::ClassifyLayers => {
+            ScriptingOperationVO::ClassifyLayers => {
                 resp.classifications = self.classifications.clone();
             }
             _ => {}

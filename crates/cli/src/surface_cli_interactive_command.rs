@@ -19,7 +19,7 @@ use psd_shared::utility_common_account::{create_account, delete_account, list_us
 use psd_system::taxonomy_system_vo::{ProgressSnapshotVO, SystemProgressCallback};
 
 use crate::surface_cli_animator_command::AnimatorCommand;
-
+use crate::surface_cli_debug_command::DebugCommand;
 use crate::surface_cli_diagnostics_command::DiagnosticsCommand;
 use crate::surface_cli_scripting_command::ScriptingCommand;
 use crate::surface_cli_system_command::SystemCommand;
@@ -293,6 +293,7 @@ pub fn remediation_hint(code: &str) -> Option<&'static str> {
 pub struct InteractiveStudio {
     scripting_command: ScriptingCommand,
     animator_command: AnimatorCommand,
+    debug_command: DebugCommand,
     system_command: SystemCommand,
     scripting_orchestrator: Arc<dyn ScriptingAggregate>,
 
@@ -307,6 +308,7 @@ impl InteractiveStudio {
     pub fn new(
         scripting_command: ScriptingCommand,
         animator_command: AnimatorCommand,
+        debug_command: DebugCommand,
         system_command: SystemCommand,
         scripting_orchestrator: Arc<dyn ScriptingAggregate>,
     
@@ -315,6 +317,7 @@ impl InteractiveStudio {
         Self {
             scripting_command,
             animator_command,
+            debug_command,
             system_command,
             scripting_orchestrator,
 
@@ -339,7 +342,7 @@ impl InteractiveStudio {
                1) R  Render PSD to MP4 / PNG sequence\n\
                2) S  Scripting diagnostics (parse / validate / classify / manifest)\n\
                3) A  Animator manifest pipeline\n\
-               4) D  Debug frames & safe-area inspect\n\
+               4) D  Debug pipeline (scripting / animator / compositor, no render)\n\
                5) J  Job status / list / cancel\n\
                6) U  Account management (create / list / delete)\n\
                7) I  Initialize .psdtimelapse workspace\n\
@@ -367,6 +370,7 @@ impl InteractiveStudio {
             "1" | "r" | "render" => self.action_render(input),
             "2" | "s" | "scripting" => self.action_scripting(input),
             "3" | "a" | "animator" => self.action_animator(input),
+            "4" | "d" | "debug" => self.action_debug(input),
             "5" | "j" | "job" => self.action_job(input),
             "6" | "u" | "account" => self.action_account(input),
             "7" | "i" | "init" => self.action_init(input),
@@ -530,6 +534,34 @@ impl InteractiveStudio {
             None,
             None,
         )
+    }
+
+    fn action_debug(&mut self, input: &mut dyn BufRead) -> Result<i32, CliError> {
+        let Some(psd) = self.ensure_psd(input) else {
+            return Ok(0);
+        };
+        let stage = match ask_choice(
+            input,
+            "Debug stage",
+            &["scripting", "animator", "compositor"],
+        ) {
+            Prompt::Cancel => return Ok(0),
+            Prompt::UseDefault => "scripting".to_owned(),
+            Prompt::Value(v) => v,
+        };
+        let out_dir = match ask_optional_dir(input, "Output dir") {
+            Prompt::Cancel => return Ok(0),
+            Prompt::UseDefault => None,
+            Prompt::Value(v) => Some(v),
+        };
+        let out = out_dir.as_deref().map(std::path::Path::new);
+        let file = psd.value.as_str();
+        match stage.as_str() {
+            "scripting" => self.debug_command.run_scripting(file, out),
+            "animator" => self.debug_command.run_animator(file, out),
+            "compositor" => self.debug_command.run_compositor(file, out),
+            other => Err(CliError::UnknownCommand(format!("debug {other}"))),
+        }
     }
 
     fn action_job(&self, input: &mut dyn BufRead) -> Result<i32, CliError> {

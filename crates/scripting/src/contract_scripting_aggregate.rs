@@ -7,7 +7,8 @@
 //! protocols.
 
 use crate::taxonomy_scripting_error::ScriptingError;
-use crate::taxonomy_scripting_vo::{ScriptingRequestVO, ScriptingResponseVO};
+use crate::taxonomy_scripting_request::ScriptingRequestVO;
+use crate::taxonomy_scripting_response::ScriptingResponseVO;
 
 /// Single entry point over the Scripting feature.
 pub trait ScriptingAggregate: Send + Sync {

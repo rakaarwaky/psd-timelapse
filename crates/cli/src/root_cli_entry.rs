@@ -64,6 +64,8 @@ enum Command {
     Scripting(ScriptingArgs),
     /// Generate an Animator manifest from a PSD or Scripting manifest
     Animator(AnimatorArgs),
+    /// Run a pipeline preparation stage without rendering (scripting|animator|compositor)
+    Debug(DebugArgs),
     /// Manage user accounts (backend-only)
     Account(AccountArgs),
     /// Initialize .psdtimelapse direct symlink to XDG data
@@ -206,6 +208,40 @@ struct AnimatorArgs {
 }
 
 #[derive(Args, Debug)]
+struct DebugArgs {
+    #[command(subcommand)]
+    subcommand: DebugSubcommand,
+}
+
+#[derive(Subcommand, Debug)]
+enum DebugSubcommand {
+    /// Generate scripting-manifest.json only
+    Scripting {
+        /// Input PSD file
+        file: String,
+        /// Output directory (default: ~/.local/share/psd-timelapse/debug/<stem>-<timestamp>/)
+        #[arg(long = "output-dir", value_name = "PATH")]
+        output_dir: Option<String>,
+    },
+    /// Generate animator manifests (scripting + animator + camera/brush/drag)
+    Animator {
+        /// Input PSD file
+        file: String,
+        /// Output directory (default: ~/.local/share/psd-timelapse/debug/<stem>-<timestamp>/)
+        #[arg(long = "output-dir", value_name = "PATH")]
+        output_dir: Option<String>,
+    },
+    /// Run full preparation pipeline up to EffectCraft composition (no render)
+    Compositor {
+        /// Input PSD file
+        file: String,
+        /// Output directory (default: ~/.local/share/psd-timelapse/debug/<stem>-<timestamp>/)
+        #[arg(long = "output-dir", value_name = "PATH")]
+        output_dir: Option<String>,
+    },
+}
+
+#[derive(Args, Debug)]
 struct AccountArgs {
     #[command(subcommand)]
     subcommand: AccountSubcommand,
@@ -282,6 +318,7 @@ fn dispatch(cli: Cli, container: &CliContainer, cancelled: &AtomicBool) -> Resul
         Command::Job(args) => handle_job(args, container),
         Command::Scripting(args) => handle_scripting(args, container),
         Command::Animator(args) => handle_animator(args, container),
+        Command::Debug(args) => handle_debug(args, container),
         Command::Account(args) => handle_account(args),
         Command::Init(args) => {
             let cmd = container.system_command(None, None)?;
@@ -476,6 +513,24 @@ fn handle_animator(args: AnimatorArgs, container: &CliContainer) -> Result<i32, 
         None,
         None,
     )
+}
+
+fn handle_debug(args: DebugArgs, container: &CliContainer) -> Result<i32, CliError> {
+    let cmd = container.debug_command();
+    match args.subcommand {
+        DebugSubcommand::Scripting { file, output_dir } => {
+            let validated = require_file(&file)?;
+            cmd.run_scripting(&validated, output_dir.as_deref().map(Path::new))
+        }
+        DebugSubcommand::Animator { file, output_dir } => {
+            let validated = require_file(&file)?;
+            cmd.run_animator(&validated, output_dir.as_deref().map(Path::new))
+        }
+        DebugSubcommand::Compositor { file, output_dir } => {
+            let validated = require_file(&file)?;
+            cmd.run_compositor(&validated, output_dir.as_deref().map(Path::new))
+        }
+    }
 }
 
 fn handle_account(args: AccountArgs) -> Result<i32, CliError> {

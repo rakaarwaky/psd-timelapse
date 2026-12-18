@@ -17,7 +17,7 @@ use crate::surface_api_response_view::{ApiTransportError, inspect_payload};
 use crate::surface_api_schema_view::{InspectRequest, InspectResponse};
 use psd_scripting::contract_scripting_aggregate::ScriptingAggregate;
 use psd_scripting::taxonomy_scripting_error::ScriptingError;
-use psd_scripting::taxonomy_scripting_vo::{ScriptingOperationVO, ScriptingRequestVO};
+use psd_scripting::taxonomy_scripting_request::{ScriptingOperationVO, ScriptingRequestVO};
 use psd_shared::taxonomy_path_vo::PsdFilePathVO;
 use psd_shared::taxonomy_pipeline_state_vo::PipelineStage;
 use psd_shared::utility_common_auth::has_parent_traversal;

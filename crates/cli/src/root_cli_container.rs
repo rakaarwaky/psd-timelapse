@@ -11,8 +11,7 @@ use psd_animator::contract_animator_aggregate::AnimatorAggregate;
 use psd_animator::root_animator_container::build_animator_orchestrator;
 use psd_scripting::contract_scripting_aggregate::ScriptingAggregate;
 use psd_scripting::root_scripting_container::ScriptingContainer;
-use psd_scripting::taxonomy_scripting_error::ScriptingError;
-use psd_scripting::taxonomy_scripting_vo::{ScriptingRequestVO, ScriptingResponseVO};
+use psd_scripting::{ScriptingError, ScriptingRequestVO, ScriptingResponseVO};
 use psd_shared::taxonomy_common_vo::FilePath;
 use psd_system::contract_system_aggregate::ISystemAggregate;
 use psd_system::root_system_container::{SystemContainer, SystemContainerOverrides};
@@ -140,6 +139,21 @@ impl CliContainer {
         AnimatorCommand::new(self.animator_aggregate())
     }
 
+    /// Build a [`DebugCommand`] with default scripting and animator aggregates.
+    #[must_use]
+    pub fn debug_command(&self) -> crate::surface_cli_debug_command::DebugCommand {
+        let compositor = psd_compositor::root_compositor_container::CompositorContainer::new()
+            .with_aggregates(self.scripting_aggregate(), self.animator_aggregate());
+        let aggregator = compositor
+            .orchestrator()
+            .expect("orchestrator must be available after with_aggregates");
+        crate::surface_cli_debug_command::DebugCommand::new(
+            self.scripting_aggregate(),
+            self.animator_aggregate(),
+            Arc::clone(aggregator),
+        )
+    }
+
     
 
     /// Build a [`DiagnosticsCommand`].
@@ -167,6 +181,7 @@ impl CliContainer {
         Ok(InteractiveStudio::new(
             scripting_cmd,
             animator_cmd,
+            self.debug_command(),
             system_cmd,
             scripting_agg,
             factory,
