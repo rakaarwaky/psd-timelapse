@@ -7,9 +7,9 @@ name: Release
 # Two entry points:
 #
 # 1. workflow_dispatch (no tag): compute the next SemVer version from the last
-#    vX.Y.Z tag, bump pyproject.toml + uv.lock + CHANGELOG.md, commit on a
-#    release/vX.Y.Z branch and open a PR into main with the `release` label.
-#    The run stops there; it does not tag or publish.
+#    vX.Y.Z tag, bump the workspace version in Cargo.toml and CHANGELOG.md,
+#    commit on a release/vX.Y.Z branch and open a PR into main with the
+#    `release` label. The run stops there; it does not tag or publish.
 #
 # 2. pull_request closed (the release PR was merged into main): the `create-tag`
 #    job derives vX.Y.Z from the PR title (stripping the optional
@@ -31,10 +31,6 @@ on:
 permissions:
   contents: read
 
-env:
-  PYTHON_VERSION: "3.14"
-  UV_VERSION: "latest"
-
 jobs:
   # ---------------------------------------------------------------------------
   # Path 2a: watch for the merged release PR on main and push the vX.Y.Z tag.
@@ -54,11 +50,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
           fetch-depth: 0
           persist-credentials: false
 
       - name: Create and push release tag
         env:
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
           RAW_TITLE: ${{ github.event.pull_request.title }}
           GITHUB_TOKEN: ${{ secrets.BOT_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |

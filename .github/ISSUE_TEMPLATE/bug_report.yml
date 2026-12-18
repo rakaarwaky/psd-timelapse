@@ -62,12 +62,12 @@ body:
     id: environment
     attributes:
       label: Environment Info
-      description: OS, Python, Node, FFmpeg version, etc.
+      description: OS, Rust version, FFmpeg version, etc.
       placeholder: |
-        - OS: Ubuntu 22.04
-        - Python version: 3.10
-        - FFmpeg version: 5.1
-        - Client Browser (if applicable): Chrome 120
+        - OS: Ubuntu 24.04
+        - Rust version: 1.95 (cargo --version)
+        - FFmpeg version: 7.0
+        - GPU: NVIDIA RTX 3060 / AMD / Apple M2
     validations:
       required: true
   - type: textarea

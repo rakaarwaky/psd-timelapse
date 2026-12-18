@@ -6,17 +6,19 @@
 
 use std::process::ExitCode;
 
+use crate::surface_job_command::run_job;
+
 /// Parse process args and dispatch to the matching surface.
 #[must_use]
 pub fn run() -> ExitCode {
-    let args: Vec<&str> = std::env::args().skip(1).collect();
+    let args: Vec<String> = std::env::args().skip(1).collect();
 
     if args.is_empty() {
         print_usage();
         return ExitCode::from(1);
     }
 
-    match args[0] {
+    match args[0].as_str() {
         "job" => ExitCode::from(run_job(&args[1..]) as u8),
         "help" | "--help" | "-h" => {
             print_usage();

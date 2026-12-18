@@ -1,27 +1,26 @@
 //! `psd-cli` — Job command surface for the CLI.
 //!
-//! AES406 Smart surface: injects `Arc<dyn IJobAggregate>`, maps CLI args
-//! to `JobRequestVO`, delegates to the aggregate, renders to stderr.
-//! No business logic, no I/O beyond process args and stdout/stderr.
+//! AES406 Smart surface: maps CLI args to `JobRequestVO`, delegates to
+//! the job aggregate, renders results to stderr. No business logic.
 
 use psd_job::{
-    contract_job_aggregate::IJobAggregate,
     taxonomy_job_request::JobRequestVO,
     taxonomy_job_response::JobResponseVO,
     taxonomy_job_vo::JobId,
     JobContainer,
 };
+use psd_shared::taxonomy_common_vo::Uuid as SharedUuid;
 use uuid::Uuid;
 
 use crate::taxonomy_cli_error::CliError;
-use psd_shared::taxonomy_common_vo::Uuid as SharedUuid;
 
 /// Run the `job` subcommand tree and render results to stderr.
 ///
-/// Returns the process exit code (0 = success, 1 = failure).
+/// Returns 0 on success, 1 on failure.
 #[must_use]
-pub fn run_job(args: &[&str]) -> i32 {
-    match parse_job_args(args) {
+pub fn run_job(args: &[String]) -> i32 {
+    let as_str: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
+    match parse_job_args(&as_str) {
         Ok(request) => {
             let container = JobContainer::new();
             let aggregate = container.orchestrator();
@@ -72,11 +71,8 @@ fn parse_job_args(args: &[&str]) -> Result<JobRequestVO, CliError> {
     }
     let verb = match args[0] {
         "run" => {
-            let path = args
-                .get(1)
-                .cloned()
-                .ok_or(CliError::MissingInputPath)?;
-            JobVerb::Run { input_path: path }
+            let path = args.get(1).cloned().ok_or(CliError::MissingInputPath)?;
+            JobVerb::Run { input_path: path.to_string() }
         }
         "list" => JobVerb::List,
         "status" => JobVerb::Status {
@@ -93,7 +89,8 @@ fn parse_job_args(args: &[&str]) -> Result<JobRequestVO, CliError> {
 /// Parse a job id string into a `JobId` VO.
 fn parse_job_id(arg: Option<&&str>) -> Result<JobId, CliError> {
     let raw = arg.ok_or(CliError::MissingJobId)?;
-    let inner = Uuid::parse_str(raw).map_err(|_| CliError::InvalidJobId(raw.to_owned()))?;
+    let inner =
+        Uuid::parse_str(raw).map_err(|_| CliError::InvalidJobId(raw.to_string()))?;
     Ok(JobId::new(SharedUuid::from_uuid(inner)))
 }
 
