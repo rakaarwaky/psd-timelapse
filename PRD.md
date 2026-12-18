@@ -10,7 +10,7 @@ graph LR
     D --> E[MP4 output]
 ```
 
-PSD Timelapse converts a layered Photoshop document into a deterministic cinematic timelapse MP4, end to end in Rust. The Rust workspace replaces the previous Python + TypeScript stack: a sequential pipeline of planning, motion, scene assembly, and rendering jobs runs without a browser UI or a managed HTTP server. It serves the local operator who wants one command from PSD to MP4, and the AI agent that needs a stable, scriptable pipeline. Without it, the pipeline cannot run the render on the machine, the operator cannot inspect or manage individual pipeline stages, and the project cannot retire the Python implementation.
+PSD Timelapse converts a layered Photoshop document into a deterministic cinematic timelapse MP4, end to end in Rust. A sequential pipeline of planning, motion, scene assembly, and rendering jobs. It serves the local operator who wants one command from PSD to MP4, and the AI agent that needs a stable, scriptable pipeline. Without it, the pipeline cannot run the render on the machine, the operator cannot inspect or manage individual pipeline stages, and the project cannot retire the Python implementation.
 
 ## Goals
 

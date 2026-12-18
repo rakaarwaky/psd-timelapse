@@ -1,3 +1,8 @@
+---
+trigger: always
+description: "PSD Timelapse operational guide."
+---
+
 # AGENTS — PSD Timelapse
 
 ## Agent Overview
@@ -25,29 +30,14 @@ PSD Timelapse converts PSD layer trees into MP4 renders: a human author's Photos
 ├── ARCHITECTURE.md           # Layer boundaries and allowed dependencies
 ├── CONTRIBUTING.md           # Setup and ship conventions
 ├── modules/                  # Python members (AES 7-layer)
-│   ├── root_cli_main_entry.py    # CLI entrypoint + dispatch
-│   ├── root_api_main_entry.py    # FastAPI entrypoint
+│   ├── root_cli_main_entry.rs    # CLI entrypoint + dispatch
+│   ├── root_api_main_entry.rs    # FastAPI entrypoint
 │   ├── animator/                 # PSD layer → animator manifest (FRD + BACKLOG)
 │   ├── api/                      # Local HTTP transport over System + Scripting
 │   ├── cli/                      # Command-line and interactive studio surface
 │   ├── compositor/               # Scene assembly and frame composition
-│   ├── debug/                    # Visual-debug frames: mockup, cursor, UI, inspect
-│   ├── renderer/                 # Rasterization and video encoding
 │   ├── scripting/                # PSD parsing, classification, timeline
 │   ├── shared/                   # Cross-member VOs, errors, utilities, contracts
-│   └── system/                   # Controller, config, pipeline, workspace
-├── packages/                 # TypeScript web members
-│   ├── auth/                     # Login surface and auth exports
-│   ├── client/                   # Typed HTTP and SSE client capabilities
-│   ├── footer/                   # Shared footer surface
-│   ├── gallery/                  # Render gallery surface
-│   ├── header/                   # Shared header and hero surface
-│   ├── home/                     # Public landing surface
-│   ├── psd/                      # Client-side PSD parser and layer utilities
-│   ├── queue/                    # Run queue surface
-│   ├── shared/                   # Shared styles, tokens, and session utilities
-│   ├── shell/                    # Shared page shell layout
-│   └── studio/                   # Interactive studio surface
 ├── scripts/                  # CI and fixture helper scripts
 ├── fixtures/                 # Sample PSDs and manifests for tests
 └── assets/                   # Reference images, icons, fonts

@@ -2,16 +2,14 @@
 //!
 //! AES705: events are immutable, carry VO payload fields only.
 
-use uuid::Uuid;
-
-use crate::taxonomy_job_identity::JobErrorDetailVO;
+use crate::taxonomy_job_identity::{JobDurationVO, JobErrorDetailVO, JobId};
 use crate::taxonomy_job_vo::JobStatusVO;
 
 /// Emitted when a new job is created and added to the registry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JobCreated {
     /// Identifier of the newly created job.
-    pub job_id: Uuid,
+    pub job_id: JobId,
     /// Status at creation time (always `Queued`).
     pub status: JobStatusVO,
 }
@@ -19,20 +17,16 @@ pub struct JobCreated {
 impl JobCreated {
     /// Construct a `JobCreated` event.
     #[must_use]
-    pub fn new(job_id: Uuid, status: JobStatusVO) -> Self {
+    pub fn new(job_id: JobId, status: JobStatusVO) -> Self {
         Self { job_id, status }
     }
 }
-
-/// Value object for wall-clock duration in seconds.
-#[derive(Debug, Clone, PartialEq)]
-pub struct JobDurationVO(pub f64);
 
 /// Emitted when a job transitions to `Completed`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct JobCompleted {
     /// Identifier of the job.
-    pub job_id: Uuid,
+    pub job_id: JobId,
     /// Wall-clock duration in seconds.
     pub duration: JobDurationVO,
 }
@@ -40,7 +34,7 @@ pub struct JobCompleted {
 impl JobCompleted {
     /// Construct a `JobCompleted` event.
     #[must_use]
-    pub fn new(job_id: Uuid, duration_s: f64) -> Self {
+    pub fn new(job_id: JobId, duration_s: f64) -> Self {
         Self {
             job_id,
             duration: JobDurationVO(duration_s),
@@ -52,7 +46,7 @@ impl JobCompleted {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JobFailed {
     /// Identifier of the job.
-    pub job_id: Uuid,
+    pub job_id: JobId,
     /// Error message captured at failure time.
     pub error: JobErrorDetailVO,
 }
@@ -60,7 +54,7 @@ pub struct JobFailed {
 impl JobFailed {
     /// Construct a `JobFailed` event.
     #[must_use]
-    pub fn new(job_id: Uuid, error: impl Into<String>) -> Self {
+    pub fn new(job_id: JobId, error: impl Into<String>) -> Self {
         Self {
             job_id,
             error: JobErrorDetailVO(error.into()),
@@ -72,7 +66,7 @@ impl JobFailed {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JobCancelled {
     /// Identifier of the job.
-    pub job_id: Uuid,
+    pub job_id: JobId,
     /// Status before cancellation (always `Queued` or `Running`).
     pub previous_status: JobStatusVO,
 }
@@ -80,7 +74,7 @@ pub struct JobCancelled {
 impl JobCancelled {
     /// Construct a `JobCancelled` event.
     #[must_use]
-    pub fn new(job_id: Uuid, previous_status: JobStatusVO) -> Self {
+    pub fn new(job_id: JobId, previous_status: JobStatusVO) -> Self {
         Self {
             job_id,
             previous_status,
