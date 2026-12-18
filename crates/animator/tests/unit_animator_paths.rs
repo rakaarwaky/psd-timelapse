@@ -1,13 +1,14 @@
 //! Unit tests for pure animator math and VOs (AES704).
 
-use psd_animator::FrameRangeVO;
 use psd_animator::contract_animator_protocol::{IAnimateBrushProtocol, IDragPathGeneratorProtocol};
 use psd_animator::taxonomy_animator_vo::FrameNumber;
 use psd_animator::taxonomy_animator_vo::{BrushKeyframeVO, DragKeyframeVO, MotionKeyframeVO};
 use psd_animator::utility_animator_lead_in::{
     build_lead_in_brush_keyframe, build_lead_in_drag_keyframe, build_lead_in_motion_keyframe,
 };
-use psd_animator::{BrushPathAnimator, DragPathAnimator, SourceDirectionVO};
+use psd_animator::{
+    AnimatorDomainError, BrushPathAnimator, DragPathAnimator, FrameRangeVO, SourceDirectionVO,
+};
 use psd_animator::{
     clip_clamp_has_warned, compute_reveal_frame_range, cubic_bezier_axis, motion_quality_issues,
     natural_arc, reset_clip_clamp_warning, silk_ease, warn_clip_clamped,
@@ -75,6 +76,111 @@ fn unit_brush_sweep_axis_selection() {
         .generate_brush_path(tall, range2)
         .expect("generate_brush_path");
     assert!(motion2.last().expect("last").y > motion2.first().expect("first").y);
+}
+
+/// Extracts the `BrushPathError` display text from a failed `generate_brush_path` call.
+fn expect_brush_path_error(
+    result: Result<(Vec<MotionKeyframeVO>, Vec<BrushKeyframeVO>), AnimatorDomainError>,
+) -> String {
+    match result.expect_err("generate_brush_path must fail") {
+        AnimatorDomainError::BrushPath(inner) => inner.to_string(),
+        other => panic!("expected BrushPath error, got {other}"),
+    }
+}
+
+#[test]
+fn unit_brush_path_rejects_nan_bounds() {
+    let animator = BrushPathAnimator::new();
+    let range = FrameRangeVO::new(FrameNumber::new(0), FrameNumber::new(10));
+    let message = expect_brush_path_error(animator.generate_brush_path(
+        Rect2D {
+            x: f64::NAN,
+            y: 0.0,
+            width: 100.0,
+            height: 100.0,
+        },
+        range,
+    ));
+    assert!(
+        message.contains("Unresolvable brush path: non-finite bound values"),
+        "{message}"
+    );
+}
+
+#[test]
+fn unit_brush_path_rejects_positive_infinity_bounds() {
+    let animator = BrushPathAnimator::new();
+    let range = FrameRangeVO::new(FrameNumber::new(0), FrameNumber::new(10));
+    let message = expect_brush_path_error(animator.generate_brush_path(
+        Rect2D {
+            x: f64::INFINITY,
+            y: 0.0,
+            width: 100.0,
+            height: 100.0,
+        },
+        range,
+    ));
+    assert!(
+        message.contains("Unresolvable brush path: non-finite bound values"),
+        "{message}"
+    );
+}
+
+#[test]
+fn unit_brush_path_rejects_negative_infinity_bounds() {
+    let animator = BrushPathAnimator::new();
+    let range = FrameRangeVO::new(FrameNumber::new(0), FrameNumber::new(10));
+    let message = expect_brush_path_error(animator.generate_brush_path(
+        Rect2D {
+            x: 0.0,
+            y: f64::NEG_INFINITY,
+            width: 100.0,
+            height: 100.0,
+        },
+        range,
+    ));
+    assert!(
+        message.contains("Unresolvable brush path: non-finite bound values"),
+        "{message}"
+    );
+}
+
+#[test]
+fn unit_brush_path_rejects_zero_width_bounds() {
+    let animator = BrushPathAnimator::new();
+    let range = FrameRangeVO::new(FrameNumber::new(0), FrameNumber::new(10));
+    let message = expect_brush_path_error(animator.generate_brush_path(
+        Rect2D {
+            x: 0.0,
+            y: 0.0,
+            width: 0.0,
+            height: 100.0,
+        },
+        range,
+    ));
+    assert!(
+        message.contains("Unresolvable brush path: zero-dimension bounds"),
+        "{message}"
+    );
+}
+
+#[test]
+fn unit_brush_path_rejects_zero_height_bounds() {
+    let animator = BrushPathAnimator::new();
+    let range = FrameRangeVO::new(FrameNumber::new(0), FrameNumber::new(10));
+    let message = expect_brush_path_error(animator.generate_brush_path(
+        Rect2D {
+            x: 0.0,
+            y: 0.0,
+            width: 100.0,
+            height: 0.0,
+        },
+        range,
+    ));
+    assert!(
+        message.contains("Unresolvable brush path: zero-dimension bounds"),
+        "{message}"
+    );
 }
 
 #[test]

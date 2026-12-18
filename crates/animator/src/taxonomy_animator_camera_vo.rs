@@ -4,7 +4,7 @@
 //! and projection constants consumed by compositor camera adapters.
 
 use crate::taxonomy_animator_constant::{DEFAULT_CAMERA_DISTANCE, DEFAULT_FOCAL_LENGTH};
-use psd_shared::Vector3;
+use psd_shared::{Vector3, as_float};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -366,14 +366,5 @@ impl CameraTimeline {
             final_layer_idx,
             final_layer_range,
         }
-    }
-}
-
-/// Extract a float from a JSON scalar.
-#[must_use]
-pub fn as_float(value: Option<&Value>, default: f32) -> f32 {
-    match value {
-        Some(Value::Number(n)) => n.as_f64().unwrap_or(default as f64) as f32,
-        _ => default,
     }
 }
