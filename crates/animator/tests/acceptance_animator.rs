@@ -1,7 +1,7 @@
 //! Acceptance tests verifying animator manifest JSON schema against Python `modules/animator`.
 
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use psd_animator::{
     AnimatorAggregate, AnimatorContainer, AnimatorOperationVO, AnimatorRequestVO,
@@ -10,13 +10,6 @@ use psd_animator::{
 use psd_scripting::ScriptingManifest;
 use psd_shared::taxonomy_common_vo::FilePath;
 
-#[allow(dead_code)]
-fn fixture_vo(name: &str) -> FilePath {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../fixtures")
-        .join(name);
-    FilePath::new(path.to_string_lossy().into_owned())
-}
 
 fn write_scripting_manifest(dir: &Path, manifest: &ScriptingManifest) -> FilePath {
     let json = manifest.to_json().expect("serialize scripting manifest");

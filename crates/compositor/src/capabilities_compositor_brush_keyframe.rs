@@ -118,25 +118,6 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
         Ok(brush_layer_id)
     }
 
-    fn apply_keyframe(
-        &self,
-        ecproj_path: &Path,
-        layer_id: &str,
-        prop_path: &str,
-        time_sec: f64,
-        value: f64,
-    ) -> Result<(), CompositorDomainError> {
-        let params = format!(
-            "{{\"layer\": {layer_id}, \"path\": \"{prop_path}\", \"time\": {time_sec}, \"value\": {value}}}"
-        );
-        let _ = self.run_effectcraft(
-            ecproj_path,
-            &["exec", "prop.toggleAnimation", "--params", &params],
-        );
-        let _ = self.run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
-        Ok(())
-    }
-
     fn apply_vec3_keyframe(
         &self,
         ecproj_path: &Path,
