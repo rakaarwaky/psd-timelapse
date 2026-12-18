@@ -16,7 +16,7 @@ pub struct CapabilitiesCompositorEffectcraftKeyframe;
 
 // ─── Block 2: Module Contract ────────────────────────────────────────────────
 
-impl ICompositorEffectcraftKeyframeProtocol for CapabilitiesCompositorEffectcraftKeyframe {
+impl ICompositorEffectcraftBrushKeyframeProtocol for CapabilitiesCompositorEffectcraftKeyframe {
     fn apply_keyframe(
         &self,
         ecproj_path: &Path,

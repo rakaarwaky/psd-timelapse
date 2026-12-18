@@ -6,7 +6,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use crate::contract_workspace_aggregate::IWorkspaceAggregate;
-use crate::contract_workspace_protocol::{IWorkspaceGitignoreProtocol, IWorkspacePsdProtocol};
+use crate::contract_workspace_protocol::{
+    IWorkspaceGitignoreProtocol, IWorkspacePsdProtocol, IWorkspaceRootProtocol,
+};
 use crate::taxonomy_workspace_vo::{
     WorkspaceDomainError, WorkspaceOperationVO, WorkspaceRequestVO, WorkspaceResponseVO,
 };
@@ -17,6 +19,7 @@ use crate::taxonomy_workspace_vo::{
 pub struct WorkspaceOrchestrator {
     gitignore: Arc<dyn IWorkspaceGitignoreProtocol>,
     psd: Arc<dyn IWorkspacePsdProtocol>,
+    root: Arc<dyn IWorkspaceRootProtocol>,
 }
 
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
@@ -30,7 +33,7 @@ impl IWorkspaceAggregate for WorkspaceOrchestrator {
             .workspace_root
             .as_ref()
             .map(|p| PathBuf::from(&p.value))
-            .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+            .unwrap_or_else(|| self.root.resolve_default_root());
 
         match request.operation {
             WorkspaceOperationVO::Gitignore => {

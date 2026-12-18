@@ -50,17 +50,15 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
     /// # Arguments
     /// * `ecproj_path` - Path to EffectCraft project
     /// * `importer` - Importer capability to import brush.png
-    /// * `keyframe` - Keyframe capability to apply animations
     /// * `manifest_path` - Path to brush-manifest.json
     /// * `fps` - Frame rate
     ///
     /// # Returns
-    /// BrushLayerInfo with the created brush overlay layer id.
+    /// The created brush overlay layer id.
     pub fn animate_brush_from_manifest(
         &self,
         ecproj_path: &Path,
         importer: &dyn ICompositorEffectcraftImporterProtocol,
-        keyframe: &dyn ICompositorEffectcraftKeyframeProtocol,
         manifest_path: &Path,
         fps: f64,
     ) -> Result<u32, CompositorDomainError> {
@@ -86,14 +84,14 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
             // Apply motion keyframes (position x, y)
             for mk in &brush_layer.motion_keyframes {
                 let time = mk.frame as f64 / fps;
-                keyframe.apply_keyframe(
+                self.apply_keyframe(
                     ecproj_path,
                     &brush_layer_id.to_string(),
                     "transform.position[0]",
                     time,
                     mk.x,
                 )?;
-                keyframe.apply_keyframe(
+                self.apply_keyframe(
                     ecproj_path,
                     &brush_layer_id.to_string(),
                     "transform.position[1]",
@@ -106,14 +104,14 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
             for bk in &brush_layer.brush_keyframes {
                 let time = bk.frame as f64 / fps;
                 // size -> transform.scale
-                keyframe.apply_keyframe(
+                self.apply_keyframe(
                     ecproj_path,
                     &brush_layer_id.to_string(),
                     "transform.scale[0]",
                     time,
                     bk.size,
                 )?;
-                keyframe.apply_keyframe(
+                self.apply_keyframe(
                     ecproj_path,
                     &brush_layer_id.to_string(),
                     "transform.scale[1]",
@@ -121,7 +119,7 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
                     bk.size,
                 )?;
                 // opacity
-                keyframe.apply_keyframe(
+                self.apply_keyframe(
                     ecproj_path,
                     &brush_layer_id.to_string(),
                     "transform.opacity",
@@ -132,6 +130,25 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
         }
 
         Ok(brush_layer_id)
+    }
+
+    fn apply_keyframe(
+        &self,
+        ecproj_path: &Path,
+        layer_id: &str,
+        prop_path: &str,
+        time_sec: f64,
+        value: f64,
+    ) -> Result<(), CompositorDomainError> {
+        let params = format!(
+            "{{\"layer\": {layer_id}, \"path\": \"{prop_path}\", \"time\": {time_sec}, \"value\": {value}}}"
+        );
+        let _ = self.run_effectcraft(
+            ecproj_path,
+            &["exec", "prop.toggleAnimation", "--params", &params],
+        );
+        let _ = self.run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
+        Ok(())
     }
 
     fn parse_brush_manifest(

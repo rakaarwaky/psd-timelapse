@@ -19,6 +19,13 @@ pub trait IWorkspaceGitignoreProtocol: Send + Sync {
     ) -> Result<std::path::PathBuf, WorkspaceDomainError>;
 }
 
+/// Protocol for resolving the default workspace root when the request does not
+/// carry one.
+pub trait IWorkspaceRootProtocol: Send + Sync {
+    /// Return the default workspace root path.
+    fn resolve_default_root(&self) -> PathBuf;
+}
+
 /// Protocol for linking the XDG data directory into the workspace.
 pub trait IWorkspacePsdProtocol: Send + Sync {
     /// Create a symlink from the XDG data directory to the workspace root.

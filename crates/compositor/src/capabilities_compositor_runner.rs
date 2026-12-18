@@ -29,8 +29,8 @@ use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage};
 use crate::contract_compositor_protocol::{
     ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftCameraProtocol,
     ICompositorEffectcraftDragKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
-    ICompositorEffectcraftKeyframeProtocol, ICompositorEffectcraftSetupProtocol,
-    ICompositorEffectcraftTimelineProtocol, ICompositorProtocol,
+    ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
+    ICompositorProtocol,
 };
 use crate::taxonomy_compositor_error::{CompositorDomainError, CompositorError, RunReservationError};
 use crate::taxonomy_compositor_preparation_vo::ProgressCallback;
@@ -69,7 +69,6 @@ pub struct CompositorCapability {
     ec_setup: Arc<dyn ICompositorEffectcraftSetupProtocol>,
     ec_importer: Arc<dyn ICompositorEffectcraftImporterProtocol>,
     ec_timeline: Arc<dyn ICompositorEffectcraftTimelineProtocol>,
-    ec_keyframe: Arc<dyn ICompositorEffectcraftKeyframeProtocol>,
     ec_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
     ec_brush: Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol>,
     ec_drag: Arc<dyn ICompositorEffectcraftDragKeyframeProtocol>,
@@ -154,7 +153,6 @@ impl CompositorCapability {
         ec_setup: Arc<dyn ICompositorEffectcraftSetupProtocol>,
         ec_importer: Arc<dyn ICompositorEffectcraftImporterProtocol>,
         ec_timeline: Arc<dyn ICompositorEffectcraftTimelineProtocol>,
-        ec_keyframe: Arc<dyn ICompositorEffectcraftKeyframeProtocol>,
         ec_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
         ec_brush: Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol>,
         ec_drag: Arc<dyn ICompositorEffectcraftDragKeyframeProtocol>,
@@ -165,7 +163,6 @@ impl CompositorCapability {
             ec_setup,
             ec_importer,
             ec_timeline,
-            ec_keyframe,
             ec_camera,
             ec_brush,
             ec_drag,
@@ -496,7 +493,6 @@ impl CompositorCapability {
         if drag_manifest_path.is_file() {
             let _ = self.ec_drag.apply_drag_keyframes(
                 &ecproj_path,
-                &*self.ec_keyframe,
                 &layer_mapping,
                 &drag_manifest_path,
                 fps_f64,
@@ -505,7 +501,6 @@ impl CompositorCapability {
         if brush_manifest_path.is_file() {
             let _ = self.ec_brush.apply_brush_keyframes(
                 &ecproj_path,
-                &*self.ec_keyframe,
                 &*self.ec_importer,
                 &brush_manifest_path,
                 fps_f64,

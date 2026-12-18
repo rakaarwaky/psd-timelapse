@@ -21,7 +21,7 @@ use crate::contract_compositor_aggregate::{CompositorAggregate, CompositorDepend
 use crate::contract_compositor_protocol::{
     ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftCameraProtocol,
     ICompositorEffectcraftDragKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
-    ICompositorEffectcraftKeyframeProtocol, ICompositorEffectcraftMaskRevealProtocol,
+    ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftMaskRevealProtocol,
     ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
 };
 
@@ -30,7 +30,7 @@ pub struct CompositorContainer {
     effectcraft_setup: Arc<dyn ICompositorEffectcraftSetupProtocol>,
     effectcraft_importer: Arc<dyn ICompositorEffectcraftImporterProtocol>,
     effectcraft_timeline: Arc<dyn ICompositorEffectcraftTimelineProtocol>,
-    effectcraft_keyframe: Arc<dyn ICompositorEffectcraftKeyframeProtocol>,
+    effectcraft_keyframe: Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol>,
     effectcraft_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
     effectcraft_mask_reveal: Arc<dyn ICompositorEffectcraftMaskRevealProtocol>,
     effectcraft_brush_keyframe: Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol>,
@@ -135,7 +135,7 @@ impl CompositorContainer {
 
     /// Return the EffectCraft keyframe capability.
     #[must_use]
-    pub fn effectcraft_keyframe(&self) -> &Arc<dyn ICompositorEffectcraftKeyframeProtocol> {
+    pub fn effectcraft_keyframe(&self) -> &Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol> {
         &self.effectcraft_keyframe
     }
 

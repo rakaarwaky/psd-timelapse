@@ -6,9 +6,7 @@
 //! across capabilities.)
 
 use std::collections::HashMap;
-use std::sync::Arc;
 
-use image::RgbaImage;
 use psd_scripting::taxonomy_scripting_constant::{INTRO_DURATION, INTRO_ZOOM_DURATION};
 use psd_shared::{Vector3, as_float};
 use serde_json::Value;
@@ -130,7 +128,7 @@ pub fn camera_target_for_layer(
     let scene_diag = (scene_size.0 as f32).hypot(scene_size.1 as f32);
     let rel_size = diag / scene_diag.max(1.0);
 
-    let mut zoom = 2.5 + (0.5 - rel_size).clamp(0.0, 0.7);
+    let mut zoom = 2.5f32 + (0.5f32 - rel_size).clamp(0.0f32, 0.7f32);
 
     let raw_vr = manifest_layer.get("visible_range");
     if let (Some(final_end), Some(vr)) = (final_end_frame, raw_vr.and_then(Value::as_array))
