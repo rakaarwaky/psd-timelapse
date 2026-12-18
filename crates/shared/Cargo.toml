@@ -1,0 +1,32 @@
+[package]
+name = "psd-shared"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "L0 shared taxonomy, errors, constants, and stateless utilities for psd-timelapse"
+
+[dependencies]
+base64.workspace = true
+chrono.workspace = true
+getrandom.workspace = true
+hex.workspace = true
+hmac.workspace = true
+pbkdf2.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "bench_shared_vo"
+harness = false

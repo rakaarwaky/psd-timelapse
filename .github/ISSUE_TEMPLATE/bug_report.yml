@@ -18,19 +18,16 @@ body:
   - type: dropdown
     id: component
     attributes:
-      label: Affected Component / Module
-      description: Select the module or package where the issue occurred.
+      label: Affected Component / Crate
+      description: Select the crate where the issue occurred.
       options:
-        - "modules/scripting (Narrative planning & Sequencing)"
-        - "modules/animator (Motion & Interpolation)"
-        - "modules/compositor (Blending & Assembly)"
-        - "modules/rendering (FFmpeg encoding & video output)"
-        - "modules/system (I/O, events, configuration)"
-        - "modules/cli (Command Line Interface)"
-        - "modules/api (REST/Websockets API)"
-        - "modules/shared (Shared types & Taxonomy)"
-        - "packages/* (Web UI feature units)"
-        - "Unknown / Multiple"
+        - "crates/shared (Shared types, VOs & Taxonomy)"
+        - "crates/scripting (PSD parsing, classification & timeline)"
+        - "crates/animator (Motion & Interpolation)"
+        - "crates/compositor (Scene assembly, rasterization & GPU blend)"
+        - "crates/job (Job orchestration & rendering pipeline)"
+        - "crates/workspace (CLI & studio surface)"
+        - "Multiple / Unknown"
     validations:
       required: true
   - type: textarea
@@ -65,12 +62,12 @@ body:
     id: environment
     attributes:
       label: Environment Info
-      description: OS, Python, Node, FFmpeg version, etc.
+      description: OS, Rust version, FFmpeg version, etc.
       placeholder: |
-        - OS: Ubuntu 22.04
-        - Python version: 3.10
-        - FFmpeg version: 5.1
-        - Client Browser (if applicable): Chrome 120
+        - OS: Ubuntu 24.04
+        - Rust version: 1.95 (cargo --version)
+        - FFmpeg version: 7.0
+        - GPU: NVIDIA RTX 3060 / AMD / Apple M2
     validations:
       required: true
   - type: textarea
@@ -84,11 +81,11 @@ body:
   - type: checkboxes
     id: checklist
     attributes:
-      label: Before submitting, please check the following:
+      label: "Before submitting, please check the following:"
       options:
-        - label: I have searched existing issues to ensure this is not a duplicate.
+        - label: "I have searched existing issues to ensure this is not a duplicate."
           required: true
-        - label: I have verified that the issue occurs on the latest `main` or `develop` branch.
+        - label: "I have verified that the issue occurs on the latest `main` or `develop` branch."
           required: true
-        - label: I agree to follow the project's Code of Conduct and developer rules in `AGENTS.md`.
+        - label: "I agree to follow the project's Code of Conduct and developer rules in `AGENTS.md`."
           required: true

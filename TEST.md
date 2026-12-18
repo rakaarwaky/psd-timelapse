@@ -2,65 +2,79 @@
 
 ## Test Strategy
 
-- Primary runner: `pytest`
-- Module tests: run unit and contract test suites inside each `modules/*` package (`pytest modules/`)
-- End-to-End Rendering: executed directly via CLI tool (`psd-timelapse render fixtures/<file>.psd`)
-- Frontend: run from `packages` with `npm test` (web UI feature units; the `test:count` script asserts the 11-file / 49-test baseline so a discovery regression fails loudly)
-- P0 acceptance is end-to-end: one `.psd` in, one `.mp4` out, through the sequential controller
+- Primary runner: `cargo test --workspace` (Rust test suites under each crate)
+- Crate tests: unit, contract, integration, e2e, dogfood, smoke, and
+acceptance suites live in `crates/<name>/tests/`; benches live in
+`crates/<name>/benches/` (report-only perf gate, see below)
+- End-to-End Rendering: executed directly via CLI tool (`./target/debug/psd-timelapse job run fixtures/<file>.psd`)
+- P0 acceptance is end-to-end: one `.psd` in, one `.mp4` out, through the
+sequential controller
 
-## Module Test Map
+## Crate Test Map
 
-| Module | Focus |
-|---|---|
-| `modules/scripting` | PSD parsing, validation, classification, manifest order/timing |
-| `modules/animator` | Motion paths, easing, brush/drag keyframes |
-| `modules/compositor` | Canvas mapping, camera projection, z-order, blend, cursor/UI overlay, SceneFrame stream generation |
-| `modules/renderer` | Render context/backend fallback, surface cache, rasterization, H.264 encoding lifecycle |
-| `modules/system` | Config, state transitions, progress, cancellation, re-entrancy, XDG workspace init |
-| `modules/cli` | Command delegation, init symlinks, and error handling |
-| `modules/api` | Transport delegation, active-run conflict, progress/cancel/output metadata |
-| `modules/shared` | Taxonomy, contracts, value objects, and handoff invariants |
 
-## P0 Acceptance Criteria
+| Crate               | Focus                                                                                              |
+| ------------------- | -------------------------------------------------------------------------------------------------- |
+| `crates/scripting`  | PSD parsing, validation, classification, manifest order/timing                                     |
+| `crates/animator`   | Motion paths, easing, brush/drag keyframes                                                         |
+| `crates/compositor` | Canvas mapping, camera projection, z-order, blend, cursor/UI overlay, SceneFrame stream generation |
+| `crates/job`        | Job queueing, run/status/cancel, persistence, one-active-job invariant                             |
+| `crates/shared`     | Taxonomy, contracts, value objects, and handoff invariants                                         |
+| `crates/workspace`  | XDG layout, gitignore handling, workspace init                                                     |
 
-- [x] One PSD render produces one valid H.264 1080×1920 30fps MP4
-- [x] Only one render job is active at a time; a second start is rejected
-- [x] Progress is monotonic and observable from the web UI/CLI
-- [x] Cancellation stops active work, cleans partial output, and exposes `CANCELLED`
-- [x] Failure exposes actionable error context and permits retry
-- [x] Layer order follows PSD bottom-to-top manifest order
-- [x] Input is `.psd` only; unsupported extensions are rejected clearly
 
 ## Commands
 
 ```bash
-# Run all module test suites
-pytest modules/
+# Run all crate test suites
+cargo test --workspace
+
+# Lint & type check (matches the ci.yml rust job)
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
 
 # CLI End-to-End Render Test
-python3 modules/root_cli_main_entry.py render fixtures/sycan-front-shirt.psd
+./target/debug/psd-timelapse job run fixtures/fixture-simple.psd
+
+# Inspect and manage render jobs
+./target/debug/psd-timelapse job list
+./target/debug/psd-timelapse job status <job-id>
+./target/debug/psd-timelapse job cancel <job-id>
 
 # Initialize workspace with XDG symlinks
-python3 modules/root_cli_main_entry.py init
-
-# Lint & type checking (matches the ci.yml Lint job)
-ruff check modules/
-mypy --explicit-package-bases --ignore-missing-imports modules/scripting/src modules/shared/src modules/animator/src
-mypy --config-file mypy-system.ini modules/system/src modules/shared/src/system
-mypy --config-file mypy-compositor.ini modules/compositor/src
-mypy --config-file mypy-renderer.ini modules/renderer/src
-mypy --config-file mypy-cli.ini modules/cli/src modules/root_cli_main_entry.py
-mypy --config-file mypy-api.ini modules/api/src modules/root_api_main_entry.py
-lint-arwaky-cli scan modules/
+./target/debug/psd-timelapse init
 ```
+
+After installing with `./scripts/install.sh`, `psd-timelapse` is linked into `~/.local/bin` and can be called directly:
+
+```bash
+psd-timelapse job run fixtures/fixture-simple.psd
+psd-timelapse job list
+```
+
+The pipeline stages are also exposed individually for debugging:
+
+```bash
+./target/debug/psd-timelapse debug scripting  fixtures/fixture-simple.psd
+./target/debug/psd-timelapse debug animator   fixtures/fixture-simple.psd
+./target/debug/psd-timelapse debug compositor fixtures/fixture-simple.psd
+```
+
+## Performance Gate
+
+`cargo bench --workspace` runs the self-contained benchmark suites under
+`crates/{animator,compositor,scripting,shared}/benches`.
+
 
 ## Fixtures
 
-- `fixtures/sycan-front-shirt.psd` — Front shirt PSD with mockup base and 3 design layers
-- `fixtures/sycan-pants.psd` — Pants PSD with mockup base and 2 design layers
+- `fixtures/fixture-simple.psd` — simple two-layer PSD for the install smoke test
+- `fixtures/fixture-complex.psd` — nested group PSD for the acceptance render
+- `fixtures/empty.psd` — rejects cleanly (no layers)
+- `fixtures/corrupt.psd` — rejects cleanly (truncated/truncated data)
+- `fixtures/README.md` — fixture provenance and layout notes
 - Layer order is the PSD file's bottom-to-top layer stack order
 - Base/mockup is the bottom-most layer; upper layers follow in file order
-- Provenance, crops, and the corrupt/empty reject fixtures: [fixtures/README.md](fixtures/README.md)
 
 ## Reference
 
