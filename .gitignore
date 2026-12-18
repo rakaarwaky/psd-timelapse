@@ -13,9 +13,6 @@ build/
 
 # Node
 node_modules/
-# Bare and nested variants (some tooling creates symlinks without a slash).
-packages/node_modules
-packages/node_modules/
 
 # IDE
 # Ignore editor state, but track the mypy wiring so the editor matches CI.

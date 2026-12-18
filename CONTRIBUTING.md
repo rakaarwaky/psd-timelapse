@@ -37,7 +37,7 @@ Before making changes, observe these non-negotiable rules. Each rule states the 
 |-----------|--------------------------------------------|------------------------------|
 | `feat:`   | New feature or capability                  | `feat: add gallery surface`  |
 | `fix:`    | Bug fix                                    | `fix: resolve unused import` |
-| `chore:`  | Maintenance, dependency bump, cleanup      | `chore: bump uv.lock`        |
+| `chore:`  | Maintenance, dependency bump, cleanup      | `chore: bump Cargo.lock`     |
 | `docs:`   | Documentation changes                      | `docs: update AGENTS.md`     |
 | `refactor:` | Refactoring without behavioral change   | `refactor: simplify studio landing` |
 
