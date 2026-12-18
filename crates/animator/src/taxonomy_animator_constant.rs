@@ -13,6 +13,11 @@ pub const BRUSH_SIZE_PULSE_RATIO: f64 = 0.12;
 pub const OPACITY_FULL: f64 = 1.0;
 pub const LEADIN_FRAME_OPACITY: f64 = 1.0;
 
+// --- Background fade (shot-boundary crossfade) ---
+pub const BG_FADE_OPACITY: f64 = 0.05;
+pub const BG_FADE_SPAN: i64 = 3;
+pub const BG_FADE_ENABLED: bool = false;
+
 // --- Drag Path Geometry ---
 pub const DRAG_ARC_DISTANCE_RATIO: f64 = 0.1;
 pub const DRAG_MIN_SANITIZED_DIMENSION: f64 = 1.0;

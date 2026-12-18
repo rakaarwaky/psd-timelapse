@@ -166,7 +166,7 @@ fn e2e_none_animator_writes_valid_manifest_without_keyframes() {
         psd_animator::AnimatorManifestVO::from_json(&raw).expect("parse animator manifest");
     assert_eq!(animator.total_frames, 6);
     let layer = animator.layers.get("layer_0").expect("layer_0");
-    // Background fade is disabled; "none" layers keep empty keyframes.
+    // BG_FADE_ENABLED = false by default; "none" layers keep empty keyframes.
     assert!(layer.motion_keyframes.is_empty());
     assert!(layer.brush_keyframes.is_empty());
     assert!(layer.drag_keyframes.is_empty());

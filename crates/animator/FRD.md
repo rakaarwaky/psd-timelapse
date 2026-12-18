@@ -8,7 +8,7 @@ The Animator crate (`psd-animator`, L2 composition root) is the animation stage 
 
 The crate generates motion keyframes, brush keyframes, and drag keyframes for each layer using PSD-native geometry. The `silk_ease` and `natural_arc` curves are exposed as crate-level functions so downstream capability crates can import them directly.
 
-`AnimatorOrchestrator` is the single production agent entrypoint. `AnimatorContainer` wires `AnimatorCapability`, `BrushPathAnimator`, `DragPathAnimator`, and `ManifestWriter` into `AnimatorOrchestrator` for default composition (intended for the L3 `system` orchestrator once ported to Rust), while L3 composition roots may inject custom protocols via `build_animator_orchestrator(...)`.
+`AnimatorOrchestrator` is the single production agent entrypoint. `AnimatorContainer` wires `AnimatorCapability`, `BrushPathAnimator`, `DragPathAnimator`, and `ManifestWriter` into `AnimatorOrchestrator` for default composition, while L3 composition roots may inject custom protocols via `build_animator_orchestrator(...)`.
 
 ```text
 ScriptingManifest → AnimatorOrchestrator::execute()
@@ -23,8 +23,7 @@ ScriptingManifest → AnimatorOrchestrator::execute()
 
 #### Business Logic
 
-- A missing or malformed manifest must stop the pipeline with `AnimatorManifestError` (read-stage errors carry a `read: ` prefix).
-- The schema parser checks each scalar and layer field explicitly rather than delegating to `serde_json::from_value::<ScriptingManifest>` so missing/wrong-typed field errors match Python `AnimatorManifestError` messages 1:1.
+- A missing or malformed manifest must stop the pipeline with `AnimatorManifestError`.
 - The crate shall not silently substitute a different manifest.
 
 #### Edge Cases
@@ -102,7 +101,6 @@ ScriptingManifest → AnimatorOrchestrator::execute()
 
 #### Business Logic
 
-- `source_direction` is validated via `SourceDirectionVO::try_new` during timeline calculation and fails fast with `TrajectoryGenerationError` on unknown direction strings (matching Python `__post_init__`).
 - Arc strength is `min(PATH_MARGIN / 2, distance * DRAG_ARC_DISTANCE_RATIO)` for left/right sources.
 - Off-screen margin is `max(DRAG_OFFSCREEN_MIN_DISTANCE, bounds.width * DRAG_OFFSCREEN_SCALE_FACTOR, bounds.height * DRAG_OFFSCREEN_SCALE_FACTOR)`.
 - Invalid bounds fall back to a sanitized linear path.

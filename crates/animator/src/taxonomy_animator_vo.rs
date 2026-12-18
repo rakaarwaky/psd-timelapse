@@ -126,14 +126,16 @@ impl SourceDirectionVO {
     /// Construct after validating against `VALID_DIRECTIONS`.
     ///
     /// Raises `ValueError`-equivalent (the Python source raises
-    /// `ValueError` in `__post_init__`) via `Err` for unknown edges.
+    /// `ValueError` in `__post_init__`) via `Err` for unknown edges so
+    /// downstream geometry can fall back to a sanitized linear path instead
+    /// of silently treating every invalid direction as `center` (review S1).
     pub fn try_new(value: impl Into<String>) -> Result<Self, String> {
         let instance = Self::new(value);
         instance.validate()?;
         Ok(instance)
     }
 
-    /// Expose the known entrance edges for parameterized tests.
+    /// Expose the known entrance edges for parameterized tests (review S5).
     #[must_use]
     pub fn valid_directions() -> &'static [&'static str] {
         VALID_DIRECTIONS
@@ -171,12 +173,6 @@ const VALID_DIRECTIONS: &[&str] = &[
 ];
 
 impl SourceDirectionVO {
-    /// Validate that the edge is one of `VALID_DIRECTIONS`.
-    ///
-    /// `new` stays unchecked so unvalidated construction remains available for
-    /// internals (e.g. deserialization from trusted JSON); caller-facing code
-    /// that builds a layer source direction must use `try_new` and propagate
-    /// the error instead of falling back to `center`.
     pub fn validate(&self) -> Result<(), String> {
         if VALID_DIRECTIONS.contains(&self.value.as_str()) {
             Ok(())
@@ -278,7 +274,7 @@ impl AnimatorManifestVO {
         serde_json::to_string_pretty(self)
     }
 
-    /// Parse an `AnimatorManifestVO` from a JSON string.
+/// Parse an `AnimatorManifestVO` from a JSON string.
     pub fn from_json(json: &str) -> Result<Self, serde_json::Error> {
         serde_json::from_str(json)
     }
@@ -351,12 +347,6 @@ impl AnimatorRequestVO {
     }
 
     #[must_use]
-    /// Set the output path for manifest write/orchestrate operations.
-    ///
-    /// To write into a new (not-yet-created) directory, pass a path ending with
-    /// `/` or the platform separator. A bare nonexistent path like `out`
-    /// writes a file named `out`; `out/` or `out\` creates the directory and
-    /// writes `animator-manifest-{psd_stem}.json` inside it.
     pub fn with_output_path(mut self, output_path: FilePath) -> Self {
         self.output_path = Some(output_path);
         self

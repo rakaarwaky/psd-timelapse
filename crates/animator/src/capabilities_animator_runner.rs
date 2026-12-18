@@ -16,16 +16,17 @@ use crate::contract_animator_protocol::{
     ProgressCallback,
 };
 use crate::taxonomy_animator_constant::{
-    ANIMATION_TYPE_BRUSH, ANIMATION_TYPE_DRAG, ANIMATION_TYPE_NONE,
+    ANIMATION_TYPE_BRUSH, ANIMATION_TYPE_DRAG, ANIMATION_TYPE_NONE, BG_FADE_ENABLED,
 };
 use crate::taxonomy_animator_error::{AnimatorDomainError, TrajectoryGenerationError};
 use crate::taxonomy_animator_vo::{
     AnimatorLayerManifestVO, AnimatorManifestVO, BrushKeyframeVO, DragKeyframeVO, FrameNumber,
     FrameRangeVO, MotionKeyframeVO, SourceDirectionVO,
 };
+use crate::utility_animator_bg_fade::generate_bg_fade_keyframes;
 use crate::utility_animator_clip_warning::warn_clip_clamped;
-use crate::utility_animator_motion_quality::motion_quality_issues;
 use crate::utility_animator_timeline::compute_reveal_frame_range;
+use crate::utility_motion_quality::motion_quality_issues;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -64,15 +65,7 @@ impl IAnimatorProtocol for AnimatorCapability {
                 FrameRangeVO::new(FrameNumber::new(full_start), FrameNumber::new(full_end));
             let reveal_frame_range =
                 FrameRangeVO::new(FrameNumber::new(reveal_start), FrameNumber::new(reveal_end));
-            // Fail fast on unknown directions like Python's `__post_init__`
-            // ValueError (review S1): never silently fall back to `center`.
-            let source_direction =
-                SourceDirectionVO::try_new(&layer.source_direction).map_err(|message| {
-                    AnimatorDomainError::from(TrajectoryGenerationError::new(format!(
-                        "Invalid source direction for layer {}: {message}",
-                        layer.id
-                    )))
-                })?;
+            let source_direction = SourceDirectionVO::new(&layer.source_direction);
             let mut motion_keyframes: Vec<MotionKeyframeVO> = Vec::new();
             let mut brush_keyframes: Vec<BrushKeyframeVO> = Vec::new();
             let mut drag_keyframes: Vec<DragKeyframeVO> = Vec::new();
@@ -93,8 +86,13 @@ impl IAnimatorProtocol for AnimatorCapability {
                     );
                 }
                 ANIMATION_TYPE_NONE => {
-                    // Background fade is off: `none` layers keep their Photoshop
-                    // opacity on every frame (no keyframes emitted).
+                    // BG_FADE_ENABLED off: a `none` layer has no keyframes and keeps
+                    // its Photoshop opacity on every frame, so shot boundaries are
+                    // a hard cut.  See taxonomy_animator_constant for the rationale.
+                    if BG_FADE_ENABLED {
+                        motion_keyframes =
+                            generate_bg_fade_keyframes(manifest, &layer.id, full_start, full_end);
+                    }
                 }
                 _ => {
                     return Err(AnimatorDomainError::from(TrajectoryGenerationError::new(

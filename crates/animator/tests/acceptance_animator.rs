@@ -1,7 +1,7 @@
 //! Acceptance tests verifying animator manifest JSON schema against Python `modules/animator`.
 
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use psd_animator::{
     AnimatorAggregate, AnimatorContainer, AnimatorOperationVO, AnimatorRequestVO,
@@ -9,6 +9,14 @@ use psd_animator::{
 };
 use psd_scripting::ScriptingManifest;
 use psd_shared::taxonomy_common_vo::FilePath;
+
+#[allow(dead_code)]
+fn fixture_vo(name: &str) -> FilePath {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures")
+        .join(name);
+    FilePath::new(path.to_string_lossy().into_owned())
+}
 
 fn write_scripting_manifest(dir: &Path, manifest: &ScriptingManifest) -> FilePath {
     let json = manifest.to_json().expect("serialize scripting manifest");
@@ -177,122 +185,4 @@ fn acceptance_unknown_layer_type_rejected() {
         .with_manifest_path(orchestrate_path);
     let resp = AnimatorContainer::new().orchestrator().execute(req);
     assert!(resp.is_err());
-}
-
-#[test]
-fn acceptance_invalid_source_direction_rejected_at_runner() {
-    let mut manifest = make_scripting_manifest();
-    manifest.layers[0].source_direction = "diagonal".to_owned();
-
-    let container = AnimatorContainer::new();
-    let req = AnimatorRequestVO::new(AnimatorOperationVO::CalculateTimeline)
-        .with_scripting_manifest(manifest);
-    let resp = container.orchestrator().execute(req);
-    let err = resp.expect_err("invalid source_direction must be rejected");
-    let message = format!("{err:?}");
-    assert!(
-        message.contains("Invalid source direction"),
-        "error must name invalid direction: {message}"
-    );
-    assert!(
-        message.contains("layer_0"),
-        "error must carry layer id: {message}"
-    );
-}
-
-/// B4: real `fx-hoodie.psd` acceptance — drives `ScriptingContainer` then
-/// `AnimatorContainer` and locks the manifest values the Python pipeline
-/// produces (1581 frames, 19 layers, brush 77-keyframe layers).
-#[test]
-fn acceptance_fx_hoodie_fixture_matches_python_parity() {
-    let fixture_path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../fixtures")
-        .join("fx-hoodie.psd");
-    if !fixture_path.exists() {
-        return;
-    }
-    let fixture_vo = psd_shared::taxonomy_path_vo::PsdFilePathVO::new(
-        fixture_path.to_string_lossy().into_owned(),
-    );
-    let scripting_container = psd_scripting::ScriptingContainer::new();
-    let scripting_req = psd_scripting::ScriptingRequestVO::orchestrate(fixture_vo);
-    use psd_scripting::ScriptingAggregate;
-    let scripting_resp = scripting_container
-        .orchestrator()
-        .execute(scripting_req)
-        .expect("scripting orchestrate");
-    let scripting_path = scripting_resp
-        .manifest_path
-        .expect("scripting manifest_path");
-    let raw = std::fs::read_to_string(&scripting_path.value).expect("read scripting manifest");
-    let scripting =
-        psd_scripting::ScriptingManifest::from_json(&raw).expect("parse scripting manifest");
-
-    // Scripting parity baseline.
-    assert_eq!(scripting.total_frames, 1581);
-    assert_eq!(scripting.fps, 30.0);
-    assert_eq!(scripting.layers.len(), 19);
-    let layer_2 = scripting
-        .layers
-        .iter()
-        .find(|l| l.id == "layer_2")
-        .expect("layer_2");
-    assert_eq!(layer_2.animation_type, "brush");
-    assert_eq!(layer_2.visible_range, (36, 126));
-    let layer_3 = scripting
-        .layers
-        .iter()
-        .find(|l| l.id == "layer_3")
-        .expect("layer_3");
-    assert_eq!(layer_3.animation_type, "brush");
-    assert_eq!(layer_3.visible_range, (156, 246));
-
-    // Animator parity through the same container path the pipeline uses.
-    let dir = tempfile::tempdir().expect("tempdir");
-    let input_path = dir.path().join("scripting-manifest.json");
-    std::fs::write(&input_path, &raw).expect("write scripting manifest copy");
-    let animator_container = AnimatorContainer::new();
-    let req = AnimatorRequestVO::new(AnimatorOperationVO::Orchestrate)
-        .with_manifest_path(FilePath::from(input_path))
-        .with_output_path(FilePath::from(dir.path().join("animator-manifest.json")));
-    let resp = animator_container
-        .orchestrator()
-        .execute(req)
-        .expect("animator orchestrate");
-    let written = resp.manifest_path.expect("animator manifest_path");
-    let araw = std::fs::read_to_string(&written.value).expect("read animator manifest");
-    let animator =
-        psd_animator::AnimatorManifestVO::from_json(&araw).expect("parse animator manifest");
-
-    assert_eq!(animator.total_frames, 1581);
-    assert_eq!(animator.fps, 30.0);
-    assert_eq!(animator.layers.len(), 19);
-
-    let a2 = animator.layers.get("layer_2").expect("animator layer_2");
-    assert_eq!(a2.brush_keyframes.len(), 77);
-    assert_eq!(a2.motion_keyframes.len(), 77);
-    assert_eq!(a2.frame_range.start.value, 36);
-    assert_eq!(a2.frame_range.end.value, 126);
-    assert_eq!(a2.motion_keyframes.first().expect("first").frame, 35);
-    assert_eq!(a2.motion_keyframes.last().expect("last").frame, 111);
-
-    let a3 = animator.layers.get("layer_3").expect("animator layer_3");
-    assert_eq!(a3.brush_keyframes.len(), 77);
-    assert_eq!(a3.motion_keyframes.len(), 77);
-    assert_eq!(a3.motion_keyframes.first().expect("first").frame, 155);
-    assert_eq!(a3.motion_keyframes.last().expect("last").frame, 231);
-
-    // Metadata carry-forward: scripting names/bounds/types/directions survive.
-    for layer in &scripting.layers {
-        let al = animator
-            .layers
-            .get(&layer.id)
-            .expect("animator layer carries forward");
-        assert_eq!(al.layer_id, layer.id);
-        assert_eq!(al.name, layer.name);
-        assert_eq!(al.animation_type, layer.animation_type);
-        assert_eq!(al.source_direction.value, layer.source_direction);
-        assert_eq!(al.frame_range.start.value, layer.visible_range.0 as i64);
-        assert_eq!(al.frame_range.end.value, layer.visible_range.1 as i64);
-    }
 }

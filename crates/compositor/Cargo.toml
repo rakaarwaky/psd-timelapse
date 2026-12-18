@@ -1,0 +1,32 @@
+[package]
+name = "psd-compositor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "L2 compositor crate: PSD layer tree → immutable SceneFrame iterator through 2.5D scene assembly, camera projection, and frame composition; owns IRasterizerProtocol and CPU software rasterizer capability; zero render imports"
+
+[dependencies]
+# Internal workspace members
+psd-shared.workspace = true
+psd-scripting.workspace = true
+psd-animator.workspace = true
+craft-psd.workspace = true
+
+# External dependencies
+image = "0.25"
+lru = "0.12"
+thiserror.workspace = true
+tracing.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "bench_compositor_frame"
+harness = false

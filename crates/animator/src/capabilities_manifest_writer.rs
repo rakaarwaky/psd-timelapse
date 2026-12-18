@@ -1,12 +1,4 @@
-//! Manifest writer capability: reads scripting manifests and writes animator
-//! manifests to disk as JSON.
-//!
-//! The scripting-manifest parser is hand-rolled (per-field `require_*`
-//! helpers) instead of `serde_json::from_value::<LayerManifest>` so that
-//! error messages stay byte-for-byte compatible with the Python
-//! `ManifestWriter._require_typed` copy ("must be str, got int", "field
-//! 'visible_range[0]' must be int", …) that both runtimes' stderr output is
-//! grepped on during the dual-runtime migration.
+//! Manifest writer capability: reads scripting manifests and writes animator manifests to disk as JSON.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -37,61 +29,60 @@ impl IManifestWriterProtocol for ManifestWriter {
         let raw = fs::read_to_string(&path_value).map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound {
                 AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                    "read: Scripting manifest not found at {path_value}"
+                    "Scripting manifest not found at {path_value}"
                 )))
             } else {
                 AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                    "read: failed to read scripting manifest '{path_value}': {error}"
+                    "failed to read scripting manifest '{path_value}': {error}"
                 )))
             }
         })?;
         let value: serde_json::Value = serde_json::from_str(&raw).map_err(|error| {
             AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                "read: Scripting manifest is not valid JSON: {path_value} ({error})"
+                "Scripting manifest is not valid JSON: {path_value} ({error})"
             )))
         })?;
         let obj = value.as_object().cloned().ok_or_else(|| {
             AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                "read: Scripting manifest schema mismatch in {path_value}: root is not an object"
+                "Scripting manifest schema mismatch in {path_value}: root is not an object"
             )))
         })?;
         let total_frames = require_u64(&obj, "total_frames").map_err(|e| {
             AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                "read: Scripting manifest schema mismatch in {path_value}: {e}"
+                "Scripting manifest schema mismatch in {path_value}: missing or malformed field {e}"
             )))
         })?;
-        let fps = require_f64(&obj, "fps", "Manifest field").map_err(|e| {
+        let fps = require_f64(&obj, "fps").map_err(|e| {
             AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                "read: Scripting manifest schema mismatch in {path_value}: {e}"
+                "Scripting manifest schema mismatch in {path_value}: missing or malformed field {e}"
             )))
         })?;
-        let duration_seconds =
-            require_f64(&obj, "duration_seconds", "Manifest field").map_err(|e| {
-                AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                    "read: Scripting manifest schema mismatch in {path_value}: {e}"
-                )))
-            })?;
+        let duration_seconds = require_f64(&obj, "duration_seconds").map_err(|e| {
+            AnimatorDomainError::from(AnimatorManifestError::new(format!(
+                "Scripting manifest schema mismatch in {path_value}: missing or malformed field {e}"
+            )))
+        })?;
         let psd_path = match obj.get("psd_path") {
             Some(serde_json::Value::Null) | None => None,
             Some(serde_json::Value::String(s)) => Some(s.clone()),
             Some(_) => {
                 return Err(AnimatorDomainError::from(AnimatorManifestError::new(
                     format!(
-                        "read: Scripting manifest schema mismatch in {path_value}: missing or malformed field psd_path"
+                        "Scripting manifest schema mismatch in {path_value}: missing or malformed field psd_path"
                     ),
                 )));
             }
         };
         let layers_value = obj.get("layers").and_then(|v| v.as_array()).ok_or_else(|| {
             AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                "read: Scripting manifest schema mismatch in {path_value}: missing or malformed field layers"
+                "Scripting manifest schema mismatch in {path_value}: missing or malformed field layers"
             )))
         })?;
         let mut layers = Vec::with_capacity(layers_value.len());
         for layer in layers_value {
             layers.push(Self::deserialize_layer(layer).map_err(|message| {
                 AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                    "read: Scripting manifest schema mismatch in {path_value}: {message}"
+                    "Scripting manifest schema mismatch in {path_value}: missing or malformed field {message}"
                 )))
             })?);
         }
@@ -156,7 +147,6 @@ impl ManifestWriter {
             .map(str::to_owned);
 
         let Some(out) = output_path.filter(|p| !p.value.is_empty()) else {
-            // XDG layout is resolved here from `XDG_DATA_HOME` / `HOME`.
             if let Some(stem) = psd_stem {
                 return XDGPaths::psd_output_dir(&stem, run_timestamp)
                     .join("manifest")
@@ -196,10 +186,10 @@ impl ManifestWriter {
             .get("bounds")
             .and_then(|v| v.as_object().cloned())
             .ok_or_else(|| "bounds".to_string())?;
-        let x = require_f64(&bounds_obj, "x", "Manifest layer field")?;
-        let y = require_f64(&bounds_obj, "y", "Manifest layer field")?;
-        let width = require_f64(&bounds_obj, "width", "Manifest layer field")?;
-        let height = require_f64(&bounds_obj, "height", "Manifest layer field")?;
+        let x = require_numeric(&bounds_obj, "x")?;
+        let y = require_numeric(&bounds_obj, "y")?;
+        let width = require_numeric(&bounds_obj, "width")?;
+        let height = require_numeric(&bounds_obj, "height")?;
 
         let visible_range_array = obj
             .get("visible_range")
@@ -208,29 +198,27 @@ impl ManifestWriter {
         if visible_range_array.len() != 2 {
             return Err("Manifest layer visible_range must contain two frames".to_string());
         }
-        let start_frame = require_u64_in_array(&visible_range_array, 0, "Manifest layer field")?;
-        let end_frame = require_u64_in_array(&visible_range_array, 1, "Manifest layer field")?;
+        let start_frame = require_u64_in_array(&visible_range_array, 0)?;
+        let end_frame = require_u64_in_array(&visible_range_array, 1)?;
 
-        let blend_mode =
-            optional_str_field(obj, "blend_mode", Some("normal"), "Manifest layer field")?
-                .unwrap_or_else(|| "normal".to_owned());
-        let mask_texture_path =
-            optional_str_field(obj, "mask_texture_path", None, "Manifest layer field")?;
+        let blend_mode = optional_str_field(obj, "blend_mode", Some("normal"))?
+            .unwrap_or_else(|| "normal".to_owned());
+        let mask_texture_path = optional_str_field(obj, "mask_texture_path", None)?;
 
-        let id = require_str(obj, "id", "Manifest layer field")?;
-        let name = require_str(obj, "name", "Manifest layer field")?;
-        let sequence_folder = require_str(obj, "sequence_folder", "Manifest layer field")?;
-        let animation_type = require_str(obj, "animation_type", "Manifest layer field")?;
-        let motion = require_str(obj, "motion", "Manifest layer field")?;
-        let source_direction = require_str(obj, "source_direction", "Manifest layer field")?;
+        let id = require_str(obj, "id")?;
+        let name = require_str(obj, "name")?;
+        let sequence_folder = require_str(obj, "sequence_folder")?;
+        let animation_type = require_str(obj, "animation_type")?;
+        let motion = require_str(obj, "motion")?;
+        let source_direction = require_str(obj, "source_direction")?;
 
         let visible = obj
             .get("visible")
             .map(|v| v.as_bool().unwrap_or(true))
             .unwrap_or(true);
 
-        let duration = require_f64(obj, "duration", "Manifest layer field")?;
-        let clip_duration = require_f64(obj, "clip_duration", "Manifest layer field")?;
+        let duration = require_numeric(obj, "duration")?;
+        let clip_duration = require_numeric(obj, "clip_duration")?;
 
         Ok(LayerManifest {
             id,
@@ -261,38 +249,45 @@ impl ManifestWriter {
 
 fn require_u64(obj: &serde_json::Map<String, serde_json::Value>, key: &str) -> Result<u64, String> {
     match obj.get(key) {
-        Some(serde_json::Value::Number(n)) => n
-            .as_u64()
-            .ok_or_else(|| format!("Manifest field '{key}' must be u64, got number out of range")),
-        _ => Err(format!("Manifest field '{key}' must be u64")),
+        Some(serde_json::Value::Number(n)) => n.as_u64().ok_or_else(|| {
+            format!("Manifest layer field '{key}' must be u64, got number out of range")
+        }),
+        _ => Err(format!("Manifest layer field '{key}' must be u64")),
     }
 }
 
-fn require_f64(
+fn require_f64(obj: &serde_json::Map<String, serde_json::Value>, key: &str) -> Result<f64, String> {
+    match obj.get(key) {
+        Some(serde_json::Value::Number(n)) => n
+            .as_f64()
+            .ok_or_else(|| format!("Manifest layer field '{key}' must be f64")),
+        _ => Err(format!("Manifest layer field '{key}' must be f64")),
+    }
+}
+
+fn require_numeric(
     obj: &serde_json::Map<String, serde_json::Value>,
     key: &str,
-    scope: &'static str,
 ) -> Result<f64, String> {
     match obj.get(key) {
         Some(serde_json::Value::Number(n)) => n
             .as_f64()
-            .ok_or_else(|| format!("{scope} '{key}' must be a number")),
-        _ => Err(format!("{scope} '{key}' must be a number")),
+            .ok_or_else(|| format!("Manifest layer field '{key}' must be number")),
+        _ => Err(format!("Manifest layer field '{key}' must be number")),
     }
 }
 
 fn require_str(
     obj: &serde_json::Map<String, serde_json::Value>,
     key: &str,
-    scope: &'static str,
 ) -> Result<String, String> {
     match obj.get(key) {
         Some(serde_json::Value::String(s)) => Ok(s.clone()),
         Some(other) => Err(format!(
-            "{scope} '{key}' must be str, got {}",
+            "Manifest layer field '{key}' must be str, got {}",
             type_name(other)
         )),
-        None => Err(format!("{scope} '{key}' must be str")),
+        None => Err(format!("Manifest layer field '{key}' must be str")),
     }
 }
 
@@ -300,33 +295,28 @@ fn optional_str_field(
     obj: &serde_json::Map<String, serde_json::Value>,
     key: &str,
     default: Option<&str>,
-    scope: &'static str,
 ) -> Result<Option<String>, String> {
     match obj.get(key) {
         None => Ok(default.map(str::to_owned)),
         Some(serde_json::Value::String(s)) => Ok(Some(s.clone())),
         Some(serde_json::Value::Null) => Ok(default.map(str::to_owned)),
         Some(other) => Err(format!(
-            "{scope} '{key}' must be str or None, got {}",
+            "Manifest layer field '{key}' must be str or None, got {}",
             type_name(other)
         )),
     }
 }
 
-fn require_u64_in_array(
-    array: &[serde_json::Value],
-    index: usize,
-    scope: &'static str,
-) -> Result<u64, String> {
+fn require_u64_in_array(array: &[serde_json::Value], index: usize) -> Result<u64, String> {
     match array.get(index) {
         Some(serde_json::Value::Number(n)) => n
             .as_u64()
-            .ok_or_else(|| format!("{scope} 'visible_range[{index}]' must be int")),
+            .ok_or_else(|| format!("Manifest layer field 'visible_range[{index}]' must be int")),
         Some(other) => Err(format!(
-            "{scope} 'visible_range[{index}]' must be int, got {}",
+            "Manifest layer field 'visible_range[{index}]' must be int, got {}",
             type_name(other)
         )),
-        None => Err(format!("{scope} 'visible_range[{index}]' truncated")),
+        None => Err("visible_range truncated".to_string()),
     }
 }
 

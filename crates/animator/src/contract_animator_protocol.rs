@@ -55,11 +55,6 @@ pub trait IManifestWriterProtocol: Send + Sync {
     /// `psd_shared::utility_common_output_policy::resolve_for_write` before
     /// passing it here (review S10). Directory-style paths for not-yet-created
     /// directories must end with `/` or the platform separator (review N5).
-    ///
-    /// `run_timestamp` is `None` through every public entry point today
-    /// (`AnimatorOrchestrator::write_manifest`/`orchestrate` and
-    /// `AnimatorRequestVO` do not expose it); only the `None`/`manifest_timestamp()`
-    /// default and future L3 callers are affected by this parameter.
     fn create_animator_manifest(
         &self,
         manifest: &AnimatorManifestVO,
