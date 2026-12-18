@@ -9,7 +9,6 @@ use std::process::{Command, Stdio};
 
 use crate::contract_compositor_protocol::{
     ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
-    ICompositorEffectcraftKeyframeProtocol,
 };
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{BrushKeyframeVO, MotionKeyframeVO};
@@ -29,12 +28,11 @@ impl ICompositorEffectcraftBrushKeyframeProtocol
     fn apply_brush_keyframes(
         &self,
         ecproj_path: &Path,
-        keyframe: &dyn ICompositorEffectcraftKeyframeProtocol,
         importer: &dyn ICompositorEffectcraftImporterProtocol,
         manifest_path: &Path,
         fps: f64,
     ) -> Result<u32, CompositorDomainError> {
-        self.animate_brush_from_manifest(ecproj_path, importer, keyframe, manifest_path, fps)
+        self.animate_brush_from_manifest(ecproj_path, importer, manifest_path, fps)
     }
 }
 

@@ -174,23 +174,6 @@ pub trait ICompositorEffectcraftTimelineProtocol: Send + Sync {
     ) -> Result<(), CompositorDomainError>;
 }
 
-/// EffectCraft keyframe: apply animator keyframes to layer properties.
-pub trait ICompositorEffectcraftKeyframeProtocol: Send + Sync {
-    /// Apply one property keyframe at a time.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
-    fn apply_keyframe(
-        &self,
-        ecproj_path: &std::path::Path,
-        layer_id: &str,
-        prop_path: &str,
-        time_sec: f64,
-        value: f64,
-    ) -> Result<(), CompositorDomainError>;
-}
-
 /// EffectCraft drag keyframe: apply drag-manifest.json keyframes to layers.
 pub trait ICompositorEffectcraftDragKeyframeProtocol: Send + Sync {
     /// Apply all drag keyframes from drag-manifest.json.
@@ -202,7 +185,6 @@ pub trait ICompositorEffectcraftDragKeyframeProtocol: Send + Sync {
     fn apply_drag_keyframes(
         &self,
         ecproj_path: &std::path::Path,
-        keyframe: &dyn ICompositorEffectcraftKeyframeProtocol,
         layer_mapping: &std::collections::HashMap<String, u32>,
         manifest_path: &std::path::Path,
         fps: f64,
@@ -221,7 +203,6 @@ pub trait ICompositorEffectcraftBrushKeyframeProtocol: Send + Sync {
     fn apply_brush_keyframes(
         &self,
         ecproj_path: &std::path::Path,
-        keyframe: &dyn ICompositorEffectcraftKeyframeProtocol,
         importer: &dyn ICompositorEffectcraftImporterProtocol,
         manifest_path: &std::path::Path,
         fps: f64,
