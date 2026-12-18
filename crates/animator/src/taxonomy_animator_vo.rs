@@ -274,7 +274,7 @@ impl AnimatorManifestVO {
         serde_json::to_string_pretty(self)
     }
 
-/// Parse an `AnimatorManifestVO` from a JSON string.
+    /// Parse an `AnimatorManifestVO` from a JSON string.
     pub fn from_json(json: &str) -> Result<Self, serde_json::Error> {
         serde_json::from_str(json)
     }

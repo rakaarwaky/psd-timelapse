@@ -6,7 +6,9 @@ members = [
     "crates/animator",
     "crates/compositor",
     "crates/render",
+    "crates/debug",
     "crates/system",
+    "crates/cli",
 ]
 
 [workspace.package]
@@ -28,6 +30,7 @@ psd-scripting = { path = "crates/scripting" }
 psd-animator = { path = "crates/animator" }
 psd-compositor = { path = "crates/compositor" }
 psd-render = { path = "crates/render" }
+psd-debug = { path = "crates/debug" }
 psd-system = { path = "crates/system" }
 
 # craft-libs shared foundation (local path-deps pinned to rev 8a50c7b)
@@ -55,6 +58,8 @@ craft-tiff = { path = "/home/raka/Project/craft-libs/crates/tiff" }
 # Core external dependencies
 base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+clap = { version = "4", features = ["derive"] }
+crossterm = "0.29"
 getrandom = "0.2"
 hex = "0.4"
 hmac = "0.12"
