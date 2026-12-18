@@ -1,4 +1,4 @@
-# DEPLOYMENT — PSD Timelapse (local-first, v1 target)
+# DEPLOYMENT — PSD Timelapse
 
 PSD Timelapse is local-first: P0–P2 deploy as a **user-level installation** on
 Linux (XDG spec), not as a hosted service. Hosting/SaaS is P3 and out of scope.
