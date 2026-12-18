@@ -246,7 +246,7 @@ pub trait ICompositorEffectcraftCameraProtocol: Send + Sync {
         layer_id: &str,
         prop_path: &str,
         time_sec: f64,
-        value: f64,
+        value: [f64; 3],
     ) -> Result<(), CompositorDomainError>;
 
     /// Apply every keyframe entry in `camera-manifest.json` to a camera layer.

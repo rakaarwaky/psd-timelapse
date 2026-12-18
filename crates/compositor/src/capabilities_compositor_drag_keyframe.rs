@@ -96,20 +96,13 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
 
             for kf in &entry.drag_keyframes {
                 let time = kf.frame as f64 / fps;
-                // Animate the target layer position (x, y offset).
+                // Animate the target layer position (full 2D vec3).
                 self.apply_keyframe(
                     ecproj_path,
                     &target_ec_layer.to_string(),
-                    "transform.position[0]",
+                    "transform/position",
                     time,
-                    kf.x,
-                )?;
-                self.apply_keyframe(
-                    ecproj_path,
-                    &target_ec_layer.to_string(),
-                    "transform.position[1]",
-                    time,
-                    kf.y,
+                    &[kf.x, kf.y, 0.0],
                 )?;
             }
 
@@ -222,10 +215,11 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
         layer_id: &str,
         prop_path: &str,
         time_sec: f64,
-        value: f64,
+        value: &[f64; 3],
     ) -> Result<(), CompositorDomainError> {
         let params = format!(
-            "{{\"layer\": {layer_id}, \"path\": \"{prop_path}\", \"time\": {time_sec}, \"value\": {value}}}"
+            "{{\"layer\": {layer_id}, \"path\": \"{prop_path}\", \"time\": {time_sec}, \"value\": [{},{},{}]}}",
+            value[0], value[1], value[2]
         );
         let _ = self.run_effectcraft(
             ecproj_path,

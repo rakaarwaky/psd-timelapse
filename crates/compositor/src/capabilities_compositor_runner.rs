@@ -458,20 +458,20 @@ impl CompositorCapability {
             "Applying keyframes",
         );
         if drag_manifest_path.is_file() {
-            let _ = self.ec_drag.apply_drag_keyframes(
+            self.ec_drag.apply_drag_keyframes(
                 &ecproj_path,
                 &layer_mapping,
                 &drag_manifest_path,
                 fps_f64,
-            );
+            )?;
         }
         if brush_manifest_path.is_file() {
-            let _ = self.ec_brush.apply_brush_keyframes(
+            self.ec_brush.apply_brush_keyframes(
                 &ecproj_path,
                 &*self.ec_importer,
                 &brush_manifest_path,
                 fps_f64,
-            );
+            )?;
         }
 
         self.emit_progress(
@@ -482,12 +482,12 @@ impl CompositorCapability {
         );
         if camera_manifest_path.is_file() {
             let camera_id = self.ec_camera.add_camera(&ecproj_path)?;
-            let _ = self.ec_camera.apply_camera_keyframes_from_manifest(
+            self.ec_camera.apply_camera_keyframes_from_manifest(
                 &ecproj_path,
                 camera_id,
                 &camera_manifest_path,
                 fps_f64,
-            );
+            )?;
         }
 
         self.emit_progress(
