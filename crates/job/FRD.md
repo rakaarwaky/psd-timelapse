@@ -5,8 +5,7 @@
 ```text
 CLI `job` verb → JobContainer → JobOrchestrator::execute()
              → dispatch on JobOperationVO →
-               IJobRunProtocol / IJobListProtocol / IJobStatusProtocol /
-               IJobCancelProtocol → JobRegistry → JobResponseVO
+               IJobRunProtocol (run) / IJobListProtocol (list) / IJobStatusProtocol (status) / IJobCancelProtocol (cancel) → JobRegistry → JobResponseVO
 ```
 
 The Job feature owns the `run`, `list`, `status`, and `cancel` verbs for local renders. It is an L2 composition root exposing one aggregate surface (`IJobAggregate::execute`) wired to four capability protocols through a shared job registry.
@@ -15,7 +14,7 @@ The Job feature owns the `run`, `list`, `status`, and `cancel` verbs for local r
 
 ### FR-JOB-001: Execute a Job verb
 
-**Description:** The aggregate shall accept a `JobRequestVO`, dispatch on its `operation` verb (`run`, `list`, `status`, `cancel`), delegate to the matching capability, and return a `JobResponseVO` envelope describing the outcome. The orchestrator owns one shared registry that all capabilities read from and write to on every call.
+**Description:** The aggregate shall accept a `JobRequestVO`, dispatch on its `operation` verb (`run`, `list`, `status`, `cancel`) to the matching capability protocol, and return a `JobResponseVO` envelope describing the outcome. The orchestrator owns one shared registry that all capabilities read from and write to on every call.
 
 #### Business Logic
 
@@ -36,7 +35,7 @@ The Job feature owns the `run`, `list`, `status`, and `cancel` verbs for local r
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `IJobAggregate` |
+| Protocol | `IJobRunProtocol` |
 | Method | `execute` |
 | Input | `JobRequestVO` (operation verb plus optional `input_path` / `job_id`) |
 | Output | `Result<JobResponseVO, JobError>` |
@@ -147,7 +146,6 @@ The Job feature owns the `run`, `list`, `status`, and `cancel` verbs for local r
 **Description:** The orchestrator shall accept a `JobConfigVO` at construction time (optional output directory and preset name) and derive the output MP4 path from the input PSD stem, threading the config through to the run capability.
 
 #### Business Logic
-
 - `output_dir: Some(dir)` → output file placed under `dir` with name `{input_stem}.mp4`.
 - `output_dir: None` → output file placed next to the input PSD.
 - Input path with no `.psd` extension → stem is the full file name.
@@ -157,7 +155,6 @@ The Job feature owns the `run`, `list`, `status`, and `cancel` verbs for local r
 - On success emit `JobCreated { job_id, status: Queued }`.
 
 #### Edge Cases
-
 - Missing `input_path` on a `run` request → error before any record is created.
 
 #### Technical Specification

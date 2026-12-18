@@ -1,7 +1,10 @@
 //! Dogfood test: psd-timelapse CLI `job` surface against a live fixture (AES704).
 //! Skipped when the CLI binary is unavailable.
 
-use psd_job::{CapabilitiesJobRun, JobConfigVO, JobRegistry, JobRequestVO};
+use psd_job::{
+    CapabilitiesJobRun, JobConfigVO, JobRegistry, JobRequestVO,
+    contract_job_protocol::IJobRunProtocol,
+};
 use std::path::Path;
 
 #[test]

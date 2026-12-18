@@ -2,10 +2,7 @@
 
 use std::path::Path;
 
-use psd_job::{
-    JobContainer, JobOperationVO, JobRequestVO, JobResponseVO, JobStatusVO,
-    contract_job_aggregate::IJobAggregate,
-};
+use psd_job::{JobContainer, JobOperationVO, JobRequestVO, JobResponseVO, JobStatusVO};
 
 fn fixture_path() -> String {
     Path::new(env!("CARGO_MANIFEST_DIR"))

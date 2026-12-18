@@ -1,6 +1,9 @@
 //! Acceptance test: job run returns a valid queued job record (AES704).
 
-use psd_job::{CapabilitiesJobRun, JobConfigVO, JobRegistry, JobRequestVO};
+use psd_job::{
+    CapabilitiesJobRun, JobConfigVO, JobRegistry, JobRequestVO,
+    contract_job_protocol::IJobRunProtocol,
+};
 use std::path::Path;
 
 #[test]
