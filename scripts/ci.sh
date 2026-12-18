@@ -4,8 +4,9 @@
 # Usage:
 #   bash scripts/ci.sh                 # run all checks, exit non-zero on failure
 #
-# The repo is fully Rust: the Python toolchain (uv, modules/, pyproject.toml,
-# uv.lock) was removed in the PR 10 cleanup. This script stays bash per
+# Rust build/test + Python parity harness: the Python app toolchain
+# (uv, modules/, pyproject.toml, uv.lock) was removed in the PR 10
+# cleanup, but scripts/parity_check.py stays Python per
 # plan §12 (CI wrapper scripts are edited in place, not rewritten in Rust).
 #
 # Steps: Rust fmt check, cargo clippy, cargo test --workspace,

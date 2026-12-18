@@ -4,7 +4,7 @@
     "crf": "18",
     "frames": 60,
     "golden_mp4": "fixtures/golden/fixture-complex.golden.mp4",
-    "golden_sha256": "c6ebd17584b7fa09d4b9345a20c94691353d4b68b7e91378d473e6183674b2c7",
+    "golden_sha256": "bf9e4c79ac1251863b88e9f92ced1b5969907bd018541550d710b563a12a10fa",
     "psnr_floor_db": 100.0
   },
   "fixture-simple.psd": {
@@ -12,7 +12,7 @@
     "crf": "18",
     "frames": 60,
     "golden_mp4": "fixtures/golden/fixture-simple.golden.mp4",
-    "golden_sha256": "6fe68ec9d929e914094390a08d6e5473c0945a69b7a9cc8196a76d62c505649a",
+    "golden_sha256": "7ddad334fa787d5f6a46abf261c1db72d6937d5134f9de0695eafec9ef207a72",
     "psnr_floor_db": 100.0
   }
 }

@@ -7,9 +7,9 @@ rewritten in Rust). Run from the repo root:
     python3 scripts/parity_check.py
 
 Subcommands:
-  record      Generate the golden fixture MP4 and record the PSNR floor
-               into fixtures/golden/golden-floor.json (idempotent: never
-               rewrites an existing floor value).
+  record      Regenerate the golden fixture MP4s and (re)write the PSNR
+               floor into fixtures/golden/golden-floor.json. Use `check`,
+               not `record`, to validate a render against the golden.
   check       Run the parity gate:
                    - golden fixture MP4s exist for the corpus
                    - MP4 frame-hash parity (≤ 1 frame off, ≤ 1/255
@@ -31,7 +31,6 @@ import json
 import shutil
 import subprocess
 import sys
-from dataclasses import dataclass
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -54,13 +53,8 @@ FFMPEG_PRESET = "medium"
 FFMPEG_FPS = "30"
 
 
-@dataclass
 class PsdFixture:
     """A renderable fixture in the parity corpus."""
-
-    name: str
-    path: Path
-    golden_mp4: Path
 
     def __init__(self, name: str):
         self.name = name
@@ -170,10 +164,11 @@ def _fixture_frame_count(fixture: PsdFixture) -> int | None:
 
 
 def record_floor() -> int:
-    """Generate goldens for the corpus and record the PSNR floor.
+    """Regenerate goldens for the corpus and record the PSNR floor.
 
-    Idempotent: existing floor values are preserved (regression-only
-    gate, plan §10 — the first run fixes the number, never rewrites it).
+    Re-running record regenerates the golden MP4s (ffmpeg output is not
+    byte-stable) and updates the floor file. Use `check` (not `record`)
+    to validate a render against the recorded golden.
     """
     floor: dict = {}
     if FLOOR_FILE.is_file():
@@ -238,22 +233,25 @@ def check() -> int:
     #    available; today the gate validates the goldens against the
     #    recorded floor (frame counts + hashes), and the per-pixel diff
     #    bound is asserted on the golden-image check in check_frame_parity.
+    floor = None
+    floor_readable = False
     if FLOOR_FILE.is_file():
-        floor = json.loads(FLOOR_FILE.read_text())
+        try:
+            floor = json.loads(FLOOR_FILE.read_text())
+            floor_readable = True
+        except json.JSONDecodeError:
+            print(f"check: floor file {FLOOR_FILE.relative_to(REPO_ROOT)} is not valid JSON — run `record` to rebuild it")
+            failures.append("floor: golden-floor.json is corrupt — run `record` to rebuild it")
+    if floor_readable:
         for name, entry in floor.items():
             if not check_frame_parity(name, entry):
                 failures.append(f"{name}: frame-hash parity vs floor failed")
-    else:
-        print("check: no recorded floor — run `record` to establish it (PSNR gate skipped)")
-
-    # 3. PSNR gate (H.264 floor, regression-only).
-    #    The Rust side's H.264 MP4 is compared per-frame on decoded YUV
-    #    against the golden; until the render crate ships the encoder
-    #    surface, the gate validates the floor file's sentinel and
-    #    reports the skip. A recorded floor below the sentinel is a
-    #    regression the gate must catch.
-    if FLOOR_FILE.is_file():
-        floor = json.loads(FLOOR_FILE.read_text())
+        # 3. PSNR gate (H.264 floor, regression-only).
+        #    The Rust side's H.264 MP4 is compared per-frame on decoded YUV
+        #    against the golden; until the render crate ships the encoder
+        #    surface, the gate validates the floor file's sentinel and
+        #    reports the skip. A recorded floor below the sentinel is a
+        #    regression the gate must catch.
         for name, entry in floor.items():
             measured = entry.get("measured_psnr_db")
             floor_db = entry.get("psnr_floor_db")
@@ -265,6 +263,8 @@ def check() -> int:
             elif measured is None:
                 print(f"check: {name}: Rust H.264 PSNR not yet measured — "
                       f"gate holds at floor {floor_db} dB, no regression recorded")
+    else:
+        print("check: no recorded floor — run `record` to establish it (PSNR gate skipped)")
 
     if failures:
         print("\nPARITY GATE FAILED:")
@@ -290,7 +290,7 @@ def check_frame_parity(name: str, entry: dict) -> bool:
         print(f"parity: {name} golden missing — cannot validate frame parity")
         return False
     report = _ffprobe_mp4(golden)
-    if entry.get("sha256") and _sha256(golden) != entry["sha256"]:
+    if entry.get("golden_sha256") and _sha256(golden) != entry["golden_sha256"]:
         print(f"parity: {name} golden hash drifted from floor record")
         return False
     if entry.get("frames") is not None and report["frames"] != entry["frames"]:

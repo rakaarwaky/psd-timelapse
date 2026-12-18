@@ -2,24 +2,24 @@
 
 ## Test Strategy
 
-- Primary runner: `pytest`
-- Module tests: run unit and contract test suites inside each `modules/*` package (`pytest modules/`)
-- End-to-End Rendering: executed directly via CLI tool (`psd-timelapse render fixtures/<file>.psd`)
-- Frontend: run from `packages` with `npm test` (web UI feature units; the `test:count` script asserts the 11-file / 49-test baseline so a discovery regression fails loudly)
+- Primary runner: `cargo test --workspace` (all Rust crates under `crates/`)
+- Per-crate runs: `cargo test -p psd-<member>`
+- Lint gates: `cargo fmt --all -- --check` and `cargo clippy --workspace --all-targets -- -D warnings`
+- Frontend: run from `packages` with `npm test` (web UI feature units)
+- Parity gate (fixture corpus): `python3 scripts/parity_check.py check` — golden MP4s + PSNR floor (see `scripts/parity_check.py` docstring for tolerances)
 - P0 acceptance is end-to-end: one `.psd` in, one `.mp4` out, through the sequential controller
 
-## Module Test Map
+## Crate Test Map
 
-| Module | Focus |
+| Crate | Focus |
 |---|---|
-| `modules/scripting` | PSD parsing, validation, classification, manifest order/timing |
-| `modules/animator` | Motion paths, easing, brush/drag keyframes |
-| `modules/compositor` | Canvas mapping, camera projection, z-order, blend, cursor/UI overlay, SceneFrame stream generation |
-| `modules/renderer` | Render context/backend fallback, surface cache, rasterization, H.264 encoding lifecycle |
-| `modules/system` | Config, state transitions, progress, cancellation, re-entrancy, XDG workspace init |
-| `modules/cli` | Command delegation, init symlinks, and error handling |
-| `modules/api` | Transport delegation, active-run conflict, progress/cancel/output metadata |
-| `modules/shared` | Taxonomy, contracts, value objects, and handoff invariants |
+| `crates/scripting` | PSD parsing, validation, classification, manifest order/timing |
+| `crates/animator` | Brush/drag keyframes, manifests |
+| `crates/compositor` | Scene assembly, EffectCraft project generation |
+| `crates/job` | Job registry: run/list/status/cancel |
+| `crates/workspace` | Workspace preparation (init) |
+| `crates/cli` | `psd-timelapse` binary (job, init, debug, help) |
+| `crates/shared` | Cross-member VOs, errors, utilities, contracts |
 
 ## P0 Acceptance Criteria
 
@@ -34,38 +34,31 @@
 ## Commands
 
 ```bash
-# Run all module test suites
-pytest modules/
+# Run all crate test suites
+cargo test --workspace
 
-# CLI End-to-End Render Test
-python3 modules/root_cli_main_entry.py render fixtures/sycan-front-shirt.psd
+# One crate
+cargo test -p psd-scripting
 
-# Initialize workspace with XDG symlinks
-python3 modules/root_cli_main_entry.py init
+# Lint (matches scripts/ci.sh)
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
 
-# Lint & type checking (matches the ci.yml Lint job)
-ruff check modules/
-mypy --explicit-package-bases --ignore-missing-imports modules/scripting/src modules/shared/src modules/animator/src
-mypy --config-file mypy-system.ini modules/system/src modules/shared/src/system
-mypy --config-file mypy-compositor.ini modules/compositor/src
-mypy --config-file mypy-renderer.ini modules/renderer/src
-mypy --config-file mypy-cli.ini modules/cli/src modules/root_cli_main_entry.py
-mypy --config-file mypy-api.ini modules/api/src modules/root_api_main_entry.py
-lint-arwaky-cli scan modules/
+# Parity gate (golden MP4s + PSNR floor)
+python3 scripts/parity_check.py check
 ```
 
 ## Fixtures
 
-- `fixtures/sycan-front-shirt.psd` — Front shirt PSD with mockup base and 3 design layers
-- `fixtures/sycan-pants.psd` — Pants PSD with mockup base and 2 design layers
+- `fixtures/fixture-simple.psd` and `fixtures/fixture-complex.psd` — render inputs for the parity corpus
+- `fixtures/corrupt.psd` / `fixtures/empty.psd` — reject-path fixtures
+- Golden MP4s + PSNR floor: `fixtures/golden/` (regenerated with `scripts/parity_check.py record`)
 - Layer order is the PSD file's bottom-to-top layer stack order
-- Base/mockup is the bottom-most layer; upper layers follow in file order
-- Provenance, crops, and the corrupt/empty reject fixtures: [fixtures/README.md](fixtures/README.md)
+- Provenance and reject fixtures: [fixtures/README.md](fixtures/README.md)
 
 ## Reference
 
 - PRD: [PRD.md](PRD.md)
 - README: [README.md](README.md)
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
-- Debugging: [DEBUGGING.md](DEBUGGING.md)
-- AES Rules: [.agents/rules/RULES_AES.md](.agents/rules/RULES_AES.md)
+- Contribution conventions: [CONTRIBUTING.md](CONTRIBUTING.md)

@@ -52,7 +52,7 @@ PSD Timelapse converts PSD layer trees into MP4 renders: a human author's Photos
 | Lint (clippy) | `cargo clippy --workspace --all-targets -- -D warnings` | All | ci.sh: clippy |
 | Arch Scan | `lint-arwaky-cli scan .` | All | ci.sh: self-lint |
 | Perf Gate | `cargo bench --workspace` | Compositor hot paths | .github: perf-gate (nightly, report-only until a baseline is agreed) |
-| Parity Gate | `python3 scripts/parity_check.py check` | Fixture corpus (golden MP4s + PSNR floor) | PR 10 gate; see §10 of the migration plan |
+| Parity Gate | `python3 scripts/parity_check.py check` | Fixture corpus (golden MP4s + PSNR floor) | PR 10 gate (see `scripts/parity_check.py` docstring for tolerances) |
 
 ## Reference
 

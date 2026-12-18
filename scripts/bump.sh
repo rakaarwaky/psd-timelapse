@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# bump.sh — version bumper for psd-timelapse
+# bump.sh — version bumper for psd-timelapse (Rust workspace + TS packages)
 #
 # Usage:
 #   bash scripts/bump.sh patch          # 0.2.1 → 0.2.2
@@ -13,6 +13,10 @@
 #   --no-commit     Skip git commit after bump
 #   --no-changelog  Skip changelog generation
 #   -y, --yes       Auto-confirm (no prompts)
+#
+# The Python toolchain (uv, pyproject.toml, uv.lock, modules/) was removed in
+# the PR 10 Rust migration; this script now stamps the workspace Cargo.toml
+# version and the TS package version only.
 
 set -euo pipefail
 
@@ -22,17 +26,16 @@ cd "$PROJECT_ROOT"
 
 # ── Config ────────────────────────────────────────────────────────────────────
 PROJECT_NAME="psd-timelapse"
-VERSION_FILE="${VERSION_FILE:-pyproject.toml}"
-LOCK_FILE="${LOCK_FILE:-uv.lock}"
-LOCK_CMD="${LOCK_CMD:-uv lock}"
-BUILD_CMD="${BUILD_CMD:-uv build}"
+VERSION_FILE="${VERSION_FILE:-Cargo.toml}"
+LOCK_FILE="${LOCK_FILE:-Cargo.lock}"
+LOCK_CMD=""
+BUILD_CMD="cargo build --workspace"
 CLI_ENTRY="${CLI_ENTRY:-psd-timelapse --help}"
 DIST_DIR="${DIST_DIR:-dist}"
 CHANGELOG="CHANGELOG.md"
 CLIFF_TOML="cliff.toml"
 TS_VERSION_FILE="${TS_VERSION_FILE:-packages/package.json}"
 TS_LOCK_FILE="${TS_LOCK_FILE:-packages/package-lock.json}"
-MODULE_VERSION_FILES="${MODULE_VERSION_FILES:-modules/*/pyproject.toml}"
 
 DRY_RUN=false
 NO_COMMIT=false

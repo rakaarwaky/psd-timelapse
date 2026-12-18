@@ -52,10 +52,11 @@ Thumbs.db
 *.psd
 !fixtures/*.psd
 # Golden MP4s are parity-check artifacts; track them under fixtures/golden/
-!fixtures/golden/*.mp4
 *.mp4
 !fixtures/*.mp4
 !result/*.mp4
+# Negation must follow the blanket *.mp4 rule to un-ignore (last-match-wins).
+!fixtures/golden/*.mp4
 
 # Output lives under $XDG_DATA_HOME/psd-timelapse/ (per-PSD run dirs);
 # manifest/ entries below are for local dev leftovers only
