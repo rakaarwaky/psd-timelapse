@@ -6,23 +6,7 @@ The Rust workspace now carries the full PSD-to-MP4 pipeline: shared kernel, scri
 
 ## Roadmap Status
 
-### PR-cls-001: cli
-
-| Aspect       | Detail                                    |
-|--------------|-------------------------------------------|
-| Priority     | P0                                        |
-| State        | Done                                      |
-| Backlog      | [BACKLOG.md](crates/shared/BACKLOG.md)    |
-
-### PR-scripting-002: scripting
-
-| Aspect       | Detail                                    |
-|--------------|-------------------------------------------|
-| Priority     | P0                                        |
-| State        | Done                                      |
-| Backlog      | [BACKLOG.md](crates/scripting/BACKLOG.md) |
-
-### PR-animator-003: animator
+### PR-PSD-001: animator
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
@@ -30,7 +14,31 @@ The Rust workspace now carries the full PSD-to-MP4 pipeline: shared kernel, scri
 | State        | Done                                      |
 | Backlog      | [BACKLOG.md](crates/animator/BACKLOG.md)  |
 
-### PR-compositor-004: compositor
+### PR-PSD-002: job
+
+| Aspect       | Detail                                    |
+|--------------|-------------------------------------------|
+| Priority     | P0                                        |
+| State        | Done                                      |
+| Backlog      | [BACKLOG.md](crates/job/BACKLOG.md)      |
+
+### PR-PSD-003: workspace
+
+| Aspect       | Detail                                    |
+|--------------|-------------------------------------------|
+| Priority     | P0                                        |
+| State        | Done                                      |
+| Backlog      | [BACKLOG.md](crates/workspace/BACKLOG.md)  |
+
+### PR-PSD-004: cli
+
+| Aspect       | Detail                                    |
+|--------------|-------------------------------------------|
+| Priority     | P1                                        |
+| State        | Done                                      |
+| Backlog      | [BACKLOG.md](crates/cli/BACKLOG.md)      |
+
+### PR-PSD-005: compositor
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
@@ -38,25 +46,17 @@ The Rust workspace now carries the full PSD-to-MP4 pipeline: shared kernel, scri
 | State        | Done                                      |
 | Backlog      | [BACKLOG.md](crates/compositor/BACKLOG.md)|
 
-### PR-job-005: job
+### PR-PSD-006: scripting
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
-| Priority     | P0                                        |
-| State        | In Progress                               |
-| Backlog      | [BACKLOG.md](crates/job/BACKLOG.md)      |
-
-### PR-workspace-006: workspace
-
-| Aspect       | Detail                                    |
-|--------------|-------------------------------------------|
-| Priority     | P0                                        |
-| State        | In Progress                               |
-| Backlog      | [BACKLOG.md](crates/workspace/BACKLOG.md) |
+| Priority     | P1                                        |
+| State        | Done                                      |
+| Backlog      | [BACKLOG.md](crates/scripting/BACKLOG.md) |
 
 ## Reference
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Business goals, user stories, and scope | [PRD.md](PRD.md) |
+| PRD      | Business goals, user stories, and scope | [PRD.md](PRD.md) |
 | Architecture | System boundaries, layer rules, and infra | [ARCHITECTURE.md](ARCHITECTURE.md) |
