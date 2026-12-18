@@ -88,7 +88,7 @@ fn parse_job_args(args: &[&str]) -> Result<JobRequestVO, CliError> {
 
 /// Parse a job id string into a `JobId` VO.
 fn parse_job_id(arg: Option<&&str>) -> Result<JobId, CliError> {
-    let raw = arg.ok_or(CliError::MissingJobId)?;
+    let raw = *arg.ok_or(CliError::MissingJobId)?;
     let inner =
         Uuid::parse_str(raw).map_err(|_| CliError::InvalidJobId(raw.to_string()))?;
     Ok(JobId::new(SharedUuid::from_uuid(inner)))

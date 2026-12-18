@@ -144,6 +144,18 @@ pub struct CameraTransformParams {
     pub zoom: f32,
 }
 
+impl Default for CameraTransformParams {
+    fn default() -> Self {
+        Self {
+            pan_x: 0.0,
+            pan_y: 0.0,
+            tilt_x_degrees: 0.0,
+            tilt_y_degrees: 0.0,
+            zoom: 1.0,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct CameraTransformKeyframe {
     /// Frame index this pose applies to.

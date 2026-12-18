@@ -4,11 +4,15 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-description = "PSD Timelapse CLI entrypoint: job run, list, status, cancel"
+description = "PSD Timelapse CLI entrypoint: job, init, debug, help"
 
 [dependencies]
 psd-shared.workspace = true
 psd-job.workspace = true
+psd-workspace.workspace = true
+psd-scripting.workspace = true
+psd-animator.workspace = true
+psd-compositor.workspace = true
 uuid.workspace = true
 thiserror.workspace = true
 
