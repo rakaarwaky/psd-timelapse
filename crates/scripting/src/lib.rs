@@ -39,6 +39,7 @@ pub use contract_scripting_protocol::{
     ILayerClassifierProtocol, IManifestWriterProtocol, IPsdInputProtocol, IScriptingProtocol,
     ITimelineCalculatorProtocol,
 };
+pub use psd_shared::taxonomy_common_vo::sanitize_name;
 pub use root_scripting_container::{ScriptingContainer, build_scripting_orchestrator};
 pub use taxonomy_scripting_constant::{
     BRUSH_DURATION, CLIP_MASK_DURATION_SECONDS, DEFAULT_FPS, DIAGONAL_ANGLE_TOLERANCE,
@@ -56,6 +57,5 @@ pub use taxonomy_scripting_vo::{
     TimelineConfigVO, ZLayer,
 };
 pub use utility_scripting_geometry::{
-    exceeds_raster_budget, extract_bbox, oriented_extent_from_alpha, sanitize_name,
-    tight_content_bbox_from_alpha,
+    exceeds_raster_budget, extract_bbox, oriented_extent_from_alpha, tight_content_bbox_from_alpha,
 };

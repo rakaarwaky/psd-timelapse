@@ -10,13 +10,13 @@
 //! - `prop.toggleAnimation` + `prop.addKey` → keyframe `size` (width or height)
 
 use std::path::Path;
-use std::process::{Command, Stdio};
 
 use crate::contract_compositor_protocol::ICompositorEffectcraftMaskRevealProtocol;
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{
     BrushKeyframeVO, MotionKeyframeVO, RoundedRectRevealConfig, SweepAxis,
 };
+use crate::utility_effectcraft_runner::run_effectcraft;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -90,7 +90,7 @@ impl ICompositorEffectcraftMaskRevealProtocol for CapabilitiesCompositorEffectcr
         // target layer so the capsule reveals it.
         let matte_param =
             format!("{{\"layer\": {layer_id}, \"matte\": \"alpha\", \"source\": {shape_id}}}");
-        let _ = self.run_effectcraft(
+        let _ = run_effectcraft(
             ecproj_path,
             &["exec", "layer.setMatte", "--params", &matte_param],
         );
@@ -120,7 +120,7 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
             r#"{{"kind": "rounded", "name": "{name}", "size": [0, 0], "position": [{x}, {y}], "fill": [0, 0, 0], "fillType": "solid", "stroke": false}}"#,
             name = config.shape_name
         );
-        let result = self.run_effectcraft(
+        let result = run_effectcraft(
             ecproj_path,
             &["exec", "layer.newShape", "--params", &params],
         )?;
@@ -143,7 +143,7 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
         prop_path: &str,
     ) -> Result<(), CompositorDomainError> {
         let params = format!(r#"{{"layer": {layer_id}, "path": "{prop_path}"}}"#);
-        self.run_effectcraft(
+        run_effectcraft(
             ecproj_path,
             &["exec", "prop.toggleAnimation", "--params", &params],
         )?;
@@ -162,44 +162,7 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
         let params = format!(
             r#"{{"layer": {layer_id}, "path": "{prop_path}", "time": {time_sec}, "value": {value}}}"#
         );
-        self.run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
+        run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
         Ok(())
-    }
-
-    /// Spawn `effectcraft-cli` and parse its JSON stdout.
-    fn run_effectcraft(
-        &self,
-        ecproj_path: &Path,
-        args: &[&str],
-    ) -> Result<serde_json::Value, CompositorDomainError> {
-        let mut cmd = Command::new("effectcraft-cli");
-        cmd.arg("--project").arg(ecproj_path);
-        cmd.args(args);
-        if args.first().copied() == Some("exec") {
-            cmd.arg("--save-as").arg(ecproj_path);
-        }
-        let output = cmd
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .output()
-            .map_err(|e| {
-                CompositorDomainError::Validation(format!("Failed to spawn effectcraft-cli: {e}"))
-            })?;
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(CompositorDomainError::Validation(format!(
-                "effectcraft-cli failed: {stderr}"
-            )));
-        }
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let trimmed = stdout.trim();
-        if trimmed.is_empty() {
-            return Ok(serde_json::Value::Null);
-        }
-        serde_json::from_str(trimmed).map_err(|e| {
-            CompositorDomainError::Validation(format!(
-                "Failed to parse effectcraft-cli JSON output: {e}; stdout: {trimmed}"
-            ))
-        })
     }
 }
