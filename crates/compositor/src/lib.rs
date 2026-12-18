@@ -60,7 +60,8 @@ pub use taxonomy_compositor_error::{
     MockupLayerError, PsdExtractionBudgetError, RunReservationError, SceneAssemblyError,
 };
 pub use taxonomy_compositor_preparation_vo::{
-    CompositorManifestsVO, CompositorRunPathsVO, CompositorTimingVO, SceneLayoutVO,
+    CompositorManifestsVO, CompositorOperationVO, CompositorRequestVO, CompositorResponseVO,
+    CompositorRunPathsVO, CompositorTimingVO, SceneLayoutVO,
 };
 pub use taxonomy_compositor_scene_vo::{
     CameraState, Scale3, SceneFrame, SceneLayer, SceneLayerKind, SceneTransform,
@@ -80,4 +81,5 @@ pub use utility_brush_reveal::{
 };
 pub use utility_camera_framing::{world_anchor_for_output_point, world_to_output_point};
 pub use utility_psd_loader::{load_psd_root_layers, write_fx_clip_sidecar};
+pub use utility_software_rasterizer::render_scene_software;
 pub use utility_texture_registry::{peek_texture, store_texture};

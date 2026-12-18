@@ -36,9 +36,6 @@ fn e2e_rasterize_fixture_simple_layers_produces_non_empty_pixels() {
         layers.push(layer);
     }
 
-    let container = SceneFrame::new(layers, CameraState::canonical(), (256, 256), 0)
-        .expect("valid scene frame");
-    let _ = container;
     let frame = SceneFrame::new(layers, CameraState::canonical(), (256, 256), 0)
         .expect("valid scene frame");
     let rgba = render_scene_software(&frame, None);
