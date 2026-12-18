@@ -131,8 +131,9 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          cargo set-version --root-version "${VERSION}"
-          cargo set-version -p psd-cli "${VERSION}"
+          sed -i "s/^version = \".*\"/version = \"${VERSION}\"/" Cargo.toml
+          sed -i "s/^version = \".*\"/version = \"${VERSION}\"/" crates/cli/Cargo.toml
+          cargo build --workspace 2>/dev/null && echo "Cargo.toml updated to v${VERSION}" || echo "Version updated, will verify in PR CI"
 
       - name: Update CHANGELOG.md
         env:

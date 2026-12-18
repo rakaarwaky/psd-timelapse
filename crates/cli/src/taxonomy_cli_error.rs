@@ -1,8 +1,11 @@
 //! `psd-cli` — CLI error taxonomy.
 //!
 //! AES703: domain errors carry VO fields, implement `std::error::Error` + `Display`.
+//! AES202: imports shared taxonomy `ErrorMessage` VO (mandatory for taxonomy scope).
 
 use thiserror::Error;
+
+use psd_shared::taxonomy_common_vo::ErrorMessage;
 
 /// CLI surface error, not propagated to the domain layer.
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
@@ -21,9 +24,9 @@ pub enum CliError {
 
     /// Job id is not a valid UUID.
     #[error("invalid job id (expected UUID): {0}")]
-    InvalidJobId(String),
+    InvalidJobId(ErrorMessage),
 
     /// Unknown verb.
     #[error("unknown verb: {0} (expected run|list|status|cancel)")]
-    UnknownVerb(String),
+    UnknownVerb(ErrorMessage),
 }
