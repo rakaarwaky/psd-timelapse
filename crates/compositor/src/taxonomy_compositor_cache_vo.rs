@@ -13,26 +13,10 @@ use std::hash::Hash;
 use std::num::NonZeroUsize;
 
 use lru::LruCache;
+use psd_shared::taxonomy_common_vo::as_float;
 use serde_json::Value;
 
 use crate::taxonomy_compositor_constant::ANIMATED_TEXTURE_TYPES;
-
-/// Reject a size whose width and height is not strictly positive.
-pub fn validate_positive_size(size: (f32, f32), message: &str) -> Result<(), String> {
-    if size.0 <= 0.0 || size.1 <= 0.0 {
-        return Err(message.to_owned());
-    }
-    Ok(())
-}
-
-/// Convert a JSON value to `f32`, returning a deterministic default on failure.
-#[must_use]
-pub fn as_float(value: Option<&Value>, default: f32) -> f32 {
-    match value {
-        Some(Value::Number(n)) => n.as_f64().map_or(default, |v| v as f32),
-        _ => default,
-    }
-}
 
 /// Return the lowercase animation type a manifest layer declares.
 #[must_use]
@@ -239,12 +223,6 @@ pub type CacheMap<K, V> = HashMap<K, V>;
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn validate_positive_size_rejects_zero() {
-        assert!(validate_positive_size((0.0, 10.0), "bad").is_err());
-        assert!(validate_positive_size((10.0, 10.0), "bad").is_ok());
-    }
 
     #[test]
     fn as_float_falls_back_to_default() {

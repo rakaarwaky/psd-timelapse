@@ -5,10 +5,11 @@
 //! silhouette cache is caller-owned (a utility holds no state across calls).
 
 use image::RgbaImage;
+use psd_shared::taxonomy_common_vo::as_float;
 use serde_json::Value;
 
 use crate::taxonomy_compositor_cache_vo::{
-    SilhouetteAlphaCache, as_float, select_keyframe_at_frame, validate_visible_range,
+    SilhouetteAlphaCache, select_keyframe_at_frame, validate_visible_range,
 };
 use crate::taxonomy_compositor_constant::{
     REVEAL_AXIS_X, REVEAL_AXIS_Y, SILHOUETTE_CACHE_LIMIT, SILHOUETTE_CACHE_MAX_BYTES,
