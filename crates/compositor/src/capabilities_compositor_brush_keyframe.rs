@@ -22,6 +22,9 @@ pub struct CapabilitiesCompositorEffectcraftBrushKeyframe;
 
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
 
+// One line at 101 cols: the AES403 block-order scan matches the
+// `impl I…Protocol for …` header per line and misses a wrapped `for`.
+#[rustfmt::skip]
 impl ICompositorEffectcraftBrushKeyframeProtocol for CapabilitiesCompositorEffectcraftBrushKeyframe {
     fn apply_brush_keyframes(
         &self,
