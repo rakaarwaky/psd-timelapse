@@ -29,7 +29,7 @@ use crate::taxonomy_animator_constant::{
 use crate::taxonomy_animator_error::{AnimatorDomainError, TrajectoryGenerationError};
 use crate::taxonomy_animator_vo::{
     AnimatorLayerManifestVO, AnimatorManifestVO, BrushKeyframeVO, DragKeyframeVO, FrameNumber,
-    FrameRangeVO, MotionKeyframeVO, SourceDirectionVO,
+    FrameRangeVO, LayerImageMap, MotionKeyframeVO, SourceDirectionVO,
 };
 use crate::utility_animator_bg_fade::generate_bg_fade_keyframes;
 use crate::utility_animator_camera_projection::compute_frame_camera_state as compute_camera_state;
@@ -251,7 +251,7 @@ impl AnimatorCapability {
         // (animator does not hold pixel data); the projection utility falls back
         // to the layer bounds centre when no pixel map is available.
         let manifest_layers_json = manifest_to_json_layers(manifest);
-        let empty_images: HashMap<String, ((u32, u32, u32, u32), Arc<RgbaImage>)> = HashMap::new();
+        let empty_images: LayerImageMap = HashMap::new();
         let mut animator_layers_json: HashMap<String, Value> = HashMap::new();
         for (id, layer_vo) in &layers_keyframes {
             let value = serde_json::to_value(layer_vo)

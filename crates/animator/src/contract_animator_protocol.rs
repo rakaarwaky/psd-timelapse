@@ -6,9 +6,7 @@
 //! it); the remaining classes are the per-capability seams the orchestrator injects.
 
 use std::collections::HashMap;
-use std::sync::Arc;
 
-use image::RgbaImage;
 use psd_scripting::ScriptingManifest;
 use psd_shared::Vector3;
 use psd_shared::taxonomy_common_vo::{FilePath, Rect2D};
@@ -19,8 +17,8 @@ use crate::taxonomy_animator_camera_vo::{
 };
 use crate::taxonomy_animator_canvas_vo::{CameraFramingConfig};
 use crate::taxonomy_animator_vo::{
-    AnimatorManifestVO, BrushKeyframeVO, DragKeyframeVO, FrameRangeVO, MotionKeyframeVO,
-    SourceDirectionVO,
+    AnimatorManifestVO, BrushKeyframeVO, DragKeyframeVO, FrameRangeVO, LayerImageMap,
+    MotionKeyframeVO, SourceDirectionVO,
 };
 
 /// Generate brush reveal progress and motion data for one layer.
@@ -170,7 +168,7 @@ pub trait ICameraProjectionProtocol: Send + Sync {
     fn compute_frame_camera_transform(
         &self,
         manifest_layers: &[Value],
-        layer_images: &HashMap<String, ((u32, u32, u32, u32), Arc<RgbaImage>)>,
+        layer_images: &LayerImageMap,
         animator_layers: &HashMap<String, Value>,
         frame_index: usize,
         framing: &CameraFramingConfig,

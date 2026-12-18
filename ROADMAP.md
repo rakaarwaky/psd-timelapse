@@ -6,7 +6,7 @@ The Rust workspace now carries the full PSD-to-MP4 pipeline: shared kernel, scri
 
 ## Roadmap Status
 
-### PR-shared-001: shared
+### PR-cls-001: cli
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|

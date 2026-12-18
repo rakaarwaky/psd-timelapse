@@ -56,7 +56,7 @@ PSD Timelapse converts a layered Photoshop document into a deterministic cinemat
 
 ## Project Requirements
 
-### PR-shared-001: shared
+### PR-cls-001: cli
 
 #### User Stories
 
