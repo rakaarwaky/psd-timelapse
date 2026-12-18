@@ -90,14 +90,8 @@ impl IAnimatorProtocol for AnimatorCapability {
         let resolved_psd_path: Option<FilePath> = psd_path
             .cloned()
             .or_else(|| scripting_manifest.psd_path.clone().map(FilePath::new));
-        let animator_path = self.manifest_writer.create_animator_manifest(
-            &animator_manifest,
-            output_path,
-            resolved_psd_path.as_ref(),
-            None,
-        )?;
         // Sidecar manifests for camera, brush, and drag paths.
-        let _camera_path = self.manifest_writer.create_camera_manifest(
+        let camera_path = self.manifest_writer.create_camera_manifest(
             &animator_manifest,
             output_path,
             resolved_psd_path.as_ref(),
@@ -115,7 +109,7 @@ impl IAnimatorProtocol for AnimatorCapability {
             resolved_psd_path.as_ref(),
             None,
         );
-        Ok(animator_path)
+        Ok(camera_path)
     }
 }
 

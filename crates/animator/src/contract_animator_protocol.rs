@@ -57,20 +57,6 @@ pub trait IManifestWriterProtocol: Send + Sync {
         file_path: FilePath,
     ) -> Result<ScriptingManifest, crate::taxonomy_animator_error::AnimatorDomainError>;
 
-    /// Persist one Animator manifest.
-    ///
-    /// Callers at L5/L6 transport boundaries must confine `output_path` via
-    /// `psd_shared::utility_common_output_policy::resolve_for_write` before
-    /// passing it here (review S10). Directory-style paths for not-yet-created
-    /// directories must end with `/` or the platform separator (review N5).
-    fn create_animator_manifest(
-        &self,
-        manifest: &AnimatorManifestVO,
-        output_path: Option<&FilePath>,
-        psd_path: Option<&FilePath>,
-        run_timestamp: Option<&str>,
-    ) -> Result<FilePath, crate::taxonomy_animator_error::AnimatorDomainError>;
-
     /// Persist the standalone camera manifest (`camera-manifest.json`) from the
     /// Animator manifest's camera transform keyframes (position, rotation, scale).
     ///
@@ -131,15 +117,6 @@ pub trait IAnimatorProtocol: Send + Sync {
         crate::taxonomy_animator_vo::AnimatorManifestVO,
         crate::taxonomy_animator_error::AnimatorDomainError,
     >;
-
-    /// Persist one Animator manifest.
-    fn create_animator_manifest(
-        &self,
-        animator_manifest: &crate::taxonomy_animator_vo::AnimatorManifestVO,
-        output_path: Option<&FilePath>,
-        psd_path: Option<&FilePath>,
-        run_timestamp: Option<&str>,
-    ) -> Result<FilePath, crate::taxonomy_animator_error::AnimatorDomainError>;
 
     /// Run read, calculate, and write in order.
     fn orchestrate(

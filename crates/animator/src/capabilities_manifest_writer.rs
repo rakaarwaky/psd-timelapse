@@ -98,37 +98,6 @@ impl IManifestWriterProtocol for ManifestWriter {
         })
     }
 
-    fn create_animator_manifest(
-        &self,
-        manifest: &AnimatorManifestVO,
-        output_path: Option<&FilePath>,
-        psd_path: Option<&FilePath>,
-        run_timestamp: Option<&str>,
-    ) -> Result<FilePath, AnimatorDomainError> {
-        let psd_value: Option<String> = psd_path.map(|p| p.value.clone());
-        let file_path = Self::resolve_output_file(output_path, psd_value.as_deref(), run_timestamp);
-        if let Some(parent) = file_path.parent().filter(|p| !p.as_os_str().is_empty()) {
-            fs::create_dir_all(parent).map_err(|error| {
-                AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                    "failed to create animator manifest directory '{}': {error}",
-                    parent.display()
-                )))
-            })?;
-        }
-        let json = manifest.to_json().map_err(|error| {
-            AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                "failed to serialize animator manifest: {error}"
-            )))
-        })?;
-        fs::write(&file_path, json).map_err(|error| {
-            AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                "failed to write animator manifest '{}': {error}",
-                file_path.display()
-            )))
-        })?;
-        Ok(FilePath::from(file_path))
-    }
-
     fn create_camera_manifest(
         &self,
         manifest: &AnimatorManifestVO,
@@ -399,48 +368,6 @@ impl ManifestWriter {
                 "failed to serialize {root_key} manifest: {error}"
             )))
         })
-    }
-
-    fn resolve_output_file(
-        output_path: Option<&FilePath>,
-        psd_value: Option<&str>,
-        run_timestamp: Option<&str>,
-    ) -> PathBuf {
-        let psd_stem = psd_value
-            .filter(|v| !v.is_empty())
-            .and_then(|psd| Path::new(psd).file_stem().and_then(|s| s.to_str()))
-            .map(str::to_owned);
-
-        let Some(out) = output_path.filter(|p| !p.value.is_empty()) else {
-            if let Some(stem) = psd_stem {
-                return XDGPaths::psd_output_dir(&stem, run_timestamp)
-                    .join("manifest")
-                    .join("animator-manifest.json");
-            }
-            let timestamp_owned = run_timestamp
-                .map(str::to_owned)
-                .unwrap_or_else(manifest_timestamp);
-            return XDGPaths::manifest_dir()
-                .join(format!("animator-manifest-{timestamp_owned}.json"));
-        };
-
-        let path = Path::new(&out.value);
-        let is_dir = path.is_dir()
-            || out.value.ends_with('/')
-            || out.value.ends_with(std::path::MAIN_SEPARATOR);
-        if is_dir {
-            let filename = match psd_stem {
-                Some(stem) => format!("animator-manifest-{stem}.json"),
-                None => {
-                    let ts = run_timestamp
-                        .map(str::to_owned)
-                        .unwrap_or_else(manifest_timestamp);
-                    format!("animator-manifest-{ts}.json")
-                }
-            };
-            return path.join(filename);
-        }
-        path.to_path_buf()
     }
 
     fn deserialize_layer(payload: &serde_json::Value) -> Result<LayerManifest, String> {
