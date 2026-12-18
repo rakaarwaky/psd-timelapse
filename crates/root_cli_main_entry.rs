@@ -13,7 +13,7 @@ mod surface_job_command {
         taxonomy_job_response::JobResponseVO,
         taxonomy_job_vo::JobId,
     };
-    use psd_shared::taxonomy_common_vo::{ErrorMessage, Uuid as SharedUuid};
+    use psd_shared::taxonomy_common_vo::Uuid as SharedUuid;
     use uuid::Uuid;
 
     /// Run the `job` subcommand tree and render results to stderr.
@@ -51,12 +51,12 @@ mod surface_job_command {
     }
 
     impl JobVerb {
-        fn to_request(self) -> Result<JobRequestVO, String> {
+        fn to_request(&self) -> Result<JobRequestVO, String> {
             Ok(match self {
-                Self::Run { input_path } => JobRequestVO::run(input_path),
+                Self::Run { input_path } => JobRequestVO::run(input_path.clone()),
                 Self::List => JobRequestVO::list(),
-                Self::Status { job_id } => JobRequestVO::status(job_id),
-                Self::Cancel { job_id } => JobRequestVO::cancel(job_id),
+                Self::Status { job_id } => JobRequestVO::status(*job_id),
+                Self::Cancel { job_id } => JobRequestVO::cancel(*job_id),
             })
         }
     }
@@ -273,15 +273,13 @@ mod surface_debug_command {
         let orchestrator = container.orchestrator();
 
         let psd_path = PsdFilePathVO::new(input_path.to_string());
-        let manifest_name = input_path
-            .rsplit('/')
-            .next()
-            .unwrap_or(input_path)
-            .strip_suffix(".psd")
-            .unwrap_or(input_path)
-            .to_string();
+        // Write `<stem>.manifest.json` beside the PSD so the animator debug
+        // verb (which looks next to the PSD) finds it.
         let output_path = psd_shared::taxonomy_path_vo::ManifestPathVO::new(
-            format!("{manifest_name}.manifest.json"),
+            std::path::Path::new(input_path)
+                .with_extension("manifest.json")
+                .to_string_lossy()
+                .into_owned(),
         );
 
         let request =
@@ -318,26 +316,52 @@ mod surface_debug_command {
             .with_extension("manifest.json")
             .to_string_lossy()
             .to_string();
-        let file_path = FilePath::new(manifest_path);
+        let file_path = FilePath::new(manifest_path.clone());
+        let psd_path = FilePath::new(input_path.to_string());
 
-        let request = psd_animator::AnimatorRequestVO::orchestrate(file_path);
+        // Step 1: read the scripting manifest (produced by `debug scripting-manifest`).
+        let read_req = psd_animator::AnimatorRequestVO::new(
+            psd_animator::taxonomy_animator_request::AnimatorOperationVO::ReadManifest,
+        )
+        .with_manifest_path(file_path.clone());
 
-        match orchestrator.execute(request) {
-            Ok(response) => {
-                if let Some(animator_manifest) = response.animator_manifest {
+        let scripting_manifest = match orchestrator.execute(read_req) {
+            Ok(resp) => match resp.scripting_manifest {
+                Some(sm) => sm,
+                None => {
+                    eprintln!(
+                        "debug: no scripting manifest at {manifest_path}; run `psd debug scripting-manifest` first"
+                    );
+                    return 1;
+                }
+            },
+            Err(err) => {
+                eprintln!("debug: failed to read scripting manifest: {err}");
+                return 1;
+            }
+        };
+
+        // Step 2: calculate the animator (camera/drag/brush) timeline.
+        let calc_req = psd_animator::AnimatorRequestVO::new(
+            psd_animator::taxonomy_animator_request::AnimatorOperationVO::CalculateTimeline,
+        )
+        .with_scripting_manifest(scripting_manifest)
+        .with_psd_path(psd_path);
+
+        match orchestrator.execute(calc_req) {
+            Ok(resp) => {
+                if let Some(animator_manifest) = resp.animator_manifest {
                     eprintln!("debug: animator manifest generated (camera/drag/brush keyframes)");
                     let json = serde_json::to_string_pretty(&animator_manifest).unwrap_or_default();
                     println!("{json}");
                     0
                 } else {
-                    eprintln!(
-                        "debug: no animator manifest in response; run `psd debug scripting-manifest` first"
-                    );
+                    eprintln!("debug: no animator manifest in calculate_timeline response");
                     1
                 }
             }
             Err(err) => {
-                eprintln!("debug: animator error: {err}");
+                eprintln!("debug: animator calculate error: {err}");
                 1
             }
         }
@@ -361,9 +385,35 @@ mod surface_debug_command {
 
         match compositor_container.orchestrator() {
             Some(orchestrator) => {
-                eprintln!("debug: .ecproj composition via EffectCraft is ready for {input_path}");
-                eprintln!("debug: run `psd-timelapse job run {input_path}` to produce the full render pipeline output");
-                0
+                let psd_path = std::path::PathBuf::from(input_path);
+                let work_dir = psd_path
+                    .parent()
+                    .unwrap_or_else(|| std::path::Path::new("."))
+                    .join(".psd-timelapse-debug");
+                std::fs::create_dir_all(&work_dir).ok();
+
+                let request = psd_compositor::taxonomy_compositor_preparation_vo::CompositorRequestVO::prepare_scene(
+                    psd_path.clone(),
+                    work_dir.clone(),
+                );
+
+                match orchestrator.execute(request) {
+                    Ok(response) => {
+                        if let Some(scene) = response.scene {
+                            eprintln!("debug: .ecproj written to {}", scene.ecproj_path.display());
+                            // Also print the path to stdout for piping
+                            println!("{}", scene.ecproj_path.display());
+                            0
+                        } else {
+                            eprintln!("debug: no scene in compositor response");
+                            1
+                        }
+                    }
+                    Err(err) => {
+                        eprintln!("debug: compositor error: {err}");
+                        1
+                    }
+                }
             }
             None => {
                 eprintln!("debug: compositor aggregate not available");

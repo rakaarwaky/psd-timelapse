@@ -12,7 +12,6 @@ use crate::capabilities_compositor_brush_keyframe::CapabilitiesCompositorEffectc
 use crate::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera;
 use crate::capabilities_compositor_drag_keyframe::CapabilitiesCompositorEffectcraftDragKeyframe;
 use crate::capabilities_compositor_importer::CapabilitiesCompositorEffectcraftImporter;
-use crate::capabilities_compositor_keyframe::CapabilitiesCompositorEffectcraftKeyframe;
 use crate::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
 use crate::capabilities_compositor_runner::CompositorCapability;
 use crate::capabilities_compositor_setup::CapabilitiesCompositorEffectcraftSetup;
@@ -21,7 +20,6 @@ use crate::contract_compositor_aggregate::{CompositorAggregate, CompositorDepend
 use crate::contract_compositor_protocol::{
     ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftCameraProtocol,
     ICompositorEffectcraftDragKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
-    ICompositorEffectcraftKeyframeProtocol,
     ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSetupProtocol,
     ICompositorEffectcraftTimelineProtocol,
 };
@@ -31,7 +29,6 @@ pub struct CompositorContainer {
     effectcraft_setup: Arc<dyn ICompositorEffectcraftSetupProtocol>,
     effectcraft_importer: Arc<dyn ICompositorEffectcraftImporterProtocol>,
     effectcraft_timeline: Arc<dyn ICompositorEffectcraftTimelineProtocol>,
-    effectcraft_keyframe: Arc<dyn ICompositorEffectcraftKeyframeProtocol>,
     effectcraft_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
     effectcraft_mask_reveal: Arc<dyn ICompositorEffectcraftMaskRevealProtocol>,
     effectcraft_brush_keyframe: Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol>,
@@ -47,7 +44,6 @@ impl CompositorContainer {
             effectcraft_setup: Arc::new(CapabilitiesCompositorEffectcraftSetup::new()),
             effectcraft_importer: Arc::new(CapabilitiesCompositorEffectcraftImporter::new()),
             effectcraft_timeline: Arc::new(CapabilitiesCompositorEffectcraftTimeline::new()),
-            effectcraft_keyframe: Arc::new(CapabilitiesCompositorEffectcraftKeyframe::new()),
             effectcraft_camera: Arc::new(CapabilitiesCompositorEffectcraftCamera::new()),
             effectcraft_mask_reveal: Arc::new(CapabilitiesCompositorEffectcraftMaskReveal::new()),
             effectcraft_brush_keyframe: Arc::new(
@@ -75,19 +71,20 @@ impl CompositorContainer {
     ) -> Self {
         let deps = CompositorDependencies {
             capability: Arc::new(CompositorCapability::new(
-                Arc::clone(&scripting),
-                Arc::clone(&animator),
-                Arc::clone(&self.effectcraft_setup),
-                Arc::clone(&self.effectcraft_importer),
-                Arc::clone(&self.effectcraft_timeline),
-                Arc::clone(&self.effectcraft_camera),
-                Arc::clone(&self.effectcraft_brush_keyframe),
-                Arc::clone(&self.effectcraft_drag_keyframe),
+                crate::taxonomy_compositor_vo::CompositorCapabilityParams {
+                    scripting: Arc::clone(&scripting),
+                    animator: Arc::clone(&animator),
+                    ec_setup: Arc::clone(&self.effectcraft_setup),
+                    ec_importer: Arc::clone(&self.effectcraft_importer),
+                    ec_timeline: Arc::clone(&self.effectcraft_timeline),
+                    ec_camera: Arc::clone(&self.effectcraft_camera),
+                    ec_brush: Arc::clone(&self.effectcraft_brush_keyframe),
+                    ec_drag: Arc::clone(&self.effectcraft_drag_keyframe),
+                },
             )),
             effectcraft_setup: Arc::clone(&self.effectcraft_setup),
             effectcraft_importer: Arc::clone(&self.effectcraft_importer),
             effectcraft_timeline: Arc::clone(&self.effectcraft_timeline),
-            effectcraft_keyframe: Arc::clone(&self.effectcraft_keyframe),
             effectcraft_camera: Arc::clone(&self.effectcraft_camera),
         };
         self.orchestrator = Some(Arc::new(CompositorOrchestrator::new(
@@ -154,7 +151,6 @@ impl CompositorContainer {
             effectcraft_setup: Arc::clone(&self.effectcraft_setup),
             effectcraft_importer: Arc::clone(&self.effectcraft_importer),
             effectcraft_timeline: Arc::clone(&self.effectcraft_timeline),
-            effectcraft_keyframe: Arc::clone(&self.effectcraft_keyframe),
             effectcraft_camera: Arc::clone(&self.effectcraft_camera),
         }
     }

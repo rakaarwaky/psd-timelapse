@@ -35,7 +35,9 @@ use crate::contract_compositor_protocol::{
 use crate::taxonomy_compositor_error::{CompositorDomainError, CompositorError, RunReservationError};
 use crate::taxonomy_compositor_preparation_vo::ProgressCallback;
 use crate::taxonomy_compositor_scene_vo::{SceneFrame, SceneLayer};
-use crate::taxonomy_compositor_vo::{BuildSceneVoParams, CanvasRect, CompositedSceneVO, ScreenSpaceTransform};
+use crate::taxonomy_compositor_vo::{
+    BuildSceneVoParams, CanvasRect, CompositorCapabilityParams, CompositedSceneVO, ScreenSpaceTransform,
+};
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -147,26 +149,16 @@ impl CompositorCapability {
     /// Construct the capability from its injected upstream aggregates and
     /// EffectCraft subsystem protocols.
     #[must_use]
-    #[allow(clippy::too_many_arguments)]
-    pub fn new(
-        scripting: Arc<dyn ScriptingAggregate>,
-        animator: Arc<dyn AnimatorAggregate>,
-        ec_setup: Arc<dyn ICompositorEffectcraftSetupProtocol>,
-        ec_importer: Arc<dyn ICompositorEffectcraftImporterProtocol>,
-        ec_timeline: Arc<dyn ICompositorEffectcraftTimelineProtocol>,
-        ec_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
-        ec_brush: Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol>,
-        ec_drag: Arc<dyn ICompositorEffectcraftDragKeyframeProtocol>,
-    ) -> Self {
+    pub fn new(params: CompositorCapabilityParams) -> Self {
         Self {
-            scripting,
-            animator,
-            ec_setup,
-            ec_importer,
-            ec_timeline,
-            ec_camera,
-            ec_brush,
-            ec_drag,
+            scripting: params.scripting,
+            animator: params.animator,
+            ec_setup: params.ec_setup,
+            ec_importer: params.ec_importer,
+            ec_timeline: params.ec_timeline,
+            ec_camera: params.ec_camera,
+            ec_brush: params.ec_brush,
+            ec_drag: params.ec_drag,
             state: Mutex::new(CompositorRunState::default()),
         }
     }

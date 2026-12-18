@@ -53,13 +53,12 @@ enum JobVerb {
 
 impl JobVerb {
     /// Build the `JobRequestVO` for this verb.
-    #[must_use]
-    fn to_request(self) -> Result<JobRequestVO, CliError> {
+    fn to_request(&self) -> Result<JobRequestVO, CliError> {
         Ok(match self {
-            Self::Run { input_path } => JobRequestVO::run(input_path),
+            Self::Run { input_path } => JobRequestVO::run(input_path.clone()),
             Self::List => JobRequestVO::list(),
-            Self::Status { job_id } => JobRequestVO::status(job_id),
-            Self::Cancel { job_id } => JobRequestVO::cancel(job_id),
+            Self::Status { job_id } => JobRequestVO::status(*job_id),
+            Self::Cancel { job_id } => JobRequestVO::cancel(*job_id),
         })
     }
 }

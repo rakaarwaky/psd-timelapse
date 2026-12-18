@@ -98,3 +98,4 @@ exec-review-*.md
 output/
 .cache/
 /target/
+.psd
