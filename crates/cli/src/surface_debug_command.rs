@@ -51,21 +51,21 @@ fn parse_debug_args(args: &[&str]) -> Result<DebugVerb, String> {
                 .get(1)
                 .cloned()
                 .ok_or("missing input path: `debug scripting <input.psd>`".to_string())?;
-            DebugVerb::Scripting { input_path: path }
+            DebugVerb::Scripting { input_path: path.to_string() }
         }
         "animator" => {
             let path = args
                 .get(1)
                 .cloned()
                 .ok_or("missing input path: `debug animator <input.psd>`".to_string())?;
-            DebugVerb::Animator { input_path: path }
+            DebugVerb::Animator { input_path: path.to_string() }
         }
         "compositor" => {
             let path = args
                 .get(1)
                 .cloned()
                 .ok_or("missing input path: `debug compositor <input.psd>`".to_string())?;
-            DebugVerb::Compositor { input_path: path }
+            DebugVerb::Compositor { input_path: path.to_string() }
         }
         unknown => {
             return Err(format!(
