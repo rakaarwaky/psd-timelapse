@@ -48,7 +48,8 @@ architecture:
       exceptions: []
     AES103:
       enabled: true
-      exceptions: []
+      exceptions:
+        - mod.rs
     # ─── AES200 ───
     AES201:
       enabled: true
