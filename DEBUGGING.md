@@ -23,13 +23,13 @@ All diagnostic features are executed using the `psd-timelapse` CLI's `debug` sub
 Runs the Scripting stage only. Outputs a JSON manifest describing layer classification (`NONE`, `BRUSH`, `DRAG`), sequential timing, and the scripting manifest path.
 
 ```bash
-psd-timelapse debug scripting fixtures/sycan-front-shirt.psd
+psd-timelapse debug scripting fixtures/fixture-simple.psd
 ```
 
 **Example output:**
 ```text
-debug [scripting]: generating scripting manifest for fixtures/sycan-front-shirt.psd
-debug [scripting]: manifest written to /path/to/fixtures/sycan-front-shirt.manifest.json
+debug [scripting]: generating scripting manifest for fixtures/fixture-simple.psd
+debug [scripting]: manifest written to /path/to/fixtures/fixture-simple.manifest.json
 ```
 
 ### `debug animator <input.psd>`
@@ -42,7 +42,7 @@ Runs Scripting + Animator. Writes four manifest files into a `.psd-timelapse-deb
 - `drag-manifest.json`
 
 ```bash
-psd-timelapse debug animator fixtures/sycan-front-shirt.psd
+psd-timelapse debug animator fixtures/fixture-simple.psd
 ```
 
 ### `debug compositor <input.psd>`
@@ -50,12 +50,12 @@ psd-timelapse debug animator fixtures/sycan-front-shirt.psd
 Runs the full pipeline: Scripting → Animator → Compositor. The Compositor crate builds an EffectCraft `.ecproj` via `effectcraft-cli` and renders it with `effectcraft-cli render`.
 
 ```bash
-psd-timelapse debug compositor fixtures/sycan-front-shirt.psd
+psd-timelapse debug compositor fixtures/fixture-simple.psd
 ```
 
 **Example output:**
 ```text
-debug [compositor]: generating EffectCraft .ecproj for fixtures/sycan-front-shirt.psd
+debug [compositor]: generating EffectCraft .ecproj for fixtures/fixture-simple.psd
 debug [compositor]: .ecproj written to /path/to/fixtures/.psd-timelapse-debug/scene.ecproj
 ```
 

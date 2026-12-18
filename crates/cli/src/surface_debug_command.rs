@@ -157,7 +157,13 @@ fn debug_animator(input_path: &str) -> i32 {
         .parent()
         .unwrap_or_else(|| std::path::Path::new("."))
         .join(".psd-timelapse-debug");
-    std::fs::create_dir_all(&work_dir).ok();
+    if let Err(err) = std::fs::create_dir_all(&work_dir) {
+        eprintln!(
+            "debug [animator] error: cannot create {}: {err}",
+            work_dir.display()
+        );
+        return 1;
+    }
 
     let manifest_path = std::path::Path::new(input_path)
         .with_extension("manifest.json")
@@ -222,7 +228,13 @@ fn debug_compositor(input_path: &str) -> i32 {
                 .parent()
                 .unwrap_or_else(|| std::path::Path::new("."))
                 .join(".psd-timelapse-debug");
-            std::fs::create_dir_all(&work_dir).ok();
+            if let Err(err) = std::fs::create_dir_all(&work_dir) {
+                eprintln!(
+                    "debug [compositor] error: cannot create {}: {err}",
+                    work_dir.display()
+                );
+                return 1;
+            }
 
             let request = psd_compositor::taxonomy_compositor_preparation_vo::CompositorRequestVO::prepare_scene(
                 psd_path,

@@ -101,7 +101,7 @@ mod surface_job_command {
         match response {
             JobResponseVO::RunCreated(run) => {
                 eprintln!(
-                    "job {} started\n  input:  {}\n  output: {}",
+                    "job {} queued (render execution not yet implemented)\n  input:  {}\n  output: {}",
                     run.job_id, run.input_path.0, run.output_path.0
                 );
             }
@@ -148,7 +148,11 @@ mod surface_init_command {
     /// Run the `init` subcommand and render results to stderr.
     /// Returns 0 on success, 1 on failure.
     #[must_use]
-    pub fn run_init(_args: &[String]) -> i32 {
+    pub fn run_init(args: &[String]) -> i32 {
+        if !args.is_empty() {
+            eprintln!("usage error: init accepts no arguments");
+            return 1;
+        }
         let container = WorkspaceContainer::new();
         let aggregate = container.orchestrator();
 
@@ -329,7 +333,13 @@ mod surface_debug_command {
             .parent()
             .unwrap_or_else(|| std::path::Path::new("."))
             .join(".psd-timelapse-debug");
-        std::fs::create_dir_all(&work_dir).ok();
+        if let Err(err) = std::fs::create_dir_all(&work_dir) {
+            eprintln!(
+                "debug [animator] error: cannot create {}: {err}",
+                work_dir.display()
+            );
+            return 1;
+        }
 
         let manifest_path = std::path::Path::new(input_path)
             .with_extension("manifest.json")
@@ -408,7 +418,13 @@ mod surface_debug_command {
                     .parent()
                     .unwrap_or_else(|| std::path::Path::new("."))
                     .join(".psd-timelapse-debug");
-                std::fs::create_dir_all(&work_dir).ok();
+                if let Err(err) = std::fs::create_dir_all(&work_dir) {
+                    eprintln!(
+                        "debug [compositor] error: cannot create {}: {err}",
+                        work_dir.display()
+                    );
+                    return 1;
+                }
 
                 let request = psd_compositor::taxonomy_compositor_preparation_vo::CompositorRequestVO::prepare_scene(
                     psd_path.clone(),
@@ -468,16 +484,7 @@ fn main() -> std::process::ExitCode {
 }
 
 fn print_usage() {
-    eprintln!(
-        "usage: psd-timelapse <command> [options]\n\n\
-         commands:\n\
-           job <run|list|status|cancel>  job management\n\
-           init                          prepare workspace (gitignore + psd symlink)\n\
-           debug scripting  <psd>       run scripting stage\n\
-           debug animator   <psd>       run scripting + animator stages\n\
-           debug compositor <psd>       run scripting + animator + compositor stages\n\
-           help                        show this help\n"
-    );
+    let _ = psd_cli::surface_help_command::run_help();
 }
 
 /// Truncate a path string for display: show first `DISPLAY_PATH_LIMIT` chars

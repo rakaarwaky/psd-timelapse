@@ -113,16 +113,16 @@ Workspace prepares the runtime environment before processing: it keeps PSD input
 
 | As a     | I want                                                                                                                     | So that                                                                         | Priority |
 | -------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------- |
-| Operator | to run `render`, `job`, `debug`, `scripting`, `animator`, `account`, `init`, and `studio` commands from the terminal | I can render timelapses, inspect PSDs, and manage local accounts in one command | P1       |
+| Operator | to run `job`, `debug`, `init`, and `help` commands from the terminal | I can manage jobs, prepare a workspace, and inspect pipeline stages | P1       |
 
 #### Proposed Solution
 
-CLI provides a passive command-line and interactive studio surface over the pipeline stages and local account management (`account create|list|delete`).
+CLI provides a command-line surface for job management, workspace initialization, and pipeline stage debugging. The standalone `render`, `scripting`, `animator`, `account`, and `studio` commands and JSON output were removed from scope; scripting and animator remain available under `debug`.
 
 #### Main User Flow
 
 1. Operator invokes `psd-timelapse` with a command and optional flags.
-2. CLI validates arguments, delegates to the target stage or account utility, and prints human or JSON output.
+2. CLI validates arguments, delegates to the target operation, and prints human-readable output.
 3. CLI exits with a deterministic status code.
 
 ### PR-PSD-005: compositor

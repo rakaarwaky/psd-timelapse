@@ -1,6 +1,6 @@
 # SYCAN PSD Fixtures
 
-These fixtures are derived from the private `SYCAN HOODIE SET.psd` master and are intended for PSD parser and PSD-to-MP4 integration tests.
+These fixtures are derived from the private `SYCAN HOODIE SET.psd` master and are used for PSD parser and pipeline-stage tests. End-to-end MP4 acceptance coverage is not yet implemented.
 
 | Fixture               |
 | --------------------- |
@@ -9,8 +9,7 @@ These fixtures are derived from the private `SYCAN HOODIE SET.psd` master and ar
 
 ## Invalid-input fixtures
 
-These exercise the reject paths so the tests read real bytes through `psd-tools`
-instead of asserting through mocks.
+These exercise the reject paths so the Rust parser tests read real PSD bytes instead of asserting through mocks.
 
 | Fixture | Contents | Used by |
 |---|---|---|
