@@ -53,7 +53,8 @@ pub use contract_animator_protocol::{
 };
 pub use root_animator_container::{AnimatorContainer, build_animator_orchestrator};
 pub use taxonomy_animator_camera_vo::{
-    CameraKeyframe, CameraMotion, CameraState, CameraTimeline, DEFAULT_PLANE_CENTER,
+    CameraKeyframe, CameraMotion, CameraState, CameraTimeline, CameraTransformKeyframe,
+    DEFAULT_PLANE_CENTER,
 };
 pub use taxonomy_animator_canvas_vo::{CameraFramingConfig, ScreenSpaceTransform};
 pub use taxonomy_animator_constant::{

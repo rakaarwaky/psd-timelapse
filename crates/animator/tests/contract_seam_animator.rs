@@ -40,10 +40,10 @@ impl IManifestWriterProtocol for RecordingWriter {
         _run_timestamp: Option<&str>,
     ) -> Result<FilePath, AnimatorDomainError> {
         let psd_label = _psd_path.map(|p| p.value.clone()).unwrap_or_default();
-        self.calls
-            .lock()
-            .expect("lock")
-            .push(format!("write:camera total={} psd={psd_label}", manifest.total_frames));
+        self.calls.lock().expect("lock").push(format!(
+            "write:camera total={} psd={psd_label}",
+            manifest.total_frames
+        ));
         Ok(FilePath::new("stub-camera-written.json".to_owned()))
     }
 
@@ -55,13 +55,10 @@ impl IManifestWriterProtocol for RecordingWriter {
         _run_timestamp: Option<&str>,
     ) -> Result<FilePath, AnimatorDomainError> {
         let psd_label = _psd_path.map(|p| p.value.clone()).unwrap_or_default();
-        self.calls
-            .lock()
-            .expect("lock")
-            .push(format!(
-                "write:brush total={} psd={psd_label}",
-                manifest.total_frames,
-            ));
+        self.calls.lock().expect("lock").push(format!(
+            "write:brush total={} psd={psd_label}",
+            manifest.total_frames,
+        ));
         Ok(FilePath::new("stub-brush-written.json".to_owned()))
     }
 
@@ -73,29 +70,11 @@ impl IManifestWriterProtocol for RecordingWriter {
         _run_timestamp: Option<&str>,
     ) -> Result<FilePath, AnimatorDomainError> {
         let psd_label = _psd_path.map(|p| p.value.clone()).unwrap_or_default();
-        self.calls
-            .lock()
-            .expect("lock")
-            .push(format!(
-                "write:drag total={} psd={psd_label}",
-                manifest.total_frames,
-            ));
-        Ok(FilePath::new("stub-drag-written.json".to_owned()))
-    }
-
-    fn create_animator_manifest(
-        &self,
-        manifest: &AnimatorManifestVO,
-        _output_path: Option<&FilePath>,
-        psd_path: Option<&FilePath>,
-        _run_timestamp: Option<&str>,
-    ) -> Result<FilePath, AnimatorDomainError> {
-        let psd_label = psd_path.map(|p| p.value.clone()).unwrap_or_default();
         self.calls.lock().expect("lock").push(format!(
-            "write:total={} psd={psd_label}",
+            "write:drag total={} psd={psd_label}",
             manifest.total_frames,
         ));
-        Ok(FilePath::new("stub-written.json".to_owned()))
+        Ok(FilePath::new("stub-drag-written.json".to_owned()))
     }
 }
 
@@ -166,24 +145,25 @@ fn seam_delegation_builds_orchestrator_and_orchestrates() {
     let brush: Arc<dyn IAnimateBrushProtocol> = Arc::new(StubBrush);
     let cap: Arc<dyn IAnimatorProtocol> =
         Arc::new(AnimatorCapability::new(writer.clone(), drag, brush));
-    let orchestrator = AnimatorOrchestrator::new(cap);
+    let orchestrator = AnimatorOrchestrator::new(writer.clone(), cap);
 
     // `calculate_timeline` delegates to the injected brush/drag protocols,
-    // and `write_manifest` delegates to the injected writer.
+    // and sidecar writes delegate to the injected writer.
     let manifest = none_layer_manifest(3, "none");
     let animator_manifest = orchestrator
         .calculate_timeline(&manifest)
         .expect("calculate_timeline");
     assert_eq!(animator_manifest.layers.len(), 3);
 
-    let written = orchestrator
-        .write_manifest(&animator_manifest, None, Some(&FilePath::new("in.psd")))
-        .expect("write_manifest");
-    assert_eq!(written.value, "stub-written.json");
+    let psd = FilePath::new("in.psd".to_owned());
+    let written = writer
+        .create_camera_manifest(&animator_manifest, None, Some(&psd), None)
+        .expect("create_camera_manifest");
+    assert_eq!(written.value, "stub-camera-written.json");
     let calls = writer.calls.lock().expect("lock");
     assert_eq!(
         calls.as_slice(),
-        &vec!["write:total=30 psd=in.psd".to_owned()]
+        &vec!["write:camera total=30 psd=in.psd".to_owned()]
     );
 }
 
@@ -205,8 +185,11 @@ fn seam_delegation_orchestrate_falls_back_to_manifest_psd_path() {
             None,
         )
         .expect("orchestrate");
-    assert_eq!(written.value, output.to_string_lossy().into_owned());
-    assert!(output.exists());
+    // `orchestrate` persists the camera sidecar manifest; the path is renamed
+    // from the output stem to the camera stem.
+    let expected = dir.path().join("camera-manifest-out.json");
+    assert_eq!(written.value, expected.to_string_lossy().into_owned());
+    assert!(expected.exists());
 }
 
 /// Shared sink for progress callbacks, which are plain `fn` pointers.
@@ -274,8 +257,12 @@ fn execute_orchestrate_forwards_progress_callback() {
         .expect("orchestrate with progress");
     assert_eq!(
         resp.manifest_path.expect("path").value,
-        output.to_string_lossy().into_owned()
+        dir.path()
+            .join("camera-manifest.json")
+            .to_string_lossy()
+            .into_owned()
     );
+    assert!(dir.path().join("camera-manifest.json").exists());
     assert_eq!(
         take_progress_calls(),
         vec![(1, 2, "layer-0".to_owned()), (2, 2, "layer-1".to_owned())]
@@ -309,7 +296,7 @@ fn motion_quality_guard_rejects_bad_keyframes_from_brush_stub() {
         drag.clone(),
         brush.clone(),
     ));
-    let orchestrator = AnimatorOrchestrator::new(cap);
+    let orchestrator = AnimatorOrchestrator::new(writer.clone(), cap);
 
     let mut manifest = none_layer_manifest(1, "brush");
     manifest.layers[0].bounds = psd_shared::taxonomy_common_vo::Rect2D {
@@ -322,30 +309,4 @@ fn motion_quality_guard_rejects_bad_keyframes_from_brush_stub() {
         .calculate_timeline(&manifest)
         .expect_err("non-finite keyframes must fail");
     assert!(err.to_string().contains("Motion quality check failed"));
-}
-
-/// S4(b): `execute(WriteManifest)` succeeds and returns the written path.
-#[test]
-fn execute_write_manifest_happy_path() {
-    let container = psd_animator::AnimatorContainer::new();
-    let manifest = none_layer_manifest(1, "none");
-    let animator_manifest = container
-        .orchestrator()
-        .calculate_timeline(&manifest)
-        .expect("calculate");
-    let dir = tempfile::tempdir().expect("tempdir");
-    let output = dir.path().join("animator-manifest.json");
-    let req = AnimatorRequestVO::new(AnimatorOperationVO::WriteManifest)
-        .with_animator_manifest(animator_manifest)
-        .with_output_path(FilePath::from(output.clone()))
-        .with_psd_path(FilePath::new("in.psd".to_owned()));
-    let resp = container
-        .orchestrator()
-        .execute(req)
-        .expect("write manifest");
-    assert_eq!(
-        resp.manifest_path.expect("path").value,
-        output.to_string_lossy().into_owned()
-    );
-    assert!(output.exists());
 }

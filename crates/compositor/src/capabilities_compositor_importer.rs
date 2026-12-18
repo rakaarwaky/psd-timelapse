@@ -208,13 +208,8 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
             // Restore the PSD layer's anchor and position from the imported
             // composition so the layer sits where Photoshop placed it, not
             // at the comp center.
-            let _ = self.set_layer_anchor_from_imported(
-                ecproj_path,
-                comp_id,
-                i,
-                new_layer_id,
-                name,
-            );
+            let _ =
+                self.set_layer_anchor_from_imported(ecproj_path, comp_id, i, new_layer_id, name);
             mapping.insert(name.clone(), new_layer_id);
             // Also key by the manifest's canonical layer id ("layer_3").
             // "Layer 3" → "layer_3"; "Layer 3/fixture-simple.psd" → "layer_3".
@@ -372,10 +367,7 @@ impl CapabilitiesCompositorEffectcraftImporter {
             format!("{{\"layer\": {imported_layer_id}, \"path\": \"transform/position\"}}");
         let pos_res =
             self.run_effectcraft(ecproj_path, &["exec", "prop.get", "--params", &pos_params])?;
-        let pos_value = pos_res
-            .get("result")
-            .and_then(|v| v.get("value"))
-            .cloned();
+        let pos_value = pos_res.get("result").and_then(|v| v.get("value")).cloned();
         let anc_params =
             format!("{{\"layer\": {imported_layer_id}, \"path\": \"transform/anchor\"}}");
         let anc_res =
@@ -466,7 +458,10 @@ impl CapabilitiesCompositorEffectcraftImporter {
             .next()
             .unwrap_or(name);
         // Expect a leading numeric suffix: "Layer 1" / "Layer 1/fixture-simple.psd"
-        let Some(num) = base.rsplit_once(' ').and_then(|(_, rest)| rest.parse::<usize>().ok()) else {
+        let Some(num) = base
+            .rsplit_once(' ')
+            .and_then(|(_, rest)| rest.parse::<usize>().ok())
+        else {
             return String::new();
         };
         format!("layer_{num}")

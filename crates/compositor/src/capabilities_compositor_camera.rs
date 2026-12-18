@@ -101,16 +101,10 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
             }
 
             if let Some(rot) = entry.get("rotation") {
-                let rot_x = rot
-                    .get("x")
-                    .and_then(|v| v.as_f64())
-                    .unwrap_or(0.0)
+                let rot_x = rot.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0)
                     * std::f64::consts::PI
                     / 180.0;
-                let rot_y = rot
-                    .get("y")
-                    .and_then(|v| v.as_f64())
-                    .unwrap_or(0.0)
+                let rot_y = rot.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0)
                     * std::f64::consts::PI
                     / 180.0;
                 self.apply_camera_keyframe(

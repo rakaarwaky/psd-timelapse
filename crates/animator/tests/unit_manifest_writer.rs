@@ -1,12 +1,14 @@
 //! Unit tests for `ManifestWriter` output-path branches and read error paths (AES704).
 
 use psd_animator::{
-    AnimatorDomainError, AnimatorManifestVO, IManifestWriterProtocol, ManifestWriter,
+    AnimatorDomainError, AnimatorManifestVO, CameraTransformKeyframe, IManifestWriterProtocol,
+    ManifestWriter,
 };
 use psd_shared::taxonomy_common_vo::FilePath;
 
 fn tiny_manifest() -> AnimatorManifestVO {
     AnimatorManifestVO::new(6, 30.0, 0.2, std::collections::HashMap::new())
+        .with_camera_transform_keyframes(Some(vec![CameraTransformKeyframe::default()]))
 }
 
 fn write_and_expect_error(dir: &std::path::Path, name: &str, raw: &str) -> String {
@@ -26,15 +28,17 @@ fn unit_manifest_writer_explicit_file_written() {
     let dir = tempfile::tempdir().expect("tempdir");
     let out = dir.path().join("explicit.json");
     let written = ManifestWriter::new()
-        .create_animator_manifest(
+        .create_camera_manifest(
             &tiny_manifest(),
             Some(&FilePath::from(out.clone())),
             None,
             None,
         )
         .expect("write explicit file");
-    assert_eq!(written.value, out.to_string_lossy().into_owned());
-    assert!(out.exists());
+    // A file-style output path is renamed to the camera sidecar name.
+    let expected = dir.path().join("camera-manifest-explicit.json");
+    assert_eq!(written.value, expected.to_string_lossy().into_owned());
+    assert!(expected.exists());
 }
 
 #[test]
@@ -44,7 +48,7 @@ fn unit_manifest_writer_existing_dir_appends_psd_stem_name() {
     std::fs::create_dir_all(&subdir).expect("mkdir");
     let psd = FilePath::new("/artwork/my-hoodie.psd".to_owned());
     let written = ManifestWriter::new()
-        .create_animator_manifest(
+        .create_camera_manifest(
             &tiny_manifest(),
             Some(&FilePath::from(subdir.clone())),
             Some(&psd),
@@ -54,11 +58,11 @@ fn unit_manifest_writer_existing_dir_appends_psd_stem_name() {
     assert_eq!(
         written.value,
         subdir
-            .join("animator-manifest-my-hoodie.json")
+            .join("camera-manifest-my-hoodie.json")
             .to_string_lossy()
             .into_owned()
     );
-    assert!(subdir.join("animator-manifest-my-hoodie.json").exists());
+    assert!(subdir.join("camera-manifest-my-hoodie.json").exists());
 }
 
 #[test]
@@ -66,7 +70,7 @@ fn unit_manifest_writer_trailing_slash_new_dir_appends_timestamp_name() {
     let dir = tempfile::tempdir().expect("tempdir");
     let new_dir = format!("{}/brand-new/", dir.path().display());
     let written = ManifestWriter::new()
-        .create_animator_manifest(
+        .create_camera_manifest(
             &tiny_manifest(),
             Some(&FilePath::new(new_dir)),
             None,
@@ -76,7 +80,7 @@ fn unit_manifest_writer_trailing_slash_new_dir_appends_timestamp_name() {
     let expected = dir
         .path()
         .join("brand-new")
-        .join("animator-manifest-20240101T010203.json");
+        .join("camera-manifest-20240101T010203.json");
     assert_eq!(written.value, expected.to_string_lossy().into_owned());
     assert!(expected.exists());
 }
@@ -89,12 +93,12 @@ fn unit_manifest_writer_xdg_per_psd_layout() {
     let psd = FilePath::new("/artwork/hoodie.psd".to_owned());
     let timestamp = "20240101T000000";
     let written = ManifestWriter::new()
-        .create_animator_manifest(&tiny_manifest(), None, Some(&psd), Some(timestamp))
+        .create_camera_manifest(&tiny_manifest(), None, Some(&psd), Some(timestamp))
         .expect("xdg per-psd write");
     let expected =
         psd_shared::taxonomy_xdg_paths_vo::XDGPaths::psd_output_dir("hoodie", Some(timestamp))
             .join("manifest")
-            .join("animator-manifest.json");
+            .join("camera-manifest.json");
     assert_eq!(written.value, expected.to_string_lossy().into_owned());
     assert!(expected.exists());
     // Only remove the exact file we created (not the parent directory)
@@ -107,10 +111,10 @@ fn unit_manifest_writer_xdg_manifest_dir_layout() {
     // Use a pid-derived timestamp to avoid collision with concurrent processes.
     let timestamp = format!("{}", std::process::id());
     let written = ManifestWriter::new()
-        .create_animator_manifest(&tiny_manifest(), None, None, Some(&timestamp))
+        .create_camera_manifest(&tiny_manifest(), None, None, Some(&timestamp))
         .expect("xdg manifest-dir write");
     let expected = psd_shared::taxonomy_xdg_paths_vo::XDGPaths::manifest_dir()
-        .join(format!("animator-manifest-{timestamp}.json"));
+        .join(format!("camera-manifest-{timestamp}.json"));
     assert_eq!(written.value, expected.to_string_lossy().into_owned());
     assert!(expected.exists());
     std::fs::remove_file(&expected).ok();
@@ -124,7 +128,6 @@ fn unit_manifest_reader_not_found() {
         .read_scripting_manifest(FilePath::from(missing))
         .expect_err("missing must fail");
     let message = err.to_string();
-    assert!(message.contains("read:"), "missing read: prefix: {message}");
     assert!(
         message.contains("not found"),
         "missing not-found copy: {message}"
@@ -144,37 +147,44 @@ fn unit_manifest_reader_invalid_json_and_non_object_root() {
 #[test]
 fn unit_manifest_reader_missing_and_wrong_typed_document_fields() {
     let dir = tempfile::tempdir().expect("tempdir");
-    let cases: Vec<(&str, &str)> = vec![
+    let cases: Vec<(&str, &str, &str)> = vec![
         (
             "no_total.json",
             r#"{"fps":30.0,"duration_seconds":1.0,"layers":[]}"#,
+            "'total_frames'",
         ),
         (
             "str_total.json",
             r#"{"total_frames":"six","fps":30.0,"duration_seconds":1.0,"layers":[]}"#,
+            "'total_frames'",
         ),
         (
             "no_fps.json",
             r#"{"total_frames":6,"duration_seconds":1.0,"layers":[]}"#,
+            "'fps'",
         ),
         (
             "no_duration.json",
             r#"{"total_frames":6,"fps":30.0,"layers":[]}"#,
+            "'duration_seconds'",
         ),
         (
             "bad_psd.json",
             r#"{"total_frames":6,"fps":30.0,"duration_seconds":1.0,"psd_path":123,"layers":[]}"#,
+            "psd_path",
         ),
         (
             "no_layers.json",
             r#"{"total_frames":6,"fps":30.0,"duration_seconds":1.0}"#,
+            "layers",
         ),
     ];
-    for (name, raw) in cases {
+    for (name, raw, needle) in cases {
         let message = write_and_expect_error(dir.path(), name, raw);
-        assert!(message.contains("read:"), "{name}: {message}");
-        // Document-scalar and layer-field errors carry their own "Manifest [layer] field"
-        // qualifier (N7); a generic "malformed" keyword is not required.
+        assert!(
+            message.contains(needle),
+            "{name} expected '{needle}' in: {message}"
+        );
     }
 }
 

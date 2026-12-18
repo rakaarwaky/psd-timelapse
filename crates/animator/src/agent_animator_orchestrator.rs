@@ -62,7 +62,10 @@ impl AnimatorAggregate for AnimatorOrchestrator {
                         "calculate_timeline requires scripting_manifest",
                     ))
                 })?;
-                let timeline_value = self.calculate_timeline(&manifest)?;
+                let timeline_value = self.calculate_timeline_with_progress(
+                    &manifest,
+                    request.progress_callback.as_ref(),
+                )?;
                 Ok(
                     AnimatorResponseVO::new(AnimatorOperationVO::CalculateTimeline)
                         .with_animator_manifest(timeline_value),
@@ -78,7 +81,7 @@ impl AnimatorAggregate for AnimatorOrchestrator {
                     manifest_path,
                     request.output_path.as_ref(),
                     request.psd_path.as_ref(),
-                    None,
+                    request.progress_callback.as_ref(),
                 )?;
                 Ok(AnimatorResponseVO::new(AnimatorOperationVO::Orchestrate)
                     .with_manifest_path(orch_path))

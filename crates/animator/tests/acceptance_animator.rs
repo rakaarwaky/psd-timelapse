@@ -10,7 +10,6 @@ use psd_animator::{
 use psd_scripting::ScriptingManifest;
 use psd_shared::taxonomy_common_vo::FilePath;
 
-
 fn write_scripting_manifest(dir: &Path, manifest: &ScriptingManifest) -> FilePath {
     let json = manifest.to_json().expect("serialize scripting manifest");
     let out = dir.join("scripting-manifest.json");
