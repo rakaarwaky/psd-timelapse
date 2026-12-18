@@ -27,31 +27,34 @@ sequential controller
 ## Commands
 
 ```bash
-# Run all crate test suites
-cargo test --workspace
-
-# Lint & type check (matches the ci.yml rust job)
-cargo fmt --all -- --check
-cargo clippy --all-targets -- -D warnings
+# Build once, then run CLI commands against the built binary
+cargo build --workspace
 
 # CLI End-to-End Render Test
-cargo run -p psd-cli --bin psd-timelapse -- job run fixtures/fixture-simple.psd
+./target/debug/psd-timelapse job run fixtures/fixture-simple.psd
 
 # Inspect and manage render jobs
-cargo run -p psd-cli --bin psd-timelapse -- job list
-cargo run -p psd-cli --bin psd-timelapse -- job status <job-id>
-cargo run -p psd-cli --bin psd-timelapse -- job cancel <job-id>
+./target/debug/psd-timelapse job list
+./target/debug/psd-timelapse job status <job-id>
+./target/debug/psd-timelapse job cancel <job-id>
 
 # Initialize workspace with XDG symlinks
-cargo run -p psd-cli --bin psd-timelapse -- init
+./target/debug/psd-timelapse init
+```
+
+After installing with `./scripts/install.sh`, `psd-timelapse` is linked into `~/.local/bin` and can be called directly:
+
+```bash
+psd-timelapse job run fixtures/fixture-simple.psd
+psd-timelapse job list
 ```
 
 The pipeline stages are also exposed individually for debugging:
 
 ```bash
-cargo run -p psd-cli --bin psd-timelapse -- debug scripting  fixtures/fixture-simple.psd
-cargo run -p psd-cli --bin psd-timelapse -- debug animator   fixtures/fixture-simple.psd
-cargo run -p psd-cli --bin psd-timelapse -- debug compositor fixtures/fixture-simple.psd
+./target/debug/psd-timelapse debug scripting  fixtures/fixture-simple.psd
+./target/debug/psd-timelapse debug animator   fixtures/fixture-simple.psd
+./target/debug/psd-timelapse debug compositor fixtures/fixture-simple.psd
 ```
 
 ## Performance Gate
