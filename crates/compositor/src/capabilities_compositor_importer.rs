@@ -32,7 +32,8 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
             import_as,
             add_to_comp
         );
-        let result = self.run_effectcraft(ecproj_path, &["exec", "file.import", "--params", &params])?;
+        let result =
+            self.run_effectcraft(ecproj_path, &["exec", "file.import", "--params", &params])?;
 
         let item_id = result
             .get("result")
@@ -63,7 +64,8 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
             "{{\"paths\": [\"{}\"], \"importAs\": \"compositionLayerSizes\", \"addToComp\": false}}",
             psd_path.display()
         );
-        let result = self.run_effectcraft(ecproj_path, &["exec", "file.import", "--params", &params])?;
+        let result =
+            self.run_effectcraft(ecproj_path, &["exec", "file.import", "--params", &params])?;
 
         let result_obj = result.get("result").unwrap_or(&result);
 
@@ -120,16 +122,31 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
             .unwrap_or_default();
 
         let mut image_item_ids: Vec<u64> = Vec::new();
-        for item_id in &imported_item_ids {
-            let is_image = project_items.iter().any(|it| {
-                it.get("id").and_then(|v| v.as_u64()) == Some(*item_id)
-                    && it.get("type").and_then(|v| v.as_str()) == Some("Image")
-            });
-            if is_image {
-                image_item_ids.push(*item_id);
-            }
+        // A PSD imported as `compositionLayerSizes` produces one image item
+        // per visible layer. Match them against the imported composition's
+        // layer names (top-most layer first) so the item->layer mapping is
+        // exact; the "non-comp/non-folder" fallback below covers imports
+        // whose composition we could not open.
+        let comp_layer_names: Vec<String> = info
+            .get("comps")
+            .and_then(|v| v.get(comp_id.to_string()))
+            .and_then(|v| v.get("layers"))
+            .and_then(|v| v.as_array())
+            .map(|ls| {
+                ls.iter()
+                    .filter_map(|l| l.get("name").and_then(|v| v.as_str()))
+                    .map(|n| n.split('\0').next().unwrap_or(n).to_owned())
+                    .collect()
+            })
+            .unwrap_or_default();
+        if comp_layer_names.len() == imported_item_ids.len() {
+            image_item_ids.extend(comp_layer_names.iter().filter_map(|name| {
+                layer_names
+                    .iter()
+                    .position(|ln| ln == name)
+                    .and_then(|idx| imported_item_ids.get(idx).copied())
+            }));
         }
-        // Fallback: if we couldn't classify by type, use all non-comp/non-folder ids in order.
         if image_item_ids.is_empty() {
             for item_id in &imported_item_ids {
                 let is_non_image_container = project_items.iter().any(|it| {
@@ -180,7 +197,10 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
                     "exec",
                     "layer.rename",
                     "--params",
-                    &format!("{{\"layers\": [{new_layer_id}], \"name\": \"{}\"}}", name.replace('"', "\\\"")),
+                    &format!(
+                        "{{\"layers\": [{new_layer_id}], \"name\": \"{}\"}}",
+                        name.replace('"', "\\\"")
+                    ),
                 ],
             );
             mapping.insert(name.clone(), new_layer_id);
@@ -203,7 +223,7 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
         assets_dir: &Path,
     ) -> Result<HashMap<String, u32>, CompositorDomainError> {
         let mut mapping: HashMap<String, u32> = HashMap::new();
-        
+
         for asset_name in ["brush.png", "cursor.png"] {
             let asset_path = assets_dir.join(asset_name);
             if asset_path.exists() {
@@ -216,7 +236,7 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
                 mapping.insert(asset_name.to_owned(), item_id);
             }
         }
-        
+
         Ok(mapping)
     }
 
@@ -237,10 +257,10 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
     ) -> Result<HashMap<String, u32>, CompositorDomainError> {
         // 1) Import PSD layers
         let mut psd_mapping = self.import_psd_layers(ecproj_path, psd_path)?;
-        
+
         // 2) Import shared assets
         let assets = self.import_shared_assets(ecproj_path, assets_dir)?;
-        
+
         // 3) Add brush.png and cursor.png as image layers to main comp
         for (asset_name, item_id) in assets {
             let add_res = self.run_effectcraft(
@@ -264,12 +284,15 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
                     "exec",
                     "layer.rename",
                     "--params",
-                    &format!("{{\"layers\": [{layer_id}], \"name\": \"{}\"}}", asset_name.replace(".png", "")),
+                    &format!(
+                        "{{\"layers\": [{layer_id}], \"name\": \"{}\"}}",
+                        asset_name.replace(".png", "")
+                    ),
                 ],
             );
             psd_mapping.insert(asset_name, layer_id);
         }
-        
+
         Ok(psd_mapping)
     }
 }
@@ -303,7 +326,9 @@ impl CapabilitiesCompositorEffectcraftImporter {
                 "exec",
                 "layer.setSwitch",
                 "--params",
-                &format!("{{\"layers\": [{layer_id}], \"switch\": \"motionBlur\", \"value\": true}}"),
+                &format!(
+                    "{{\"layers\": [{layer_id}], \"switch\": \"motionBlur\", \"value\": true}}"
+                ),
             ],
         );
         Ok(())
@@ -323,16 +348,21 @@ impl CapabilitiesCompositorEffectcraftImporter {
             .get("result")
             .and_then(|v| v.get("id"))
             .and_then(|v| v.as_u64())
-        // {"id": N}
-        .or_else(|| response.get("id").and_then(|v| v.as_u64()))
-        // {"result": N}
-        .or_else(|| response.get("result").and_then(|v| v.as_u64()))
-        // {"layer": N}
-        .or_else(|| response.get("layer").and_then(|v| v.as_u64()))
-        // {"result": {"layer": N}}
-        .or_else(|| response.get("result").and_then(|v| v.get("layer")).and_then(|v| v.as_u64()))
-        // bare number
-        .or_else(|| response.as_u64())
+            // {"id": N}
+            .or_else(|| response.get("id").and_then(|v| v.as_u64()))
+            // {"result": N}
+            .or_else(|| response.get("result").and_then(|v| v.as_u64()))
+            // {"layer": N}
+            .or_else(|| response.get("layer").and_then(|v| v.as_u64()))
+            // {"result": {"layer": N}}
+            .or_else(|| {
+                response
+                    .get("result")
+                    .and_then(|v| v.get("layer"))
+                    .and_then(|v| v.as_u64())
+            })
+            // bare number
+            .or_else(|| response.as_u64())
     }
 
     fn run_effectcraft(

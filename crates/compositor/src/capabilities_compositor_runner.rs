@@ -32,11 +32,14 @@ use crate::contract_compositor_protocol::{
     ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
     ICompositorProtocol,
 };
-use crate::taxonomy_compositor_error::{CompositorDomainError, CompositorError, RunReservationError};
+use crate::taxonomy_compositor_error::{
+    CompositorDomainError, CompositorError, RunReservationError,
+};
 use crate::taxonomy_compositor_preparation_vo::ProgressCallback;
 use crate::taxonomy_compositor_scene_vo::{SceneFrame, SceneLayer};
 use crate::taxonomy_compositor_vo::{
-    BuildSceneVoParams, CanvasRect, CompositorCapabilityParams, CompositedSceneVO, ScreenSpaceTransform,
+    BuildSceneVoParams, CanvasRect, CompositedSceneVO, CompositorCapabilityParams,
+    ScreenSpaceTransform,
 };
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
@@ -183,10 +186,7 @@ impl CompositorCapability {
         })
     }
 
-    fn acquire_run(
-        &self,
-        new_run: bool,
-    ) -> Result<RunReservationGuard<'_>, CompositorDomainError> {
+    fn acquire_run(&self, new_run: bool) -> Result<RunReservationGuard<'_>, CompositorDomainError> {
         let mut st = self.lock_state()?;
         if st.active {
             return Err(CompositorDomainError::RunReservation(
@@ -265,10 +265,7 @@ impl CompositorCapability {
         &self,
         source_path: &Path,
         manifest_dir: &Path,
-    ) -> Result<
-        (PathBuf, PathBuf, PathBuf, PathBuf),
-        CompositorDomainError,
-    > {
+    ) -> Result<(PathBuf, PathBuf, PathBuf, PathBuf), CompositorDomainError> {
         let scripting_manifest_path = manifest_dir.join("scripting-manifest.json");
         let camera_manifest_path = manifest_dir.join("camera-manifest.json");
         let brush_manifest_path = manifest_dir.join("brush-manifest.json");
@@ -277,23 +274,16 @@ impl CompositorCapability {
         let psd_str = source_path.to_string_lossy().into_owned();
         let scripting_out = scripting_manifest_path.to_string_lossy().into_owned();
 
-        self.emit_progress(
-            PipelineStage::Planning,
-            0,
-            0,
-            "Building scripting manifest",
-        );
+        self.emit_progress(PipelineStage::Planning, 0, 0, "Building scripting manifest");
         let scripting_req = ScriptingRequestVO {
             operation: ScriptingOperationVO::Orchestrate,
             psd_path: Some(PsdFilePathVO::new(psd_str.clone())),
             output_path: Some(ManifestPathVO::new(scripting_out.clone())),
             ..ScriptingRequestVO::default()
         };
-        self.scripting
-            .execute(scripting_req)
-            .map_err(|err| {
-                CompositorDomainError::Compositor(CompositorError::new(err.to_string()))
-            })?;
+        self.scripting.execute(scripting_req).map_err(|err| {
+            CompositorDomainError::Compositor(CompositorError::new(err.to_string()))
+        })?;
         self.ensure_not_cancelled()?;
 
         self.emit_progress(
@@ -304,11 +294,9 @@ impl CompositorCapability {
         );
         let animator_req = AnimatorRequestVO::orchestrate(FilePath::new(scripting_out))
             .with_psd_path(FilePath::new(psd_str));
-        self.animator
-            .execute(animator_req)
-            .map_err(|err| {
-                CompositorDomainError::Compositor(CompositorError::new(err.to_string()))
-            })?;
+        self.animator.execute(animator_req).map_err(|err| {
+            CompositorDomainError::Compositor(CompositorError::new(err.to_string()))
+        })?;
         self.ensure_not_cancelled()?;
 
         Ok((
@@ -426,7 +414,9 @@ impl CompositorCapability {
             total_frames_u64,
             "Importing PSD layers",
         );
-        let layer_mapping = self.ec_importer.import_psd_layers(&ecproj_path, &source_path)?;
+        let layer_mapping = self
+            .ec_importer
+            .import_psd_layers(&ecproj_path, &source_path)?;
         self.ensure_not_cancelled()?;
 
         self.emit_progress(

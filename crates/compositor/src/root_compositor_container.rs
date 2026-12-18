@@ -49,7 +49,9 @@ impl CompositorContainer {
             effectcraft_brush_keyframe: Arc::new(
                 CapabilitiesCompositorEffectcraftBrushKeyframe::new(),
             ),
-            effectcraft_drag_keyframe: Arc::new(CapabilitiesCompositorEffectcraftDragKeyframe::new()),
+            effectcraft_drag_keyframe: Arc::new(
+                CapabilitiesCompositorEffectcraftDragKeyframe::new(),
+            ),
             orchestrator: None,
         }
     }
@@ -120,13 +122,17 @@ impl CompositorContainer {
 
     /// Return the EffectCraft brush keyframe capability.
     #[must_use]
-    pub fn effectcraft_brush_keyframe(&self) -> &Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol> {
+    pub fn effectcraft_brush_keyframe(
+        &self,
+    ) -> &Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol> {
         &self.effectcraft_brush_keyframe
     }
 
     /// Return the EffectCraft drag keyframe capability.
     #[must_use]
-    pub fn effectcraft_drag_keyframe(&self) -> &Arc<dyn ICompositorEffectcraftDragKeyframeProtocol> {
+    pub fn effectcraft_drag_keyframe(
+        &self,
+    ) -> &Arc<dyn ICompositorEffectcraftDragKeyframeProtocol> {
         &self.effectcraft_drag_keyframe
     }
 

@@ -30,6 +30,9 @@ fn smoke_wired_container_stage_query() {
             ..Default::default()
         })
         .expect("get_stage");
-    assert_eq!(response.stage, psd_shared::taxonomy_pipeline_state_vo::PipelineStage::Idle);
+    assert_eq!(
+        response.stage,
+        psd_shared::taxonomy_pipeline_state_vo::PipelineStage::Idle
+    );
     assert_eq!(PROGRESS_REPORT_INTERVAL, 10);
 }

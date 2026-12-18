@@ -4,11 +4,15 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use image::{Rgba, RgbaImage};
-use psd_compositor::taxonomy_compositor_scene_vo::{CameraState, SceneFrame, SceneLayer, SceneLayerKind};
-use psd_compositor::utility_camera_framing::{world_anchor_for_output_point, world_to_output_point};
+use psd_compositor::taxonomy_compositor_scene_vo::{
+    CameraState, SceneFrame, SceneLayer, SceneLayerKind,
+};
+use psd_compositor::utility_camera_framing::{
+    world_anchor_for_output_point, world_to_output_point,
+};
 use psd_compositor::utility_software_rasterizer::render_scene_software;
 use psd_compositor::{
-    blend_nonnormal, CompositorManifestsVO, CompositorRunPathsVO, CompositorTimingVO,
+    CompositorManifestsVO, CompositorRunPathsVO, CompositorTimingVO, blend_nonnormal,
 };
 
 #[test]
@@ -38,8 +42,8 @@ fn render_scene_software_rasterizes_layer_inline_pixels() {
     let mut layer = SceneLayer::new("bg", "Background", SceneLayerKind::Canvas, String::new())
         .expect("valid layer");
     layer.image_data = Some(RgbaImage::from_pixel(32, 32, Rgba([10, 20, 30, 255])));
-    let frame = SceneFrame::new(vec![layer], CameraState::canonical(), (32, 32), 0)
-        .expect("valid frame");
+    let frame =
+        SceneFrame::new(vec![layer], CameraState::canonical(), (32, 32), 0).expect("valid frame");
     let img = render_scene_software(&frame, None);
     assert_eq!(img.dimensions(), (32, 32));
 }
@@ -53,7 +57,11 @@ fn compositor_run_paths_vo_has_no_animator_manifest_path() {
         scripting_manifest_path: Path::new("work/scripting-manifest.json").to_path_buf(),
     };
     assert!(paths.source_path.ends_with("psd.psd"));
-    assert!(paths.scripting_manifest_path.ends_with("scripting-manifest.json"));
+    assert!(
+        paths
+            .scripting_manifest_path
+            .ends_with("scripting-manifest.json")
+    );
     assert!(!paths.work_dir.join("animator-manifest.json").exists());
 }
 
@@ -71,6 +79,9 @@ fn compositor_manifests_vo_declares_timing_from_scripting() {
 
 #[test]
 fn compositor_timing_rejects_zero_frames() {
-    let timing = CompositorTimingVO { total_frames: 0, fps: 30.0 };
+    let timing = CompositorTimingVO {
+        total_frames: 0,
+        fps: 30.0,
+    };
     assert!(timing.total_frames == 0);
 }

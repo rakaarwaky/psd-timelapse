@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use image::RgbaImage;
 use psd_animator::build_animator_orchestrator;
+use psd_compositor::CompositorContainer;
 use psd_compositor::taxonomy_compositor_scene_vo::{
     Scale3, SceneLayer, SceneLayerKind, SceneTransform, Vector3,
 };
@@ -12,7 +13,6 @@ use psd_compositor::taxonomy_compositor_vo::{
     CanvasRect, CompositedSceneVO, CompositorOperationVO, CompositorRequestVO, ProgressCallback,
     ScreenSpaceTransform,
 };
-use psd_compositor::CompositorContainer;
 use psd_scripting::build_scripting_orchestrator;
 use psd_scripting::{
     CapabilitiesLayerClassifier, CapabilitiesManifestWriter, CapabilitiesPsdAdapter,
@@ -124,11 +124,7 @@ fn acceptance_iter_frames_streams_frames_and_reports_progress() {
         .count();
     assert_eq!(compositing_events, total_frames as usize);
     assert!(frames.iter().all(|f| f.camera.is_valid()));
-    assert_eq!(
-        frames[0].frame_index,
-        0,
-        "frames stream in monotonic order"
-    );
+    assert_eq!(frames[0].frame_index, 0, "frames stream in monotonic order");
 }
 
 #[test]
@@ -138,8 +134,7 @@ fn acceptance_cancel_aborts_iter_frames() {
     let agg = Arc::clone(container.orchestrator().expect("orchestrator wired"));
 
     let scene = synthetic_scene(8, dir.path());
-    agg.execute(CompositorRequestVO::cancel())
-        .expect("cancel");
+    agg.execute(CompositorRequestVO::cancel()).expect("cancel");
     let err = agg
         .execute(CompositorRequestVO {
             operation: CompositorOperationVO::IterFrames,

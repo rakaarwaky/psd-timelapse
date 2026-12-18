@@ -27,8 +27,8 @@ pub fn clean_layer_name(raw: &str) -> String {
 pub use psd_shared::taxonomy_common_vo::Rect2D as _Rect2DReexport;
 
 pub use psd_animator::{
-    CameraFramingConfig, CameraKeyframe, CameraMotion, CameraTimeline, ScreenSpaceTransform,
-    MotionKeyframeVO, BrushKeyframeVO,
+    BrushKeyframeVO, CameraFramingConfig, CameraKeyframe, CameraMotion, CameraTimeline,
+    MotionKeyframeVO, ScreenSpaceTransform,
 };
 
 // ── Mask reveal (rounded-rectangle capsule brush) VOs ───────────────────────
@@ -142,7 +142,12 @@ impl CanvasRect {
     /// Construct from edges.
     #[must_use]
     pub const fn new(left: f32, top: f32, right: f32, bottom: f32) -> Self {
-        Self { left, top, right, bottom }
+        Self {
+            left,
+            top,
+            right,
+            bottom,
+        }
     }
 
     /// Width (`right - left`).
@@ -403,19 +408,32 @@ pub struct BuildSceneVoParams {
 /// Parameters for constructing the CompositorCapability.
 pub struct CompositorCapabilityParams {
     /// Upstream scripting aggregate.
-    pub scripting: std::sync::Arc<dyn psd_scripting::contract_scripting_aggregate::ScriptingAggregate>,
+    pub scripting:
+        std::sync::Arc<dyn psd_scripting::contract_scripting_aggregate::ScriptingAggregate>,
     /// Upstream animator aggregate.
     pub animator: std::sync::Arc<dyn psd_animator::contract_animator_aggregate::AnimatorAggregate>,
     /// EffectCraft composition setup protocol.
-    pub ec_setup: std::sync::Arc<dyn crate::contract_compositor_protocol::ICompositorEffectcraftSetupProtocol>,
+    pub ec_setup: std::sync::Arc<
+        dyn crate::contract_compositor_protocol::ICompositorEffectcraftSetupProtocol,
+    >,
     /// EffectCraft media importer protocol.
-    pub ec_importer: std::sync::Arc<dyn crate::contract_compositor_protocol::ICompositorEffectcraftImporterProtocol>,
+    pub ec_importer: std::sync::Arc<
+        dyn crate::contract_compositor_protocol::ICompositorEffectcraftImporterProtocol,
+    >,
     /// EffectCraft timeline protocol.
-    pub ec_timeline: std::sync::Arc<dyn crate::contract_compositor_protocol::ICompositorEffectcraftTimelineProtocol>,
+    pub ec_timeline: std::sync::Arc<
+        dyn crate::contract_compositor_protocol::ICompositorEffectcraftTimelineProtocol,
+    >,
     /// EffectCraft camera protocol.
-    pub ec_camera: std::sync::Arc<dyn crate::contract_compositor_protocol::ICompositorEffectcraftCameraProtocol>,
+    pub ec_camera: std::sync::Arc<
+        dyn crate::contract_compositor_protocol::ICompositorEffectcraftCameraProtocol,
+    >,
     /// EffectCraft brush keyframe protocol.
-    pub ec_brush: std::sync::Arc<dyn crate::contract_compositor_protocol::ICompositorEffectcraftBrushKeyframeProtocol>,
+    pub ec_brush: std::sync::Arc<
+        dyn crate::contract_compositor_protocol::ICompositorEffectcraftBrushKeyframeProtocol,
+    >,
     /// EffectCraft drag keyframe protocol.
-    pub ec_drag: std::sync::Arc<dyn crate::contract_compositor_protocol::ICompositorEffectcraftDragKeyframeProtocol>,
+    pub ec_drag: std::sync::Arc<
+        dyn crate::contract_compositor_protocol::ICompositorEffectcraftDragKeyframeProtocol,
+    >,
 }

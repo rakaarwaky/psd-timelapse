@@ -59,6 +59,7 @@ pub use taxonomy_compositor_error::{
     CameraProjectionError, CompositorDomainError, CompositorError, FrameCompositionError,
     MockupLayerError, PsdExtractionBudgetError, RunReservationError, SceneAssemblyError,
 };
+pub use taxonomy_compositor_preparation_vo::ProgressCallback;
 pub use taxonomy_compositor_preparation_vo::{
     CompositorManifestsVO, CompositorOperationVO, CompositorRequestVO, CompositorResponseVO,
     CompositorRunPathsVO, CompositorTimingVO, SceneLayoutVO,
@@ -67,11 +68,9 @@ pub use taxonomy_compositor_scene_vo::{
     CameraState, Scale3, SceneFrame, SceneLayer, SceneLayerKind, SceneTransform,
     SurfaceImageResolver, Vector3,
 };
-pub use taxonomy_compositor_preparation_vo::ProgressCallback;
 pub use taxonomy_compositor_vo::{
     CameraMotion, CameraTimeline, CanvasMapping, CanvasRect, CompositedSceneVO,
-    InteractionFrameContext, InteractionSpriteVO, LayerName, RootLayerRecord,
-    ScreenSpaceTransform,
+    InteractionFrameContext, InteractionSpriteVO, LayerName, RootLayerRecord, ScreenSpaceTransform,
 };
 pub use taxonomy_compositor_warp_vo::{
     find_perspective_coeffs, layer_bounding_box, layer_model_matrix, look_at, project_layer_corners,

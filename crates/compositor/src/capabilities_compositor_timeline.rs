@@ -29,7 +29,8 @@ impl ICompositorEffectcraftTimelineProtocol for CapabilitiesCompositorEffectcraf
     ) -> Result<(), CompositorDomainError> {
         let out = end_sec.min(total_duration);
         let params = format!("{{\"layers\": [{layer_id}], \"in\": {start_sec}, \"out\": {out}}}");
-        let _ = self.run_effectcraft(ecproj_path, &["exec", "layer.timing", "--params", &params])?;
+        let _ =
+            self.run_effectcraft(ecproj_path, &["exec", "layer.timing", "--params", &params])?;
         Ok(())
     }
 }

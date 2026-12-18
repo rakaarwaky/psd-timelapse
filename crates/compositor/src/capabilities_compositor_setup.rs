@@ -99,8 +99,17 @@ impl ICompositorEffectcraftSetupProtocol for CapabilitiesCompositorEffectcraftSe
         let ecproj = ecproj_path.display().to_string();
         let save_params = format!("{{\"path\": \"{ecproj}\"}}");
 
+        // The intermediate EffectCraft steps (`import_psd_layers`,
+        // `apply_timeline`, …) already persist the `.ecproj` via
+        // `--project <ecproj> exec … --save-as <ecproj>`, so the file on
+        // disk holds the full composition. This save runs in a fresh
+        // `effectcraft-cli` process: without `--project` it loads the
+        // default template project and `file.save` clobbers the file with
+        // it, dropping every item the pipeline created (the PSD layers).
+        // Load the on-disk project first so this save persists the
+        // pipeline's work.
         let status = Command::new("effectcraft-cli")
-            .args(["run", "file.save", &save_params])
+            .args(["--project", &ecproj, "run", "file.save", &save_params])
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .status()

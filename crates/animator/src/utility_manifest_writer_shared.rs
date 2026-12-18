@@ -9,7 +9,6 @@ use std::path::PathBuf;
 
 use psd_shared::taxonomy_common_vo::FilePath;
 use psd_shared::taxonomy_xdg_paths_vo::XDGPaths;
-use psd_shared::utility_common_filesystem::manifest_timestamp;
 
 use crate::taxonomy_animator_camera_vo::CameraTransformKeyframe;
 use crate::taxonomy_animator_error::{AnimatorDomainError, AnimatorManifestError};
@@ -92,7 +91,7 @@ pub fn resolve_sub_manifest_output_file(
         }
         let timestamp_owned = run_timestamp
             .map(str::to_owned)
-            .unwrap_or_else(manifest_timestamp);
+            .unwrap_or_else(psd_shared::utility_common_filesystem::manifest_timestamp);
         return XDGPaths::manifest_dir()
             .join(format!("{stem}-{timestamp_owned}.json"));
     };
@@ -107,7 +106,7 @@ pub fn resolve_sub_manifest_output_file(
             None => {
                 let ts = run_timestamp
                     .map(str::to_owned)
-                    .unwrap_or_else(manifest_timestamp);
+                    .unwrap_or_else(psd_shared::utility_common_filesystem::manifest_timestamp);
                 format!("{stem}-{ts}.json")
             }
         };

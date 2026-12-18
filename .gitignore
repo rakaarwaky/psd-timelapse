@@ -90,6 +90,10 @@ worktrees/
 # pytest-cov artifact
 .coverage
 
+# Local debug-flow artifacts (psd debug subcommands write these next to the PSD)
+.psd-timelapse-debug/
+*.manifest.json
+
 # execute-plan skill scratch artifacts (should live under ~/.agents/develop/, never in repo)
 exec-plan-*.json
 exec-summary-*.md

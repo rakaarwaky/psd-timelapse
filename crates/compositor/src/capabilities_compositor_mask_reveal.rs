@@ -36,7 +36,9 @@ impl ICompositorEffectcraftMaskRevealProtocol for CapabilitiesCompositorEffectcr
         brush_kfs: &[BrushKeyframeVO],
         config: RoundedRectRevealConfig,
     ) -> Result<u32, CompositorDomainError> {
-        config.validate().map_err(CompositorDomainError::Validation)?;
+        config
+            .validate()
+            .map_err(CompositorDomainError::Validation)?;
         if motion_kfs.is_empty() || brush_kfs.is_empty() {
             return Err(CompositorDomainError::Validation(
                 "mask reveal requires non-empty motion and brush keyframes".to_owned(),
@@ -67,13 +69,7 @@ impl ICompositorEffectcraftMaskRevealProtocol for CapabilitiesCompositorEffectcr
 
         for bk in brush_kfs {
             let time = bk.frame as f64 / config.fps;
-            let _ = self.add_key(
-                ecproj_path,
-                &shape_id.to_string(),
-                size_path,
-                time,
-                bk.size,
-            );
+            let _ = self.add_key(ecproj_path, &shape_id.to_string(), size_path, time, bk.size);
         }
 
         // 4) Track the brush head position along the sweep axis so the
@@ -86,28 +82,18 @@ impl ICompositorEffectcraftMaskRevealProtocol for CapabilitiesCompositorEffectcr
 
         for mk in motion_kfs {
             let time = mk.frame as f64 / config.fps;
-            let _ = self.add_key(
-                ecproj_path,
-                &shape_id.to_string(),
-                pos_x,
-                time,
-                mk.x,
-            );
-            let _ = self.add_key(
-                ecproj_path,
-                &shape_id.to_string(),
-                pos_y,
-                time,
-                mk.y,
-            );
+            let _ = self.add_key(ecproj_path, &shape_id.to_string(), pos_x, time, mk.x);
+            let _ = self.add_key(ecproj_path, &shape_id.to_string(), pos_y, time, mk.y);
         }
 
         // 5) Assign the shape layer as a track matte (Alpha Matte) on the
         // target layer so the capsule reveals it.
-        let matte_param = format!(
-            "{{\"layer\": {layer_id}, \"matte\": \"alpha\", \"source\": {shape_id}}}"
+        let matte_param =
+            format!("{{\"layer\": {layer_id}, \"matte\": \"alpha\", \"source\": {shape_id}}}");
+        let _ = self.run_effectcraft(
+            ecproj_path,
+            &["exec", "layer.setMatte", "--params", &matte_param],
         );
-        let _ = self.run_effectcraft(ecproj_path, &["exec", "layer.setMatte", "--params", &matte_param]);
 
         Ok(shape_id)
     }
@@ -156,9 +142,7 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
         layer_id: &str,
         prop_path: &str,
     ) -> Result<(), CompositorDomainError> {
-        let params = format!(
-            r#"{{"layer": {layer_id}, "path": "{prop_path}"}}"#
-        );
+        let params = format!(r#"{{"layer": {layer_id}, "path": "{prop_path}"}}"#);
         self.run_effectcraft(
             ecproj_path,
             &["exec", "prop.toggleAnimation", "--params", &params],
@@ -178,10 +162,7 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
         let params = format!(
             r#"{{"layer": {layer_id}, "path": "{prop_path}", "time": {time_sec}, "value": {value}}}"#
         );
-        self.run_effectcraft(
-            ecproj_path,
-            &["exec", "prop.addKey", "--params", &params],
-        )?;
+        self.run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
         Ok(())
     }
 
