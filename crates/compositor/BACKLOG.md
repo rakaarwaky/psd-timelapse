@@ -1,0 +1,107 @@
+# BACKLOG — Compositor (`psd-compositor`)
+
+FRD: [FRD.md](FRD.md)
+Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
+AES config: [lint_arwaky.config.yaml](../../lint_arwaky.config.yaml)
+Last Updated: 2026-12-13
+
+## Progress Overview
+
+Ported `modules/compositor` into `crates/compositor` (`psd-compositor`, L2 composition root) with the §5 `compositor ↔ renderer` cycle break applied:
+
+- **Zero `render` imports**: `taxonomy_compositor_warp_vo.rs`, `InteractionSpriteVO`, and `PROGRESS_REPORT_INTERVAL` live in `compositor` taxonomy; `IRasterizerProtocol` and `ISurfaceDigestProtocol` live in `contract_compositor_protocol.rs`; `CapabilitiesSoftwareRasterizer` wraps `utility_software_rasterizer::render_scene_software`.
+- **`root_compositor_container.rs`**: wires `ScriptingAggregate`, `AnimatorAggregate`, all Compositor capabilities, `CapabilitiesSoftwareRasterizer`, `NoopSurfaceDigestProtocol`, and `CompositorOrchestrator`.
+- **Known AES404 gap (documented)**: ten `utility_*` files remain in-crate under `crates/compositor/src/` (`utility_brush_reveal.rs`, `utility_camera_framing.rs`, `utility_manifest_ui.rs`, `utility_photoshop_chrome.rs`, `utility_photoshop_geometry.rs`, `utility_photoshop_layers.rs`, `utility_psd_loader.rs`, `utility_scene_planes.rs`, `utility_software_rasterizer.rs`, `utility_texture_registry.rs`), matching the Python tree's feature-local `utility_*` files. Moving feature-local utilities into `crates/shared` is deferred and tracked workspace-wide. `utility_psd_loader.rs` exposes `pub` functions (`load_psd_root_layers`, `write_fx_clip_sidecar`) for `debug` per AES201 #8.
+
+In Progress: None. Blocked: None.
+
+## Backlog Status
+
+### FR-COMPOSITOR-001: Interaction UI Capability
+
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | Ported `CapabilitiesInteractionUI` behind `IInteractionUIProtocol` with `InteractionSpriteVO` re-homed to `compositor` taxonomy (§5 step 4). |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-12-13 |
+
+### FR-COMPOSITOR-002: Compositor Run Planning Capability
+
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | Ported `CapabilitiesCompositorRunPlanning` behind `ICompositorRunPlanningProtocol` (`reserve_run_paths`, `read_generated_manifests`, `archive_generated_manifests`, `validate_frame_timing`). |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-12-13 |
+
+### FR-COMPOSITOR-003: Compositor Scene Assembly Capability
+
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | Ported `CapabilitiesCompositorSceneAssembly` behind `ICompositorSceneAssemblyProtocol` with workspace background and document canvas plane construction. |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-12-13 |
+
+### FR-COMPOSITOR-004: Compositor Runner Capability
+
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | Ported `CompositorCapability` behind `ICompositorProtocol`, using `PROGRESS_REPORT_INTERVAL` and `ISurfaceDigestProtocol` (§5 step 4). |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-12-13 |
+
+### FR-COMPOSITOR-005: Design Mockup & Photoshop UI Capabilities
+
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | Ported `CapabilitiesDesignMockup` and `CapabilitiesPhotoshopUI` behind `IDesignMockupProtocol`, plus `load_psd_root_layers` and `write_fx_clip_sidecar`. |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-12-13 |
+
+### FR-COMPOSITOR-006: Canvas Mapping Capability
+
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | Ported `CapabilitiesCanvasMapping` behind `ICanvasMappingProtocol`. |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-12-13 |
+
+### FR-COMPOSITOR-007: Compositor Frame Composition Capability
+
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | Ported `CapabilitiesCompositorFrameComposition` behind `ICompositorFrameCompositionProtocol`. |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-12-13 |
+
+### FR-COMPOSITOR-008: Camera Projection & CPU Software Rasterizer Capabilities
+
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | Ported `CapabilitiesCameraProjection` (`animator::silk_ease`) and `CapabilitiesSoftwareRasterizer` (`IRasterizerProtocol`, §5 step 2). |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-12-13 |
+
+## Reference
+
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals and scope | [PRD.md](../../PRD.md) |
+| FRD | Functional requirement specification | [FRD.md](FRD.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |

@@ -7,19 +7,19 @@ description: "PSD Timelapse operational guide."
 
 ## Agent Overview
 
-PSD Timelapse converts PSD layer trees into MP4 renders: a human author's Photoshop document is read, animated through controller orchestration, rasterized by the compositor, encoded by the renderer, and written to MP4 output. PRD.md wins on ambiguity; the CLI gate matches scripts/ci.sh exactly. Run `bash scripts/ci.sh` before every push; GitHub Actions (`.github/workflows/ci.yml`) runs `lint-arwaky-cli` and `pytest` on push/PR to `main`, `.github/workflows/perf-gate.yml` runs the separately scheduled, report-only performance gate defined in `scripts/perf_gate.py`, `release.yml` handles tag releases, and Mergify manages PR merges.
+PSD Timelapse converts PSD layer trees into MP4 renders: a Photoshop document is read by the scripting crate, animated by the animator crate, assembled and rasterized by the compositor crate, and encoded to MP4 output. PRD.md wins on ambiguity; the local gate `bash scripts/ci.sh` matches the CI workflow exactly. GitHub Actions (`.github/workflows/ci.yml`) runs `lint-arwaky-cli` and the Rust gate on push/PR to `main`, `.github/workflows/perf-gate.yml` runs the separately scheduled, report-only cargo-bench performance gate, and `release.yml` handles tag releases. Mergify manages PR merges.
 
 ## Runtime
 
 | Aspect | Detail |
 |--------|--------|
-| Language | Python >= 3.14 |
-| Environment | Isolated XDG venv at `$HOME/.local/share/psd-timelapse/venv` (uv); in-tree `.venv` is a symlink, never create another in-tree venv |
-| Artifacts | `.mp4` via the default output path; never `/tmp` |
-| Package Manager | uv, with `uv.lock` |
-| Version Probe | `python --version` |
-| Setup | `uv sync` |
-| Activation | `export UV_PROJECT_ENVIRONMENT="$HOME/.local/share/psd-timelapse/venv"` |
+| Language | Rust, edition 2024, MSRV 1.95 |
+| Environment | Local development, CI (GitHub Actions) |
+| Artifacts | MP4 renders, JSON manifests, debug frames |
+| Package Manager | Cargo, with `Cargo.lock` |
+| Version Probe | `cargo --version` |
+| Setup | `rustup default stable` (MSRV >= 1.95) |
+| Activation | `bash scripts/install.sh` (strict XDG, cargo-built) |
 
 ## Project Structure
 
@@ -29,48 +29,31 @@ PSD Timelapse converts PSD layer trees into MP4 renders: a human author's Photos
 ├── ROADMAP.md                # Priority phasing and dependencies
 ├── ARCHITECTURE.md           # Layer boundaries and allowed dependencies
 ├── CONTRIBUTING.md           # Setup and ship conventions
-├── modules/                  # Python members (AES 7-layer)
-│   ├── root_cli_main_entry.py    # CLI entrypoint + dispatch
-│   ├── root_api_main_entry.py    # FastAPI entrypoint
-│   ├── animator/                 # PSD layer → animator manifest (FRD + BACKLOG)
-│   ├── api/                      # Local HTTP transport over System + Scripting
-│   ├── cli/                      # Command-line and interactive studio surface
-│   ├── compositor/               # Scene assembly and frame composition
-│   ├── debug/                    # Visual-debug frames: mockup, cursor, UI, inspect
-│   ├── renderer/                 # Rasterization and video encoding
-│   ├── scripting/                # PSD parsing, classification, timeline
-│   ├── shared/                   # Cross-member VOs, errors, utilities, contracts
-│   └── system/                   # Controller, config, pipeline, workspace
-├── packages/                 # TypeScript web members
-│   ├── auth/                     # Login surface and auth exports
-│   ├── client/                   # Typed HTTP and SSE client capabilities
-│   ├── footer/                   # Shared footer surface
-│   ├── gallery/                  # Render gallery surface
-│   ├── header/                   # Shared header and hero surface
-│   ├── home/                     # Public landing surface
-│   ├── psd/                      # Client-side PSD parser and layer utilities
-│   ├── queue/                    # Run queue surface
-│   ├── shared/                   # Shared styles, tokens, and session utilities
-│   ├── shell/                    # Shared page shell layout
-│   └── studio/                   # Interactive studio surface
-├── scripts/                  # CI and fixture helper scripts
-├── fixtures/                 # Sample PSDs and manifests for tests
-└── assets/                   # Reference images, icons, fonts
+├── Cargo.toml                # Workspace manifest ([workspace.package] v0.1.0)
+├── crates/                   # Rust crates (AES 7-layer)
+│   ├── shared/               # Cross-crate VOs, errors, constants
+│   ├── scripting/            # PSD parsing, classification, timeline
+│   ├── animator/             # PSD layer → animator manifest
+│   ├── compositor/           # Scene assembly, frame composition, rasterization
+│   ├── job/                  # Job queue: run, cancel, status, list
+│   ├── workspace/            # Workspace layout, PSD input, gitignore
+│   ├── cli/                  # psd-timelapse CLI surface
+│   └── root_cli_main_entry.rs
+├── scripts/                  # ci.sh, install.sh, bump.sh, changelog.sh
+├── fixtures/                 # Sample PSDs for tests
+├── docs/                     # Rust migration plan and notes
+└── artifacts/                # Rendered outputs
 ```
 
 ## Commands
 
-| Category | Command | Scope | CI Gate |
-|----------|---------|-------|---------|
-| Test (all) | `uv run pytest modules/ -q` | All Python members | ci.sh: pytest |
-| Test (unit) | `uv run pytest modules/<member>/tests/ -q` | One member | ci.sh: pytest |
-| Test (file) | `uv run pytest modules/<member>/tests/<file>.py` | One file | ci.sh: pytest |
-| Web Test | `npm test -- --run` | All packages | .github: web-ui |
-| Lint | `uv run ruff check modules/` | All | ci.sh: ruff |
-| Type Check | `uv run mypy --explicit-package-bases --ignore-missing-imports modules/scripting/src modules/shared/src` | All | ci.sh: mypy |
-| Security | `uv run bandit -r modules -x "*/tests/*"` | All | ci.sh: bandit |
-| Arch Scan | `lint-arwaky-cli scan .` | All | ci.sh: self-lint |
-| Perf Gate | `uv run python scripts/perf_gate.py --runs 25 --warmup 3` | Compositor hot paths | .github: perf-gate (nightly, report-only until a baseline is agreed) |
+| Category      | Command                                     | Scope           | CI Gate             |
+| ------------- | ------------------------------------------- | --------------- | ------------------- |
+| Test (all)    | `cargo test --workspace`                    | All Rust crates | ci.sh: cargo test   |
+| Test (crate)  | `cargo test -p psd-<crate>`                 | One crate       | ci.sh: cargo test   |
+| Lint (fmt)    | `cargo fmt --all -- --check`                | All             | ci.sh: cargo fmt    |
+| Lint (clippy) | `cargo clippy --all-targets -- -D warnings` | All             | ci.sh: cargo clippy |
+| Arch Scan     | `lint-arwaky-cli scan .`                    | All             | ci.sh: self-lint    |
 
 ## Reference
 

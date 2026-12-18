@@ -1,62 +1,52 @@
-# DEPLOYMENT — PSD Timelapse (local-first, v1 target)
+# DEPLOYMENT — PSD Timelapse
 
 PSD Timelapse is local-first: P0–P2 deploy as a **user-level installation** on
 Linux (XDG spec), not as a hosted service. Hosting/SaaS is P3 and out of scope.
 
 ## 1. Prerequisites
 
-- Linux, Python ≥ 3.14
-- [uv](https://docs.astral.sh/uv/) — the only installer this project supports; it
-  reads `pyproject.toml` and `uv.lock`
-- FFmpeg (H.264 encoding)
-- EGL/GL capable GPU **or** software fallback (PyOpenGL: needs `libegl1`, `libgl1`)
-- Node.js ≥ 24 (only for the P2 web UI)
+- Linux
+- Rust ≥ 1.95 (`rustc --version`; edition 2024) — installed via
+  [rustup](https://rustup.rs/); the toolchain is owned by cargo
+- FFmpeg (H.264 encoding): `ffmpeg`/`ffprobe` on PATH
+- EGL/GL capable GPU **or** software fallback (needs `libegl1`, `libgl1`)
 
 ## 2. Install (automated, XDG-strict)
 
 ```bash
 git clone https://github.com/rakaarwaky/psd-timelapse && cd psd-timelapse
-git checkout <release-tag>          # or develop for the latest verified build
-./scripts/install.sh                # uv sync --locked into ~/.local/share/psd-timelapse/venv
+git checkout <release-tag>          # or the current branch
+./scripts/install.sh                # cargo build --workspace into target/, links into ~/.local/bin
 ```
 
-**Exercised:** first release tag `v1.0.0` (cut at main HEAD `070c2d2d7f13a16f9efec334b1c8a672cbf3b4da` by PR-5) — `git checkout v1.0.0 && ./scripts/install.sh` completes cleanly; the tag-pinned install path in this section is now exercisable.
+The installer builds the committed `Cargo.lock` with `cargo build --workspace`
+and links the `psd-timelapse` binary into `~/.local/bin`. There is no Python
+toolchain: no `uv`, no `uv.lock`, no virtual environment.
 
 ### 2.1 Source checkout (contributors and agents)
 
 `scripts/install.sh` does the same thing `AGENTS.md` prescribes, run by hand:
 
 ```bash
-export UV_PROJECT_ENVIRONMENT="$HOME/.local/share/psd-timelapse/venv"
-uv sync --locked          # plain `uv sync` writes the tree too; --locked fails on any drift
+cargo build --workspace             # debug build into target/debug
+cargo build --release --workspace   # optional: release-optimized binary
 ```
 
-The checkout installs editable, so source edits take effect immediately; add
-`--no-editable` to `scripts/install.sh` for a built snapshot that only a re-run
-updates. `--dev` adds ruff, mypy and bandit on top of the locked test stack.
+The build is fully incremental in-tree; source edits take effect on the next
+`cargo build`. `./scripts/install.sh --reinstall` purges `target/` first.
 
-That XDG venv is uv-owned: anything installed into it outside `uv.lock` is pruned
-by the next sync — including the `--dev` tools — so re-run
-`./scripts/install.sh --dev` after a plain `uv sync` if you use them.
-
-There is no `requirements.txt` and no `pip install -e .[gpu]` step: `uv.lock` is
-the only dependency source, the root `pyproject.toml` declares no
-`[project.optional-dependencies]` and no `gpu` extra. PyOpenGL is in the locked default
-environment, so the two commands above are the whole install.
-
-The installer creates an isolated venv at
-`~/.local/share/psd-timelapse/venv` and links binaries into `~/.local/bin`:
+The installer creates the XDG layout and links the CLI binary into
+`~/.local/bin`:
 
 | Binary | Purpose |
 |--------|---------|
-| `psd-timelapse` / `psd` | CLI pipeline surface (render, job, debug, scripting, animator, account, init, studio) |
-| `psd-api` | FastAPI local transport (uvicorn, default `127.0.0.1:8000`) |
+| `psd-timelapse` | CLI pipeline surface (job, debug, init) |
 
 Data locations (never `/tmp`, never in-tree):
 
 ```
 config    ~/.config/psd-timelapse/
-data/venv ~/.local/share/psd-timelapse/   (+ <stem>-<ts>/ render outputs)
+data      ~/.local/share/psd-timelapse/   (+ <stem>-<ts>/ render outputs)
 cache     ~/.cache/psd-timelapse/
 state/log ~/.local/state/psd-timelapse/
 ```
@@ -65,89 +55,64 @@ state/log ~/.local/state/psd-timelapse/
 
 ```bash
 psd-timelapse --help
-psd-timelapse debug inspect fixtures/sycan-pants.psd -j | head
-psd-timelapse render fixtures/sycan-pants.psd -o ~/check.mp4   # one full render
+psd-timelapse job run fixtures/fixture-simple.psd
+# queues the render and prints the job id and output path;
+# the output .mp4 lands under ~/.local/share/psd-timelapse/<stem>-<ts>/
 ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,pix_fmt \
-  -of default=nw=1 ~/check.mp4                                  # h264 1080x1920 yuv420p
+  -of default=nw=1 ~/check.mp4                                     # h264 1080x1920 yuv420p
 ```
 
-This smoke test uses `fixtures/sycan-pants.psd` (mockup base plus 2 design layers), the smaller of
-the two shipped fixtures. The CI end-to-end acceptance render in `TEST.md` uses
-`fixtures/sycan-front-shirt.psd` (mockup base plus 3 design layers). The split is deliberate: this
-section proves an install works, `TEST.md` proves the documented acceptance path.
+This smoke test uses `fixtures/fixture-simple.psd`, the smallest shipped
+fixture. The CI end-to-end acceptance render in `TEST.md` uses the remaining
+fixtures (corrupt/empty reject paths plus the complex fixture). The split is
+deliberate: this section proves an install works, `TEST.md` proves the
+documented acceptance path.
 
-## 4. API service
+## 4. CLI usage
 
 ```bash
-PSD_API_HOST=127.0.0.1 PSD_API_PORT=8000 psd-api
-curl -s localhost:8000/api/health        # {"status":"ok","state":"IDLE"}
+psd-timelapse job run input.psd
+psd-timelapse job list
+psd-timelapse job status <job-id>
+psd-timelapse job cancel <job-id>
+psd-timelapse init               # prepare the workspace (.gitignore + .psd -> XDG Data symlink)
 ```
 
-Run as a systemd user service for 24/7 availability:
+## 5. Release flow (repo maintainers)
 
-```ini
-# ~/.config/systemd/user/psd-api.service
-[Unit]
-Description=PSD Timelapse local API
-[Service]
-ExecStart=%h/.local/bin/psd-api
-Environment=PSD_API_HOST=127.0.0.1 PSD_API_PORT=8000
-Restart=on-failure
-[Install]
-WantedBy=default.target
-```
+Before step 1, `main` needs a branch-protection ruleset, or every gate listed
+below stays advisory and a red CI run still merges. Mergify validates
+`.mergify.yml` on every PR, so a broken config never reaches the default
+branch.
 
-`systemctl --user enable --now psd-api`
-
-## 5. Web UI (P2)
-
-```bash
-cd packages
-npm ci && npm run build          # static SPA, served by any static server
-npm run preview -- --port 5173   # dev/preview; point VITE_API_BASE at the API
-```
-
-The web UI talks only to the local API; keep the API localhost-bound unless
-you knowingly expose it.
-
-## 6. Release flow (repo maintainers)
-
-Before step 1, `main` needs a branch-protection ruleset, or every gate listed below
-stays advisory and a red CI run still merges. Mergify validates `.mergify.yml` on every PR (the `Mergify config` CI job), so a broken config never reaches the default branch.
-
-1. Feature/fix branches merge via PR → `develop`. CI gates: `pytest modules/`,
-   `ruff check modules/`, mypy on `modules/scripting/src` and `modules/shared/src`,
-   bandit, `lint-arwaky-cli scan .`, and `uv build`. The web UI is gated by the `web`
-   CI job (vitest + build + count guard) — see `packages/BACKLOG.md` `DASH-02`.
-2. `release.yml` (run via `workflow_dispatch`) computes the next SemVer from the
-   last `vX.Y.Z` tag and opens a versioned release PR `main` ← `release/vX.Y.Z`
-   carrying the `release` label.
-3. Merging that PR into `main` lets the same `release.yml` push the `vX.Y.Z` tag
-   (or Risa tags manually with `git tag`); the tag push runs the build and
-   publish jobs. `main` is the stable deployment ref.
+1. Feature/fix branches merge via PR → `main`. CI gates: `cargo fmt`,
+   `cargo clippy`, `cargo test --workspace`, and `lint-arwaky-cli scan .` —
+   all driven by `bash scripts/ci.sh` locally and the GitHub `ci.yml` on
+   push/PR.
+2. `release.yml` (run via `workflow_dispatch`) computes the next SemVer from
+   the last `vX.Y.Z` tag and opens a versioned release PR `main` ←
+   `release/vX.Y.Z` carrying the `release` label.
+3. Merging that PR into `main` lets the same `release.yml` push the `vX.Y.Z`
+   tag; the tag push runs the build and publish jobs. `main` is the stable
+   deployment ref.
 
 PRs targeting `main` can also be merged by Mergify's merge queue on request.
 The queue is opt-in per PR: add the `auto-merge` label, or comment
 `@mergifyio queue` on the PR. Mergify then updates the PR against `main`,
 re-runs CI, and merges it with a merge commit once the ruleset's required
 checks pass. The label is removed when the PR is merged or closed. Mergify
-reads `.mergify.yml` from `main`, and the `Mergify config` CI job validates
-that file on every PR, so a broken config never reaches the default branch.
+reads `.mergify.yml` from `main`, so a broken config never reaches the
+default branch.
 
-## 7. Rollback
+## 6. Rollback
 
-Pin the previous release tag and re-run `./scripts/install.sh` (idempotent,
-re-syncs the XDG venv from that tag's `uv.lock`). Data/config survive; delete
-`~/.local/share/psd-timelapse/venv` first only if deps broke.
+Pin the previous release tag and re-run `./scripts/install.sh` (idempotent;
+it rebuilds from that tag's `Cargo.lock`). Data/config survive; re-linking
+the binary is a no-op if the binary is unchanged.
 
-**Exercised:** rollback to any prior tag is idempotent via this path; for
-v1.0.0 there is no earlier tag to roll back to, so rollback is verified as
-`git checkout v1.0.0 && ./scripts/install.sh` re-syncing cleanly against the
-pinned tag (re-running install at the same tag is a no-op).
-
-## 8. Operational limits
+## 7. Operational limits
 
 - **One active render job**; concurrent starts are rejected with
-  `ACTIVE_JOB_CONFLICT` (409) by design (PRD reliability requirement).
+  `ACTIVE_JOB_CONFLICT` by design (PRD reliability requirement).
 - Determinism contract: same PSD + config + seed ⇒ same MP4. Do not enable
   non-deterministic encoder presets in production configs.

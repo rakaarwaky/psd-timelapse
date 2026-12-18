@@ -1,0 +1,312 @@
+//! Seam-delegation and orchestrator-verb tests (AES704): verifies the three
+//! injected capability protocols and the `execute()` dispatch paths.
+
+use std::sync::{Arc, Mutex};
+
+use psd_animator::{
+    AnimatorAggregate, AnimatorCapability, AnimatorDomainError, AnimatorManifestVO,
+    AnimatorOperationVO, AnimatorOrchestrator, AnimatorRequestVO, BrushKeyframeVO, DragKeyframeVO,
+    FrameRangeVO, IAnimateBrushProtocol, IAnimatorProtocol, IDragPathGeneratorProtocol,
+    IManifestWriterProtocol, ManifestWriter, MotionKeyframeVO, SourceDirectionVO,
+};
+use psd_scripting::ScriptingManifest;
+use psd_shared::taxonomy_common_vo::FilePath;
+
+/// Stub manifest writer recording which verbs ran and what they saw.
+#[derive(Debug, Default)]
+struct RecordingWriter {
+    calls: Mutex<Vec<String>>,
+}
+
+impl IManifestWriterProtocol for RecordingWriter {
+    fn read_scripting_manifest(
+        &self,
+        file_path: FilePath,
+    ) -> Result<ScriptingManifest, AnimatorDomainError> {
+        self.calls
+            .lock()
+            .expect("lock")
+            .push(format!("read:{file_path}"));
+        Err(AnimatorDomainError::from(format!(
+            "stub: no scripting manifest at {file_path}"
+        )))
+    }
+
+    fn create_camera_manifest(
+        &self,
+        manifest: &AnimatorManifestVO,
+        _output_path: Option<&FilePath>,
+        _psd_path: Option<&FilePath>,
+        _run_timestamp: Option<&str>,
+    ) -> Result<FilePath, AnimatorDomainError> {
+        let psd_label = _psd_path.map(|p| p.value.clone()).unwrap_or_default();
+        self.calls.lock().expect("lock").push(format!(
+            "write:camera total={} psd={psd_label}",
+            manifest.total_frames
+        ));
+        Ok(FilePath::new("stub-camera-written.json".to_owned()))
+    }
+
+    fn create_brush_manifest(
+        &self,
+        manifest: &AnimatorManifestVO,
+        _output_path: Option<&FilePath>,
+        _psd_path: Option<&FilePath>,
+        _run_timestamp: Option<&str>,
+    ) -> Result<FilePath, AnimatorDomainError> {
+        let psd_label = _psd_path.map(|p| p.value.clone()).unwrap_or_default();
+        self.calls.lock().expect("lock").push(format!(
+            "write:brush total={} psd={psd_label}",
+            manifest.total_frames,
+        ));
+        Ok(FilePath::new("stub-brush-written.json".to_owned()))
+    }
+
+    fn create_drag_manifest(
+        &self,
+        manifest: &AnimatorManifestVO,
+        _output_path: Option<&FilePath>,
+        _psd_path: Option<&FilePath>,
+        _run_timestamp: Option<&str>,
+    ) -> Result<FilePath, AnimatorDomainError> {
+        let psd_label = _psd_path.map(|p| p.value.clone()).unwrap_or_default();
+        self.calls.lock().expect("lock").push(format!(
+            "write:drag total={} psd={psd_label}",
+            manifest.total_frames,
+        ));
+        Ok(FilePath::new("stub-drag-written.json".to_owned()))
+    }
+}
+
+/// Drag generator stub that returns an empty keyframe pair.
+#[derive(Debug, Default)]
+struct StubDrag;
+
+impl IDragPathGeneratorProtocol for StubDrag {
+    fn generate_drag_path(
+        &self,
+        _source_direction: SourceDirectionVO,
+        _target_bounds: psd_shared::taxonomy_common_vo::Rect2D,
+        _frame_range: FrameRangeVO,
+    ) -> (Vec<MotionKeyframeVO>, Vec<DragKeyframeVO>) {
+        (Vec::new(), Vec::new())
+    }
+}
+
+/// Brush generator stub that returns an empty keyframe pair.
+#[derive(Debug, Default)]
+struct StubBrush;
+
+impl IAnimateBrushProtocol for StubBrush {
+    fn generate_brush_path(
+        &self,
+        _layer_bounds: psd_shared::taxonomy_common_vo::Rect2D,
+        _frame_range: FrameRangeVO,
+    ) -> Result<(Vec<MotionKeyframeVO>, Vec<BrushKeyframeVO>), AnimatorDomainError> {
+        Ok((Vec::new(), Vec::new()))
+    }
+}
+
+fn none_layer_manifest(layers: i64, animation_type: &str) -> ScriptingManifest {
+    ScriptingManifest {
+        psd_path: Some("in.psd".to_owned()),
+        total_frames: 30,
+        fps: 30.0,
+        duration_seconds: 1.0,
+        layers: (0..layers)
+            .map(|i| psd_scripting::LayerManifest {
+                id: format!("layer-{i}"),
+                name: format!("Layer {i}"),
+                bounds: psd_shared::taxonomy_common_vo::Rect2D {
+                    x: 10.0,
+                    y: 20.0,
+                    width: 100.0,
+                    height: 50.0,
+                },
+                visible: true,
+                sequence_folder: format!("layer-{i}/"),
+                animation_type: animation_type.to_owned(),
+                motion: String::new(),
+                source_direction: "center".to_owned(),
+                visible_range: (0, 30),
+                duration: 0.0,
+                clip_duration: 0.0,
+                blend_mode: "normal".to_owned(),
+                mask_texture_path: None,
+            })
+            .collect(),
+    }
+}
+
+#[test]
+fn seam_delegation_builds_orchestrator_and_orchestrates() {
+    let writer = Arc::new(RecordingWriter::default());
+    let drag: Arc<dyn IDragPathGeneratorProtocol> = Arc::new(StubDrag);
+    let brush: Arc<dyn IAnimateBrushProtocol> = Arc::new(StubBrush);
+    let cap: Arc<dyn IAnimatorProtocol> =
+        Arc::new(AnimatorCapability::new(writer.clone(), drag, brush));
+    let orchestrator = AnimatorOrchestrator::new(writer.clone(), cap);
+
+    // `calculate_timeline` delegates to the injected brush/drag protocols,
+    // and sidecar writes delegate to the injected writer.
+    let manifest = none_layer_manifest(3, "none");
+    let animator_manifest = orchestrator
+        .calculate_timeline(&manifest)
+        .expect("calculate_timeline");
+    assert_eq!(animator_manifest.layers.len(), 3);
+
+    let psd = FilePath::new("in.psd".to_owned());
+    let written = writer
+        .create_camera_manifest(&animator_manifest, None, Some(&psd), None)
+        .expect("create_camera_manifest");
+    assert_eq!(written.value, "stub-camera-written.json");
+    let calls = writer.calls.lock().expect("lock");
+    assert_eq!(
+        calls.as_slice(),
+        &vec!["write:camera total=30 psd=in.psd".to_owned()]
+    );
+}
+
+/// S4(c): `build_animator_orchestrator` wires the default seams and
+/// `orchestrate` falls back to the manifest's `psd_path` when the
+/// request omits one.
+#[test]
+fn seam_delegation_orchestrate_falls_back_to_manifest_psd_path() {
+    let manifest = none_layer_manifest(1, "none");
+    let dir = tempfile::tempdir().expect("tempdir");
+    let input = dir.path().join("scripting-manifest.json");
+    std::fs::write(&input, manifest.to_json().expect("serialize")).expect("write input");
+    let output = dir.path().join("out.json");
+    let orchestrator = psd_animator::build_animator_orchestrator(None, None, None);
+    let written = orchestrator
+        .orchestrate(
+            FilePath::from(input.clone()),
+            Some(&FilePath::from(output.clone())),
+            None,
+        )
+        .expect("orchestrate");
+    // `orchestrate` persists the camera sidecar manifest; the path is renamed
+    // from the output stem to the camera stem.
+    let expected = dir.path().join("camera-manifest-out.json");
+    assert_eq!(written.value, expected.to_string_lossy().into_owned());
+    assert!(expected.exists());
+}
+
+/// Shared sink for progress callbacks, which are plain `fn` pointers.
+///
+/// Invariant: every callback test must consume via `take_progress_calls()`
+/// before any assert. When a future third user appears, serialize with a
+/// `#[serial]`-style guard.
+static PROGRESS_CALLS: Mutex<Vec<(i64, i64, String)>> = Mutex::new(Vec::new());
+
+fn record_progress(done: i64, total: i64, layer_id: &str) {
+    PROGRESS_CALLS
+        .lock()
+        .expect("lock")
+        .push((done, total, layer_id.to_owned()));
+}
+
+fn take_progress_calls() -> Vec<(i64, i64, String)> {
+    let mut calls = PROGRESS_CALLS.lock().expect("lock");
+    let out = calls.clone();
+    calls.clear();
+    out
+}
+
+/// B1: `execute(CalculateTimeline)` forwards `request.progress_callback`.
+#[test]
+fn execute_calculate_timeline_forwards_progress_callback() {
+    let container = psd_animator::AnimatorContainer::new();
+    let manifest = none_layer_manifest(3, "none");
+    let req = AnimatorRequestVO::new(AnimatorOperationVO::CalculateTimeline)
+        .with_scripting_manifest(manifest)
+        .with_progress_callback(record_progress);
+    let resp = container
+        .orchestrator()
+        .execute(req)
+        .expect("calculate with progress");
+    let animator = resp.animator_manifest.expect("animator manifest");
+    assert_eq!(animator.layers.len(), 3);
+    assert_eq!(
+        take_progress_calls(),
+        vec![
+            (1, 3, "layer-0".to_owned()),
+            (2, 3, "layer-1".to_owned()),
+            (3, 3, "layer-2".to_owned())
+        ]
+    );
+}
+
+/// B1: `execute(Orchestrate)` forwards `request.progress_callback`.
+#[test]
+fn execute_orchestrate_forwards_progress_callback() {
+    let container = psd_animator::AnimatorContainer::new();
+    let manifest = none_layer_manifest(2, "none");
+    let dir = tempfile::tempdir().expect("tempdir");
+    let input = dir.path().join("scripting-manifest.json");
+    std::fs::write(&input, manifest.to_json().expect("serialize")).expect("write input");
+    let output = dir.path().join("animator-manifest.json");
+
+    let req = AnimatorRequestVO::new(AnimatorOperationVO::Orchestrate)
+        .with_manifest_path(FilePath::from(input))
+        .with_output_path(FilePath::from(output.clone()))
+        .with_progress_callback(record_progress);
+    let resp = container
+        .orchestrator()
+        .execute(req)
+        .expect("orchestrate with progress");
+    assert_eq!(
+        resp.manifest_path.expect("path").value,
+        dir.path()
+            .join("camera-manifest.json")
+            .to_string_lossy()
+            .into_owned()
+    );
+    assert!(dir.path().join("camera-manifest.json").exists());
+    assert_eq!(
+        take_progress_calls(),
+        vec![(1, 2, "layer-0".to_owned()), (2, 2, "layer-1".to_owned())]
+    );
+}
+
+/// S4(a): the `motion_quality_issues` guard rejects stubs that emit
+/// non-finite keyframes.
+#[test]
+fn motion_quality_guard_rejects_bad_keyframes_from_brush_stub() {
+    #[derive(Debug, Default)]
+    struct BadBrush;
+    impl IAnimateBrushProtocol for BadBrush {
+        fn generate_brush_path(
+            &self,
+            _bounds: psd_shared::taxonomy_common_vo::Rect2D,
+            _range: FrameRangeVO,
+        ) -> Result<(Vec<MotionKeyframeVO>, Vec<BrushKeyframeVO>), AnimatorDomainError> {
+            Ok((
+                vec![MotionKeyframeVO::new(0, f64::NAN, 0.0, 1.0)],
+                Vec::new(),
+            ))
+        }
+    }
+
+    let writer = Arc::new(ManifestWriter::new());
+    let brush: Arc<dyn IAnimateBrushProtocol> = Arc::new(BadBrush);
+    let drag: Arc<dyn IDragPathGeneratorProtocol> = Arc::new(StubDrag);
+    let cap = Arc::new(AnimatorCapability::new(
+        writer.clone(),
+        drag.clone(),
+        brush.clone(),
+    ));
+    let orchestrator = AnimatorOrchestrator::new(writer.clone(), cap);
+
+    let mut manifest = none_layer_manifest(1, "brush");
+    manifest.layers[0].bounds = psd_shared::taxonomy_common_vo::Rect2D {
+        x: 0.0,
+        y: 0.0,
+        width: 100.0,
+        height: 100.0,
+    };
+    let err = orchestrator
+        .calculate_timeline(&manifest)
+        .expect_err("non-finite keyframes must fail");
+    assert!(err.to_string().contains("Motion quality check failed"));
+}

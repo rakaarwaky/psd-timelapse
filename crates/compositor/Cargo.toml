@@ -1,0 +1,36 @@
+[package]
+name = "psd-compositor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "L2 compositor crate: EffectCraft capability adapter for the System job pipeline (project setup, PSD media import, timeline, keyframes, camera) and zero GPU render dependencies"
+
+[dependencies]
+# Internal workspace members
+psd-shared.workspace = true
+psd-scripting.workspace = true
+psd-animator.workspace = true
+craft-psd.workspace = true
+
+# External dependencies
+image = "0.25"
+lru = "0.12"
+rayon.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+psd-scripting.workspace = true
+psd-animator.workspace = true
+psd-shared.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "bench_compositor_frame"
+harness = false

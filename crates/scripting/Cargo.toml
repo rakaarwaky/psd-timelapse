@@ -1,0 +1,27 @@
+[package]
+name = "psd-scripting"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "L1 scripting rule member: PSD reading on craft-psd, layer classification, sequential timeline calculation, and manifest serialization"
+
+[dependencies]
+craft-psd.workspace = true
+psd-shared.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+hex.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "bench_psd_read"
+harness = false
