@@ -17,6 +17,8 @@ ScriptingManifest → AnimatorOrchestrator::execute()
                  → read → calculate → write → AnimatorManifestVO JSON
 ```
 
+The former Python implementation and external parity baseline are no longer available. The frozen assertions in `the animator acceptance suite` are the current baseline; they do not establish parity for untested cases.
+
 ## Functional Requirements
 
 ### FR-ANIMATOR-001: Read and parse a scripting manifest
@@ -138,7 +140,7 @@ ScriptingManifest → AnimatorOrchestrator::execute()
 
 ### FR-ANIMATOR-004: Write the animator manifest
 
-**Description:** The crate shall serialize the `AnimatorManifestVO` to JSON (2-space indent, matching Python `AnimatorManifestVO.to_json()`) and write it to the resolved output path.
+**Description:** The crate shall serialize the `AnimatorManifestVO` to JSON (2-space indent, matching the schema asserted in `the animator acceptance suite`) and write it to the resolved output path.
 
 #### Business Logic
 
@@ -166,7 +168,7 @@ ScriptingManifest → AnimatorOrchestrator::execute()
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
-| FR-ANIMATOR-004 | Write manifests to directory, explicit file, and XDG default paths | All three paths produce valid JSON; schema matches Python output |
+| FR-ANIMATOR-004 | Write manifests to directory, explicit file, and XDG default paths | All three paths produce valid JSON; schema matches frozen assertions in `the animator acceptance suite` |
 
 #### Metric
 
@@ -208,7 +210,7 @@ ScriptingManifest → AnimatorOrchestrator::execute()
 
 | Target Metric | Value |
 |---------------|-------|
-| Easing parity | Within 1e-3 of Python reference values |
+| Easing parity | Within 1e-3 of the frozen reference values in `the animator acceptance suite` |
 
 ### FR-ANIMATOR-006: Build shared canvas mapping
 
