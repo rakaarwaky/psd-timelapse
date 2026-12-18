@@ -13,7 +13,7 @@ PSD file → ScriptingOrchestrator::execute()
           → validate → parse → classify → sequential timeline → manifest
 ```
 
-`ScriptingOrchestrator` is the only production agent entrypoint. `ScriptingContainer` wires `CapabilitiesCraftPsdAdapter`, `CapabilitiesLayerClassifier`, `CapabilitiesTimelineCalculator`, `CapabilitiesManifestWriter`, and `ScriptingCapability` into `ScriptingOrchestrator` for default composition, while L2/L3 composition roots may also inject custom protocols via `build_scripting_orchestrator(...)`, `ScriptingCapability::new(...)`, and `ScriptingOrchestrator::new(...)`.
+`ScriptingOrchestrator` is the only production agent entrypoint. `ScriptingContainer` wires `CapabilitiesPsdAdapter`, `CapabilitiesLayerClassifier`, `CapabilitiesTimelineCalculator`, `CapabilitiesManifestWriter`, and `ScriptingCapability` into `ScriptingOrchestrator` for default composition, while L2/L3 composition roots may also inject custom protocols via `build_scripting_orchestrator(...)`, `ScriptingCapability::new(...)`, and `ScriptingOrchestrator::new(...)`.
 
 ## Functional Requirements
 

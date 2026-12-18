@@ -107,7 +107,7 @@ crates/scripting/
 ├── src/
 │   ├── agent_scripting_orchestrator.rs
 │   ├── capabilities_scripting_runner.rs
-│   ├── capabilities_psdtools_adapter.rs   # renamed: capabilities_craft_psd_adapter.rs
+│   ├── capabilities_psd_adapter.rs
 │   ├── capabilities_layer_classifier.rs
 │   ├── capabilities_timeline_calculator.rs
 │   ├── capabilities_manifest_writer.rs
@@ -122,7 +122,7 @@ crates/scripting/
 │   └── lib.rs
 ├── tests/
 │   ├── contract_scripting_protocol.rs
-│   ├── unit_craft_psd_adapter.rs
+│   ├── unit_psd_adapter.rs
 │   ├── integration_scripting_runner.rs
 │   └── acceptance_manifest_schema.rs
 └── benches/
@@ -309,7 +309,7 @@ One engineer ~8–9 weeks; two engineers ~5 weeks.
 - `tracing` replaces `logging`; no import-time global-logger side-effect.
 
 ### 7.2 `scripting` (L1, port of `modules/scripting`)
-- `capabilities_craft_psd_adapter.rs` (renamed from `capabilities_psdtools_adapter.py`):
+- `capabilities_psd_adapter.rs` (renamed from `capabilities_psdtools_adapter.py`):
   `craft_psd::PsdFile`, `layer_tree`, `iter_layers`, `layer.rgba8()`,
   `layer_f32(i, canvas)`, `user_mask(i)`, `composite_rgba8`, `icc_profile`,
   `exif`, `xmp`, `adjustment(i)`, `type_layer(i)`, `smart_object(i)`,
@@ -536,8 +536,8 @@ Shared foundation (path-deps pinned to `rev`): `craft-psd`,
 3. Port `modules/scripting` → `scripting` (flat `capabilities_*`,
    `agent_*_orchestrator`, `contract_*`, `taxonomy_*`, `utility_*`) on
    top of `craft-psd`; rename `capabilities_psdtools_adapter.rs` →
-   `capabilities_craft_psd_adapter.rs`.
-4. Write `crates/scripting/tests/unit_craft_psd_adapter.rs` and
+   `capabilities_psd_adapter.rs`.
+4. Write `crates/scripting/tests/unit_psd_adapter.rs` and
    `crates/scripting/tests/acceptance_manifest_schema.rs`: for every
    `fixtures/*.psd`, assert that the Rust layer tree + per-layer
    `rgba8()` hashes match the Python `psd-tools` output and that the
