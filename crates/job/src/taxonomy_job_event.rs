@@ -2,8 +2,7 @@
 //!
 //! AES705: events are immutable, carry VO payload fields only.
 
-use crate::taxonomy_job_identity::{JobDurationVO, JobErrorDetailVO, JobId};
-use crate::taxonomy_job_vo::JobStatusVO;
+use crate::taxonomy_job_vo::{JobDurationVO, JobErrorDetailVO, JobId, JobStatusVO};
 
 /// Emitted when a new job is created and added to the registry.
 #[derive(Debug, Clone, PartialEq, Eq)]

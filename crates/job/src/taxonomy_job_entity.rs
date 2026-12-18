@@ -5,10 +5,9 @@
 
 use psd_shared::taxonomy_common_vo::Uuid as SharedUuid;
 
-use crate::taxonomy_job_identity::{
-    JobErrorDetailVO, JobId, InputPathVO, OutputPathVO,
+use crate::taxonomy_job_vo::{
+    JobConfigVO, JobErrorDetailVO, JobId, InputPathVO, JobProgressVO, JobStatusVO, OutputPathVO,
 };
-use crate::taxonomy_job_vo::{JobConfigVO, JobProgressVO, JobStatusVO};
 
 /// A Job entity: the central domain object representing a single job execution.
 #[derive(Debug, Clone)]

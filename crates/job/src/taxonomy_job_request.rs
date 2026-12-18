@@ -3,7 +3,7 @@
 //! AES707: request enums carry VO payload fields in their variants and
 //! expose a named constructor per verb so callers never build the enum by hand.
 
-use crate::taxonomy_job_identity::JobId;
+use crate::taxonomy_job_vo::JobId;
 use crate::taxonomy_job_vo::JobOperationVO;
 
 /// Inbound request for a Job aggregate operation.

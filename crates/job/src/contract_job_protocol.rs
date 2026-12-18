@@ -6,7 +6,7 @@
 //! units, so the shared [`JobRegistry`] travels through each call: the agent
 //! owns it and passes it down.
 
-use crate::taxonomy_job_identity::JobId;
+use crate::taxonomy_job_vo::JobId;
 
 use crate::taxonomy_job_error::JobError;
 use crate::taxonomy_job_request::JobRequestVO;

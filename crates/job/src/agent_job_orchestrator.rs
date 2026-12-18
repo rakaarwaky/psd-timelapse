@@ -10,7 +10,7 @@ use crate::contract_job_protocol::{
     IJobCancelProtocol, IJobListProtocol, IJobRunProtocol, IJobStatusProtocol,
 };
 use crate::taxonomy_job_error::JobError;
-use crate::taxonomy_job_identity::JobId;
+use crate::taxonomy_job_vo::JobId;
 use crate::taxonomy_job_request::JobRequestVO;
 use crate::taxonomy_job_response::JobResponseVO;
 use crate::taxonomy_job_vo::{

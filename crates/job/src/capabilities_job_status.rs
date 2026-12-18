@@ -4,7 +4,7 @@
 
 use crate::contract_job_protocol::IJobStatusProtocol;
 use crate::taxonomy_job_error::JobError;
-use crate::taxonomy_job_identity::JobId;
+use crate::taxonomy_job_vo::JobId;
 use crate::taxonomy_job_vo::{JobProgressVO, JobRegistry, JobStatusVO};
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
