@@ -32,6 +32,8 @@ The Rust workspace now carries the full PSD-to-MP4 pipeline: shared kernel, scri
 
 ### PR-PSD-004: cli
 
+Scope change: standalone render, scripting, animator, account and studio commands and JSON output were removed; scripting and animator remain debug subcommands. Job execution is not yet implemented.
+
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
 | Priority     | P1                                        |

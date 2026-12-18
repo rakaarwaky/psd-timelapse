@@ -97,7 +97,7 @@ fn render_response(response: JobResponseVO) {
     match response {
         JobResponseVO::RunCreated(run) => {
             eprintln!(
-                "job {} started\n  input:  {}\n  output: {}",
+                "job {} queued (render execution not yet implemented)\n  input:  {}\n  output: {}",
                 run.job_id, run.input_path.0, run.output_path.0
             );
         }

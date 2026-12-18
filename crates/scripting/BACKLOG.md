@@ -22,7 +22,7 @@ In Progress: None. Blocked: None.
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | Ported `CapabilitiesPsdAdapter` on `craft-psd` with per-instance `(path, mtime)` cache, group bounding-box union, `MAX_LAYER_RASTER_PIXELS` raster budget guard, 2x2 covariance PCA orientation, and fixture parity tests against `fixtures/{empty,corrupt,fx-hoodie,sycan-front-shirt,sycan-pants}.psd`. |
+| Done | Ported `CapabilitiesPsdAdapter` on `craft-psd` with per-instance `(path, mtime)` cache, group bounding-box union, `MAX_LAYER_RASTER_PIXELS` raster budget guard, 2x2 covariance PCA orientation, and fixture parity tests against `fixtures/{empty,corrupt,fixture-simple,fixture-complex}.psd`. |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-12-13 |
