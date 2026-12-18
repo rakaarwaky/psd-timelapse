@@ -2,11 +2,9 @@
 //! Also defines the single-entry-point request/response envelopes for the
 //! Animator aggregate's `execute` method (AES402).
 
-use std::collections::HashMap;
 use std::fmt;
 
-use psd_scripting::ScriptingManifest;
-use psd_shared::taxonomy_common_vo::{FilePath, Rect2D};
+use psd_shared::taxonomy_common_vo::FilePath;
 use serde::{Deserialize, Serialize};
 
 /// Progress callback reporting `(done, total, layer_id)` to the caller.

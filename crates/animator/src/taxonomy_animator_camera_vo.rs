@@ -356,7 +356,6 @@ pub fn as_float(value: Option<&Value>, default: f32) -> f32 {
     }
 }
 
-#[allow(dead_code)]
 fn default_plane_center() -> Vector3 {
     DEFAULT_PLANE_CENTER
 }

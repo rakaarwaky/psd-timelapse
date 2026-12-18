@@ -6,9 +6,6 @@
 //! it); the remaining traits are the per-capability seams injected into
 //! `ScriptingCapability` and `ScriptingOrchestrator`.
 
-use std::collections::HashMap;
-use std::str::FromStr;
-
 use psd_shared::taxonomy_common_vo::{Duration, FilePath, FrameRate};
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 
@@ -17,7 +14,7 @@ use crate::taxonomy_scripting_entity::TimelineEntity;
 use crate::taxonomy_scripting_error::ScriptingError;
 use crate::taxonomy_scripting_vo::{
     LayerClassificationVO, LayerVO, ManifestContextVO, MotionAxis, PsdInfoVO, RevealStyleVO,
-    StageProgressCallback, TimelineAction, TimelineConfigVO,
+    StageProgressCallback, TimelineConfigVO,
 };
 
 /// Contract for extracting and classifying PSD layers (FR-SCRIPTING-002).
@@ -38,35 +35,7 @@ pub trait ILayerClassifierProtocol: Send + Sync {
     fn classify_layers(
         &self,
         layers: &[LayerVO],
-    ) -> Result<Vec<LayerClassificationVO>, ScriptingError> {
-        let mut last_source: HashMap<MotionAxis, String> = HashMap::new();
-        let mut results = Vec::with_capacity(layers.len());
-
-        for layer in layers {
-            let mut classification = self.classify_layer(layer);
-            if classification.reveal_style == RevealStyleVO::None {
-                classification.motion.clear();
-                classification.source_direction.clear();
-                results.push(classification);
-                continue;
-            }
-
-            if classification.motion.is_empty() {
-                classification.motion = "vertical".to_owned();
-            }
-            let axis = MotionAxis::from_str(&classification.motion)
-                .map_err(ScriptingError::layer_classification)?;
-            classification.source_direction = self.resolve_source_direction(
-                layer,
-                axis,
-                last_source.get(&axis).map(String::as_str),
-            );
-            last_source.insert(axis, classification.source_direction.clone());
-            results.push(classification);
-        }
-
-        Ok(results)
-    }
+    ) -> Result<Vec<LayerClassificationVO>, ScriptingError>;
 }
 
 /// Protocol for the PSD operations required by the active Scripting agent (FR-SCRIPTING-001).
@@ -128,65 +97,5 @@ pub trait ITimelineCalculatorProtocol: Send + Sync {
         layers: &[LayerVO],
         classifications: &[LayerClassificationVO],
         config: Option<TimelineConfigVO>,
-    ) -> Result<TimelineEntity, ScriptingError> {
-        use crate::taxonomy_scripting_constant::{
-            INTRO_DURATION, INTRO_ZOOM_DURATION, OUTRO_DURATION,
-        };
-        let resolved_config = config.unwrap_or_default();
-        let mut ordered_layers: Vec<LayerVO> = layers.to_vec();
-        ordered_layers.sort_by_key(|layer| layer.z_layer.rank());
-
-        let mut actions = Vec::with_capacity(ordered_layers.len());
-        let mut animated_remaining = classifications
-            .iter()
-            .filter(|c| c.reveal_style != RevealStyleVO::None)
-            .count();
-        let has_animated = animated_remaining > 0;
-        let mut current_time = if has_animated {
-            INTRO_DURATION + INTRO_ZOOM_DURATION
-        } else {
-            0.0
-        };
-
-        for (layer, classification) in ordered_layers.iter().zip(classifications.iter()) {
-            let mut duration = 0.0;
-            let mut clip_duration = 0.0;
-            if classification.reveal_style != RevealStyleVO::None {
-                duration = self
-                    .calculate_duration(classification.reveal_style)
-                    .seconds;
-                clip_duration = self
-                    .calculate_clip_duration(classification.reveal_style)
-                    .seconds;
-                animated_remaining = animated_remaining.saturating_sub(1);
-            }
-
-            actions.push(TimelineAction {
-                layer_id: layer.layer_id.value.clone(),
-                start_time: current_time,
-                duration,
-                reveal_style: classification.reveal_style,
-                motion: classification.motion.clone(),
-                source_direction: classification.source_direction.clone(),
-                clip_duration,
-            });
-
-            current_time += duration + clip_duration;
-            if duration > 0.0 && animated_remaining > 0 {
-                current_time += resolved_config.hold_after_reveal.max(0.0);
-            }
-        }
-
-        let total_duration = if has_animated {
-            current_time + OUTRO_DURATION
-        } else {
-            INTRO_DURATION
-        };
-
-        Ok(TimelineEntity::new(
-            Some(FrameRate::new(resolved_config.fps)),
-            Some(Duration::from_seconds(total_duration)),
-            actions,
-        ))
-    }
+    ) -> Result<TimelineEntity, ScriptingError>;
 }

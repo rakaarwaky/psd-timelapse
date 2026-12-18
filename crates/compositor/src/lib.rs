@@ -52,8 +52,6 @@ pub use contract_compositor_protocol::{
     ICompositorProtocol,
 };
 
-#[allow(dead_code)]
-mod __legacy_compositor_capabilities_not_wired {}
 pub use root_compositor_container::CompositorContainer;
 pub use taxonomy_compositor_blend_vo::blend_nonnormal;
 pub use taxonomy_compositor_cache_vo::ByteBoundedLru;

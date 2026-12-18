@@ -241,6 +241,38 @@ impl ILayerClassifierProtocol for StubClassifier {
             "bottom".to_owned()
         }
     }
+
+    fn classify_layers(
+        &self,
+        layers: &[LayerVO],
+    ) -> Result<Vec<LayerClassificationVO>, ScriptingError> {
+        let mut last_source: HashMap<MotionAxis, String> = HashMap::new();
+        let mut results = Vec::with_capacity(layers.len());
+        for layer in layers {
+            let mut classification = self.classify_layer(layer);
+            if classification.reveal_style == RevealStyleVO::None {
+                classification.motion.clear();
+                classification.source_direction.clear();
+                results.push(classification);
+                continue;
+            }
+            if classification.motion.is_empty() {
+                classification.motion = "vertical".to_owned();
+            }
+            let axis = classification
+                .motion
+                .parse::<MotionAxis>()
+                .map_err(ScriptingError::layer_classification)?;
+            classification.source_direction = self.resolve_source_direction(
+                layer,
+                axis,
+                last_source.get(&axis).map(String::as_str),
+            );
+            last_source.insert(axis, classification.source_direction.clone());
+            results.push(classification);
+        }
+        Ok(results)
+    }
 }
 
 struct StubEmptyPsdInput;

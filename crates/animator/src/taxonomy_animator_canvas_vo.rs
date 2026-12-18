@@ -3,11 +3,9 @@
 //! Provides deterministic PSD-native-to-output-canvas transformations for layer
 //! keyframes, brush/cursor overlays, and camera projection.
 
-use psd_shared::Vector3;
 use serde::{Deserialize, Serialize};
 
-use crate::taxonomy_animator_camera_vo::CameraState;
-use crate::taxonomy_animator_constant::{CANONICAL_ANIMATOR_WIDTH};
+use crate::taxonomy_animator_constant::CANONICAL_ANIMATOR_WIDTH;
 
 /// Shared native-scene to output transform for artwork and interaction overlays.
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Serialize, Deserialize)]

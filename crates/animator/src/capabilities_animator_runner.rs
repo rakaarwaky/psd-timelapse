@@ -378,15 +378,23 @@ fn keyframe_from_camera_state(
     framing: &CameraFramingConfig,
 ) -> CameraKeyframe {
     let zoom = framing.camera_distance / camera_state.position.z.max(1e-6);
+    let clamped_zoom = zoom.clamp(1e-6, f32::MAX);
     CameraKeyframe::new(
         frame_index,
         camera_state.target.x,
         camera_state.target.y,
         0.0,
         0.0,
-        zoom.clamp(1e-6, f32::MAX),
+        clamped_zoom,
     )
-    .expect("zoom clamped to positive finite")
+    .unwrap_or_else(|_| CameraKeyframe {
+        frame_index,
+        pan_x: camera_state.target.x,
+        pan_y: camera_state.target.y,
+        tilt: 0.0,
+        orientation: 0.0,
+        zoom: 1.0,
+    })
 }
 
 /// Convert a sampled `CameraState` into a `CameraTransformKeyframe` carrying

@@ -280,7 +280,6 @@ struct BrushManifest {
 }
 
 #[derive(Debug)]
-#[allow(dead_code)]
 struct BrushLayerManifest {
     layer_id: String,
     name: String,

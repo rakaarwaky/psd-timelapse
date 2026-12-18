@@ -1,11 +1,15 @@
 //! Layer classification capability for the active Scripting pipeline.
 
+use std::collections::HashMap;
+use std::str::FromStr;
+
 use psd_shared::utility_common_layer_name::is_fx_layer;
 
 use crate::contract_scripting_protocol::ILayerClassifierProtocol;
 use crate::taxonomy_scripting_constant::{
     DIAGONAL_ANGLE_TOLERANCE, HORIZONTAL_ASPECT_RATIO_THRESHOLD, VERTICAL_ASPECT_RATIO_THRESHOLD,
 };
+use crate::taxonomy_scripting_error::ScriptingError;
 use crate::taxonomy_scripting_vo::{
     LayerClassificationVO, LayerVO, MotionAxis, RevealStyleVO, ZLayer,
 };
@@ -64,6 +68,39 @@ impl ILayerClassifierProtocol for CapabilitiesLayerClassifier {
                 }
             }
         }
+    }
+
+    fn classify_layers(
+        &self,
+        layers: &[LayerVO],
+    ) -> Result<Vec<LayerClassificationVO>, ScriptingError> {
+        let mut last_source: HashMap<MotionAxis, String> = HashMap::new();
+        let mut results = Vec::with_capacity(layers.len());
+
+        for layer in layers {
+            let mut classification = self.classify_layer(layer);
+            if classification.reveal_style == RevealStyleVO::None {
+                classification.motion.clear();
+                classification.source_direction.clear();
+                results.push(classification);
+                continue;
+            }
+
+            if classification.motion.is_empty() {
+                classification.motion = "vertical".to_owned();
+            }
+            let axis = MotionAxis::from_str(&classification.motion)
+                .map_err(ScriptingError::layer_classification)?;
+            classification.source_direction = self.resolve_source_direction(
+                layer,
+                axis,
+                last_source.get(&axis).map(String::as_str),
+            );
+            last_source.insert(axis, classification.source_direction.clone());
+            results.push(classification);
+        }
+
+        Ok(results)
     }
 }
 
