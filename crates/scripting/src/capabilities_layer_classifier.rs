@@ -11,7 +11,7 @@ use crate::taxonomy_scripting_constant::{
 };
 use crate::taxonomy_scripting_error::ScriptingError;
 use crate::taxonomy_scripting_vo::{
-    LayerClassificationVO, LayerVO, MotionAxis, RevealStyleVO, ZLayer,
+    LayerClassificationVO, LayerVO, MotionAxis, RevealStyleVO, SourceDirection, ZLayer,
 };
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
@@ -54,17 +54,17 @@ impl ILayerClassifierProtocol for CapabilitiesLayerClassifier {
         &self,
         layer: &LayerVO,
         axis: MotionAxis,
-        previous: Option<&str>,
-    ) -> String {
+        previous: Option<SourceDirection>,
+    ) -> SourceDirection {
         let name = layer.display_name().to_lowercase();
         match axis {
             MotionAxis::Horizontal => Self::resolve_horizontal_direction(&name, previous),
             MotionAxis::Vertical => Self::resolve_vertical_direction(&name, previous),
             MotionAxis::Diagonal => {
-                if previous == Some("bottom-left") {
-                    "bottom-right".to_owned()
+                if previous == Some(SourceDirection::BottomLeft) {
+                    SourceDirection::BottomRight
                 } else {
-                    "bottom-left".to_owned()
+                    SourceDirection::BottomLeft
                 }
             }
         }
@@ -74,14 +74,14 @@ impl ILayerClassifierProtocol for CapabilitiesLayerClassifier {
         &self,
         layers: &[LayerVO],
     ) -> Result<Vec<LayerClassificationVO>, ScriptingError> {
-        let mut last_source: HashMap<MotionAxis, String> = HashMap::new();
+        let mut last_source: HashMap<MotionAxis, SourceDirection> = HashMap::new();
         let mut results = Vec::with_capacity(layers.len());
 
         for layer in layers {
             let mut classification = self.classify_layer(layer);
             if classification.reveal_style == RevealStyleVO::None {
                 classification.motion.clear();
-                classification.source_direction.clear();
+                classification.source_direction = SourceDirection::Center;
                 results.push(classification);
                 continue;
             }
@@ -91,12 +91,9 @@ impl ILayerClassifierProtocol for CapabilitiesLayerClassifier {
             }
             let axis = MotionAxis::from_str(&classification.motion)
                 .map_err(ScriptingError::layer_classification)?;
-            classification.source_direction = self.resolve_source_direction(
-                layer,
-                axis,
-                last_source.get(&axis).map(String::as_str),
-            );
-            last_source.insert(axis, classification.source_direction.clone());
+            classification.source_direction =
+                self.resolve_source_direction(layer, axis, last_source.get(&axis).copied());
+            last_source.insert(axis, classification.source_direction);
             results.push(classification);
         }
 
@@ -119,7 +116,7 @@ impl CapabilitiesLayerClassifier {
             reveal_style: RevealStyleVO::None,
             reason: "FX layer (always-on, no motion)".to_owned(),
             motion: String::new(),
-            source_direction: String::new(),
+            source_direction: SourceDirection::Center,
         }
     }
 
@@ -129,7 +126,7 @@ impl CapabilitiesLayerClassifier {
             reveal_style: RevealStyleVO::None,
             reason: "Background layer (lowest z-order)".to_owned(),
             motion: String::new(),
-            source_direction: String::new(),
+            source_direction: SourceDirection::Center,
         }
     }
 
@@ -149,16 +146,20 @@ impl CapabilitiesLayerClassifier {
                 reveal_style: RevealStyleVO::Brush,
                 reason: "Vertical semantic side artwork".to_owned(),
                 motion: "vertical".to_owned(),
-                source_direction: "top".to_owned(),
+                source_direction: SourceDirection::Top,
             });
         }
-        let direction = if is_right_side { "right" } else { "left" };
+        let direction = if is_right_side {
+            SourceDirection::Right
+        } else {
+            SourceDirection::Left
+        };
         Some(LayerClassificationVO {
             category: name.to_owned(),
             reveal_style: RevealStyleVO::Brush,
             reason: "Horizontal semantic side artwork".to_owned(),
             motion: "horizontal".to_owned(),
-            source_direction: direction.to_owned(),
+            source_direction: direction,
         })
     }
 
@@ -185,7 +186,7 @@ impl CapabilitiesLayerClassifier {
                 reveal_style: RevealStyleVO::Brush,
                 reason: "Vertical elongated artwork".to_owned(),
                 motion: "vertical".to_owned(),
-                source_direction: "top".to_owned(),
+                source_direction: SourceDirection::Top,
             };
         }
         Self::drag_result(name)
@@ -198,20 +199,20 @@ impl CapabilitiesLayerClassifier {
                 reveal_style: RevealStyleVO::Brush,
                 reason: "Horizontal elongated artwork".to_owned(),
                 motion: "horizontal".to_owned(),
-                source_direction: "left".to_owned(),
+                source_direction: SourceDirection::Left,
             };
         }
         let source = if angle <= 90.0 {
-            "bottom-left"
+            SourceDirection::BottomLeft
         } else {
-            "bottom-right"
+            SourceDirection::BottomRight
         };
         LayerClassificationVO {
             category: name.to_owned(),
             reveal_style: RevealStyleVO::Brush,
             reason: "Diagonal elongated artwork".to_owned(),
             motion: "diagonal".to_owned(),
-            source_direction: source.to_owned(),
+            source_direction: source,
         }
     }
 
@@ -222,38 +223,44 @@ impl CapabilitiesLayerClassifier {
             reason: "Standard artwork element".to_owned(),
             motion: "vertical".to_owned(),
             source_direction: if name.contains("center") {
-                "bottom".to_owned()
+                SourceDirection::Bottom
             } else {
-                "top".to_owned()
+                SourceDirection::Top
             },
         }
     }
 
-    fn resolve_horizontal_direction(name: &str, previous: Option<&str>) -> String {
+    fn resolve_horizontal_direction(
+        name: &str,
+        previous: Option<SourceDirection>,
+    ) -> SourceDirection {
         if name.contains("right") {
-            return "right".to_owned();
+            return SourceDirection::Right;
         }
         if name.contains("left") {
-            return "left".to_owned();
+            return SourceDirection::Left;
         }
-        if previous == Some("left") {
-            "right".to_owned()
+        if previous == Some(SourceDirection::Left) {
+            SourceDirection::Right
         } else {
-            "left".to_owned()
+            SourceDirection::Left
         }
     }
 
-    fn resolve_vertical_direction(name: &str, previous: Option<&str>) -> String {
+    fn resolve_vertical_direction(
+        name: &str,
+        previous: Option<SourceDirection>,
+    ) -> SourceDirection {
         if name.contains("center") || name.contains("bottom") {
-            return "bottom".to_owned();
+            return SourceDirection::Bottom;
         }
         if name.contains("top") {
-            return "top".to_owned();
+            return SourceDirection::Top;
         }
-        if previous == Some("bottom") {
-            "top".to_owned()
+        if previous == Some(SourceDirection::Bottom) {
+            SourceDirection::Top
         } else {
-            "bottom".to_owned()
+            SourceDirection::Bottom
         }
     }
 }

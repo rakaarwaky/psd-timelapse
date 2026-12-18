@@ -13,7 +13,7 @@ use crate::taxonomy_scripting_entity::TimelineEntity;
 use crate::taxonomy_scripting_error::ScriptingError;
 use crate::taxonomy_scripting_vo::{
     LayerClassificationVO, LayerVO, ManifestContextVO, MotionAxis, PsdInfoVO, RevealStyleVO,
-    ScriptingManifest, StageProgressCallback, TimelineConfigVO,
+    ScriptingManifest, SourceDirection, StageProgressCallback, TimelineConfigVO,
 };
 
 /// Contract for extracting and classifying PSD layers (FR-SCRIPTING-002).
@@ -26,8 +26,8 @@ pub trait ILayerClassifierProtocol: Send + Sync {
         &self,
         layer: &LayerVO,
         axis: MotionAxis,
-        previous: Option<&str>,
-    ) -> String;
+        previous: Option<SourceDirection>,
+    ) -> SourceDirection;
 
     /// Classify ordered layers deterministically, tracking per-axis source direction
     /// so sequential layers alternate rather than repeat the same side (FR-SCRIPTING-002).

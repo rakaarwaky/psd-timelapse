@@ -159,11 +159,7 @@ impl CapabilitiesManifestWriter {
                 Self::animated_window(actions, fps)
             };
 
-        let source_direction = if first.source_direction.is_empty() {
-            "center".to_owned()
-        } else {
-            first.source_direction.clone()
-        };
+        let source_direction = first.source_direction.as_str().to_owned();
 
         let name = context
             .names

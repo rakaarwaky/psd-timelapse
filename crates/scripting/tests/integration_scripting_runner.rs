@@ -9,8 +9,8 @@ use psd_scripting::{
     ILayerClassifierProtocol, IManifestWriterProtocol, ITimelineCalculatorProtocol,
     LayerClassificationVO, LayerId, LayerVO, ManifestContextVO, MotionAxis, RevealStyleVO,
     ScriptingAggregate, ScriptingContainer, ScriptingError, ScriptingManifest,
-    ScriptingOperationVO, ScriptingRequestVO, StageProgressCallback, TimelineAction,
-    TimelineConfigVO, TimelineEntity, ZLayer,
+    ScriptingOperationVO, ScriptingRequestVO, SourceDirection, StageProgressCallback,
+    TimelineAction, TimelineConfigVO, TimelineEntity, ZLayer,
 };
 use psd_shared::taxonomy_common_vo::{BlendMode, Bounds, Duration, FrameRate, Opacity, Rect2D};
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
@@ -124,13 +124,10 @@ fn integration_aggregate_executes_all_six_operations() {
     });
 
     let orch_out = dir.path().join("orchestrated-manifest.json");
-    let orch_resp = orchestrator
-        .execute(
-            ScriptingRequestVO::orchestrate(psd)
-                .with_output_path(ManifestPathVO::new(orch_out.to_string_lossy().into_owned()))
-                .with_stage_progress(callback),
-        )
-        .expect("orchestrate");
+    let mut orch_req = ScriptingRequestVO::orchestrate(psd);
+    orch_req.stage_progress = Some(callback);
+    orch_req.output_path = Some(ManifestPathVO::new(orch_out.to_string_lossy().into_owned()));
+    let orch_resp = orchestrator.execute(orch_req).expect("orchestrate");
     let orch_path = orch_resp.manifest_path.expect("manifest_path");
     let parsed = ScriptingManifest::from_file(&orch_path.value).expect("parse manifest");
     assert_eq!(parsed.layers.len(), 3);
@@ -213,7 +210,7 @@ fn integration_directory_output_path_and_trailing_slash_create_named_manifest() 
 
 struct StubClassifier {
     motion: String,
-    source_direction: String,
+    source_direction: SourceDirection,
 }
 
 impl ILayerClassifierProtocol for StubClassifier {
@@ -223,7 +220,7 @@ impl ILayerClassifierProtocol for StubClassifier {
             reveal_style: RevealStyleVO::Brush,
             reason: "stub".to_owned(),
             motion: self.motion.clone(),
-            source_direction: self.source_direction.clone(),
+            source_direction: self.source_direction,
         }
     }
 
@@ -231,12 +228,12 @@ impl ILayerClassifierProtocol for StubClassifier {
         &self,
         _layer: &LayerVO,
         _axis: MotionAxis,
-        previous: Option<&str>,
-    ) -> String {
-        if previous == Some("bottom") {
-            "top".to_owned()
+        previous: Option<SourceDirection>,
+    ) -> SourceDirection {
+        if previous == Some(SourceDirection::Bottom) {
+            SourceDirection::Top
         } else {
-            "bottom".to_owned()
+            SourceDirection::Bottom
         }
     }
 
@@ -244,13 +241,13 @@ impl ILayerClassifierProtocol for StubClassifier {
         &self,
         layers: &[LayerVO],
     ) -> Result<Vec<LayerClassificationVO>, ScriptingError> {
-        let mut last_source: HashMap<MotionAxis, String> = HashMap::new();
+        let mut last_source: HashMap<MotionAxis, SourceDirection> = HashMap::new();
         let mut results = Vec::with_capacity(layers.len());
         for layer in layers {
             let mut classification = self.classify_layer(layer);
             if classification.reveal_style == RevealStyleVO::None {
                 classification.motion.clear();
-                classification.source_direction.clear();
+                classification.source_direction = SourceDirection::Center;
                 results.push(classification);
                 continue;
             }
@@ -261,12 +258,9 @@ impl ILayerClassifierProtocol for StubClassifier {
                 .motion
                 .parse::<MotionAxis>()
                 .map_err(ScriptingError::layer_classification)?;
-            classification.source_direction = self.resolve_source_direction(
-                layer,
-                axis,
-                last_source.get(&axis).map(String::as_str),
-            );
-            last_source.insert(axis, classification.source_direction.clone());
+            classification.source_direction =
+                self.resolve_source_direction(layer, axis, last_source.get(&axis).copied());
+            last_source.insert(axis, classification.source_direction);
             results.push(classification);
         }
         Ok(results)
@@ -283,18 +277,18 @@ fn integration_stub_classifier_defaults_empty_motion_alternates_and_rejects_inva
     // classify_layers now lives on ILayerClassifierProtocol (default impl).
     let stub: Arc<dyn ILayerClassifierProtocol> = Arc::new(StubClassifier {
         motion: String::new(),
-        source_direction: String::new(),
+        source_direction: SourceDirection::Bottom,
     });
     let res = stub.classify_layers(&layers).expect("classify with stub");
     assert_eq!(res[0].motion, "vertical");
-    assert_eq!(res[0].source_direction, "bottom");
+    assert_eq!(res[0].source_direction, SourceDirection::Bottom);
     assert_eq!(res[1].motion, "vertical");
-    assert_eq!(res[1].source_direction, "top");
+    assert_eq!(res[1].source_direction, SourceDirection::Top);
 
     // Invalid motion returns ScriptingError::LayerClassification.
     let bad_stub: Arc<dyn ILayerClassifierProtocol> = Arc::new(StubClassifier {
         motion: "spiral".to_owned(),
-        source_direction: "top".to_owned(),
+        source_direction: SourceDirection::Top,
     });
     let err = bad_stub.classify_layers(&layers).unwrap_err();
     assert!(matches!(err, ScriptingError::LayerClassification { .. }));
@@ -348,7 +342,7 @@ fn integration_manifest_writer_edge_cases_and_manifest_io_helpers() {
                 duration: 1.5,
                 reveal_style: RevealStyleVO::Brush,
                 motion: "horizontal".to_owned(),
-                source_direction: "left".to_owned(),
+                source_direction: SourceDirection::Left,
                 clip_duration: 0.25,
             },
             TimelineAction {
@@ -357,7 +351,7 @@ fn integration_manifest_writer_edge_cases_and_manifest_io_helpers() {
                 duration: 2.0,
                 reveal_style: RevealStyleVO::Brush,
                 motion: "horizontal".to_owned(),
-                source_direction: "left".to_owned(),
+                source_direction: SourceDirection::Left,
                 clip_duration: 0.5,
             },
         ],
