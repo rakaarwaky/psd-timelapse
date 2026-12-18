@@ -52,7 +52,7 @@ In Progress: None. Blocked: None.
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | Ported `CapabilitiesScriptingManifestWriter`, `ScriptingManifest`, and `LayerManifest` with JSON schema parity against Python `ScriptingManifest` output and XDG default/directory/explicit path resolution. |
+| Done | Ported `CapabilitiesManifestWriter`, `ScriptingManifest`, and `LayerManifest` with JSON schema parity against Python `ScriptingManifest` output and XDG default/directory/explicit path resolution. |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-12-13 |

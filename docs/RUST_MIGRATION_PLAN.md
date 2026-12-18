@@ -110,7 +110,7 @@ crates/scripting/
 │   ├── capabilities_psdtools_adapter.rs   # renamed: capabilities_craft_psd_adapter.rs
 │   ├── capabilities_layer_classifier.rs
 │   ├── capabilities_timeline_calculator.rs
-│   ├── capabilities_scripting_manifest_writer.rs
+│   ├── capabilities_manifest_writer.rs
 │   ├── contract_scripting_protocol.rs
 │   ├── contract_scripting_aggregate.rs
 │   ├── taxonomy_scripting_vo.rs
@@ -318,7 +318,7 @@ One engineer ~8–9 weeks; two engineers ~5 weeks.
   text / smart-object / group, over `LayerRecord` + `LayerNode`.
 - `capabilities_timeline_calculator.rs`: maps `AnimationResource` +
   `TimelineInfo` into `craft_timeline::TimelineModel`.
-- `capabilities_scripting_manifest_writer.rs`: JSON identical to the Python
+- `capabilities_manifest_writer.rs`: JSON identical to the Python
   `ScriptingManifest` schema (parity-checked).
 - `utility_scripting_geometry.rs`: byte-budget guard
   (`MAX_LAYER_RASTER_PIXELS`), bbox/alpha math (taxonomy imports only).
