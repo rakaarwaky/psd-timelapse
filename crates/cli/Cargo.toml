@@ -14,7 +14,7 @@ thiserror.workspace = true
 
 [[bin]]
 name = "psd-timelapse"
-path = "src/root_cli_main_entry.rs"
+path = "../root_cli_main_entry.rs"
 
 [lints]
 workspace = true

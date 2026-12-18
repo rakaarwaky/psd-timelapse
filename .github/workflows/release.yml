@@ -207,22 +207,13 @@ jobs:
       - name: Set up Rust toolchain
         uses: ./.github/actions/setup-psd-env
 
-      - name: Build source distribution
+      - name: Build release binary
         run: cargo build --release --workspace
-          # In a full Rust-only release pipeline, `cargo build --release` produces
-          # the binary artifacts directly. The provenance job attests to the
-          # release binaries, not a Python wheel.
 
       - uses: actions/upload-artifact@v7
         with:
           name: psd-timelapse-dist
-          path: |
-            target/release/psd-timelapse
-            target/release/psd-animator
-            target/release/psd-compositor
-            target/release/psd-scripting
-            target/release/psd-shared
-            target/release/psd-workspace
+          path: target/release/psd-timelapse
 
   smoke-test:
     name: Smoke test binary
@@ -232,11 +223,6 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: psd-timelapse-dist
-          path: dist
 
       - name: Set up Rust toolchain
         uses: ./.github/actions/setup-psd-env
@@ -250,10 +236,10 @@ jobs:
       - name: Verify CLI entry point
         run: ./target/release/psd-timelapse --help
 
-      - name: Verify all binary paths
+      - name: Verify binary runs
         run: |
-          ls -la target/release/psd-*
-          echo "All release binaries built"
+          ./target/release/psd-timelapse --version
+          echo "Binary verified"
 
   provenance:
     name: Generate build provenance
