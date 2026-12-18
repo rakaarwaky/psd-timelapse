@@ -344,10 +344,10 @@ mod surface_debug_command {
                 let drag_file = work_dir.join("drag-manifest.json");
 
                 // Read back the camera manifest for stdout display.
-                if camera_file.is_file() {
-                    if let Ok(content) = std::fs::read_to_string(&camera_file) {
-                        println!("{content}");
-                    }
+                if camera_file.is_file()
+                    && let Ok(content) = std::fs::read_to_string(&camera_file)
+                {
+                    println!("{content}");
                 }
                 eprintln!("debug [animator]: wrote:");
                 eprintln!("  - {}", camera_file.display());

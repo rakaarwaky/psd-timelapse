@@ -19,6 +19,7 @@ pub mod capabilities_animator_runner;
 pub mod capabilities_brush_path;
 pub mod capabilities_drag_path;
 pub mod capabilities_manifest_writer;
+pub mod capabilities_manifest_writer_write;
 pub mod contract_animator_aggregate;
 pub mod contract_animator_protocol;
 pub mod root_animator_container;
@@ -36,6 +37,7 @@ pub mod utility_animator_lead_in;
 pub mod utility_animator_silk_easing;
 pub mod utility_animator_timeline;
 pub mod utility_motion_quality;
+pub mod utility_manifest_writer_shared;
 
 pub use agent_animator_orchestrator::AnimatorOrchestrator;
 pub use capabilities_animator_camera_projection::CapabilitiesCameraProjection;
@@ -43,10 +45,11 @@ pub use capabilities_animator_runner::AnimatorCapability;
 pub use capabilities_brush_path::BrushPathAnimator;
 pub use capabilities_drag_path::DragPathAnimator;
 pub use capabilities_manifest_writer::ManifestWriter;
+pub use capabilities_manifest_writer_write::ManifestWriterWrite;
 pub use contract_animator_aggregate::AnimatorAggregate;
 pub use contract_animator_protocol::{
     IAnimateBrushProtocol, IAnimatorProtocol, ICameraProjectionProtocol, IDragPathGeneratorProtocol,
-    IManifestWriterProtocol,
+    IManifestWriterProtocol, IManifestWriterWriteProtocol,
 };
 pub use root_animator_container::{AnimatorContainer, build_animator_orchestrator};
 pub use taxonomy_animator_camera_vo::{
