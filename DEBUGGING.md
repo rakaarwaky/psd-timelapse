@@ -99,5 +99,5 @@ crates/
 
 ## 📦 Prerequisites for Debug/Compositor
 
-- `effectcraft-cli` on PATH — the Compositor stage shells out to EffectCraft (see [EffectCraft](https://github.com/storytold/effectcraft)) to build the `.ecproj` composition and render frames via `effectcraft-cli render`.
-- `ffmpeg`/`ffprobe` on PATH — MP4 encoding of the rendered frames.
+- `effectcraft-cli` on PATH — the Compositor stage shells out to EffectCraft (see [EffectCraft](https://github.com/storytold/effectcraft)) to build the `.ecproj` composition; `debug compositor` writes that project, and `effectcraft-cli render` consumes it to produce frames.
+- `ffmpeg`/`ffprobe` on PATH — MP4 encoding of the rendered frames in the full render path.
