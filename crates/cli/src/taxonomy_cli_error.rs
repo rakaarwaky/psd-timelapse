@@ -1,0 +1,29 @@
+//! `psd-cli` — CLI error taxonomy.
+//!
+//! AES703: domain errors carry VO fields, implement `std::error::Error` + `Display`.
+
+use thiserror::Error;
+
+/// CLI surface error, not propagated to the domain layer.
+#[derive(Debug, Error, Clone, PartialEq, Eq)]
+pub enum CliError {
+    /// No verb provided (e.g. `job` with no subcommand).
+    #[error("missing verb: expected run|list|status|cancel")]
+    MissingVerb,
+
+    /// `run` verb with no input path.
+    #[error("missing input path: `job run <input.psd>`")]
+    MissingInputPath,
+
+    /// `status` or `cancel` verb with no job id.
+    #[error("missing job id: `job status <id>` / `job cancel <id>`")]
+    MissingJobId,
+
+    /// Job id is not a valid UUID.
+    #[error("invalid job id (expected UUID): {0}")]
+    InvalidJobId(String),
+
+    /// Unknown verb.
+    #[error("unknown verb: {0} (expected run|list|status|cancel)")]
+    UnknownVerb(String),
+}
