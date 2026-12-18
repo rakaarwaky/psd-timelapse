@@ -3,24 +3,20 @@
 #
 # Risa reads these labels on every pr_merged event.
 # Skip rule: if a merged PR has ANY of these labels AND no files changed in
-# crates/**, modules/**, or packages/**, Risa ends with NO_REPLY.
-# If a PR touches source files in any of those trees, Risa processes it
+# crates/**, Risa ends with NO_REPLY.
+# If a PR touches source files in crates/**, Risa processes it
 # regardless of labels.
 #
 # Skip labels: release, setup, ci, configuration, test, chore
 #
-# Shared AES architecture (both repos):
+# AES architecture:
 #   crates/       — Rust source
-#   packages/     — TypeScript source
-#   modules/      — Python source
 #   fixtures/     — test data
 #   scripts/      — helper tooling
 #   docs/         — documentation
 #
 # Language-specific config:
 #   Rust:      Cargo.toml, Cargo.lock, rust-toolchain.toml, clippy.toml, rustfmt.toml, deny.toml
-#   Python:    pyproject.toml, uv.lock, ruff.toml, mypy.ini, pytest.ini, tox.ini
-#   TypeScript: package.json, package-lock.json, tsconfig*.json, knip.json
 
 # ── release ──────────────────────────────────────────────────────────────────
 # Risa's own prep PRs. The label is applied manually by Risa before merge;
@@ -51,9 +47,9 @@ ci:
 
 # ── configuration ────────────────────────────────────────────────────────────
 # Build, tool, and package configuration — no runtime behaviour change.
-# Lockfiles (Cargo.lock, package-lock.json, uv.lock) are intentionally
-# EXCLUDED: dependency updates DO affect the shipped build, so dep PRs
-# must NOT be skipped. Only top-level manifests and tool configs here.
+# Lockfiles (Cargo.lock) are intentionally EXCLUDED: dependency updates DO
+# affect the shipped build, so dep PRs must NOT be skipped. Only top-level
+# manifests and tool configs here.
 configuration:
   - any:
       # Rust
@@ -62,18 +58,6 @@ configuration:
       - 'clippy.toml'
       - 'rustfmt.toml'
       - 'deny.toml'
-      # Python
-      - 'pyproject.toml'
-      - 'ruff.toml'
-      - '.ruff.toml'
-      - 'mypy.ini'
-      - 'pytest.ini'
-      - 'tox.ini'
-      - 'setup.cfg'
-      # TypeScript
-      - 'package.json'
-      - 'tsconfig*.json'
-      - 'knip.json'
       # Changelog infra
       - 'cliff.toml'
       - 'scripts/bump.sh'
@@ -85,25 +69,17 @@ test:
   - any:
       - 'crates/**/tests/**'
       - 'crates/**/test/**'
-      - 'modules/**/tests/**'
-      - 'modules/**/test/**'
-      - 'packages/**/tests/**'
-      - 'packages/**/test/**'
+      - 'crates/**/benches/**'
       - 'tests/**'
-      - 'test_*.py'
-      - '*_test.py'
-      - '*.test.ts'
-      - '*.spec.ts'
-      - 'conftest.py'
-      - '**/conftest.py'
+      - '*_test.rs'
       - 'fixtures/**'
       - '**/fixtures/**'
 
 # ── chore ────────────────────────────────────────────────────────────────────
 # Maintenance: docs, version stamps, license, deps, packaging metadata.
 # A PR that touches ONLY files in this list gets `chore`.
-# A PR that touches source (crates/, modules/, packages/) does NOT get
-# `chore` — it gets no label and Risa processes it.
+# A PR that touches source (crates/) does NOT get `chore` — it gets no label
+# and Risa processes it.
 # If a PR touches both docs AND source, `chore` is applied (docs matched)
 # but Risa should verify no source files changed before skipping.
 chore:

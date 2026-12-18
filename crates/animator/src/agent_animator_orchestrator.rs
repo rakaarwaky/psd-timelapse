@@ -1,12 +1,12 @@
 //! Coordinate the Scripting-to-Animator manifest transformation.
 //!
-//! The agent owns the `AnimatorAggregate` surface. `orchestrate` delegates to
-//! the injected `IAnimatorProtocol` capability; the individual per-stage verbs
-//! (read, calculate, write) call their subsystem protocols directly.
+//! The agent owns the `AnimatorAggregate` surface. The read/write verbs
+//! delegate to the injected `IManifestWriterProtocol` subsystem; the
+//! calculate/orchestrate verbs delegate to the injected `IAnimatorProtocol`
+//! capability which wires the full pipeline.
 //!
-//! AES405-11: the agent injects a single subsystem capability
-//! (`IAnimatorProtocol`) and delegates every per-stage verb through it.
-//! Subsystem protocols are wired into the capability, not held here.
+//! AES405: the agent injects the subsystem protocol it dispatches to plus
+//! the orchestration capability (AES405-11).
 
 use std::sync::Arc;
 
@@ -14,21 +14,23 @@ use psd_scripting::ScriptingManifest;
 use psd_shared::taxonomy_common_vo::FilePath;
 
 use crate::contract_animator_aggregate::AnimatorAggregate;
-use crate::contract_animator_protocol::{IAnimatorProtocol, ProgressCallback};
+use crate::contract_animator_protocol::{IAnimatorProtocol, IManifestWriterProtocol, ProgressCallback};
 use crate::taxonomy_animator_error::{AnimatorDomainError, AnimatorError};
 use crate::taxonomy_animator_request::{AnimatorOperationVO, AnimatorRequestVO};
 use crate::taxonomy_animator_response::AnimatorResponseVO;
 use crate::taxonomy_animator_vo::{AnimatorManifestVO};
 
-// ─── Block 1: Module Declaration ────────────────────────────────────────────
+// ─── Block 1: Module Declaration ────────────────────────────────────────
 
 /// Single entry point over the Animator feature.
 ///
 /// AES402 shape: the aggregate surface is exactly one `execute` method,
-/// dispatching on the request operation. AES405-11: the agent injects a single
-/// subsystem capability plus the per-capability seams it dispatches to.
+/// dispatching on the request operation. AES405-11: the agent injects the
+/// subsystem protocol it dispatches to plus the orchestration capability.
 pub struct AnimatorOrchestrator {
-    /// Orchestration seam — the single capability the agent dispatches to.
+    /// Subsystem protocol — reads and writes Animator manifests.
+    manifest_writer: Arc<dyn IManifestWriterProtocol>,
+    /// Orchestration capability — runs timeline calculation and the full pipeline.
     capability: Arc<dyn IAnimatorProtocol>,
 }
 
@@ -46,7 +48,7 @@ impl AnimatorAggregate for AnimatorOrchestrator {
                         "read_manifest requires manifest_path",
                     ))
                 })?;
-                let read_value = self.capability.read_scripting_manifest(manifest_path)?;
+                let read_value = self.manifest_writer.read_scripting_manifest(manifest_path)?;
                 Ok(AnimatorResponseVO::new(AnimatorOperationVO::ReadManifest)
                     .with_scripting_manifest(read_value))
             }
@@ -100,8 +102,14 @@ impl AnimatorAggregate for AnimatorOrchestrator {
 impl AnimatorOrchestrator {
     /// Construct an `AnimatorOrchestrator` from its injected subsystem protocols.
     #[must_use]
-    pub fn new(capability: Arc<dyn IAnimatorProtocol>) -> Self {
-        Self { capability }
+    pub fn new(
+        manifest_writer: Arc<dyn IManifestWriterProtocol>,
+        capability: Arc<dyn IAnimatorProtocol>,
+    ) -> Self {
+        Self {
+            manifest_writer,
+            capability,
+        }
     }
 
     /// Read one typed, bounds-bearing Scripting manifest.
@@ -109,7 +117,7 @@ impl AnimatorOrchestrator {
         &self,
         file_path: FilePath,
     ) -> Result<ScriptingManifest, AnimatorDomainError> {
-        self.capability.read_scripting_manifest(file_path)
+        self.manifest_writer.read_scripting_manifest(file_path)
     }
 
     /// Generate geometry-aware keyframes while preserving layer metadata.
@@ -136,7 +144,7 @@ impl AnimatorOrchestrator {
         output_path: Option<&FilePath>,
         psd_path: Option<&FilePath>,
     ) -> Result<FilePath, AnimatorDomainError> {
-        self.capability.create_animator_manifest(
+        self.manifest_writer.create_animator_manifest(
             animator_manifest,
             output_path,
             psd_path,

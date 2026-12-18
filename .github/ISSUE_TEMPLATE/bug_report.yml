@@ -18,19 +18,16 @@ body:
   - type: dropdown
     id: component
     attributes:
-      label: Affected Component / Module
-      description: Select the module or package where the issue occurred.
+      label: Affected Component / Crate
+      description: Select the crate where the issue occurred.
       options:
-        - "modules/scripting (Narrative planning & Sequencing)"
-        - "modules/animator (Motion & Interpolation)"
-        - "modules/compositor (Blending & Assembly)"
-        - "modules/rendering (FFmpeg encoding & video output)"
-        - "modules/system (I/O, events, configuration)"
-        - "modules/cli (Command Line Interface)"
-        - "modules/api (REST/Websockets API)"
-        - "modules/shared (Shared types & Taxonomy)"
-        - "packages/* (Web UI feature units)"
-        - "Unknown / Multiple"
+        - "crates/shared (Shared types, VOs & Taxonomy)"
+        - "crates/scripting (PSD parsing, classification & timeline)"
+        - "crates/animator (Motion & Interpolation)"
+        - "crates/compositor (Scene assembly, rasterization & GPU blend)"
+        - "crates/job (Job orchestration & rendering pipeline)"
+        - "crates/workspace (CLI & studio surface)"
+        - "Multiple / Unknown"
     validations:
       required: true
   - type: textarea

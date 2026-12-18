@@ -973,6 +973,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "psd-cli"
+version = "0.1.0"
+dependencies = [
+ "psd-job",
+ "psd-shared",
+ "thiserror",
+ "uuid",
+]
+
+[[package]]
 name = "psd-compositor"
 version = "0.1.0"
 dependencies = [

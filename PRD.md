@@ -56,7 +56,7 @@ PSD Timelapse converts a layered Photoshop document into a deterministic cinemat
 
 ## Project Requirements
 
-### PR-PSD-001: shared
+### PR-shared-001: shared
 
 #### User Stories
 
@@ -74,7 +74,7 @@ The shared crate is the L0 kernel of the Rust workspace. It owns the cross-crate
 2. The crate imports the domain value objects and error types it needs from shared.
 3. A run of the pipeline emits progress and error values defined once in shared.
 
-### PR-PSD-002: scripting
+### PR-scripting-002: scripting
 
 #### User Stories
 
@@ -93,7 +93,7 @@ The scripting crate reads one PSD document, validates the file and its layer tre
 2. The crate parses the document, validates its layer tree, and classifies each layer.
 3. The crate computes the sequential timeline and writes the scripting manifest.
 
-### PR-PSD-003: animator
+### PR-animator-003: animator
 
 #### User Stories
 
@@ -111,7 +111,7 @@ The animator crate reads the scripting manifest and produces the full motion pla
 2. The crate computes drag, brush, and camera tracks for every animated layer.
 3. The crate writes the animator manifest for the compositor.
 
-### PR-PSD-004: compositor
+### PR-compositor-004: compositor
 
 #### User Stories
 
@@ -129,7 +129,7 @@ The compositor crate drives the EffectCraft pipeline. It reserves a run, builds 
 2. The crate creates the EffectCraft project and imports the PSD layers with their timing.
 3. The crate emits a prepared scene descriptor for the render step.
 
-### PR-PSD-005: job
+### PR-job-005: job
 
 #### User Stories
 
@@ -148,7 +148,7 @@ The job crate owns the sequential render queue. It runs a PSD through the full p
 2. The job stage runs the pipeline sequentially for that input.
 3. The operator reads the live status or cancels the job by its identifier.
 
-### PR-PSD-006: workspace
+### PR-workspace-006: workspace
 
 #### User Stories
 

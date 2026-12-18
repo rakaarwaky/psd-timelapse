@@ -6,7 +6,7 @@ The Rust workspace now carries the full PSD-to-MP4 pipeline: shared kernel, scri
 
 ## Roadmap Status
 
-### PR-PSD-001: shared
+### PR-shared-001: shared
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
@@ -14,7 +14,7 @@ The Rust workspace now carries the full PSD-to-MP4 pipeline: shared kernel, scri
 | State        | Done                                      |
 | Backlog      | [BACKLOG.md](crates/shared/BACKLOG.md)    |
 
-### PR-PSD-002: scripting
+### PR-scripting-002: scripting
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
@@ -22,7 +22,7 @@ The Rust workspace now carries the full PSD-to-MP4 pipeline: shared kernel, scri
 | State        | Done                                      |
 | Backlog      | [BACKLOG.md](crates/scripting/BACKLOG.md) |
 
-### PR-PSD-003: animator
+### PR-animator-003: animator
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
@@ -30,7 +30,7 @@ The Rust workspace now carries the full PSD-to-MP4 pipeline: shared kernel, scri
 | State        | Done                                      |
 | Backlog      | [BACKLOG.md](crates/animator/BACKLOG.md)  |
 
-### PR-PSD-004: compositor
+### PR-compositor-004: compositor
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
@@ -38,7 +38,7 @@ The Rust workspace now carries the full PSD-to-MP4 pipeline: shared kernel, scri
 | State        | Done                                      |
 | Backlog      | [BACKLOG.md](crates/compositor/BACKLOG.md)|
 
-### PR-PSD-005: job
+### PR-job-005: job
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
@@ -46,7 +46,7 @@ The Rust workspace now carries the full PSD-to-MP4 pipeline: shared kernel, scri
 | State        | In Progress                               |
 | Backlog      | [BACKLOG.md](crates/job/BACKLOG.md)      |
 
-### PR-PSD-006: workspace
+### PR-workspace-006: workspace
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
