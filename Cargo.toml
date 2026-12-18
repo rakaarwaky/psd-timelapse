@@ -31,9 +31,9 @@ psd-compositor = { path = "crates/compositor" }
 psd-job = { path = "crates/job" }
 psd-workspace = { path = "crates/workspace" }
 
-# craft-libs shared foundation (local path-deps pinned to rev 8a50c7b)
-craft-psd = { path = "/home/raka/Project/craft-libs/crates/psd" }
-craft-ease = { path = "/home/raka/Project/craft-libs/crates/ease" }
+# craft-libs shared foundation, pinned to rev 8a50c7b (public repo so CI can fetch it)
+craft-psd = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
+craft-ease = { git = "https://github.com/storytold/craft-libs.git", rev = "8a50c7b04de063a68a90b14469a7c3a2d77d4a26" }
 
 # Core external dependencies
 rayon = "1.8"

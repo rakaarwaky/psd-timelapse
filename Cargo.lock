@@ -247,6 +247,7 @@ dependencies = [
 [[package]]
 name = "craft-ease"
 version = "0.1.0"
+source = "git+https://github.com/storytold/craft-libs.git?rev=8a50c7b04de063a68a90b14469a7c3a2d77d4a26#8a50c7b04de063a68a90b14469a7c3a2d77d4a26"
 dependencies = [
  "serde",
 ]
@@ -254,6 +255,7 @@ dependencies = [
 [[package]]
 name = "craft-psd"
 version = "0.1.0"
+source = "git+https://github.com/storytold/craft-libs.git?rev=8a50c7b04de063a68a90b14469a7c3a2d77d4a26#8a50c7b04de063a68a90b14469a7c3a2d77d4a26"
 dependencies = [
  "encoding_rs",
  "flate2",
