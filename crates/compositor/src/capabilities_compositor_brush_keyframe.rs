@@ -33,7 +33,6 @@ impl ICompositorEffectcraftBrushKeyframeProtocol for CapabilitiesCompositorEffec
         fps: f64,
     ) -> Result<u32, CompositorDomainError> {
         self.animate_brush_from_manifest(ecproj_path, importer, keyframe, manifest_path, fps)
-            .map(|info| info.layer_id)
     }
 }
 
@@ -62,9 +61,9 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
         keyframe: &dyn ICompositorEffectcraftKeyframeProtocol,
         manifest_path: &Path,
         fps: f64,
-    ) -> Result<BrushLayerInfo, CompositorDomainError> {
+    ) -> Result<u32, CompositorDomainError> {
         // 1) Parse brush-manifest.json
-        let manifest = self.parse_brush_manifest(manifest_path)?;
+        let brush_layers = self.parse_brush_manifest(manifest_path)?;
         
         // 2) Locate brush.png in shared assets
         let brush_asset = self.locate_brush_asset()?;
@@ -81,7 +80,7 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
         self.enable_brush_switches(ecproj_path, brush_layer_id)?;
         
         // 5) Apply keyframes from manifest
-        for brush_layer in &manifest.brush_layers {
+        for brush_layer in &brush_layers {
             // Apply motion keyframes (position x, y)
             for mk in &brush_layer.motion_keyframes {
                 let time = mk.frame as f64 / fps;
@@ -130,13 +129,10 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
             }
         }
         
-        Ok(BrushLayerInfo {
-            layer_id: brush_layer_id,
-            asset_path: brush_asset,
-        })
+        Ok(brush_layer_id)
     }
     
-    fn parse_brush_manifest(&self, path: &Path) -> Result<BrushManifest, CompositorDomainError> {
+    fn parse_brush_manifest(&self, path: &Path) -> Result<Vec<BrushLayerManifest>, CompositorDomainError> {
         let content = std::fs::read_to_string(path)
             .map_err(|e| CompositorDomainError::Validation(format!("Failed to read brush manifest: {e}")))?;
         let value: Value = serde_json::from_str(&content)
@@ -150,13 +146,10 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
             .filter_map(|layer| self.parse_brush_layer(layer))
             .collect();
         
-        Ok(BrushManifest { brush_layers: layers })
+        Ok(layers)
     }
     
     fn parse_brush_layer(&self, layer: &Value) -> Option<BrushLayerManifest> {
-        let layer_id = layer.get("layer_id")?.as_str()?.to_owned();
-        let name = layer.get("name")?.as_str()?.to_owned();
-        
         let motion_kfs = layer
             .get("motion_keyframes")
             .and_then(|v| v.as_array())?
@@ -186,8 +179,6 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
             .collect();
         
         Some(BrushLayerManifest {
-            layer_id,
-            name,
             motion_keyframes: motion_kfs,
             brush_keyframes: brush_kfs,
         })
@@ -273,22 +264,10 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
     }
 }
 
-// Supporting types for parsing manifest
-#[derive(Debug)]
-struct BrushManifest {
-    brush_layers: Vec<BrushLayerManifest>,
-}
+// ─── Block 3: Module Helpers ────────────────────────────────────────────────
 
 #[derive(Debug)]
 struct BrushLayerManifest {
-    layer_id: String,
-    name: String,
     motion_keyframes: Vec<MotionKeyframeVO>,
     brush_keyframes: Vec<BrushKeyframeVO>,
-}
-
-#[derive(Debug, Clone)]
-pub struct BrushLayerInfo {
-    pub layer_id: u32,
-    pub asset_path: PathBuf,
 }

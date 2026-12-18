@@ -85,10 +85,10 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
         manifest_path: &Path,
         fps: f64,
     ) -> Result<HashMap<String, u32>, CompositorDomainError> {
-        let manifest = self.parse_drag_manifest(manifest_path)?;
+        let drag_layers = self.parse_drag_manifest(manifest_path)?;
         let cursor_layer_ids: HashMap<String, u32> = HashMap::new();
 
-        for entry in &manifest.drag_layers {
+        for entry in &drag_layers {
             let target_ec_layer = layer_mapping.get(&entry.layer_id).ok_or_else(|| {
                 CompositorDomainError::Validation(format!(
                     "drag manifest references unknown layer id: {}",
@@ -126,7 +126,7 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
     }
 
     /// Parse drag-manifest.json into typed entries.
-    fn parse_drag_manifest(&self, path: &Path) -> Result<DragManifest, CompositorDomainError> {
+    fn parse_drag_manifest(&self, path: &Path) -> Result<Vec<DragLayerEntry>, CompositorDomainError> {
         let content = std::fs::read_to_string(path)
             .map_err(|e| CompositorDomainError::Validation(format!("Failed to read drag manifest: {e}")))?;
         let value: Value = serde_json::from_str(&content)
@@ -140,9 +140,7 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
             .map(|layer| self.parse_drag_layer(layer))
             .collect::<Result<Vec<_>, CompositorDomainError>>()?;
 
-        Ok(DragManifest {
-            drag_layers: layers,
-        })
+        Ok(layers)
     }
 
     fn parse_drag_layer(&self, layer: &Value) -> Result<DragLayerEntry, CompositorDomainError> {
@@ -211,9 +209,4 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
     }
 }
 
-// ─── Supporting types ─────────────────────────────────────────────────────────
-
-#[derive(Debug)]
-struct DragManifest {
-    drag_layers: Vec<DragLayerEntry>,
-}
+// ─── Block 3: Module Helpers ─────────────────────────────────────────────────

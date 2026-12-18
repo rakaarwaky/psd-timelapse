@@ -5,7 +5,7 @@ use std::sync::Arc;
 use crate::agent_scripting_orchestrator::ScriptingOrchestrator;
 use crate::capabilities_craft_psd_adapter::CapabilitiesCraftPsdAdapter;
 use crate::capabilities_layer_classifier::CapabilitiesLayerClassifier;
-use crate::capabilities_scripting_manifest_writer::CapabilitiesScriptingManifestWriter;
+use crate::capabilities_manifest_writer::CapabilitiesManifestWriter;
 use crate::capabilities_scripting_runner::ScriptingCapability;
 use crate::capabilities_timeline_calculator::CapabilitiesTimelineCalculator;
 use crate::contract_scripting_protocol::{
@@ -51,7 +51,7 @@ impl ScriptingContainer {
         let timeline_calculator: Arc<dyn ITimelineCalculatorProtocol> =
             Arc::new(CapabilitiesTimelineCalculator::new());
         let manifest_writer: Arc<dyn IManifestWriterProtocol> =
-            Arc::new(CapabilitiesScriptingManifestWriter::new());
+            Arc::new(CapabilitiesManifestWriter::new());
         let orchestrator = build_scripting_orchestrator(
             psd_adapter,
             layer_classifier,

@@ -9,21 +9,22 @@ use psd_shared::taxonomy_xdg_paths_vo::XDGPaths;
 use psd_shared::utility_common_filesystem::manifest_timestamp;
 
 use crate::contract_scripting_protocol::IManifestWriterProtocol;
-use crate::taxonomy_manifest_vo::{LayerManifest, ScriptingManifest};
 use crate::taxonomy_scripting_constant::DEFAULT_FPS;
 use crate::taxonomy_scripting_entity::TimelineEntity;
 use crate::taxonomy_scripting_error::ScriptingError;
-use crate::taxonomy_scripting_vo::{ManifestContextVO, RevealStyleVO, TimelineAction};
+use crate::taxonomy_scripting_vo::{
+    LayerManifest, ManifestContextVO, RevealStyleVO, ScriptingManifest, TimelineAction,
+};
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
 /// Infrastructure writer implementation for Scripting manifests (FR-SCRIPTING-004).
 #[derive(Debug, Clone, Copy, Default)]
-pub struct CapabilitiesScriptingManifestWriter;
+pub struct CapabilitiesManifestWriter;
 
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
 
-impl IManifestWriterProtocol for CapabilitiesScriptingManifestWriter {
+impl IManifestWriterProtocol for CapabilitiesManifestWriter {
     fn generate_manifest(
         &self,
         timeline: &TimelineEntity,
@@ -111,8 +112,8 @@ fn round_3(value: f64) -> f64 {
     (value * 1000.0).round_ties_even() / 1000.0
 }
 
-impl CapabilitiesScriptingManifestWriter {
-    /// Create a new `CapabilitiesScriptingManifestWriter`.
+impl CapabilitiesManifestWriter {
+    /// Create a new `CapabilitiesManifestWriter`.
     #[must_use]
     pub const fn new() -> Self {
         Self

@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use psd_scripting::{
     CapabilitiesLayerClassifier,
-    CapabilitiesScriptingManifestWriter,
+    CapabilitiesManifestWriter,
     CapabilitiesTimelineCalculator, ILayerClassifierProtocol, IManifestWriterProtocol,
     IPsdInputProtocol, ITimelineCalculatorProtocol, LayerClassificationVO,
     LayerId, LayerVO, ManifestContextVO, MotionAxis, PsdInfoVO, RevealStyleVO, ScriptingAggregate,
@@ -356,7 +356,7 @@ fn integration_generate_timeline_sorts_out_of_order_zlayers_and_clamps_negative_
 
 #[test]
 fn integration_manifest_writer_edge_cases_and_manifest_io_helpers() {
-    let writer = CapabilitiesScriptingManifestWriter::new();
+    let writer = CapabilitiesManifestWriter::new();
 
     // Missing layer_bounds returns ScriptingError::ScriptingManifest.
     let timeline = TimelineEntity::new(

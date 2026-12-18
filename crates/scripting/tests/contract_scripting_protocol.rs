@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use psd_scripting::{
-    CapabilitiesCraftPsdAdapter, CapabilitiesLayerClassifier, CapabilitiesScriptingManifestWriter,
+    CapabilitiesCraftPsdAdapter, CapabilitiesLayerClassifier, CapabilitiesManifestWriter,
     CapabilitiesTimelineCalculator, ILayerClassifierProtocol, IManifestWriterProtocol,
     IPsdInputProtocol, IScriptingProtocol, ITimelineCalculatorProtocol, ScriptingAggregate,
     ScriptingCapability, ScriptingContainer, ScriptingError, ScriptingOperationVO,
@@ -17,7 +17,7 @@ fn contract_capabilities_implement_protocols_and_are_send_sync() {
     assert_send_sync::<CapabilitiesCraftPsdAdapter>();
     assert_send_sync::<CapabilitiesLayerClassifier>();
     assert_send_sync::<CapabilitiesTimelineCalculator>();
-    assert_send_sync::<CapabilitiesScriptingManifestWriter>();
+    assert_send_sync::<CapabilitiesManifestWriter>();
     assert_send_sync::<ScriptingCapability>();
     assert_send_sync::<ScriptingOrchestrator>();
     assert_send_sync::<ScriptingContainer>();
@@ -28,7 +28,7 @@ fn contract_capabilities_implement_protocols_and_are_send_sync() {
     let timeline_calculator: Arc<dyn ITimelineCalculatorProtocol> =
         Arc::new(CapabilitiesTimelineCalculator::new());
     let manifest_writer: Arc<dyn IManifestWriterProtocol> =
-        Arc::new(CapabilitiesScriptingManifestWriter::new());
+        Arc::new(CapabilitiesManifestWriter::new());
 
     let capability: Arc<dyn IScriptingProtocol> = Arc::new(ScriptingCapability::new(
         Arc::clone(&psd_adapter),

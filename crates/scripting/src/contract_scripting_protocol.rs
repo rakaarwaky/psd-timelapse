@@ -9,12 +9,11 @@
 use psd_shared::taxonomy_common_vo::{Duration, FilePath, FrameRate};
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 
-use crate::taxonomy_manifest_vo::ScriptingManifest;
 use crate::taxonomy_scripting_entity::TimelineEntity;
 use crate::taxonomy_scripting_error::ScriptingError;
 use crate::taxonomy_scripting_vo::{
     LayerClassificationVO, LayerVO, ManifestContextVO, MotionAxis, PsdInfoVO, RevealStyleVO,
-    StageProgressCallback, TimelineConfigVO,
+    ScriptingManifest, StageProgressCallback, TimelineConfigVO,
 };
 
 /// Contract for extracting and classifying PSD layers (FR-SCRIPTING-002).
