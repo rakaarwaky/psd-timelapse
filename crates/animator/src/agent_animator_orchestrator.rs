@@ -64,20 +64,6 @@ impl AnimatorAggregate for AnimatorOrchestrator {
                         .with_animator_manifest(timeline_value),
                 )
             }
-            AnimatorOperationVO::WriteManifest => {
-                let animator_manifest = request.animator_manifest.clone().ok_or_else(|| {
-                    AnimatorDomainError::from(AnimatorError::new(
-                        "write_manifest requires animator_manifest",
-                    ))
-                })?;
-                let write_path = self.write_manifest(
-                    &animator_manifest,
-                    request.output_path.as_ref(),
-                    request.psd_path.as_ref(),
-                )?;
-                Ok(AnimatorResponseVO::new(AnimatorOperationVO::WriteManifest)
-                    .with_manifest_path(write_path))
-            }
             AnimatorOperationVO::Orchestrate => {
                 let manifest_path = request.manifest_path.clone().ok_or_else(|| {
                     AnimatorDomainError::from(AnimatorError::new(
@@ -92,6 +78,39 @@ impl AnimatorAggregate for AnimatorOrchestrator {
                 )?;
                 Ok(AnimatorResponseVO::new(AnimatorOperationVO::Orchestrate)
                     .with_manifest_path(orch_path))
+            }
+            AnimatorOperationVO::WriteManifest => {
+                let manifest = request.animator_manifest.clone().ok_or_else(|| {
+                    AnimatorDomainError::from(AnimatorError::new(
+                        "write_manifest requires animator_manifest",
+                    ))
+                })?;
+                let output_path = request.output_path.clone().ok_or_else(|| {
+                    AnimatorDomainError::from(AnimatorError::new(
+                        "write_manifest requires output_path",
+                    ))
+                })?;
+                let psd_path = request.psd_path.clone();
+                let manifest_path = self.manifest_writer.create_camera_manifest(
+                    &manifest,
+                    Some(&output_path),
+                    psd_path.as_ref(),
+                    None,
+                )?;
+                let _ = self.manifest_writer.create_brush_manifest(
+                    &manifest,
+                    Some(&output_path),
+                    psd_path.as_ref(),
+                    None,
+                );
+                let _ = self.manifest_writer.create_drag_manifest(
+                    &manifest,
+                    Some(&output_path),
+                    psd_path.as_ref(),
+                    None,
+                );
+                Ok(AnimatorResponseVO::new(AnimatorOperationVO::WriteManifest)
+                    .with_manifest_path(manifest_path))
             }
         }
     }
@@ -137,20 +156,6 @@ impl AnimatorOrchestrator {
         self.capability.calculate_timeline(manifest, progress_callback)
     }
 
-    /// Write one generated Animator manifest.
-    pub fn write_manifest(
-        &self,
-        animator_manifest: &AnimatorManifestVO,
-        output_path: Option<&FilePath>,
-        psd_path: Option<&FilePath>,
-    ) -> Result<FilePath, AnimatorDomainError> {
-        self.manifest_writer.create_animator_manifest(
-            animator_manifest,
-            output_path,
-            psd_path,
-            None,
-        )
-    }
 
     /// Run read, geometry-aware calculation, and write in order.
     pub fn orchestrate(

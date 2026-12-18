@@ -63,21 +63,6 @@ impl IAnimatorProtocol for AnimatorCapability {
         self.calculate_timeline_impl(manifest, progress_callback)
     }
 
-    fn create_animator_manifest(
-        &self,
-        animator_manifest: &AnimatorManifestVO,
-        output_path: Option<&FilePath>,
-        psd_path: Option<&FilePath>,
-        run_timestamp: Option<&str>,
-    ) -> Result<FilePath, AnimatorDomainError> {
-        self.manifest_writer.create_animator_manifest(
-            animator_manifest,
-            output_path,
-            psd_path,
-            run_timestamp,
-        )
-    }
-
     fn orchestrate(
         &self,
         manifest_path: FilePath,

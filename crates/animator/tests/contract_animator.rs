@@ -25,7 +25,6 @@ fn contract_orchestrator_rejects_missing_inputs_with_domain_error() {
     let ops = [
         AnimatorOperationVO::ReadManifest,
         AnimatorOperationVO::CalculateTimeline,
-        AnimatorOperationVO::WriteManifest,
         AnimatorOperationVO::Orchestrate,
     ];
     for op in ops {

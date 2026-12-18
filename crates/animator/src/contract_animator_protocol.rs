@@ -128,6 +128,43 @@ pub trait IAnimatorProtocol: Send + Sync {
     ) -> Result<FilePath, crate::taxonomy_animator_error::AnimatorDomainError>;
 }
 
+/// Protocol for persisting an already-computed Animator manifest into sidecar
+/// files (camera, brush, and drag). This is the write-side counterpart to
+/// `IManifestWriterProtocol::read_scripting_manifest`, and covers the
+/// `AnimatorOperationVO::WriteManifest` verb.
+pub trait IManifestWriterWriteProtocol: Send + Sync {
+    /// Persist the standalone camera manifest (`camera-manifest.json`) from the
+    /// Animator manifest's camera transform keyframes (position, rotation, scale).
+    ///
+    /// Returns the written path. Errors when the manifest carries no camera
+    /// transform keyframes.
+    fn create_camera_manifest(
+        &self,
+        manifest: &AnimatorManifestVO,
+        output_path: Option<&FilePath>,
+        psd_path: Option<&FilePath>,
+        run_timestamp: Option<&str>,
+    ) -> Result<FilePath, crate::taxonomy_animator_error::AnimatorDomainError>;
+
+    /// Persist the standalone brush manifest (`brush-manifest.json`).
+    fn create_brush_manifest(
+        &self,
+        manifest: &AnimatorManifestVO,
+        output_path: Option<&FilePath>,
+        psd_path: Option<&FilePath>,
+        run_timestamp: Option<&str>,
+    ) -> Result<FilePath, crate::taxonomy_animator_error::AnimatorDomainError>;
+
+    /// Persist the standalone drag manifest (`drag-manifest.json`).
+    fn create_drag_manifest(
+        &self,
+        manifest: &AnimatorManifestVO,
+        output_path: Option<&FilePath>,
+        psd_path: Option<&FilePath>,
+        run_timestamp: Option<&str>,
+    ) -> Result<FilePath, crate::taxonomy_animator_error::AnimatorDomainError>;
+}
+
 /// Camera projection protocol — deterministic camera state computation and
 /// world-space anchoring for EffectCraft camera application.
 pub trait ICameraProjectionProtocol: Send + Sync {

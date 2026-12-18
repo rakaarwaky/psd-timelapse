@@ -18,7 +18,6 @@ pub enum AnimatorOperationVO {
     Orchestrate,
     ReadManifest,
     CalculateTimeline,
-    WriteManifest,
 }
 
 impl fmt::Display for AnimatorOperationVO {
@@ -27,7 +26,6 @@ impl fmt::Display for AnimatorOperationVO {
             Self::Orchestrate => f.write_str("orchestrate"),
             Self::ReadManifest => f.write_str("read_manifest"),
             Self::CalculateTimeline => f.write_str("calculate_timeline"),
-            Self::WriteManifest => f.write_str("write_manifest"),
         }
     }
 }
@@ -98,12 +96,6 @@ impl AnimatorRequestVO {
     #[must_use]
     pub fn with_scripting_manifest(mut self, scripting_manifest: ScriptingManifest) -> Self {
         self.scripting_manifest = Some(scripting_manifest);
-        self
-    }
-
-    #[must_use]
-    pub fn with_animator_manifest(mut self, animator_manifest: AnimatorManifestVO) -> Self {
-        self.animator_manifest = Some(animator_manifest);
         self
     }
 }
