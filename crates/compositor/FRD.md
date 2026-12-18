@@ -8,18 +8,7 @@
 
 `CompositorOrchestrator` exposes the single `CompositorAggregate::execute` entry point and delegates per-stage verbs to `CompositorCapability` (`ICompositorProtocol`).
 
-## Reusable Shared Assets
-
-The following overlay assets live in `modules/shared/assets/` and are imported by the compositor via EffectCraft's media importer:
-
-
-| Asset          | Path                               | Purpose                                       | Type              |
-| -------------- | ---------------------------------- | --------------------------------------------- | ----------------- |
-| Cursor overlay | `modules/shared/assets/cursor.png` | Mouse pointer visual during drag actions      | 64×64 RGBA PNG    |
-| Brush overlay  | `modules/shared/assets/brush.png`  | Brush ring visual during brush reveal actions | reusable RGBA PNG |
-
-
-Both assets are designed to be imported once per run and referenced across multiple keyframes and frame indices. They are not per-frame images; they are effect overlays animated through EffectCraft keyframes.
+Compositing reuses shared overlay assets from the workspace asset set, importing each once per run so cursor and brush overlays are referenced across multiple keyframes and frame indices rather than per frame.
 
 ## Functional Requirements
 

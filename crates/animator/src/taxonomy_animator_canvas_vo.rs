@@ -5,8 +5,6 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::taxonomy_animator_constant::CANONICAL_ANIMATOR_WIDTH;
-
 /// Shared native-scene to output transform for artwork and interaction overlays.
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct ScreenSpaceTransform {

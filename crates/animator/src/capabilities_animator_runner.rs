@@ -391,8 +391,8 @@ fn keyframe_from_camera_state(
         frame_index,
         pan_x: camera_state.target.x,
         pan_y: camera_state.target.y,
-        tilt: 0.0,
-        orientation: 0.0,
+        tilt_x_degrees: 0.0,
+        tilt_y_degrees: 0.0,
         zoom: 1.0,
     })
 }
