@@ -1,0 +1,419 @@
+//! Integration tests for `ScriptingCapability`, `ScriptingOrchestrator`, and manifest writer edge cases.
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use psd_scripting::{
+    CapabilitiesCraftPsdAdapter, CapabilitiesLayerClassifier, CapabilitiesScriptingManifestWriter,
+    CapabilitiesTimelineCalculator, ILayerClassifierProtocol, IManifestWriterProtocol,
+    IPsdInputProtocol, IScriptingProtocol, ITimelineCalculatorProtocol, LayerClassificationVO,
+    LayerId, LayerVO, ManifestContextVO, MotionAxis, PsdInfoVO, RevealStyleVO, ScriptingAggregate,
+    ScriptingCapability, ScriptingContainer, ScriptingError, ScriptingManifest,
+    ScriptingOperationVO, ScriptingRequestVO, StageProgressCallback, TimelineAction,
+    TimelineConfigVO, TimelineEntity, ZLayer,
+};
+use psd_shared::taxonomy_common_vo::{BlendMode, Bounds, Duration, FrameRate, Opacity, Rect2D};
+use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
+
+fn fixture_vo(name: &str) -> PsdFilePathVO {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures")
+        .join(name);
+    PsdFilePathVO::new(path.to_string_lossy().into_owned())
+}
+
+fn make_layer(name: &str, id: &str, z_layer: ZLayer) -> LayerVO {
+    LayerVO {
+        layer_id: LayerId::new(id),
+        name: name.to_owned(),
+        z_layer,
+        bounds: Bounds {
+            x: 10.0,
+            y: 20.0,
+            width: 100.0,
+            height: 100.0,
+            angle_degrees: 0.0,
+        },
+        opacity: Opacity::new(1.0),
+        is_visible: true,
+        blend_mode: BlendMode::Normal,
+        mask_texture_path: None,
+    }
+}
+
+#[test]
+fn integration_aggregate_executes_all_six_operations() {
+    let container = ScriptingContainer::new();
+    let orchestrator = container.orchestrator();
+    let psd = fixture_vo("sycan-front-shirt.psd");
+
+    // 1. ValidatePsd
+    let validate_resp = orchestrator
+        .execute(ScriptingRequestVO::validate_psd(psd.clone()))
+        .expect("validate");
+    let info = validate_resp.psd_info.expect("psd_info");
+    assert_eq!(info.top_level_count, 5);
+
+    // 2. ParsePsd
+    let parse_resp = orchestrator
+        .execute(ScriptingRequestVO::parse_psd(psd.clone()))
+        .expect("parse");
+    let layers = parse_resp.layers.expect("layers");
+    assert_eq!(layers.len(), 5);
+
+    // 3. ClassifyLayers
+    let classify_resp = orchestrator
+        .execute(ScriptingRequestVO::classify_layers(layers.clone()))
+        .expect("classify");
+    let classifications = classify_resp.classifications.expect("classifications");
+    assert_eq!(classifications.len(), 5);
+    assert_eq!(classifications[0].reveal_style, RevealStyleVO::None);
+    assert_eq!(classifications[1].reveal_style, RevealStyleVO::Brush);
+    assert_eq!(classifications[3].reveal_style, RevealStyleVO::Drag);
+
+    // 4. GenerateTimeline
+    let timeline_resp = orchestrator
+        .execute(
+            ScriptingRequestVO::generate_timeline(layers.clone())
+                .with_config(TimelineConfigVO::default()),
+        )
+        .expect("timeline");
+    let timeline = timeline_resp.timeline.expect("timeline");
+    assert_eq!(timeline.actions().len(), 5);
+
+    // 5. GenerateManifest with full ManifestContextVO (preserving names, visibility, blend modes, masks)
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out_file = dir.path().join("manual-manifest.json");
+    let mut ctx = ManifestContextVO::from_layers(&layers);
+    if let Some(vis) = ctx.visibility.as_mut() {
+        vis.insert(layers[0].layer_id.value.clone(), false);
+    }
+    if let Some(blends) = ctx.blend_modes.as_mut() {
+        blends.insert(layers[0].layer_id.value.clone(), "multiply".to_owned());
+    }
+    if let Some(masks) = ctx.mask_paths.as_mut() {
+        masks.insert(
+            layers[0].layer_id.value.clone(),
+            "layer_1-mask.png".to_owned(),
+        );
+    }
+    let manifest_resp = orchestrator
+        .execute(
+            ScriptingRequestVO::generate_manifest(timeline, ctx)
+                .with_output_path(ManifestPathVO::new(out_file.to_string_lossy().into_owned()))
+                .with_psd_path(psd.clone()),
+        )
+        .expect("manifest");
+    let manual_path = manifest_resp.manifest_path.expect("path");
+    let manual_manifest = ScriptingManifest::from_file(&manual_path.value).expect("read manifest");
+    assert_eq!(manual_manifest.layers[0].name, "mockup only hoodie");
+    assert!(!manual_manifest.layers[0].visible);
+    assert_eq!(manual_manifest.layers[0].blend_mode, "multiply");
+    assert_eq!(
+        manual_manifest.layers[0].mask_texture_path.as_deref(),
+        Some("layer_1-mask.png")
+    );
+
+    // 6. Orchestrate with stage progress callback
+    let stages: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let stages_clone = Arc::clone(&stages);
+    let callback = StageProgressCallback::new(move |stage: &str| {
+        if let Ok(mut guard) = stages_clone.lock() {
+            guard.push(stage.to_owned());
+        }
+    });
+
+    let orch_out = dir.path().join("orchestrated-manifest.json");
+    let orch_resp = orchestrator
+        .execute(
+            ScriptingRequestVO::orchestrate(psd)
+                .with_output_path(ManifestPathVO::new(orch_out.to_string_lossy().into_owned()))
+                .with_stage_progress(callback),
+        )
+        .expect("orchestrate");
+    let orch_path = orch_resp.manifest_path.expect("manifest_path");
+    let parsed = ScriptingManifest::from_file(&orch_path.value).expect("parse manifest");
+    assert_eq!(parsed.layers.len(), 5);
+
+    let recorded = stages.lock().expect("lock stages").clone();
+    assert_eq!(recorded, vec!["parse", "classify", "timeline", "manifest"]);
+}
+
+#[test]
+fn integration_aggregate_rejects_missing_required_request_fields() {
+    let container = ScriptingContainer::new();
+    let orchestrator = container.orchestrator();
+    for op in [
+        ScriptingOperationVO::ParsePsd,
+        ScriptingOperationVO::ValidatePsd,
+        ScriptingOperationVO::ClassifyLayers,
+        ScriptingOperationVO::GenerateTimeline,
+        ScriptingOperationVO::GenerateManifest,
+        ScriptingOperationVO::Orchestrate,
+    ] {
+        let err = orchestrator
+            .execute(ScriptingRequestVO::new(op))
+            .unwrap_err();
+        assert!(matches!(err, ScriptingError::InvalidRequest { .. }));
+    }
+
+    // GenerateManifest with timeline: Some(...) but neither manifest_context nor layer_bounds.
+    let mut req = ScriptingRequestVO::new(ScriptingOperationVO::GenerateManifest);
+    req.timeline = Some(TimelineEntity::default());
+    let err = orchestrator.execute(req).unwrap_err();
+    assert!(matches!(err, ScriptingError::InvalidRequest { .. }));
+}
+
+#[test]
+fn integration_directory_output_path_and_trailing_slash_create_named_manifest() {
+    let container = ScriptingContainer::new();
+    let orchestrator = container.orchestrator();
+    let dir = tempfile::tempdir().expect("tempdir");
+    let psd = fixture_vo("sycan-pants.psd");
+
+    // Existing directory
+    let written = orchestrator
+        .execute(
+            ScriptingRequestVO::orchestrate(psd.clone()).with_output_path(ManifestPathVO::new(
+                dir.path().to_string_lossy().into_owned(),
+            )),
+        )
+        .expect("orchestrate into existing dir")
+        .manifest_path
+        .expect("manifest_path");
+    assert!(
+        written
+            .value
+            .ends_with("scripting-manifest-sycan-pants.json"),
+        "unexpected manifest path: {}",
+        written.value
+    );
+    assert!(PathBuf::from(&written.value).is_file());
+
+    // Non-existent directory with trailing slash
+    let nested_dir = format!("{}/nested/out/", dir.path().display());
+    let nested_written = orchestrator
+        .execute(
+            ScriptingRequestVO::orchestrate(psd).with_output_path(ManifestPathVO::new(nested_dir)),
+        )
+        .expect("orchestrate into non-existent trailing-slash dir")
+        .manifest_path
+        .expect("manifest_path");
+    assert!(
+        nested_written
+            .value
+            .ends_with("scripting-manifest-sycan-pants.json"),
+        "unexpected nested manifest path: {}",
+        nested_written.value
+    );
+    assert!(PathBuf::from(&nested_written.value).is_file());
+}
+
+// ── Stub protocol tests for ScriptingCapability & ManifestWriter edge cases ──
+
+struct StubClassifier {
+    motion: String,
+    source_direction: String,
+}
+
+impl ILayerClassifierProtocol for StubClassifier {
+    fn classify_layer(&self, layer: &LayerVO) -> LayerClassificationVO {
+        LayerClassificationVO {
+            category: layer.name.clone(),
+            reveal_style: RevealStyleVO::Brush,
+            reason: "stub".to_owned(),
+            motion: self.motion.clone(),
+            source_direction: self.source_direction.clone(),
+        }
+    }
+
+    fn resolve_source_direction(
+        &self,
+        _layer: &LayerVO,
+        _axis: MotionAxis,
+        previous: Option<&str>,
+    ) -> String {
+        if previous == Some("bottom") {
+            "top".to_owned()
+        } else {
+            "bottom".to_owned()
+        }
+    }
+}
+
+struct StubEmptyPsdInput;
+
+impl IPsdInputProtocol for StubEmptyPsdInput {
+    fn validate_psd(&self, _file_path: &PsdFilePathVO) -> Result<(), ScriptingError> {
+        Ok(())
+    }
+
+    fn get_psd_info(&self, _file_path: &PsdFilePathVO) -> Result<PsdInfoVO, ScriptingError> {
+        Ok(PsdInfoVO::default())
+    }
+
+    fn load_psd_for_input(
+        &self,
+        _file_path: &PsdFilePathVO,
+    ) -> Result<Vec<LayerVO>, ScriptingError> {
+        Ok(Vec::new())
+    }
+}
+
+#[test]
+fn integration_stub_classifier_defaults_empty_motion_alternates_and_rejects_invalid_motion() {
+    let psd: Arc<dyn IPsdInputProtocol> = Arc::new(StubEmptyPsdInput);
+    let calc: Arc<dyn ITimelineCalculatorProtocol> =
+        Arc::new(CapabilitiesTimelineCalculator::new());
+    let writer: Arc<dyn IManifestWriterProtocol> =
+        Arc::new(CapabilitiesScriptingManifestWriter::new());
+
+    // Empty motion defaults to "vertical" and empty source_direction triggers alternation.
+    let cap = ScriptingCapability::new(
+        Arc::clone(&psd),
+        Arc::new(StubClassifier {
+            motion: String::new(),
+            source_direction: String::new(),
+        }),
+        Arc::clone(&calc),
+        Arc::clone(&writer),
+    );
+    let layers = vec![
+        make_layer("a", "l1", ZLayer::Middle),
+        make_layer("b", "l2", ZLayer::Middle),
+    ];
+    let res = cap.classify_layers(&layers).expect("classify with stub");
+    assert_eq!(res[0].motion, "vertical");
+    assert_eq!(res[0].source_direction, "bottom");
+    assert_eq!(res[1].motion, "vertical");
+    assert_eq!(res[1].source_direction, "top");
+
+    // Invalid motion returns ScriptingError::LayerClassification.
+    let bad_cap = ScriptingCapability::new(
+        psd,
+        Arc::new(StubClassifier {
+            motion: "spiral".to_owned(),
+            source_direction: "top".to_owned(),
+        }),
+        calc,
+        writer,
+    );
+    let err = bad_cap.classify_layers(&layers).unwrap_err();
+    assert!(matches!(err, ScriptingError::LayerClassification { .. }));
+}
+
+#[test]
+fn integration_generate_timeline_sorts_out_of_order_zlayers_and_clamps_negative_hold() {
+    let cap = ScriptingCapability::new(
+        Arc::new(CapabilitiesCraftPsdAdapter::new()),
+        Arc::new(CapabilitiesLayerClassifier::new()),
+        Arc::new(CapabilitiesTimelineCalculator::new()),
+        Arc::new(CapabilitiesScriptingManifestWriter::new()),
+    );
+
+    let layers = vec![
+        make_layer("top", "l_top", ZLayer::Topmost),
+        make_layer("mid", "l_mid", ZLayer::Middle),
+        make_layer("bg", "l_bg", ZLayer::Bottom),
+    ];
+    let timeline = cap
+        .generate_timeline(
+            &layers,
+            Some(TimelineConfigVO {
+                fps: 30.0,
+                hold_after_reveal: -5.0,
+            }),
+        )
+        .expect("timeline");
+    let actions = timeline.actions();
+    assert_eq!(actions[0].layer_id, "l_bg");
+    assert_eq!(actions[1].layer_id, "l_mid");
+    assert_eq!(actions[2].layer_id, "l_top");
+    // Negative hold clamped to 0.0: l_top starts immediately after l_mid (1.2 + 3.0 + 0.5 = 4.7).
+    assert!((actions[2].start_time - 4.7).abs() < 1e-9);
+}
+
+#[test]
+fn integration_manifest_writer_edge_cases_and_manifest_io_helpers() {
+    let writer = CapabilitiesScriptingManifestWriter::new();
+
+    // Missing layer_bounds returns ScriptingError::ScriptingManifest.
+    let timeline = TimelineEntity::new(
+        Some(FrameRate::new(30.0)),
+        Some(Duration::from_seconds(5.0)),
+        vec![
+            TimelineAction {
+                layer_id: "l1".to_owned(),
+                start_time: 1.0,
+                duration: 1.5,
+                reveal_style: RevealStyleVO::Brush,
+                motion: "horizontal".to_owned(),
+                source_direction: "left".to_owned(),
+                clip_duration: 0.25,
+            },
+            TimelineAction {
+                layer_id: "l1".to_owned(),
+                start_time: 2.0,
+                duration: 2.0,
+                reveal_style: RevealStyleVO::Brush,
+                motion: "horizontal".to_owned(),
+                source_direction: "left".to_owned(),
+                clip_duration: 0.5,
+            },
+        ],
+    );
+    let err = writer
+        .generate_manifest(&timeline, &ManifestContextVO::default(), None, None)
+        .unwrap_err();
+    assert!(matches!(err, ScriptingError::ScriptingManifest { .. }));
+
+    // Multi-action grouping per layer_id + context.psd_path fallback when psd_path arg is None.
+    let mut bounds = HashMap::new();
+    bounds.insert(
+        "l1".to_owned(),
+        Rect2D {
+            x: 0.0,
+            y: 0.0,
+            width: 50.0,
+            height: 50.0,
+        },
+    );
+    let ctx = ManifestContextVO {
+        psd_path: Some("fallback/doc.psd".to_owned()),
+        layer_bounds: bounds,
+        ..ManifestContextVO::default()
+    };
+    let manifest = writer
+        .generate_manifest(&timeline, &ctx, Some(FrameRate::new(30.0)), None)
+        .expect("grouped manifest");
+    assert_eq!(manifest.psd_path.as_deref(), Some("fallback/doc.psd"));
+    assert_eq!(manifest.layers.len(), 1);
+    // min_start=1.0 (frame 30), reveal_end=4.0, clip=0.5 -> window_end=4.5 (frame 135), dur=3.0
+    assert_eq!(manifest.layers[0].visible_range, (30, 135));
+    assert_eq!(manifest.layers[0].duration, 3.0);
+    assert_eq!(manifest.layers[0].clip_duration, 0.5);
+
+    // Write failure when parent path is a regular file.
+    let dir = tempfile::tempdir().expect("tempdir");
+    let blocker = dir.path().join("blocker");
+    std::fs::write(&blocker, b"x").expect("write blocker");
+    let bad_out = ManifestPathVO::new(format!("{}/child/manifest.json", blocker.display()));
+    let write_err = writer
+        .create_scripting_manifest(&manifest, Some(&bad_out), None)
+        .unwrap_err();
+    assert!(matches!(
+        write_err,
+        ScriptingError::ScriptingManifest { .. }
+    ));
+
+    // ScriptingManifest::from_json / from_file error handling.
+    assert!(matches!(
+        ScriptingManifest::from_json("{not json"),
+        Err(ScriptingError::ScriptingManifest { .. })
+    ));
+    assert!(matches!(
+        ScriptingManifest::from_file(dir.path().join("does-not-exist.json")),
+        Err(ScriptingError::ScriptingManifest { .. })
+    ));
+}
