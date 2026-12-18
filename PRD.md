@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-PSD Timelapse converts layered Photoshop (.psd) documents into cinematic timelapse MP4 videos without manual screen recording, which is fragile and non-deterministic. It replaces manual capture by driving the layer tree through a deterministic rendering pipeline. 
+PSD Timelapse converts layered Photoshop (.psd) documents into cinematic timelapse MP4 videos without manual screen recording, which is fragile and non-deterministic. It replaces manual capture by driving the layer tree through a deterministic rendering pipeline. Compositing and rendering are delegated to [EffectCraft](https://github.com/storytold/effectcraft): the Compositor crate builds an EffectCraft `.ecproj` via `effectcraft-cli` and renders it with `effectcraft-cli render`.
 
 ## Goals
 

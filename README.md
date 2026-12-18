@@ -9,9 +9,6 @@ Compositing and rendering are delegated to [EffectCraft](https://github.com/stor
 ## Prerequisites
 
 - Rust 1.95+ (`rustc --version`)
-
- 
-
 - [EffectCraft](https://github.com/storytold/effectcraft) CLI (`effectcraft-cli`) on PATH (compositing and frame rendering)
 
 ## Quick Start

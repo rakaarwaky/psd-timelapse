@@ -40,7 +40,7 @@ The installer creates the XDG layout and links the CLI binary into
 
 | Binary | Purpose |
 |--------|---------|
-| `psd-timelapse` | CLI pipeline surface (render, job, debug, init) |
+| `psd-timelapse` | CLI pipeline surface (job, debug, init) |
 
 Data locations (never `/tmp`, never in-tree):
 
@@ -55,7 +55,8 @@ state/log ~/.local/state/psd-timelapse/
 
 ```bash
 psd-timelapse --help
-psd-timelapse render fixtures/fixture-simple.psd -o ~/check.mp4   # one full render
+psd-timelapse job run fixtures/fixture-simple.psd
+# queues the render and prints the job id and output path
 ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,pix_fmt \
   -of default=nw=1 ~/check.mp4                                     # h264 1080x1920 yuv420p
 ```
@@ -69,9 +70,11 @@ documented acceptance path.
 ## 4. CLI usage
 
 ```bash
-psd-timelapse render -i input.psd -o output.mp4
+psd-timelapse job run input.psd
 psd-timelapse job list
-psd-timelapse init <repo-root>    # create the .psdtimelapse -> XDG Data symlink
+psd-timelapse job status <job-id>
+psd-timelapse job cancel <job-id>
+psd-timelapse init               # prepare the workspace (.gitignore + .psd -> XDG Data symlink)
 ```
 
 ## 5. Release flow (repo maintainers)
