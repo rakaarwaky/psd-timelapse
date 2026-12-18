@@ -1,7 +1,12 @@
 //! Manifest writer capability: reads scripting manifests and writes animator manifests to disk as JSON.
 //!
 //! Additionally writes a standalone `camera-manifest.json` carrying per-frame
-/// camera transform keyframes (position, rotation/pan-tilt, zoom scale).
+//! camera transform keyframes (position, rotation/pan-tilt, zoom scale).
+//!
+//! This capability implements `IManifestWriterProtocol` (read + sidecar
+//! writes) and reuses all stateless JSON serialization and path-resolution
+//! logic from `utility_manifest_writer_shared`.
+
 use std::fs;
 
 use psd_scripting::{LayerManifest, ScriptingManifest};
@@ -18,6 +23,7 @@ use crate::utility_manifest_writer_shared::{
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
 /// Capability for preserving manifest metadata and serializing animator data.
+/// Implements `IManifestWriterProtocol` (read + sidecar writes).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ManifestWriter;
 

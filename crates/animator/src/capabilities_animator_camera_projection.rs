@@ -13,6 +13,7 @@ use crate::utility_animator_camera_projection::{
     compute_frame_camera_state as compute_cam, plane_scale_for_full_frame,
     world_anchor_for_output_point,
 };
+use crate::utility_animator_silk_easing::silk_ease_f32;
 use psd_shared::{Vector3, validate_positive_size};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -68,7 +69,7 @@ impl ICameraProjectionProtocol for CapabilitiesCameraProjection {
             animator_layers,
             frame_index,
             &resolved_framing,
-            ease_f32,
+            silk_ease_f32,
             timeline,
         );
         let zoom = resolved_framing.camera_distance / state.position.z.max(1e-6);
@@ -189,9 +190,4 @@ impl CapabilitiesCameraProjection {
             default_focal_length,
         }
     }
-}
-
-/// Adapt the animator's `f64` silk-ease curve to the camera framing `f32` math.
-fn ease_f32(progress: f32) -> f32 {
-    crate::utility_animator_silk_easing::silk_ease(f64::from(progress)) as f32
 }
