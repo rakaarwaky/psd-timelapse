@@ -24,7 +24,7 @@ pub use contract_workspace_aggregate::IWorkspaceAggregate;
 pub use contract_workspace_protocol::{
     IWorkspaceGitignoreProtocol, IWorkspacePsdProtocol, IWorkspaceRootProtocol,
 };
-pub use root_workspace_container::{build_workspace_orchestrator, WorkspaceContainer};
+pub use root_workspace_container::{WorkspaceContainer, build_workspace_orchestrator};
 pub use taxonomy_workspace_vo::{
     WorkspaceDomainError, WorkspaceOperationVO, WorkspaceRequestVO, WorkspaceResponseVO,
 };

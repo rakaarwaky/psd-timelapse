@@ -5,8 +5,8 @@ use std::str::FromStr;
 
 use craft_psd::PsdFile;
 use psd_scripting::{
-    BRUSH_DURATION, CLIP_MASK_DURATION_SECONDS, CapabilitiesPsdAdapter,
-    CapabilitiesLayerClassifier, CapabilitiesTimelineCalculator, DRAG_DURATION,
+    BRUSH_DURATION, CLIP_MASK_DURATION_SECONDS, CapabilitiesLayerClassifier,
+    CapabilitiesPsdAdapter, CapabilitiesTimelineCalculator, DRAG_DURATION,
     ILayerClassifierProtocol, IPsdInputProtocol, ITimelineCalculatorProtocol, LayerId, LayerVO,
     MAX_LAYER_RASTER_PIXELS, MotionAxis, RevealStyleVO, ScriptingError, ZLayer,
     exceeds_raster_budget, extract_bbox, oriented_extent_from_alpha, sanitize_name,

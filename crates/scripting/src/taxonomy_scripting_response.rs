@@ -5,9 +5,9 @@
 
 use psd_shared::taxonomy_path_vo::ManifestPathVO;
 
+use crate::taxonomy_scripting_entity::TimelineEntity;
 use crate::taxonomy_scripting_request::ScriptingOperationVO;
 use crate::taxonomy_scripting_vo::{LayerClassificationVO, LayerVO, PsdInfoVO};
-use crate::taxonomy_scripting_entity::TimelineEntity;
 
 /// Envelope wrapping the concrete value each Scripting verb returns.
 #[derive(Debug, Clone, PartialEq)]

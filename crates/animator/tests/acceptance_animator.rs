@@ -66,7 +66,10 @@ fn run_animator_manifest(
     let scripting = read_resp.scripting_manifest.expect("scripting manifest");
     let calc_req = AnimatorRequestVO::new(AnimatorOperationVO::CalculateTimeline)
         .with_scripting_manifest(scripting);
-    let calc_resp = container.orchestrator().execute(calc_req).expect("calculate");
+    let calc_resp = container
+        .orchestrator()
+        .execute(calc_req)
+        .expect("calculate");
     let animator = calc_resp.animator_manifest.expect("animator manifest");
     let raw = animator.to_json().expect("serialize animator manifest");
     (animator, raw)

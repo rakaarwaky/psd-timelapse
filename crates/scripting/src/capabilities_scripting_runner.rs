@@ -15,9 +15,7 @@ use crate::contract_scripting_protocol::{
     ITimelineCalculatorProtocol,
 };
 use crate::taxonomy_scripting_error::ScriptingError;
-use crate::taxonomy_scripting_vo::{
-    ManifestContextVO, StageProgressCallback, TimelineConfigVO,
-};
+use crate::taxonomy_scripting_vo::{ManifestContextVO, StageProgressCallback, TimelineConfigVO};
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -51,9 +49,9 @@ impl IScriptingProtocol for ScriptingCapability {
         emit("classify");
         let classifications = self.layer_classifier.classify_layers(&layers)?;
         emit("timeline");
-        let timeline = self
-            .timeline_calculator
-            .build_timeline(&layers, &classifications, options)?;
+        let timeline =
+            self.timeline_calculator
+                .build_timeline(&layers, &classifications, options)?;
         emit("manifest");
         let context = ManifestContextVO::from_layers(&layers);
         let resolved_psd_path = file_path.value.as_str();
@@ -63,9 +61,11 @@ impl IScriptingProtocol for ScriptingCapability {
             Some(FrameRate::new(timeline.frame_rate())),
             Some(resolved_psd_path),
         )?;
-        let written = self
-            .manifest_writer
-            .create_scripting_manifest(&manifest, output_path, Some(resolved_psd_path))?;
+        let written = self.manifest_writer.create_scripting_manifest(
+            &manifest,
+            output_path,
+            Some(resolved_psd_path),
+        )?;
         Ok(ManifestPathVO::new(written.value))
     }
 }

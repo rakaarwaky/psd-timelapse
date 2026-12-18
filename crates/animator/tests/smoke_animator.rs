@@ -2,9 +2,7 @@
 
 use std::time::Instant;
 
-use psd_animator::{
-    AnimatorAggregate, AnimatorContainer, AnimatorOperationVO, AnimatorRequestVO,
-};
+use psd_animator::{AnimatorAggregate, AnimatorContainer, AnimatorOperationVO, AnimatorRequestVO};
 use psd_shared::taxonomy_common_vo::FilePath;
 
 #[test]

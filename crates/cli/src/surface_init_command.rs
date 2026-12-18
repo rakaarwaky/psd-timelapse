@@ -4,9 +4,8 @@
 //! No business logic.
 
 use psd_workspace::{
+    IWorkspaceAggregate, WorkspaceContainer,
     taxonomy_workspace_vo::{WorkspaceOperationVO, WorkspaceRequestVO, WorkspaceResponseVO},
-    IWorkspaceAggregate,
-    WorkspaceContainer,
 };
 
 /// Run the `init` subcommand: prepare `.gitignore` and `.psd` symlink.
@@ -26,10 +25,7 @@ fn parse_init_args(args: &[&str]) -> i32 {
     let container = WorkspaceContainer::new();
     let aggregate = container.orchestrator();
     let mut code = 0;
-    for operation in [
-        WorkspaceOperationVO::Gitignore,
-        WorkspaceOperationVO::Psd,
-    ] {
+    for operation in [WorkspaceOperationVO::Gitignore, WorkspaceOperationVO::Psd] {
         let request = WorkspaceRequestVO::new(operation);
         match aggregate.execute(request) {
             Ok(response) => {

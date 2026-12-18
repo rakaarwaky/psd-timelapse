@@ -10,12 +10,10 @@ use crate::contract_job_protocol::{
     IJobCancelProtocol, IJobListProtocol, IJobRunProtocol, IJobStatusProtocol,
 };
 use crate::taxonomy_job_error::JobError;
-use crate::taxonomy_job_vo::JobId;
 use crate::taxonomy_job_request::JobRequestVO;
 use crate::taxonomy_job_response::JobResponseVO;
-use crate::taxonomy_job_vo::{
-    JobConfigVO, JobOperationVO, JobRegistry,
-};
+use crate::taxonomy_job_vo::JobId;
+use crate::taxonomy_job_vo::{JobConfigVO, JobOperationVO, JobRegistry};
 use crate::utility_job_persistence as persistence;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
@@ -51,20 +49,16 @@ impl IJobAggregate for JobOrchestrator {
                 Ok(JobResponseVO::JobList(items))
             }
             JobOperationVO::Status => {
-                let job_id: JobId = request
-                    .job_id
-                    .ok_or_else(|| {
-                        JobError::domain("status operation requires a job_id".to_owned())
-                    })?;
+                let job_id: JobId = request.job_id.ok_or_else(|| {
+                    JobError::domain("status operation requires a job_id".to_owned())
+                })?;
                 let progress = self.statuser.status(&self.registry, job_id)?;
                 Ok(JobResponseVO::JobStatus(progress))
             }
             JobOperationVO::Cancel => {
-                let job_id: JobId = request
-                    .job_id
-                    .ok_or_else(|| {
-                        JobError::domain("cancel operation requires a job_id".to_owned())
-                    })?;
+                let job_id: JobId = request.job_id.ok_or_else(|| {
+                    JobError::domain("cancel operation requires a job_id".to_owned())
+                })?;
                 let item = self.canceller.cancel_job(&self.registry, job_id)?;
                 persistence::save_registry(&self.registry);
                 Ok(JobResponseVO::Cancelled(item))

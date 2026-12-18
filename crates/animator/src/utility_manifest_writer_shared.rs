@@ -32,9 +32,10 @@ pub fn camera_manifest_json(
             })
         })
         .collect();
-    let value = serde_json::Value::Object(serde_json::Map::from_iter([
-        ("camera_keyframes".to_owned(), serde_json::Value::Array(entries)),
-    ]));
+    let value = serde_json::Value::Object(serde_json::Map::from_iter([(
+        "camera_keyframes".to_owned(),
+        serde_json::Value::Array(entries),
+    )]));
     serde_json::to_string_pretty(&value).map_err(|error| {
         AnimatorDomainError::from(AnimatorManifestError::new(format!(
             "failed to serialize camera manifest: {error}"
@@ -47,9 +48,10 @@ pub fn sub_manifest_json(
     root_key: &str,
     entries: &[serde_json::Value],
 ) -> Result<String, AnimatorDomainError> {
-    let value = serde_json::Value::Object(serde_json::Map::from_iter([
-        (root_key.to_owned(), serde_json::Value::Array(entries.to_vec())),
-    ]));
+    let value = serde_json::Value::Object(serde_json::Map::from_iter([(
+        root_key.to_owned(),
+        serde_json::Value::Array(entries.to_vec()),
+    )]));
     serde_json::to_string_pretty(&value).map_err(|error| {
         AnimatorDomainError::from(AnimatorManifestError::new(format!(
             "failed to serialize {root_key} manifest: {error}"
@@ -92,14 +94,12 @@ pub fn resolve_sub_manifest_output_file(
         let timestamp_owned = run_timestamp
             .map(str::to_owned)
             .unwrap_or_else(psd_shared::utility_common_filesystem::manifest_timestamp);
-        return XDGPaths::manifest_dir()
-            .join(format!("{stem}-{timestamp_owned}.json"));
+        return XDGPaths::manifest_dir().join(format!("{stem}-{timestamp_owned}.json"));
     };
 
     let path = std::path::Path::new(&out.value);
-    let is_dir = path.is_dir()
-        || out.value.ends_with('/')
-        || out.value.ends_with(std::path::MAIN_SEPARATOR);
+    let is_dir =
+        path.is_dir() || out.value.ends_with('/') || out.value.ends_with(std::path::MAIN_SEPARATOR);
     if is_dir {
         let filename = match psd_stem {
             Some(s) => format!("{stem}-{s}.json"),
@@ -115,10 +115,7 @@ pub fn resolve_sub_manifest_output_file(
     let mut sub_path = path.to_path_buf();
     if let Some(file_stem) = sub_path.file_stem().and_then(|s| s.to_str()) {
         if file_stem.starts_with("animator-manifest") {
-            let renamed = format!(
-                "{}.json",
-                file_stem.replacen("animator-manifest", stem, 1)
-            );
+            let renamed = format!("{}.json", file_stem.replacen("animator-manifest", stem, 1));
             sub_path.set_file_name(renamed);
         } else {
             sub_path.set_file_name(format!("{stem}-{file_stem}.json"));

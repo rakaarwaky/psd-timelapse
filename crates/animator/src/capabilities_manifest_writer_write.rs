@@ -30,13 +30,17 @@ impl IManifestWriterWriteProtocol for ManifestWriterWrite {
         psd_path: Option<&FilePath>,
         run_timestamp: Option<&str>,
     ) -> Result<FilePath, AnimatorDomainError> {
-        let transforms = manifest.camera_transform_keyframes.as_ref().ok_or_else(|| {
-            AnimatorDomainError::from(AnimatorManifestError::new(
-                "animator manifest carries no camera transform keyframes",
-            ))
-        })?;
+        let transforms = manifest
+            .camera_transform_keyframes
+            .as_ref()
+            .ok_or_else(|| {
+                AnimatorDomainError::from(AnimatorManifestError::new(
+                    "animator manifest carries no camera transform keyframes",
+                ))
+            })?;
         let psd_value: Option<String> = psd_path.map(|p| p.value.clone());
-        let file_path = resolve_camera_output_file(output_path, psd_value.as_deref(), run_timestamp);
+        let file_path =
+            resolve_camera_output_file(output_path, psd_value.as_deref(), run_timestamp);
         let json = camera_manifest_json(transforms)?;
         write_sub_manifest(&file_path, &json, "camera")
     }

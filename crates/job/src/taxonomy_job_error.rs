@@ -47,7 +47,10 @@ impl JobError {
     /// Construct an error for a job not found by id.
     #[must_use]
     pub fn not_found(job_id: impl Into<String>) -> Self {
-        Self::NotFound(ErrorMessage::new(format!("job '{}' not found", job_id.into())))
+        Self::NotFound(ErrorMessage::new(format!(
+            "job '{}' not found",
+            job_id.into()
+        )))
     }
 
     /// Construct an error for an invalid operation.

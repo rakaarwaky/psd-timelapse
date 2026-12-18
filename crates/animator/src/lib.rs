@@ -36,8 +36,8 @@ pub mod utility_animator_clip_warning;
 pub mod utility_animator_lead_in;
 pub mod utility_animator_silk_easing;
 pub mod utility_animator_timeline;
-pub mod utility_motion_quality;
 pub mod utility_manifest_writer_shared;
+pub mod utility_motion_quality;
 
 pub use agent_animator_orchestrator::AnimatorOrchestrator;
 pub use capabilities_animator_camera_projection::CapabilitiesCameraProjection;
@@ -48,16 +48,14 @@ pub use capabilities_manifest_writer::ManifestWriter;
 pub use capabilities_manifest_writer_write::ManifestWriterWrite;
 pub use contract_animator_aggregate::AnimatorAggregate;
 pub use contract_animator_protocol::{
-    IAnimateBrushProtocol, IAnimatorProtocol, ICameraProjectionProtocol, IDragPathGeneratorProtocol,
-    IManifestWriterProtocol, IManifestWriterWriteProtocol,
+    IAnimateBrushProtocol, IAnimatorProtocol, ICameraProjectionProtocol,
+    IDragPathGeneratorProtocol, IManifestWriterProtocol, IManifestWriterWriteProtocol,
 };
 pub use root_animator_container::{AnimatorContainer, build_animator_orchestrator};
 pub use taxonomy_animator_camera_vo::{
     CameraKeyframe, CameraMotion, CameraState, CameraTimeline, DEFAULT_PLANE_CENTER,
 };
-pub use taxonomy_animator_canvas_vo::{
-    CameraFramingConfig, ScreenSpaceTransform,
-};
+pub use taxonomy_animator_canvas_vo::{CameraFramingConfig, ScreenSpaceTransform};
 pub use taxonomy_animator_constant::{
     ANIMATION_TYPE_BRUSH, ANIMATION_TYPE_DRAG, ANIMATION_TYPE_NONE, BG_FADE_ENABLED,
     BG_FADE_OPACITY, BG_FADE_SPAN, BRUSH_SIZE_BASE, BRUSH_SIZE_PROGRESS_SCALE,

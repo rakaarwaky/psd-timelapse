@@ -4,10 +4,8 @@
 //! the job aggregate, renders results to stderr. No business logic.
 
 use psd_job::{
-    taxonomy_job_request::JobRequestVO,
-    taxonomy_job_response::JobResponseVO,
+    JobContainer, taxonomy_job_request::JobRequestVO, taxonomy_job_response::JobResponseVO,
     taxonomy_job_vo::JobId,
-    JobContainer,
 };
 use psd_shared::taxonomy_common_vo::{ErrorMessage, Uuid as SharedUuid};
 use uuid::Uuid;
@@ -71,7 +69,9 @@ fn parse_job_args(args: &[&str]) -> Result<JobRequestVO, CliError> {
     let verb = match args[0] {
         "run" => {
             let path = args.get(1).cloned().ok_or(CliError::MissingInputPath)?;
-            JobVerb::Run { input_path: path.to_string() }
+            JobVerb::Run {
+                input_path: path.to_string(),
+            }
         }
         "list" => JobVerb::List,
         "status" => JobVerb::Status {
@@ -88,8 +88,7 @@ fn parse_job_args(args: &[&str]) -> Result<JobRequestVO, CliError> {
 /// Parse a job id string into a `JobId` VO.
 fn parse_job_id(arg: Option<&&str>) -> Result<JobId, CliError> {
     let raw = *arg.ok_or(CliError::MissingJobId)?;
-    let inner =
-        Uuid::parse_str(raw).map_err(|_| CliError::InvalidJobId(ErrorMessage::new(raw)))?;
+    let inner = Uuid::parse_str(raw).map_err(|_| CliError::InvalidJobId(ErrorMessage::new(raw)))?;
     Ok(JobId::new(SharedUuid::from_uuid(inner)))
 }
 
@@ -119,9 +118,7 @@ fn render_response(response: JobResponseVO) {
         JobResponseVO::JobStatus(progress) => {
             eprintln!(
                 "job {}  stage={}  progress={}%",
-                progress.job_id,
-                progress.stage.0,
-                progress.percent
+                progress.job_id, progress.stage.0, progress.percent
             );
         }
         JobResponseVO::Cancelled(item) => {

@@ -65,9 +65,7 @@ impl ITimelineCalculatorProtocol for CapabilitiesTimelineCalculator {
             let mut duration = 0.0;
             let mut clip_duration = 0.0;
             if classification.reveal_style != RevealStyleVO::None {
-                duration = self
-                    .calculate_duration(classification.reveal_style)
-                    .seconds;
+                duration = self.calculate_duration(classification.reveal_style).seconds;
                 clip_duration = self
                     .calculate_clip_duration(classification.reveal_style)
                     .seconds;

@@ -3,9 +3,9 @@
 use std::sync::Arc;
 
 use crate::agent_scripting_orchestrator::ScriptingOrchestrator;
-use crate::capabilities_psd_adapter::CapabilitiesPsdAdapter;
 use crate::capabilities_layer_classifier::CapabilitiesLayerClassifier;
 use crate::capabilities_manifest_writer::CapabilitiesManifestWriter;
+use crate::capabilities_psd_adapter::CapabilitiesPsdAdapter;
 use crate::capabilities_scripting_runner::ScriptingCapability;
 use crate::capabilities_timeline_calculator::CapabilitiesTimelineCalculator;
 use crate::contract_scripting_protocol::{

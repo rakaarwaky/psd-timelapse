@@ -9,8 +9,7 @@ mod surface_job_command {
     //! delegates to the job aggregate, renders to stderr. No business logic.
 
     use psd_job::{
-        taxonomy_job_request::JobRequestVO,
-        taxonomy_job_response::JobResponseVO,
+        taxonomy_job_request::JobRequestVO, taxonomy_job_response::JobResponseVO,
         taxonomy_job_vo::JobId,
     };
     use psd_shared::taxonomy_common_vo::Uuid as SharedUuid;
@@ -71,7 +70,9 @@ mod surface_job_command {
                     .get(1)
                     .cloned()
                     .ok_or("missing input path: `job run <input.psd>`".to_string())?;
-                JobVerb::Run { input_path: path.to_string() }
+                JobVerb::Run {
+                    input_path: path.to_string(),
+                }
             }
             "list" => JobVerb::List,
             "status" => JobVerb::Status {
@@ -83,7 +84,7 @@ mod surface_job_command {
             unknown => {
                 return Err(format!(
                     "unknown verb: {unknown} (expected run|list|status|cancel)"
-                ))
+                ));
             }
         };
         verb.to_request()
@@ -91,8 +92,8 @@ mod surface_job_command {
 
     fn parse_job_id(arg: Option<&&str>) -> Result<JobId, String> {
         let raw = arg.ok_or("missing job id: `job status <id>` / `job cancel <id>`".to_string())?;
-        let inner = Uuid::parse_str(raw)
-            .map_err(|_| format!("invalid job id (expected UUID): {raw}"))?;
+        let inner =
+            Uuid::parse_str(raw).map_err(|_| format!("invalid job id (expected UUID): {raw}"))?;
         Ok(JobId::new(SharedUuid::from_uuid(inner)))
     }
 
@@ -121,9 +122,7 @@ mod surface_job_command {
             JobResponseVO::JobStatus(progress) => {
                 eprintln!(
                     "job {}  stage={}  progress={}%",
-                    progress.job_id,
-                    progress.stage.0,
-                    progress.percent
+                    progress.job_id, progress.stage.0, progress.percent
                 );
             }
             JobResponseVO::Cancelled(item) => {
@@ -142,8 +141,8 @@ mod surface_init_command {
     //! via the workspace aggregate. No business logic.
 
     use psd_workspace::{
-        taxonomy_workspace_vo::{WorkspaceOperationVO, WorkspaceRequestVO, WorkspaceResponseVO},
         IWorkspaceAggregate, WorkspaceContainer,
+        taxonomy_workspace_vo::{WorkspaceOperationVO, WorkspaceRequestVO, WorkspaceResponseVO},
     };
 
     /// Run the `init` subcommand and render results to stderr.
@@ -154,10 +153,7 @@ mod surface_init_command {
         let aggregate = container.orchestrator();
 
         let mut max_code = 0;
-        for operation in [
-            WorkspaceOperationVO::Gitignore,
-            WorkspaceOperationVO::Psd,
-        ] {
+        for operation in [WorkspaceOperationVO::Gitignore, WorkspaceOperationVO::Psd] {
             let request = WorkspaceRequestVO::new(operation);
             match aggregate.execute(request) {
                 Ok(response) => {
@@ -197,11 +193,11 @@ mod surface_debug_command {
     //!   debug animator    <input.psd>   scripting + animator (stages 1-2)
     //!   debug compositor  <input.psd>   scripting + animator + compositor (stages 1-3)
 
-    use psd_shared::taxonomy_common_vo::FilePath;
-    use psd_shared::taxonomy_path_vo::PsdFilePathVO;
+    use crate::display_path;
     use psd_animator::AnimatorAggregate;
     use psd_scripting::ScriptingAggregate;
-    use crate::display_path;
+    use psd_shared::taxonomy_common_vo::FilePath;
+    use psd_shared::taxonomy_path_vo::PsdFilePathVO;
 
     /// Run the `debug` subcommand tree and render results to stderr.
     /// Returns 0 on success, 1 on failure.
@@ -237,26 +233,32 @@ mod surface_debug_command {
                     .get(1)
                     .cloned()
                     .ok_or("missing input path: `debug scripting <input.psd>`".to_string())?;
-                DebugVerb::Scripting { input_path: path.to_string() }
+                DebugVerb::Scripting {
+                    input_path: path.to_string(),
+                }
             }
             "animator" => {
                 let path = args
                     .get(1)
                     .cloned()
                     .ok_or("missing input path: `debug animator <input.psd>`".to_string())?;
-                DebugVerb::Animator { input_path: path.to_string() }
+                DebugVerb::Animator {
+                    input_path: path.to_string(),
+                }
             }
             "compositor" => {
                 let path = args
                     .get(1)
                     .cloned()
                     .ok_or("missing input path: `debug compositor <input.psd>`".to_string())?;
-                DebugVerb::Compositor { input_path: path.to_string() }
+                DebugVerb::Compositor {
+                    input_path: path.to_string(),
+                }
             }
             unknown => {
                 return Err(format!(
                     "unknown verb: {unknown} (expected scripting|animator|compositor)"
-                ))
+                ));
             }
         };
         Ok(verb)
@@ -265,7 +267,10 @@ mod surface_debug_command {
     // ── Stage 1: scripting only ─────────────────────────────────────────────
 
     fn debug_scripting(input_path: &str) -> i32 {
-        eprintln!("debug [scripting]: generating scripting manifest for {}", display_path(input_path));
+        eprintln!(
+            "debug [scripting]: generating scripting manifest for {}",
+            display_path(input_path)
+        );
         let container = psd_scripting::ScriptingContainer::new();
         let orchestrator = container.orchestrator();
 
@@ -283,7 +288,10 @@ mod surface_debug_command {
         match orchestrator.execute(request) {
             Ok(response) => {
                 if let Some(manifest_path) = response.manifest_path {
-                    eprintln!("debug [scripting]: manifest written to {}", manifest_path.value);
+                    eprintln!(
+                        "debug [scripting]: manifest written to {}",
+                        manifest_path.value
+                    );
                     0
                 } else {
                     eprintln!("debug [scripting]: no manifest path returned");
@@ -291,7 +299,10 @@ mod surface_debug_command {
                 }
             }
             Err(err) => {
-                eprintln!("debug [scripting] error: {}", display_path(&err.to_string()));
+                eprintln!(
+                    "debug [scripting] error: {}",
+                    display_path(&err.to_string())
+                );
                 1
             }
         }
@@ -306,7 +317,10 @@ mod surface_debug_command {
         }
 
         // Stage 2: animator — write sidecar manifests into a debug directory
-        eprintln!("debug [animator]: generating camera/brush/drag manifests for {}", display_path(input_path));
+        eprintln!(
+            "debug [animator]: generating camera/brush/drag manifests for {}",
+            display_path(input_path)
+        );
         let container = psd_animator::AnimatorContainer::new();
         let orchestrator = container.orchestrator();
 
@@ -371,17 +385,21 @@ mod surface_debug_command {
         }
 
         // Stage 3: compositor (EffectCraft .ecproj)
-        eprintln!("debug [compositor]: generating EffectCraft .ecproj for {}", display_path(input_path));
+        eprintln!(
+            "debug [compositor]: generating EffectCraft .ecproj for {}",
+            display_path(input_path)
+        );
         let scripting_container = psd_scripting::ScriptingContainer::new();
         let animator_container = psd_animator::AnimatorContainer::new();
 
-        let compositor_container =
-            psd_compositor::CompositorContainer::new().with_aggregates(
-                std::sync::Arc::new(scripting_container.into_orchestrator())
-                    as std::sync::Arc<dyn psd_scripting::contract_scripting_aggregate::ScriptingAggregate>,
-                std::sync::Arc::new(animator_container.into_orchestrator())
-                    as std::sync::Arc<dyn psd_animator::contract_animator_aggregate::AnimatorAggregate>,
-            );
+        let compositor_container = psd_compositor::CompositorContainer::new().with_aggregates(
+            std::sync::Arc::new(scripting_container.into_orchestrator())
+                as std::sync::Arc<
+                    dyn psd_scripting::contract_scripting_aggregate::ScriptingAggregate,
+                >,
+            std::sync::Arc::new(animator_container.into_orchestrator())
+                as std::sync::Arc<dyn psd_animator::contract_animator_aggregate::AnimatorAggregate>,
+        );
 
         match compositor_container.orchestrator() {
             Some(orchestrator) => {
@@ -400,7 +418,10 @@ mod surface_debug_command {
                 match orchestrator.execute(request) {
                     Ok(response) => {
                         if let Some(scene) = response.scene {
-                            eprintln!("debug [compositor]: .ecproj written to {}", scene.ecproj_path.display());
+                            eprintln!(
+                                "debug [compositor]: .ecproj written to {}",
+                                scene.ecproj_path.display()
+                            );
                             println!("{}", scene.ecproj_path.display());
                             0
                         } else {

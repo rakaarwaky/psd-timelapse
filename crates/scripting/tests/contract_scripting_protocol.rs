@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use psd_scripting::{
-    CapabilitiesPsdAdapter, CapabilitiesLayerClassifier, CapabilitiesManifestWriter,
+    CapabilitiesLayerClassifier, CapabilitiesManifestWriter, CapabilitiesPsdAdapter,
     CapabilitiesTimelineCalculator, ILayerClassifierProtocol, IManifestWriterProtocol,
     IPsdInputProtocol, IScriptingProtocol, ITimelineCalculatorProtocol, ScriptingAggregate,
     ScriptingCapability, ScriptingContainer, ScriptingError, ScriptingOperationVO,

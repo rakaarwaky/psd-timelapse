@@ -12,13 +12,13 @@ use psd_shared::{Vector3, as_float};
 use serde_json::Value;
 
 use crate::taxonomy_animator_camera_vo::{CameraState, CameraTimeline};
-use crate::taxonomy_animator_vo::LayerImageMap;
 use crate::taxonomy_animator_canvas_vo::CameraFramingConfig;
 use crate::taxonomy_animator_constant::{
     CAMERA_FOLLOW_THROUGH_FRAMES, CAMERA_ZOOM_MAX, CAMERA_ZOOM_MIN, OUTRO_CAMERA_DRIFT_MAX,
     OUTRO_CAMERA_LEAD_FRAMES, OUTRO_CAMERA_RESIDUAL_ZOOM, OUTRO_CAMERA_SETTLE_FRAMES,
     SENSOR_HEIGHT_MM,
 };
+use crate::taxonomy_animator_vo::LayerImageMap;
 
 /// Select the nearest Animator motion keyframe at a frame, clamped to range.
 #[must_use]

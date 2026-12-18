@@ -9,8 +9,10 @@ use psd_shared::taxonomy_common_vo::Rect2D;
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 use serde::{Deserialize, Serialize};
 
-use crate::taxonomy_scripting_vo::{LayerVO, ManifestContextVO, StageProgressCallback, TimelineConfigVO};
 use crate::taxonomy_scripting_entity::TimelineEntity;
+use crate::taxonomy_scripting_vo::{
+    LayerVO, ManifestContextVO, StageProgressCallback, TimelineConfigVO,
+};
 /// Request verbs the Scripting aggregate dispatches on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

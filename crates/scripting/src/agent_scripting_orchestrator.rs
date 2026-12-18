@@ -17,8 +17,8 @@ use crate::contract_scripting_protocol::{
 };
 use crate::taxonomy_scripting_error::ScriptingError;
 use crate::taxonomy_scripting_request::{ScriptingOperationVO, ScriptingRequestVO};
-use crate::taxonomy_scripting_vo::{ManifestContextVO};
 use crate::taxonomy_scripting_response::ScriptingResponseVO;
+use crate::taxonomy_scripting_vo::ManifestContextVO;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -115,9 +115,9 @@ impl ScriptingOrchestrator {
             .layers
             .ok_or_else(|| ScriptingError::invalid_request("generate_timeline requires layers"))?;
         let classifications = self.layer_classifier.classify_layers(&layers)?;
-        let timeline = self
-            .timeline_calculator
-            .build_timeline(&layers, &classifications, request.config)?;
+        let timeline =
+            self.timeline_calculator
+                .build_timeline(&layers, &classifications, request.config)?;
         let mut response = ScriptingResponseVO::new(request.operation);
         response.timeline = Some(timeline);
         Ok(response)
@@ -150,12 +150,14 @@ impl ScriptingOrchestrator {
         };
         let fps = Some(FrameRate::new(timeline.frame_rate()));
         let psd_path_str = request.psd_path.as_ref().map(|p| p.value.as_str());
-        let manifest = self
-            .manifest_writer
-            .generate_manifest(&timeline, &context, fps, psd_path_str)?;
-        let written = self
-            .manifest_writer
-            .create_scripting_manifest(&manifest, request.output_path.as_ref(), psd_path_str)?;
+        let manifest =
+            self.manifest_writer
+                .generate_manifest(&timeline, &context, fps, psd_path_str)?;
+        let written = self.manifest_writer.create_scripting_manifest(
+            &manifest,
+            request.output_path.as_ref(),
+            psd_path_str,
+        )?;
         let mut response = ScriptingResponseVO::new(request.operation);
         response.manifest_path = Some(ManifestPathVO::new(written.value));
         Ok(response)

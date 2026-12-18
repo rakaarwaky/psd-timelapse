@@ -14,11 +14,13 @@ use psd_scripting::ScriptingManifest;
 use psd_shared::taxonomy_common_vo::FilePath;
 
 use crate::contract_animator_aggregate::AnimatorAggregate;
-use crate::contract_animator_protocol::{IAnimatorProtocol, IManifestWriterProtocol, ProgressCallback};
+use crate::contract_animator_protocol::{
+    IAnimatorProtocol, IManifestWriterProtocol, ProgressCallback,
+};
 use crate::taxonomy_animator_error::{AnimatorDomainError, AnimatorError};
 use crate::taxonomy_animator_request::{AnimatorOperationVO, AnimatorRequestVO};
 use crate::taxonomy_animator_response::AnimatorResponseVO;
-use crate::taxonomy_animator_vo::{AnimatorManifestVO};
+use crate::taxonomy_animator_vo::AnimatorManifestVO;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────
 
@@ -48,7 +50,9 @@ impl AnimatorAggregate for AnimatorOrchestrator {
                         "read_manifest requires manifest_path",
                     ))
                 })?;
-                let read_value = self.manifest_writer.read_scripting_manifest(manifest_path)?;
+                let read_value = self
+                    .manifest_writer
+                    .read_scripting_manifest(manifest_path)?;
                 Ok(AnimatorResponseVO::new(AnimatorOperationVO::ReadManifest)
                     .with_scripting_manifest(read_value))
             }
@@ -120,9 +124,9 @@ impl AnimatorOrchestrator {
         manifest: &ScriptingManifest,
         progress_callback: Option<&ProgressCallback>,
     ) -> Result<AnimatorManifestVO, AnimatorDomainError> {
-        self.capability.calculate_timeline(manifest, progress_callback)
+        self.capability
+            .calculate_timeline(manifest, progress_callback)
     }
-
 
     /// Run read, geometry-aware calculation, and write in order.
     pub fn orchestrate(
@@ -131,7 +135,8 @@ impl AnimatorOrchestrator {
         output_path: Option<&FilePath>,
         psd_path: Option<&FilePath>,
     ) -> Result<FilePath, AnimatorDomainError> {
-        self.capability.orchestrate(manifest_path, output_path, psd_path, None)
+        self.capability
+            .orchestrate(manifest_path, output_path, psd_path, None)
     }
 
     /// Run read, geometry-aware calculation, and write while reporting progress.

@@ -16,10 +16,8 @@ use crate::contract_animator_protocol::{
     IAnimateBrushProtocol, IAnimatorProtocol, IDragPathGeneratorProtocol, IManifestWriterProtocol,
     ProgressCallback,
 };
-use crate::taxonomy_animator_camera_vo::{
-    CameraKeyframe, CameraMotion, CameraTransformKeyframe,
-};
-use crate::taxonomy_animator_canvas_vo::{CameraFramingConfig};
+use crate::taxonomy_animator_camera_vo::{CameraKeyframe, CameraMotion, CameraTransformKeyframe};
+use crate::taxonomy_animator_canvas_vo::CameraFramingConfig;
 use crate::taxonomy_animator_constant::{
     ANIMATION_TYPE_BRUSH, ANIMATION_TYPE_DRAG, ANIMATION_TYPE_NONE, BG_FADE_ENABLED,
     CANONICAL_ANIMATOR_HEIGHT, CANONICAL_ANIMATOR_WIDTH, CANVAS_CENTER_X, CANVAS_CENTER_Y,
@@ -237,14 +235,13 @@ impl AnimatorCapability {
             animator_layers_json.insert(id.clone(), value);
         }
 
-        let mut camera_transform_keyframes: Vec<CameraTransformKeyframe> =
-            Vec::with_capacity(
-                manifest
-                    .total_frames
-                    .saturating_sub(1)
-                    .try_into()
-                    .unwrap_or(usize::MAX),
-            );
+        let mut camera_transform_keyframes: Vec<CameraTransformKeyframe> = Vec::with_capacity(
+            manifest
+                .total_frames
+                .saturating_sub(1)
+                .try_into()
+                .unwrap_or(usize::MAX),
+        );
         let mut camera_keyframes: Vec<CameraKeyframe> = Vec::with_capacity(
             manifest
                 .total_frames
@@ -280,14 +277,9 @@ impl AnimatorCapability {
             manifest.duration_seconds,
             layers_keyframes,
         )
-        .with_camera(
-            Some(camera_keyframes),
-            camera_motion,
-            Some(framing),
-        )
+        .with_camera(Some(camera_keyframes), camera_motion, Some(framing))
         .with_camera_transform_keyframes(Some(camera_transform_keyframes)))
     }
-
 }
 
 /// Adapt the animator's `f64` silk-ease curve to the camera framing `f32` math.

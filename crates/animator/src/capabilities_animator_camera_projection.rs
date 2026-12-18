@@ -3,9 +3,7 @@
 //! Provides deterministic camera state computation and world-space anchoring
 /// that downstream EffectCraft adapters consume.
 use crate::contract_animator_protocol::ICameraProjectionProtocol;
-use crate::taxonomy_animator_camera_vo::{
-    CameraMotion, CameraState, CameraTransformKeyframe,
-};
+use crate::taxonomy_animator_camera_vo::{CameraMotion, CameraState, CameraTransformKeyframe};
 use crate::taxonomy_animator_canvas_vo::CameraFramingConfig;
 use crate::taxonomy_animator_constant::{
     DEFAULT_CAMERA_DISTANCE, DEFAULT_FOCAL_LENGTH, OUTPUT_SIZE_ERROR,

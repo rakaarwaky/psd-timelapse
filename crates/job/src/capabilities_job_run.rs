@@ -6,11 +6,9 @@ use std::path::Path;
 
 use crate::contract_job_protocol::IJobRunProtocol;
 use crate::taxonomy_job_error::JobError;
-use crate::taxonomy_job_vo::JobId;
 use crate::taxonomy_job_request::JobRequestVO;
-use crate::taxonomy_job_vo::{
-    JobConfigVO, JobOperationVO, JobRegistry, JobRunVO, JobStatusVO,
-};
+use crate::taxonomy_job_vo::JobId;
+use crate::taxonomy_job_vo::{JobConfigVO, JobOperationVO, JobRegistry, JobRunVO, JobStatusVO};
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 

@@ -5,12 +5,10 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use psd_scripting::{
-    CapabilitiesLayerClassifier,
-    CapabilitiesManifestWriter,
-    CapabilitiesTimelineCalculator, ILayerClassifierProtocol, IManifestWriterProtocol,
-    ITimelineCalculatorProtocol, LayerClassificationVO,
-    LayerId, LayerVO, ManifestContextVO, MotionAxis, RevealStyleVO, ScriptingAggregate,
-    ScriptingContainer, ScriptingError, ScriptingManifest,
+    CapabilitiesLayerClassifier, CapabilitiesManifestWriter, CapabilitiesTimelineCalculator,
+    ILayerClassifierProtocol, IManifestWriterProtocol, ITimelineCalculatorProtocol,
+    LayerClassificationVO, LayerId, LayerVO, ManifestContextVO, MotionAxis, RevealStyleVO,
+    ScriptingAggregate, ScriptingContainer, ScriptingError, ScriptingManifest,
     ScriptingOperationVO, ScriptingRequestVO, StageProgressCallback, TimelineAction,
     TimelineConfigVO, TimelineEntity, ZLayer,
 };

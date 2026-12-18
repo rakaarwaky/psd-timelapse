@@ -21,7 +21,8 @@ pub fn build_workspace_orchestrator(
     psd: Option<Arc<dyn IWorkspacePsdProtocol>>,
     root: Option<Arc<dyn IWorkspaceRootProtocol>>,
 ) -> WorkspaceOrchestrator {
-    let resolved_gitignore = gitignore.unwrap_or_else(|| Arc::new(CapabilitiesWorkspaceGitignore::new()));
+    let resolved_gitignore =
+        gitignore.unwrap_or_else(|| Arc::new(CapabilitiesWorkspaceGitignore::new()));
     let resolved_psd = psd.unwrap_or_else(|| Arc::new(CapabilitiesWorkspacePsd::new()));
     let resolved_root = root.unwrap_or_else(|| Arc::new(CapabilitiesWorkspaceRoot::new()));
     WorkspaceOrchestrator::new(resolved_gitignore, resolved_psd, resolved_root)

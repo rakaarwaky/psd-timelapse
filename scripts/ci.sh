@@ -1,47 +1,23 @@
 #!/usr/bin/env bash
-# ci.sh — local CI for psd-timelapse (test, lint, security, self-lint) plus
-# the host-side dependency cache used by the release workflow's runner.
+# ci.sh — local CI for psd-timelapse (Rust gate + self-lint).
 #
 # Usage:
 #   bash scripts/ci.sh                 # run all checks, exit non-zero on failure
-#   bash scripts/ci.sh cache-restore   # restore node_modules/.venv from host cache
-#   bash scripts/ci.sh cache-save      # save node_modules/.venv to host cache
 #
-# The cache lives at $PSD_CI_CACHE_DIR (default ~/.cache/psd-ci/psd-timelapse),
-# keyed on the SHA-256 of packages/package-lock.json + uv.lock.
+# The repo is fully Rust: the Python toolchain (uv, modules/, pyproject.toml,
+# uv.lock) was removed in the PR 10 cleanup. This script stays bash per
+# plan §12 (CI wrapper scripts are edited in place, not rewritten in Rust).
+#
+# Steps: Rust fmt check, cargo clippy, cargo test --workspace,
+# lint-arwaky-cli scan (self-lint). The parity harness
+# (scripts/parity_check.py) is run ad hoc or by the PR 10 gate, not here.
 
 set -u
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
-case "${1:-}" in
-  cache-restore|cache-save)
-    cache_root="${PSD_CI_CACHE_DIR:-$HOME/.cache/psd-ci}"
-    dir="$cache_root/psd-timelapse"
-    mkdir -p "$dir"
-    key="$(cat packages/package-lock.json uv.lock 2>/dev/null | sha256sum | awk '{print $1}')"
-    case "$1" in
-      cache-restore)
-        if [ ! -f "$dir/$key" ]; then
-          echo "ci-cache: no cached $key, installing fresh"
-          exit 0
-        fi
-        echo "ci-cache: restoring $key"
-        [ -f "$dir/$key.node" ] && { mkdir -p packages; tar -xzf "$dir/$key.node" -C packages/ && echo "restored packages/node_modules"; }
-        [ -f "$dir/$key.venv" ] && { tar -xzf "$dir/$key.venv" -C . && echo "restored .venv"; }
-        ;;
-      cache-save)
-        echo "ci-cache: saving $key"
-        [ -d packages/node_modules ] && tar -C packages -czf "$dir/$key.node" node_modules && echo "saved packages/node_modules ($(du -h "$dir/$key.node" | awk '{print $1}'))"
-        [ -d .venv ] && tar -C . --exclude='.venv/lib/python*/site-packages/_sounddevice*' -czf "$dir/$key.venv" .venv && echo "saved .venv ($(du -h "$dir/$key.venv" | awk '{print $1}'))"
-        ;;
-    esac
-    exit 0
-    ;;
-esac
-
-PYTHON_BIN="${PYTHON_BIN:-uv run python}"
+PYTHON_BIN="${PYTHON_BIN:-python3}"
 REPORT_DIR="$(mktemp -d /tmp/ci-local.XXXXXX)"
 trap 'rm -rf "$REPORT_DIR"' EXIT
 
@@ -72,19 +48,6 @@ run_step() {
     return 1
 }
 
-step_pytest() {
-    $PYTHON_BIN -m pytest modules/ -q
-}
-
-step_ruff() {
-    ruff check modules/
-}
-
-step_mypy() {
-    mypy --explicit-package-bases --ignore-missing-imports \
-        modules/scripting/src modules/shared/src
-}
-
 step_cargo_fmt() {
     cargo fmt --all -- --check
 }
@@ -95,26 +58,6 @@ step_cargo_clippy() {
 
 step_cargo_test() {
     cargo test --workspace
-}
-
-bandit_zero_findings() {
-    local report="$REPORT_DIR/bandit-report.json"
-    set +e
-    bandit -q -r modules -f json -x "*/tests/*" >"$report"
-    local scan_status=$?
-    set -e
-    [ -s "$report" ] || { echo "missing bandit report"; return 1; }
-    SCAN_STATUS="$scan_status" REPORT="$report" $PYTHON_BIN - <<'PY'
-import json
-import os
-from pathlib import Path
-
-findings = json.loads(Path(os.environ["REPORT"]).read_text()).get("results", [])
-print(f"Bandit findings: {len(findings)}")
-for finding in findings:
-    print(finding["test_id"], finding["filename"], finding["line_number"], finding["issue_text"])
-raise SystemExit(1 if findings or int(os.environ["SCAN_STATUS"]) != 0 else 0)
-PY
 }
 
 lint_arwaky_zero_findings() {
@@ -140,13 +83,9 @@ PY
 printf '%sPSD Timelapse local CI%s (%s)\n\n' "$BOLD" "$RESET" "$REPO_ROOT"
 
 FAILED=0
-run_step "Tests (pytest)"            "$REPORT_DIR/pytest.log"       step_pytest                || FAILED=1
-run_step "Lint (ruff)"               "$REPORT_DIR/ruff.log"         step_ruff                  || FAILED=1
-run_step "Lint (mypy)"               "$REPORT_DIR/mypy.log"         step_mypy                  || FAILED=1
-run_step "Security (bandit)"         "$REPORT_DIR/bandit.log"       bandit_zero_findings       || FAILED=1
 run_step "Rust fmt (check)"          "$REPORT_DIR/cargo-fmt.log"    step_cargo_fmt             || FAILED=1
-run_step "Rust clippy (-D warnings)" "$REPORT_DIR/cargo-clippy.log" step_cargo_clippy          || FAILED=1
-run_step "Tests (cargo test)"        "$REPORT_DIR/cargo-test.log"   step_cargo_test            || FAILED=1
+run_step "Rust clippy (-D warnings)" "$REPORT_DIR/cargo-clippy.log"  step_cargo_clippy          || FAILED=1
+run_step "Tests (cargo test)"        "$REPORT_DIR/cargo-test.log"    step_cargo_test            || FAILED=1
 run_step "Self-Lint (lint-arwaky)"   "$REPORT_DIR/lint-arwaky.log"  lint_arwaky_zero_findings  || FAILED=1
 
 printf '\n%sSummary%s\n' "$BOLD" "$RESET"

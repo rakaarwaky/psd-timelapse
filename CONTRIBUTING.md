@@ -25,8 +25,8 @@ Before making changes, observe these non-negotiable rules. Each rule states the 
 | Step | Action | Detail |
 |------|--------|--------|
 | 1 | Identify contribution path | Choose feature module, bug fix, dependency, tooling, or docs-only update |
-| 2 | Clone and provision | `git clone <repo-url>`, `export UV_PROJECT_ENVIRONMENT="$HOME/.local/share/psd-timelapse/venv"`, `uv sync`, `cargo build --workspace` |
-| 3 | Verify | Run `bash scripts/ci.sh` (runs Python pytest/ruff/mypy/bandit, Rust `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, and `lint-arwaky-cli scan .`) and `npm test -- --run` |
+| 2 | Clone and provision | `git clone <repo-url>`, `cargo build --workspace` |
+| 3 | Verify | Run `bash scripts/ci.sh` (runs Rust `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, and `lint-arwaky-cli scan .`) |
 | 4 | Commit | Use conventional-commit prefixes; prefix `docs:` for documentation changes |
 
 ---
@@ -37,7 +37,7 @@ Before making changes, observe these non-negotiable rules. Each rule states the 
 |-----------|--------------------------------------------|------------------------------|
 | `feat:`   | New feature or capability                  | `feat: add gallery surface`  |
 | `fix:`    | Bug fix                                    | `fix: resolve unused import` |
-| `chore:`  | Maintenance, dependency bump, cleanup      | `chore: bump uv.lock`        |
+| `chore:`  | Maintenance, dependency bump, cleanup      | `chore: bump Cargo.lock`     |
 | `docs:`   | Documentation changes                      | `docs: update AGENTS.md`     |
 | `refactor:` | Refactoring without behavioral change   | `refactor: simplify studio landing` |
 

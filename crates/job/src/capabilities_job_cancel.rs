@@ -16,11 +16,7 @@ pub struct CapabilitiesJobCancel;
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
 
 impl IJobCancelProtocol for CapabilitiesJobCancel {
-    fn cancel_job(
-        &self,
-        registry: &JobRegistry,
-        job_id: JobId,
-    ) -> Result<JobListItemVO, JobError> {
+    fn cancel_job(&self, registry: &JobRegistry, job_id: JobId) -> Result<JobListItemVO, JobError> {
         let run = registry
             .get(&job_id)
             .ok_or_else(|| JobError::new(format!("no job found for id '{job_id}'")))?;

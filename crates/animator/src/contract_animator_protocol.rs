@@ -15,7 +15,7 @@ use serde_json::Value;
 use crate::taxonomy_animator_camera_vo::{
     CameraMotion, CameraState, CameraTimeline, CameraTransformKeyframe,
 };
-use crate::taxonomy_animator_canvas_vo::{CameraFramingConfig};
+use crate::taxonomy_animator_canvas_vo::CameraFramingConfig;
 use crate::taxonomy_animator_vo::{
     AnimatorManifestVO, BrushKeyframeVO, DragKeyframeVO, FrameRangeVO, LayerImageMap,
     MotionKeyframeVO, SourceDirectionVO,

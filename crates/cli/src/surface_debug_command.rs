@@ -8,9 +8,9 @@
 //!   debug compositor <input.psd>  — scripting + animator + compositor (sequential)
 
 use psd_animator::{AnimatorAggregate, AnimatorContainer, AnimatorRequestVO};
+use psd_scripting::{ScriptingAggregate, ScriptingContainer, ScriptingRequestVO};
 use psd_shared::taxonomy_common_vo::FilePath;
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
-use psd_scripting::{ScriptingAggregate, ScriptingContainer, ScriptingRequestVO};
 
 /// Truncate a path string for display (max 200 chars + ellipsis).
 #[must_use]
@@ -63,26 +63,32 @@ fn parse_debug_args(args: &[&str]) -> Result<DebugVerb, String> {
                 .get(1)
                 .cloned()
                 .ok_or("missing input path: `debug scripting <input.psd>`".to_string())?;
-            DebugVerb::Scripting { input_path: path.to_string() }
+            DebugVerb::Scripting {
+                input_path: path.to_string(),
+            }
         }
         "animator" => {
             let path = args
                 .get(1)
                 .cloned()
                 .ok_or("missing input path: `debug animator <input.psd>`".to_string())?;
-            DebugVerb::Animator { input_path: path.to_string() }
+            DebugVerb::Animator {
+                input_path: path.to_string(),
+            }
         }
         "compositor" => {
             let path = args
                 .get(1)
                 .cloned()
                 .ok_or("missing input path: `debug compositor <input.psd>`".to_string())?;
-            DebugVerb::Compositor { input_path: path.to_string() }
+            DebugVerb::Compositor {
+                input_path: path.to_string(),
+            }
         }
         unknown => {
             return Err(format!(
                 "unknown verb: {unknown} (expected scripting|animator|compositor)"
-            ))
+            ));
         }
     };
     Ok(verb)
@@ -91,7 +97,10 @@ fn parse_debug_args(args: &[&str]) -> Result<DebugVerb, String> {
 /// Stage 1: run the scripting aggregate and write `<stem>.manifest.json`
 /// next to the input PSD.
 fn debug_scripting(input_path: &str) -> i32 {
-    eprintln!("debug [scripting]: generating scripting manifest for {}", display_path(input_path));
+    eprintln!(
+        "debug [scripting]: generating scripting manifest for {}",
+        display_path(input_path)
+    );
     let container = ScriptingContainer::new();
     let orchestrator = container.orchestrator();
 
@@ -108,7 +117,10 @@ fn debug_scripting(input_path: &str) -> i32 {
     match orchestrator.execute(request) {
         Ok(response) => {
             if let Some(manifest_path) = response.manifest_path {
-                eprintln!("debug [scripting]: manifest written to {}", manifest_path.value);
+                eprintln!(
+                    "debug [scripting]: manifest written to {}",
+                    manifest_path.value
+                );
                 0
             } else {
                 eprintln!("debug [scripting]: no manifest path returned");
@@ -116,7 +128,10 @@ fn debug_scripting(input_path: &str) -> i32 {
             }
         }
         Err(err) => {
-            eprintln!("debug [scripting] error: {}", display_path(&err.to_string()));
+            eprintln!(
+                "debug [scripting] error: {}",
+                display_path(&err.to_string())
+            );
             1
         }
     }
@@ -130,7 +145,10 @@ fn debug_animator(input_path: &str) -> i32 {
         return code;
     }
 
-    eprintln!("debug [animator]: generating camera/brush/drag manifests for {}", display_path(input_path));
+    eprintln!(
+        "debug [animator]: generating camera/brush/drag manifests for {}",
+        display_path(input_path)
+    );
     let container = AnimatorContainer::new();
     let orchestrator = container.orchestrator();
 
@@ -154,8 +172,9 @@ fn debug_animator(input_path: &str) -> i32 {
     );
     let psd_path_vo = FilePath::new(input_path.to_string());
 
-    let request =
-        AnimatorRequestVO::orchestrate(file_path).with_output_path(output_path).with_psd_path(psd_path_vo);
+    let request = AnimatorRequestVO::orchestrate(file_path)
+        .with_output_path(output_path)
+        .with_psd_path(psd_path_vo);
 
     match orchestrator.execute(request) {
         Ok(_resp) => {
