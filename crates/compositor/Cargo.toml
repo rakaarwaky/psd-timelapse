@@ -23,6 +23,9 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+psd-scripting.workspace = true
+psd-animator.workspace = true
+psd-shared.workspace = true
 tempfile.workspace = true
 
 [lints]

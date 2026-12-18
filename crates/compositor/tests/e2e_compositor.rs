@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use psd_compositor::taxonomy_compositor_scene_vo::{
     CameraState, Scale3, SceneFrame, SceneLayer, SceneLayerKind, SceneTransform, Vector3,
 };
-use psd_compositor::{CompositorContainer, load_psd_root_layers};
+use psd_compositor::{load_psd_root_layers, render_scene_software};
 
 #[test]
 fn e2e_rasterize_fixture_simple_layers_produces_non_empty_pixels() {
@@ -35,10 +35,12 @@ fn e2e_rasterize_fixture_simple_layers_produces_non_empty_pixels() {
         layers.push(layer);
     }
 
-    let container = CompositorContainer::default();
+    let container = SceneFrame::new(layers, CameraState::canonical(), (256, 256), 0)
+        .expect("valid scene frame");
+    let _ = container;
     let frame = SceneFrame::new(layers, CameraState::canonical(), (256, 256), 0)
         .expect("valid scene frame");
-    let rgba = container.rasterizer().rasterize(&frame).expect("rasterize");
+    let rgba = render_scene_software(&frame, None);
     assert_eq!(rgba.dimensions(), (256, 256));
     let non_transparent = rgba.pixels().filter(|p| p[3] > 0).count();
     assert!(

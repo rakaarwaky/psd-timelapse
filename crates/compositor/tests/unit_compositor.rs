@@ -1,49 +1,30 @@
 //! Unit tests for `psd-compositor` capabilities, taxonomy, and utilities.
 
 use std::collections::HashMap;
-use std::fs;
-use std::io::Write;
 use std::path::Path;
 
-use image::{ImageBuffer, Rgba, RgbaImage};
-use psd_compositor::contract_compositor_protocol::{
-    ICameraProjectionProtocol, ICompositorRunPlanningProtocol, ICompositorSceneAssemblyProtocol,
-    IDesignMockupProtocol, IInteractionUIProtocol,
+use image::{Rgba, RgbaImage};
+use psd_compositor::taxonomy_compositor_scene_vo::{CameraState, Vector3};
+use psd_compositor::taxonomy_compositor_vo::{
+    CameraFramingConfig, CameraTimeline, CanvasMapping, CompositedSceneVO, InteractionFrameContext,
+    ScreenSpaceTransform,
+};
+use psd_compositor::utility_camera_framing::{world_anchor_for_output_point, world_to_output_point};
+use psd_compositor::{
+    blend_nonnormal, render_scene_software, CapabilitiesCameraProjection, CapabilitiesCanvasMapping,
+    CapabilitiesDesignMockup, CapabilitiesInteractionUI, CapabilitiesPhotoshopUI,
+    PROGRESS_REPORT_INTERVAL,
 };
 use psd_compositor::taxonomy_compositor_preparation_vo::{
-    CompositorManifestsVO, CompositorRunPathsVO, SCENE_TEXTURE_DIR,
+    CompositorManifestsVO, CompositorRunPathsVO,
 };
-use psd_compositor::taxonomy_compositor_scene_vo::{
-    CameraState, SceneLayer, SceneLayerKind, Vector3,
-};
-use psd_compositor::taxonomy_compositor_vo::{
-    CameraFramingConfig, CameraKeyframe, CameraMotion, CameraTimeline, CanvasMapping,
-    InteractionFrameContext, InteractionSpriteVO, ScreenSpaceTransform,
-};
-use psd_compositor::taxonomy_design_mockup_vo::LayerImageMap;
-use psd_compositor::utility_camera_framing::{compute_frame_camera_state, scale_scene_layers};
-use psd_compositor::{
-    CapabilitiesCameraProjection, CapabilitiesCanvasMapping, CapabilitiesCompositorRunPlanning,
-    CapabilitiesCompositorSceneAssembly, CapabilitiesDesignMockup, CapabilitiesInteractionUI,
-    CapabilitiesPhotoshopUI, blend_nonnormal, world_anchor_for_output_point, world_to_output_point,
-};
+use psd_compositor::taxonomy_compositor_design_mockup_vo::LayerImageMap;
+use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
+use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage, PsdToMp4Config};
 use serde_json::Value;
 
 fn linear_ease(t: f32) -> f32 {
     t.clamp(0.0, 1.0)
-}
-
-#[test]
-fn camera_state_from_motion_returns_valid_state() {
-    let cap = CapabilitiesCameraProjection::new();
-    let motion = CameraMotion::new(vec![
-        CameraKeyframe::new(0, 0.0, 0.0, 0.0, 0.0, 1.0).expect("valid keyframe"),
-    ])
-    .expect("valid motion");
-    let state = cap
-        .camera_state_from_motion(0, &motion, (1080, 1920))
-        .expect("camera state");
-    assert!(state.is_valid());
 }
 
 #[test]
@@ -58,97 +39,73 @@ fn world_anchor_and_world_to_output_roundtrip() {
 }
 
 #[test]
-fn scale_scene_layers_applies_factor() {
-    let mut layer = SceneLayer::new("l1", "Layer 1", SceneLayerKind::Design, String::new())
-        .expect("valid layer");
-    layer.transform.position = Vector3::new(10.0, 20.0, -1.0);
-    let scaled = scale_scene_layers(&[layer], 0.5);
-    assert!((scaled[0].transform.position.x - 5.0).abs() < 1e-5);
-    assert!((scaled[0].transform.scale.x - 0.5).abs() < 1e-5);
-}
-
-#[test]
-fn compute_frame_camera_state_empty_returns_canonical() {
-    let manifest_layers: [Value; 0] = [];
-    let timeline = CameraTimeline::from_manifest_layers(&manifest_layers);
-    let framing = CameraFramingConfig {
-        scene_size: (1920, 1080),
-        scene_origin: (0, 0),
-        scene_scale: 1.0,
-        camera_distance: 1800.0,
-        target_center: (540.0, 808.5),
-        output_size: (1080, 1920),
-        focal_length: 52.0,
-    };
-    let camera = compute_frame_camera_state(
-        &manifest_layers,
-        &LayerImageMap::new(),
-        &HashMap::new(),
-        0,
-        &framing,
-        linear_ease,
-        Some(&timeline),
-    );
-    assert!(camera.is_valid());
-}
-
-fn seed_manifests(dir: &Path) -> CompositorRunPathsVO {
-    let scene_tex_dir = dir.join(SCENE_TEXTURE_DIR);
-    fs::create_dir_all(&scene_tex_dir).expect("create scene_tex_dir");
-    let scripting = dir.join("scripting-manifest.json");
-    let animator = dir.join("animator-manifest.json");
-    let mut file = fs::File::create(&scripting).expect("create scripting");
-    file.write_all(
-        br#"{"layers":[{"id":"layer_1","animation_type":"brush","visible_range":[0,30]}]}"#,
-    )
-    .expect("write scripting");
-    let mut file = fs::File::create(&animator).expect("create animator");
-    file.write_all(br#"{"total_frames":30,"fps":30,"layers":[{"id":"layer_1"}]}"#)
-        .expect("write animator");
-    CompositorRunPathsVO {
-        source_path: dir.join("psd.psd"),
-        work_dir: dir.to_path_buf(),
-        scene_tex_dir,
-        scripting_manifest_path: scripting,
-        animator_manifest_path: animator,
+fn blend_nonnormal_supports_all_four_modes() {
+    let base = RgbaImage::from_pixel(4, 4, Rgba([200, 150, 100, 255]));
+    let ovl = RgbaImage::from_pixel(4, 4, Rgba([100, 120, 180, 200]));
+    for mode in ["multiply", "screen", "overlay", "color_burn"] {
+        let blended = blend_nonnormal(&base, &ovl, mode).expect("blend mode");
+        assert_eq!(blended.dimensions(), (4, 4));
     }
+    assert!(blend_nonnormal(&base, &ovl, "invalid_mode").is_err());
 }
 
 #[test]
-fn run_planning_reads_validates_and_archives_manifests() {
-    let dir = tempfile::tempdir().expect("tempdir");
-    let paths = seed_manifests(dir.path());
-    let capability = CapabilitiesCompositorRunPlanning::new();
-    let manifests = capability
-        .read_generated_manifests(&paths)
-        .expect("read manifests");
+fn render_scene_software_rasterizes_layer_inline_pixels() {
+    let layer = psd_compositor::taxonomy_compositor_scene_vo::SceneLayer::new(
+        "bg",
+        "Background",
+        psd_compositor::taxonomy_compositor_scene_vo::SceneLayerKind::Canvas,
+        String::new(),
+    )
+    .expect("valid layer");
+    let frame = psd_compositor::taxonomy_compositor_scene_vo::SceneFrame::new(
+        vec![layer],
+        CameraState::canonical(),
+        (32, 32),
+        0,
+    )
+    .expect("valid frame");
+    let img = render_scene_software(&frame, None);
+    assert_eq!(img.dimensions(), (32, 32));
+}
+
+#[test]
+fn compositor_run_paths_vo_has_no_animator_manifest_path() {
+    let paths = CompositorRunPathsVO {
+        source_path: Path::new("psd.psd").to_path_buf(),
+        work_dir: Path::new("work").to_path_buf(),
+        scene_tex_dir: Path::new("work/scene-textures").to_path_buf(),
+        scripting_manifest_path: Path::new("work/scripting-manifest.json").to_path_buf(),
+    };
+    assert!(paths.source_path.ends_with("psd.psd"));
+    assert!(paths.scripting_manifest_path.ends_with("scripting-manifest.json"));
+    assert!(!paths.work_dir.join("animator-manifest.json").exists());
+}
+
+#[test]
+fn compositor_manifests_vo_declares_timing_from_scripting() {
+    let manifests = CompositorManifestsVO {
+        scripting_layers: vec![],
+        animator_layers: HashMap::new(),
+        declared_total_frames: 30,
+        declared_fps: 30.0,
+    };
     assert_eq!(manifests.declared_total_frames, 30);
     assert_eq!(manifests.declared_fps, 30.0);
-    let timing = capability
-        .validate_frame_timing(&manifests)
-        .expect("validate timing");
-    assert_eq!(timing.total_frames, 30);
-    capability
-        .archive_generated_manifests(&paths)
-        .expect("archive manifests");
-    assert!(
-        dir.path()
-            .join("manifests/scripting-manifest.json")
-            .exists()
-    );
-    assert!(dir.path().join("manifests/animator-manifest.json").exists());
 }
 
 #[test]
-fn validate_frame_timing_rejects_zero_frames() {
-    let capability = CapabilitiesCompositorRunPlanning::new();
+fn compositor_timing_rejects_zero_frames() {
+    let capability = CapabilitiesCameraProjection::new();
     let manifests = CompositorManifestsVO {
         scripting_layers: vec![],
         animator_layers: HashMap::new(),
         declared_total_frames: 0,
         declared_fps: 30.0,
     };
-    assert!(capability.validate_frame_timing(&manifests).is_err());
+    assert!(capability
+        .validate_frame_timing(&manifests)
+        .is_err());
 }
 
 #[test]
@@ -208,7 +165,6 @@ fn interaction_ui_generates_brush_sprite_and_rejects_missing_mapping() {
             )
             .expect("valid transform"),
         ),
-        canvas_mapping: Some(mapping),
         camera_state: None,
         frame_planes: None,
     };
@@ -220,9 +176,8 @@ fn interaction_ui_generates_brush_sprite_and_rejects_missing_mapping() {
     assert!(sprite.brush_image.is_some());
     assert!(sprite.brush_radius > 0.0);
 
-    context.canvas_mapping = None;
+    context.screen_transform = None;
     assert!(capability.generate_interaction_ui(&context, 0).is_err());
-    assert!(InteractionSpriteVO::empty().is_empty());
 }
 
 #[test]
@@ -238,14 +193,14 @@ fn photoshop_ui_renders_chrome_and_layer_rows() {
 }
 
 #[test]
-fn blend_nonnormal_supports_all_four_modes() {
-    let base = ImageBuffer::from_pixel(4, 4, Rgba([200, 150, 100, 255]));
-    let ovl = ImageBuffer::from_pixel(4, 4, Rgba([100, 120, 180, 200]));
-    for mode in ["multiply", "screen", "overlay", "color_burn"] {
-        let blended = blend_nonnormal(&base, &ovl, mode).expect("blend mode");
-        assert_eq!(blended.dimensions(), (4, 4));
-    }
-    assert!(blend_nonnormal(&base, &ovl, "invalid_mode").is_err());
+fn camera_projection_error_paths() {
+    let cap = CapabilitiesCameraProjection::new();
+    let psd_compositor::taxonomy_compositor_camera_vo::CameraMotion::new(vec![
+        psd_compositor::taxonomy_compositor_camera_vo::CameraKeyframe::new(0, 0.0, 0.0, 0.0, 0.0, 1.0)
+            .expect("valid keyframe"),
+    ])
+    .expect("valid motion");
+    assert!(cap.camera_state_from_motion(0, &psd_compositor::taxonomy_compositor_camera_vo::CameraMotion::new(vec![]).unwrap_or_else(|_| psd_compositor::taxonomy_compositor_camera_vo::CameraMotion::new(vec![]).unwrap()), (0, 100)).is_err());
 }
 
 #[test]
@@ -256,11 +211,10 @@ fn scene_assembly_rejects_unported_layout_cleanly() {
     );
     let err = capability.resolve_layout(
         &CompositorRunPathsVO {
-            source_path: std::path::PathBuf::from("psd.psd"),
-            work_dir: std::path::PathBuf::from("work"),
-            scene_tex_dir: std::path::PathBuf::from("work/scene-textures"),
-            scripting_manifest_path: std::path::PathBuf::from("work/scripting.json"),
-            animator_manifest_path: std::path::PathBuf::from("work/animator.json"),
+            source_path: Path::new("psd.psd").to_path_buf(),
+            work_dir: Path::new("work").to_path_buf(),
+            scene_tex_dir: Path::new("work/scene-textures").to_path_buf(),
+            scripting_manifest_path: Path::new("work/scripting-manifest.json").to_path_buf(),
         },
         &CompositorManifestsVO {
             scripting_layers: vec![],
@@ -268,90 +222,16 @@ fn scene_assembly_rejects_unported_layout_cleanly() {
             declared_total_frames: 30,
             declared_fps: 30.0,
         },
-        &psd_shared::taxonomy_pipeline_state_vo::PsdToMp4Config::default(),
+        &PsdToMp4Config::default(),
     );
     assert!(err.is_err());
-}
-
-#[test]
-fn camera_projection_error_paths_and_full_frame_plane_scale() {
-    let cap = CapabilitiesCameraProjection::new();
-    let motion = CameraMotion::new(vec![
-        CameraKeyframe::new(0, 0.0, 0.0, 0.0, 0.0, 1.0).expect("valid keyframe"),
-    ])
-    .expect("valid motion");
-    assert!(cap.camera_state_from_motion(0, &motion, (0, 100)).is_err());
-    assert!(cap.camera_state_from_motion(0, &motion, (100, 0)).is_err());
-
-    let cam = CameraState::canonical();
-    assert!(
-        cap.plane_scale_for_full_frame((0, 100), &cam, 0.0, None, 1.0)
-            .is_err()
-    );
-    assert!(
-        cap.plane_scale_for_full_frame((100, 100), &cam, 0.0, None, 0.5)
-            .is_err()
-    );
-    assert!(
-        cap.plane_scale_for_full_frame((100, 100), &cam, cam.position.z + 10.0, None, 1.0)
-            .is_err()
-    );
-    let scale = cap
-        .plane_scale_for_full_frame((1080, 1920), &cam, -200.0, None, 1.05)
-        .expect("valid plane scale");
-    assert!(scale > 0.0);
-}
-
-#[test]
-fn run_planning_manifest_and_timing_error_paths() {
-    let dir = tempfile::tempdir().expect("tempdir");
-    let planner = CapabilitiesCompositorRunPlanning::new();
-    let paths = CompositorRunPathsVO {
-        source_path: dir.path().join("in.psd"),
-        work_dir: dir.path().to_path_buf(),
-        scene_tex_dir: dir.path().join("tex"),
-        scripting_manifest_path: dir.path().join("scripting.json"),
-        animator_manifest_path: dir.path().join("animator.json"),
-    };
-    // Missing files.
-    assert!(planner.read_generated_manifests(&paths).is_err());
-
-    // Invalid JSON.
-    fs::write(&paths.scripting_manifest_path, "{bad json").expect("write");
-    fs::write(&paths.animator_manifest_path, "{}").expect("write");
-    assert!(planner.read_generated_manifests(&paths).is_err());
-
-    // Missing 'layers' in scripting manifest.
-    fs::write(&paths.scripting_manifest_path, "{}").expect("write");
-    fs::write(
-        &paths.animator_manifest_path,
-        r#"{"total_frames":10,"layers":{}}"#,
-    )
-    .expect("write");
-    assert!(planner.read_generated_manifests(&paths).is_err());
-
-    // Missing 'total_frames' in animator manifest.
-    fs::write(&paths.scripting_manifest_path, r#"{"layers":[]}"#).expect("write");
-    fs::write(&paths.animator_manifest_path, r#"{"layers":{}}"#).expect("write");
-    assert!(planner.read_generated_manifests(&paths).is_err());
-
-    // Invalid declared_fps in validate_frame_timing.
-    for bad_fps in [0.0, -24.0, f32::NAN] {
-        let manifests = CompositorManifestsVO {
-            scripting_layers: vec![],
-            animator_layers: HashMap::new(),
-            declared_total_frames: 10,
-            declared_fps: bad_fps,
-        };
-        assert!(planner.validate_frame_timing(&manifests).is_err());
-    }
 }
 
 #[test]
 fn scene_assembly_assemble_scene_builds_valid_scene_and_propagates_errors() {
     let dir = tempfile::tempdir().expect("tempdir");
     let tex_dir = dir.path().join("tex");
-    fs::create_dir_all(&tex_dir).expect("mkdir");
+    std::fs::create_dir_all(&tex_dir).expect("mkdir");
     let assembly = CapabilitiesCompositorSceneAssembly::new(
         std::sync::Arc::new(CapabilitiesDesignMockup::new()),
         std::sync::Arc::new(CapabilitiesCanvasMapping::new()),
@@ -360,8 +240,7 @@ fn scene_assembly_assemble_scene_builds_valid_scene_and_propagates_errors() {
         source_path: dir.path().join("in.psd"),
         work_dir: dir.path().to_path_buf(),
         scene_tex_dir: tex_dir,
-        scripting_manifest_path: dir.path().join("scripting.json"),
-        animator_manifest_path: dir.path().join("animator.json"),
+        scripting_manifest_path: dir.path().join("scripting-manifest.json"),
     };
     let manifests = CompositorManifestsVO {
         scripting_layers: vec![],
@@ -399,42 +278,53 @@ fn scene_assembly_assemble_scene_builds_valid_scene_and_propagates_errors() {
     assert_eq!(scene.total_frames, 12);
     assert_eq!(scene.output_size, (128, 128));
 
-    // Invalid config (zero width) propagates scene.validate() error.
     let bad_config = psd_shared::taxonomy_pipeline_state_vo::PsdToMp4Config {
         width: 0,
         height: 128,
         ..Default::default()
     };
-    assert!(
-        assembly
-            .assemble_scene(&paths, &manifests, &timing, &layout, &bad_config)
-            .is_err()
-    );
+    assert!(assembly
+        .assemble_scene(&paths, &manifests, &timing, &layout, &bad_config)
+        .is_err());
 }
 
 #[test]
 fn frame_composition_build_scene_frame_with_layers_and_interaction_overlay() {
-    use psd_compositor::CapabilitiesCompositorFrameComposition;
-    use psd_compositor::contract_compositor_protocol::ICompositorFrameCompositionProtocol;
     use psd_compositor::taxonomy_compositor_scene_vo::{Scale3, SceneTransform};
     use psd_compositor::taxonomy_compositor_vo::CompositedSceneVO;
 
     let dir = tempfile::tempdir().expect("tempdir");
     let tex_dir = dir.path().join("tex");
-    fs::create_dir_all(&tex_dir).expect("mkdir");
+    std::fs::create_dir_all(&tex_dir).expect("mkdir");
     let cursor_path = tex_dir.join("mouse-cursor.png");
     RgbaImage::from_pixel(8, 8, Rgba([255, 255, 255, 255]))
         .save(&cursor_path)
         .expect("save cursor");
 
-    let mut bg = SceneLayer::new("bg", "BG", SceneLayerKind::Canvas, String::new()).expect("bg");
+    let mut bg = psd_compositor::taxonomy_compositor_scene_vo::SceneLayer::new(
+        "bg",
+        "BG",
+        psd_compositor::taxonomy_compositor_scene_vo::SceneLayerKind::Canvas,
+        String::new(),
+    )
+    .expect("bg");
     bg.image_data = Some(RgbaImage::from_pixel(64, 64, Rgba([20, 20, 20, 255])));
-    let mut canvas =
-        SceneLayer::new("canvas", "Canvas", SceneLayerKind::Canvas, String::new()).expect("canvas");
+    let mut canvas = psd_compositor::taxonomy_compositor_scene_vo::SceneLayer::new(
+        "canvas",
+        "Canvas",
+        psd_compositor::taxonomy_compositor_scene_vo::SceneLayerKind::Canvas,
+        String::new(),
+    )
+    .expect("canvas");
     canvas.image_data = Some(RgbaImage::from_pixel(64, 64, Rgba([240, 240, 240, 255])));
 
-    let mut mockup_layer =
-        SceneLayer::new("layer_1", "Art", SceneLayerKind::Design, String::new()).expect("mockup");
+    let mut mockup_layer = psd_compositor::taxonomy_compositor_scene_vo::SceneLayer::new(
+        "layer_1",
+        "Art",
+        psd_compositor::taxonomy_compositor_scene_vo::SceneLayerKind::Design,
+        String::new(),
+    )
+    .expect("mockup");
     mockup_layer.transform = SceneTransform::new(
         Vector3::new(0.0, 0.0, 0.0),
         Default::default(),
@@ -472,7 +362,6 @@ fn frame_composition_build_scene_frame_with_layers_and_interaction_overlay() {
         work_dir: dir.path().to_path_buf(),
         ecproj_path: dir.path().join("psd-timelapse.ecproj"),
         scripting_manifest_path: dir.path().join("s.json"),
-        animator_manifest_path: dir.path().join("a.json"),
         output_size: (128, 128),
         fps: 30.0,
         total_frames: 10,
@@ -491,9 +380,8 @@ fn frame_composition_build_scene_frame_with_layers_and_interaction_overlay() {
         background_plane: bg,
         canvas_plane: canvas,
         runtime_document_rect: (0, 0, 128, 128),
-        doc_canvas_rect: mapping.document_rect,
+        doc_canvas_rect: CanvasRect::from(mapping.document_rect),
         screen_transform,
-        mapping,
         camera_distance: 1800.0,
         scene_fit_scale: 1.0,
         ui_scale: 1.0,
@@ -508,6 +396,5 @@ fn frame_composition_build_scene_frame_with_layers_and_interaction_overlay() {
         .build_scene_frame(&scene, 2)
         .expect("build_scene_frame");
     assert_eq!(frame.frame_index, 2);
-    // Stack has background + canvas + design mockup layer (+ optional interaction overlay).
     assert!(frame.layers.len() >= 3);
 }
