@@ -130,7 +130,7 @@ impl CameraKeyframe {
 /// - `pan_x/pan_y` – horizontal pan (scene units)
 /// - `tilt_x_degrees/tilt_y_degrees` – pitch/yaw (rotation around vertical axis)
 /// - `zoom`     – effective focal distance divisor (scale)
-#[derive(Debug, Clone, Copy, Default, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct CameraTransformParams {
     /// Horizontal pan in scene units.
     pub pan_x: f32,

@@ -15,6 +15,7 @@ psd-animator.workspace = true
 psd-compositor.workspace = true
 uuid.workspace = true
 thiserror.workspace = true
+serde_json.workspace = true
 
 [[bin]]
 name = "psd-timelapse"

@@ -51,6 +51,13 @@ impl AnimatorContainer {
     pub fn orchestrator(&self) -> &AnimatorOrchestrator {
         &self.orchestrator
     }
+
+    /// Take ownership of the wired `AnimatorOrchestrator` (for composition roots
+    /// that inject it into another feature's aggregate seam).
+    #[must_use]
+    pub fn into_orchestrator(self) -> AnimatorOrchestrator {
+        self.orchestrator
+    }
 }
 
 impl Default for AnimatorContainer {

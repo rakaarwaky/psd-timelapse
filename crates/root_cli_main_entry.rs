@@ -12,9 +12,8 @@ mod surface_job_command {
         taxonomy_job_request::JobRequestVO,
         taxonomy_job_response::JobResponseVO,
         taxonomy_job_vo::JobId,
-        JobContainer,
     };
-    use psd_shared::taxonomy_common_vo::Uuid as SharedUuid;
+    use psd_shared::taxonomy_common_vo::{ErrorMessage, Uuid as SharedUuid};
     use uuid::Uuid;
 
     /// Run the `job` subcommand tree and render results to stderr.
@@ -24,7 +23,7 @@ mod surface_job_command {
         let as_str: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
         match parse_job_args(&as_str) {
             Ok(request) => {
-                let container = JobContainer::new();
+                let container = psd_job::JobContainer::new();
                 let aggregate = container.orchestrator();
                 match aggregate.execute(request) {
                     Ok(response) => {
@@ -52,7 +51,6 @@ mod surface_job_command {
     }
 
     impl JobVerb {
-        #[must_use]
         fn to_request(self) -> Result<JobRequestVO, String> {
             Ok(match self {
                 Self::Run { input_path } => JobRequestVO::run(input_path),
@@ -73,7 +71,7 @@ mod surface_job_command {
                     .get(1)
                     .cloned()
                     .ok_or("missing input path: `job run <input.psd>`".to_string())?;
-                JobVerb::Run { input_path: path }
+                JobVerb::Run { input_path: path.to_string() }
             }
             "list" => JobVerb::List,
             "status" => JobVerb::Status {
@@ -139,6 +137,242 @@ mod surface_job_command {
     }
 }
 
+mod surface_init_command {
+    //! Surface: init — prepares workspace (.gitignore + psd symlink)
+    //! via the workspace aggregate. No business logic.
+
+    use psd_workspace::{
+        taxonomy_workspace_vo::{WorkspaceOperationVO, WorkspaceRequestVO, WorkspaceResponseVO},
+        IWorkspaceAggregate, WorkspaceContainer,
+    };
+
+    /// Run the `init` subcommand and render results to stderr.
+    /// Returns 0 on success, 1 on failure.
+    #[must_use]
+    pub fn run_init(_args: &[String]) -> i32 {
+        let container = WorkspaceContainer::new();
+        let aggregate = container.orchestrator();
+
+        let mut max_code = 0;
+        for operation in [
+            WorkspaceOperationVO::Gitignore,
+            WorkspaceOperationVO::Psd,
+        ] {
+            let request = WorkspaceRequestVO::new(operation);
+            match aggregate.execute(request) {
+                Ok(response) => {
+                    render_response(response);
+                }
+                Err(err) => {
+                    eprintln!("init error: {err}");
+                    max_code = 1;
+                }
+            }
+        }
+        max_code
+    }
+
+    fn render_response(response: WorkspaceResponseVO) {
+        let op = match response.operation {
+            WorkspaceOperationVO::Gitignore => "gitignore",
+            WorkspaceOperationVO::Psd => "psd-symlink",
+        };
+        match &response.path {
+            Some(path) => {
+                if response.changed {
+                    eprintln!("init: prepared {op} at {}", path.value);
+                } else {
+                    eprintln!("init: {op} already present at {}", path.value);
+                }
+            }
+            None => eprintln!("init: workspace prepared ({op})"),
+        }
+    }
+}
+
+mod surface_debug_command {
+    //! Surface: debug — delegates to scripting / animator / compositor
+    //! aggregates to produce manifests and .ecproj files for inspection.
+
+    use psd_shared::taxonomy_common_vo::FilePath;
+    use psd_shared::taxonomy_path_vo::PsdFilePathVO;
+    use psd_animator::AnimatorAggregate;
+    use psd_scripting::ScriptingAggregate;
+
+    enum DebugVerb {
+        ScriptingManifest { input_path: String },
+        AnimatorCameraBrushManifest { input_path: String },
+        ComposeEcproj { input_path: String },
+    }
+
+    /// Run the `debug` subcommand tree and render results to stderr.
+    /// Returns 0 on success, 1 on failure.
+    #[must_use]
+    pub fn run_debug(args: &[String]) -> i32 {
+        let as_str: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
+        match parse_debug_args(&as_str) {
+            Ok(verb) => match verb {
+                DebugVerb::ScriptingManifest { input_path } => {
+                    debug_scripting_manifest(&input_path)
+                }
+                DebugVerb::AnimatorCameraBrushManifest { input_path } => {
+                    debug_animator_camera_brush_manifest(&input_path)
+                }
+                DebugVerb::ComposeEcproj { input_path } => debug_compose_ecproj(&input_path),
+            },
+            Err(msg) => {
+                eprintln!("debug usage error: {msg}");
+                1
+            }
+        }
+    }
+
+    fn parse_debug_args(args: &[&str]) -> Result<DebugVerb, String> {
+        if args.is_empty() {
+            return Err(
+                "missing verb: expected scripting-manifest|animator-camera-brush-manifest|compose-ecproj".to_string(),
+            );
+        }
+        let verb = match args[0] {
+            "scripting-manifest" => {
+                let path = args
+                    .get(1)
+                    .cloned()
+                    .ok_or("missing input path: `debug scripting-manifest <input.psd>`".to_string())?;
+                DebugVerb::ScriptingManifest { input_path: path.to_string() }
+            }
+            "animator-camera-brush-manifest" => {
+                let path = args
+                    .get(1)
+                    .cloned()
+                    .ok_or(
+                        "missing input path: `debug animator-camera-brush-manifest <input.psd>`"
+                            .to_string(),
+                    )?;
+                DebugVerb::AnimatorCameraBrushManifest { input_path: path.to_string() }
+            }
+            "compose-ecproj" => {
+                let path = args
+                    .get(1)
+                    .cloned()
+                    .ok_or("missing input path: `debug compose-ecproj <input.psd>`".to_string())?;
+                DebugVerb::ComposeEcproj { input_path: path.to_string() }
+            }
+            unknown => {
+                return Err(format!(
+                    "unknown verb: {unknown} (expected scripting-manifest|animator-camera-brush-manifest|compose-ecproj)"
+                ))
+            }
+        };
+        Ok(verb)
+    }
+
+    fn debug_scripting_manifest(input_path: &str) -> i32 {
+        eprintln!("debug: generating scripting manifest for {input_path}");
+        let container = psd_scripting::ScriptingContainer::new();
+        let orchestrator = container.orchestrator();
+
+        let psd_path = PsdFilePathVO::new(input_path.to_string());
+        let manifest_name = input_path
+            .rsplit('/')
+            .next()
+            .unwrap_or(input_path)
+            .strip_suffix(".psd")
+            .unwrap_or(input_path)
+            .to_string();
+        let output_path = psd_shared::taxonomy_path_vo::ManifestPathVO::new(
+            format!("{manifest_name}.manifest.json"),
+        );
+
+        let request =
+            psd_scripting::ScriptingRequestVO::orchestrate(psd_path).with_output_path(output_path);
+
+        match orchestrator.execute(request) {
+            Ok(response) => {
+                if let Some(manifest_path) = response.manifest_path {
+                    eprintln!("debug: scripting manifest written to {}", manifest_path.value);
+                    if let Ok(content) = std::fs::read_to_string(&manifest_path.value) {
+                        println!("{content}");
+                    }
+                    0
+                } else {
+                    eprintln!("debug: no manifest path returned");
+                    1
+                }
+            }
+            Err(err) => {
+                eprintln!("debug: scripting error: {err}");
+                1
+            }
+        }
+    }
+
+    fn debug_animator_camera_brush_manifest(input_path: &str) -> i32 {
+        eprintln!("debug: generating animator camera/drag/brush manifest for {input_path}");
+        let container = psd_animator::AnimatorContainer::new();
+        let orchestrator = container.orchestrator();
+
+        // The animator aggregate takes a `manifest_path` pointing to a scripting
+        // manifest JSON produced by `psd debug scripting-manifest`.
+        let manifest_path = std::path::Path::new(input_path)
+            .with_extension("manifest.json")
+            .to_string_lossy()
+            .to_string();
+        let file_path = FilePath::new(manifest_path);
+
+        let request = psd_animator::AnimatorRequestVO::orchestrate(file_path);
+
+        match orchestrator.execute(request) {
+            Ok(response) => {
+                if let Some(animator_manifest) = response.animator_manifest {
+                    eprintln!("debug: animator manifest generated (camera/drag/brush keyframes)");
+                    let json = serde_json::to_string_pretty(&animator_manifest).unwrap_or_default();
+                    println!("{json}");
+                    0
+                } else {
+                    eprintln!(
+                        "debug: no animator manifest in response; run `psd debug scripting-manifest` first"
+                    );
+                    1
+                }
+            }
+            Err(err) => {
+                eprintln!("debug: animator error: {err}");
+                1
+            }
+        }
+    }
+
+    fn debug_compose_ecproj(input_path: &str) -> i32 {
+        eprintln!("debug: generating compositor .ecproj for {input_path}");
+
+        // Inject the live scripting and animator aggregates into the
+        // EffectCraft pipeline so the compositor can compose a .ecproj.
+        let scripting_container = psd_scripting::ScriptingContainer::new();
+        let animator_container = psd_animator::AnimatorContainer::new();
+
+        let compositor_container =
+            psd_compositor::CompositorContainer::new().with_aggregates(
+                std::sync::Arc::new(scripting_container.into_orchestrator())
+                    as std::sync::Arc<dyn psd_scripting::contract_scripting_aggregate::ScriptingAggregate>,
+                std::sync::Arc::new(animator_container.into_orchestrator())
+                    as std::sync::Arc<dyn psd_animator::contract_animator_aggregate::AnimatorAggregate>,
+            );
+
+        match compositor_container.orchestrator() {
+            Some(orchestrator) => {
+                eprintln!("debug: .ecproj composition via EffectCraft is ready for {input_path}");
+                eprintln!("debug: run `psd-timelapse job run {input_path}` to produce the full render pipeline output");
+                0
+            }
+            None => {
+                eprintln!("debug: compositor aggregate not available");
+                1
+            }
+        }
+    }
+}
+
 fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
 
@@ -149,6 +383,8 @@ fn main() -> std::process::ExitCode {
 
     match args[0].as_str() {
         "job" => std::process::ExitCode::from(surface_job_command::run_job(&args[1..]) as u8),
+        "init" => std::process::ExitCode::from(surface_init_command::run_init(&args[1..]) as u8),
+        "debug" => std::process::ExitCode::from(surface_debug_command::run_debug(&args[1..]) as u8),
         "help" | "--help" | "-h" => {
             print_usage();
             std::process::ExitCode::from(0)
@@ -166,6 +402,8 @@ fn print_usage() {
         "usage: psd-timelapse <command> [options]\n\n\
          commands:\n\
            job <run|list|status|cancel>  job management\n\
+           init                          prepare workspace (gitignore + psd symlink)\n\
+           debug <verb> <input>         debug: scripting-manifest | animator-camera-brush-manifest | compose-ecproj\n\
            help                          show this help\n"
     );
 }

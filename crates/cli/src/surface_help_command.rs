@@ -8,10 +8,10 @@ pub fn run_help() -> i32 {
     eprintln!(
         "usage: psd-timelapse <command> [options]\n\n\
          commands:\n\
-           job <run|list|status|cancel>  job management\n\
-           init                          prepare workspace (gitignore + psd symlink)\n\
-           debug <verb> <input>         debug: scripting-manifest | animator-camera-brush-manifest | compose-ecproj\n\
-           help                          show this help"
+           job <run|list|status|cancel>    job management\n\
+           init                            prepare workspace (.gitignore + .psd symlink)\n\
+           debug <verb> <input>            debug: scripting-manifest | animator-camera-brush-manifest | compose-ecproj\n\
+           help                            show this help"
     );
     0
 }

@@ -83,7 +83,6 @@ impl CompositorContainer {
                 Arc::clone(&self.effectcraft_camera),
                 Arc::clone(&self.effectcraft_brush_keyframe),
                 Arc::clone(&self.effectcraft_drag_keyframe),
-                Arc::clone(&self.effectcraft_keyframe),
             )),
             effectcraft_setup: Arc::clone(&self.effectcraft_setup),
             effectcraft_importer: Arc::clone(&self.effectcraft_importer),

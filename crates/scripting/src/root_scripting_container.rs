@@ -66,6 +66,13 @@ impl ScriptingContainer {
     pub fn orchestrator(&self) -> &ScriptingOrchestrator {
         &self.orchestrator
     }
+
+    /// Take ownership of the wired `ScriptingOrchestrator` (for composition roots
+    /// that inject it into another feature's aggregate seam).
+    #[must_use]
+    pub fn into_orchestrator(self) -> ScriptingOrchestrator {
+        self.orchestrator
+    }
 }
 
 impl Default for ScriptingContainer {

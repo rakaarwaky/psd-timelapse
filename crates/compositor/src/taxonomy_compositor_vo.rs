@@ -381,3 +381,25 @@ pub type RootLayerRecordMap = HashMap<String, RootLayerEntry>;
 
 /// Borrowed silhouette bounding box and image slice.
 pub type SilhouetteLayerRef<'a> = ((u32, u32, u32, u32), &'a image::RgbaImage);
+
+/// Parameters for building the composited scene VO.
+pub struct BuildSceneVoParams {
+    /// Validated absolute PSD source path.
+    pub source_path: PathBuf,
+    /// Work directory this run reserved (holds `.ecproj` and manifests).
+    pub work_dir: PathBuf,
+    /// EffectCraft project path produced during preparation.
+    pub ecproj_path: PathBuf,
+    /// Scripting manifest path.
+    pub scripting_manifest_path: PathBuf,
+    /// Animator manifest path.
+    pub animator_manifest_path: PathBuf,
+    /// Total frames in the run.
+    pub total_frames: u32,
+    /// Frames per second.
+    pub fps: f32,
+    /// Directory holding generated scene textures.
+    pub scene_tex_dir: PathBuf,
+    /// Scripting manifest layers.
+    pub manifest_layers: Vec<serde_json::Value>,
+}

@@ -9,7 +9,7 @@ use psd_job::{
     taxonomy_job_vo::JobId,
     JobContainer,
 };
-use psd_shared::taxonomy_common_vo::Uuid as SharedUuid;
+use psd_shared::taxonomy_common_vo::{ErrorMessage, Uuid as SharedUuid};
 use uuid::Uuid;
 
 use crate::taxonomy_cli_error::CliError;
@@ -81,7 +81,7 @@ fn parse_job_args(args: &[&str]) -> Result<JobRequestVO, CliError> {
         "cancel" => JobVerb::Cancel {
             job_id: parse_job_id(args.get(1))?,
         },
-        unknown => return Err(CliError::UnknownVerb(unknown.to_owned())),
+        unknown => return Err(CliError::UnknownVerb(ErrorMessage::new(unknown))),
     };
     verb.to_request()
 }
@@ -90,7 +90,7 @@ fn parse_job_args(args: &[&str]) -> Result<JobRequestVO, CliError> {
 fn parse_job_id(arg: Option<&&str>) -> Result<JobId, CliError> {
     let raw = *arg.ok_or(CliError::MissingJobId)?;
     let inner =
-        Uuid::parse_str(raw).map_err(|_| CliError::InvalidJobId(raw.to_string()))?;
+        Uuid::parse_str(raw).map_err(|_| CliError::InvalidJobId(ErrorMessage::new(raw)))?;
     Ok(JobId::new(SharedUuid::from_uuid(inner)))
 }
 

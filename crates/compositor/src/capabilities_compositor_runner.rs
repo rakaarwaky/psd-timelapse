@@ -29,14 +29,13 @@ use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage};
 use crate::contract_compositor_protocol::{
     ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftCameraProtocol,
     ICompositorEffectcraftDragKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
-    ICompositorEffectcraftKeyframeProtocol,
     ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
     ICompositorProtocol,
 };
 use crate::taxonomy_compositor_error::{CompositorDomainError, CompositorError, RunReservationError};
 use crate::taxonomy_compositor_preparation_vo::ProgressCallback;
 use crate::taxonomy_compositor_scene_vo::{SceneFrame, SceneLayer};
-use crate::taxonomy_compositor_vo::{CanvasRect, CompositedSceneVO, ScreenSpaceTransform};
+use crate::taxonomy_compositor_vo::{BuildSceneVoParams, CanvasRect, CompositedSceneVO, ScreenSpaceTransform};
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -73,7 +72,6 @@ pub struct CompositorCapability {
     ec_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
     ec_brush: Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol>,
     ec_drag: Arc<dyn ICompositorEffectcraftDragKeyframeProtocol>,
-    ec_keyframe: Arc<dyn ICompositorEffectcraftKeyframeProtocol>,
     state: Mutex<CompositorRunState>,
 }
 
@@ -149,6 +147,7 @@ impl CompositorCapability {
     /// Construct the capability from its injected upstream aggregates and
     /// EffectCraft subsystem protocols.
     #[must_use]
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         scripting: Arc<dyn ScriptingAggregate>,
         animator: Arc<dyn AnimatorAggregate>,
@@ -158,7 +157,6 @@ impl CompositorCapability {
         ec_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
         ec_brush: Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol>,
         ec_drag: Arc<dyn ICompositorEffectcraftDragKeyframeProtocol>,
-        ec_keyframe: Arc<dyn ICompositorEffectcraftKeyframeProtocol>,
     ) -> Self {
         Self {
             scripting,
@@ -169,7 +167,6 @@ impl CompositorCapability {
             ec_camera,
             ec_brush,
             ec_drag,
-            ec_keyframe,
             state: Mutex::new(CompositorRunState::default()),
         }
     }
@@ -334,28 +331,18 @@ impl CompositorCapability {
         ))
     }
 
-    fn build_scene_vo(
-        source_path: PathBuf,
-        work_dir: PathBuf,
-        ecproj_path: PathBuf,
-        scripting_manifest_path: PathBuf,
-        animator_manifest_path: PathBuf,
-        total_frames: u32,
-        fps: f32,
-        scene_tex_dir: PathBuf,
-        manifest_layers: Vec<serde_json::Value>,
-    ) -> CompositedSceneVO {
+    fn build_scene_vo(params: BuildSceneVoParams) -> CompositedSceneVO {
         CompositedSceneVO {
-            source_path,
-            work_dir,
-            ecproj_path,
-            scripting_manifest_path,
-            animator_manifest_path,
-            total_frames,
-            fps,
+            source_path: params.source_path,
+            work_dir: params.work_dir,
+            ecproj_path: params.ecproj_path,
+            scripting_manifest_path: params.scripting_manifest_path,
+            animator_manifest_path: params.animator_manifest_path,
+            total_frames: params.total_frames,
+            fps: params.fps,
             output_size: (1080, 1920),
-            scene_tex_dir,
-            manifest_layers,
+            scene_tex_dir: params.scene_tex_dir,
+            manifest_layers: params.manifest_layers,
             animator_layers: std::collections::HashMap::new(),
             layer_images: std::collections::HashMap::new(),
             canvas_size: (1080, 1920),
@@ -536,17 +523,17 @@ impl CompositorCapability {
         self.ec_setup.save_project(&ecproj_path)?;
         self.ensure_not_cancelled()?;
 
-        let scene = Self::build_scene_vo(
+        let scene = Self::build_scene_vo(BuildSceneVoParams {
             source_path,
-            work_dir.to_path_buf(),
-            ecproj_path.clone(),
+            work_dir: work_dir.to_path_buf(),
+            ecproj_path: ecproj_path.clone(),
             scripting_manifest_path,
             animator_manifest_path,
-            total_frames_u64 as u32,
-            fps_f64 as f32,
-            manifest_dir,
+            total_frames: total_frames_u64 as u32,
+            fps: fps_f64 as f32,
+            scene_tex_dir: manifest_dir,
             manifest_layers,
-        );
+        });
         scene
             .validate()
             .map_err(CompositorDomainError::Validation)?;
