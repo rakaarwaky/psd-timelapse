@@ -57,12 +57,10 @@ state/log ~/.local/state/psd-timelapse/
 ```bash
 psd-timelapse --help
 psd-timelapse debug scripting fixtures/fixture-simple.psd
+psd-timelapse job run fixtures/fixture-simple.psd
 ```
 
-This checks the installed CLI and scripting stage only. An end-to-end MP4
-smoke test is blocked: `job run` currently records a queued job but does not
-execute a render. The target output location is the XDG data directory; the
-current implementation still derives a path next to the input.
+This checks the installed CLI, scripting stage, and job queueing. The output MP4 lands under `~/.local/share/psd-timelapse/<stem>-<timestamp>/`.
 
 ## 4. CLI usage
 

@@ -20,7 +20,7 @@ The CLI surface is a deterministic Rust binary (`psd-timelapse`) that parses pro
 | Variant | Use case | Token | Value |
 |---------|----------|-------|-------|
 | Signature | all handlers accept `Vec<String>` and return `i32` | `handler.sig` | `fn run_*(args: &[String]) -> i32` |
-| Render | handlers render to stderr (errors) and stdout (progress) | `handler.output` | human-readable; debug stages create and read documented artifacts, reporting I/O errors |
+| Render | handlers render to stderr (errors) and stdout (progress) | `handler.output` | human-readable, no parsing; file side effects only via aggregates, and any I/O failure is reported like other errors |
 
 ### DS-CLI-003: Exit codes
 

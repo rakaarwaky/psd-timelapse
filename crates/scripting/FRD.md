@@ -57,7 +57,7 @@ The former Python implementation and external parity baseline are no longer avai
 
 | Target Metric | Value |
 |---------------|-------|
-| Layer tree + RGBA8 parity | 100% match on `fixtures/*.psd` |
+| Layer tree + RGBA8 parity | 100% match with the frozen golden baseline recorded in `tests/acceptance_manifest_schema.rs` (originally produced by the Python reference implementation, removed from the tree). |
 
 ### FR-SCRIPTING-002: Extract and classify layers
 
@@ -99,7 +99,7 @@ The former Python implementation and external parity baseline are no longer avai
 
 | Target Metric | Value |
 |---------------|-------|
-| Classification parity | 100% match with the classification assertions in `tests/acceptance_manifest_schema.rs` (coverage limited to asserted cases) |
+| Classification parity | 100% match with the frozen golden baseline recorded in `tests/acceptance_manifest_schema.rs` (originally produced by the Python reference implementation, removed from the tree); coverage limited to asserted cases |
 
 ### FR-SCRIPTING-003: Calculate sequential timing
 
@@ -138,7 +138,7 @@ The former Python implementation and external parity baseline are no longer avai
 
 | Target Metric | Value |
 |---------------|-------|
-| Frame-boundary parity | Exact match on all `fixtures/*.psd` |
+| Frame-boundary parity | Exact match with the frozen golden baseline in `tests/acceptance_manifest_schema.rs` (originally produced by the Python reference implementation, removed from the tree) |
 
 ### FR-SCRIPTING-004: Write a manifest
 
@@ -176,7 +176,7 @@ The former Python implementation and external parity baseline are no longer avai
 
 | Target Metric | Value |
 |---------------|-------|
-| Manifest JSON parity | 100% schema and value parity on `fixtures/*.psd` |
+| Manifest JSON parity | 100% schema and value parity with the frozen golden baseline in `tests/acceptance_manifest_schema.rs` (originally produced by the Python reference implementation, removed from the tree) |
 
 ## Public Interface
 

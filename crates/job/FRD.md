@@ -30,7 +30,7 @@ JobRequest → JobOrchestrator::execute()
 
 #### Edge Cases
 
-- Missing `input_path` or an input that is not an existing file for `Run` → `JobError`; no record is created.
+- Missing `input_path`, an input that is not an existing file, or an input without a `.psd` extension for `Run` → `JobError`; no record is created.
 - Missing `job_id` for `Status`/`Cancel` → `JobError`.
 - Cancelling a `Completed`/`Failed` job → `JobError`.
 
@@ -69,7 +69,7 @@ JobRequest → JobOrchestrator::execute()
 
 - Missing `job_id` returns a `JobError`.
 - Stage labels: `queued`, `running`, `completed`, `cancelled`, `failed`.
-- Progress percentage is always `0` in the in-memory model (no real telemetry yet).
+- Progress percentage is taken from the job's progress snapshot when available; when no snapshot is present it is `0` for queued/running jobs and `100` for completed jobs.
 - Message is `"status: {label}"`.
 
 #### Edge Cases
@@ -151,13 +151,13 @@ JobRequest → JobOrchestrator::execute()
 #### Business Logic
 
 - `output_dir: Some(dir)` → output file placed under `dir` with name `{input_stem}.mp4`.
-- `output_dir: None` → output file placed next to the input PSD.
+- `output_dir: None` → output file placed under the XDG data directory `~/.local/share/psd-timelapse/<stem>-<timestamp>/` with name `{input_stem}.mp4`. The directory is created automatically with error propagation.
 - `preset` is passed through; no downstream consumer in the in-memory model yet.
 
 #### Edge Cases
 
 - Input path with no `.psd` extension → stem is the full file name.
-- Input path without a parent directory (relative path) → output placed in current directory.
+- Input path without a parent directory (relative path) → output placed under XDG data dir.
 
 #### Technical Specification
 
@@ -167,7 +167,7 @@ JobRequest → JobOrchestrator::execute()
 | Method | `run_job` |
 | Input | `request: &JobRequestVO`, `config: &JobConfigVO` |
 | Output | `JobRunVO { job_id, status, input_path, output_path }` |
-| Error | `JobError` when `input_path` missing from request |
+| Error | `JobError` when `input_path` missing from request, not an existing file, or not a `.psd` extension |
 | Event | `JobCreated { job_id, status: Queued }` |
 
 #### Test
@@ -175,7 +175,7 @@ JobRequest → JobOrchestrator::execute()
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | FR-JOB-004 | Run with `output_dir: Some("/tmp/out")` | Output path is `/tmp/out/{stem}.mp4` |
-| FR-JOB-004 | Run with `output_dir: None` | Output path is `{input_parent}/{stem}.mp4` |
+| FR-JOB-004 | Run with `output_dir: None` | Output path is `~/.local/share/psd-timelapse/{stem}-{ts}/{stem}.mp4` |
 | FR-JOB-004 | Run with missing `input_path` | `JobError` input-path-missing returned |
 
 #### Metric
