@@ -59,7 +59,12 @@ impl WorkspaceOrchestrator {
     pub fn new(
         gitignore: Arc<dyn IWorkspaceGitignoreProtocol>,
         psd: Arc<dyn IWorkspacePsdProtocol>,
+        root: Arc<dyn IWorkspaceRootProtocol>,
     ) -> Self {
-        Self { gitignore, psd }
+        Self {
+            gitignore,
+            psd,
+            root,
+        }
     }
 }

@@ -12,8 +12,8 @@ use psd_shared::taxonomy_pipeline_state_vo::PipelineStage;
 use crate::contract_compositor_aggregate::{CompositorAggregate, CompositorDependencies};
 use crate::contract_compositor_protocol::{
     ICompositorEffectcraftCameraProtocol, ICompositorEffectcraftImporterProtocol,
-    ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftSetupProtocol,
-    ICompositorEffectcraftTimelineProtocol, ICompositorProtocol,
+    ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
+    ICompositorProtocol,
 };
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_scene_vo::SceneFrame;
@@ -128,7 +128,6 @@ impl CompositorOrchestrator {
             effectcraft_setup: Arc::clone(&dependencies.effectcraft_setup),
             effectcraft_importer: Arc::clone(&dependencies.effectcraft_importer),
             effectcraft_timeline: Arc::clone(&dependencies.effectcraft_timeline),
-            effectcraft_keyframe: Arc::clone(&dependencies.effectcraft_keyframe),
             effectcraft_camera: Arc::clone(&dependencies.effectcraft_camera),
         }
     }
@@ -198,12 +197,6 @@ impl CompositorOrchestrator {
     #[must_use]
     pub fn effectcraft_timeline(&self) -> &Arc<dyn ICompositorEffectcraftTimelineProtocol> {
         &self.effectcraft_timeline
-    }
-
-    /// Return the EffectCraft keyframe capability.
-    #[must_use]
-    pub fn effectcraft_keyframe(&self) -> &Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol> {
-        &self.effectcraft_keyframe
     }
 
     /// Return the EffectCraft camera capability.

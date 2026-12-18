@@ -12,7 +12,6 @@ use crate::capabilities_compositor_brush_keyframe::CapabilitiesCompositorEffectc
 use crate::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera;
 use crate::capabilities_compositor_drag_keyframe::CapabilitiesCompositorEffectcraftDragKeyframe;
 use crate::capabilities_compositor_importer::CapabilitiesCompositorEffectcraftImporter;
-use crate::capabilities_compositor_keyframe::CapabilitiesCompositorEffectcraftKeyframe;
 use crate::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
 use crate::capabilities_compositor_runner::CompositorCapability;
 use crate::capabilities_compositor_setup::CapabilitiesCompositorEffectcraftSetup;
@@ -21,7 +20,7 @@ use crate::contract_compositor_aggregate::{CompositorAggregate, CompositorDepend
 use crate::contract_compositor_protocol::{
     ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftCameraProtocol,
     ICompositorEffectcraftDragKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
-    ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftMaskRevealProtocol,
+    ICompositorEffectcraftKeyframeProtocol, ICompositorEffectcraftMaskRevealProtocol,
     ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
 };
 
@@ -30,7 +29,7 @@ pub struct CompositorContainer {
     effectcraft_setup: Arc<dyn ICompositorEffectcraftSetupProtocol>,
     effectcraft_importer: Arc<dyn ICompositorEffectcraftImporterProtocol>,
     effectcraft_timeline: Arc<dyn ICompositorEffectcraftTimelineProtocol>,
-    effectcraft_keyframe: Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol>,
+    effectcraft_keyframe: Arc<dyn ICompositorEffectcraftKeyframeProtocol>,
     effectcraft_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
     effectcraft_mask_reveal: Arc<dyn ICompositorEffectcraftMaskRevealProtocol>,
     effectcraft_brush_keyframe: Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol>,

@@ -4,7 +4,7 @@
 //! lives here. The aggregate hides the capabilities from the Surface; the
 //! per-capability seams are injected by the orchestrator.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::taxonomy_workspace_vo::WorkspaceDomainError;
 
