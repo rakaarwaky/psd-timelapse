@@ -236,21 +236,21 @@ mod surface_debug_command {
                     .get(1)
                     .cloned()
                     .ok_or("missing input path: `debug scripting <input.psd>`".to_string())?;
-                DebugVerb::Scripting { input_path: path }
+                DebugVerb::Scripting { input_path: path.to_string() }
             }
             "animator" => {
                 let path = args
                     .get(1)
                     .cloned()
                     .ok_or("missing input path: `debug animator <input.psd>`".to_string())?;
-                DebugVerb::Animator { input_path: path }
+                DebugVerb::Animator { input_path: path.to_string() }
             }
             "compositor" => {
                 let path = args
                     .get(1)
                     .cloned()
                     .ok_or("missing input path: `debug compositor <input.psd>`".to_string())?;
-                DebugVerb::Compositor { input_path: path }
+                DebugVerb::Compositor { input_path: path.to_string() }
             }
             unknown => {
                 return Err(format!(
@@ -304,34 +304,57 @@ mod surface_debug_command {
             return code;
         }
 
-        // Stage 2: animator
+        // Stage 2: animator — write sidecar manifests into a debug directory
         eprintln!("debug [animator]: generating camera/brush/drag manifests for {input_path}");
         let container = psd_animator::AnimatorContainer::new();
         let orchestrator = container.orchestrator();
+
+        let psd_path = std::path::PathBuf::from(input_path);
+        let work_dir = psd_path
+            .parent()
+            .unwrap_or_else(|| std::path::Path::new("."))
+            .join(".psd-timelapse-debug");
+        std::fs::create_dir_all(&work_dir).ok();
 
         let manifest_path = std::path::Path::new(input_path)
             .with_extension("manifest.json")
             .to_string_lossy()
             .to_string();
         let file_path = FilePath::new(manifest_path.clone());
-        let psd_path = FilePath::new(input_path.to_string());
+        let output_path = FilePath::new(
+            work_dir
+                .join("animator-manifest.json")
+                .to_string_lossy()
+                .into_owned(),
+        );
+        let psd_path_vo = FilePath::new(input_path.to_string());
 
         let orchestrate_req = psd_animator::AnimatorRequestVO::orchestrate(file_path)
-            .with_psd_path(psd_path);
+            .with_output_path(output_path)
+            .with_psd_path(psd_path_vo);
 
         match orchestrator.execute(orchestrate_req) {
             Ok(resp) => {
-                if let Some(animator_manifest) = resp.animator_manifest {
-                    eprintln!(
-                        "debug [animator]: wrote camera-manifest.json, brush-manifest.json, drag-manifest.json"
-                    );
-                    let json = serde_json::to_string_pretty(&animator_manifest).unwrap_or_default();
-                    println!("{json}");
-                    0
-                } else {
-                    eprintln!("debug [animator]: no animator manifest in orchestrate response");
-                    1
+                // The animator capability writes 4 files: animator-manifest.json,
+                // camera-manifest.json, brush-manifest.json, drag-manifest.json
+                // into the work_dir when output_path is provided.
+                let animator_file = work_dir.join("animator-manifest.json");
+                let camera_file = work_dir.join("camera-manifest.json");
+                let brush_file = work_dir.join("brush-manifest.json");
+                let drag_file = work_dir.join("drag-manifest.json");
+
+                // Read back the animator manifest for stdout display.
+                if animator_file.is_file() {
+                    if let Ok(content) = std::fs::read_to_string(&animator_file) {
+                        println!("{content}");
+                    }
                 }
+                eprintln!("debug [animator]: wrote:");
+                eprintln!("  - {}", animator_file.display());
+                eprintln!("  - {}", camera_file.display());
+                eprintln!("  - {}", brush_file.display());
+                eprintln!("  - {}", drag_file.display());
+                0
             }
             Err(err) => {
                 eprintln!("debug [animator] error: {err}");

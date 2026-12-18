@@ -10,7 +10,9 @@ pub fn run_help() -> i32 {
          commands:\n\
            job <run|list|status|cancel>    job management\n\
            init                            prepare workspace (.gitignore + .psd symlink)\n\
-           debug <verb> <input>            debug: scripting-manifest | animator-camera-brush-manifest | compose-ecproj\n\
+           debug scripting  <input.psd>    run scripting stage (manifest)\n\
+           debug animator   <input.psd>    run scripting + animator (camera/brush/drag manifests)\n\
+           debug compositor <input.psd>    run scripting + animator + compositor (.ecproj)\n\
            help                            show this help"
     );
     0
