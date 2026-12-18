@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use psd_scripting::{
-    CapabilitiesCraftPsdAdapter, CapabilitiesLayerClassifier, CapabilitiesManifestWriter,
+    CapabilitiesPsdAdapter, CapabilitiesLayerClassifier, CapabilitiesManifestWriter,
     CapabilitiesTimelineCalculator, ILayerClassifierProtocol, IManifestWriterProtocol,
     IPsdInputProtocol, IScriptingProtocol, ITimelineCalculatorProtocol, ScriptingAggregate,
     ScriptingCapability, ScriptingContainer, ScriptingError, ScriptingOperationVO,
@@ -14,7 +14,7 @@ fn assert_send_sync<T: Send + Sync>() {}
 
 #[test]
 fn contract_capabilities_implement_protocols_and_are_send_sync() {
-    assert_send_sync::<CapabilitiesCraftPsdAdapter>();
+    assert_send_sync::<CapabilitiesPsdAdapter>();
     assert_send_sync::<CapabilitiesLayerClassifier>();
     assert_send_sync::<CapabilitiesTimelineCalculator>();
     assert_send_sync::<CapabilitiesManifestWriter>();
@@ -22,7 +22,7 @@ fn contract_capabilities_implement_protocols_and_are_send_sync() {
     assert_send_sync::<ScriptingOrchestrator>();
     assert_send_sync::<ScriptingContainer>();
 
-    let psd_adapter: Arc<dyn IPsdInputProtocol> = Arc::new(CapabilitiesCraftPsdAdapter::new());
+    let psd_adapter: Arc<dyn IPsdInputProtocol> = Arc::new(CapabilitiesPsdAdapter::new());
     let layer_classifier: Arc<dyn ILayerClassifierProtocol> =
         Arc::new(CapabilitiesLayerClassifier::new());
     let timeline_calculator: Arc<dyn ITimelineCalculatorProtocol> =

@@ -32,13 +32,13 @@ struct PsdCache {
 
 /// Read PSD metadata and ordered top-level visual layers via `craft-psd` (FR-SCRIPTING-001).
 #[derive(Debug, Default)]
-pub struct CapabilitiesCraftPsdAdapter {
+pub struct CapabilitiesPsdAdapter {
     cache: Mutex<PsdCache>,
 }
 
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
 
-impl IPsdInputProtocol for CapabilitiesCraftPsdAdapter {
+impl IPsdInputProtocol for CapabilitiesPsdAdapter {
     fn validate_psd(&self, file_path: &PsdFilePathVO) -> Result<(), ScriptingError> {
         let psd = self.open_or_err(&file_path.value)?;
         if psd.layer_tree().is_empty() {
@@ -171,7 +171,7 @@ impl PsdCache {
     }
 }
 
-impl CapabilitiesCraftPsdAdapter {
+impl CapabilitiesPsdAdapter {
     /// Create a fresh adapter with an empty per-instance document cache.
     #[must_use]
     pub fn new() -> Self {

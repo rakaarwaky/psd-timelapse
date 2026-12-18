@@ -1,11 +1,11 @@
-//! Unit tests for `CapabilitiesCraftPsdAdapter`, classifier, timeline calculator, and utilities.
+//! Unit tests for `CapabilitiesPsdAdapter`, classifier, timeline calculator, and utilities.
 
 use std::path::PathBuf;
 use std::str::FromStr;
 
 use craft_psd::PsdFile;
 use psd_scripting::{
-    BRUSH_DURATION, CLIP_MASK_DURATION_SECONDS, CapabilitiesCraftPsdAdapter,
+    BRUSH_DURATION, CLIP_MASK_DURATION_SECONDS, CapabilitiesPsdAdapter,
     CapabilitiesLayerClassifier, CapabilitiesTimelineCalculator, DRAG_DURATION,
     ILayerClassifierProtocol, IPsdInputProtocol, ITimelineCalculatorProtocol, LayerId, LayerVO,
     MAX_LAYER_RASTER_PIXELS, MotionAxis, RevealStyleVO, ScriptingError, ZLayer,
@@ -63,7 +63,7 @@ fn hash_fixture_rgba8(bytes: &[u8]) -> Vec<(usize, u32, u32, String)> {
 
 #[test]
 fn unit_adapter_rejects_missing_empty_and_directory_paths() {
-    let adapter = CapabilitiesCraftPsdAdapter::new();
+    let adapter = CapabilitiesPsdAdapter::new();
 
     let missing_err = adapter
         .validate_psd(&PsdFilePathVO::new("/nonexistent/path/missing.psd"))
@@ -85,7 +85,7 @@ fn unit_adapter_rejects_missing_empty_and_directory_paths() {
 
 #[test]
 fn unit_adapter_rejects_unsupported_extension() {
-    let adapter = CapabilitiesCraftPsdAdapter::new();
+    let adapter = CapabilitiesPsdAdapter::new();
     let dir = tempfile::tempdir().expect("tempdir");
     let psb = dir.path().join("sample.psb");
     std::fs::write(&psb, b"8BPS").expect("write psb");
@@ -97,7 +97,7 @@ fn unit_adapter_rejects_unsupported_extension() {
 
 #[test]
 fn unit_adapter_rejects_corrupt_psd() {
-    let adapter = CapabilitiesCraftPsdAdapter::new();
+    let adapter = CapabilitiesPsdAdapter::new();
     let err = adapter
         .validate_psd(&fixture_vo("corrupt.psd"))
         .unwrap_err();
@@ -106,7 +106,7 @@ fn unit_adapter_rejects_corrupt_psd() {
 
 #[test]
 fn unit_adapter_rejects_empty_psd_in_validate_and_reports_zero_layers_in_info() {
-    let adapter = CapabilitiesCraftPsdAdapter::new();
+    let adapter = CapabilitiesPsdAdapter::new();
     let err = adapter.validate_psd(&fixture_vo("empty.psd")).unwrap_err();
     assert!(matches!(err, ScriptingError::PsdValidation { .. }));
 
@@ -120,7 +120,7 @@ fn unit_adapter_rejects_empty_psd_in_validate_and_reports_zero_layers_in_info() 
 
 #[test]
 fn unit_adapter_reads_real_fixtures_and_invalidates_cache_on_mtime_change() {
-    let adapter = CapabilitiesCraftPsdAdapter::new();
+    let adapter = CapabilitiesPsdAdapter::new();
 
     let shirt_info = adapter
         .get_psd_info(&fixture_vo("sycan-front-shirt.psd"))

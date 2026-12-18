@@ -2,7 +2,7 @@ use std::hint::black_box;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use psd_scripting::{CapabilitiesCraftPsdAdapter, IPsdInputProtocol};
+use psd_scripting::{CapabilitiesPsdAdapter, IPsdInputProtocol};
 use psd_shared::taxonomy_path_vo::PsdFilePathVO;
 
 fn fixture_path(name: &str) -> PathBuf {
@@ -49,7 +49,7 @@ fn main() {
         );
         let path_vo = PsdFilePathVO::new(path.to_string_lossy().into_owned());
         bench_case(&format!("cold_load_{fixture}"), 1, 3, || {
-            let adapter = CapabilitiesCraftPsdAdapter::new();
+            let adapter = CapabilitiesPsdAdapter::new();
             let layers = adapter
                 .load_psd_for_input(black_box(&path_vo))
                 .expect("load_psd_for_input failed in benchmark");
@@ -60,7 +60,7 @@ fn main() {
             layers.len()
         });
 
-        let warm_adapter = CapabilitiesCraftPsdAdapter::new();
+        let warm_adapter = CapabilitiesPsdAdapter::new();
         let _ = warm_adapter
             .load_psd_for_input(&path_vo)
             .expect("warm_adapter prime failed");

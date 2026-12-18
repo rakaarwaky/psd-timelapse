@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::agent_scripting_orchestrator::ScriptingOrchestrator;
-use crate::capabilities_craft_psd_adapter::CapabilitiesCraftPsdAdapter;
+use crate::capabilities_psd_adapter::CapabilitiesPsdAdapter;
 use crate::capabilities_layer_classifier::CapabilitiesLayerClassifier;
 use crate::capabilities_manifest_writer::CapabilitiesManifestWriter;
 use crate::capabilities_scripting_runner::ScriptingCapability;
@@ -45,7 +45,7 @@ impl ScriptingContainer {
     /// Wire the default production Scripting capabilities into one `ScriptingOrchestrator`.
     #[must_use]
     pub fn new() -> Self {
-        let psd_adapter: Arc<dyn IPsdInputProtocol> = Arc::new(CapabilitiesCraftPsdAdapter::new());
+        let psd_adapter: Arc<dyn IPsdInputProtocol> = Arc::new(CapabilitiesPsdAdapter::new());
         let layer_classifier: Arc<dyn ILayerClassifierProtocol> =
             Arc::new(CapabilitiesLayerClassifier::new());
         let timeline_calculator: Arc<dyn ITimelineCalculatorProtocol> =
