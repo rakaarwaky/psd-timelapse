@@ -308,8 +308,6 @@ pub struct CompositedSceneVO {
     pub ecproj_path: PathBuf,
     /// Scripting manifest path.
     pub scripting_manifest_path: PathBuf,
-    /// Animator manifest path.
-    pub animator_manifest_path: PathBuf,
     /// Total frames in the run.
     pub total_frames: u32,
     /// Frames per second.
@@ -392,8 +390,6 @@ pub struct BuildSceneVoParams {
     pub ecproj_path: PathBuf,
     /// Scripting manifest path.
     pub scripting_manifest_path: PathBuf,
-    /// Animator manifest path.
-    pub animator_manifest_path: PathBuf,
     /// Total frames in the run.
     pub total_frames: u32,
     /// Frames per second.

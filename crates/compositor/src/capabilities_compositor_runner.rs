@@ -266,11 +266,10 @@ impl CompositorCapability {
         source_path: &Path,
         manifest_dir: &Path,
     ) -> Result<
-        (PathBuf, PathBuf, PathBuf, PathBuf, PathBuf),
+        (PathBuf, PathBuf, PathBuf, PathBuf),
         CompositorDomainError,
     > {
         let scripting_manifest_path = manifest_dir.join("scripting-manifest.json");
-        let animator_manifest_path = manifest_dir.join("animator-manifest.json");
         let camera_manifest_path = manifest_dir.join("camera-manifest.json");
         let brush_manifest_path = manifest_dir.join("brush-manifest.json");
         let drag_manifest_path = manifest_dir.join("drag-manifest.json");
@@ -301,11 +300,9 @@ impl CompositorCapability {
             PipelineStage::Animating,
             0,
             0,
-            "Building animator manifest",
+            "Building camera/brush/drag manifests",
         );
-        let animator_out = animator_manifest_path.to_string_lossy().into_owned();
         let animator_req = AnimatorRequestVO::orchestrate(FilePath::new(scripting_out))
-            .with_output_path(FilePath::new(animator_out))
             .with_psd_path(FilePath::new(psd_str));
         self.animator
             .execute(animator_req)
@@ -316,7 +313,6 @@ impl CompositorCapability {
 
         Ok((
             scripting_manifest_path,
-            animator_manifest_path,
             camera_manifest_path,
             brush_manifest_path,
             drag_manifest_path,
@@ -329,7 +325,6 @@ impl CompositorCapability {
             work_dir: params.work_dir,
             ecproj_path: params.ecproj_path,
             scripting_manifest_path: params.scripting_manifest_path,
-            animator_manifest_path: params.animator_manifest_path,
             total_frames: params.total_frames,
             fps: params.fps,
             output_size: (1080, 1920),
@@ -378,7 +373,6 @@ impl CompositorCapability {
 
         let (
             scripting_manifest_path,
-            animator_manifest_path,
             camera_manifest_path,
             brush_manifest_path,
             drag_manifest_path,
@@ -520,7 +514,6 @@ impl CompositorCapability {
             work_dir: work_dir.to_path_buf(),
             ecproj_path: ecproj_path.clone(),
             scripting_manifest_path,
-            animator_manifest_path,
             total_frames: total_frames_u64 as u32,
             fps: fps_f64 as f32,
             scene_tex_dir: manifest_dir,

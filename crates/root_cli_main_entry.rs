@@ -323,7 +323,7 @@ mod surface_debug_command {
         let file_path = FilePath::new(manifest_path.clone());
         let output_path = FilePath::new(
             work_dir
-                .join("animator-manifest.json")
+                .join("camera-manifest.json")
                 .to_string_lossy()
                 .into_owned(),
         );
@@ -335,22 +335,20 @@ mod surface_debug_command {
 
         match orchestrator.execute(orchestrate_req) {
             Ok(resp) => {
-                // The animator capability writes 4 files: animator-manifest.json,
+                // The animator capability writes 3 files:
                 // camera-manifest.json, brush-manifest.json, drag-manifest.json
                 // into the work_dir when output_path is provided.
-                let animator_file = work_dir.join("animator-manifest.json");
                 let camera_file = work_dir.join("camera-manifest.json");
                 let brush_file = work_dir.join("brush-manifest.json");
                 let drag_file = work_dir.join("drag-manifest.json");
 
-                // Read back the animator manifest for stdout display.
-                if animator_file.is_file() {
-                    if let Ok(content) = std::fs::read_to_string(&animator_file) {
+                // Read back the camera manifest for stdout display.
+                if camera_file.is_file() {
+                    if let Ok(content) = std::fs::read_to_string(&camera_file) {
                         println!("{content}");
                     }
                 }
                 eprintln!("debug [animator]: wrote:");
-                eprintln!("  - {}", animator_file.display());
                 eprintln!("  - {}", camera_file.display());
                 eprintln!("  - {}", brush_file.display());
                 eprintln!("  - {}", drag_file.display());
