@@ -56,7 +56,8 @@ state/log ~/.local/state/psd-timelapse/
 ```bash
 psd-timelapse --help
 psd-timelapse job run fixtures/fixture-simple.psd
-# queues the render and prints the job id and output path
+# queues the render and prints the job id and output path;
+# the output .mp4 lands under ~/.local/share/psd-timelapse/<stem>-<ts>/
 ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,pix_fmt \
   -of default=nw=1 ~/check.mp4                                     # h264 1080x1920 yuv420p
 ```
