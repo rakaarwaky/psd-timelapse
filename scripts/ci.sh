@@ -76,6 +76,30 @@ step_pytest() {
     $PYTHON_BIN -m pytest modules/ -q
 }
 
+step_cargo_fmt() {
+    if ! command -v cargo >/dev/null 2>&1; then
+        echo "cargo not found — skipping cargo checks (install Rust: https://rustup.rs)"
+        return 0
+    fi
+    cargo fmt --all -- --check
+}
+
+step_cargo_clippy() {
+    if ! command -v cargo >/dev/null 2>&1; then
+        echo "cargo not found — skipping cargo checks (install Rust: https://rustup.rs)"
+        return 0
+    fi
+    cargo clippy --all-targets -p psd-animator -- -D warnings
+}
+
+step_cargo_test() {
+    if ! command -v cargo >/dev/null 2>&1; then
+        echo "cargo not found — skipping cargo checks (install Rust: https://rustup.rs)"
+        return 0
+    fi
+    cargo test -p psd-animator
+}
+
 step_ruff() {
     ruff check modules/
 }
@@ -118,10 +142,19 @@ import os
 from pathlib import Path
 
 results = json.loads(Path(os.environ["REPORT"]).read_text()).get("results", [])
-print(f"lint-arwaky findings: {len(results)}")
+# Gate on HIGH + MED severity only (mirrors .github/workflows/ci.yml:63).
+# LOW findings are gate-tolerated (e.g. AES405 AGENT_ROLE_SUBSYSTEM_COUNT
+# on genuine single-subsystem features).
+blocking = [r for r in results if str(r.get("severity", "")).lower() in ("high", "medium", "med", "critical")]
+# lint-arwaky-cli exits non-zero whenever any finding exists, including the
+# tolerated LOWs; a valid JSON report with zero blocking findings passes.
+print(f"lint-arwaky findings: {len(results)} total, {len(blocking)} blocking")
 for result in results:
-    print(result["code"], result["file"], result["line"])
-raise SystemExit(1 if results or int(os.environ["SCAN_STATUS"]) != 0 else 0)
+    sev = result.get("severity", "?")
+    print(f"  {sev:6} {result['code']} {result['file']}:{result['line']}")
+raise SystemExit(
+    1 if blocking or (not results and int(os.environ["SCAN_STATUS"]) != 0) else 0
+)
 PY
 }
 
@@ -129,6 +162,9 @@ printf '%sPSD Timelapse local CI%s (%s)\n\n' "$BOLD" "$RESET" "$REPO_ROOT"
 
 FAILED=0
 run_step "Tests (pytest)"            "$REPORT_DIR/pytest.log"       step_pytest                || FAILED=1
+run_step "Lint (cargo fmt)"          "$REPORT_DIR/cargo-fmt.log"    step_cargo_fmt             || FAILED=1
+run_step "Lint (cargo clippy)"       "$REPORT_DIR/cargo-clippy.log" step_cargo_clippy          || FAILED=1
+run_step "Tests (cargo test)"        "$REPORT_DIR/cargo-test.log"   step_cargo_test            || FAILED=1
 run_step "Lint (ruff)"               "$REPORT_DIR/ruff.log"         step_ruff                  || FAILED=1
 run_step "Lint (mypy)"               "$REPORT_DIR/mypy.log"         step_mypy                  || FAILED=1
 run_step "Security (bandit)"         "$REPORT_DIR/bandit.log"       bandit_zero_findings       || FAILED=1

@@ -25,7 +25,7 @@ Before making changes, observe these non-negotiable rules. Each rule states the 
 | Step | Action | Detail |
 |------|--------|--------|
 | 1 | Identify contribution path | Choose feature module, bug fix, dependency, tooling, or docs-only update |
-| 2 | Clone and provision | `git clone <repo-url>`, `export UV_PROJECT_ENVIRONMENT="$HOME/.local/share/psd-timelapse/venv"`, `uv sync` |
+| 2 | Clone and provision | `git clone <repo-url>`, `export UV_PROJECT_ENVIRONMENT="$HOME/.local/share/psd-timelapse/venv"`, `uv sync`. Rust toolchain for `crates/`: install via `rustup` (https://rustup.rs); `bash scripts/ci.sh` and the GitHub `rust` job run `cargo fmt`/`cargo clippy`/`cargo test -p psd-animator`. |
 | 3 | Verify | Run `uv run pytest modules/`, `npm test -- --run`, `uv run ruff check modules/`, `uv run ruff format --check modules/`, `uv run mypy`, `lint-arwaky-cli scan .` |
 | 4 | Commit | Use conventional-commit prefixes; prefix `docs:` for documentation changes |
 

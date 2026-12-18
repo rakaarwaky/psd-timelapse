@@ -1,0 +1,445 @@
+{
+  "psd_path": "fixtures/fixture-complex.psd",
+  "total_frames": 1581,
+  "fps": 30.0,
+  "duration_seconds": 52.7,
+  "layers": [
+    {
+      "id": "layer_1",
+      "name": "grunge copy 3",
+      "bounds": {
+        "x": 5.0,
+        "y": 1.0,
+        "width": 92.0,
+        "height": 95.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_1/",
+      "animation_type": "none",
+      "motion": "",
+      "source_direction": "center",
+      "visible_range": [
+        0,
+        1581
+      ],
+      "duration": 52.7,
+      "clip_duration": 0.0,
+      "blend_mode": "normal",
+      "mask_texture_path": null
+    },
+    {
+      "id": "layer_2",
+      "name": "Pally left",
+      "bounds": {
+        "x": 6.0,
+        "y": 50.0,
+        "width": 12.0,
+        "height": 22.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_2/",
+      "animation_type": "brush",
+      "motion": "vertical",
+      "source_direction": "bottom",
+      "visible_range": [
+        36,
+        126
+      ],
+      "duration": 2.5,
+      "clip_duration": 0.5,
+      "blend_mode": "normal",
+      "mask_texture_path": null
+    },
+    {
+      "id": "layer_3",
+      "name": "Pally right",
+      "bounds": {
+        "x": 84.0,
+        "y": 50.0,
+        "width": 12.0,
+        "height": 22.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_3/",
+      "animation_type": "brush",
+      "motion": "vertical",
+      "source_direction": "top",
+      "visible_range": [
+        156,
+        246
+      ],
+      "duration": 2.5,
+      "clip_duration": 0.5,
+      "blend_mode": "normal",
+      "mask_texture_path": null
+    },
+    {
+      "id": "layer_4",
+      "name": "pally hollywood",
+      "bounds": {
+        "x": 53.0,
+        "y": 58.0,
+        "width": 20.0,
+        "height": 9.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_4/",
+      "animation_type": "brush",
+      "motion": "horizontal",
+      "source_direction": "left",
+      "visible_range": [
+        276,
+        366
+      ],
+      "duration": 2.5,
+      "clip_duration": 0.5,
+      "blend_mode": "normal",
+      "mask_texture_path": null
+    },
+    {
+      "id": "layer_7",
+      "name": "DIVINE TRANSMISSION ACTIVE  • SPIRIT OVER FLESH • REDEMPTION.",
+      "bounds": {
+        "x": 26.0,
+        "y": 58.0,
+        "width": 24.0,
+        "height": 16.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_7/",
+      "animation_type": "drag",
+      "motion": "vertical",
+      "source_direction": "bottom",
+      "visible_range": [
+        396,
+        501
+      ],
+      "duration": 3.0,
+      "clip_duration": 0.5,
+      "blend_mode": "normal",
+      "mask_texture_path": null
+    },
+    {
+      "id": "layer_8",
+      "name": "FROM DUST WE CAME AND TO DUST WE SHALL RETURN, YET THROUGH THE",
+      "bounds": {
+        "x": 25.0,
+        "y": 36.0,
+        "width": 25.0,
+        "height": 6.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_8/",
+      "animation_type": "brush",
+      "motion": "horizontal",
+      "source_direction": "right",
+      "visible_range": [
+        531,
+        621
+      ],
+      "duration": 2.5,
+      "clip_duration": 0.5,
+      "blend_mode": "normal",
+      "mask_texture_path": null
+    },
+    {
+      "id": "layer_9",
+      "name": "HE CARRIED THE PAIN SO WE COULD FIND PEACE",
+      "bounds": {
+        "x": 60.0,
+        "y": 65.0,
+        "width": 19.0,
+        "height": 6.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_9/",
+      "animation_type": "brush",
+      "motion": "horizontal",
+      "source_direction": "left",
+      "visible_range": [
+        651,
+        741
+      ],
+      "duration": 2.5,
+      "clip_duration": 0.5,
+      "blend_mode": "normal",
+      "mask_texture_path": null
+    },
+    {
+      "id": "layer_10",
+      "name": "DIVINE OPERATING SYSTEM",
+      "bounds": {
+        "x": 53.0,
+        "y": 35.0,
+        "width": 10.0,
+        "height": 6.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_10/",
+      "animation_type": "drag",
+      "motion": "vertical",
+      "source_direction": "top",
+      "visible_range": [
+        771,
+        876
+      ],
+      "duration": 3.0,
+      "clip_duration": 0.5,
+      "blend_mode": "normal",
+      "mask_texture_path": null
+    },
+    {
+      "id": "layer_11",
+      "name": "salip",
+      "bounds": {
+        "x": 28.0,
+        "y": 30.0,
+        "width": 46.0,
+        "height": 46.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_11/",
+      "animation_type": "drag",
+      "motion": "vertical",
+      "source_direction": "bottom",
+      "visible_range": [
+        906,
+        1011
+      ],
+      "duration": 3.0,
+      "clip_duration": 0.5,
+      "blend_mode": "normal",
+      "mask_texture_path": null
+    },
+    {
+      "id": "layer_12",
+      "name": "xinn_Jesus_Christ_the_Merciful_Lord_Divine_Mercy_image_standi_1f4da6d3-1a41-48e3-80a7-3f8565c77d3c_0",
+      "bounds": {
+        "x": 55.0,
+        "y": 30.0,
+        "width": 22.0,
+        "height": 42.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_12/",
+      "animation_type": "drag",
+      "motion": "vertical",
+      "source_direction": "top",
+      "visible_range": [
+        1041,
+        1146
+      ],
+      "duration": 3.0,
+      "clip_duration": 0.5,
+      "blend_mode": "normal",
+      "mask_texture_path": null
+    },
+    {
+      "id": "layer_13",
+      "name": "nytwolf_a_rough_charcoal_sketch_of_Jesus_Christs_face_wearing_8e7ca0cb-4d10-4abf-b6d3-26ce5149e7b8_0",
+      "bounds": {
+        "x": 24.0,
+        "y": 44.0,
+        "width": 28.0,
+        "height": 36.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_13/",
+      "animation_type": "drag",
+      "motion": "vertical",
+      "source_direction": "bottom",
+      "visible_range": [
+        1176,
+        1281
+      ],
+      "duration": 3.0,
+      "clip_duration": 0.5,
+      "blend_mode": "normal",
+      "mask_texture_path": null
+    },
+    {
+      "id": "layer_1579",
+      "name": "rhinestone",
+      "bounds": {
+        "x": 30.0,
+        "y": 41.0,
+        "width": 43.0,
+        "height": 10.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_1579/",
+      "animation_type": "brush",
+      "motion": "horizontal",
+      "source_direction": "right",
+      "visible_range": [
+        1311,
+        1401
+      ],
+      "duration": 2.5,
+      "clip_duration": 0.5,
+      "blend_mode": "normal",
+      "mask_texture_path": null
+    },
+    {
+      "id": "layer_1608",
+      "name": "blink",
+      "bounds": {
+        "x": 30.0,
+        "y": 41.0,
+        "width": 43.0,
+        "height": 10.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_1608/",
+      "animation_type": "brush",
+      "motion": "horizontal",
+      "source_direction": "left",
+      "visible_range": [
+        1431,
+        1521
+      ],
+      "duration": 2.5,
+      "clip_duration": 0.5,
+      "blend_mode": "normal",
+      "mask_texture_path": null
+    },
+    {
+      "id": "layer_6",
+      "name": "[FX]6",
+      "bounds": {
+        "x": 1.0,
+        "y": -2.0,
+        "width": 100.0,
+        "height": 105.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_6/",
+      "animation_type": "none",
+      "motion": "",
+      "source_direction": "center",
+      "visible_range": [
+        0,
+        1581
+      ],
+      "duration": 52.7,
+      "clip_duration": 0.0,
+      "blend_mode": "overlay",
+      "mask_texture_path": null
+    },
+    {
+      "id": "layer_145",
+      "name": "[FX]5",
+      "bounds": {
+        "x": -3.0,
+        "y": -19.0,
+        "width": 109.0,
+        "height": 138.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_145/",
+      "animation_type": "none",
+      "motion": "",
+      "source_direction": "center",
+      "visible_range": [
+        0,
+        1581
+      ],
+      "duration": 52.7,
+      "clip_duration": 0.0,
+      "blend_mode": "multiply",
+      "mask_texture_path": null
+    },
+    {
+      "id": "layer_155",
+      "name": "[FX]4",
+      "bounds": {
+        "x": -3.0,
+        "y": -19.0,
+        "width": 109.0,
+        "height": 138.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_155/",
+      "animation_type": "none",
+      "motion": "",
+      "source_direction": "center",
+      "visible_range": [
+        0,
+        1581
+      ],
+      "duration": 52.7,
+      "clip_duration": 0.0,
+      "blend_mode": "color_burn",
+      "mask_texture_path": null
+    },
+    {
+      "id": "layer_144",
+      "name": "[FX]3",
+      "bounds": {
+        "x": -3.0,
+        "y": -19.0,
+        "width": 109.0,
+        "height": 138.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_144/",
+      "animation_type": "none",
+      "motion": "",
+      "source_direction": "center",
+      "visible_range": [
+        0,
+        1581
+      ],
+      "duration": 52.7,
+      "clip_duration": 0.0,
+      "blend_mode": "multiply",
+      "mask_texture_path": null
+    },
+    {
+      "id": "layer_143",
+      "name": "[FX]2",
+      "bounds": {
+        "x": -3.0,
+        "y": -19.0,
+        "width": 109.0,
+        "height": 138.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_143/",
+      "animation_type": "none",
+      "motion": "",
+      "source_direction": "center",
+      "visible_range": [
+        0,
+        1581
+      ],
+      "duration": 52.7,
+      "clip_duration": 0.0,
+      "blend_mode": "screen",
+      "mask_texture_path": null
+    },
+    {
+      "id": "layer_5",
+      "name": "[FX]1",
+      "bounds": {
+        "x": 49.0,
+        "y": 27.0,
+        "width": 4.0,
+        "height": 6.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_5/",
+      "animation_type": "none",
+      "motion": "",
+      "source_direction": "center",
+      "visible_range": [
+        0,
+        1581
+      ],
+      "duration": 52.7,
+      "clip_duration": 0.0,
+      "blend_mode": "normal",
+      "mask_texture_path": null
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "psd_path": "fixtures/fixture-simple.psd",
+  "total_frames": 306,
+  "fps": 30.0,
+  "duration_seconds": 10.2,
+  "layers": [
+    {
+      "id": "layer_1",
+      "name": "Layer 1",
+      "bounds": {
+        "x": 320.0,
+        "y": 111.0,
+        "width": 775.0,
+        "height": 1356.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_1/",
+      "animation_type": "none",
+      "motion": "",
+      "source_direction": "center",
+      "visible_range": [
+        0,
+        306
+      ],
+      "duration": 10.2,
+      "clip_duration": 0.0,
+      "blend_mode": "normal",
+      "mask_texture_path": null
+    },
+    {
+      "id": "layer_2",
+      "name": "Layer 2",
+      "bounds": {
+        "x": 390.0,
+        "y": 516.0,
+        "width": 223.0,
+        "height": 663.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_2/",
+      "animation_type": "brush",
+      "motion": "vertical",
+      "source_direction": "bottom",
+      "visible_range": [
+        36,
+        126
+      ],
+      "duration": 2.5,
+      "clip_duration": 0.5,
+      "blend_mode": "normal",
+      "mask_texture_path": null
+    },
+    {
+      "id": "layer_3",
+      "name": "Layer 3",
+      "bounds": {
+        "x": 707.0,
+        "y": 243.0,
+        "width": 287.0,
+        "height": 124.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_3/",
+      "animation_type": "brush",
+      "motion": "horizontal",
+      "source_direction": "left",
+      "visible_range": [
+        156,
+        246
+      ],
+      "duration": 2.5,
+      "clip_duration": 0.5,
+      "blend_mode": "normal",
+      "mask_texture_path": null
+    }
+  ]
+}
