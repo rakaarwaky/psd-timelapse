@@ -129,5 +129,8 @@ fn container_wires_all_subsystems_cleanly() {
             ..Default::default()
         })
         .expect("get_stage");
-    assert_eq!(response.stage, psd_shared::taxonomy_pipeline_state_vo::PipelineStage::Idle);
+    assert_eq!(
+        response.stage,
+        psd_shared::taxonomy_pipeline_state_vo::PipelineStage::Idle
+    );
 }

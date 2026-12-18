@@ -5,7 +5,6 @@ use std::sync::{Arc, Mutex};
 
 use image::RgbaImage;
 use psd_animator::build_animator_orchestrator;
-use psd_compositor::{CompositorContainer, CompositorOperationVO, CompositorRequestVO};
 use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
 use psd_compositor::taxonomy_compositor_scene_vo::{
     Scale3, SceneLayer, SceneLayerKind, SceneTransform, Vector3,
@@ -13,6 +12,7 @@ use psd_compositor::taxonomy_compositor_scene_vo::{
 use psd_compositor::taxonomy_compositor_vo::{
     CanvasRect, CompositedSceneVO, ProgressCallback, ScreenSpaceTransform,
 };
+use psd_compositor::{CompositorContainer, CompositorOperationVO, CompositorRequestVO};
 use psd_scripting::build_scripting_orchestrator;
 use psd_scripting::{
     CapabilitiesLayerClassifier, CapabilitiesManifestWriter, CapabilitiesPsdAdapter,

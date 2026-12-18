@@ -20,6 +20,20 @@ use serde_json::Value;
 #[derive(Debug, Default)]
 pub struct CapabilitiesCompositorEffectcraftBrushKeyframe;
 
+// ─── Block 2: Module Contract ───────────────────────────────────────────────
+
+impl ICompositorEffectcraftBrushKeyframeProtocol for CapabilitiesCompositorEffectcraftBrushKeyframe {
+    fn apply_brush_keyframes(
+        &self,
+        ecproj_path: &Path,
+        importer: &dyn ICompositorEffectcraftImporterProtocol,
+        manifest_path: &Path,
+        fps: f64,
+    ) -> Result<u32, CompositorDomainError> {
+        self.animate_brush_from_manifest(ecproj_path, importer, manifest_path, fps)
+    }
+}
+
 // ─── Block 3: Module Helpers ────────────────────────────────────────────────
 
 impl CapabilitiesCompositorEffectcraftBrushKeyframe {
@@ -274,22 +288,6 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
                 "Failed to parse effectcraft-cli JSON output: {e}; stdout: {trimmed}"
             ))
         })
-    }
-}
-
-// ─── Block 2: Module Contract ───────────────────────────────────────────────
-
-impl ICompositorEffectcraftBrushKeyframeProtocol
-    for CapabilitiesCompositorEffectcraftBrushKeyframe
-{
-    fn apply_brush_keyframes(
-        &self,
-        ecproj_path: &Path,
-        importer: &dyn ICompositorEffectcraftImporterProtocol,
-        manifest_path: &Path,
-        fps: f64,
-    ) -> Result<u32, CompositorDomainError> {
-        self.animate_brush_from_manifest(ecproj_path, importer, manifest_path, fps)
     }
 }
 
