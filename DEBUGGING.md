@@ -1,8 +1,6 @@
 # PSD Timelapse — Debugging & Diagnostics Guide
 
-This document outlines the workflow, CLI commands, and diagnostic methodology for troubleshooting rendering, layer geometry, and compositing issues in the PSD-to-MP4 pipeline.
-
-The commands below mirror the debug subset of the CLI. The `debug` subcommand routes to three stages via scripting, animator, and compositor aggregates. Output goes to stderr (errors/human-readable) and stdout (manifest paths).
+This document outlines the workflow, CLI commands, and diagnostic methodology for troubleshooting rendering, layer geometry, and compositing issues in the PSD-to-MP4 pipeline. The commands below mirror the debug subset of the CLI. The `debug` subcommand routes to three stages via scripting, animator, and compositor aggregates. Output goes to stderr (errors/human-readable) and stdout (manifest paths).
 
 ---
 
