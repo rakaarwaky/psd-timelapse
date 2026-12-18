@@ -14,12 +14,12 @@ PSD Timelapse converts PSD layer trees into MP4 renders: a Photoshop document is
 | Aspect | Detail |
 |--------|--------|
 | Language | Rust, edition 2024, MSRV 1.95 |
-| Toolchain | `cargo` from rustup; MSRV >= 1.95 |
+| Environment | Local development, CI (GitHub Actions) |
+| Artifacts | MP4 renders, JSON manifests, debug frames |
 | Package Manager | Cargo, with `Cargo.lock` |
 | Version Probe | `cargo --version` |
-| Build | `cargo build --workspace` |
-| Test | `cargo test --workspace` |
-| Install | `bash scripts/install.sh` (strict XDG, cargo-built) |
+| Setup | `rustup default stable` (MSRV >= 1.95) |
+| Activation | `bash scripts/install.sh` (strict XDG, cargo-built) |
 
 ## Project Structure
 
