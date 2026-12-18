@@ -11,13 +11,6 @@ build/
 .pytest_cache/
 .ruff_cache/
 
-# Virtual environment
-venv/
-.venv
-.venv/
-.env/
-ENV/
-
 # Node
 node_modules/
 # Bare and nested variants (some tooling creates symlinks without a slash).
@@ -58,9 +51,12 @@ Thumbs.db
 # Large binary files
 *.psd
 !fixtures/*.psd
+# Golden MP4s are parity-check artifacts; track them under fixtures/golden/
 *.mp4
 !fixtures/*.mp4
 !result/*.mp4
+# Negation must follow the blanket *.mp4 rule to un-ignore (last-match-wins).
+!fixtures/golden/*.mp4
 
 # Output lives under $XDG_DATA_HOME/psd-timelapse/ (per-PSD run dirs);
 # manifest/ entries below are for local dev leftovers only
@@ -90,6 +86,10 @@ worktrees/
 # pytest-cov artifact
 .coverage
 
+# Local debug-flow artifacts (psd debug subcommands write these next to the PSD)
+.psd-timelapse-debug/
+*.manifest.json
+
 # execute-plan skill scratch artifacts (should live under ~/.agents/develop/, never in repo)
 exec-plan-*.json
 exec-summary-*.md
@@ -98,3 +98,4 @@ exec-review-*.md
 output/
 .cache/
 /target/
+.psd

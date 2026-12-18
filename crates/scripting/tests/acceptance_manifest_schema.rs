@@ -32,20 +32,20 @@ fn run_fixture_raw(name: &str) -> (ScriptingManifest, String) {
 }
 
 #[test]
-fn acceptance_sycan_pants_matches_python_manifest_parity() {
-    let (manifest, raw) = run_fixture_raw("sycan-pants.psd");
+fn acceptance_fixture_simple_matches_python_manifest_parity() {
+    let (manifest, raw) = run_fixture_raw("fixture-simple.psd");
     assert!(
         manifest
             .psd_path
             .as_deref()
-            .is_some_and(|p| p.ends_with("sycan-pants.psd")),
-        "expected psd_path ending in sycan-pants.psd, got {:?}",
+            .is_some_and(|p| p.ends_with("fixture-simple.psd")),
+        "expected psd_path ending in fixture-simple.psd, got {:?}",
         manifest.psd_path
     );
-    assert_eq!(manifest.total_frames, 6);
+    assert_eq!(manifest.total_frames, 306);
     assert_eq!(manifest.fps, 30.0);
-    assert_eq!(manifest.duration_seconds, 0.2);
-    assert_eq!(manifest.layers.len(), 1);
+    assert_eq!(manifest.duration_seconds, 10.2);
+    assert_eq!(manifest.layers.len(), 3);
 
     // Verify exact raw JSON key sets match Python's ScriptingManifest / LayerManifest schema.
     let raw_val: serde_json::Value = serde_json::from_str(&raw).expect("parse raw json");
@@ -92,93 +92,71 @@ fn acceptance_sycan_pants_matches_python_manifest_parity() {
     assert_eq!(layer_keys, expected_layer);
 
     let layer = &manifest.layers[0];
-    assert_eq!(layer.id, "layer_0");
-    assert_eq!(layer.name, "pants");
-    assert_eq!(layer.bounds.x, 0.0);
-    assert_eq!(layer.bounds.y, 0.0);
-    assert_eq!(layer.bounds.width, 1500.0);
-    assert_eq!(layer.bounds.height, 1500.0);
+    assert_eq!(layer.id, "layer_1");
+    assert_eq!(layer.name, "Layer 1");
+    assert_eq!(layer.bounds.x, 320.0);
+    assert_eq!(layer.bounds.y, 111.0);
+    assert_eq!(layer.bounds.width, 775.0);
+    assert_eq!(layer.bounds.height, 1356.0);
     assert!(layer.visible);
-    assert_eq!(layer.sequence_folder, "layer_0/");
+    assert_eq!(layer.sequence_folder, "layer_1/");
     assert_eq!(layer.animation_type, "none");
     assert_eq!(layer.motion, "");
     assert_eq!(layer.source_direction, "center");
-    assert_eq!(layer.visible_range, (0, 6));
-    assert_eq!(layer.duration, 0.2);
+    assert_eq!(layer.visible_range, (0, 306));
+    assert_eq!(layer.duration, 10.2);
     assert_eq!(layer.clip_duration, 0.0);
     assert_eq!(layer.blend_mode, "normal");
     assert_eq!(layer.mask_texture_path, None);
 }
 
 #[test]
-fn acceptance_sycan_front_shirt_matches_python_manifest_parity() {
-    let (manifest, _) = run_fixture_raw("sycan-front-shirt.psd");
+fn acceptance_fixture_simple_layers_match_python_manifest_parity() {
+    let (manifest, _) = run_fixture_raw("fixture-simple.psd");
     assert!(
         manifest
             .psd_path
             .as_deref()
-            .is_some_and(|p| p.ends_with("sycan-front-shirt.psd")),
+            .is_some_and(|p| p.ends_with("fixture-simple.psd")),
         "unexpected psd_path: {:?}",
         manifest.psd_path
     );
-    assert_eq!(manifest.total_frames, 561);
+    assert_eq!(manifest.total_frames, 306);
     assert_eq!(manifest.fps, 30.0);
-    assert_eq!(manifest.duration_seconds, 18.7);
-    assert_eq!(manifest.layers.len(), 5);
+    assert_eq!(manifest.duration_seconds, 10.2);
+    assert_eq!(manifest.layers.len(), 3);
 
     let expected = [
         (
             "layer_1",
-            "mockup only hoodie",
-            (145.0, 80.0, 1254.0, 1298.0),
+            "Layer 1",
+            (320.0, 111.0, 775.0, 1356.0),
             "none",
             "",
             "center",
-            (0, 561),
-            18.7,
+            (0, 306),
+            10.2,
             0.0,
         ),
         (
             "layer_2",
-            "design left",
-            (160.0, 756.0, 130.0, 284.0),
+            "Layer 2",
+            (390.0, 516.0, 223.0, 663.0),
             "brush",
             "vertical",
-            "top",
+            "bottom",
             (36, 126),
             2.5,
             0.5,
         ),
         (
             "layer_3",
-            "design right",
-            (1244.0, 764.0, 145.0, 275.0),
-            "brush",
-            "vertical",
-            "top",
-            (156, 246),
-            2.5,
-            0.5,
-        ),
-        (
-            "layer_4",
-            "design center",
-            (406.0, 482.0, 746.0, 674.0),
-            "drag",
-            "vertical",
-            "bottom",
-            (276, 381),
-            3.0,
-            0.5,
-        ),
-        (
-            "layer_5",
-            "rhinestone",
-            (487.0, 631.0, 585.0, 119.0),
+            "Layer 3",
+            (707.0, 243.0, 287.0, 124.0),
             "brush",
             "horizontal",
             "left",
-            (411, 501),
+            (156, 246),
             2.5,
             0.5,
         ),
@@ -211,13 +189,13 @@ fn acceptance_sycan_front_shirt_matches_python_manifest_parity() {
 }
 
 #[test]
-fn acceptance_fx_hoodie_matches_python_manifest_parity() {
-    let (manifest, _) = run_fixture_raw("fx-hoodie.psd");
+fn acceptance_fixture_complex_matches_python_manifest_parity() {
+    let (manifest, _) = run_fixture_raw("fixture-complex.psd");
     assert!(
         manifest
             .psd_path
             .as_deref()
-            .is_some_and(|p| p.ends_with("fx-hoodie.psd")),
+            .is_some_and(|p| p.ends_with("fixture-complex.psd")),
         "unexpected psd_path: {:?}",
         manifest.psd_path
     );
@@ -259,7 +237,7 @@ fn acceptance_fx_hoodie_matches_python_manifest_parity() {
             (6.0, 50.0, 12.0, 22.0),
             "brush",
             "vertical",
-            "top",
+            "bottom",
             (36, 126),
             2.5,
             0.5,
@@ -298,7 +276,7 @@ fn acceptance_fx_hoodie_matches_python_manifest_parity() {
             (26.0, 58.0, 24.0, 16.0),
             "drag",
             "vertical",
-            "top",
+            "bottom",
             (396, 501),
             3.0,
             0.5,
@@ -311,7 +289,7 @@ fn acceptance_fx_hoodie_matches_python_manifest_parity() {
             (25.0, 36.0, 25.0, 6.0),
             "brush",
             "horizontal",
-            "left",
+            "right",
             (531, 621),
             2.5,
             0.5,
@@ -350,7 +328,7 @@ fn acceptance_fx_hoodie_matches_python_manifest_parity() {
             (28.0, 30.0, 46.0, 46.0),
             "drag",
             "vertical",
-            "top",
+            "bottom",
             (906, 1011),
             3.0,
             0.5,
@@ -376,7 +354,7 @@ fn acceptance_fx_hoodie_matches_python_manifest_parity() {
             (24.0, 44.0, 28.0, 36.0),
             "drag",
             "vertical",
-            "top",
+            "bottom",
             (1176, 1281),
             3.0,
             0.5,
@@ -389,7 +367,7 @@ fn acceptance_fx_hoodie_matches_python_manifest_parity() {
             (30.0, 41.0, 43.0, 10.0),
             "brush",
             "horizontal",
-            "left",
+            "right",
             (1311, 1401),
             2.5,
             0.5,

@@ -1,11 +1,9 @@
-//! Dependency-aware agent generating the immutable scene-frame stream.
+//! Dependency-aware agent over the Compositor aggregate surface.
 //!
 //! The agent owns only the aggregate surface (AES402 single `execute` entry
 //! point). Per-stage verbs live on the injected `ICompositorProtocol`
-//! capability.
-//!
-//! AES405-11: the agent injects 6 protocol subsystems plus the capability seam
-//! (and the §5 cycle-break `IRasterizerProtocol` + `ISurfaceDigestProtocol` seams).
+//! capability; the EffectCraft capability seams are exposed for the System
+//! job pipeline through [`CompositorDependencies`].
 
 use std::sync::Arc;
 
@@ -13,9 +11,9 @@ use psd_shared::taxonomy_pipeline_state_vo::PipelineStage;
 
 use crate::contract_compositor_aggregate::{CompositorAggregate, CompositorDependencies};
 use crate::contract_compositor_protocol::{
-    ICameraProjectionProtocol, ICanvasMappingProtocol, ICompositorFrameCompositionProtocol,
-    ICompositorProtocol, ICompositorRunPlanningProtocol, ICompositorSceneAssemblyProtocol,
-    IDesignMockupProtocol, IRasterizerProtocol, ISurfaceDigestProtocol,
+    ICompositorEffectcraftCameraProtocol, ICompositorEffectcraftImporterProtocol,
+    ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
+    ICompositorProtocol,
 };
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_scene_vo::SceneFrame;
@@ -29,14 +27,10 @@ use crate::taxonomy_compositor_vo::{
 /// Plan one PSD into a scene description and stream its frame descriptors.
 pub struct CompositorOrchestrator {
     capability: Arc<dyn ICompositorProtocol>,
-    run_planning: Arc<dyn ICompositorRunPlanningProtocol>,
-    scene_assembly: Arc<dyn ICompositorSceneAssemblyProtocol>,
-    frame_composition: Arc<dyn ICompositorFrameCompositionProtocol>,
-    camera_projection: Arc<dyn ICameraProjectionProtocol>,
-    design_mockup: Arc<dyn IDesignMockupProtocol>,
-    canvas_mapping: Arc<dyn ICanvasMappingProtocol>,
-    rasterizer: Arc<dyn IRasterizerProtocol>,
-    surface_digest: Arc<dyn ISurfaceDigestProtocol>,
+    effectcraft_setup: Arc<dyn ICompositorEffectcraftSetupProtocol>,
+    effectcraft_importer: Arc<dyn ICompositorEffectcraftImporterProtocol>,
+    effectcraft_timeline: Arc<dyn ICompositorEffectcraftTimelineProtocol>,
+    effectcraft_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
 }
 
 // ─── Block 2: Module Contract ────────────────────────────────────────────────
@@ -75,6 +69,26 @@ impl CompositorAggregate for CompositorOrchestrator {
                     .with_frames(frames)
                     .with_stage(cap.stage()))
             }
+            CompositorOperationVO::BuildFrame => {
+                let scene = request
+                    .shared_scene
+                    .as_deref()
+                    .or(request.scene.as_ref())
+                    .ok_or_else(|| {
+                        CompositorDomainError::Validation(
+                            "BUILD_FRAME requires a prepared scene".to_owned(),
+                        )
+                    })?;
+                let frame_index = request.frame_index.ok_or_else(|| {
+                    CompositorDomainError::Validation(
+                        "BUILD_FRAME requires frame_index on the request".to_owned(),
+                    )
+                })?;
+                let frame = cap.build_frame(scene, frame_index)?;
+                Ok(CompositorResponseVO::new(request.operation)
+                    .with_frame(frame)
+                    .with_stage(cap.stage()))
+            }
             CompositorOperationVO::SetProgressCallback => {
                 let callback = request.progress_callback.as_ref().ok_or_else(|| {
                     CompositorDomainError::Validation(
@@ -111,14 +125,10 @@ impl CompositorOrchestrator {
     ) -> Self {
         Self {
             capability,
-            run_planning: Arc::clone(&dependencies.run_planning),
-            scene_assembly: Arc::clone(&dependencies.scene_assembly),
-            frame_composition: Arc::clone(&dependencies.frame_composition),
-            camera_projection: Arc::clone(&dependencies.camera_projection),
-            design_mockup: Arc::clone(&dependencies.design_mockup),
-            canvas_mapping: Arc::clone(&dependencies.canvas_mapping),
-            rasterizer: Arc::clone(&dependencies.rasterizer),
-            surface_digest: Arc::clone(&dependencies.surface_digest),
+            effectcraft_setup: Arc::clone(&dependencies.effectcraft_setup),
+            effectcraft_importer: Arc::clone(&dependencies.effectcraft_importer),
+            effectcraft_timeline: Arc::clone(&dependencies.effectcraft_timeline),
+            effectcraft_camera: Arc::clone(&dependencies.effectcraft_camera),
         }
     }
 
@@ -171,51 +181,27 @@ impl CompositorOrchestrator {
         self.capability.iter_frames(scene)
     }
 
-    /// Return the injected CPU software rasterizer (`IRasterizerProtocol`).
+    /// Return the EffectCraft setup capability.
     #[must_use]
-    pub fn rasterizer(&self) -> &Arc<dyn IRasterizerProtocol> {
-        &self.rasterizer
+    pub fn effectcraft_setup(&self) -> &Arc<dyn ICompositorEffectcraftSetupProtocol> {
+        &self.effectcraft_setup
     }
 
-    /// Return the injected run-planning protocol.
+    /// Return the EffectCraft importer capability.
     #[must_use]
-    pub fn run_planning(&self) -> &Arc<dyn ICompositorRunPlanningProtocol> {
-        &self.run_planning
+    pub fn effectcraft_importer(&self) -> &Arc<dyn ICompositorEffectcraftImporterProtocol> {
+        &self.effectcraft_importer
     }
 
-    /// Return the injected scene-assembly protocol.
+    /// Return the EffectCraft timeline capability.
     #[must_use]
-    pub fn scene_assembly(&self) -> &Arc<dyn ICompositorSceneAssemblyProtocol> {
-        &self.scene_assembly
+    pub fn effectcraft_timeline(&self) -> &Arc<dyn ICompositorEffectcraftTimelineProtocol> {
+        &self.effectcraft_timeline
     }
 
-    /// Return the injected frame-composition protocol.
+    /// Return the EffectCraft camera capability.
     #[must_use]
-    pub fn frame_composition(&self) -> &Arc<dyn ICompositorFrameCompositionProtocol> {
-        &self.frame_composition
-    }
-
-    /// Return the injected camera-projection protocol.
-    #[must_use]
-    pub fn camera_projection(&self) -> &Arc<dyn ICameraProjectionProtocol> {
-        &self.camera_projection
-    }
-
-    /// Return the injected design-mockup protocol.
-    #[must_use]
-    pub fn design_mockup(&self) -> &Arc<dyn IDesignMockupProtocol> {
-        &self.design_mockup
-    }
-
-    /// Return the injected canvas-mapping protocol.
-    #[must_use]
-    pub fn canvas_mapping(&self) -> &Arc<dyn ICanvasMappingProtocol> {
-        &self.canvas_mapping
-    }
-
-    /// Return the injected surface-digest seam.
-    #[must_use]
-    pub fn surface_digest(&self) -> &Arc<dyn ISurfaceDigestProtocol> {
-        &self.surface_digest
+    pub fn effectcraft_camera(&self) -> &Arc<dyn ICompositorEffectcraftCameraProtocol> {
+        &self.effectcraft_camera
     }
 }

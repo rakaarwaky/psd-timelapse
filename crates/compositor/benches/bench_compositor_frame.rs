@@ -1,22 +1,13 @@
 //! Benchmark suite for `psd-compositor` CPU frame rasterization and warp math.
 
-use std::collections::HashMap;
 use std::hint::black_box;
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use image::{ImageBuffer, Rgba, RgbaImage};
-use psd_compositor::contract_compositor_protocol::ICompositorFrameCompositionProtocol;
+use image::{ImageBuffer, Rgba};
 use psd_compositor::taxonomy_compositor_scene_vo::{
     CameraState, Scale3, SceneFrame, SceneLayer, SceneLayerKind, SceneTransform, Vector3,
 };
-use psd_compositor::taxonomy_compositor_vo::{
-    CanvasMapping, CompositedSceneVO, ScreenSpaceTransform,
-};
-use psd_compositor::{
-    CapabilitiesCameraProjection, CapabilitiesCompositorFrameComposition, CapabilitiesDesignMockup,
-    CapabilitiesInteractionUI, blend_nonnormal, find_perspective_coeffs, render_scene_software,
-};
+use psd_compositor::{blend_nonnormal, find_perspective_coeffs, render_scene_software};
 
 fn bench_case<F: FnMut() -> usize>(name: &str, warmup: usize, iterations: usize, mut f: F) {
     assert!(iterations > 0, "benchmark iterations must be > 0");
@@ -58,8 +49,8 @@ fn main() {
         128,
         Rgba([120, 180, 220, 255]),
     ));
-    let frame =
-        SceneFrame::new(vec![layer], CameraState::canonical(), (256, 256), 0).expect("valid frame");
+    let camera = CameraState::canonical();
+    let frame = SceneFrame::new(vec![layer], camera, (256, 256), 0).expect("valid frame");
 
     bench_case("software_rasterize_256x256", 2, 20, || {
         let img = render_scene_software(black_box(&frame), None);
@@ -78,53 +69,5 @@ fn main() {
     bench_case("find_perspective_coeffs", 5, 200, || {
         let coeffs = find_perspective_coeffs(black_box(src), black_box(dst));
         coeffs.len()
-    });
-
-    let mut bg = SceneLayer::new("bg", "BG", SceneLayerKind::Canvas, String::new()).expect("bg");
-    bg.image_data = Some(RgbaImage::from_pixel(64, 64, Rgba([20, 20, 20, 255])));
-    let mut canvas =
-        SceneLayer::new("canvas", "Canvas", SceneLayerKind::Canvas, String::new()).expect("canvas");
-    canvas.image_data = Some(RgbaImage::from_pixel(64, 64, Rgba([240, 240, 240, 255])));
-    let mapping = CanvasMapping::from_scene_bounds((256, 256), (64, 64), (0, 0), None);
-    let screen_transform = ScreenSpaceTransform::from_source_bounds(
-        (0.0, 0.0, 64.0, 64.0),
-        (0.0, 0.0, 256.0, 256.0),
-        1.0,
-    )
-    .expect("screen transform");
-    let scene = CompositedSceneVO {
-        source_path: std::path::PathBuf::from("bench.psd"),
-        scripting_manifest_path: std::path::PathBuf::from("s.json"),
-        animator_manifest_path: std::path::PathBuf::from("a.json"),
-        output_size: (256, 256),
-        fps: 30.0,
-        total_frames: 10,
-        scene_tex_dir: std::path::PathBuf::from("tex"),
-        manifest_layers: vec![],
-        animator_layers: HashMap::new(),
-        layer_images: HashMap::new(),
-        canvas_size: (64, 64),
-        scene_origin: (0, 0),
-        design_mockup_layers: vec![],
-        background_plane: bg,
-        canvas_plane: canvas,
-        runtime_document_rect: (0, 0, 256, 256),
-        doc_canvas_rect: mapping.document_rect,
-        screen_transform,
-        mapping,
-        camera_distance: 1800.0,
-        scene_fit_scale: 1.0,
-        ui_scale: 1.0,
-    };
-    let composer = CapabilitiesCompositorFrameComposition::new(
-        Arc::new(CapabilitiesInteractionUI::new()),
-        Arc::new(CapabilitiesDesignMockup::new()),
-        Arc::new(CapabilitiesCameraProjection::new()),
-    );
-    bench_case("build_scene_frame", 2, 50, || {
-        let built = composer
-            .build_scene_frame(black_box(&scene), 0)
-            .expect("build_scene_frame");
-        built.layers.len()
     });
 }

@@ -2,15 +2,16 @@
 
 use std::collections::HashMap;
 use std::fmt;
+use std::fs;
+use std::path::Path;
 use std::str::FromStr;
 use std::sync::Arc;
 
 use psd_shared::taxonomy_common_vo::{BlendMode, Bounds, Opacity, Rect2D};
-use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 use serde::{Deserialize, Serialize};
 
 use crate::taxonomy_scripting_constant::{DEFAULT_FPS, HOLD_AFTER_REVEAL_SECONDS};
-use crate::taxonomy_scripting_entity::TimelineEntity;
+use crate::taxonomy_scripting_error::ScriptingError;
 
 /// Z-order layer position in the compositor stack.
 #[derive(
@@ -397,195 +398,93 @@ impl fmt::Debug for StageProgressCallback {
     }
 }
 
-// ── AES402 single-entry-point envelopes ──────────────────────────────────────
-
-/// Request verbs the Scripting aggregate dispatches on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ScriptingOperationVO {
-    /// Parse ordered top-level layers from a PSD.
-    ParsePsd,
-    /// Validate a PSD and return metadata.
-    ValidatePsd,
-    /// Classify ordered layers.
-    ClassifyLayers,
-    /// Generate a sequential timeline.
-    GenerateTimeline,
-    /// Serialize a timeline manifest to disk.
-    GenerateManifest,
-    /// Run the complete validate -> parse -> classify -> timeline -> manifest flow.
-    #[default]
-    Orchestrate,
+/// Individual layer manifest entry within a [`ScriptingManifest`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LayerManifest {
+    /// Canonical layer identifier (e.g. `"layer_1"`).
+    pub id: String,
+    /// Canonical display name.
+    pub name: String,
+    /// Tight content bounds in document coordinates.
+    pub bounds: Rect2D,
+    /// PSD visibility eye-toggle state.
+    pub visible: bool,
+    /// Filesystem-safe relative sequence folder (e.g. `"layer_1/"`).
+    pub sequence_folder: String,
+    /// Reveal style string (`"none"`, `"brush"`, `"drag"`).
+    pub animation_type: String,
+    /// Motion axis (`""`, `"horizontal"`, `"vertical"`, `"diagonal"`).
+    pub motion: String,
+    /// Semantic source direction (`"center"`, `"top"`, `"bottom"`, `"left"`, `"right"`, etc.).
+    pub source_direction: String,
+    /// Inclusive-start / exclusive-end frame range `[start_frame, end_frame]`.
+    pub visible_range: (u64, u64),
+    /// Layer visibility or reveal duration in seconds (rounded to 3 decimal places).
+    pub duration: f64,
+    /// Post-reveal silhouette clip duration in seconds (rounded to 3 decimal places).
+    pub clip_duration: f64,
+    /// Canonical snake_case blend mode string.
+    pub blend_mode: String,
+    /// Optional sidecar mask filename for FX layers with real masks.
+    pub mask_texture_path: Option<String>,
 }
 
-/// One requested Scripting verb and its operands.
-#[derive(Debug, Clone, Default)]
-pub struct ScriptingRequestVO {
-    /// Requested operation verb.
-    pub operation: ScriptingOperationVO,
-    /// Optional PSD file path.
-    pub psd_path: Option<PsdFilePathVO>,
-    /// Optional layer list.
-    pub layers: Option<Vec<LayerVO>>,
-    /// Optional timeline configuration.
-    pub config: Option<TimelineConfigVO>,
-    /// Optional timeline entity.
-    pub timeline: Option<TimelineEntity>,
-    /// Optional full manifest context (names, visibility, bounds, blend modes, mask paths).
-    pub manifest_context: Option<ManifestContextVO>,
-    /// Optional layer bounds map for manifest generation (used when `manifest_context` is `None`).
-    pub layer_bounds: Option<HashMap<String, Rect2D>>,
-    /// Optional output manifest path.
-    pub output_path: Option<ManifestPathVO>,
-    /// Optional stage progress callback.
-    pub stage_progress: Option<StageProgressCallback>,
+/// Sequential layer timeline manifest produced by the Scripting crate.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ScriptingManifest {
+    /// Source PSD path string, if known.
+    pub psd_path: Option<String>,
+    /// Total frame count for the timeline.
+    pub total_frames: u64,
+    /// Target frames per second.
+    pub fps: f64,
+    /// Total timeline duration in seconds (rounded to 3 decimal places by the writer to avoid IEEE-754 noise).
+    pub duration_seconds: f64,
+    /// Ordered layer manifest entries.
+    pub layers: Vec<LayerManifest>,
 }
 
-impl ScriptingRequestVO {
-    /// Create a request envelope tagged with `operation` and empty operands.
-    #[must_use]
-    pub fn new(operation: ScriptingOperationVO) -> Self {
+impl Default for ScriptingManifest {
+    fn default() -> Self {
         Self {
-            operation,
-            ..Self::default()
+            psd_path: None,
+            total_frames: 0,
+            fps: DEFAULT_FPS,
+            duration_seconds: 0.0,
+            layers: Vec::new(),
         }
-    }
-
-    /// Build a `ValidatePsd` request for `psd_path`.
-    #[must_use]
-    pub fn validate_psd(psd_path: PsdFilePathVO) -> Self {
-        Self {
-            operation: ScriptingOperationVO::ValidatePsd,
-            psd_path: Some(psd_path),
-            ..Self::default()
-        }
-    }
-
-    /// Build a `ParsePsd` request for `psd_path`.
-    #[must_use]
-    pub fn parse_psd(psd_path: PsdFilePathVO) -> Self {
-        Self {
-            operation: ScriptingOperationVO::ParsePsd,
-            psd_path: Some(psd_path),
-            ..Self::default()
-        }
-    }
-
-    /// Build a `ClassifyLayers` request for `layers`.
-    #[must_use]
-    pub fn classify_layers(layers: Vec<LayerVO>) -> Self {
-        Self {
-            operation: ScriptingOperationVO::ClassifyLayers,
-            layers: Some(layers),
-            ..Self::default()
-        }
-    }
-
-    /// Build a `GenerateTimeline` request for `layers`.
-    #[must_use]
-    pub fn generate_timeline(layers: Vec<LayerVO>) -> Self {
-        Self {
-            operation: ScriptingOperationVO::GenerateTimeline,
-            layers: Some(layers),
-            ..Self::default()
-        }
-    }
-
-    /// Build a `GenerateManifest` request for `timeline` and `manifest_context`.
-    #[must_use]
-    pub fn generate_manifest(
-        timeline: TimelineEntity,
-        manifest_context: ManifestContextVO,
-    ) -> Self {
-        Self {
-            operation: ScriptingOperationVO::GenerateManifest,
-            timeline: Some(timeline),
-            manifest_context: Some(manifest_context),
-            ..Self::default()
-        }
-    }
-
-    /// Build an `Orchestrate` request for `psd_path`.
-    #[must_use]
-    pub fn orchestrate(psd_path: PsdFilePathVO) -> Self {
-        Self {
-            operation: ScriptingOperationVO::Orchestrate,
-            psd_path: Some(psd_path),
-            ..Self::default()
-        }
-    }
-
-    /// Attach a `TimelineConfigVO` to this request.
-    #[must_use]
-    pub fn with_config(mut self, config: TimelineConfigVO) -> Self {
-        self.config = Some(config);
-        self
-    }
-
-    /// Attach an output `ManifestPathVO` to this request.
-    #[must_use]
-    pub fn with_output_path(mut self, output_path: ManifestPathVO) -> Self {
-        self.output_path = Some(output_path);
-        self
-    }
-
-    /// Attach a `PsdFilePathVO` to this request.
-    #[must_use]
-    pub fn with_psd_path(mut self, psd_path: PsdFilePathVO) -> Self {
-        self.psd_path = Some(psd_path);
-        self
-    }
-
-    /// Attach a `ManifestContextVO` to this request.
-    #[must_use]
-    pub fn with_manifest_context(mut self, manifest_context: ManifestContextVO) -> Self {
-        self.manifest_context = Some(manifest_context);
-        self
-    }
-
-    /// Attach a `layer_bounds` map to this request.
-    #[must_use]
-    pub fn with_layer_bounds(mut self, layer_bounds: HashMap<String, Rect2D>) -> Self {
-        self.layer_bounds = Some(layer_bounds);
-        self
-    }
-
-    /// Attach a `StageProgressCallback` to this request.
-    #[must_use]
-    pub fn with_stage_progress(mut self, stage_progress: StageProgressCallback) -> Self {
-        self.stage_progress = Some(stage_progress);
-        self
     }
 }
 
-/// Envelope wrapping the concrete value each Scripting verb returns.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ScriptingResponseVO {
-    /// Executed operation verb.
-    pub operation: ScriptingOperationVO,
-    /// Parsed layers (for `ParsePsd`).
-    pub layers: Option<Vec<LayerVO>>,
-    /// Validated PSD metadata (for `ValidatePsd`).
-    pub psd_info: Option<PsdInfoVO>,
-    /// Layer classifications (for `ClassifyLayers`).
-    pub classifications: Option<Vec<LayerClassificationVO>>,
-    /// Generated timeline (for `GenerateTimeline`).
-    pub timeline: Option<TimelineEntity>,
-    /// Written manifest path (for `GenerateManifest` / `Orchestrate`).
-    pub manifest_path: Option<ManifestPathVO>,
-}
+impl ScriptingManifest {
+    /// Serialize the manifest as pretty-printed JSON (2-space indent, matching Python `json.dumps(..., indent=2)`).
+    pub fn to_json(&self) -> Result<String, serde_json::Error> {
+        serde_json::to_string_pretty(self)
+    }
 
-impl ScriptingResponseVO {
-    /// Create an empty response envelope tagged with `operation`.
-    #[must_use]
-    pub const fn new(operation: ScriptingOperationVO) -> Self {
-        Self {
-            operation,
-            layers: None,
-            psd_info: None,
-            classifications: None,
-            timeline: None,
-            manifest_path: None,
-        }
+    /// Deserialize a `ScriptingManifest` from a JSON string.
+    pub fn from_json(raw: &str) -> Result<Self, ScriptingError> {
+        serde_json::from_str(raw).map_err(|error| {
+            ScriptingError::scripting_manifest(format!(
+                "failed to parse scripting manifest JSON: {error}"
+            ))
+        })
+    }
+
+    /// Read and deserialize a `ScriptingManifest` from a JSON file on disk.
+    pub fn from_file(path: impl AsRef<Path>) -> Result<Self, ScriptingError> {
+        let path = path.as_ref();
+        let raw = fs::read_to_string(path).map_err(|error| {
+            ScriptingError::scripting_manifest(format!(
+                "failed to read scripting manifest '{}': {error}",
+                path.display()
+            ))
+        })?;
+        serde_json::from_str(&raw).map_err(|error| {
+            ScriptingError::scripting_manifest(format!(
+                "failed to parse scripting manifest '{}': {error}",
+                path.display()
+            ))
+        })
     }
 }

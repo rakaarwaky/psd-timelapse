@@ -1,23 +1,33 @@
 //! Dependency-aware agent driving the single Scripting main stream.
 //!
-//! The agent owns the `ScriptingAggregate` surface and delegates per-stage verbs
-//! to two injected subsystem protocols (AES405-11: `IPsdInputProtocol` and
-//! `IScriptingProtocol`). No free `build_*` function lives here (AES405-10).
+//! The agent owns the `ScriptingAggregate` surface. `orchestrate` delegates to
+//! the injected `IScriptingProtocol` capability; the individual per-stage verbs
+//! (parse, validate, classify, timeline, manifest) call their subsystem
+//! protocols directly. No free `build_*` function lives here (AES405-10).
 
 use std::sync::Arc;
 
+use psd_shared::taxonomy_common_vo::FrameRate;
+use psd_shared::taxonomy_path_vo::ManifestPathVO;
+
 use crate::contract_scripting_aggregate::ScriptingAggregate;
-use crate::contract_scripting_protocol::{IPsdInputProtocol, IScriptingProtocol};
-use crate::taxonomy_scripting_error::ScriptingError;
-use crate::taxonomy_scripting_vo::{
-    ManifestContextVO, ScriptingOperationVO, ScriptingRequestVO, ScriptingResponseVO,
+use crate::contract_scripting_protocol::{
+    ILayerClassifierProtocol, IManifestWriterProtocol, IPsdInputProtocol, IScriptingProtocol,
+    ITimelineCalculatorProtocol,
 };
+use crate::taxonomy_scripting_error::ScriptingError;
+use crate::taxonomy_scripting_request::{ScriptingOperationVO, ScriptingRequestVO};
+use crate::taxonomy_scripting_response::ScriptingResponseVO;
+use crate::taxonomy_scripting_vo::ManifestContextVO;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
-/// Coordinate the Scripting pipeline through two injected subsystem protocols.
+/// Coordinate the Scripting pipeline through injected subsystem protocols.
 pub struct ScriptingOrchestrator {
     psd_input: Arc<dyn IPsdInputProtocol>,
+    layer_classifier: Arc<dyn ILayerClassifierProtocol>,
+    timeline_calculator: Arc<dyn ITimelineCalculatorProtocol>,
+    manifest_writer: Arc<dyn IManifestWriterProtocol>,
     capability: Arc<dyn IScriptingProtocol>,
 }
 
@@ -39,14 +49,20 @@ impl ScriptingAggregate for ScriptingOrchestrator {
 // ─── Block 3: Module Helpers ────────────────────────────────────────────────
 
 impl ScriptingOrchestrator {
-    /// Construct a `ScriptingOrchestrator` from its two injected protocols.
+    /// Construct a `ScriptingOrchestrator` from its injected subsystem protocols.
     #[must_use]
     pub fn new(
         psd_input: Arc<dyn IPsdInputProtocol>,
+        layer_classifier: Arc<dyn ILayerClassifierProtocol>,
+        timeline_calculator: Arc<dyn ITimelineCalculatorProtocol>,
+        manifest_writer: Arc<dyn IManifestWriterProtocol>,
         capability: Arc<dyn IScriptingProtocol>,
     ) -> Self {
         Self {
             psd_input,
+            layer_classifier,
+            timeline_calculator,
+            manifest_writer,
             capability,
         }
     }
@@ -71,7 +87,8 @@ impl ScriptingOrchestrator {
         let psd_path = request
             .psd_path
             .ok_or_else(|| ScriptingError::invalid_request("validate_psd requires psd_path"))?;
-        let info = self.capability.validate_psd(&psd_path)?;
+        self.psd_input.validate_psd(&psd_path)?;
+        let info = self.psd_input.get_psd_info(&psd_path)?;
         let mut response = ScriptingResponseVO::new(request.operation);
         response.psd_info = Some(info);
         Ok(response)
@@ -84,7 +101,7 @@ impl ScriptingOrchestrator {
         let layers = request
             .layers
             .ok_or_else(|| ScriptingError::invalid_request("classify_layers requires layers"))?;
-        let classifications = self.capability.classify_layers(&layers)?;
+        let classifications = self.layer_classifier.classify_layers(&layers)?;
         let mut response = ScriptingResponseVO::new(request.operation);
         response.classifications = Some(classifications);
         Ok(response)
@@ -97,7 +114,10 @@ impl ScriptingOrchestrator {
         let layers = request
             .layers
             .ok_or_else(|| ScriptingError::invalid_request("generate_timeline requires layers"))?;
-        let timeline = self.capability.generate_timeline(&layers, request.config)?;
+        let classifications = self.layer_classifier.classify_layers(&layers)?;
+        let timeline =
+            self.timeline_calculator
+                .build_timeline(&layers, &classifications, request.config)?;
         let mut response = ScriptingResponseVO::new(request.operation);
         response.timeline = Some(timeline);
         Ok(response)
@@ -128,14 +148,18 @@ impl ScriptingOrchestrator {
                 ));
             }
         };
-        let manifest_path = self.capability.generate_manifest(
-            &timeline,
-            &context,
+        let fps = Some(FrameRate::new(timeline.frame_rate()));
+        let psd_path_str = request.psd_path.as_ref().map(|p| p.value.as_str());
+        let manifest =
+            self.manifest_writer
+                .generate_manifest(&timeline, &context, fps, psd_path_str)?;
+        let written = self.manifest_writer.create_scripting_manifest(
+            &manifest,
             request.output_path.as_ref(),
-            request.psd_path.as_ref(),
+            psd_path_str,
         )?;
         let mut response = ScriptingResponseVO::new(request.operation);
-        response.manifest_path = Some(manifest_path);
+        response.manifest_path = Some(ManifestPathVO::new(written.value));
         Ok(response)
     }
 

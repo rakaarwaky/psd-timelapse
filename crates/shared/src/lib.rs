@@ -43,7 +43,7 @@ pub use taxonomy_common_error::{
 };
 pub use taxonomy_common_vo::{
     BlendMode, Bounds, Duration, ErrorMessage, FilePath, FrameCount, FrameRate, Opacity, Rect2D,
-    RequestIdGuard, RequestIdToken, Uuid,
+    RequestIdGuard, RequestIdToken, Uuid, Vector3, as_float, validate_positive_size,
 };
 pub use taxonomy_logging_constant::{
     DEFAULT_LOG_LEVEL, LOG_FILE_BACKUP_COUNT, LOG_FILE_DISABLED_VALUE, LOG_FILE_ENV_VAR,

@@ -14,7 +14,7 @@ use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage};
 use serde_json::Value;
 
 use crate::taxonomy_compositor_scene_vo::{SceneFrame, SceneLayer};
-use crate::taxonomy_compositor_vo::{CanvasMapping, CompositedSceneVO, ScreenSpaceTransform};
+use crate::taxonomy_compositor_vo::{CompositedSceneVO, ScreenSpaceTransform};
 
 /// One run keeps every generated scene texture under this work-directory folder.
 pub const SCENE_TEXTURE_DIR: &str = "scene-textures";
@@ -30,8 +30,6 @@ pub struct CompositorRunPathsVO {
     pub scene_tex_dir: PathBuf,
     /// Path the Scripting manifest is written to.
     pub scripting_manifest_path: PathBuf,
-    /// Path the Animator manifest is written to.
-    pub animator_manifest_path: PathBuf,
 }
 
 /// Layer payloads of both generated manifests and the declared timeline.
@@ -43,15 +41,15 @@ pub struct CompositorRunPathsVO {
 pub struct CompositorManifestsVO {
     /// Scripting manifest layers.
     pub scripting_layers: Vec<Value>,
-    /// Animator manifest layers keyed by id.
+    /// Animator layer payloads keyed by layer id.
     pub animator_layers: HashMap<String, Value>,
-    /// Declared total frames from the animator manifest.
+    /// Declared total frames from the scripting manifest.
     pub declared_total_frames: u32,
-    /// Declared FPS from the animator manifest.
+    /// Declared FPS from the scripting manifest.
     pub declared_fps: f32,
 }
 
-/// Validated timeline of one run, read from the animator manifest.
+/// Validated timeline of one run, read from the scripting manifest.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CompositorTimingVO {
     /// Total frames in the run.
@@ -73,10 +71,10 @@ pub struct SceneLayoutVO {
     pub design_mockup_layers: Vec<SceneLayer>,
     /// Runtime document rectangle `(left, top, right, bottom)`.
     pub runtime_document_rect: (u32, u32, u32, u32),
-    /// Shared frame mapping.
-    pub frame_mapping: CanvasMapping,
     /// Native-scene to output transform.
     pub screen_transform: ScreenSpaceTransform,
+    /// Scripting manifest layers with FX clip sidecar markers applied.
+    pub tagged_scripting_layers: Vec<Value>,
 }
 
 // ── AES402 single-entry-point envelopes ────────────────────────────────────
@@ -88,6 +86,8 @@ pub enum CompositorOperationVO {
     PrepareScene,
     /// Stream per-frame scene descriptors.
     IterFrames,
+    /// Build a single frame descriptor on demand for lazy streaming.
+    BuildFrame,
     /// Register a progress callback.
     SetProgressCallback,
     /// Request cancellation at the next safe boundary.
@@ -112,6 +112,10 @@ pub struct CompositorRequestVO {
     pub work_dir: Option<PathBuf>,
     /// Prepared scene for `IterFrames`.
     pub scene: Option<CompositedSceneVO>,
+    /// Shared prepared scene for `BuildFrame` (avoids cloning per frame).
+    pub shared_scene: Option<std::sync::Arc<CompositedSceneVO>>,
+    /// Frame index for `BuildFrame`.
+    pub frame_index: Option<usize>,
     /// Optional background name overriding the config for this run.
     pub background: Option<String>,
     /// Progress callback for `SetProgressCallback`.
@@ -141,6 +145,8 @@ impl Default for CompositorRequestVO {
             psd_path: None,
             work_dir: None,
             scene: None,
+            shared_scene: None,
+            frame_index: None,
             background: None,
             progress_callback: None,
         }
@@ -172,6 +178,17 @@ impl CompositorRequestVO {
         Self {
             operation: CompositorOperationVO::IterFrames,
             scene: Some(scene),
+            ..Self::default()
+        }
+    }
+
+    /// Build a `BuildFrame` request for lazy frame streaming.
+    #[must_use]
+    pub fn build_frame(scene: std::sync::Arc<CompositedSceneVO>, frame_index: usize) -> Self {
+        Self {
+            operation: CompositorOperationVO::BuildFrame,
+            shared_scene: Some(scene),
+            frame_index: Some(frame_index),
             ..Self::default()
         }
     }
@@ -223,6 +240,8 @@ pub struct CompositorResponseVO {
     pub scene: Option<CompositedSceneVO>,
     /// Generated scene frames for `IterFrames`.
     pub frames: Option<Vec<SceneFrame>>,
+    /// Single generated scene frame for `BuildFrame`.
+    pub frame: Option<SceneFrame>,
     /// Whether a video is actively processing (`GetActive`).
     pub active: bool,
     /// Current pipeline stage.
@@ -237,6 +256,7 @@ impl CompositorResponseVO {
             operation,
             scene: None,
             frames: None,
+            frame: None,
             active: false,
             stage: PipelineStage::Idle,
         }
@@ -253,6 +273,13 @@ impl CompositorResponseVO {
     #[must_use]
     pub fn with_frames(mut self, frames: Vec<SceneFrame>) -> Self {
         self.frames = Some(frames);
+        self
+    }
+
+    /// Attach the single generated scene frame.
+    #[must_use]
+    pub fn with_frame(mut self, frame: SceneFrame) -> Self {
+        self.frame = Some(frame);
         self
     }
 

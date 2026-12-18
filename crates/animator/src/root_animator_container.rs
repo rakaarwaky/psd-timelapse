@@ -29,7 +29,7 @@ pub fn build_animator_orchestrator(
         resolved_drag.clone(),
         resolved_brush.clone(),
     ));
-    AnimatorOrchestrator::new(capability.clone())
+    AnimatorOrchestrator::new(resolved_writer, capability)
 }
 
 /// Own the concrete dependencies for the Animator main stream.
@@ -50,6 +50,13 @@ impl AnimatorContainer {
     #[must_use]
     pub fn orchestrator(&self) -> &AnimatorOrchestrator {
         &self.orchestrator
+    }
+
+    /// Take ownership of the wired `AnimatorOrchestrator` (for composition roots
+    /// that inject it into another feature's aggregate seam).
+    #[must_use]
+    pub fn into_orchestrator(self) -> AnimatorOrchestrator {
+        self.orchestrator
     }
 }
 

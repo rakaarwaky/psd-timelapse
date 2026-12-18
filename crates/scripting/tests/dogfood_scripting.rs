@@ -18,7 +18,7 @@ fn dogfood_scripting_live_fixtures_roundtrip() {
     let container = ScriptingContainer::new();
     let dir = tempfile::tempdir().expect("tempdir");
 
-    for fixture in ["sycan-pants.psd", "sycan-front-shirt.psd", "fx-hoodie.psd"] {
+    for fixture in ["fixture-simple.psd", "fixture-complex.psd"] {
         let path = fixture_path(fixture);
         if !path.is_file() {
             // Skip gracefully if live fixture assets are not present.

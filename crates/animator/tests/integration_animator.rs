@@ -94,11 +94,11 @@ fn integration_brush_animator_through_orchestrator() {
         drag.clone(),
         brush.clone(),
     ));
-    let orchestrator = AnimatorOrchestrator::new(cap);
+    let orchestrator = AnimatorOrchestrator::new(writer.clone(), cap);
     let path = write_scripting_manifest(dir.path(), &make_brush_manifest());
     let req = AnimatorRequestVO::new(AnimatorOperationVO::Orchestrate)
         .with_manifest_path(path)
-        .with_output_path(FilePath::from(dir.path().join("animator-manifest.json")));
+        .with_output_path(FilePath::from(dir.path().join("camera-manifest.json")));
     let resp = orchestrator.execute(req).expect("orchestrate brush");
     assert!(resp.manifest_path.is_some());
 }
@@ -114,11 +114,11 @@ fn integration_drag_animator_through_orchestrator() {
         drag.clone(),
         brush.clone(),
     ));
-    let orchestrator = AnimatorOrchestrator::new(cap);
+    let orchestrator = AnimatorOrchestrator::new(writer.clone(), cap);
     let path = write_scripting_manifest(dir.path(), &make_drag_manifest());
     let req = AnimatorRequestVO::new(AnimatorOperationVO::Orchestrate)
         .with_manifest_path(path)
-        .with_output_path(FilePath::from(dir.path().join("animator-manifest.json")));
+        .with_output_path(FilePath::from(dir.path().join("camera-manifest.json")));
     let resp = orchestrator.execute(req).expect("orchestrate drag");
     assert!(resp.manifest_path.is_some());
 }
@@ -130,7 +130,7 @@ fn integration_read_manifest_roundtrips_scripting_json() {
     let path = write_scripting_manifest(dir.path(), &make_brush_manifest());
     let req = AnimatorRequestVO::new(AnimatorOperationVO::ReadManifest)
         .with_manifest_path(path)
-        .with_output_path(FilePath::from(dir.path().join("animator-manifest.json")));
+        .with_output_path(FilePath::from(dir.path().join("camera-manifest.json")));
     let resp = container
         .orchestrator()
         .execute(req)
@@ -152,7 +152,7 @@ fn integration_calculate_timeline_produces_contiguous_keyframes() {
     let path = write_scripting_manifest(dir.path(), &manifest);
     let req = AnimatorRequestVO::new(AnimatorOperationVO::ReadManifest)
         .with_manifest_path(path)
-        .with_output_path(FilePath::from(dir.path().join("animator-manifest.json")));
+        .with_output_path(FilePath::from(dir.path().join("camera-manifest.json")));
     let read_resp = container.orchestrator().execute(req).expect("read");
     let scripting = read_resp.scripting_manifest.expect("scripting");
     let calc_req = AnimatorRequestVO::new(AnimatorOperationVO::CalculateTimeline)

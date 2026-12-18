@@ -142,11 +142,11 @@ pub fn keyframe_from_index(index: &MotionKeyframeIndex, frame_index: usize) -> O
     selected
 }
 
-/// Layer-image lookup shape: layer id → (bbox, pixel data).
+/// Layer-image lookup shape: layer id → (bbox, shared pixel data).
 ///
 /// The bbox is `(left, top, right, bottom)` in the extracted document space;
-/// the payload is the raster image (typed `image::RgbaImage` in the compositor).
-pub type LayerImageMap = HashMap<String, ((u32, u32, u32, u32), image::RgbaImage)>;
+/// the payload is an `Arc` to the raster image to avoid cloning per frame.
+pub type LayerImageMap = HashMap<String, ((u32, u32, u32, u32), std::sync::Arc<image::RgbaImage>)>;
 
 /// Immutable input bundle required to render one Design Mockup frame.
 #[derive(Debug, Clone)]

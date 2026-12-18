@@ -215,7 +215,7 @@ pub fn composite_interaction_sprites(
 pub fn resolve_layer_pixels(
     layer: &crate::taxonomy_compositor_scene_vo::SceneLayer,
 ) -> image::RgbaImage {
-    if let Some(inline) = &layer.image_data {
+    if let Some(inline) = layer.pixels_ref() {
         let mut image = inline.clone();
         apply_mask_and_opacity(&mut image, layer);
         return image;

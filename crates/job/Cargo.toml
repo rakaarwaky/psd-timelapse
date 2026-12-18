@@ -1,0 +1,17 @@
+[package]
+name = "psd-job"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "PSD Timelapse job orchestration crate: run, list, status, and cancel capabilities"
+
+[dependencies]
+psd-shared.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

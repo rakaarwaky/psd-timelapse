@@ -1,28 +1,22 @@
 //! L2 Compositor feature member for `psd-timelapse`.
 //!
-//! Converts a PSD document and its Scripting/Animator manifests into an
-//! immutable `SceneFrame` stream through 2.5D scene assembly, camera
-//! projection, design-mockup fitting, interaction UI resolution, and frame
-//! composition.
-//!
-//! Owns `IRasterizerProtocol` and the CPU `CapabilitiesSoftwareRasterizer`
-//! implementation (§5 step 2), plus `ISurfaceDigestProtocol` and
-//! `PROGRESS_REPORT_INTERVAL` / `InteractionSpriteVO` (§5 step 4), so
-//! `compositor` carries zero `render` imports and breaks the Python-era cycle.
+//! Exposes the EffectCraft capability seam for the System job pipeline: create
+//! an `.ecproj` composition, import PSD layers, apply timeline/keyframe/camera
+//! edits, and hand the saved project to the renderer. Every capability shells
+//! out to `effectcraft-cli` (v0.26.0) and persists the `.ecproj` on each call.
 
 #![forbid(unsafe_code)]
 
 pub mod agent_compositor_orchestrator;
-pub mod capabilities_camera_projection;
-pub mod capabilities_canvas_mapping;
-pub mod capabilities_compositor_frame_composition;
-pub mod capabilities_compositor_run_planning;
+pub mod capabilities_compositor_brush_keyframe;
+pub mod capabilities_compositor_camera;
+pub mod capabilities_compositor_drag_keyframe;
+pub mod capabilities_compositor_importer;
+pub mod capabilities_compositor_keyframe;
+pub mod capabilities_compositor_mask_reveal;
 pub mod capabilities_compositor_runner;
-pub mod capabilities_compositor_scene_assembly;
-pub mod capabilities_design_mockup;
-pub mod capabilities_interaction_ui;
-pub mod capabilities_photoshop_ui;
-pub mod capabilities_software_rasterizer;
+pub mod capabilities_compositor_setup;
+pub mod capabilities_compositor_timeline;
 pub mod contract_compositor_aggregate;
 pub mod contract_compositor_protocol;
 pub mod root_compositor_container;
@@ -42,29 +36,22 @@ pub mod utility_photoshop_chrome;
 pub mod utility_photoshop_geometry;
 pub mod utility_photoshop_layers;
 pub mod utility_psd_loader;
+pub mod utility_scene_geometry;
 pub mod utility_scene_planes;
 pub mod utility_software_rasterizer;
 pub mod utility_texture_registry;
 
 pub use agent_compositor_orchestrator::CompositorOrchestrator;
-pub use capabilities_camera_projection::CapabilitiesCameraProjection;
-pub use capabilities_canvas_mapping::CapabilitiesCanvasMapping;
-pub use capabilities_compositor_frame_composition::CapabilitiesCompositorFrameComposition;
-pub use capabilities_compositor_run_planning::CapabilitiesCompositorRunPlanning;
 pub use capabilities_compositor_runner::CompositorCapability;
-pub use capabilities_compositor_scene_assembly::CapabilitiesCompositorSceneAssembly;
-pub use capabilities_design_mockup::CapabilitiesDesignMockup;
-pub use capabilities_interaction_ui::CapabilitiesInteractionUI;
-pub use capabilities_photoshop_ui::CapabilitiesPhotoshopUI;
-pub use capabilities_software_rasterizer::CapabilitiesSoftwareRasterizer;
 pub use contract_compositor_aggregate::{CompositorAggregate, CompositorDependencies};
 pub use contract_compositor_protocol::{
-    ICameraProjectionProtocol, ICanvasMappingProtocol, ICompositorFrameCompositionProtocol,
-    ICompositorProtocol, ICompositorRunPlanningProtocol, ICompositorSceneAssemblyProtocol,
-    IDesignMockupProtocol, IInteractionUIProtocol, IRasterizerProtocol, ISurfaceDigestProtocol,
-    NoopSurfaceDigestProtocol,
+    ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftCameraProtocol,
+    ICompositorEffectcraftDragKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
+    ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSetupProtocol,
+    ICompositorEffectcraftTimelineProtocol, ICompositorProtocol,
 };
-pub use root_compositor_container::{CompositorContainer, build_compositor_orchestrator};
+
+pub use root_compositor_container::CompositorContainer;
 pub use taxonomy_compositor_blend_vo::blend_nonnormal;
 pub use taxonomy_compositor_cache_vo::ByteBoundedLru;
 pub use taxonomy_compositor_constant::PROGRESS_REPORT_INTERVAL;
@@ -72,8 +59,10 @@ pub use taxonomy_compositor_error::{
     CameraProjectionError, CompositorDomainError, CompositorError, FrameCompositionError,
     MockupLayerError, PsdExtractionBudgetError, RunReservationError, SceneAssemblyError,
 };
+pub use taxonomy_compositor_preparation_vo::ProgressCallback;
 pub use taxonomy_compositor_preparation_vo::{
-    CompositorManifestsVO, CompositorRunPathsVO, CompositorTimingVO, SceneLayoutVO,
+    CompositorManifestsVO, CompositorOperationVO, CompositorRequestVO, CompositorResponseVO,
+    CompositorRunPathsVO, CompositorTimingVO, SceneLayoutVO,
 };
 pub use taxonomy_compositor_scene_vo::{
     CameraState, Scale3, SceneFrame, SceneLayer, SceneLayerKind, SceneTransform,
@@ -81,13 +70,11 @@ pub use taxonomy_compositor_scene_vo::{
 };
 pub use taxonomy_compositor_vo::{
     CameraMotion, CameraTimeline, CanvasMapping, CanvasRect, CompositedSceneVO,
-    CompositorOperationVO, CompositorRequestVO, CompositorResponseVO, InteractionFrameContext,
-    InteractionSpriteVO, LayerName, ProgressCallback, RootLayerRecord, ScreenSpaceTransform,
+    InteractionFrameContext, InteractionSpriteVO, LayerName, RootLayerRecord, ScreenSpaceTransform,
 };
 pub use taxonomy_compositor_warp_vo::{
     find_perspective_coeffs, layer_bounding_box, layer_model_matrix, look_at, project_layer_corners,
 };
-pub use taxonomy_design_mockup_vo::{DesignMockupFrameRequest, LayerImageMap};
 pub use utility_brush_reveal::{
     apply_brush_reveal, clip_brush_to_silhouette, manifest_brush_progress, manifest_clip_progress,
 };

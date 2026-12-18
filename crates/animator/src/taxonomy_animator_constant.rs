@@ -33,3 +33,41 @@ pub const MIN_REVEAL_FRAME_SPAN: i64 = 1;
 pub const ANIMATION_TYPE_BRUSH: &str = "brush";
 pub const ANIMATION_TYPE_DRAG: &str = "drag";
 pub const ANIMATION_TYPE_NONE: &str = "none";
+
+// --- Canvas/Camera projection (moved from compositor) ---
+/// Canonical animator width (px) — used for scene-to-output scaling.
+pub const CANONICAL_ANIMATOR_WIDTH: f32 = 1920.0;
+/// Canonical animator height (px) — used for scene-to-output scaling.
+pub const CANONICAL_ANIMATOR_HEIGHT: f32 = 1080.0;
+/// Safe-zone fit factor (0.92).
+pub const SAFE_ZONE_FIT_FACTOR: f32 = 0.92;
+/// Document-safe inset in pixels.
+pub const DOCUMENT_SAFE_INSET_PX: usize = 12;
+/// Default camera distance (world units).
+pub const DEFAULT_CAMERA_DISTANCE: f32 = 1800.0;
+/// Scene depth step between planes.
+pub const SCENE_DEPTH_STEP: f32 = 1.0;
+/// Sensor height in millimetres (full-frame 36 mm).
+pub const SENSOR_HEIGHT_MM: f32 = 36.0;
+/// Default focal length (mm).
+pub const DEFAULT_FOCAL_LENGTH: f32 = 52.0;
+/// Message emitted when an output size is not positive.
+pub const OUTPUT_SIZE_ERROR: &str = "Output size must be positive";
+/// Canvas centre x (shared constant re-export).
+pub const CANVAS_CENTER_X: f32 = 540.0;
+/// Canvas centre y (shared constant re-export).
+pub const CANVAS_CENTER_Y: f32 = 960.0;
+/// Camera zoom minimum.
+pub const CAMERA_ZOOM_MIN: f32 = 1.0;
+/// Camera zoom maximum.
+pub const CAMERA_ZOOM_MAX: f32 = 3.2;
+/// Outro camera lead frames.
+pub const OUTRO_CAMERA_LEAD_FRAMES: usize = 18;
+/// Outro camera settle frames.
+pub const OUTRO_CAMERA_SETTLE_FRAMES: usize = 54;
+/// Outro camera residual zoom retained at the overview.
+pub const OUTRO_CAMERA_RESIDUAL_ZOOM: f32 = 0.035;
+/// Outro camera residual drift cap.
+pub const OUTRO_CAMERA_DRIFT_MAX: f32 = 24.0;
+/// Camera follow-through lag in frames.
+pub const CAMERA_FOLLOW_THROUGH_FRAMES: usize = 3;

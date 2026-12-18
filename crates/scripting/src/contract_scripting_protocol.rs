@@ -9,12 +9,11 @@
 use psd_shared::taxonomy_common_vo::{Duration, FilePath, FrameRate};
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 
-use crate::taxonomy_manifest_vo::ScriptingManifest;
 use crate::taxonomy_scripting_entity::TimelineEntity;
 use crate::taxonomy_scripting_error::ScriptingError;
 use crate::taxonomy_scripting_vo::{
     LayerClassificationVO, LayerVO, ManifestContextVO, MotionAxis, PsdInfoVO, RevealStyleVO,
-    StageProgressCallback, TimelineConfigVO,
+    ScriptingManifest, StageProgressCallback, TimelineConfigVO,
 };
 
 /// Contract for extracting and classifying PSD layers (FR-SCRIPTING-002).
@@ -29,6 +28,13 @@ pub trait ILayerClassifierProtocol: Send + Sync {
         axis: MotionAxis,
         previous: Option<&str>,
     ) -> String;
+
+    /// Classify ordered layers deterministically, tracking per-axis source direction
+    /// so sequential layers alternate rather than repeat the same side (FR-SCRIPTING-002).
+    fn classify_layers(
+        &self,
+        layers: &[LayerVO],
+    ) -> Result<Vec<LayerClassificationVO>, ScriptingError>;
 }
 
 /// Protocol for the PSD operations required by the active Scripting agent (FR-SCRIPTING-001).
@@ -66,34 +72,6 @@ pub trait IManifestWriterProtocol: Send + Sync {
 
 /// Per-stage verbs the Scripting aggregate dispatches onto.
 pub trait IScriptingProtocol: Send + Sync {
-    /// Read ordered top-level layers from one PSD.
-    fn parse_psd(&self, file_path: &PsdFilePathVO) -> Result<Vec<LayerVO>, ScriptingError>;
-
-    /// Validate one PSD and return its metadata.
-    fn validate_psd(&self, file_path: &PsdFilePathVO) -> Result<PsdInfoVO, ScriptingError>;
-
-    /// Classify ordered layers deterministically.
-    fn classify_layers(
-        &self,
-        layers: &[LayerVO],
-    ) -> Result<Vec<LayerClassificationVO>, ScriptingError>;
-
-    /// Build one sequential timeline.
-    fn generate_timeline(
-        &self,
-        layers: &[LayerVO],
-        config: Option<TimelineConfigVO>,
-    ) -> Result<TimelineEntity, ScriptingError>;
-
-    /// Serialize one timeline manifest to disk.
-    fn generate_manifest(
-        &self,
-        timeline: &TimelineEntity,
-        context: &ManifestContextVO,
-        output_path: Option<&ManifestPathVO>,
-        psd_path: Option<&PsdFilePathVO>,
-    ) -> Result<ManifestPathVO, ScriptingError>;
-
     /// Run parse, validation, classification, timing, and manifest writing.
     fn orchestrate(
         &self,
@@ -111,4 +89,12 @@ pub trait ITimelineCalculatorProtocol: Send + Sync {
 
     /// Calculate the post-reveal silhouette clip duration.
     fn calculate_clip_duration(&self, reveal_style: RevealStyleVO) -> Duration;
+
+    /// Build a complete sequential timeline from ordered layers and their classifications.
+    fn build_timeline(
+        &self,
+        layers: &[LayerVO],
+        classifications: &[LayerClassificationVO],
+        config: Option<TimelineConfigVO>,
+    ) -> Result<TimelineEntity, ScriptingError>;
 }

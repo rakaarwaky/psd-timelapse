@@ -5,12 +5,14 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use psd_scripting::ScriptingManifest;
-use psd_shared::taxonomy_common_vo::{FilePath, Rect2D};
+use psd_shared::taxonomy_common_vo::Rect2D;
 use serde::{Deserialize, Serialize};
 
 /// Progress callback reporting `(done, total, layer_id)` to the caller.
 pub type ProgressCallback = for<'a> fn(i64, i64, &'a str);
+
+/// Map from layer id to native scene bounds plus RGBA image pixels.
+pub type LayerImageMap = HashMap<String, ((u32, u32, u32, u32), std::sync::Arc<image::RgbaImage>)>;
 
 /// Frame number index in timeline.
 #[derive(
@@ -246,12 +248,28 @@ impl AnimatorLayerManifestVO {
 }
 
 /// Root manifest combining overall animation configurations and layers.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct AnimatorManifestVO {
     pub total_frames: u64,
     pub fps: f64,
     pub duration_seconds: f64,
     pub layers: HashMap<String, AnimatorLayerManifestVO>,
+    /// Camera keyframes generated from layer motion (follow-track + zoom).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera_keyframes: Option<Vec<crate::taxonomy_animator_camera_vo::CameraKeyframe>>,
+    /// Camera motion sequence for sampling.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera_motion: Option<crate::taxonomy_animator_camera_vo::CameraMotion>,
+    /// Camera framing geometry used to compute the track.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera_framing_config: Option<crate::taxonomy_animator_canvas_vo::CameraFramingConfig>,
+    /// Per-frame camera transform keyframes (position, rotation, zoom) for
+    /// writing the standalone camera-manifest.json. Kept in memory for the
+    /// writer; not part of the animator-manifest.json contract.
+    #[serde(default, skip_serializing)]
+    pub camera_transform_keyframes:
+        Option<Vec<crate::taxonomy_animator_camera_vo::CameraTransformKeyframe>>,
 }
 
 impl AnimatorManifestVO {
@@ -267,6 +285,41 @@ impl AnimatorManifestVO {
             fps,
             duration_seconds,
             layers,
+            camera_keyframes: None,
+            camera_motion: None,
+            camera_framing_config: None,
+            camera_transform_keyframes: None,
+        }
+    }
+
+    /// Populate the camera fields with the values computed by the animator
+    /// runner. All fields are set to `None` by [`new`]; this builder makes
+    /// them explicit at the call site.
+    #[must_use]
+    pub fn with_camera(
+        self,
+        camera_keyframes: Option<Vec<crate::taxonomy_animator_camera_vo::CameraKeyframe>>,
+        camera_motion: Option<crate::taxonomy_animator_camera_vo::CameraMotion>,
+        camera_framing_config: Option<crate::taxonomy_animator_canvas_vo::CameraFramingConfig>,
+    ) -> Self {
+        Self {
+            camera_keyframes,
+            camera_motion,
+            camera_framing_config,
+            ..self
+        }
+    }
+
+    /// Set the per-frame camera transform keyframes written to the
+    /// standalone camera manifest.
+    #[must_use]
+    pub fn with_camera_transform_keyframes(
+        self,
+        keyframes: Option<Vec<crate::taxonomy_animator_camera_vo::CameraTransformKeyframe>>,
+    ) -> Self {
+        Self {
+            camera_transform_keyframes: keyframes,
+            ..self
         }
     }
 
@@ -277,144 +330,5 @@ impl AnimatorManifestVO {
     /// Parse an `AnimatorManifestVO` from a JSON string.
     pub fn from_json(json: &str) -> Result<Self, serde_json::Error> {
         serde_json::from_str(json)
-    }
-}
-
-/// Request verbs the Animator aggregate dispatches on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum AnimatorOperationVO {
-    Orchestrate,
-    ReadManifest,
-    CalculateTimeline,
-    WriteManifest,
-}
-
-impl fmt::Display for AnimatorOperationVO {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Orchestrate => f.write_str("orchestrate"),
-            Self::ReadManifest => f.write_str("read_manifest"),
-            Self::CalculateTimeline => f.write_str("calculate_timeline"),
-            Self::WriteManifest => f.write_str("write_manifest"),
-        }
-    }
-}
-
-/// One requested Animator verb and its operands.
-#[derive(Debug, Clone)]
-pub struct AnimatorRequestVO {
-    pub operation: AnimatorOperationVO,
-    pub manifest_path: Option<FilePath>,
-    pub animator_manifest: Option<AnimatorManifestVO>,
-    pub output_path: Option<FilePath>,
-    pub psd_path: Option<FilePath>,
-    pub scripting_manifest: Option<ScriptingManifest>,
-    pub progress_callback: Option<ProgressCallback>,
-}
-
-impl AnimatorRequestVO {
-    #[must_use]
-    pub fn new(operation: AnimatorOperationVO) -> Self {
-        Self {
-            operation,
-            manifest_path: None,
-            animator_manifest: None,
-            output_path: None,
-            psd_path: None,
-            scripting_manifest: None,
-            progress_callback: None,
-        }
-    }
-
-    #[must_use]
-    pub fn orchestrate(manifest_path: FilePath) -> Self {
-        Self {
-            operation: AnimatorOperationVO::Orchestrate,
-            manifest_path: Some(manifest_path),
-            animator_manifest: None,
-            output_path: None,
-            psd_path: None,
-            scripting_manifest: None,
-            progress_callback: None,
-        }
-    }
-
-    #[must_use]
-    pub fn with_progress_callback(mut self, progress_callback: ProgressCallback) -> Self {
-        self.progress_callback = Some(progress_callback);
-        self
-    }
-
-    #[must_use]
-    pub fn with_output_path(mut self, output_path: FilePath) -> Self {
-        self.output_path = Some(output_path);
-        self
-    }
-
-    #[must_use]
-    pub fn with_psd_path(mut self, psd_path: FilePath) -> Self {
-        self.psd_path = Some(psd_path);
-        self
-    }
-
-    #[must_use]
-    pub fn with_manifest_path(mut self, manifest_path: FilePath) -> Self {
-        self.manifest_path = Some(manifest_path);
-        self
-    }
-
-    #[must_use]
-    pub fn with_scripting_manifest(mut self, scripting_manifest: ScriptingManifest) -> Self {
-        self.scripting_manifest = Some(scripting_manifest);
-        self
-    }
-
-    #[must_use]
-    pub fn with_animator_manifest(mut self, animator_manifest: AnimatorManifestVO) -> Self {
-        self.animator_manifest = Some(animator_manifest);
-        self
-    }
-}
-
-/// Envelope wrapping the concrete value each Animator verb returns.
-#[derive(Debug, Clone, PartialEq)]
-pub struct AnimatorResponseVO {
-    pub operation: AnimatorOperationVO,
-    /// Scripting manifest read from disk (for `ReadManifest`).
-    pub scripting_manifest: Option<ScriptingManifest>,
-    /// Animator manifest computed from a scripting manifest (for `CalculateTimeline`).
-    pub animator_manifest: Option<AnimatorManifestVO>,
-    /// Written manifest path (for `WriteManifest` / `Orchestrate`).
-    pub manifest_path: Option<FilePath>,
-}
-
-impl AnimatorResponseVO {
-    #[must_use]
-    pub const fn new(operation: AnimatorOperationVO) -> Self {
-        Self {
-            operation,
-            scripting_manifest: None,
-            animator_manifest: None,
-            manifest_path: None,
-        }
-    }
-
-    #[must_use]
-    pub fn with_scripting_manifest(mut self, value: ScriptingManifest) -> Self {
-        self.scripting_manifest = Some(value);
-        self
-    }
-
-    #[must_use]
-    pub fn with_animator_manifest(mut self, value: AnimatorManifestVO) -> Self {
-        self.animator_manifest = Some(value);
-        self
-    }
-
-    #[must_use]
-    pub fn with_manifest_path(mut self, path: FilePath) -> Self {
-        self.manifest_path = Some(path);
-        self
     }
 }

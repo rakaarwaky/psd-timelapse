@@ -2,157 +2,61 @@
 
 ## Progress Overview
 
-PSD Timelapse converts layered Photoshop documents into cinematic timelapse MP4 videos. The local CLI render pipeline, HTTP API, account management, and Web UI feature units are implemented and verified.
+The Rust workspace now carries the full PSD-to-MP4 pipeline: shared kernel, scripting, animator, compositor (EffectCraft adapter), job queue, and workspace layout. The TypeScript `packages/` tree and the Python `modules/` tree have been removed. Rendering is delegated to EffectCraft; the in-repo renderer crate is retired.
 
 ## Roadmap Status
 
-### PR-PSD-001: animator
+### PR-cls-001: cli
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
 | Priority     | P0                                        |
 | State        | Done                                      |
-| Backlog      | [BACKLOG.md](modules/animator/BACKLOG.md) |
+| Backlog      | [BACKLOG.md](crates/shared/BACKLOG.md)    |
 
-### PR-PSD-002: api
+### PR-scripting-002: scripting
+
+| Aspect       | Detail                                    |
+|--------------|-------------------------------------------|
+| Priority     | P0                                        |
+| State        | Done                                      |
+| Backlog      | [BACKLOG.md](crates/scripting/BACKLOG.md) |
+
+### PR-animator-003: animator
+
+| Aspect       | Detail                                    |
+|--------------|-------------------------------------------|
+| Priority     | P0                                        |
+| State        | Done                                      |
+| Backlog      | [BACKLOG.md](crates/animator/BACKLOG.md)  |
+
+### PR-compositor-004: compositor
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
 | Priority     | P1                                        |
 | State        | Done                                      |
-| Backlog      | [BACKLOG.md](modules/api/BACKLOG.md) |
+| Backlog      | [BACKLOG.md](crates/compositor/BACKLOG.md)|
 
-### PR-PSD-003: auth
-
-| Aspect       | Detail                                    |
-|--------------|-------------------------------------------|
-| Priority     | P2                                        |
-| State        | Done                                      |
-| Backlog      | [BACKLOG.md](packages/auth/BACKLOG.md) |
-
-### PR-PSD-004: cli
-
-| Aspect       | Detail                                    |
-|--------------|-------------------------------------------|
-| Priority     | P1                                        |
-| State        | Done                                      |
-| Backlog      | [BACKLOG.md](modules/cli/BACKLOG.md) |
-
-### PR-PSD-005: client
-
-| Aspect       | Detail                                    |
-|--------------|-------------------------------------------|
-| Priority     | P2                                        |
-| State        | Done                                      |
-| Backlog      | [BACKLOG.md](packages/client/BACKLOG.md) |
-
-### PR-PSD-006: compositor
-
-| Aspect       | Detail                                    |
-|--------------|-------------------------------------------|
-| Priority     | P1                                        |
-| State        | Done                                      |
-| Backlog      | [BACKLOG.md](modules/compositor/BACKLOG.md) |
-
-### PR-PSD-007: footer
-
-| Aspect       | Detail                                    |
-|--------------|-------------------------------------------|
-| Priority     | P2                                        |
-| State        | Done                                      |
-| Backlog      | [BACKLOG.md](packages/footer/BACKLOG.md) |
-
-### PR-PSD-008: gallery
-
-| Aspect       | Detail                                    |
-|--------------|-------------------------------------------|
-| Priority     | P1                                        |
-| State        | Done                                      |
-| Backlog      | [BACKLOG.md](packages/gallery/BACKLOG.md) |
-
-### PR-PSD-009: header
+### PR-job-005: job
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
 | Priority     | P0                                        |
-| State        | Done                                      |
-| Backlog      | [BACKLOG.md](packages/header/BACKLOG.md) |
+| State        | In Progress                               |
+| Backlog      | [BACKLOG.md](crates/job/BACKLOG.md)      |
 
-### PR-PSD-010: home
-
-| Aspect       | Detail                                    |
-|--------------|-------------------------------------------|
-| Priority     | P0                                        |
-| State        | Done                                      |
-| Backlog      | [BACKLOG.md](packages/home/BACKLOG.md) |
-
-### PR-PSD-011: psd
+### PR-workspace-006: workspace
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
 | Priority     | P0                                        |
-| State        | Done                                      |
-| Backlog      | [BACKLOG.md](packages/psd/BACKLOG.md) |
-
-### PR-PSD-012: queue
-
-| Aspect       | Detail                                    |
-|--------------|-------------------------------------------|
-| Priority     | P2                                        |
-| State        | Done                                      |
-| Backlog      | [BACKLOG.md](packages/queue/BACKLOG.md) |
-
-### PR-PSD-013: renderer
-
-| Aspect       | Detail                                    |
-|--------------|-------------------------------------------|
-| Priority     | P2                                        |
-| State        | Done                                      |
-| Backlog      | [BACKLOG.md](modules/renderer/BACKLOG.md) |
-
-### PR-PSD-014: scripting
-
-| Aspect       | Detail                                    |
-|--------------|-------------------------------------------|
-| Priority     | P1                                        |
-| State        | Done                                      |
-| Backlog      | [BACKLOG.md](modules/scripting/BACKLOG.md) |
-
-### PR-PSD-015: shell
-
-| Aspect       | Detail                                    |
-|--------------|-------------------------------------------|
-| Priority     | P0                                        |
-| State        | Done                                      |
-| Backlog      | [BACKLOG.md](packages/shell/BACKLOG.md) |
-
-### PR-PSD-016: studio
-
-| Aspect       | Detail                                    |
-|--------------|-------------------------------------------|
-| Priority     | P0                                        |
-| State        | Done                                      |
-| Backlog      | [BACKLOG.md](packages/studio/BACKLOG.md) |
-
-### PR-PSD-017: system
-
-| Aspect       | Detail                                    |
-|--------------|-------------------------------------------|
-| Priority     | P0                                        |
-| State        | Done                                      |
-| Backlog      | [BACKLOG.md](modules/system/BACKLOG.md) |
-
-### PR-PSD-018: debug
-
-| Aspect       | Detail                                    |
-|--------------|-------------------------------------------|
-| Priority     | P1                                        |
-| State        | Done                                      |
-| Backlog      | [BACKLOG.md](modules/debug/BACKLOG.md)    |
+| State        | In Progress                               |
+| Backlog      | [BACKLOG.md](crates/workspace/BACKLOG.md) |
 
 ## Reference
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
 | PRD | Business goals, user stories, and scope | [PRD.md](PRD.md) |
-| Architecture | System boundaries, tech stack, and infrastructure | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| Architecture | System boundaries, layer rules, and infra | [ARCHITECTURE.md](ARCHITECTURE.md) |

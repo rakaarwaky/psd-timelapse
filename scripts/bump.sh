@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# bump.sh — version bumper for psd-timelapse
+# bump.sh — version bumper for psd-timelapse (Rust workspace + TS packages)
 #
 # Usage:
 #   bash scripts/bump.sh patch          # 0.2.1 → 0.2.2
@@ -13,6 +13,10 @@
 #   --no-commit     Skip git commit after bump
 #   --no-changelog  Skip changelog generation
 #   -y, --yes       Auto-confirm (no prompts)
+#
+# The Python toolchain (uv, pyproject.toml, uv.lock, modules/) was removed in
+# the PR 10 Rust migration; this script now stamps the workspace Cargo.toml
+# version and the TS package version only.
 
 set -euo pipefail
 
@@ -22,17 +26,16 @@ cd "$PROJECT_ROOT"
 
 # ── Config ────────────────────────────────────────────────────────────────────
 PROJECT_NAME="psd-timelapse"
-VERSION_FILE="${VERSION_FILE:-pyproject.toml}"
-LOCK_FILE="${LOCK_FILE:-uv.lock}"
-LOCK_CMD="${LOCK_CMD:-uv lock}"
-BUILD_CMD="${BUILD_CMD:-uv build}"
+VERSION_FILE="${VERSION_FILE:-Cargo.toml}"
+LOCK_FILE="${LOCK_FILE:-Cargo.lock}"
+LOCK_CMD=""
+BUILD_CMD="cargo build --workspace"
 CLI_ENTRY="${CLI_ENTRY:-psd-timelapse --help}"
 DIST_DIR="${DIST_DIR:-dist}"
 CHANGELOG="CHANGELOG.md"
 CLIFF_TOML="cliff.toml"
 TS_VERSION_FILE="${TS_VERSION_FILE:-packages/package.json}"
 TS_LOCK_FILE="${TS_LOCK_FILE:-packages/package-lock.json}"
-MODULE_VERSION_FILES="${MODULE_VERSION_FILES:-modules/*/pyproject.toml}"
 
 DRY_RUN=false
 NO_COMMIT=false
@@ -164,15 +167,6 @@ with open('$TS_LOCK_FILE', 'w') as f: json.dump(data, f, indent=2, ensure_ascii=
   fi
 }
 
-stamp_modules() {
-  local ver="$1"
-  for f in $MODULE_VERSION_FILES; do
-    [[ -f "$f" ]] || continue
-    sed -i -E "s/^version *= *\"[^\"]*\"/version = \"${ver}\"/" "$f"
-    echo "  ✓ Updated $f: $ver"
-  done
-}
-
 generate_changelog() {
   local ver="$1"
   if [[ ! -f "$CHANGELOG" ]]; then
@@ -263,7 +257,7 @@ echo "  New:      $NEW"
 echo ""
 
 if $DRY_RUN; then
-  echo "[DRY-RUN] Would update: $VERSION_FILE, $TS_VERSION_FILE, $MODULE_VERSION_FILES, $CHANGELOG"
+  echo "[DRY-RUN] Would update: $VERSION_FILE, $TS_VERSION_FILE, $CHANGELOG"
   exit 0
 fi
 
@@ -278,7 +272,6 @@ stamp_version "$NEW"
 echo "  ✓ Updated $VERSION_FILE: $NEW"
 ts_stamp_version "$NEW"
 echo "  ✓ Updated $TS_VERSION_FILE: $NEW"
-stamp_modules "$NEW"
 
 if ! $NO_CHANGELOG; then
   generate_changelog "$NEW"
@@ -290,7 +283,7 @@ sync_lockfile "$NEW"
 # ── Commit ────────────────────────────────────────────────────────────────────
 
 if [[ "$NO_COMMIT" = false ]]; then
-  git add "$VERSION_FILE" "$TS_VERSION_FILE" "$TS_LOCK_FILE" "$CHANGELOG" $MODULE_VERSION_FILES 2>/dev/null || true
+  git add "$VERSION_FILE" "$TS_VERSION_FILE" "$TS_LOCK_FILE" "$CHANGELOG" 2>/dev/null || true
   [[ -f "$CLIFF_TOML" ]] && git add "$CLIFF_TOML" 2>/dev/null || true
   [[ -f "scripts/bump.sh" ]] && git add "scripts/bump.sh"
   [[ -n "$LOCK_FILE" && -f "$LOCK_FILE" ]] && git add "$LOCK_FILE" 2>/dev/null || true

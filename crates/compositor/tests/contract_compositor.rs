@@ -1,32 +1,36 @@
-//! Contract tests for `psd-compositor` public protocol seams.
+//! Contract tests for `psd-compositor` public aggregate seam and CPU rasterizer.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
-use psd_compositor::contract_compositor_aggregate::CompositorAggregate;
-use psd_compositor::contract_compositor_protocol::{
-    ICanvasMappingProtocol, IRasterizerProtocol, ISurfaceDigestProtocol, NoopSurfaceDigestProtocol,
-};
+use psd_animator::build_animator_orchestrator;
 use psd_compositor::taxonomy_compositor_scene_vo::{
     CameraState, SceneFrame, SceneLayer, SceneLayerKind, SurfaceImageResolver,
 };
-use psd_compositor::taxonomy_compositor_vo::{CompositorOperationVO, CompositorRequestVO};
-use psd_compositor::{
-    CapabilitiesCanvasMapping, CapabilitiesSoftwareRasterizer, CompositorContainer,
+use psd_compositor::utility_software_rasterizer::render_scene_software;
+use psd_compositor::{CompositorContainer, CompositorOperationVO, CompositorRequestVO};
+use psd_scripting::build_scripting_orchestrator;
+use psd_scripting::{
+    CapabilitiesLayerClassifier, CapabilitiesManifestWriter, CapabilitiesPsdAdapter,
+    CapabilitiesTimelineCalculator,
 };
+use psd_shared::taxonomy_pipeline_state_vo::PipelineStage;
 
-struct CountingDigest(AtomicUsize);
-
-impl ISurfaceDigestProtocol for CountingDigest {
-    fn invalidate_digest_cache(&self) {
-        self.0.fetch_add(1, Ordering::SeqCst);
-    }
+fn wired_container() -> CompositorContainer {
+    CompositorContainer::new().with_aggregates(
+        Arc::new(build_scripting_orchestrator(
+            Arc::new(CapabilitiesPsdAdapter::new()),
+            Arc::new(CapabilitiesLayerClassifier::new()),
+            Arc::new(CapabilitiesTimelineCalculator::new()),
+            Arc::new(CapabilitiesManifestWriter::new()),
+        )),
+        Arc::new(build_animator_orchestrator(None, None, None)),
+    )
 }
 
 #[test]
-fn compositor_container_exposes_aggregate_and_rasterizer() {
-    let container = CompositorContainer::default();
-    let agg: Arc<dyn CompositorAggregate> = container.orchestrator();
+fn aggregate_get_active_and_get_stage_succeed_on_wired_container() {
+    let container = wired_container();
+    let agg = container.orchestrator().expect("orchestrator wired");
     let res = agg
         .execute(CompositorRequestVO {
             operation: CompositorOperationVO::GetActive,
@@ -35,16 +39,17 @@ fn compositor_container_exposes_aggregate_and_rasterizer() {
         .expect("get_active should succeed");
     assert!(!res.active);
 
-    let rasterizer: &Arc<dyn IRasterizerProtocol> = container.rasterizer();
-    let frame =
-        SceneFrame::new(Vec::new(), CameraState::canonical(), (64, 64), 0).expect("valid frame");
-    let img = rasterizer.rasterize(&frame).expect("rasterize empty frame");
-    assert_eq!(img.dimensions(), (64, 64));
+    let stage_res = agg
+        .execute(CompositorRequestVO {
+            operation: CompositorOperationVO::GetStage,
+            ..Default::default()
+        })
+        .expect("get_stage should succeed");
+    assert_eq!(stage_res.stage, PipelineStage::Idle);
 }
 
 #[test]
-fn software_rasterizer_implements_irasterizer_protocol() {
-    let rasterizer: Arc<dyn IRasterizerProtocol> = Arc::new(CapabilitiesSoftwareRasterizer::new());
+fn software_rasterizer_rasterizes_layer_inline_pixels() {
     let mut layer = SceneLayer::new("bg", "Background", SceneLayerKind::Canvas, String::new())
         .expect("valid layer");
     layer.image_data = Some(image::RgbaImage::from_pixel(
@@ -54,7 +59,7 @@ fn software_rasterizer_implements_irasterizer_protocol() {
     ));
     let frame =
         SceneFrame::new(vec![layer], CameraState::canonical(), (32, 32), 0).expect("valid frame");
-    let img = rasterizer.rasterize(&frame).expect("rasterize");
+    let img = render_scene_software(&frame, None);
     assert_eq!(img.dimensions(), (32, 32));
 }
 
@@ -67,8 +72,7 @@ impl SurfaceImageResolver for StubResolver {
 }
 
 #[test]
-fn software_rasterizer_rasterize_with_resolver_uses_injected_surface_resolver() {
-    let rasterizer = CapabilitiesSoftwareRasterizer::new();
+fn render_scene_software_uses_injected_surface_resolver() {
     let layer = SceneLayer::new("stub", "Stub", SceneLayerKind::Canvas, String::new())
         .expect("valid layer");
     let frame =
@@ -78,30 +82,7 @@ fn software_rasterizer_rasterize_with_resolver_uses_injected_surface_resolver() 
         32,
         image::Rgba([42, 84, 126, 255]),
     ));
-    let img = rasterizer
-        .rasterize_with_resolver(&frame, Some(&resolver))
-        .expect("rasterize_with_resolver");
+    let img = render_scene_software(&frame, Some(&resolver));
     assert_eq!(img.dimensions(), (32, 32));
     assert_eq!(img.get_pixel(16, 16), &image::Rgba([42, 84, 126, 255]));
-}
-
-#[test]
-fn surface_digest_protocol_dispatches_and_noop_succeeds() {
-    let counting = CountingDigest(AtomicUsize::new(0));
-    let seam: &dyn ISurfaceDigestProtocol = &counting;
-    seam.invalidate_digest_cache();
-    seam.invalidate_digest_cache();
-    assert_eq!(counting.0.load(Ordering::SeqCst), 2);
-
-    let noop = NoopSurfaceDigestProtocol;
-    noop.invalidate_digest_cache();
-}
-
-#[test]
-fn canvas_mapping_protocol_builds_valid_mapping() {
-    let cap: Arc<dyn ICanvasMappingProtocol> = Arc::new(CapabilitiesCanvasMapping::new());
-    let mapping = cap.build_canvas_mapping((1080, 1920), (1920, 1080), (0, 0), None);
-    assert_eq!(mapping.output_size, (1080, 1920));
-    assert_eq!(mapping.document_rect.right, 1080.0);
-    assert_eq!(mapping.document_rect.bottom, 1920.0);
 }

@@ -51,7 +51,7 @@ fn build_solid_plane(
         Default::default(),
         Scale3::new(scale, scale, 1.0),
     );
-    layer.image_data = Some(image);
+    layer.shared_image_data = Some(std::sync::Arc::new(image));
     layer.visible = true;
     layer
 }

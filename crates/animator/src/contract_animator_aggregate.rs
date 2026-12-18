@@ -7,7 +7,8 @@
 //! capability implementation.
 
 use crate::taxonomy_animator_error::AnimatorDomainError;
-use crate::taxonomy_animator_vo::{AnimatorRequestVO, AnimatorResponseVO};
+use crate::taxonomy_animator_request::AnimatorRequestVO;
+use crate::taxonomy_animator_response::AnimatorResponseVO;
 
 /// Single entry point over the Animator feature.
 pub trait AnimatorAggregate: Send + Sync {

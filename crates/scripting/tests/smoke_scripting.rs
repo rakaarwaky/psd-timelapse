@@ -20,7 +20,7 @@ fn smoke_container_boots_and_validates_fixture() {
     let resp = container
         .orchestrator()
         .execute(ScriptingRequestVO::validate_psd(fixture_vo(
-            "sycan-front-shirt.psd",
+            "fixture-simple.psd",
         )))
         .expect("validate fixture");
     let elapsed = started.elapsed();

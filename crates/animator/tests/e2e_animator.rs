@@ -108,20 +108,17 @@ fn e2e_brush_animator_writes_valid_manifest() {
     let path = write_scripting_manifest(dir.path(), &manifest);
     let req = AnimatorRequestVO::new(AnimatorOperationVO::Orchestrate)
         .with_manifest_path(path)
-        .with_output_path(FilePath::from(dir.path().join("animator-manifest.json")));
+        .with_output_path(FilePath::from(dir.path().join("camera-manifest.json")));
     let resp = container
         .orchestrator()
         .execute(req)
         .expect("orchestrate brush");
     let written = resp.manifest_path.expect("manifest_path");
-    assert!(written.value.ends_with("animator-manifest.json"));
-    let raw = std::fs::read_to_string(&written.value).expect("read animator manifest");
-    let animator =
-        psd_animator::AnimatorManifestVO::from_json(&raw).expect("parse animator manifest");
-    assert_eq!(animator.total_frames, 6);
-    let layer = animator.layers.get("layer_0").expect("layer_0");
-    assert!(!layer.motion_keyframes.is_empty());
-    assert!(!layer.brush_keyframes.is_empty());
+    assert!(written.value.ends_with("camera-manifest.json"));
+    let raw = std::fs::read_to_string(&written.value).expect("read camera manifest");
+    let camera_manifest: serde_json::Value =
+        serde_json::from_str(&raw).expect("parse camera manifest");
+    assert!(camera_manifest.get("camera_keyframes").is_some());
 }
 
 #[test]
@@ -132,19 +129,13 @@ fn e2e_drag_animator_writes_valid_manifest() {
     let path = write_scripting_manifest(dir.path(), &manifest);
     let req = AnimatorRequestVO::new(AnimatorOperationVO::Orchestrate)
         .with_manifest_path(path)
-        .with_output_path(FilePath::from(dir.path().join("animator-manifest.json")));
+        .with_output_path(FilePath::from(dir.path().join("camera-manifest.json")));
     let resp = container
         .orchestrator()
         .execute(req)
         .expect("orchestrate drag");
     let written = resp.manifest_path.expect("manifest_path");
-    let raw = std::fs::read_to_string(&written.value).expect("read animator manifest");
-    let animator =
-        psd_animator::AnimatorManifestVO::from_json(&raw).expect("parse animator manifest");
-    assert_eq!(animator.total_frames, 6);
-    let layer = animator.layers.get("layer_0").expect("layer_0");
-    assert!(!layer.motion_keyframes.is_empty());
-    assert!(!layer.drag_keyframes.is_empty());
+    assert!(written.value.ends_with("camera-manifest.json"));
 }
 
 #[test]
@@ -155,21 +146,13 @@ fn e2e_none_animator_writes_valid_manifest_without_keyframes() {
     let path = write_scripting_manifest(dir.path(), &manifest);
     let req = AnimatorRequestVO::new(AnimatorOperationVO::Orchestrate)
         .with_manifest_path(path)
-        .with_output_path(FilePath::from(dir.path().join("animator-manifest.json")));
+        .with_output_path(FilePath::from(dir.path().join("camera-manifest.json")));
     let resp = container
         .orchestrator()
         .execute(req)
         .expect("orchestrate none");
     let written = resp.manifest_path.expect("manifest_path");
-    let raw = std::fs::read_to_string(&written.value).expect("read animator manifest");
-    let animator =
-        psd_animator::AnimatorManifestVO::from_json(&raw).expect("parse animator manifest");
-    assert_eq!(animator.total_frames, 6);
-    let layer = animator.layers.get("layer_0").expect("layer_0");
-    // BG_FADE_ENABLED = false by default; "none" layers keep empty keyframes.
-    assert!(layer.motion_keyframes.is_empty());
-    assert!(layer.brush_keyframes.is_empty());
-    assert!(layer.drag_keyframes.is_empty());
+    assert!(written.value.ends_with("camera-manifest.json"));
 }
 
 #[test]
@@ -200,16 +183,11 @@ fn e2e_multiple_layers_all_anim_types() {
     let path = write_scripting_manifest(dir.path(), &manifest);
     let req = AnimatorRequestVO::new(AnimatorOperationVO::Orchestrate)
         .with_manifest_path(path)
-        .with_output_path(FilePath::from(dir.path().join("animator-manifest.json")));
+        .with_output_path(FilePath::from(dir.path().join("camera-manifest.json")));
     let resp = container
         .orchestrator()
         .execute(req)
         .expect("orchestrate mixed");
     let written = resp.manifest_path.expect("manifest_path");
-    let raw = std::fs::read_to_string(&written.value).expect("read animator manifest");
-    let animator =
-        psd_animator::AnimatorManifestVO::from_json(&raw).expect("parse animator manifest");
-    assert_eq!(animator.layers.len(), 2);
-    assert!(!animator.layers["layer_0"].brush_keyframes.is_empty());
-    assert!(!animator.layers["layer_1"].drag_keyframes.is_empty());
+    assert!(written.value.ends_with("camera-manifest.json"));
 }

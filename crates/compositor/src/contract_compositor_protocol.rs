@@ -7,104 +7,17 @@
 //! interface instead of one method per verb); the remaining classes are the
 //! per-capability seams the orchestrator injects.
 //!
-//! §5 step 4 additions:
-//! - `IRasterizerProtocol` lives **here** (compositor contract), not in
-//!   `render` or `shared` — `render` implements it over the GPU path while the
-//!   CPU implementation ships in `capabilities_software_rasterizer.rs`.
-//! - `ISurfaceDigestProtocol` is the digest-cache seam: the runner's
-//!   per-frame `invalidate_digest_cache()` call site (in Python it imported the
-//!   renderer's taxonomy function directly) dispatches through this protocol,
-//!   implemented by `render` and injected by the composition root, so
-//!   `compositor` imports only its own contract.
-
-use std::collections::HashMap;
-
-use psd_shared::taxonomy_pipeline_state_vo::{PipelineStage, PsdToMp4Config};
-use serde_json::Value;
+//! §5 EffectCraft: the five EffectCraft capability seams live here. Each
+//! implementation shells out to `effectcraft-cli` (v0.26.0), loading and
+//! persisting the same `.ecproj` on every call because every CLI exec runs as
+//! a fresh process.
 
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use crate::taxonomy_compositor_preparation_vo::{
-    CompositorManifestsVO, CompositorRunPathsVO, CompositorTimingVO, SceneLayoutVO,
-};
-use crate::taxonomy_compositor_scene_vo::{
-    CameraState, SceneFrame, SceneLayer, SurfaceImageResolver, Vector3,
-};
-use crate::taxonomy_compositor_vo::{
-    CameraFramingConfig, CameraMotion, CameraTimeline, CanvasMapping, CanvasRect,
-    CompositedSceneVO, InteractionFrameContext, InteractionSpriteVO, ScreenSpaceTransform,
-};
-use crate::taxonomy_design_mockup_vo::{DesignMockupFrameRequest, LayerImageMap, SceneSpaceVO};
+use crate::taxonomy_compositor_vo::LayerId;
+use psd_shared::taxonomy_pipeline_state_vo::PipelineStage;
 
-/// Camera projection protocol for compositor.
-pub trait ICameraProjectionProtocol: Send + Sync {
-    /// Return a perspective camera state sampled from pan/tilt/zoom keyframes.
-    fn camera_state_from_motion(
-        &self,
-        frame_index: usize,
-        motion: &CameraMotion,
-        output_size: (u32, u32),
-    ) -> Result<CameraState, CompositorDomainError>;
-
-    /// Return the world point at a layer depth under an output pixel anchor.
-    fn world_anchor_for_output_point(
-        &self,
-        output_size: (u32, u32),
-        output_point: (f32, f32),
-        camera: &CameraState,
-        plane_z: f32,
-    ) -> Vector3;
-
-    /// Return the scale needed for an output-sized plane to cover the viewport.
-    fn plane_scale_for_full_frame(
-        &self,
-        output_size: (u32, u32),
-        camera: &CameraState,
-        plane_z: f32,
-        plane_center: Option<Vector3>,
-        margin: f32,
-    ) -> Result<f32, CompositorDomainError>;
-
-    /// Compute the dynamic tracking camera state for a frame.
-    ///
-    /// `timeline` is the scene-scoped animated-layer timeline built once per
-    /// scene and reused across frame samples; omitting it builds the timeline
-    /// for the single call (one-shot/debug callers).
-    fn compute_frame_camera_state(
-        &self,
-        manifest_layers: &[Value],
-        layer_images: &LayerImageMap,
-        animator_layers: &HashMap<String, Value>,
-        frame_index: usize,
-        framing: &CameraFramingConfig,
-        timeline: Option<&CameraTimeline>,
-    ) -> Result<CameraState, CompositorDomainError>;
-}
-
-/// Canvas mapping protocol.
-pub trait ICanvasMappingProtocol: Send + Sync {
-    /// Create the shared 9:16 mapping for one compositor run.
-    fn build_canvas_mapping(
-        &self,
-        output_size: (u32, u32),
-        scene_size: (u32, u32),
-        scene_origin: (u32, u32),
-        document_rect: Option<CanvasRect>,
-    ) -> CanvasMapping;
-}
-
-/// Build the plane stack that one frame of a composited scene carries.
-pub trait ICompositorFrameCompositionProtocol: Send + Sync {
-    /// Compose the ordered plane stack for one frame descriptor.
-    ///
-    /// # Errors
-    ///
-    /// Returns `Err` when a scene field needed to place a plane is unusable.
-    fn build_scene_frame(
-        &self,
-        scene: &CompositedSceneVO,
-        frame_index: usize,
-    ) -> Result<SceneFrame, CompositorDomainError>;
-}
+use crate::taxonomy_compositor_scene_vo::SceneFrame;
+use crate::taxonomy_compositor_vo::CompositedSceneVO;
 
 /// Per-stage verbs the Compositor aggregate dispatches onto.
 pub trait ICompositorProtocol: Send + Sync {
@@ -143,218 +56,242 @@ pub trait ICompositorProtocol: Send + Sync {
         &self,
         scene: &CompositedSceneVO,
     ) -> Result<Vec<SceneFrame>, CompositorDomainError>;
+
+    /// Build one immutable frame descriptor on demand for lazy streaming.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Err` when cancelled or frame composition fails.
+    fn build_frame(
+        &self,
+        scene: &CompositedSceneVO,
+        frame_index: usize,
+    ) -> Result<SceneFrame, CompositorDomainError>;
 }
 
-/// Reserve the run work layout and validate the manifests it generates.
-pub trait ICompositorRunPlanningProtocol: Send + Sync {
-    /// Create the run's work folders and return every path it writes.
+// ─── EffectCraft capability protocols (Phase 2) ───────────────────────────────
+//
+// The EffectCraft execution contract lives in the compositor crate: the
+// orchestrator dispatches per-stage verbs to these seams, and the compositor
+// implementation shells out to `effectcraft-cli` (v0.26.0). Each call loads
+// and persists the same `.ecproj` because every `effectcraft-cli exec` runs as
+// a fresh process.
+
+/// EffectCraft composition setup: create `.ecproj` and a vertical comp.
+pub trait ICompositorEffectcraftSetupProtocol: Send + Sync {
+    /// Create a new EffectCraft project and a 1080×1920 composition.
     ///
     /// # Errors
     ///
-    /// Returns `Err` when the work directory cannot be created.
-    fn reserve_run_paths(
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails or the
+    /// manifest values are invalid.
+    fn create_effectcraft_comp(
         &self,
-        source_path: &std::path::Path,
-        work_dir: &std::path::Path,
-    ) -> Result<CompositorRunPathsVO, CompositorDomainError>;
-
-    /// Read both manifests and reject incompatible layer structures.
-    ///
-    /// # Errors
-    ///
-    /// Returns `Err` when a planned manifest was never written, is not valid
-    /// JSON, has incompatible layer structures, or declares no frame count/FPS.
-    fn read_generated_manifests(
-        &self,
-        paths: &CompositorRunPathsVO,
-    ) -> Result<CompositorManifestsVO, CompositorDomainError>;
-
-    /// Copy both generated manifests into this run's archive folder.
-    fn archive_generated_manifests(
-        &self,
-        paths: &CompositorRunPathsVO,
+        ecproj_path: &std::path::Path,
+        fps: u32,
+        duration_sec: f64,
+        psd_path: &std::path::Path,
     ) -> Result<(), CompositorDomainError>;
 
-    /// Accept only a positive declared frame count and frame rate.
+    /// Persist the active EffectCraft composition to disk.
+    ///
+    /// Invokes `file.save` on `effectcraft-cli`, writing the current
+    /// in-memory project state back to `ecproj_path` so that the
+    /// composition is fully saved before the runner hands off to the
+    /// renderer.
     ///
     /// # Errors
     ///
-    /// Returns `Err` when the declared timeline is not positive.
-    fn validate_frame_timing(
-        &self,
-        manifests: &CompositorManifestsVO,
-    ) -> Result<CompositorTimingVO, CompositorDomainError>;
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
+    fn save_project(&self, ecproj_path: &std::path::Path) -> Result<(), CompositorDomainError>;
 }
 
-/// Resolve the run-static layout and assemble the scene it composites.
-pub trait ICompositorSceneAssemblyProtocol: Send + Sync {
-    /// Resolve scene geometry, mappings, planes, and safe-zone transform.
+/// EffectCraft media importer: import PSD layers and reusable overlay assets.
+pub trait ICompositorEffectcraftImporterProtocol: Send + Sync {
+    /// Import a media file into the active composition and return its item id.
     ///
     /// # Errors
     ///
-    /// Returns `Err` when the extracted layers cannot produce a usable scene
-    /// space (empty extraction or an empty document rect).
-    fn resolve_layout(
+    /// Returns [`CompositorDomainError`] when the import fails.
+    fn import_media(
         &self,
-        paths: &CompositorRunPathsVO,
-        manifests: &CompositorManifestsVO,
-        config: &PsdToMp4Config,
-    ) -> Result<SceneLayoutVO, CompositorDomainError>;
+        ecproj_path: &std::path::Path,
+        media_path: &std::path::Path,
+        import_as: &str,
+        add_to_comp: bool,
+    ) -> Result<u32, CompositorDomainError>;
 
-    /// Persist the static planes and build the immutable scene value object.
+    /// Import shared overlay assets (brush.png, cursor.png) by name.
     ///
     /// # Errors
     ///
-    /// Returns `Err` when a static plane texture cannot be written or the
-    /// assembled scene timeline/output size is invalid.
-    fn assemble_scene(
+    /// Returns [`CompositorDomainError`] when any import fails.
+    fn import_shared_assets(
         &self,
-        paths: &CompositorRunPathsVO,
-        manifests: &CompositorManifestsVO,
-        timing: &CompositorTimingVO,
-        layout: &SceneLayoutVO,
-        config: &PsdToMp4Config,
-    ) -> Result<CompositedSceneVO, CompositorDomainError>;
-}
+        ecproj_path: &std::path::Path,
+        assets_dir: &std::path::Path,
+    ) -> Result<std::collections::HashMap<String, u32>, CompositorDomainError>;
 
-/// Design mockup protocol: extract planes and fit the safe-zone silhouette.
-pub trait IDesignMockupProtocol: Send + Sync {
-    /// Derive scene size and origin from extracted layer bounds.
-    fn infer_scene_space(&self, layer_images: &LayerImageMap) -> SceneSpaceVO;
-
-    /// Create base scene layers from extracted mockup planes.
-    fn map_layers(
+    /// Import PSD layers plus shared overlay assets in one call.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when any import fails.
+    fn import_psd_with_shared_assets(
         &self,
-        layer_images: &LayerImageMap,
-        manifest_layers: &[Value],
-        canvas_size: (u32, u32),
-        texture_dir: &std::path::Path,
-        scene_origin: (u32, u32),
-    ) -> Vec<SceneLayer>;
-
-    /// Fit the extracted mockup alpha silhouette inside the Photoshop safe area.
-    fn adaptive_safe_zone_transform(
-        &self,
-        output_size: (u32, u32),
-        document_rect: (u32, u32, u32, u32),
-        layer_images: &LayerImageMap,
-        manifest_layers: &[Value],
-        document_safe_rect: (f32, f32, f32, f32),
-        document_viewport: (f32, f32, f32, f32),
-    ) -> ScreenSpaceTransform;
-
-    /// Build ordered, scaled, anchored, independent design mockup planes for one frame.
-    fn generate_design_mockup(
-        &self,
-        request: &DesignMockupFrameRequest,
-    ) -> Result<Vec<SceneLayer>, CompositorDomainError>;
-
-    /// Extract root layers and bounding boxes from a PSD document.
-    fn load_psd_root_layers(
-        &self,
+        ecproj_path: &std::path::Path,
         psd_path: &std::path::Path,
-    ) -> Result<LayerImageMap, CompositorDomainError>;
+        assets_dir: &std::path::Path,
+    ) -> Result<std::collections::HashMap<String, u32>, CompositorDomainError>;
 
-    /// Render the Photoshop chrome frame (window bars and panels).
-    ///
-    /// The Python capability builds the chrome as vector-placed planes: toolbar,
-    /// layers panel, options bar, and top menu. Returns the chrome planes for
-    /// the frame. When the `photoshop_ui` capability is wired, the scene
-    /// assembly delegates here; otherwise the default no-op returns empty.
-    fn render_photoshop_chrome(&self, request: &DesignMockupFrameRequest) -> Vec<SceneLayer>;
-}
-
-/// Interaction UI protocol: resolve the cursor/brush sprites for one frame.
-pub trait IInteractionUIProtocol: Send + Sync {
-    /// Resolve the cursor/brush sprites and their projected positions.
-    fn generate_interaction_ui(
-        &self,
-        context: &InteractionFrameContext,
-        frame_index: usize,
-    ) -> Result<InteractionSpriteVO, CompositorDomainError>;
-}
-
-/// Contract for rasterizing one `SceneFrame` into an RGBA image (§5 step 2).
-///
-/// Lives in `compositor` (not `render`, not `shared`): the renderer implements
-/// this over the GPU path, and the CPU implementation ships here in
-/// `capabilities_software_rasterizer.rs` so `debug` reaches it through the
-/// compositor aggregate without a `render` dependency.
-pub trait IRasterizerProtocol: Send + Sync {
-    /// Draw every visible plane of `scene_frame` onto a transparent canvas.
+    /// Import a PSD as individual layer-sized items, add them to the active
+    /// composition, and return a mapping from layer name to EffectCraft item id.
     ///
     /// # Errors
     ///
-    /// Implementations return `Err` only for internal failures (e.g. an image
-    /// encode); a non-`SceneFrame` input is prevented by the typed signature.
-    fn rasterize(&self, scene_frame: &SceneFrame) -> Result<image::RgbaImage, String>;
-
-    /// Rasterize with an optional surface-image resolver (shared pixel cache).
-    ///
-    /// The Python `render_scene_software` accepts an optional surface manager;
-    /// this default forwards to [`Self::rasterize`] for implementations that do
-    /// not use a cache.
-    fn rasterize_with_resolver(
+    /// Returns [`CompositorDomainError`] when the import or layer inspection fails.
+    fn import_psd_layers(
         &self,
-        scene_frame: &SceneFrame,
-        _surface_manager: Option<&dyn SurfaceImageResolver>,
-    ) -> Result<image::RgbaImage, String> {
-        self.rasterize(scene_frame)
-    }
+        ecproj_path: &std::path::Path,
+        psd_path: &std::path::Path,
+    ) -> Result<std::collections::HashMap<String, u32>, CompositorDomainError>;
 }
 
-/// Digest-cache seam (§5 step 4).
+/// EffectCraft timeline: set layer in/out points.
+pub trait ICompositorEffectcraftTimelineProtocol: Send + Sync {
+    /// Apply layer timeline (in/out points) for one layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
+    fn apply_timeline(
+        &self,
+        ecproj_path: &std::path::Path,
+        layer_id: &str,
+        start_sec: f64,
+        end_sec: f64,
+        total_duration: f64,
+    ) -> Result<(), CompositorDomainError>;
+}
+
+/// EffectCraft keyframe: apply animator keyframes to layer properties.
+pub trait ICompositorEffectcraftKeyframeProtocol: Send + Sync {
+    /// Apply one property keyframe at a time.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
+    fn apply_keyframe(
+        &self,
+        ecproj_path: &std::path::Path,
+        layer_id: &str,
+        prop_path: &str,
+        time_sec: f64,
+        value: f64,
+    ) -> Result<(), CompositorDomainError>;
+}
+
+/// EffectCraft drag keyframe: apply drag-manifest.json keyframes to layers.
+pub trait ICompositorEffectcraftDragKeyframeProtocol: Send + Sync {
+    /// Apply all drag keyframes from drag-manifest.json.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the manifest is invalid or
+    /// a CLI invocation fails.
+    fn apply_drag_keyframes(
+        &self,
+        ecproj_path: &std::path::Path,
+        layer_mapping: &std::collections::HashMap<String, u32>,
+        manifest_path: &std::path::Path,
+        fps: f64,
+    ) -> Result<std::collections::HashMap<String, u32>, CompositorDomainError>;
+}
+
+/// EffectCraft brush keyframe: apply brush-manifest.json keyframes to the
+/// brush overlay layer.
+pub trait ICompositorEffectcraftBrushKeyframeProtocol: Send + Sync {
+    /// Apply brush keyframes from brush-manifest.json to the brush overlay layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the manifest is invalid or a
+    /// CLI invocation fails.
+    fn apply_brush_keyframes(
+        &self,
+        ecproj_path: &std::path::Path,
+        importer: &dyn ICompositorEffectcraftImporterProtocol,
+        manifest_path: &std::path::Path,
+        fps: f64,
+    ) -> Result<u32, CompositorDomainError>;
+}
+
+/// EffectCraft camera: create a 3D camera and apply camera keyframes.
+pub trait ICompositorEffectcraftCameraProtocol: Send + Sync {
+    /// Create a 3D camera in the active composition and return its layer id.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
+    fn add_camera(&self, ecproj_path: &std::path::Path) -> Result<LayerId, CompositorDomainError>;
+
+    /// Apply one camera keyframe (position/orientation/zoom).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
+    fn apply_camera_keyframe(
+        &self,
+        ecproj_path: &std::path::Path,
+        layer_id: &str,
+        prop_path: &str,
+        time_sec: f64,
+        value: f64,
+    ) -> Result<(), CompositorDomainError>;
+
+    /// Apply every keyframe entry in `camera-manifest.json` to a camera layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the manifest is invalid or a CLI
+    /// invocation fails.
+    fn apply_camera_keyframes_from_manifest(
+        &self,
+        ecproj_path: &std::path::Path,
+        camera_layer_id: LayerId,
+        manifest_path: &std::path::Path,
+        fps: f64,
+    ) -> Result<usize, CompositorDomainError>;
+}
+
+/// EffectCraft mask reveal: rounded-rectangle (capsule) brush reveal.
 ///
-/// The Python runner called `invalidate_digest_cache()` (a renderer taxonomy
-/// function that drops every memoised pixel digest at a frame boundary)
-/// directly. `compositor` now dispatches through this protocol instead; the
-/// implementation lives in `render` (which owns the memo) and is injected by
-/// the composition root. The default no-op implementation suits the CPU-only
-/// wiring where no GPU surface manager memo exists.
-pub trait ISurfaceDigestProtocol: Send + Sync {
-    /// Drop every memoised pixel digest at a frame boundary.
-    fn invalidate_digest_cache(&self);
-}
-
-/// Default [`ISurfaceDigestProtocol`] — owns no surface memo, so invalidation
-/// is a no-op (the CPU rasterizer's resolver computes fresh digests).
-#[derive(Debug, Default)]
-pub struct NoopSurfaceDigestProtocol;
-
-impl ISurfaceDigestProtocol for NoopSurfaceDigestProtocol {
-    fn invalidate_digest_cache(&self) {
-        tracing::trace!("noop surface digest cache invalidation");
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    struct CountingDigest {
-        calls: std::sync::atomic::AtomicUsize,
-    }
-
-    impl ISurfaceDigestProtocol for CountingDigest {
-        fn invalidate_digest_cache(&self) {
-            self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        }
-    }
-
-    #[test]
-    fn surface_digest_protocol_is_dispatchable() {
-        let digest = CountingDigest {
-            calls: std::sync::atomic::AtomicUsize::new(0),
-        };
-        let seam: &dyn ISurfaceDigestProtocol = &digest;
-        seam.invalidate_digest_cache();
-        seam.invalidate_digest_cache();
-        assert_eq!(digest.calls.load(std::sync::atomic::Ordering::SeqCst), 2);
-    }
-
-    #[test]
-    fn noop_surface_digest_is_constructible() {
-        let noop = NoopSurfaceDigestProtocol;
-        noop.invalidate_digest_cache();
-    }
+/// Creates a shape layer with rounded rectangle (100% roundedness = capsule)
+/// and animates its size along the sweep axis to reveal the underlying layer.
+pub trait ICompositorEffectcraftMaskRevealProtocol: Send + Sync {
+    /// Apply rounded-rectangle mask reveal to a target layer.
+    ///
+    /// Creates a shape layer at the start position, then keyframes its size
+    /// along the sweep axis (horizontal or vertical) based on brush keyframes.
+    ///
+    /// # Arguments
+    /// * `ecproj_path` - Path to EffectCraft project
+    /// * `layer_id` - Target layer to reveal
+    /// * `motion_kfs` - Motion keyframes (position per frame)
+    /// * `brush_kfs` - Brush keyframes (size/pressure per frame)
+    /// * `config` - Reveal configuration (sweep axis, fps, etc.)
+    ///
+    /// # Returns
+    /// ID of the created shape layer (for reference/cleanup).
+    ///
+    /// # Errors
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
+    fn apply_mask_reveal(
+        &self,
+        ecproj_path: &std::path::Path,
+        layer_id: &str,
+        motion_kfs: &[crate::taxonomy_compositor_vo::MotionKeyframeVO],
+        brush_kfs: &[crate::taxonomy_compositor_vo::BrushKeyframeVO],
+        config: crate::taxonomy_compositor_vo::RoundedRectRevealConfig,
+    ) -> Result<u32, CompositorDomainError>;
 }

@@ -8,7 +8,7 @@
 
 use std::sync::Arc;
 
-use crate::contract_compositor_protocol::IRasterizerProtocol;
+use crate::contract_compositor_protocol::ICompositorProtocol;
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{CompositorRequestVO, CompositorResponseVO};
 
@@ -21,31 +21,20 @@ pub trait CompositorAggregate: Send + Sync {
     ) -> Result<CompositorResponseVO, CompositorDomainError>;
 }
 
-/// Dependencies bundle the composition root assembles into an orchestrator
-/// (mirrors the Python `CompositorDependencies` dataclass).
+/// Dependencies bundle the composition root assembles into an orchestrator.
 pub struct CompositorDependencies {
-    /// Scripting aggregate (manifest generation).
-    pub scripting: Arc<dyn psd_scripting::contract_scripting_aggregate::ScriptingAggregate>,
-    /// Animator aggregate (keyframe generation).
-    pub animator: Arc<dyn psd_animator::contract_animator_aggregate::AnimatorAggregate>,
-    /// Canvas mapping capability.
-    pub canvas_mapping: Arc<dyn crate::contract_compositor_protocol::ICanvasMappingProtocol>,
-    /// Interaction UI capability.
-    pub interaction_ui: Arc<dyn crate::contract_compositor_protocol::IInteractionUIProtocol>,
-    /// Design mockup capability.
-    pub design_mockup: Arc<dyn crate::contract_compositor_protocol::IDesignMockupProtocol>,
-    /// Camera projection capability.
-    pub camera_projection: Arc<dyn crate::contract_compositor_protocol::ICameraProjectionProtocol>,
-    /// Run planning capability.
-    pub run_planning: Arc<dyn crate::contract_compositor_protocol::ICompositorRunPlanningProtocol>,
-    /// Scene assembly capability.
-    pub scene_assembly:
-        Arc<dyn crate::contract_compositor_protocol::ICompositorSceneAssemblyProtocol>,
-    /// Frame composition capability.
-    pub frame_composition:
-        Arc<dyn crate::contract_compositor_protocol::ICompositorFrameCompositionProtocol>,
-    /// Digest-cache seam.
-    pub surface_digest: Arc<dyn crate::contract_compositor_protocol::ISurfaceDigestProtocol>,
-    /// CPU rasterizer implementation (§5 step 2).
-    pub rasterizer: Arc<dyn IRasterizerProtocol>,
+    /// Capability seam for the legacy Compositor aggregate.
+    pub capability: Arc<dyn ICompositorProtocol>,
+    /// EffectCraft composition setup capability.
+    pub effectcraft_setup:
+        Arc<dyn crate::contract_compositor_protocol::ICompositorEffectcraftSetupProtocol>,
+    /// EffectCraft media importer capability.
+    pub effectcraft_importer:
+        Arc<dyn crate::contract_compositor_protocol::ICompositorEffectcraftImporterProtocol>,
+    /// EffectCraft timeline capability.
+    pub effectcraft_timeline:
+        Arc<dyn crate::contract_compositor_protocol::ICompositorEffectcraftTimelineProtocol>,
+    /// EffectCraft camera capability.
+    pub effectcraft_camera:
+        Arc<dyn crate::contract_compositor_protocol::ICompositorEffectcraftCameraProtocol>,
 }
