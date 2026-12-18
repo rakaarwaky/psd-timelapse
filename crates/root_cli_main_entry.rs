@@ -191,19 +191,16 @@ mod surface_init_command {
 }
 
 mod surface_debug_command {
-    //! Surface: debug — delegates to scripting / animator / compositor
-    //! aggregates to produce manifests and .ecproj files for inspection.
+    //! Surface: debug — runs the pipeline in three depth levels.
+    //!
+    //!   debug scripting   <input.psd>   scripting only (stage 1)
+    //!   debug animator    <input.psd>   scripting + animator (stages 1-2)
+    //!   debug compositor  <input.psd>   scripting + animator + compositor (stages 1-3)
 
     use psd_shared::taxonomy_common_vo::FilePath;
     use psd_shared::taxonomy_path_vo::PsdFilePathVO;
     use psd_animator::AnimatorAggregate;
     use psd_scripting::ScriptingAggregate;
-
-    enum DebugVerb {
-        ScriptingManifest { input_path: String },
-        AnimatorCameraBrushManifest { input_path: String },
-        ComposeEcproj { input_path: String },
-    }
 
     /// Run the `debug` subcommand tree and render results to stderr.
     /// Returns 0 on success, 1 on failure.
@@ -212,13 +209,9 @@ mod surface_debug_command {
         let as_str: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
         match parse_debug_args(&as_str) {
             Ok(verb) => match verb {
-                DebugVerb::ScriptingManifest { input_path } => {
-                    debug_scripting_manifest(&input_path)
-                }
-                DebugVerb::AnimatorCameraBrushManifest { input_path } => {
-                    debug_animator_camera_brush_manifest(&input_path)
-                }
-                DebugVerb::ComposeEcproj { input_path } => debug_compose_ecproj(&input_path),
+                DebugVerb::Scripting { input_path } => debug_scripting(&input_path),
+                DebugVerb::Animator { input_path } => debug_animator(&input_path),
+                DebugVerb::Compositor { input_path } => debug_compositor(&input_path),
             },
             Err(msg) => {
                 eprintln!("debug usage error: {msg}");
@@ -227,54 +220,55 @@ mod surface_debug_command {
         }
     }
 
+    enum DebugVerb {
+        Scripting { input_path: String },
+        Animator { input_path: String },
+        Compositor { input_path: String },
+    }
+
     fn parse_debug_args(args: &[&str]) -> Result<DebugVerb, String> {
         if args.is_empty() {
-            return Err(
-                "missing verb: expected scripting-manifest|animator-camera-brush-manifest|compose-ecproj".to_string(),
-            );
+            return Err("missing verb: expected scripting|animator|compositor".to_string());
         }
         let verb = match args[0] {
-            "scripting-manifest" => {
+            "scripting" => {
                 let path = args
                     .get(1)
                     .cloned()
-                    .ok_or("missing input path: `debug scripting-manifest <input.psd>`".to_string())?;
-                DebugVerb::ScriptingManifest { input_path: path.to_string() }
+                    .ok_or("missing input path: `debug scripting <input.psd>`".to_string())?;
+                DebugVerb::Scripting { input_path: path }
             }
-            "animator-camera-brush-manifest" => {
+            "animator" => {
                 let path = args
                     .get(1)
                     .cloned()
-                    .ok_or(
-                        "missing input path: `debug animator-camera-brush-manifest <input.psd>`"
-                            .to_string(),
-                    )?;
-                DebugVerb::AnimatorCameraBrushManifest { input_path: path.to_string() }
+                    .ok_or("missing input path: `debug animator <input.psd>`".to_string())?;
+                DebugVerb::Animator { input_path: path }
             }
-            "compose-ecproj" => {
+            "compositor" => {
                 let path = args
                     .get(1)
                     .cloned()
-                    .ok_or("missing input path: `debug compose-ecproj <input.psd>`".to_string())?;
-                DebugVerb::ComposeEcproj { input_path: path.to_string() }
+                    .ok_or("missing input path: `debug compositor <input.psd>`".to_string())?;
+                DebugVerb::Compositor { input_path: path }
             }
             unknown => {
                 return Err(format!(
-                    "unknown verb: {unknown} (expected scripting-manifest|animator-camera-brush-manifest|compose-ecproj)"
+                    "unknown verb: {unknown} (expected scripting|animator|compositor)"
                 ))
             }
         };
         Ok(verb)
     }
 
-    fn debug_scripting_manifest(input_path: &str) -> i32 {
-        eprintln!("debug: generating scripting manifest for {input_path}");
+    // ── Stage 1: scripting only ─────────────────────────────────────────────
+
+    fn debug_scripting(input_path: &str) -> i32 {
+        eprintln!("debug [scripting]: generating scripting manifest for {input_path}");
         let container = psd_scripting::ScriptingContainer::new();
         let orchestrator = container.orchestrator();
 
         let psd_path = PsdFilePathVO::new(input_path.to_string());
-        // Write `<stem>.manifest.json` beside the PSD so the animator debug
-        // verb (which looks next to the PSD) finds it.
         let output_path = psd_shared::taxonomy_path_vo::ManifestPathVO::new(
             std::path::Path::new(input_path)
                 .with_extension("manifest.json")
@@ -288,30 +282,33 @@ mod surface_debug_command {
         match orchestrator.execute(request) {
             Ok(response) => {
                 if let Some(manifest_path) = response.manifest_path {
-                    eprintln!("debug: scripting manifest written to {}", manifest_path.value);
-                    if let Ok(content) = std::fs::read_to_string(&manifest_path.value) {
-                        println!("{content}");
-                    }
+                    eprintln!("debug [scripting]: manifest written to {}", manifest_path.value);
                     0
                 } else {
-                    eprintln!("debug: no manifest path returned");
+                    eprintln!("debug [scripting]: no manifest path returned");
                     1
                 }
             }
             Err(err) => {
-                eprintln!("debug: scripting error: {err}");
+                eprintln!("debug [scripting] error: {err}");
                 1
             }
         }
     }
 
-    fn debug_animator_camera_brush_manifest(input_path: &str) -> i32 {
-        eprintln!("debug: generating animator camera/drag/brush manifest for {input_path}");
+    // ── Stages 1 + 2: scripting → animator ─────────────────────────────────
+
+    fn debug_animator(input_path: &str) -> i32 {
+        // Stage 1: scripting
+        if let code @ 1 = debug_scripting(input_path) {
+            return code;
+        }
+
+        // Stage 2: animator
+        eprintln!("debug [animator]: generating camera/brush/drag manifests for {input_path}");
         let container = psd_animator::AnimatorContainer::new();
         let orchestrator = container.orchestrator();
 
-        // The animator aggregate takes a `manifest_path` pointing to a scripting
-        // manifest JSON produced by `psd debug scripting-manifest`.
         let manifest_path = std::path::Path::new(input_path)
             .with_extension("manifest.json")
             .to_string_lossy()
@@ -319,59 +316,40 @@ mod surface_debug_command {
         let file_path = FilePath::new(manifest_path.clone());
         let psd_path = FilePath::new(input_path.to_string());
 
-        // Step 1: read the scripting manifest (produced by `debug scripting-manifest`).
-        let read_req = psd_animator::AnimatorRequestVO::new(
-            psd_animator::taxonomy_animator_request::AnimatorOperationVO::ReadManifest,
-        )
-        .with_manifest_path(file_path.clone());
+        let orchestrate_req = psd_animator::AnimatorRequestVO::orchestrate(file_path)
+            .with_psd_path(psd_path);
 
-        let scripting_manifest = match orchestrator.execute(read_req) {
-            Ok(resp) => match resp.scripting_manifest {
-                Some(sm) => sm,
-                None => {
-                    eprintln!(
-                        "debug: no scripting manifest at {manifest_path}; run `psd debug scripting-manifest` first"
-                    );
-                    return 1;
-                }
-            },
-            Err(err) => {
-                eprintln!("debug: failed to read scripting manifest: {err}");
-                return 1;
-            }
-        };
-
-        // Step 2: calculate the animator (camera/drag/brush) timeline.
-        let calc_req = psd_animator::AnimatorRequestVO::new(
-            psd_animator::taxonomy_animator_request::AnimatorOperationVO::CalculateTimeline,
-        )
-        .with_scripting_manifest(scripting_manifest)
-        .with_psd_path(psd_path);
-
-        match orchestrator.execute(calc_req) {
+        match orchestrator.execute(orchestrate_req) {
             Ok(resp) => {
                 if let Some(animator_manifest) = resp.animator_manifest {
-                    eprintln!("debug: animator manifest generated (camera/drag/brush keyframes)");
+                    eprintln!(
+                        "debug [animator]: wrote camera-manifest.json, brush-manifest.json, drag-manifest.json"
+                    );
                     let json = serde_json::to_string_pretty(&animator_manifest).unwrap_or_default();
                     println!("{json}");
                     0
                 } else {
-                    eprintln!("debug: no animator manifest in calculate_timeline response");
+                    eprintln!("debug [animator]: no animator manifest in orchestrate response");
                     1
                 }
             }
             Err(err) => {
-                eprintln!("debug: animator calculate error: {err}");
+                eprintln!("debug [animator] error: {err}");
                 1
             }
         }
     }
 
-    fn debug_compose_ecproj(input_path: &str) -> i32 {
-        eprintln!("debug: generating compositor .ecproj for {input_path}");
+    // ── Stages 1 + 2 + 3: scripting → animator → compositor ────────────────
 
-        // Inject the live scripting and animator aggregates into the
-        // EffectCraft pipeline so the compositor can compose a .ecproj.
+    fn debug_compositor(input_path: &str) -> i32 {
+        // Stages 1 + 2 (scripting + animator)
+        if let code @ 1 = debug_animator(input_path) {
+            return code;
+        }
+
+        // Stage 3: compositor (EffectCraft .ecproj)
+        eprintln!("debug [compositor]: generating EffectCraft .ecproj for {input_path}");
         let scripting_container = psd_scripting::ScriptingContainer::new();
         let animator_container = psd_animator::AnimatorContainer::new();
 
@@ -400,23 +378,22 @@ mod surface_debug_command {
                 match orchestrator.execute(request) {
                     Ok(response) => {
                         if let Some(scene) = response.scene {
-                            eprintln!("debug: .ecproj written to {}", scene.ecproj_path.display());
-                            // Also print the path to stdout for piping
+                            eprintln!("debug [compositor]: .ecproj written to {}", scene.ecproj_path.display());
                             println!("{}", scene.ecproj_path.display());
                             0
                         } else {
-                            eprintln!("debug: no scene in compositor response");
+                            eprintln!("debug [compositor]: no scene in response");
                             1
                         }
                     }
                     Err(err) => {
-                        eprintln!("debug: compositor error: {err}");
+                        eprintln!("debug [compositor] error: {err}");
                         1
                     }
                 }
             }
             None => {
-                eprintln!("debug: compositor aggregate not available");
+                eprintln!("debug [compositor]: compositor aggregate not available");
                 1
             }
         }
@@ -453,7 +430,9 @@ fn print_usage() {
          commands:\n\
            job <run|list|status|cancel>  job management\n\
            init                          prepare workspace (gitignore + psd symlink)\n\
-           debug <verb> <input>         debug: scripting-manifest | animator-camera-brush-manifest | compose-ecproj\n\
-           help                          show this help\n"
+           debug scripting  <psd>       run scripting stage\n\
+           debug animator   <psd>       run scripting + animator stages\n\
+           debug compositor <psd>       run scripting + animator + compositor stages\n\
+           help                        show this help\n"
     );
 }
