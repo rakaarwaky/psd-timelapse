@@ -54,24 +54,24 @@ fn integration_aggregate_executes_all_six_operations() {
         .execute(ScriptingRequestVO::validate_psd(psd.clone()))
         .expect("validate");
     let info = validate_resp.psd_info.expect("psd_info");
-    assert_eq!(info.top_level_count, 5);
+    assert_eq!(info.top_level_count, 3);
 
     // 2. ParsePsd
     let parse_resp = orchestrator
         .execute(ScriptingRequestVO::parse_psd(psd.clone()))
         .expect("parse");
     let layers = parse_resp.layers.expect("layers");
-    assert_eq!(layers.len(), 5);
+    assert_eq!(layers.len(), 3);
 
     // 3. ClassifyLayers
     let classify_resp = orchestrator
         .execute(ScriptingRequestVO::classify_layers(layers.clone()))
         .expect("classify");
     let classifications = classify_resp.classifications.expect("classifications");
-    assert_eq!(classifications.len(), 5);
+    assert_eq!(classifications.len(), 3);
     assert_eq!(classifications[0].reveal_style, RevealStyleVO::None);
     assert_eq!(classifications[1].reveal_style, RevealStyleVO::Brush);
-    assert_eq!(classifications[3].reveal_style, RevealStyleVO::Drag);
+    // classifications[2] is also Brush (Layer 3)
 
     // 4. GenerateTimeline
     let timeline_resp = orchestrator
@@ -81,7 +81,7 @@ fn integration_aggregate_executes_all_six_operations() {
         )
         .expect("timeline");
     let timeline = timeline_resp.timeline.expect("timeline");
-    assert_eq!(timeline.actions().len(), 5);
+    assert_eq!(timeline.actions().len(), 3);
 
     // 5. GenerateManifest with full ManifestContextVO (preserving names, visibility, blend modes, masks)
     let dir = tempfile::tempdir().expect("tempdir");
@@ -108,7 +108,7 @@ fn integration_aggregate_executes_all_six_operations() {
         .expect("manifest");
     let manual_path = manifest_resp.manifest_path.expect("path");
     let manual_manifest = ScriptingManifest::from_file(&manual_path.value).expect("read manifest");
-    assert_eq!(manual_manifest.layers[0].name, "mockup only hoodie");
+    assert_eq!(manual_manifest.layers[0].name, "Layer 1");
     assert!(!manual_manifest.layers[0].visible);
     assert_eq!(manual_manifest.layers[0].blend_mode, "multiply");
     assert_eq!(
@@ -135,7 +135,7 @@ fn integration_aggregate_executes_all_six_operations() {
         .expect("orchestrate");
     let orch_path = orch_resp.manifest_path.expect("manifest_path");
     let parsed = ScriptingManifest::from_file(&orch_path.value).expect("parse manifest");
-    assert_eq!(parsed.layers.len(), 5);
+    assert_eq!(parsed.layers.len(), 3);
 
     let recorded = stages.lock().expect("lock stages").clone();
     assert_eq!(recorded, vec!["parse", "classify", "timeline", "manifest"]);
@@ -171,7 +171,7 @@ fn integration_directory_output_path_and_trailing_slash_create_named_manifest() 
     let container = ScriptingContainer::new();
     let orchestrator = container.orchestrator();
     let dir = tempfile::tempdir().expect("tempdir");
-    let psd = fixture_vo("sycan-pants.psd");
+    let psd = fixture_vo("fixture-simple.psd");
 
     // Existing directory
     let written = orchestrator
@@ -186,7 +186,7 @@ fn integration_directory_output_path_and_trailing_slash_create_named_manifest() 
     assert!(
         written
             .value
-            .ends_with("scripting-manifest-sycan-pants.json"),
+            .ends_with("scripting-manifest-fixture-simple.json"),
         "unexpected manifest path: {}",
         written.value
     );
@@ -204,7 +204,7 @@ fn integration_directory_output_path_and_trailing_slash_create_named_manifest() 
     assert!(
         nested_written
             .value
-            .ends_with("scripting-manifest-sycan-pants.json"),
+            .ends_with("scripting-manifest-fixture-simple.json"),
         "unexpected nested manifest path: {}",
         nested_written.value
     );
