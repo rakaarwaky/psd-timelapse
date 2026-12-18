@@ -1,0 +1,297 @@
+//! Contract protocols for the Compositor feature.
+//!
+//! One file per member: every protocol class the Compositor boundary publishes
+//! lives here. `ICompositorProtocol` is the capability seam (AES402 moves every
+//! per-stage verb off the single-entry-point `CompositorAggregate::execute` onto
+//! it, so the concrete orchestrator keeps its dispatch arm delegating to one
+//! interface instead of one method per verb); the remaining classes are the
+//! per-capability seams the orchestrator injects.
+//!
+//! §5 EffectCraft: the five EffectCraft capability seams live here. Each
+//! implementation shells out to `effectcraft-cli` (v0.26.0), loading and
+//! persisting the same `.ecproj` on every call because every CLI exec runs as
+//! a fresh process.
+
+use crate::taxonomy_compositor_error::CompositorDomainError;
+use crate::taxonomy_compositor_vo::LayerId;
+use psd_shared::taxonomy_pipeline_state_vo::PipelineStage;
+
+use crate::taxonomy_compositor_scene_vo::SceneFrame;
+use crate::taxonomy_compositor_vo::CompositedSceneVO;
+
+/// Per-stage verbs the Compositor aggregate dispatches onto.
+pub trait ICompositorProtocol: Send + Sync {
+    /// Return whether one video pipeline is currently executing.
+    fn active(&self) -> bool;
+
+    /// Return the active pipeline stage.
+    fn stage(&self) -> PipelineStage;
+
+    /// Register a progress callback for pipeline stage events.
+    fn set_progress_callback(&self, callback: crate::taxonomy_compositor_vo::ProgressCallback);
+
+    /// Request cancellation at the next safe sequential boundary.
+    fn cancel(&self);
+
+    /// Plan manifests and resolve the run-static scene description.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Err` when another video already holds the run reservation, the
+    /// PSD source is missing/unsupported, or preparation fails.
+    fn prepare_scene(
+        &self,
+        psd_path: &std::path::Path,
+        work_dir: &std::path::Path,
+        background: Option<&str>,
+    ) -> Result<CompositedSceneVO, CompositorDomainError>;
+
+    /// Yield immutable frame descriptors on demand in monotonic order.
+    ///
+    /// Returns the frame descriptors in a `Vec` snapshot (iteration is
+    /// deterministic: frames in `0..total_frames` order). Raises
+    /// `RunReservationError` (mapped to [`CompositorDomainError`]) when another
+    /// video holds the reservation.
+    fn iter_frames(
+        &self,
+        scene: &CompositedSceneVO,
+    ) -> Result<Vec<SceneFrame>, CompositorDomainError>;
+
+    /// Build one immutable frame descriptor on demand for lazy streaming.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Err` when cancelled or frame composition fails.
+    fn build_frame(
+        &self,
+        scene: &CompositedSceneVO,
+        frame_index: usize,
+    ) -> Result<SceneFrame, CompositorDomainError>;
+}
+
+// ─── EffectCraft capability protocols (Phase 2) ───────────────────────────────
+//
+// The EffectCraft execution contract lives in the compositor crate: the
+// orchestrator dispatches per-stage verbs to these seams, and the compositor
+// implementation shells out to `effectcraft-cli` (v0.26.0). Each call loads
+// and persists the same `.ecproj` because every `effectcraft-cli exec` runs as
+// a fresh process.
+
+/// EffectCraft composition setup: create `.ecproj` and a vertical comp.
+pub trait ICompositorEffectcraftSetupProtocol: Send + Sync {
+    /// Create a new EffectCraft project and a 1080×1920 composition.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails or the
+    /// manifest values are invalid.
+    fn create_effectcraft_comp(
+        &self,
+        ecproj_path: &std::path::Path,
+        fps: u32,
+        duration_sec: f64,
+        psd_path: &std::path::Path,
+    ) -> Result<(), CompositorDomainError>;
+
+    /// Persist the active EffectCraft composition to disk.
+    ///
+    /// Invokes `file.save` on `effectcraft-cli`, writing the current
+    /// in-memory project state back to `ecproj_path` so that the
+    /// composition is fully saved before the runner hands off to the
+    /// renderer.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
+    fn save_project(&self, ecproj_path: &std::path::Path) -> Result<(), CompositorDomainError>;
+}
+
+/// EffectCraft media importer: import PSD layers and reusable overlay assets.
+pub trait ICompositorEffectcraftImporterProtocol: Send + Sync {
+    /// Import a media file into the active composition and return its item id.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the import fails.
+    fn import_media(
+        &self,
+        ecproj_path: &std::path::Path,
+        media_path: &std::path::Path,
+        import_as: &str,
+        add_to_comp: bool,
+    ) -> Result<u32, CompositorDomainError>;
+
+    /// Import shared overlay assets (brush.png, cursor.png) by name.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when any import fails.
+    fn import_shared_assets(
+        &self,
+        ecproj_path: &std::path::Path,
+        assets_dir: &std::path::Path,
+    ) -> Result<std::collections::HashMap<String, u32>, CompositorDomainError>;
+
+    /// Import PSD layers plus shared overlay assets in one call.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when any import fails.
+    fn import_psd_with_shared_assets(
+        &self,
+        ecproj_path: &std::path::Path,
+        psd_path: &std::path::Path,
+        assets_dir: &std::path::Path,
+    ) -> Result<std::collections::HashMap<String, u32>, CompositorDomainError>;
+
+    /// Import a PSD as individual layer-sized items, add them to the active
+    /// composition, and return a mapping from layer name to EffectCraft item id.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the import or layer inspection fails.
+    fn import_psd_layers(
+        &self,
+        ecproj_path: &std::path::Path,
+        psd_path: &std::path::Path,
+    ) -> Result<std::collections::HashMap<String, u32>, CompositorDomainError>;
+}
+
+/// EffectCraft timeline: set layer in/out points.
+pub trait ICompositorEffectcraftTimelineProtocol: Send + Sync {
+    /// Apply layer timeline (in/out points) for one layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
+    fn apply_timeline(
+        &self,
+        ecproj_path: &std::path::Path,
+        layer_id: &str,
+        start_sec: f64,
+        end_sec: f64,
+        total_duration: f64,
+    ) -> Result<(), CompositorDomainError>;
+}
+
+/// EffectCraft keyframe: apply animator keyframes to layer properties.
+pub trait ICompositorEffectcraftKeyframeProtocol: Send + Sync {
+    /// Apply one property keyframe at a time.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
+    fn apply_keyframe(
+        &self,
+        ecproj_path: &std::path::Path,
+        layer_id: &str,
+        prop_path: &str,
+        time_sec: f64,
+        value: f64,
+    ) -> Result<(), CompositorDomainError>;
+}
+
+/// EffectCraft drag keyframe: apply drag-manifest.json keyframes to layers.
+pub trait ICompositorEffectcraftDragKeyframeProtocol: Send + Sync {
+    /// Apply all drag keyframes from drag-manifest.json.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the manifest is invalid or
+    /// a CLI invocation fails.
+    fn apply_drag_keyframes(
+        &self,
+        ecproj_path: &std::path::Path,
+        layer_mapping: &std::collections::HashMap<String, u32>,
+        manifest_path: &std::path::Path,
+        fps: f64,
+    ) -> Result<std::collections::HashMap<String, u32>, CompositorDomainError>;
+}
+
+/// EffectCraft brush keyframe: apply brush-manifest.json keyframes to the
+/// brush overlay layer.
+pub trait ICompositorEffectcraftBrushKeyframeProtocol: Send + Sync {
+    /// Apply brush keyframes from brush-manifest.json to the brush overlay layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the manifest is invalid or a
+    /// CLI invocation fails.
+    fn apply_brush_keyframes(
+        &self,
+        ecproj_path: &std::path::Path,
+        importer: &dyn ICompositorEffectcraftImporterProtocol,
+        manifest_path: &std::path::Path,
+        fps: f64,
+    ) -> Result<u32, CompositorDomainError>;
+}
+
+/// EffectCraft camera: create a 3D camera and apply camera keyframes.
+pub trait ICompositorEffectcraftCameraProtocol: Send + Sync {
+    /// Create a 3D camera in the active composition and return its layer id.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
+    fn add_camera(&self, ecproj_path: &std::path::Path) -> Result<LayerId, CompositorDomainError>;
+
+    /// Apply one camera keyframe (position/orientation/zoom).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
+    fn apply_camera_keyframe(
+        &self,
+        ecproj_path: &std::path::Path,
+        layer_id: &str,
+        prop_path: &str,
+        time_sec: f64,
+        value: [f64; 3],
+    ) -> Result<(), CompositorDomainError>;
+
+    /// Apply every keyframe entry in `camera-manifest.json` to a camera layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the manifest is invalid or a CLI
+    /// invocation fails.
+    fn apply_camera_keyframes_from_manifest(
+        &self,
+        ecproj_path: &std::path::Path,
+        camera_layer_id: LayerId,
+        manifest_path: &std::path::Path,
+        fps: f64,
+    ) -> Result<usize, CompositorDomainError>;
+}
+
+/// EffectCraft mask reveal: rounded-rectangle (capsule) brush reveal.
+///
+/// Creates a shape layer with rounded rectangle (100% roundedness = capsule)
+/// and animates its size along the sweep axis to reveal the underlying layer.
+pub trait ICompositorEffectcraftMaskRevealProtocol: Send + Sync {
+    /// Apply rounded-rectangle mask reveal to a target layer.
+    ///
+    /// Creates a shape layer at the start position, then keyframes its size
+    /// along the sweep axis (horizontal or vertical) based on brush keyframes.
+    ///
+    /// # Arguments
+    /// * `ecproj_path` - Path to EffectCraft project
+    /// * `layer_id` - Target layer to reveal
+    /// * `motion_kfs` - Motion keyframes (position per frame)
+    /// * `brush_kfs` - Brush keyframes (size/pressure per frame)
+    /// * `config` - Reveal configuration (sweep axis, fps, etc.)
+    ///
+    /// # Returns
+    /// ID of the created shape layer (for reference/cleanup).
+    ///
+    /// # Errors
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
+    fn apply_mask_reveal(
+        &self,
+        ecproj_path: &std::path::Path,
+        layer_id: &str,
+        motion_kfs: &[crate::taxonomy_compositor_vo::MotionKeyframeVO],
+        brush_kfs: &[crate::taxonomy_compositor_vo::BrushKeyframeVO],
+        config: crate::taxonomy_compositor_vo::RoundedRectRevealConfig,
+    ) -> Result<u32, CompositorDomainError>;
+}

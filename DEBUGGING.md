@@ -1,153 +1,101 @@
 # PSD Timelapse — Debugging & Diagnostics Guide
 
-This document outlines the workflow, CLI commands, and diagnostic methodology for troubleshooting rendering, layer geometry, safe zones, and cursor motion issues in the PSD-to-MP4 pipeline.
-
-The commands below mirror the debug subset of the CLI. [modules/cli/DESIGN.md](modules/cli/DESIGN.md) owns the accepted verbs, flags, JSON error envelope, and exit codes; [TEST.md](TEST.md) covers the fixtures and acceptance matrix they run against.
+This document outlines the workflow, CLI commands, and diagnostic methodology for troubleshooting rendering, layer geometry, and compositing issues in the PSD-to-MP4 pipeline. The commands below mirror the debug subset of the CLI. The `debug` subcommand routes to three stages via scripting, animator, and compositor aggregates. Output goes to stderr (errors/human-readable) and stdout (manifest paths).
 
 ---
 
 ## 🛠️ CLI Diagnostic Commands Overview
 
-All diagnostic features can be executed directly using the `psd-timelapse` CLI or the `psd` shorthand alias:
+All diagnostic features are executed using the `psd-timelapse` CLI's `debug` subcommand:
 
-| Command | Options | Primary Function |
-|---|---|---|
-| `psd-timelapse debug inspect <file.psd>` | `--json` | Structured JSON or formatted summary of scene space geometry diagnostics. |
-| `psd-timelapse debug mockup <file.psd>` | `--frame <idx>`, `--output-dir <dir>`, `--contact-sheet` | Renders visual debug frames with safe-area grid overlays, viewport outlines, and contact sheet strips. |
-| `psd-timelapse debug cursor <file.psd>` | `--frame <idx>`, `--output-dir <dir>` | Renders isolated cursor pointer and brush ring overlay animations against a neutral checkerboard background. |
+| Command | Primary Function |
+|---|---|
+| `psd-timelapse debug scripting <file.psd>` | Runs the Scripting stage, writes `<stem>.manifest.json` next to the PSD. |
+| `psd-timelapse debug animator <file.psd>` | Runs Scripting + Animator sequentially; writes animator, camera, brush, and drag manifests into a `.psd-timelapse-debug` directory. |
+| `psd-timelapse debug compositor <file.psd>` | Runs Scripting + Animator + Compositor sequentially; produces an EffectCraft `.ecproj` file. |
 
 ---
 
-## 🔍 Diagnostic Workflows
+## 🔧 Debug Command Details
 
-### 1. Investigating Clipped Layers or Misaligned Positions (*Geometry & Clipping*)
+### `debug scripting <input.psd>`
 
-**Symptom:**
-- Artwork shifted away from the t-shirt/hoodie mockup center.
-- Artwork abruptly clipped at the edge of the document canvas.
-- Canvas fitting scale is disproportionate or distorted.
+Runs the Scripting stage only. Outputs a JSON manifest describing layer classification (`NONE`, `BRUSH`, `DRAG`), sequential timing, and the scripting manifest path.
 
-**Diagnostic Command:**
 ```bash
-psd-timelapse debug inspect fixtures/sycan-front-shirt.psd
+psd-timelapse debug scripting fixtures/sycan-front-shirt.psd
 ```
 
-**Example Output:**
+**Example output:**
 ```text
-Parsed 4 layers from fixtures/sycan-front-shirt.psd:
-  1. mockup only hoodie
-  2. design left
-  3. design right
-  4. design center
-2.5D Scene Geometry for fixtures/sycan-front-shirt.psd:
-  Scene Size   : 1254 x 1298 px
-  Scene Origin : (145, 80)
-  Doc Rect     : (109, 259) 971 x 1358 px
-  Output Size  : 1080 x 1920 px
+debug [scripting]: generating scripting manifest for fixtures/sycan-front-shirt.psd
+debug [scripting]: manifest written to /path/to/fixtures/sycan-front-shirt.manifest.json
 ```
 
-Add `-j` to `debug inspect` for the machine-readable form of the same geometry:
+### `debug animator <input.psd>`
+
+Runs Scripting + Animator. Writes four manifest files into a `.psd-timelapse-debug` directory next to the PSD:
+
+- `animator-manifest.json`
+- `camera-manifest.json`
+- `brush-manifest.json`
+- `drag-manifest.json`
 
 ```bash
-psd-timelapse debug inspect fixtures/sycan-front-shirt.psd -j
+psd-timelapse debug animator fixtures/sycan-front-shirt.psd
 ```
 
-```json
-{
-  "file": "fixtures/sycan-front-shirt.psd",
-  "scene_size": { "width": 1254, "height": 1298 },
-  "scene_origin": { "x": 145, "y": 80 },
-  "document_rect": { "x": 109, "y": 259, "width": 971, "height": 1358 },
-  "output_size": { "width": 1080, "height": 1920 }
-}
+### `debug compositor <input.psd>`
+
+Runs the full pipeline: Scripting → Animator → Compositor. The Compositor crate builds an EffectCraft `.ecproj` via `effectcraft-cli` and renders it with `effectcraft-cli render`.
+
+```bash
+psd-timelapse debug compositor fixtures/sycan-front-shirt.psd
 ```
 
-**Inspection Checklist:**
-1. **Scene Size / Scene Origin**: the tight bounds of all visible layer content in scene space. Values that are larger than the artwork expects point at a layer carrying stray or fully-transparent pixels.
-2. **Doc Rect**: the fixed document viewport the scene is fit into for the 1080×1920 output. Scene content projected outside it is clipped at the canvas edge.
-3. **Parsed layer count**: confirms which root layers the loader picked up. A missing artwork layer here means it is hidden or empty in the PSD, not that the projector dropped it.
+**Example output:**
+```text
+debug [compositor]: generating EffectCraft .ecproj for fixtures/sycan-front-shirt.psd
+debug [compositor]: .ecproj written to /path/to/fixtures/.psd-timelapse-debug/scene.ecproj
+```
 
 ---
 
-### 2. Auditing Safe Areas & Viewport Bounds (*Safe-Area Auditing*)
+## 🔍 Inspecting Output
 
-**Symptom:**
-- Artwork design gets clipped at the edges of the output frame.
-
-**Diagnostic Command:**
-```bash
-# Render frame 50 into the debug directory
-psd-timelapse debug mockup fixtures/sycan-front-shirt.psd --frame 50 --output-dir "${XDG_DATA_HOME:-$HOME/.local/share}/psd-timelapse/debug/mockup"
-```
-
-**Overlay Line & Region Legend (`frame-0050.png`):**
-
-| Line Style & Color | Region Label | Description / Constraint |
-|---|---|---|
-| 🟩 **Green Dashed Box** | `DESIGN SAFE AREA` | **Primary Design Safe Area.** All important t-shirt graphics must remain inside this box. |
-| 🟨 **Solid Yellow Box** | `DOCUMENT VIEWPORT` | Active document viewport boundaries. |
-| 🔴 **Red Crosshairs** | *Center Crosshair* | Mathematical center of the active document viewport. |
-
----
-
-### 3. Rapid Animation Progression Audit (*Contact Sheet*)
-
-**Symptom:**
-- Need to verify layer reveal sequencing (brush stroke or drag-and-drop) without waiting for full MP4 encoding or scrubbing video players.
-
-**Diagnostic Command:**
-```bash
-psd-timelapse debug mockup fixtures/sycan-front-shirt.psd --output-dir "${XDG_DATA_HOME:-$HOME/.local/share}/psd-timelapse/debug/mockup" --contact-sheet
-```
-
-**Outcome:**
-- Generates `"${XDG_DATA_HOME:-$HOME/.local/share}/psd-timelapse/debug/mockup/contact-sheet.png"`.
-- Displays a horizontal strip of keyframe snapshots (`frame 0`, `frame 71`, `frame 142`, `frame 213`, `frame 284`).
-- Instantly verify layer reveal ordering and timing progression in a single image.
-
----
-
-### 4. Verifying Cursor Motion & Brush Ring Precision (*Cursor Motion*)
-
-**Symptom:**
-- Cursor paints off-target or brush ring radius is improperly scaled.
-
-**Diagnostic Command:**
-```bash
-psd-timelapse debug cursor fixtures/sycan-front-shirt.psd --frame 50 --output-dir "${XDG_DATA_HOME:-$HOME/.local/share}/psd-timelapse/debug/cursor"
-```
-
-**Outcome:**
-- Generates `"${XDG_DATA_HOME:-$HOME/.local/share}/psd-timelapse/debug/cursor/cursor-frame-0050.png"`.
-- Renders the cursor pointer icon and circular brush ring on a neutral checkerboard background to inspect `(X, Y)` position alignment and radius scaling.
+- Manifest JSONs are plain-text JSON placed next to the input PSD (or in the debug directory for animator).
+- The `.ecproj` file is the EffectCraft project that `effectcraft-cli render` consumes. It can be re-rendered or inspected with EffectCraft tooling.
+- All error and progress messages are emitted to **stderr** with bracketed stage labels: `debug [scripting] error: …`, `debug [animator] …`, `debug [compositor] …`.
 
 ---
 
 ## 🏛️ Architecture & Module Organization
 
-The layer model behind these files: [ARCHITECTURE.md](ARCHITECTURE.md). The rule index and severities for naming, import, orphan, and document checks live there and are enforced by `lint-arwaky-cli`.
+The layer model behind these crates: [ARCHITECTURE.md](ARCHITECTURE.md). The rule index and severities for naming, import, orphan, and document checks live there and are enforced by `lint-arwaky-cli`.
 
-All debugging utilities adhere to the **Agentic Engineering System (AES)** standard. AES702 keeps feature `src/` folders to `capabilities_*` and `agent_*` files. The debug feature is owned by `modules/debug/`, which composes the visual-debug surface via `DebugContainer` (AES505) and `DebugOrchestrator` (AES402):
+The debug surface is a thin AES406 smart surface in the CLI crate; it owns no pipeline logic and delegates to the upstream aggregates:
 
 ```
-modules/
+crates/
 ├── cli/
 │   ├── src/
-│   │   └── surface_cli_debug_command.py     # Smart Surface: DebugCommand (mockup, cursor, inspect)
-│   └── tests/
-│       └── test_cli_debug_command.py         # Automated acceptance & unit tests
-└── debug/
-    ├── src/
-    │   ├── agent_debug_orchestrator.py       # Agent: DebugOrchestrator (DebugAggregate)
-    │   ├── root_debug_container.py           # Container: DebugContainer (AES505)
-    │   ├── capabilities_debug_composition.py # Capability: DebugAggregateImpl (frame composition, I/O)
-    │   ├── capabilities_debug_inspection.py  # Capability: CapabilitiesDebugInspection (IDebugInspectionProtocol)
-    │   ├── contract_debug_aggregate.py      # Contract: DebugAggregate ABC
-    │   ├── contract_debug_protocol.py       # Contract: IDebugInspectionProtocol
-    │   ├── taxonomy_debug_vo.py              # Taxonomy: DebugRequestVO, DebugResponseVO, DebugOperationVO
-    │   └── utility_debug_visualizer.py      # Utility: Grid, checkerboard, contact sheet
-    ├── FRD.md
-    └── BACKLOG.md
-└── root_cli_main_entry.py                   # Canonical CLI entrypoint (psd & psd-timelapse)
+│   │   ├── surface_debug_command.rs   # Smart Surface: debug scripting|animator|compositor
+│   │   ├── surface_job_command.rs     # Smart Surface: job run|list|status|cancel
+│   │   ├── surface_init_command.rs    # Smart Surface: init
+│   │   └── surface_help_command.rs    # Help/usage text
+│   └── DESIGN.md                      # CLI verbs, flags, JSON error envelope, exit codes
+├── scripting/
+│   └── src/                           # Agent/Root/Capabilities/Contract/Taxonomy (PSD → manifest)
+├── animator/
+│   └── src/                           # Agent/Root/Capabilities/Contract/Taxonomy (camera/brush/drag)
+├── compositor/
+│   └── src/                           # Agent/Root/Capabilities/Contract/Taxonomy (EffectCraft .ecproj)
+└── root_cli_main_entry.rs            # Canonical CLI entrypoint (psd-timelapse)
 ```
 
+---
+
+## 📦 Prerequisites for Debug/Compositor
+
+- `effectcraft-cli` on PATH — the Compositor stage shells out to EffectCraft (see [EffectCraft](https://github.com/storytold/effectcraft)) to build the `.ecproj` composition; `debug compositor` writes that project, and `effectcraft-cli render` consumes it to produce frames.
+- `ffmpeg`/`ffprobe` on PATH — MP4 encoding of the rendered frames in the full render path.

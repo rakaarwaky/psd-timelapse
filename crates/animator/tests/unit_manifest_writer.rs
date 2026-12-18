@@ -1,0 +1,240 @@
+//! Unit tests for `ManifestWriter` output-path branches and read error paths (AES704).
+
+use psd_animator::{
+    AnimatorDomainError, AnimatorManifestVO, CameraTransformKeyframe, IManifestWriterProtocol,
+    ManifestWriter,
+};
+use psd_shared::taxonomy_common_vo::FilePath;
+
+fn tiny_manifest() -> AnimatorManifestVO {
+    AnimatorManifestVO::new(6, 30.0, 0.2, std::collections::HashMap::new())
+        .with_camera_transform_keyframes(Some(vec![CameraTransformKeyframe::default()]))
+}
+
+fn write_and_expect_error(dir: &std::path::Path, name: &str, raw: &str) -> String {
+    let path = dir.join(name);
+    std::fs::write(&path, raw).expect("write input");
+    let err = ManifestWriter::new()
+        .read_scripting_manifest(FilePath::from(path))
+        .expect_err("read must fail");
+    match err {
+        AnimatorDomainError::AnimatorManifest(inner) => inner.to_string(),
+        other => panic!("expected AnimatorManifest error, got {other}"),
+    }
+}
+
+#[test]
+fn unit_manifest_writer_explicit_file_written() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = dir.path().join("explicit.json");
+    let written = ManifestWriter::new()
+        .create_camera_manifest(
+            &tiny_manifest(),
+            Some(&FilePath::from(out.clone())),
+            None,
+            None,
+        )
+        .expect("write explicit file");
+    // A file-style output path is renamed to the camera sidecar name.
+    let expected = dir.path().join("camera-manifest-explicit.json");
+    assert_eq!(written.value, expected.to_string_lossy().into_owned());
+    assert!(expected.exists());
+}
+
+#[test]
+fn unit_manifest_writer_existing_dir_appends_psd_stem_name() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let subdir = dir.path().join("out");
+    std::fs::create_dir_all(&subdir).expect("mkdir");
+    let psd = FilePath::new("/artwork/my-hoodie.psd".to_owned());
+    let written = ManifestWriter::new()
+        .create_camera_manifest(
+            &tiny_manifest(),
+            Some(&FilePath::from(subdir.clone())),
+            Some(&psd),
+            None,
+        )
+        .expect("write into existing dir");
+    assert_eq!(
+        written.value,
+        subdir
+            .join("camera-manifest-my-hoodie.json")
+            .to_string_lossy()
+            .into_owned()
+    );
+    assert!(subdir.join("camera-manifest-my-hoodie.json").exists());
+}
+
+#[test]
+fn unit_manifest_writer_trailing_slash_new_dir_appends_timestamp_name() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let new_dir = format!("{}/brand-new/", dir.path().display());
+    let written = ManifestWriter::new()
+        .create_camera_manifest(
+            &tiny_manifest(),
+            Some(&FilePath::new(new_dir)),
+            None,
+            Some("20240101T010203"),
+        )
+        .expect("write into not-yet-created dir");
+    let expected = dir
+        .path()
+        .join("brand-new")
+        .join("camera-manifest-20240101T010203.json");
+    assert_eq!(written.value, expected.to_string_lossy().into_owned());
+    assert!(expected.exists());
+}
+
+#[test]
+fn unit_manifest_writer_xdg_per_psd_layout() {
+    // Exercises `XDGPaths::psd_output_dir`: XDG data root → <stem>/manifest/.
+    // The path shape is what pins the branch, so we assert on it rather than
+    // mutating process env (the workspace forbids `unsafe`).
+    let psd = FilePath::new("/artwork/hoodie.psd".to_owned());
+    let timestamp = "20240101T000000";
+    let written = ManifestWriter::new()
+        .create_camera_manifest(&tiny_manifest(), None, Some(&psd), Some(timestamp))
+        .expect("xdg per-psd write");
+    let expected =
+        psd_shared::taxonomy_xdg_paths_vo::XDGPaths::psd_output_dir("hoodie", Some(timestamp))
+            .join("manifest")
+            .join("camera-manifest.json");
+    assert_eq!(written.value, expected.to_string_lossy().into_owned());
+    assert!(expected.exists());
+    // Only remove the exact file we created (not the parent directory)
+    std::fs::remove_file(&expected).ok();
+}
+
+#[test]
+fn unit_manifest_writer_xdg_manifest_dir_layout() {
+    // Exercises `XDGPaths::manifest_dir`: timestamped name in the shared dir.
+    // Use a pid-derived timestamp to avoid collision with concurrent processes.
+    let timestamp = format!("{}", std::process::id());
+    let written = ManifestWriter::new()
+        .create_camera_manifest(&tiny_manifest(), None, None, Some(&timestamp))
+        .expect("xdg manifest-dir write");
+    let expected = psd_shared::taxonomy_xdg_paths_vo::XDGPaths::manifest_dir()
+        .join(format!("camera-manifest-{timestamp}.json"));
+    assert_eq!(written.value, expected.to_string_lossy().into_owned());
+    assert!(expected.exists());
+    std::fs::remove_file(&expected).ok();
+}
+
+#[test]
+fn unit_manifest_reader_not_found() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let missing = dir.path().join("nope.json");
+    let err = ManifestWriter::new()
+        .read_scripting_manifest(FilePath::from(missing))
+        .expect_err("missing must fail");
+    let message = err.to_string();
+    assert!(
+        message.contains("not found"),
+        "missing not-found copy: {message}"
+    );
+}
+
+#[test]
+fn unit_manifest_reader_invalid_json_and_non_object_root() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let invalid = write_and_expect_error(dir.path(), "invalid.json", "{not-json");
+    assert!(invalid.contains("not valid JSON"), "{invalid}");
+
+    let non_object = write_and_expect_error(dir.path(), "array.json", "[1, 2, 3]");
+    assert!(non_object.contains("root is not an object"), "{non_object}");
+}
+
+#[test]
+fn unit_manifest_reader_missing_and_wrong_typed_document_fields() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let cases: Vec<(&str, &str, &str)> = vec![
+        (
+            "no_total.json",
+            r#"{"fps":30.0,"duration_seconds":1.0,"layers":[]}"#,
+            "'total_frames'",
+        ),
+        (
+            "str_total.json",
+            r#"{"total_frames":"six","fps":30.0,"duration_seconds":1.0,"layers":[]}"#,
+            "'total_frames'",
+        ),
+        (
+            "no_fps.json",
+            r#"{"total_frames":6,"duration_seconds":1.0,"layers":[]}"#,
+            "'fps'",
+        ),
+        (
+            "no_duration.json",
+            r#"{"total_frames":6,"fps":30.0,"layers":[]}"#,
+            "'duration_seconds'",
+        ),
+        (
+            "bad_psd.json",
+            r#"{"total_frames":6,"fps":30.0,"duration_seconds":1.0,"psd_path":123,"layers":[]}"#,
+            "psd_path",
+        ),
+        (
+            "no_layers.json",
+            r#"{"total_frames":6,"fps":30.0,"duration_seconds":1.0}"#,
+            "layers",
+        ),
+    ];
+    for (name, raw, needle) in cases {
+        let message = write_and_expect_error(dir.path(), name, raw);
+        assert!(
+            message.contains(needle),
+            "{name} expected '{needle}' in: {message}"
+        );
+    }
+}
+
+#[test]
+fn unit_manifest_reader_layer_schema_errors() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let base_layer = r#"{"id":"l0","name":"L","bounds":{"x":0,"y":0,"width":10,"height":10},
+        "sequence_folder":"l0/","animation_type":"brush","motion":"m",
+        "source_direction":"top","visible_range":[0,6],"duration":0.2,"clip_duration":0.0}"#;
+    let base_no_tail = &base_layer[..base_layer.len() - 1];
+    let wrap = |layer: &str| {
+        format!(r#"{{"total_frames":6,"fps":30.0,"duration_seconds":0.2,"layers":[{layer}]}}"#)
+    };
+    let cases: Vec<(&str, String, &str)> = vec![
+        (
+            "bad_visible_range_len.json",
+            wrap(&base_layer.replace("[0,6]", "[0,6,9]")),
+            "visible_range",
+        ),
+        (
+            "bad_visible_range_type.json",
+            wrap(&base_layer.replace("\"visible_range\":[0,6]", "\"visible_range\":[0,\"six\"]")),
+            "visible_range",
+        ),
+        (
+            "numeric_id.json",
+            wrap(&base_layer.replace("\"id\":\"l0\"", "\"id\":123")),
+            "'id'",
+        ),
+        (
+            "bool_width.json",
+            wrap(&base_layer.replace("\"width\":10", "\"width\":true")),
+            "'width'",
+        ),
+        (
+            "numeric_blend.json",
+            wrap(&format!(r#"{base_no_tail},"blend_mode":5}}"#)),
+            "blend_mode",
+        ),
+        (
+            "numeric_mask.json",
+            wrap(&format!(r#"{base_no_tail},"mask_texture_path":5}}"#)),
+            "mask_texture_path",
+        ),
+    ];
+    for (name, raw, needle) in cases {
+        let message = write_and_expect_error(dir.path(), name, &raw);
+        assert!(
+            message.contains(needle),
+            "{name} expected '{needle}' in: {message}"
+        );
+    }
+}

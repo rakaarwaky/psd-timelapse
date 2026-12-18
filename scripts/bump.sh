@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# bump.sh — version bumper for psd-timelapse
+# bump.sh — version bumper for psd-timelapse (Rust workspace)
 #
 # Usage:
 #   bash scripts/bump.sh patch          # 0.2.1 → 0.2.2
@@ -13,6 +13,8 @@
 #   --no-commit     Skip git commit after bump
 #   --no-changelog  Skip changelog generation
 #   -y, --yes       Auto-confirm (no prompts)
+#
+# Stamps the workspace Cargo.toml version and refreshes Cargo.lock.
 
 set -euo pipefail
 
@@ -22,17 +24,11 @@ cd "$PROJECT_ROOT"
 
 # ── Config ────────────────────────────────────────────────────────────────────
 PROJECT_NAME="psd-timelapse"
-VERSION_FILE="${VERSION_FILE:-pyproject.toml}"
-LOCK_FILE="${LOCK_FILE:-uv.lock}"
-LOCK_CMD="${LOCK_CMD:-uv lock}"
-BUILD_CMD="${BUILD_CMD:-uv build}"
-CLI_ENTRY="${CLI_ENTRY:-psd-timelapse --help}"
-DIST_DIR="${DIST_DIR:-dist}"
+VERSION_FILE="${VERSION_FILE:-Cargo.toml}"
+LOCK_FILE="${LOCK_FILE:-Cargo.lock}"
+LOCK_CMD="cargo update --workspace --offline"
 CHANGELOG="CHANGELOG.md"
 CLIFF_TOML="cliff.toml"
-TS_VERSION_FILE="${TS_VERSION_FILE:-packages/package.json}"
-TS_LOCK_FILE="${TS_LOCK_FILE:-packages/package-lock.json}"
-MODULE_VERSION_FILES="${MODULE_VERSION_FILES:-modules/*/pyproject.toml}"
 
 DRY_RUN=false
 NO_COMMIT=false
@@ -43,7 +39,7 @@ EXPLICIT_VERSION=""
 
 # ── Parse args ────────────────────────────────────────────────────────────────
 usage() {
-  sed -n '3,17p' "$0" | sed 's/^#//; s/^ //'
+  sed -n '3,19p' "$0" | sed 's/^#//; s/^ //'
   echo ""
   echo "Usage: bash scripts/bump.sh <patch|minor|major|X.Y.Z> [--dry-run] [--no-commit] [--no-changelog] [-y]"
   exit 0
@@ -70,30 +66,9 @@ fi
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 current_version() {
-  case "$VERSION_FILE" in
-    pyproject.toml)
-      grep -m1 '^version' "$VERSION_FILE" | sed -E 's/^version *= *"([^"]+)".*$/\1/'
-      ;;
-    Cargo.toml)
-      # Read [workspace.package] version first, fall back to [package]
-      awk '/^\[workspace\.package\]/{inblock=1} /^\[package\]/{if(!inblock) exit} inblock && /^version *= *"/{match($0,/"([^"]+)"/,a); print a[1]; exit}' "$VERSION_FILE" 2>/dev/null \
-        || grep -m1 '^version' "$VERSION_FILE" | sed -E 's/^version *= *"([^"]+)".*$/\1/'
-      ;;
-    package.json)
-      python3 -c "import json; print(json.load(open('$VERSION_FILE'))['version'])"
-      ;;
-    VERSION|version.txt)
-      head -1 "$VERSION_FILE" | tr -d '[:space:]'
-      ;;
-    *)
-      grep -m1 -E '^version|^__version__|^VERSION' "$VERSION_FILE" | sed -E 's/.*["=:] *"?([0-9][^"]*)".*/\1/'
-      ;;
-  esac
-}
-
-ts_current_version() {
-  [[ -f "$TS_VERSION_FILE" ]] || return 0
-  python3 -c "import json; print(json.load(open('$TS_VERSION_FILE')).get('version',''))" 2>/dev/null || true
+  # Read [workspace.package] version first, fall back to [package]
+  awk '/^\[workspace\.package\]/{inblock=1} /^\[package\]/{if(!inblock) exit} inblock && /^version *= *"/{match($0,/"([^"]+)"/,a); print a[1]; exit}' "$VERSION_FILE" 2>/dev/null \
+    || grep -m1 '^version' "$VERSION_FILE" | sed -E 's/^version *= *"([^"]+)".*$/\1/'
 }
 
 bump_version() {
@@ -115,62 +90,12 @@ latest_tag() {
 
 stamp_version() {
   local ver="$1"
-  case "$VERSION_FILE" in
-    pyproject.toml)
-      sed -i -E "s/^version *= *\"[^\"]*\"/version = \"${ver}\"/" "$VERSION_FILE"
-      ;;
-    Cargo.toml)
-      sed -i -E "s/^version *= *\"[^\"]*\"/version = \"${ver}\"/" "$VERSION_FILE"
-      if [[ -f "VERSION" ]]; then
-        echo "$ver" > "VERSION"
-      fi
-      ;;
-    package.json)
-      python3 -c "
-import json
-with open('$VERSION_FILE') as f: data = json.load(f)
-data['version'] = '$ver'
-with open('$VERSION_FILE', 'w') as f: json.dump(data, f, indent=2, ensure_ascii=False); f.write('\n')
-"
-      ;;
-    VERSION|version.txt)
-      echo "$ver" > "$VERSION_FILE"
-      ;;
-    *)
-      echo "Unknown version file format: $VERSION_FILE" >&2
-      grep -q "$ver" "$VERSION_FILE" || sed -i -E "s/^[[:space:]]*(version|__version__|VERSION)[[:space:]]*=.*/\1 = \"${ver}\"/" "$VERSION_FILE"
-      ;;
-  esac
-}
-
-ts_stamp_version() {
-  local ver="$1"
-  [[ -f "$TS_VERSION_FILE" ]] || return 0
-  python3 -c "
-import json
-with open('$TS_VERSION_FILE') as f: data = json.load(f)
-data['version'] = '$ver'
-with open('$TS_VERSION_FILE', 'w') as f: json.dump(data, f, indent=2, ensure_ascii=False); f.write('\n')
-"
-  if [[ -f "$TS_LOCK_FILE" ]]; then
-    python3 -c "
-import json
-with open('$TS_LOCK_FILE') as f: data = json.load(f)
-data['version'] = '$ver'
-data['packages'][''] = data['packages'].get('', {})
-data['packages']['']['version'] = '$ver'
-with open('$TS_LOCK_FILE', 'w') as f: json.dump(data, f, indent=2, ensure_ascii=False); f.write('\n')
-"
+  # Only the [workspace.package] version line is stamped: it is the sole
+  # version declaration in the workspace manifest.
+  sed -i -E "s/^version *= *\"[^\"]*\"/version = \"${ver}\"/" "$VERSION_FILE"
+  if [[ -f "VERSION" ]]; then
+    echo "$ver" > "VERSION"
   fi
-}
-
-stamp_modules() {
-  local ver="$1"
-  for f in $MODULE_VERSION_FILES; do
-    [[ -f "$f" ]] || continue
-    sed -i -E "s/^version *= *\"[^\"]*\"/version = \"${ver}\"/" "$f"
-    echo "  ✓ Updated $f: $ver"
-  done
 }
 
 generate_changelog() {
@@ -197,16 +122,12 @@ generate_changelog() {
       git log "$range" --pretty=format:'- %s' 2>/dev/null | grep -vE '^(chore|docs|test|refactor|ci|Merge)' | head -30
       echo ""
     } | cat - "$CHANGELOG" > /tmp/changelog_new
-    python3 -c "
-with open('/tmp/changelog_new') as f: new = f.read()
-with open('$CHANGELOG') as f: old = f.read()
-lines = old.split('\n', 1)
-header = lines[0] + '\n'
-rest = lines[1] if len(lines) > 1 else ''
-entries = new.split('\n', 1)
-body = entries[1] if len(entries) > 1 else ''
-with open('$CHANGELOG', 'w') as f: f.write(header + body + rest)
-"
+    # Sweep the new release block under the existing header line.
+    {
+      head -1 "$CHANGELOG"
+      tail -n +2 /tmp/changelog_new
+    } > /tmp/changelog_merged
+    mv /tmp/changelog_merged "$CHANGELOG"
     rm -f /tmp/changelog_new
   fi
 
@@ -263,7 +184,7 @@ echo "  New:      $NEW"
 echo ""
 
 if $DRY_RUN; then
-  echo "[DRY-RUN] Would update: $VERSION_FILE, $TS_VERSION_FILE, $MODULE_VERSION_FILES, $CHANGELOG"
+  echo "[DRY-RUN] Would update: $VERSION_FILE, $CHANGELOG"
   exit 0
 fi
 
@@ -276,9 +197,6 @@ fi
 
 stamp_version "$NEW"
 echo "  ✓ Updated $VERSION_FILE: $NEW"
-ts_stamp_version "$NEW"
-echo "  ✓ Updated $TS_VERSION_FILE: $NEW"
-stamp_modules "$NEW"
 
 if ! $NO_CHANGELOG; then
   generate_changelog "$NEW"
@@ -290,7 +208,7 @@ sync_lockfile "$NEW"
 # ── Commit ────────────────────────────────────────────────────────────────────
 
 if [[ "$NO_COMMIT" = false ]]; then
-  git add "$VERSION_FILE" "$TS_VERSION_FILE" "$TS_LOCK_FILE" "$CHANGELOG" $MODULE_VERSION_FILES 2>/dev/null || true
+  git add "$VERSION_FILE" "$CHANGELOG" 2>/dev/null || true
   [[ -f "$CLIFF_TOML" ]] && git add "$CLIFF_TOML" 2>/dev/null || true
   [[ -f "scripts/bump.sh" ]] && git add "scripts/bump.sh"
   [[ -n "$LOCK_FILE" && -f "$LOCK_FILE" ]] && git add "$LOCK_FILE" 2>/dev/null || true

@@ -1,0 +1,290 @@
+# FRD — PSD Timelapse Compositor
+
+**Architecture:** this crate follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [lint_arwaky.config.yaml](../../lint_arwaky.config.yaml) lists the checks enforced with `lint-arwaky-cli`.
+
+## Feature Overview
+
+`psd-compositor`reads the scripting, brush, drag, camera, manifests produced upstream and converts one extracted PSD document into an EffectCraft composition. It creates a vertical 1080×1920 composition, imports the PSD  with layer-size mapping, shifts layers on the timeline, applies all keyframes from the animator manifest (opacity, position, rotation, scale), imports reusable cursor and brush overlay assets, applies their keyframes, and creates a 3D camera with zoom and follow-track keyframes. Every step runs through the EffectCraft CLI commands and saves into a single `.ecproj` that `effectcraft-cli render` consumes.
+
+## Functional Requirements
+
+### FR-COMPOSITOR-EC-001: Setup 
+
+**Description:** Creates a new EffectCraft project (`.ecproj`) and a vertical 1080×1920 composition with the frame rate, total duration, and work area from the manifests.
+
+#### Business Logic
+
+- Creates or opens a `.ecproj` at the path supplied by the run planner.
+- Creates a composition named `PSD Timelapse <psd-stem>` at 1080×1920 (9:16 vertical).
+- Reads `fps`, `total_frames`, and `total_duration` from the scripting and animator manifests.
+- Sets motion blur quality to Best and enables 3D transforms on the composition.
+- Makes the composition active before any layer import or keyframe operation.
+
+#### Edge Cases
+
+- A missing output directory is created.
+- An existing `.ecproj` at the target path is opened and its previous composition replaced.
+- `fps` of 0 or a negative total duration returns a domain error naming the manifest value.
+
+#### Technical Specification
+
+
+| Aspect               | Detail                                                                                  |
+| -------------------- | --------------------------------------------------------------------------------------- |
+| Protocol             | `ICompositorSetupProtocol`                                                              |
+| Method               | `create_effectcraft_comp`                                                               |
+| Input                | `.ecproj` path, frame rate, total duration (seconds), source PSD path.                  |
+| Output               | `.ecproj` path on disk; the active composition is recovered by later capabilities.      |
+| EffectCraft Commands | `file.newProject`, `comp.new`, `comp.settings`, `comp.open`                             |
+| Error                | `CompositorDomainError` naming the validation failure or the EffectCraft CLI exit code. |
+| Event                | None                                                                                    |
+
+
+#### Test
+
+
+| Context                                         | When Action                    | Then Observable Result                                      |
+| ----------------------------------------------- | ------------------------------ | ----------------------------------------------------------- |
+| Manifest with fps 30 and total\_duration 10.2 s | `create_effectcraft_comp` runs | `.ecproj` exists; active comp is 1080×1920, 30 fps, 10.2 s. |
+| Output directory missing                        | `create_effectcraft_comp` runs | Directory is created and `.ecproj` is written.              |
+| fps is 0                                        | `create_effectcraft_comp` runs | Domain error; no file is written.                           |
+
+
+#### Metric
+
+
+| Target Metric                | Value |
+| ---------------------------- | ----- |
+| Setup Success Rate           | 100%  |
+| CLI Invocation Latency (p95) | < 5 s |
+
+
+---
+
+### FR-COMPOSITOR-EC-002: Importer 
+
+**Description:** Wraps the EffectCraft `file.import` command to bring a PSD, video, still image, cursor overlay, or brush overlay into the active composition as layers with auto layer sizes, then enables 3D transforms and motion blur on every imported layer.
+
+#### Business Logic
+
+- Accepts any media type supported by EffectCraft's importer: PSD, video, PNG, JPEG, TIFF, EXR, TGA, GIF, WAV, AIFF.
+- Uses `importAs: compositionLayerSizes` so each PSD layer becomes a composition layer and preserves layer order, blend mode, and opacity.
+- Enables 3D transforms and motion blur on all imported layers.
+- Reusable cursor and brush overlays are imported once as footage and remain available across keyframes.
+- Produces a `HashMap<manifest layer ID, EffectCraft item ID>` for downstream capabilities.
+
+#### Edge Cases
+
+- An unsupported file returns a domain error carrying the EffectCraft CLI message.
+- An import with 0 layers returns an error noting the PSD has no visible content layers.
+- `addToComp: true` is used when a comp is active; `newComp: true` is used otherwise.
+
+#### Technical Specification
+
+
+| Aspect               | Detail                                                                      |
+| -------------------- | --------------------------------------------------------------------------- |
+| Protocol             | `ICompositorEffectcraftImporterProtocol`                                    |
+| Method               | `import_media`                                                              |
+| Input                | Media file path, import mode (PSD layers or footage), optional `addToComp`. |
+| Output               | EffectCraft item IDs and the layer-ID mapping.                              |
+| EffectCraft Commands | `file.import`                                                               |
+| Error                | `CompositorDomainError` naming the import failure.                          |
+| Event                | None                                                                        |
+
+
+#### Test
+
+
+| Context                        | When Action         | Then Observable Result                                |
+| ------------------------------ | ------------------- | ----------------------------------------------------- |
+| PSD with 5 visible layers      | `import_media` runs | 5 items returned; mapping has 5 entries.              |
+| Unsupported extension          | `import_media` runs | Domain error with the EffectCraft message.            |
+| Cursor PNG imported as footage | `import_media` runs | One footage item returned, reusable across keyframes. |
+
+
+#### Metric
+
+
+| Target Metric                 | Value               |
+| ----------------------------- | ------------------- |
+| PSD Layer Import Success Rate | 100% for valid PSDs |
+| Import Latency (p95)          | < 10 s              |
+
+
+---
+
+### FR-COMPOSITOR-EC-003: Timeline 
+
+**Description:** Shifts layers on the EffectCraft timeline so each layer appears at the frame its animation begins and stays visible until the composition ends (or the manifest says otherwise).
+
+#### Business Logic
+
+- For each animated layer, sets `in` to `action.start_time` and `out` to `action.start_time + action.duration + action.clip_duration`, or `total_duration` when the layer stays visible.
+- Static layers (reveal style `None`) get `in: 0`, `out: total_duration`.
+- Brush-reveal layers start at the brush start frame.
+- Drag-reveal layers start at the drag start frame.
+- Preserves the layer order from the scripting manifest.
+- Reusable cursor and brush overlays appear on their declared start frames and stay visible through the brush/drag action duration.
+
+#### Edge Cases
+
+- A start time past `total_duration` clamps to `total_duration` with a warning.
+- A manifest layer ID missing from the import mapping returns a domain error naming the ID.
+
+#### Technical Specification
+
+
+| Aspect               | Detail                                                    |
+| -------------------- | --------------------------------------------------------- |
+| Protocol             | `ICompositorEffectcraftTimelineProtocol`                  |
+| Method               | `apply_timeline`                                          |
+| Input                | Layer mapping, animator manifest actions, total duration. |
+| Output               | Updated `.ecproj` with all layer `in`/`out` times.        |
+| EffectCraft Commands | `layer.setSwitch`, `comp.setSwitch`                       |
+| Error                | `CompositorDomainError` naming the layer or timing issue. |
+| Event                | None                                                      |
+
+
+#### Test
+
+
+| Context                                          | When Action           | Then Observable Result                                  |
+| ------------------------------------------------ | --------------------- | ------------------------------------------------------- |
+| Drag action starting at frame 30 (1 s at 30 fps) | `apply_timeline` runs | Layer `in` is 1.0 s; `out` is at least total\_duration. |
+| Layer with no animator entry                     | `apply_timeline` runs | Layer `in: 0`, `out: total_duration`.                   |
+| Manifest layer ID missing from mapping           | `apply_timeline` runs | Domain error naming the missing ID.                     |
+
+
+#### Metric
+
+
+| Target Metric                     | Value            |
+| --------------------------------- | ---------------- |
+| Timeline Application Success Rate | 100%             |
+| Layer Timing Accuracy             | < 1 frame offset |
+
+
+---
+
+### FR-COMPOSITOR-EC-004: Keyframe 
+
+**Description:** Applies all animator keyframes to the target EffectCraft layers: opacity, position X/Y, rotation, and scale keyframes, plus brush and drag keyframes.
+
+#### Business Logic
+
+- `prop.toggleAnimation` is called before the first key on each property.
+- `prop.addKey` is called for each keyframe at `frame_index / fps`.
+- Interpolation defaults to linear and uses ease-in-out when the manifest declares silk easing.
+- Opacity keys go to `opacity`; position keys go to `transform/position/X` and `transform/position/Y`; rotation keys to `transform/rotation`.
+- Brush keyframes map to opacity ramps (progress → opacity 0→100) on the brush overlay layer.
+- Drag keyframes map to position keys from start to target on the drag layer.
+
+#### Edge Cases
+
+- Keyframe times past `total_duration` are clamped with a warning.
+- A property that does not exist on a 2D layer enables 3D first, then adds the key.
+- Layers without manifest keyframes stay static.
+
+#### Technical Specification
+
+
+| Aspect               | Detail                                                                   |
+| -------------------- | ------------------------------------------------------------------------ |
+| Protocol             | `ICompositorEffectcraftKeyframeProtocol`                                 |
+| Method               | `apply_keyframes`                                                        |
+| Input                | Layer mapping, animator keyframe list, fps, total duration.              |
+| Output               | Updated `.ecproj` with all keyframes applied.                            |
+| EffectCraft Commands | `prop.toggleAnimation`, `prop.addKey`, `keys.move`, `keys.interpolation` |
+| Error                | `CompositorDomainError` naming the keyframe that failed.                 |
+| Event                | None                                                                     |
+
+
+#### Test
+
+
+| Context                                           | When Action            | Then Observable Result                                 |
+| ------------------------------------------------- | ---------------------- | ------------------------------------------------------ |
+| Opacity keys at frames 10 (0.33 s) and 30 (1.0 s) | `apply_keyframes` runs | Two opacity keys exist at those times.                 |
+| X position 0→100 px over 30 frames                | `apply_keyframes` runs | Two X keys at 0 s and 1.0 s with linear interpolation. |
+| Brush progress 0.0→1.0 over 20 frames             | `apply_keyframes` runs | Opacity ramps 0→100 across the window.                 |
+| Rotation key on a 2D layer                        | `apply_keyframes` runs | 3D is enabled and the rotation key is applied.         |
+
+
+#### Metric
+
+
+| Target Metric                     | Value            |
+| --------------------------------- | ---------------- |
+| Keyframe Application Success Rate | 100%             |
+| Keyframe Time Accuracy            | < 1 frame offset |
+
+
+---
+
+### FR-COMPOSITOR-EC-005: Camera 
+
+**Description:** Creates a 3D camera in the active composition and applies camera keyframes from the animator manifest: zoom in/out and follow-track motion that mirrors a target layer's path.
+
+#### Business Logic
+
+- Creates a 3D camera at the start of the composition.
+- Derives camera keys from the animator's camera keyframe entries (follow-track plus independent zoom).
+- Animates `position`, `orientation/X`, `orientation/Y`, `orientation/Z`, and `zoom`.
+- Follow-track: camera position keys mirror the target layer's position keys with the manifest's offset.
+- Zoom keys are applied to the camera `zoom` property.
+- Creates no camera when the manifest has no camera keyframes.
+
+#### Edge Cases
+
+- Keyframe times past `total_duration` are clamped.
+- A follow-track target missing from the import mapping returns a domain error naming it.
+- A zoom that would crop required content is clamped to the safe zone before applying.
+
+#### Technical Specification
+
+
+| Aspect               | Detail                                                                  |
+| -------------------- | ----------------------------------------------------------------------- |
+| Protocol             | `ICompositorEffectcraftCameraProtocol`                                  |
+| Method               | `apply_camera`                                                          |
+| Input                | Layer mapping, camera keyframes, fps, total duration, safe-zone config. |
+| Output               | Updated `.ecproj` with a 3D camera layer and its keys.                  |
+| EffectCraft Commands | `comp.addCamera`, `prop.toggleAnimation`, `prop.addKey`, `keys.move`    |
+| Error                | `CompositorDomainError` naming the camera or keyframe issue.            |
+| Event                | None                                                                    |
+
+
+#### Test
+
+
+| Context                                | When Action         | Then Observable Result                                   |
+| -------------------------------------- | ------------------- | -------------------------------------------------------- |
+| Zoom-in over 60 frames                 | `apply_camera` runs | A camera exists with 2 zoom keys at start and end times. |
+| Follow-track camera targeting "hoodie" | `apply_camera` runs | Camera position keys mirror the hoodie's position keys.  |
+| No camera keyframes                    | `apply_camera` runs | No camera is created.                                    |
+| Follow-track target missing            | `apply_camera` runs | Domain error naming the missing layer.                   |
+
+
+#### Metric
+
+
+| Target Metric                | Value                                |
+| ---------------------------- | ------------------------------------ |
+| Camera Keyframe Success Rate | 100%                                 |
+| Camera Motion Smoothness     | 100% (no duplicated or skipped keys) |
+
+
+## Public Interface
+
+`psd-compositor` exposes `CompositorContainer`, `CompositorOrchestrator` (`CompositorAggregate`), `CompositorCapability` (`ICompositorProtocol`), `CapabilitiesCompositorEffectcraftSetup`, `CapabilitiesCompositorEffectcraftImporter`, `CapabilitiesCompositorEffectcraftTimeline`, `CapabilitiesCompositorEffectcraftKeyframe`, `CapabilitiesCompositorEffectcraftCamera`, plus the reusable overlay assets `cursor.png` and `brush.png`.
+
+## Reference
+
+
+| Artifact     | Purpose                                  | Link                                     |
+| ------------ | ---------------------------------------- | ---------------------------------------- |
+| PRD          | Business goals and scope                 | [PRD.md](../../PRD.md)                   |
+| Backlog      | Implementation status and gaps           | [BACKLOG.md](BACKLOG.md)                 |
+| Roadmap      | Timeline, phasing, and dependencies      | [ROADMAP.md](../../ROADMAP.md)           |
+| Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |

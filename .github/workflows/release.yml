@@ -7,9 +7,9 @@ name: Release
 # Two entry points:
 #
 # 1. workflow_dispatch (no tag): compute the next SemVer version from the last
-#    vX.Y.Z tag, bump pyproject.toml + uv.lock + CHANGELOG.md, commit on a
-#    release/vX.Y.Z branch and open a PR into main with the `release` label.
-#    The run stops there; it does not tag or publish.
+#    vX.Y.Z tag, bump the workspace version in Cargo.toml and CHANGELOG.md,
+#    commit on a release/vX.Y.Z branch and open a PR into main with the
+#    `release` label. The run stops there; it does not tag or publish.
 #
 # 2. pull_request closed (the release PR was merged into main): the `create-tag`
 #    job derives vX.Y.Z from the PR title (stripping the optional
@@ -17,10 +17,6 @@ name: Release
 #    tag push re-triggers this workflow through `push.tags` and drives the
 #    publish path below. Risa can also tag manually with `git tag` + `git push`,
 #    which takes the same publish path.
-#
-# 3. push tags 'v*': build -> smoke-test -> provenance -> draft
-#    GitHub Release. Test shards run in ci.yml and gate PR merges via
-#    branch protection; a tag only exists after CI has already passed.
 
 on:
   push:
@@ -34,10 +30,6 @@ on:
 
 permissions:
   contents: read
-
-env:
-  PYTHON_VERSION: "3.14"
-  UV_VERSION: "latest"
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -58,6 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -98,12 +91,8 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Set up environment
+      - name: Set up Rust toolchain
         uses: ./.github/actions/setup-psd-env
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-          uv-version: ${{ env.UV_VERSION }}
-          sync-project: 'false'
 
       - name: Determine next semantic version
         id: version
@@ -138,12 +127,13 @@ jobs:
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "Next version: ${version}"
 
-      - name: Update version and lockfile
+      - name: Update version in Cargo.toml
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          sed -i "s/^version = .*/version = \"${VERSION}\"/" pyproject.toml
-          uv lock
+          sed -i "s/^version = \".*\"/version = \"${VERSION}\"/" Cargo.toml
+          sed -i "s/^version = \".*\"/version = \"${VERSION}\"/" crates/cli/Cargo.toml
+          cargo build --workspace 2>/dev/null && echo "Cargo.toml updated to v${VERSION}" || echo "Version updated, will verify in PR CI"
 
       - name: Update CHANGELOG.md
         env:
@@ -157,7 +147,6 @@ jobs:
           python - "$VERSION" "$date" "$feats" "$fixes" "$chores" <<'PY'
           import re
           import sys
-
           version, date, feats, fixes, chores = sys.argv[1:6]
           sections = []
           if feats.strip():
@@ -193,7 +182,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add pyproject.toml uv.lock CHANGELOG.md
+          git add Cargo.toml CHANGELOG.md
           git commit -m "chore(release): v${VERSION}"
           git switch -c "$branch"
           git push -u origin "$branch" --force-with-lease
@@ -215,28 +204,19 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up environment
-        # No `uv sync`: this job only checks the lockfile and builds, so a venv
-        # would be dead weight.
+      - name: Set up Rust toolchain
         uses: ./.github/actions/setup-psd-env
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-          uv-version: ${{ env.UV_VERSION }}
-          sync-project: 'false'
 
-      - name: Verify lockfile
-        run: uv lock --check
-
-      - name: Build source distribution and wheel
-        run: uv build
+      - name: Build release binary
+        run: cargo build --release --workspace
 
       - uses: actions/upload-artifact@v7
         with:
           name: psd-timelapse-dist
-          path: dist/*
+          path: target/release/psd-timelapse
 
   smoke-test:
-    name: Smoke test wheel entry point
+    name: Smoke test binary
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: [self-hosted, linux, x64]
     needs: build
@@ -244,36 +224,22 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/download-artifact@v8
-        with:
-          name: psd-timelapse-dist
-          path: dist
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
-        with:
-          version: ${{ env.UV_VERSION }}
-
-      - name: Set up environment
+      - name: Set up Rust toolchain
         uses: ./.github/actions/setup-psd-env
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-          uv-version: ${{ env.UV_VERSION }}
-          apt-packages: libegl1 libgl1 ffmpeg
-          sync-project: 'false'
-          test-dependencies: 'false'
 
-      - name: Create clean virtual environment
+      - name: Build and test workspace
         run: |
-          uv python install ${{ env.PYTHON_VERSION }}
-          uv venv --python ${{ env.PYTHON_VERSION }} .venv-release
-          uv pip install --python .venv-release/bin/python dist/*.whl
+          cargo build --release --workspace
+          cargo test --workspace
+          cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Verify CLI entry point
-        run: .venv-release/bin/psd-timelapse --help
+        run: ./target/release/psd-timelapse --help
 
-      - name: Verify packaged root module import
-        run: .venv-release/bin/python -c "import modules.root_cli_main_entry; print('root CLI module import OK')"
+      - name: Verify binary runs
+        run: |
+          ./target/release/psd-timelapse --version
+          echo "Binary verified"
 
   provenance:
     name: Generate build provenance
@@ -296,7 +262,6 @@ jobs:
   release:
     name: Create GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: [self-hosted, linux, x64]
     needs: [smoke-test]
     permissions:
       contents: write
