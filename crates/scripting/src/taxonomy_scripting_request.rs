@@ -3,9 +3,6 @@
 //! AES707: request envelopes carry VO payload fields and expose a named
 //! constructor per verb so callers never build the struct by hand.
 
-use std::collections::HashMap;
-
-use psd_shared::taxonomy_common_vo::Rect2D;
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 use serde::{Deserialize, Serialize};
 
@@ -33,7 +30,7 @@ pub enum ScriptingOperationVO {
 }
 
 /// One requested Scripting verb and its operands.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Default)]
 pub struct ScriptingRequestVO {
     /// Requested operation verb.
     pub operation: ScriptingOperationVO,
@@ -47,8 +44,6 @@ pub struct ScriptingRequestVO {
     pub timeline: Option<TimelineEntity>,
     /// Optional full manifest context (names, visibility, bounds, blend modes, mask paths).
     pub manifest_context: Option<ManifestContextVO>,
-    /// Optional layer bounds map for manifest generation (used when `manifest_context` is `None`).
-    pub layer_bounds: Option<HashMap<String, Rect2D>>,
     /// Optional output manifest path.
     pub output_path: Option<ManifestPathVO>,
     /// Optional stage progress callback.
@@ -147,27 +142,6 @@ impl ScriptingRequestVO {
     #[must_use]
     pub fn with_psd_path(mut self, psd_path: PsdFilePathVO) -> Self {
         self.psd_path = Some(psd_path);
-        self
-    }
-
-    /// Attach a `ManifestContextVO` to this request.
-    #[must_use]
-    pub fn with_manifest_context(mut self, manifest_context: ManifestContextVO) -> Self {
-        self.manifest_context = Some(manifest_context);
-        self
-    }
-
-    /// Attach a `layer_bounds` map to this request.
-    #[must_use]
-    pub fn with_layer_bounds(mut self, layer_bounds: HashMap<String, Rect2D>) -> Self {
-        self.layer_bounds = Some(layer_bounds);
-        self
-    }
-
-    /// Attach a `StageProgressCallback` to this request.
-    #[must_use]
-    pub fn with_stage_progress(mut self, stage_progress: StageProgressCallback) -> Self {
-        self.stage_progress = Some(stage_progress);
         self
     }
 }

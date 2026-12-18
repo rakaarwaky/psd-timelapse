@@ -53,8 +53,8 @@ pub use taxonomy_scripting_request::{ScriptingOperationVO, ScriptingRequestVO};
 pub use taxonomy_scripting_response::ScriptingResponseVO;
 pub use taxonomy_scripting_vo::{
     LayerClassificationVO, LayerId, LayerManifest, LayerVO, ManifestContextVO, MotionAxis,
-    PsdInfoVO, RevealStyleVO, ScriptingManifest, StageProgressCallback, TimelineAction,
-    TimelineConfigVO, ZLayer,
+    PsdInfoVO, RevealStyleVO, ScriptingManifest, SourceDirection, StageProgressCallback,
+    TimelineAction, TimelineConfigVO, ZLayer,
 };
 pub use utility_scripting_geometry::{
     exceeds_raster_budget, extract_bbox, oriented_extent_from_alpha, tight_content_bbox_from_alpha,

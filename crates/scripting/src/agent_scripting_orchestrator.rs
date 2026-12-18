@@ -1,9 +1,9 @@
 //! Dependency-aware agent driving the single Scripting main stream.
 //!
 //! The agent owns the `ScriptingAggregate` surface. `orchestrate` delegates to
-//! the injected `IScriptingProtocol` capability; the individual per-stage verbs
-//! (parse, validate, classify, timeline, manifest) call their subsystem
-//! protocols directly. No free `build_*` function lives here (AES405-10).
+//! the subsystem protocols directly; the individual per-stage verbs (parse, validate,
+//! classify, timeline, manifest) call their subsystem protocols directly. No free
+//! `build_*` function lives here (AES405-10).
 
 use std::sync::Arc;
 
@@ -12,7 +12,7 @@ use psd_shared::taxonomy_path_vo::ManifestPathVO;
 
 use crate::contract_scripting_aggregate::ScriptingAggregate;
 use crate::contract_scripting_protocol::{
-    ILayerClassifierProtocol, IManifestWriterProtocol, IPsdInputProtocol, IScriptingProtocol,
+    ILayerClassifierProtocol, IManifestWriterProtocol, IPsdInputProtocol,
     ITimelineCalculatorProtocol,
 };
 use crate::taxonomy_scripting_error::ScriptingError;
@@ -28,7 +28,6 @@ pub struct ScriptingOrchestrator {
     layer_classifier: Arc<dyn ILayerClassifierProtocol>,
     timeline_calculator: Arc<dyn ITimelineCalculatorProtocol>,
     manifest_writer: Arc<dyn IManifestWriterProtocol>,
-    capability: Arc<dyn IScriptingProtocol>,
 }
 
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
@@ -56,14 +55,12 @@ impl ScriptingOrchestrator {
         layer_classifier: Arc<dyn ILayerClassifierProtocol>,
         timeline_calculator: Arc<dyn ITimelineCalculatorProtocol>,
         manifest_writer: Arc<dyn IManifestWriterProtocol>,
-        capability: Arc<dyn IScriptingProtocol>,
     ) -> Self {
         Self {
             psd_input,
             layer_classifier,
             timeline_calculator,
             manifest_writer,
-            capability,
         }
     }
 
@@ -130,24 +127,9 @@ impl ScriptingOrchestrator {
         let timeline = request.timeline.ok_or_else(|| {
             ScriptingError::invalid_request("generate_manifest requires timeline")
         })?;
-        let context = match (request.manifest_context, request.layer_bounds) {
-            (Some(mut ctx), Some(bounds)) => {
-                if ctx.layer_bounds.is_empty() {
-                    ctx.layer_bounds = bounds;
-                }
-                ctx
-            }
-            (Some(ctx), None) => ctx,
-            (None, Some(layer_bounds)) => ManifestContextVO {
-                layer_bounds,
-                ..ManifestContextVO::default()
-            },
-            (None, None) => {
-                return Err(ScriptingError::invalid_request(
-                    "generate_manifest requires manifest_context or layer_bounds",
-                ));
-            }
-        };
+        let context = request.manifest_context.ok_or_else(|| {
+            ScriptingError::invalid_request("generate_manifest requires manifest_context")
+        })?;
         let fps = Some(FrameRate::new(timeline.frame_rate()));
         let psd_path_str = request.psd_path.as_ref().map(|p| p.value.as_str());
         let manifest =
@@ -170,12 +152,35 @@ impl ScriptingOrchestrator {
         let psd_path = request
             .psd_path
             .ok_or_else(|| ScriptingError::invalid_request("orchestrate requires psd_path"))?;
-        let manifest_path = self.capability.orchestrate(
-            &psd_path,
-            request.config,
-            request.output_path.as_ref(),
-            request.stage_progress.as_ref(),
+        let emit = |stage: &str| {
+            if let Some(callback) = request.stage_progress.as_ref() {
+                callback.emit(stage);
+            }
+        };
+        emit("parse");
+        self.psd_input.validate_psd(&psd_path)?;
+        let layers = self.psd_input.load_psd_for_input(&psd_path)?;
+        emit("classify");
+        let classifications = self.layer_classifier.classify_layers(&layers)?;
+        emit("timeline");
+        let timeline =
+            self.timeline_calculator
+                .build_timeline(&layers, &classifications, request.config)?;
+        emit("manifest");
+        let context = ManifestContextVO::from_layers(&layers);
+        let resolved_psd_path = psd_path.value.as_str();
+        let manifest = self.manifest_writer.generate_manifest(
+            &timeline,
+            &context,
+            Some(FrameRate::new(timeline.frame_rate())),
+            Some(resolved_psd_path),
         )?;
+        let written = self.manifest_writer.create_scripting_manifest(
+            &manifest,
+            request.output_path.as_ref(),
+            Some(resolved_psd_path),
+        )?;
+        let manifest_path = ManifestPathVO::new(written.value);
         let mut response = ScriptingResponseVO::new(request.operation);
         response.manifest_path = Some(manifest_path);
         Ok(response)

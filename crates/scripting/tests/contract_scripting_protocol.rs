@@ -30,7 +30,7 @@ fn contract_capabilities_implement_protocols_and_are_send_sync() {
     let manifest_writer: Arc<dyn IManifestWriterProtocol> =
         Arc::new(CapabilitiesManifestWriter::new());
 
-    let capability: Arc<dyn IScriptingProtocol> = Arc::new(ScriptingCapability::new(
+    let _capability: Arc<dyn IScriptingProtocol> = Arc::new(ScriptingCapability::new(
         Arc::clone(&psd_adapter),
         Arc::clone(&layer_classifier),
         Arc::clone(&timeline_calculator),
@@ -42,7 +42,6 @@ fn contract_capabilities_implement_protocols_and_are_send_sync() {
         layer_classifier,
         timeline_calculator,
         manifest_writer,
-        capability,
     ));
 
     // Exercise dynamic dispatch through Arc<dyn ScriptingAggregate>.
