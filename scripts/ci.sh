@@ -28,12 +28,12 @@ case "${1:-}" in
           exit 0
         fi
         echo "ci-cache: restoring $key"
-        [ -f "$dir/$key.node" ] && { mkdir -p packages; tar -xzf "$dir/$key.node" -C packages/ && echo "restored packages/node_modules"; }
+        [ -f "$dir/$key.node" ] && { mkdir -p modules; tar -xzf "$dir/$key.node" -C modules/ && echo "restored modules/node_modules"; }
         [ -f "$dir/$key.venv" ] && { tar -xzf "$dir/$key.venv" -C . && echo "restored .venv"; }
         ;;
       cache-save)
         echo "ci-cache: saving $key"
-        [ -d packages/node_modules ] && tar -C packages -czf "$dir/$key.node" node_modules && echo "saved packages/node_modules ($(du -h "$dir/$key.node" | awk '{print $1}'))"
+        [ -d modules/node_modules ] && tar -C modules -czf "$dir/$key.node" node_modules && echo "saved modules/node_modules ($(du -h "$dir/$key.node" | awk '{print $1}'))"
         [ -d .venv ] && tar -C . --exclude='.venv/lib/python*/site-packages/_sounddevice*' -czf "$dir/$key.venv" .venv && echo "saved .venv ($(du -h "$dir/$key.venv" | awk '{print $1}'))"
         ;;
     esac
