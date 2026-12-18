@@ -6,9 +6,11 @@
 use std::fmt;
 use std::sync::Mutex;
 
-use uuid::Uuid;
-
 use serde::{Deserialize, Serialize};
+
+use crate::taxonomy_job_identity::{
+    JobDurationVO, JobErrorDetailVO, JobId, InputPathVO, JobStageVO, OutputPathVO,
+};
 
 /// Status of a job at any point in its lifecycle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -50,9 +52,9 @@ impl fmt::Display for JobStatusVO {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JobProgressVO {
     /// Job identifier.
-    pub job_id: Uuid,
+    pub job_id: JobId,
     /// Current pipeline stage label.
-    pub stage: String,
+    pub stage: JobStageVO,
     /// Current progress value (0..=100).
     pub percent: u8,
     /// Human-readable status message.
@@ -62,14 +64,14 @@ pub struct JobProgressVO {
 impl JobProgressVO {
     #[must_use]
     pub fn new(
-        job_id: Uuid,
+        job_id: JobId,
         stage: impl Into<String>,
         percent: u8,
         message: impl Into<String>,
     ) -> Self {
         Self {
             job_id,
-            stage: stage.into(),
+            stage: JobStageVO(stage.into()),
             percent,
             message: message.into(),
         }
@@ -80,21 +82,21 @@ impl JobProgressVO {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JobListItemVO {
     /// Job identifier.
-    pub job_id: Uuid,
+    pub job_id: JobId,
     /// Job status.
     pub status: JobStatusVO,
     /// Input PSD path.
-    pub input_path: String,
+    pub input_path: InputPathVO,
     /// Output MP4 path.
-    pub output_path: String,
+    pub output_path: OutputPathVO,
     /// Wall-clock duration in seconds, if completed.
-    pub duration_s: Option<f64>,
+    pub duration_s: Option<JobDurationVO>,
 }
 
 impl JobListItemVO {
     #[must_use]
     pub fn new(
-        job_id: Uuid,
+        job_id: JobId,
         status: JobStatusVO,
         input_path: impl Into<String>,
         output_path: impl Into<String>,
@@ -102,8 +104,8 @@ impl JobListItemVO {
         Self {
             job_id,
             status,
-            input_path: input_path.into(),
-            output_path: output_path.into(),
+            input_path: InputPathVO(input_path.into()),
+            output_path: OutputPathVO(output_path.into()),
             duration_s: None,
         }
     }
@@ -111,7 +113,7 @@ impl JobListItemVO {
     /// Set the duration and return self.
     #[must_use]
     pub fn with_duration(mut self, seconds: f64) -> Self {
-        self.duration_s = Some(seconds);
+        self.duration_s = Some(JobDurationVO(seconds));
         self
     }
 }
@@ -120,23 +122,23 @@ impl JobListItemVO {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JobRunVO {
     /// Job identifier.
-    pub job_id: Uuid,
+    pub job_id: JobId,
     /// Current status.
     pub status: JobStatusVO,
     /// Input PSD path.
-    pub input_path: String,
+    pub input_path: InputPathVO,
     /// Output MP4 path.
-    pub output_path: String,
+    pub output_path: OutputPathVO,
     /// Progress snapshot, if available.
     pub progress: Option<JobProgressVO>,
     /// Error message, if failed.
-    pub error: Option<String>,
+    pub error: Option<JobErrorDetailVO>,
 }
 
 impl JobRunVO {
     #[must_use]
     pub fn new(
-        job_id: Uuid,
+        job_id: JobId,
         status: JobStatusVO,
         input_path: impl Into<String>,
         output_path: impl Into<String>,
@@ -144,8 +146,8 @@ impl JobRunVO {
         Self {
             job_id,
             status,
-            input_path: input_path.into(),
-            output_path: output_path.into(),
+            input_path: InputPathVO(input_path.into()),
+            output_path: OutputPathVO(output_path.into()),
             progress: None,
             error: None,
         }
@@ -186,39 +188,6 @@ impl fmt::Display for JobOperationVO {
     }
 }
 
-/// Input PSD file path value object.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InputPathVO(pub String);
-
-impl InputPathVO {
-    #[must_use]
-    pub fn new(value: impl Into<String>) -> Self {
-        Self(value.into())
-    }
-}
-
-/// Output MP4 file path value object.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OutputPathVO(pub String);
-
-impl OutputPathVO {
-    #[must_use]
-    pub fn new(value: impl Into<String>) -> Self {
-        Self(value.into())
-    }
-}
-
-/// Error detail message value object.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct JobErrorDetailVO(pub String);
-
-impl JobErrorDetailVO {
-    #[must_use]
-    pub fn new(message: impl Into<String>) -> Self {
-        Self(message.into())
-    }
-}
-
 /// In-memory registry shared across the Job capability suite.
 ///
 /// Holds one [`JobRunVO`] per running or finished job; the agent wires one
@@ -248,7 +217,7 @@ impl JobRegistry {
 
     /// Find a job by id, if present.
     #[must_use]
-    pub fn get(&self, job_id: &Uuid) -> Option<JobRunVO> {
+    pub fn get(&self, job_id: &JobId) -> Option<JobRunVO> {
         let guard = self
             .inner
             .lock()
@@ -257,7 +226,7 @@ impl JobRegistry {
     }
 
     /// Update the status of a job in place.
-    pub fn update_status(&self, job_id: &Uuid, status: JobStatusVO) {
+    pub fn update_status(&self, job_id: &JobId, status: JobStatusVO) {
         let mut guard = self
             .inner
             .lock()
@@ -277,7 +246,12 @@ impl JobRegistry {
         guard
             .iter()
             .map(|run| {
-                JobListItemVO::new(run.job_id, run.status, &run.input_path, &run.output_path)
+                JobListItemVO::new(
+                    run.job_id,
+                    run.status,
+                    &run.input_path.0,
+                    &run.output_path.0,
+                )
             })
             .collect()
     }

@@ -1,8 +1,3 @@
----
-trigger: always
-description: "PSD Timelapse operational guide."
----
-
 # AGENTS — PSD Timelapse
 
 ## Agent Overview

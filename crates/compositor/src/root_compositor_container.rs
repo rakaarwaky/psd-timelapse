@@ -12,6 +12,7 @@ use crate::capabilities_compositor_brush_keyframe::CapabilitiesCompositorEffectc
 use crate::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera;
 use crate::capabilities_compositor_drag_keyframe::CapabilitiesCompositorEffectcraftDragKeyframe;
 use crate::capabilities_compositor_importer::CapabilitiesCompositorEffectcraftImporter;
+use crate::capabilities_compositor_keyframe::CapabilitiesCompositorEffectcraftKeyframe;
 use crate::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
 use crate::capabilities_compositor_runner::CompositorCapability;
 use crate::capabilities_compositor_setup::CapabilitiesCompositorEffectcraftSetup;
@@ -20,8 +21,9 @@ use crate::contract_compositor_aggregate::{CompositorAggregate, CompositorDepend
 use crate::contract_compositor_protocol::{
     ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftCameraProtocol,
     ICompositorEffectcraftDragKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
-    ICompositorEffectcraftKeyframeProtocol, ICompositorEffectcraftMaskRevealProtocol,
-    ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
+    ICompositorEffectcraftKeyframeProtocol,
+    ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSetupProtocol,
+    ICompositorEffectcraftTimelineProtocol,
 };
 
 /// Own the concrete EffectCraft compositor dependencies.
@@ -78,10 +80,10 @@ impl CompositorContainer {
                 Arc::clone(&self.effectcraft_setup),
                 Arc::clone(&self.effectcraft_importer),
                 Arc::clone(&self.effectcraft_timeline),
-                Arc::clone(&self.effectcraft_keyframe),
                 Arc::clone(&self.effectcraft_camera),
                 Arc::clone(&self.effectcraft_brush_keyframe),
                 Arc::clone(&self.effectcraft_drag_keyframe),
+                Arc::clone(&self.effectcraft_keyframe),
             )),
             effectcraft_setup: Arc::clone(&self.effectcraft_setup),
             effectcraft_importer: Arc::clone(&self.effectcraft_importer),
@@ -130,12 +132,6 @@ impl CompositorContainer {
     #[must_use]
     pub fn effectcraft_drag_keyframe(&self) -> &Arc<dyn ICompositorEffectcraftDragKeyframeProtocol> {
         &self.effectcraft_drag_keyframe
-    }
-
-    /// Return the EffectCraft keyframe capability.
-    #[must_use]
-    pub fn effectcraft_keyframe(&self) -> &Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol> {
-        &self.effectcraft_keyframe
     }
 
     /// Return the EffectCraft camera capability.

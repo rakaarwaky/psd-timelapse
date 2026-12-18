@@ -5,27 +5,10 @@
 
 use psd_shared::taxonomy_common_vo::Uuid as SharedUuid;
 
-use crate::taxonomy_job_vo::{
-    InputPathVO, JobConfigVO, JobErrorDetailVO, JobProgressVO, JobStatusVO, OutputPathVO,
+use crate::taxonomy_job_identity::{
+    JobErrorDetailVO, JobId, InputPathVO, OutputPathVO,
 };
-
-/// Identity value object for a job (leaf VO encapsulating a shared `Uuid`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct JobId(SharedUuid);
-
-impl JobId {
-    /// Construct a `JobId` from a shared `Uuid`.
-    #[must_use]
-    pub const fn new(id: SharedUuid) -> Self {
-        Self(id)
-    }
-
-    /// Return the inner shared `Uuid`.
-    #[must_use]
-    pub const fn as_shared_uuid(self) -> SharedUuid {
-        self.0
-    }
-}
+use crate::taxonomy_job_vo::{JobConfigVO, JobProgressVO, JobStatusVO};
 
 /// A Job entity: the central domain object representing a single job execution.
 #[derive(Debug, Clone)]

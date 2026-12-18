@@ -6,7 +6,7 @@
 //! units, so the shared [`JobRegistry`] travels through each call: the agent
 //! owns it and passes it down.
 
-use uuid::Uuid;
+use crate::taxonomy_job_identity::JobId;
 
 use crate::taxonomy_job_error::JobError;
 use crate::taxonomy_job_request::JobRequestVO;
@@ -34,11 +34,11 @@ pub trait IJobListProtocol: Send + Sync {
 /// Protocol for reading live telemetry for a running job.
 pub trait IJobStatusProtocol: Send + Sync {
     /// Query live telemetry for the given job id.
-    fn status(&self, registry: &JobRegistry, job_id: Uuid) -> Result<JobProgressVO, JobError>;
+    fn status(&self, registry: &JobRegistry, job_id: JobId) -> Result<JobProgressVO, JobError>;
 }
 
 /// Protocol for cancelling a running or queued job.
 pub trait IJobCancelProtocol: Send + Sync {
     /// Cancel the given job id.
-    fn cancel_job(&self, registry: &JobRegistry, job_id: Uuid) -> Result<JobListItemVO, JobError>;
+    fn cancel_job(&self, registry: &JobRegistry, job_id: JobId) -> Result<JobListItemVO, JobError>;
 }

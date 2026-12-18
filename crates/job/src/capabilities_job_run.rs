@@ -4,10 +4,9 @@
 
 use std::path::Path;
 
-use uuid::Uuid;
-
 use crate::contract_job_protocol::IJobRunProtocol;
 use crate::taxonomy_job_error::JobError;
+use crate::taxonomy_job_identity::JobId;
 use crate::taxonomy_job_request::JobRequestVO;
 use crate::taxonomy_job_vo::{
     JobConfigVO, JobOperationVO, JobRegistry, JobRunVO, JobStatusVO,
@@ -56,7 +55,7 @@ impl IJobRunProtocol for CapabilitiesJobRun {
             .to_string_lossy()
             .into_owned();
 
-        let job_id = Uuid::new_v4();
+        let job_id = JobId::generate();
         let run = JobRunVO::new(job_id, JobStatusVO::Queued, &input_path, &output_path);
         registry.insert(run.clone());
         Ok(run)

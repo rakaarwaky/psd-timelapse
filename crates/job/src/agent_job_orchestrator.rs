@@ -10,6 +10,7 @@ use crate::contract_job_protocol::{
     IJobCancelProtocol, IJobListProtocol, IJobRunProtocol, IJobStatusProtocol,
 };
 use crate::taxonomy_job_error::JobError;
+use crate::taxonomy_job_identity::JobId;
 use crate::taxonomy_job_request::JobRequestVO;
 use crate::taxonomy_job_response::JobResponseVO;
 use crate::taxonomy_job_vo::{
@@ -48,16 +49,20 @@ impl IJobAggregate for JobOrchestrator {
                 Ok(JobResponseVO::JobList(items))
             }
             JobOperationVO::Status => {
-                let job_id = request.job_id.ok_or_else(|| {
-                    JobError::domain("status operation requires a job_id".to_owned())
-                })?;
+                let job_id: JobId = request
+                    .job_id
+                    .ok_or_else(|| {
+                        JobError::domain("status operation requires a job_id".to_owned())
+                    })?;
                 let progress = self.statuser.status(&self.registry, job_id)?;
                 Ok(JobResponseVO::JobStatus(progress))
             }
             JobOperationVO::Cancel => {
-                let job_id = request.job_id.ok_or_else(|| {
-                    JobError::domain("cancel operation requires a job_id".to_owned())
-                })?;
+                let job_id: JobId = request
+                    .job_id
+                    .ok_or_else(|| {
+                        JobError::domain("cancel operation requires a job_id".to_owned())
+                    })?;
                 let item = self.canceller.cancel_job(&self.registry, job_id)?;
                 Ok(JobResponseVO::Cancelled(item))
             }

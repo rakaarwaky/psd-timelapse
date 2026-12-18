@@ -1,384 +1,176 @@
 # PRD — PSD Timelapse
 
-> Product Requirements Document. Describes WHAT this project does and WHY.
-> Audience: Stakeholders, PM, Design, Engineering leads.
-> Condition: [ROADMAP.md](ROADMAP.md) (workspace) + each feature [BACKLOG.md](BACKLOG.md).
-> This file is specification only.
-
 ## Project Overview
 
-PSD Timelapse converts layered Photoshop (.psd) documents into cinematic timelapse MP4 videos without manual screen recording, which is fragile and non-deterministic. It replaces manual capture by driving the layer tree through a deterministic rendering pipeline. The system ships a local CLI and HTTP API, account-based Web UI login, and Web UI surfaces (Studio, Queue, Gallery, Home, Header, Footer, Shell) that exercise the pipeline.
+```mermaid
+graph LR
+    A[PSD file] --> B[Scripting manifest]
+    B --> C[Animator manifest]
+    C --> D[EffectCraft scene]
+    D --> E[MP4 output]
+```
+
+PSD Timelapse converts a layered Photoshop document into a deterministic cinematic timelapse MP4, end to end in Rust. The Rust workspace replaces the previous Python + TypeScript stack: a sequential pipeline of planning, motion, scene assembly, and rendering jobs runs without a browser UI or a managed HTTP server. It serves the local operator who wants one command from PSD to MP4, and the AI agent that needs a stable, scriptable pipeline. Without it, the pipeline cannot run the render on the machine, the operator cannot inspect or manage individual pipeline stages, and the project cannot retire the Python implementation.
 
 ## Goals
 
-- Reproducible PSD-to-MP4 rendering: same PSD input yields identical MP4 output.
-- One-command local render: CLI command completes end-to-end.
-- p95 render under 2 seconds on a 4-core CI runner.
+- Same PSD input produces a byte-identical MP4 output, run to run, on CPU and GPU raster backends.
+- One CLI command renders a PSD to MP4 without manual screen capture.
+- The whole hot path, from PSD parse to encode, runs in Rust with no Python on the render path.
+- p95 per-frame render time under 2 seconds on a 4-core CI runner.
 
 ## Non-Goals
 
 - Manual screen recording workflows.
-- Multi-user SaaS hosting (future roadmap item, not P0).
-- Remote API or web UI surfaces (not required in P0).
+- Multi-user SaaS hosting or remote multi-tenant API.
+- A browser-based studio, queue, or gallery surface.
+- An in-repo HTTP API and CLI binary in this workspace.
 
 ## Target Users
 
 | Persona | Need | Current Pain | Desired Outcome |
 |---------|------|--------------|-----------------|
-| Design studio / user | Showcase PSD design processes | Manual screen recording is fragile and non-deterministic | Reproducible PSD → MP4 showcase video |
-| Local CLI operator | Deterministic PSD-to-MP4 rendering | No local pipeline exists | One-command local render, stable output |
-| AI-agent tool consumer | Agent-friendly rendering platform | No structured surface for agents | CLI and agent tools with fixed contract |
+| Local operator | Convert a PSD to a deterministic timelapse MP4 | No local, repeatable pipeline exists | One command, stable byte-identical output |
+| Pipeline maintainer | Inspect and extend individual pipeline stages | Stages are opaque and hard to test in isolation | Each stage is a typed, testable Rust crate |
+| AI agent tool consumer | Drive the render pipeline programmatically | No structured, stable contract for agents | A typed crate contract, one call per pipeline stage |
 
 ## Scope
 
 ### In Scope
 
-- Read one `.psd` file per process.
-- Validate the document and map top-level layer structure into domain objects.
-- Classify layers and compute sequential timing.
-- Write the scripting manifest consumed by Animator.
-- Generate cinematic motion in Animator.
-- Produce scene graph frames in Compositor.
-- Encode H.264 MP4 at 1080x1920, 30fps, CRF 18 in Renderer.
-- Enforce sequential job execution.
+- Parse one `.psd` document per pipeline run and map its top-level layer structure into domain objects.
+- Classify layers into animation types and compute a sequential reveal timeline.
+- Compute deterministic drag, brush, and camera motion paths per layer.
+- Assemble a per-layer EffectCraft scene and drive the render into an MP4 deliverable.
+- Queue, inspect, and cancel sequential render jobs against the pipeline.
+- Prepare an isolated workspace: managed data directory, private base dirs, PSD symlinks, and `.psd` gitignore rules.
 
 ### Out of Scope
 
+- Browser-based studio, queue, gallery, or marketing surfaces.
+- Multi-user SaaS hosting or a remotely exposed API.
 - Manual screen recording workflows.
-- Multi-user SaaS hosting (future roadmap item, not P0).
-- Remote API or web UI surfaces (not required in P0).
+- The Python modules and TypeScript packages that preceded this workspace.
 
 ---
 
 ## Project Requirements
 
-### PR-PSD-001: animator
+### PR-PSD-001: shared
 
 #### User Stories
 
 | As a | I want | So that | Priority |
 |------|--------|---------|----------|
-| Compositor | to receive deterministic layer motion paths and reveal timelines | I can assemble cinematic frames from the PSD structure | P0 |
+| Pipeline crate | to import a single source of truth for pipeline types, errors, constants, and utility helpers | every stage shares one domain language and one error envelope | P0 |
 
 #### Proposed Solution
 
-Animator reads the scripting manifest, generates drag and brush motion paths with deterministic reveal timelines, and emits motion data for Compositor.
+The shared crate is the L0 kernel of the Rust workspace. It owns the cross-crate value objects (layer bounds, opacity, frame rate, blend mode), the domain error types, pipeline state, and the stateless utility helpers for authentication, accounts, filesystem layout, and output policy. Feature crates depend on shared; shared depends on nothing else in the workspace.
 
 #### Main User Flow
 
-1. Animator receives the scripting manifest.
-2. Animator computes drag and brush motion paths for each layer.
-3. Motion data is passed to Compositor for scene assembly.
+1. A pipeline crate declares a dependency on the shared crate.
+2. The crate imports the domain value objects and error types it needs from shared.
+3. A run of the pipeline emits progress and error values defined once in shared.
 
-### PR-PSD-002: api
+### PR-PSD-002: scripting
 
 #### User Stories
 
 | As a | I want | So that | Priority |
 |------|--------|---------|----------|
-| Web UI client | to invoke inspect, upload, render, stream, output, and auth endpoints over HTTP | I can drive the local render pipeline from the browser | P1 |
+| Animator | to receive a deterministic scripting manifest from a PSD input | I can plan layer motion without re-parsing the document | P0 |
+| Operator | to classify layers and compute their sequential reveal timing | the timelapse follows a fixed, reviewable order | P1 |
 
 #### Proposed Solution
 
-API exposes a typed local HTTP and SSE transport over System and Scripting, including `/api/health`, `/api/config`, `/api/inspect`, `/api/upload`, `/api/renders`, `/api/renders/{run_id}/events`, `/api/renders/{run_id}/output`, and `/auth/login`.
+The scripting crate reads one PSD document, validates the file and its layer tree, classifies each top-level layer into an animation type, and computes a sequential timeline. It writes a scripting manifest that names every layer, its bounds, its visibility range, and its animation parameters, which is the single input to the animator stage.
 
 #### Main User Flow
 
-1. Client authenticates via `/auth/login` when login is configured.
-2. Client inspects or uploads a PSD and starts a render via `POST /api/renders`.
-3. Client streams progress via SSE and retrieves the MP4 output.
+1. The scripting stage receives one `.psd` path.
+2. The crate parses the document, validates its layer tree, and classifies each layer.
+3. The crate computes the sequential timeline and writes the scripting manifest.
 
-### PR-PSD-003: auth
+### PR-PSD-003: animator
 
 #### User Stories
 
 | As a | I want | So that | Priority |
 |------|--------|---------|----------|
-| Operator | to sign in through a themed login modal and protect studio, queue, and gallery routes | unauthorized users cannot trigger renders or access gated surfaces | P2 |
+| Compositor | to receive deterministic layer motion paths, camera keyframes, and a canvas mapping | I can assemble cinematic frames without re-deriving motion | P0 |
 
 #### Proposed Solution
 
-Auth provides `LoginSurface` (a passive modal form with inline error feedback, close button, autofocus, and focus trap) paired with session-backed bearer token storage and route guards that restore the intended gated route after login.
+The animator crate reads the scripting manifest and produces the full motion plan: drag paths, brush keyframes, camera keyframes, and a canvas mapping for the output frame. Its output is the animator manifest, the complete handoff contract for the compositor stage.
 
 #### Main User Flow
 
-1. Unauthenticated user navigates to a gated route (`#studio`, `#queue`, `#gallery`) or clicks Log in.
-2. The login modal opens over the home page and submits credentials to `/auth/login`.
-3. On success, the bearer token is stored in session storage and the user is routed to the intended page.
+1. The animator stage reads the scripting manifest.
+2. The crate computes drag, brush, and camera tracks for every animated layer.
+3. The crate writes the animator manifest for the compositor.
 
-### PR-PSD-004: cli
+### PR-PSD-004: compositor
 
 #### User Stories
 
 | As a | I want | So that | Priority |
 |------|--------|---------|----------|
-| Operator | to run `render`, `inspect`, `manifest`, `debug`, `job`, `init`, `studio`, and `account` commands from the terminal | I can render timelapses, inspect PSDs, and manage local accounts in one command | P1 |
+| Renderer | to receive a prepared EffectCraft scene with per-layer timing, keyframes, and camera state | I can rasterize and encode frames from a single, stable input | P1 |
 
 #### Proposed Solution
 
-CLI provides a passive command-line and interactive studio surface over System, Scripting, Animator, Compositor, Renderer, and local account management (`account create|list|delete`).
+The compositor crate drives the EffectCraft pipeline. It reserves a run, builds the scripting and animator manifests, creates the project file, imports the PSD layers, and applies per-layer timing and keyframes. Its frame descriptors are consumed by the render step.
 
 #### Main User Flow
 
-1. Operator invokes `psd-timelapse` with a command and optional flags.
-2. CLI validates arguments, delegates to the target aggregate or account utility, and prints human or JSON output.
-3. CLI exits with a deterministic status code.
+1. The compositor stage receives the animator manifest.
+2. The crate creates the EffectCraft project and imports the PSD layers with their timing.
+3. The crate emits a prepared scene descriptor for the render step.
 
-### PR-PSD-005: client
+### PR-PSD-005: job
 
 #### User Stories
 
 | As a | I want | So that | Priority |
 |------|--------|---------|----------|
-| Web UI container | to call typed HTTP and SSE operations with error-envelope handling | UI surfaces stay decoupled from transport details | P2 |
+| Operator | to queue, inspect, and cancel sequential render jobs | I can run multiple PSDs without babysitting each one | P0 |
+| Operator | to read live progress for an active job | I can watch a render and decide whether to cancel it | P1 |
 
 #### Proposed Solution
 
-Client provides typed capabilities for HTTP transport, PSD inspection, file upload, render lifecycle management, SSE telemetry streaming, and system health diagnostics.
+The job crate owns the sequential render queue. It runs a PSD through the full pipeline, lists queued and completed jobs, reports live stage and progress for a running job, and cancels a job on request.
 
 #### Main User Flow
 
-1. Smart container dispatches a typed operation through the client aggregate.
-2. Client sends the request (with bearer token when present) and parses the response or error envelope.
-3. Typed result or error VO is returned to the container.
+1. The operator submits one `.psd` path to the job queue.
+2. The job stage runs the pipeline sequentially for that input.
+3. The operator reads the live status or cancels the job by its identifier.
 
-### PR-PSD-006: compositor
+### PR-PSD-006: workspace
 
 #### User Stories
 
 | As a | I want | So that | Priority |
 |------|--------|---------|----------|
-| Renderer | to receive composed scene graph frames with cursor and brush overlays | the final MP4 shows a clean studio timelapse | P1 |
+| Operator | to have an isolated data directory, private base dirs, and a PSD workspace layout | my renders and pipeline artifacts do not leak into the project checkout | P0 |
+| Pipeline | to link the XDG data directory into the workspace root | the pipeline finds its artifacts through one stable path | P1 |
 
 #### Proposed Solution
 
-Compositor assembles camera projections, canvas mapping, cursor tracking, and frame composition from upstream Animator motion data.
+The workspace crate prepares the runtime layout for a render run. It creates the managed base and runtime directories with private permissions, symlinks the XDG data directory into the workspace, and writes `.psd` rules into the project `.gitignore` so pipeline artifacts stay out of version control.
 
 #### Main User Flow
 
-1. Compositor receives motion data from Animator.
-2. Compositor assembles scene graph frames.
-3. Frames are handed to Renderer for MP4 encoding.
-
-### PR-PSD-007: footer
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Visitor | to see a consistent glass footer with quick links and system status | every page shares coherent navigation and status cues | P2 |
-
-#### Proposed Solution
-
-Footer renders a passive glassmorphism footer bar with brand copyright, quick links, and status indicator using shared design tokens.
-
-#### Main User Flow
-
-1. Shell renders the footer slot at the bottom of the page.
-2. Footer displays copyright, quick links, and current status label.
-3. User clicks quick links to navigate between surfaces.
-
-### PR-PSD-008: gallery
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Designer | to browse completed renders, play videos inline, and download MP4 outputs | I can review and export finished timelapses | P1 |
-
-#### Proposed Solution
-
-Gallery surface lists completed renders with a featured highlight, recent grid, loading state, inline video playback modal, and MP4 download actions.
-
-#### Main User Flow
-
-1. User opens the gallery page.
-2. Featured render and recent grid are displayed.
-3. User plays a timelapse in the modal player or downloads the MP4.
-
-### PR-PSD-009: header
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Visitor | to navigate between surfaces and sign in or out from a shared glass header | I can move across Home, Studio, Queue, and Gallery and manage my session | P0 |
-
-#### Proposed Solution
-
-Header renders the shared glass top bar (`HeaderMenu`) with brand badge, capsule navigation, queue count badge, mobile menu toggle, and a glass `Log in` / `Log out` action, plus the reusable `HeaderMenuHero` section.
-
-#### Main User Flow
-
-1. Shell renders `HeaderMenu` at the top of every page.
-2. User clicks nav links to switch surfaces or clicks the glass `Log in` / `Log out` pill.
-3. Queue count badge reflects active and queued jobs.
-
-### PR-PSD-010: home
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Visitor | to land on a marketing homepage | I can learn about Timelapse Studio and enter the app | P0 |
-
-#### Proposed Solution
-
-Home surface renders hero, features grid, showcase reel, workflow steps, CTA, and footer as a passive marketing page.
-
-#### Main User Flow
-
-1. Visitor lands on the homepage.
-2. Marketing sections are rendered with shared design tokens.
-3. CTA links route to studio or queue pages.
-
-### PR-PSD-011: psd
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Studio user | to validate, inspect, reorder, toggle, and remove PSD layers in the browser | I can preview and adjust layer structure immediately before rendering | P0 |
-
-#### Proposed Solution
-
-PSD package provides client-side PSD binary validation and parsing, plus layer sort, visibility toggle, and layer removal capabilities behind `IPsdAggregate`.
-
-#### Main User Flow
-
-1. User selects a `.psd` file in the browser.
-2. Client-side PSD parser validates the header and extracts layer metadata.
-3. User toggles visibility or reorders layers before starting a render.
-
-### PR-PSD-012: queue
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Operator | to add PSD files to a serial render queue and monitor active, queued, and completed jobs | multiple PSD renders run sequentially without manual babysitting | P2 |
-
-#### Proposed Solution
-
-Queue surface shows active, queued, and completed jobs with Add PSD upload, serial enqueue and auto-promotion, cancel, retry, and download controls.
-
-#### Main User Flow
-
-1. User opens `#queue` and adds one or more `.psd` files.
-2. Queued items promote serially to the active render slot as each run completes.
-3. Completed runs move to the completed section with preview and download actions.
-
-### PR-PSD-013: renderer
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Operator | to have scene graph frames rasterized and encoded into H.264 MP4 | I get a deterministic video deliverable | P2 |
-
-#### Proposed Solution
-
-Renderer rasterizes Compositor scene graph frames (GPU EGL or CPU fallback) and encodes H.264 MP4 at 1080x1920, 30fps, CRF 18.
-
-#### Main User Flow
-
-1. Renderer receives scene graph frames from Compositor.
-2. Renderer rasterizes frames and encodes H.264 MP4 at 1080x1920, 30fps, CRF 18.
-3. The MP4 output is written to the configured output directory.
-
-### PR-PSD-014: scripting
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Operator | to have the PSD scripting manifest generated | Animator can read the manifest and produce motion | P1 |
-
-#### Proposed Solution
-
-Scripting module reads the PSD file, classifies layers (`NONE`, `BRUSH`, `DRAG`), computes sequential timing, and writes the scripting manifest.
-
-#### Main User Flow
-
-1. Scripting reads the PSD input.
-2. Layers are classified and timing is computed.
-3. The scripting manifest is written for Animator.
-
-### PR-PSD-015: shell
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Developer | to have a single shell layout wrapping header, hero, and footer | every app page shares one consistent chrome without duplication | P0 |
-
-#### Proposed Solution
-
-Shell surface is a passive React layout (`ShellLayout`) that composes the shared header, optional hero, page content, and footer into one wrapper.
-
-#### Main User Flow
-
-1. A page root (queue, gallery, studio) wraps its content in `ShellLayout`.
-2. `ShellLayout` renders the header, optional hero, content, and footer slots.
-3. The `pt-shell pt-app-page` wrapper activates the shared dark glassmorphism canvas.
-
-### PR-PSD-016: studio
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Designer | to pick a PSD, inspect and adjust layers, start a render, and preview or download the resulting MP4 | I can produce and verify a timelapse in one interactive workspace | P0 |
-
-#### Proposed Solution
-
-Studio surface provides an interactive canvas (with live progress, render preview playback, caption, download, and functional retry), layer panel, and studio landing view.
-
-#### Main User Flow
-
-1. User opens `#studio` and selects a `.psd` file.
-2. Layers appear immediately; user adjusts visibility or order and clicks Render.
-3. Studio uploads and renders the PSD, then plays the finished MP4 preview with download.
-
-### PR-PSD-017: system
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Operator | to have system configuration, job orchestration, and evidence logging | the pipeline runs sequentially with proper diagnostics | P0 |
-
-#### Proposed Solution
-
-System module provides configuration, evidence, logging, progress, pipeline orchestration, and workspace capabilities for the render pipeline.
-
-#### Main User Flow
-
-1. System configuration is loaded.
-2. Pipeline progress is tracked across Scripting, Animator, Compositor, and Renderer.
-3. Evidence and logs are written.
-
-### PR-PSD-018: debug
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Operator | to render diagnostic frames and safe-area inspection reports from a PSD | I can inspect visual output without a full timelapse render | P1 |
-
-#### Proposed Solution
-
-Debug module owns the visual-debug composition surface: mockup frames with safe-area overlays and optional contact sheets, isolated cursor overlay frames, and safe-area inspection audits.
-
-#### Main User Flow
-
-1. Operator invokes `debug mockup` or `debug cursor` with a PSD and a frame index.
-2. The Debug container stages manifests, renders the requested frame or frames, and writes PNGs to the resolved output directory.
-3. Operator runs `debug inspect` for read-only 2.5D geometry and safe-area metrics.
+1. The workspace stage creates or reuses the managed data and runtime directories.
+2. The stage symlinks the XDG data directory into the workspace root.
+3. The stage appends `.psd` patterns to the project `.gitignore`.
 
 ## Reference
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](ROADMAP.md) |
-| Architecture | System boundaries, tech stack, and infrastructure | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| PRD | Business goals, user stories, and scope | [PRD.md](PRD.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](ROADMAP.md) |
+| Architecture | System boundaries, layer rules, and tech stack | [ARCHITECTURE.md](ARCHITECTURE.md) |

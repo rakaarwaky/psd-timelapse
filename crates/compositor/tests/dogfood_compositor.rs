@@ -5,14 +5,13 @@ use std::sync::{Arc, Mutex};
 
 use image::RgbaImage;
 use psd_compositor::CompositorContainer;
-use psd_compositor::contract_compositor_aggregate::CompositorAggregate;
 use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
 use psd_compositor::taxonomy_compositor_scene_vo::{
     Scale3, SceneLayer, SceneLayerKind, SceneTransform, Vector3,
 };
 use psd_compositor::taxonomy_compositor_vo::{
-    CanvasMapping, CompositedSceneVO, CompositorOperationVO, CompositorRequestVO, ProgressCallback,
-    ScreenSpaceTransform,
+    CanvasMapping, CanvasRect, CompositedSceneVO, CompositorOperationVO, CompositorRequestVO,
+    ProgressCallback, ScreenSpaceTransform,
 };
 use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage};
 
@@ -20,7 +19,10 @@ use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage};
 fn dogfood_prepare_scene_rejects_missing_and_non_psd_inputs() {
     let dir = tempfile::tempdir().expect("tempdir");
     let container = CompositorContainer::default();
-    let agg: Arc<dyn CompositorAggregate> = container.orchestrator();
+    let agg = container
+        .orchestrator()
+        .expect("orchestrator wired")
+        .clone();
 
     let missing = agg.execute(CompositorRequestVO {
         operation: CompositorOperationVO::PrepareScene,
@@ -44,7 +46,7 @@ fn dogfood_prepare_scene_rejects_missing_and_non_psd_inputs() {
 #[test]
 fn dogfood_cancel_sets_flag_without_panicking() {
     let container = CompositorContainer::default();
-    let agg = container.orchestrator();
+    let agg = container.orchestrator().expect("orchestrator wired");
     let res = agg
         .execute(CompositorRequestVO {
             operation: CompositorOperationVO::Cancel,
@@ -58,7 +60,7 @@ fn dogfood_cancel_sets_flag_without_panicking() {
 fn dogfood_cancel_aborts_iter_frames_and_sets_cancelled_stage() {
     let dir = tempfile::tempdir().expect("tempdir");
     let container = CompositorContainer::default();
-    let agg = container.orchestrator();
+    let agg = container.orchestrator().expect("orchestrator wired");
 
     let mut bg =
         SceneLayer::new("bg", "BG", SceneLayerKind::Canvas, String::new()).expect("bg layer");
@@ -106,9 +108,8 @@ fn dogfood_cancel_aborts_iter_frames_and_sets_cancelled_stage() {
         background_plane: bg,
         canvas_plane: canvas,
         runtime_document_rect: (0, 0, 64, 64),
-        doc_canvas_rect: mapping.document_rect,
+        doc_canvas_rect: CanvasRect::new(0.0, 0.0, 64.0, 64.0),
         screen_transform,
-        mapping,
         camera_distance: 1800.0,
         scene_fit_scale: 1.0,
         ui_scale: 1.0,
@@ -134,16 +135,17 @@ fn dogfood_cancel_aborts_iter_frames_and_sets_cancelled_stage() {
             .contains(&PipelineStage::Cancelled),
         "expected Cancelled progress event"
     );
-    assert_eq!(
-        container.concrete_orchestrator().stage(),
-        PipelineStage::Idle
-    );
+    let agg_clone = agg.clone();
+    let stage_resp = agg_clone
+        .execute(CompositorRequestVO::get_stage())
+        .expect("get_stage");
+    assert_eq!(stage_resp.stage, PipelineStage::Idle);
 }
 
 #[test]
 fn dogfood_execute_validation_errors_on_missing_operands() {
     let container = CompositorContainer::default();
-    let agg = container.orchestrator();
+    let agg = container.orchestrator().expect("orchestrator wired");
 
     let missing_psd = agg.execute(CompositorRequestVO {
         operation: CompositorOperationVO::PrepareScene,

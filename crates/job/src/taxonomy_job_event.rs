@@ -4,7 +4,8 @@
 
 use uuid::Uuid;
 
-use crate::taxonomy_job_vo::{JobErrorDetailVO, JobStatusVO};
+use crate::taxonomy_job_identity::JobErrorDetailVO;
+use crate::taxonomy_job_vo::JobStatusVO;
 
 /// Emitted when a new job is created and added to the registry.
 #[derive(Debug, Clone, PartialEq, Eq)]

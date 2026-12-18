@@ -34,6 +34,9 @@ pub struct CompositorDependencies {
     /// EffectCraft timeline capability.
     pub effectcraft_timeline:
         Arc<dyn crate::contract_compositor_protocol::ICompositorEffectcraftTimelineProtocol>,
+    /// EffectCraft keyframe capability.
+    pub effectcraft_keyframe:
+        Arc<dyn crate::contract_compositor_protocol::ICompositorEffectcraftKeyframeProtocol>,
     /// EffectCraft camera capability.
     pub effectcraft_camera:
         Arc<dyn crate::contract_compositor_protocol::ICompositorEffectcraftCameraProtocol>,

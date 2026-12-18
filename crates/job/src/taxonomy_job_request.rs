@@ -3,8 +3,7 @@
 //! AES707: request enums carry VO payload fields in their variants and
 //! expose a named constructor per verb so callers never build the enum by hand.
 
-use uuid::Uuid;
-
+use crate::taxonomy_job_identity::JobId;
 use crate::taxonomy_job_vo::JobOperationVO;
 
 /// Inbound request for a Job aggregate operation.
@@ -22,12 +21,12 @@ pub enum JobRequest {
     /// Query live status for a running job.
     Status {
         /// Job identifier to query.
-        job_id: Uuid,
+        job_id: JobId,
     },
     /// Cancel a running or queued job.
     Cancel {
         /// Job identifier to cancel.
-        job_id: Uuid,
+        job_id: JobId,
     },
 }
 
@@ -49,13 +48,13 @@ impl JobRequest {
 
     /// Construct a `Status` request.
     #[must_use]
-    pub fn status(job_id: Uuid) -> Self {
+    pub fn status(job_id: JobId) -> Self {
         Self::Status { job_id }
     }
 
     /// Construct a `Cancel` request.
     #[must_use]
-    pub fn cancel(job_id: Uuid) -> Self {
+    pub fn cancel(job_id: JobId) -> Self {
         Self::Cancel { job_id }
     }
 
@@ -72,7 +71,7 @@ impl JobRequest {
 
     /// Return the job identifier, if this request carries one.
     #[must_use]
-    pub fn job_id(&self) -> Option<Uuid> {
+    pub fn job_id(&self) -> Option<JobId> {
         match self {
             Self::Status { job_id } | Self::Cancel { job_id } => Some(*job_id),
             _ => None,
@@ -97,7 +96,7 @@ pub struct JobRequestVO {
     /// Input PSD file path, used for `Run`.
     pub input_path: Option<String>,
     /// Job identifier, used for `Status` and `Cancel`.
-    pub job_id: Option<Uuid>,
+    pub job_id: Option<JobId>,
 }
 
 impl JobRequestVO {
@@ -123,7 +122,7 @@ impl JobRequestVO {
 
     /// Construct a status request.
     #[must_use]
-    pub fn status(job_id: Uuid) -> Self {
+    pub fn status(job_id: JobId) -> Self {
         Self {
             operation: JobOperationVO::Status,
             input_path: None,
@@ -133,7 +132,7 @@ impl JobRequestVO {
 
     /// Construct a cancel request.
     #[must_use]
-    pub fn cancel(job_id: Uuid) -> Self {
+    pub fn cancel(job_id: JobId) -> Self {
         Self {
             operation: JobOperationVO::Cancel,
             input_path: None,

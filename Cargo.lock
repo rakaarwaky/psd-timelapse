@@ -994,13 +994,9 @@ dependencies = [
 name = "psd-job"
 version = "0.1.0"
 dependencies = [
- "psd-animator",
- "psd-compositor",
- "psd-scripting",
  "psd-shared",
  "serde",
  "thiserror",
- "tracing",
  "uuid",
 ]
 

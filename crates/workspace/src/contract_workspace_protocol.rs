@@ -25,7 +25,7 @@ pub trait IWorkspaceGitignoreProtocol: Send + Sync {
 /// carry one.
 pub trait IWorkspaceRootProtocol: Send + Sync {
     /// Return the default workspace root path.
-    fn resolve_default_root(&self) -> PathBuf;
+    fn resolve_default_root(&self) -> FilePath;
 }
 
 /// Protocol for linking the XDG data directory into the workspace.

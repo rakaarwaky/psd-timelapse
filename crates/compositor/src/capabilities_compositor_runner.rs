@@ -29,6 +29,7 @@ use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage};
 use crate::contract_compositor_protocol::{
     ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftCameraProtocol,
     ICompositorEffectcraftDragKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
+    ICompositorEffectcraftKeyframeProtocol,
     ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
     ICompositorProtocol,
 };
@@ -72,6 +73,7 @@ pub struct CompositorCapability {
     ec_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
     ec_brush: Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol>,
     ec_drag: Arc<dyn ICompositorEffectcraftDragKeyframeProtocol>,
+    ec_keyframe: Arc<dyn ICompositorEffectcraftKeyframeProtocol>,
     state: Mutex<CompositorRunState>,
 }
 
@@ -156,6 +158,7 @@ impl CompositorCapability {
         ec_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
         ec_brush: Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol>,
         ec_drag: Arc<dyn ICompositorEffectcraftDragKeyframeProtocol>,
+        ec_keyframe: Arc<dyn ICompositorEffectcraftKeyframeProtocol>,
     ) -> Self {
         Self {
             scripting,
@@ -166,6 +169,7 @@ impl CompositorCapability {
             ec_camera,
             ec_brush,
             ec_drag,
+            ec_keyframe,
             state: Mutex::new(CompositorRunState::default()),
         }
     }
