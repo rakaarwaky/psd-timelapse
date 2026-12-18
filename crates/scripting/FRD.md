@@ -15,7 +15,7 @@ PSD file → ScriptingOrchestrator::execute()
 
 `ScriptingOrchestrator` is the only production agent entrypoint. `ScriptingContainer` wires `CapabilitiesPsdAdapter`, `CapabilitiesLayerClassifier`, `CapabilitiesTimelineCalculator`, `CapabilitiesManifestWriter`, and `ScriptingCapability` into `ScriptingOrchestrator` for default composition, while L2/L3 composition roots may also inject custom protocols via `build_scripting_orchestrator(...)`, `ScriptingCapability::new(...)`, and `ScriptingOrchestrator::new(...)`.
 
-The former Python implementation and external parity baseline are no longer available. Frozen assertions in `tests/acceptance_manifest_schema.rs` are the current baseline, not proof of parity for untested inputs.
+The former Python implementation and external parity baseline are no longer available. Frozen assertions in `the scripting acceptance suite` are the current baseline, not proof of parity for untested inputs.
 
 ## Functional Requirements
 
@@ -51,7 +51,7 @@ The former Python implementation and external parity baseline are no longer avai
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
-| FR-SCRIPTING-001 | Read and validate `fixtures/*.psd` | Dimensions, layer counts and manifest fields match the frozen assertions in `tests/acceptance_manifest_schema.rs`; negative paths are covered separately |
+| FR-SCRIPTING-001 | Read and validate `fixtures/*.psd` | Dimensions, layer counts and manifest fields match the frozen assertions in `the scripting acceptance suite`; negative paths are covered separately |
 
 #### Metric
 
@@ -99,7 +99,7 @@ The former Python implementation and external parity baseline are no longer avai
 
 | Target Metric | Value |
 |---------------|-------|
-| Classification parity | 100% match with the classification assertions in `tests/acceptance_manifest_schema.rs` (coverage limited to asserted cases) |
+| Classification parity | 100% match with the classification assertions in `the scripting acceptance suite` (coverage limited to asserted cases) |
 
 ### FR-SCRIPTING-003: Calculate sequential timing
 
@@ -162,7 +162,7 @@ The former Python implementation and external parity baseline are no longer avai
 | Protocol | `IManifestWriterProtocol` |
 | Method | `create_scripting_manifest` |
 | Input | PSD path, frame rate, total frames, layer metadata, animation type, source direction, visible range, and timing. |
-| Output | JSON manifest file matching the schema asserted in `tests/acceptance_manifest_schema.rs`. |
+| Output | JSON manifest file matching the schema asserted in `the scripting acceptance suite`. |
 | Error | Return `ScriptingError::ScriptingManifest` on serialization or write failure. |
 | Event | None |
 
@@ -170,7 +170,7 @@ The former Python implementation and external parity baseline are no longer avai
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
-| FR-SCRIPTING-004 | Serialize and write manifests for `fixtures/*.psd` | JSON schema and asserted field values match the frozen values in `tests/acceptance_manifest_schema.rs` |
+| FR-SCRIPTING-004 | Serialize and write manifests for `fixtures/*.psd` | JSON schema and asserted field values match the frozen values in `the scripting acceptance suite` |
 
 #### Metric
 
