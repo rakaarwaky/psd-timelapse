@@ -11,7 +11,8 @@ use psd_compositor::taxonomy_compositor_scene_vo::{
     Scale3, SceneLayer, SceneLayerKind, SceneTransform, Vector3,
 };
 use psd_compositor::taxonomy_compositor_vo::{
-    CanvasRect, CompositedSceneVO, ProgressCallback, ScreenSpaceTransform,
+    CanvasRect, CompositedSceneVO, CompositorOperationVO, CompositorRequestVO, ProgressCallback,
+    ScreenSpaceTransform,
 };
 use psd_scripting::build_scripting_orchestrator;
 use psd_scripting::{

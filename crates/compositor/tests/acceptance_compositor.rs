@@ -1,7 +1,6 @@
 //! Acceptance tests for `psd-compositor` frame streaming over the aggregate seam.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use image::RgbaImage;
@@ -65,7 +64,7 @@ fn synthetic_scene(total_frames: u32, work_dir: &std::path::Path) -> CompositedS
 
     CompositedSceneVO {
         source_path: work_dir.join("synthetic.psd"),
-        work_dir: work_dir.clone(),
+        work_dir: work_dir.to_path_buf(),
         ecproj_path: work_dir.join("psd-timelapse.ecproj"),
         scripting_manifest_path: work_dir.join("scripting-manifest.json"),
         output_size: (128, 128),

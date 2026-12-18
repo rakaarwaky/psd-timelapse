@@ -5,7 +5,8 @@ use std::path::PathBuf;
 use psd_compositor::taxonomy_compositor_scene_vo::{
     CameraState, Scale3, SceneFrame, SceneLayer, SceneLayerKind, SceneTransform, Vector3,
 };
-use psd_compositor::{load_psd_root_layers, render_scene_software};
+use psd_compositor::load_psd_root_layers;
+use psd_compositor::utility_software_rasterizer::render_scene_software;
 
 #[test]
 fn e2e_rasterize_fixture_simple_layers_produces_non_empty_pixels() {

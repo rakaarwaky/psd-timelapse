@@ -8,7 +8,8 @@ use psd_compositor::taxonomy_compositor_scene_vo::{
     CameraState, Scale3, SceneFrame, SceneLayer, SceneLayerKind, SceneTransform, Vector3,
 };
 use psd_compositor::taxonomy_compositor_vo::{CompositorOperationVO, CompositorRequestVO};
-use psd_compositor::{CompositorContainer, load_psd_root_layers, render_scene_software};
+use psd_compositor::utility_software_rasterizer::render_scene_software;
+use psd_compositor::{CompositorContainer, load_psd_root_layers};
 use psd_scripting::build_scripting_orchestrator;
 use psd_scripting::{
     CapabilitiesLayerClassifier, CapabilitiesManifestWriter, CapabilitiesPsdAdapter,

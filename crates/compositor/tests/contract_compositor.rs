@@ -6,10 +6,13 @@ use psd_animator::build_animator_orchestrator;
 use psd_compositor::taxonomy_compositor_scene_vo::{
     CameraState, SceneFrame, SceneLayer, SceneLayerKind, SurfaceImageResolver,
 };
-use psd_compositor::taxonomy_compositor_vo::{CompositorOperationVO, CompositorRequestVO};
-use psd_compositor::{CompositorContainer, render_scene_software};
-use psd_shared::taxonomy_pipeline_state_vo::PipelineStage;
+use psd_compositor::taxonomy_compositor_vo::{
+    CompositorOperationVO, CompositorRequestVO,
+};
+use psd_compositor::utility_software_rasterizer::render_scene_software;
+use psd_compositor::CompositorContainer;
 use psd_scripting::build_scripting_orchestrator;
+use psd_shared::taxonomy_pipeline_state_vo::PipelineStage;
 use psd_scripting::{
     CapabilitiesLayerClassifier, CapabilitiesManifestWriter, CapabilitiesPsdAdapter,
     CapabilitiesTimelineCalculator,

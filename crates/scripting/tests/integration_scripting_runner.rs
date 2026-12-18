@@ -275,25 +275,6 @@ impl ILayerClassifierProtocol for StubClassifier {
     }
 }
 
-struct StubEmptyPsdInput;
-
-impl IPsdInputProtocol for StubEmptyPsdInput {
-    fn validate_psd(&self, _file_path: &PsdFilePathVO) -> Result<(), ScriptingError> {
-        Ok(())
-    }
-
-    fn get_psd_info(&self, _file_path: &PsdFilePathVO) -> Result<PsdInfoVO, ScriptingError> {
-        Ok(PsdInfoVO::default())
-    }
-
-    fn load_psd_for_input(
-        &self,
-        _file_path: &PsdFilePathVO,
-    ) -> Result<Vec<LayerVO>, ScriptingError> {
-        Ok(Vec::new())
-    }
-}
-
 #[test]
 fn integration_stub_classifier_defaults_empty_motion_alternates_and_rejects_invalid_motion() {
     // Empty motion defaults to "vertical" and empty source_direction triggers alternation.
