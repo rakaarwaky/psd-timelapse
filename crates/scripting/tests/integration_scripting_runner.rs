@@ -47,7 +47,7 @@ fn make_layer(name: &str, id: &str, z_layer: ZLayer) -> LayerVO {
 fn integration_aggregate_executes_all_six_operations() {
     let container = ScriptingContainer::new();
     let orchestrator = container.orchestrator();
-    let psd = fixture_vo("sycan-front-shirt.psd");
+    let psd = fixture_vo("fixture-simple.psd");
 
     // 1. ValidatePsd
     let validate_resp = orchestrator

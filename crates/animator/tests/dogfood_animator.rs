@@ -86,6 +86,6 @@ fn dogfood_silk_ease_is_exported_for_compositor() {
 
 #[test]
 fn dogfood_full_pipeline_with_fixture_manifest() {
-    let manifest = build_scripting_manifest("sycan-pants.psd");
+    let manifest = build_scripting_manifest("fixture-simple.psd");
     assert!(!manifest.layers.is_empty());
 }

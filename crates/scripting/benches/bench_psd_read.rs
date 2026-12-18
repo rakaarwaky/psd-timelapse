@@ -39,7 +39,7 @@ fn bench_case<F: FnMut() -> usize>(name: &str, warmup: usize, iterations: usize,
 }
 
 fn main() {
-    let fixtures = ["sycan-pants.psd", "sycan-front-shirt.psd", "fx-hoodie.psd"];
+    let fixtures = ["fixture-simple.psd", "fixture-complex.psd"];
     for fixture in fixtures {
         let path = fixture_path(fixture);
         assert!(

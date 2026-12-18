@@ -19,7 +19,7 @@ fn fixture_vo(name: &str) -> PsdFilePathVO {
 fn e2e_scripting_full_request_lifecycle() {
     let container = ScriptingContainer::new();
     let orchestrator = container.orchestrator();
-    let psd = fixture_vo("sycan-front-shirt.psd");
+    let psd = fixture_vo("fixture-simple.psd");
 
     let info = orchestrator
         .execute(ScriptingRequestVO::validate_psd(psd.clone()))

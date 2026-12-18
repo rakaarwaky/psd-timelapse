@@ -123,53 +123,53 @@ fn unit_adapter_reads_real_fixtures_and_invalidates_cache_on_mtime_change() {
     let adapter = CapabilitiesPsdAdapter::new();
 
     let shirt_info = adapter
-        .get_psd_info(&fixture_vo("sycan-front-shirt.psd"))
-        .expect("sycan-front-shirt info");
+        .get_psd_info(&fixture_vo("fixture-simple.psd"))
+        .expect("fixture-simple info");
     assert!(shirt_info.has_layers);
     assert_eq!(shirt_info.width, 1500);
     assert_eq!(shirt_info.height, 1500);
-    assert_eq!(shirt_info.top_level_count, 5);
-    assert_eq!(shirt_info.layer_count, 5);
+    assert_eq!(shirt_info.top_level_count, 3);
+    assert_eq!(shirt_info.layer_count, 3);
 
     let first_layers = adapter
-        .load_psd_for_input(&fixture_vo("sycan-front-shirt.psd"))
+        .load_psd_for_input(&fixture_vo("fixture-simple.psd"))
         .expect("first load");
     let second_layers = adapter
-        .load_psd_for_input(&fixture_vo("sycan-front-shirt.psd"))
+        .load_psd_for_input(&fixture_vo("fixture-simple.psd"))
         .expect("cached load");
     assert_eq!(first_layers, second_layers);
-    assert_eq!(first_layers.len(), 5);
+    assert_eq!(first_layers.len(), 3);
     assert_eq!(first_layers[0].z_layer, ZLayer::Bottom);
     assert_eq!(first_layers[1].z_layer, ZLayer::Middle);
-    assert_eq!(first_layers[4].z_layer, ZLayer::Topmost);
+    assert_eq!(first_layers[2].z_layer, ZLayer::Topmost);
 
     // Verify cache invalidation when a file at the same path is overwritten with a newer mtime.
     let dir = tempfile::tempdir().expect("tempdir");
     let target = dir.path().join("mutable.psd");
-    std::fs::copy(fixture_path("sycan-pants.psd"), &target).expect("copy pants");
+    std::fs::copy(fixture_path("fixture-complex.psd"), &target).expect("copy complex");
     let target_vo = PsdFilePathVO::new(target.to_string_lossy().into_owned());
     assert_eq!(
         adapter
             .load_psd_for_input(&target_vo)
             .expect("load 1")
             .len(),
-        1
+        19
     );
 
     std::thread::sleep(std::time::Duration::from_millis(20));
-    std::fs::copy(fixture_path("sycan-front-shirt.psd"), &target).expect("overwrite shirt");
+    std::fs::copy(fixture_path("fixture-simple.psd"), &target).expect("overwrite simple");
     assert_eq!(
         adapter
             .load_psd_for_input(&target_vo)
             .expect("load 2")
             .len(),
-        5
+        3
     );
 }
 
 #[test]
 fn unit_craft_psd_rgba8_hashes_are_deterministic_across_fixtures() {
-    for name in ["sycan-pants.psd", "sycan-front-shirt.psd", "fx-hoodie.psd"] {
+    for name in ["fixture-simple.psd", "fixture-complex.psd"] {
         let bytes = std::fs::read(fixture_path(name)).expect("read fixture");
         let first_hashes = hash_fixture_rgba8(&bytes);
         let second_hashes = hash_fixture_rgba8(&bytes);
