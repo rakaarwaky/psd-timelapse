@@ -3,15 +3,13 @@
 //! AES707: request envelopes carry VO payload fields and expose a named
 //! constructor per verb so callers never build the struct by hand.
 
-use std::fmt;
-
 use std::collections::HashMap;
 
 use psd_shared::taxonomy_common_vo::Rect2D;
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 use serde::{Deserialize, Serialize};
 
-use crate::taxonomy_scripting_vo::{LayerVO, ManifestContextVO, PsdInfoVO, StageProgressCallback, TimelineConfigVO};
+use crate::taxonomy_scripting_vo::{LayerVO, ManifestContextVO, StageProgressCallback, TimelineConfigVO};
 use crate::taxonomy_scripting_entity::TimelineEntity;
 /// Request verbs the Scripting aggregate dispatches on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]

@@ -6,11 +6,9 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use psd_shared::taxonomy_common_vo::{BlendMode, Bounds, Opacity, Rect2D};
-use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 use serde::{Deserialize, Serialize};
 
 use crate::taxonomy_scripting_constant::{DEFAULT_FPS, HOLD_AFTER_REVEAL_SECONDS};
-use crate::taxonomy_scripting_entity::TimelineEntity;
 
 /// Z-order layer position in the compositor stack.
 #[derive(

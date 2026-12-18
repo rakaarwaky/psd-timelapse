@@ -25,8 +25,6 @@ pub mod taxonomy_compositor_cache_vo;
 pub mod taxonomy_compositor_constant;
 pub mod taxonomy_compositor_error;
 pub mod taxonomy_compositor_preparation_vo;
-pub mod taxonomy_compositor_request;
-pub mod taxonomy_compositor_response;
 pub mod taxonomy_compositor_scene_vo;
 pub mod taxonomy_compositor_vo;
 pub mod taxonomy_compositor_warp_vo;
@@ -72,8 +70,6 @@ pub use taxonomy_compositor_scene_vo::{
     SurfaceImageResolver, Vector3,
 };
 pub use taxonomy_compositor_preparation_vo::ProgressCallback;
-pub use taxonomy_compositor_request::{CompositorOperationVO, CompositorRequestVO};
-pub use taxonomy_compositor_response::CompositorResponseVO;
 pub use taxonomy_compositor_vo::{
     CameraMotion, CameraTimeline, CanvasMapping, CanvasRect, CompositedSceneVO,
     InteractionFrameContext, InteractionSpriteVO, LayerName, RootLayerRecord,

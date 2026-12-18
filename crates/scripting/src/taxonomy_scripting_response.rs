@@ -3,10 +3,7 @@
 //! AES708: response envelopes carry VO payload fields and expose extractor
 //! methods so callers read a specific outcome without matching the enum.
 
-use std::fmt;
-
 use psd_shared::taxonomy_path_vo::ManifestPathVO;
-use serde::{Deserialize, Serialize};
 
 use crate::taxonomy_scripting_request::ScriptingOperationVO;
 use crate::taxonomy_scripting_vo::{LayerClassificationVO, LayerVO, PsdInfoVO};
