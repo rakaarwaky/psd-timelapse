@@ -387,7 +387,7 @@ fn keyframe_from_camera_state(
         0.0,
         clamped_zoom,
     )
-    .unwrap_or_else(|_| CameraKeyframe {
+    .unwrap_or(CameraKeyframe {
         frame_index,
         pan_x: camera_state.target.x,
         pan_y: camera_state.target.y,

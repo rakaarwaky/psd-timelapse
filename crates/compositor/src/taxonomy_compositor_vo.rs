@@ -177,6 +177,21 @@ pub struct RootLayerRecord {
     pub display_name: String,
 }
 
+/// EffectCraft layer or camera id value object.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+pub struct LayerId {
+    /// Opaque EffectCraft id.
+    pub value: String,
+}
+
+impl LayerId {
+    /// Construct a `LayerId`.
+    #[must_use]
+    pub const fn new(value: String) -> Self {
+        Self { value }
+    }
+}
+
 /// Human-readable layer name value object.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub struct LayerName {

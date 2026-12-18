@@ -59,7 +59,7 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
     fn apply_camera_keyframes_from_manifest(
         &self,
         ecproj_path: &Path,
-        camera_layer_id: u32,
+        camera_layer_id: LayerId,
         manifest_path: &Path,
         fps: f64,
     ) -> Result<usize, CompositorDomainError> {
@@ -79,7 +79,7 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
                 )
             })?;
 
-        let layer_id_str = camera_layer_id.value.clone();
+        let layer_id_str = camera_layer_id.value;
         let mut applied = 0usize;
 
         for entry in entries {

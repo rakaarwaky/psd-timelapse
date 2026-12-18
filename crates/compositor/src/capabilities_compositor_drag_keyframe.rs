@@ -204,7 +204,6 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
     }
 
     /// Locate cursor.png in shared assets.
-    #[must_use]
     pub fn locate_cursor_asset() -> Result<PathBuf, CompositorDomainError> {
         let candidates = [
             PathBuf::from("crates/shared/assets/cursor.png"),

@@ -4,11 +4,7 @@
 
 ## Feature Overview
 
-`psd-compositor` (L2 feature member) reads the scripting and animator manifests produced upstream and converts one extracted PSD document into an EffectCraft composition. It creates a vertical 1080×1920 composition, imports the PSD or any supported media with layer-size mapping, shifts layers on the timeline, applies all keyframes from the animator manifest (opacity, position, rotation, scale, brush, and drag), imports reusable cursor and brush overlay assets, applies their keyframes, and creates a 3D camera with zoom and follow-track keyframes. Every step runs through the EffectCraft CLI (`file.import`, `prop.addKey`, `prop.toggleAnimation`, `comp.addCamera`, `layer.replaceSource`, and related commands) and saves into a single `.ecproj` that `effectcraft-cli render` consumes.
-
-`CompositorOrchestrator` exposes the single `CompositorAggregate::execute` entry point and delegates per-stage verbs to `CompositorCapability` (`ICompositorProtocol`).
-
-Compositing reuses shared overlay assets from the workspace asset set, importing each once per run so cursor and brush overlays are referenced across multiple keyframes and frame indices rather than per frame.
+`psd-compositor`reads the scripting, brush, drag, camera, manifests produced upstream and converts one extracted PSD document into an EffectCraft composition. It creates a vertical 1080×1920 composition, imports the PSD  with layer-size mapping, shifts layers on the timeline, applies all keyframes from the animator manifest (opacity, position, rotation, scale), imports reusable cursor and brush overlay assets, applies their keyframes, and creates a 3D camera with zoom and follow-track keyframes. Every step runs through the EffectCraft CLI commands and saves into a single `.ecproj` that `effectcraft-cli render` consumes.
 
 ## Functional Requirements
 

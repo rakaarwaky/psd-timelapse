@@ -11,6 +11,10 @@ use serde::{Deserialize, Serialize};
 /// Progress callback reporting `(done, total, layer_id)` to the caller.
 pub type ProgressCallback = for<'a> fn(i64, i64, &'a str);
 
+/// Map from layer id to native scene bounds plus RGBA image pixels.
+pub type LayerImageMap = HashMap<String, ((u32, u32, u32, u32), std::sync::Arc<image::RgbaImage>);
+
+
 /// Frame number index in timeline.
 #[derive(
     Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,

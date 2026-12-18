@@ -14,6 +14,7 @@ use psd_shared::{Vector3, as_float};
 use serde_json::Value;
 
 use crate::taxonomy_animator_camera_vo::{CameraState, CameraTimeline};
+use crate::taxonomy_animator_vo::LayerImageMap;
 use crate::taxonomy_animator_canvas_vo::CameraFramingConfig;
 use crate::taxonomy_animator_constant::{
     CAMERA_FOLLOW_THROUGH_FRAMES, CAMERA_ZOOM_MAX, CAMERA_ZOOM_MIN, OUTRO_CAMERA_DRIFT_MAX,
@@ -50,7 +51,7 @@ pub fn manifest_motion_keyframe(animator_layer: &Value, frame_index: usize) -> O
 #[must_use]
 pub fn camera_target_for_layer(
     manifest_layer: &Value,
-    layer_images: &HashMap<String, ((u32, u32, u32, u32), Arc<RgbaImage>)>,
+    layer_images: &LayerImageMap,
     animator_layers: &HashMap<String, Value>,
     frame_index: usize,
     scene_size: (u32, u32),
@@ -220,7 +221,7 @@ fn layer_transition_weights(
 #[must_use]
 pub fn compute_frame_camera_state(
     manifest_layers: &[Value],
-    layer_images: &HashMap<String, ((u32, u32, u32, u32), Arc<RgbaImage>)>,
+    layer_images: &LayerImageMap,
     animator_layers: &HashMap<String, Value>,
     frame_index: usize,
     framing: &CameraFramingConfig,

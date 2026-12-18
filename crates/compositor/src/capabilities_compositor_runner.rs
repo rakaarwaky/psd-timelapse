@@ -369,7 +369,7 @@ impl CompositorCapability {
                 (0.0, 0.0, 1080.0, 1920.0),
                 1.0,
             )
-            .unwrap_or_else(|_| ScreenSpaceTransform {
+            .unwrap_or(ScreenSpaceTransform {
                 source_bounds: (0.0, 0.0, 1080.0, 1920.0),
                 safe_rect: (0.0, 0.0, 1080.0, 1920.0),
                 pixels_per_scene: 1.0,
@@ -550,7 +550,7 @@ impl CompositorCapability {
         );
         scene
             .validate()
-            .map_err(|msg| CompositorDomainError::Validation(msg))?;
+            .map_err(CompositorDomainError::Validation)?;
         Ok(scene)
     }
 }
