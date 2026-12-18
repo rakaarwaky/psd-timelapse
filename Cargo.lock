@@ -971,6 +971,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "psd-cli"
+version = "0.1.0"
+dependencies = [
+ "psd-animator",
+ "psd-compositor",
+ "psd-job",
+ "psd-scripting",
+ "psd-shared",
+ "psd-workspace",
+ "serde_json",
+ "thiserror",
+ "uuid",
+]
+
+[[package]]
 name = "psd-compositor"
 version = "0.1.0"
 dependencies = [
@@ -986,6 +1001,17 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tracing",
+]
+
+[[package]]
+name = "psd-job"
+version = "0.1.0"
+dependencies = [
+ "psd-shared",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "uuid",
 ]
 
 [[package]]
@@ -1020,6 +1046,16 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "psd-workspace"
+version = "0.1.0"
+dependencies = [
+ "psd-shared",
+ "serde",
+ "thiserror",
  "uuid",
 ]
 

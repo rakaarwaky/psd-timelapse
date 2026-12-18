@@ -6,8 +6,7 @@
 - Crate tests: unit, contract, integration, e2e, dogfood, smoke, and
 acceptance suites live in `crates/<name>/tests/`; benches live in
 `crates/<name>/benches/` (report-only perf gate, see below)
-- End-to-End Rendering: executed directly via CLI tool
-(`psd-timelapse job run fixtures/<file>.psd`)
+- End-to-End Rendering: executed directly via CLI tool (`./target/debug/psd-timelapse job run fixtures/<file>.psd`)
 - P0 acceptance is end-to-end: one `.psd` in, one `.mp4` out, through the
 sequential controller
 
@@ -27,8 +26,12 @@ sequential controller
 ## Commands
 
 ```bash
-# Build once, then run CLI commands against the built binary
-cargo build --workspace
+# Run all crate test suites
+cargo test --workspace
+
+# Lint & type check (matches the ci.yml rust job)
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
 
 # CLI End-to-End Render Test
 ./target/debug/psd-timelapse job run fixtures/fixture-simple.psd

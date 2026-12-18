@@ -492,12 +492,13 @@ AI agents frequently make this mistake: do NOT create `surface/`, `taxonomy/`, `
 
 ```text
 project-root/
-├── crates/
+├── crates|packages|modules/
 │   ├── shared/
 │   ├── <feature-a>/
 │   ├── <feature-b>/
-│   └── <surface-a>/
-├── Cargo.toml
+│   ├── <surface-a>/
+│   └── <surface-b>/
+├── Cargo.toml / package.json / pyproject.toml
 ```
 
 ### Member Types
