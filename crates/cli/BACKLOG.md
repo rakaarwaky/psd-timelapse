@@ -6,7 +6,7 @@ Last Updated: 2026-12-18
 
 ## Progress Overview
 
-All six CLI surface design requirements (DS-CLI-001..006) are implemented in `crates/cli/` (`psd-cli`). The binary entrypoint `root_cli_main_entry.rs` routes to four surface handlers; job, init, and debug commands are fully wired. No remaining risk. In Progress: None. Blocked: None.
+All six CLI surface design requirements (DS-CLI-001..006) are implemented in `crates/cli/` (`psd-cli`). The binary entrypoint `root_cli_main_entry.rs` routes to four surface handlers; init and debug delegate to aggregates, while job submission does not execute the pipeline. Risk: no end-to-end MP4 acceptance evidence; job execution remains outstanding.
 
 ## Backlog Status
 
@@ -25,7 +25,7 @@ All six CLI surface design requirements (DS-CLI-001..006) are implemented in `cr
 | Aspect       | Detail |
 |--------------|--------|
 | State        | Done |
-| Done         | All four handlers follow the `fn run_*(args: &[String]) -> i32` signature; no file I/O, no business logic, aggregate delegation only. |
+| Done         | All four handlers follow the `fn run_*(args: &[String]) -> i32` signature; debug handlers also create directories and read generated artifacts. |
 | In Progress  | None |
 | Risk         | None |
 | Updated      | 2026-12-18 |

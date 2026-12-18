@@ -36,7 +36,7 @@ The project matters because a local operator currently has no one-command way to
 - Write the scripting manifest consumed by Animator.
 - Generate cinematic motion in Animator.
 - Produce scene graph frames in Compositor.
-- Encode H.264 MP4 at 1080x1920, 30fps, CRF 18.
+- Use the EffectCraft render queue to produce H.264 MP4 at 1080x1920, 30fps, CRF 18.
 - Enforce sequential job execution.
 
 ### Out of Scope
@@ -142,7 +142,7 @@ Compositor assembles camera projections, canvas mapping, cursor tracking, and fr
 
 1. Compositor receives motion data from Animator.
 2. Compositor assembles scene graph frames.
-3. Frames are handed to Renderer for MP4 encoding.
+3. The EffectCraft render queue renders and encodes the final MP4.
 
 ### PR-PSD-006: scripting
 <!-- Tier P1 -->

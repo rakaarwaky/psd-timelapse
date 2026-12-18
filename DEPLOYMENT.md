@@ -8,7 +8,8 @@ Linux (XDG spec), not as a hosted service. Hosting/SaaS is P3 and out of scope.
 - Linux
 - Rust ≥ 1.95 (`rustc --version`; edition 2024) — installed via
   [rustup](https://rustup.rs/); the toolchain is owned by cargo
-- FFmpeg (H.264 encoding): `ffmpeg`/`ffprobe` on PATH
+- EffectCraft CLI on PATH for compositor operations. The planned EffectCraft render queue integration is not yet implemented.
+- `ffprobe` is optional for independently inspecting a produced MP4; it is not used for encoding by this project.
 - EGL/GL capable GPU **or** software fallback (needs `libegl1`, `libgl1`)
 
 ## 2. Install (automated, XDG-strict)
@@ -55,18 +56,13 @@ state/log ~/.local/state/psd-timelapse/
 
 ```bash
 psd-timelapse --help
-psd-timelapse job run fixtures/fixture-simple.psd
-# queues the render and prints the job id and output path;
-# the output .mp4 lands under ~/.local/share/psd-timelapse/<stem>-<ts>/
-ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,pix_fmt \
-  -of default=nw=1 ~/check.mp4                                     # h264 1080x1920 yuv420p
+psd-timelapse debug scripting fixtures/fixture-simple.psd
 ```
 
-This smoke test uses `fixtures/fixture-simple.psd`, the smallest shipped
-fixture. The CI end-to-end acceptance render in `TEST.md` uses the remaining
-fixtures (corrupt/empty reject paths plus the complex fixture). The split is
-deliberate: this section proves an install works, `TEST.md` proves the
-documented acceptance path.
+This checks the installed CLI and scripting stage only. An end-to-end MP4
+smoke test is blocked: `job run` currently records a queued job but does not
+execute a render. The target output location is the XDG data directory; the
+current implementation still derives a path next to the input.
 
 ## 4. CLI usage
 
@@ -112,7 +108,6 @@ the binary is a no-op if the binary is unchanged.
 
 ## 7. Operational limits
 
-- **One active render job**; concurrent starts are rejected with
-  `ACTIVE_JOB_CONFLICT` by design (PRD reliability requirement).
+- The intended policy is FIFO queueing with at most one Running job. Execution and cross-process concurrency control are not yet implemented.
 - Determinism contract: same PSD + config + seed ⇒ same MP4. Do not enable
   non-deterministic encoder presets in production configs.
