@@ -8,6 +8,7 @@ use std::process::{Command, Stdio};
 
 use crate::contract_compositor_protocol::ICompositorEffectcraftCameraProtocol;
 use crate::taxonomy_compositor_error::CompositorDomainError;
+use crate::taxonomy_compositor_vo::LayerId;
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
 
@@ -18,7 +19,7 @@ pub struct CapabilitiesCompositorEffectcraftCamera;
 // ─── Block 2: Module Contract ────────────────────────────────────────────────
 
 impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftCamera {
-    fn add_camera(&self, ecproj_path: &Path) -> Result<u32, CompositorDomainError> {
+    fn add_camera(&self, ecproj_path: &Path) -> Result<LayerId, CompositorDomainError> {
         let result = self.run_effectcraft(
             ecproj_path,
             &[
@@ -28,15 +29,15 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
                 "{\"name\": \"Main Camera\", \"preset\": \"50mm\"}",
             ],
         )?;
-        result
+        let id = result
             .get("id")
             .and_then(|v| v.as_u64())
-            .map(|id| id as u32)
             .ok_or_else(|| {
                 CompositorDomainError::Validation(
                     "EffectCraft layer.newCamera returned no layer id".to_owned(),
                 )
-            })
+            })?;
+        Ok(LayerId::new(id.to_string()))
     }
 
     fn apply_camera_keyframe(
@@ -77,7 +78,7 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
                 "camera_keyframes array not found in camera-manifest.json".to_owned(),
             ))?;
 
-        let layer_id_str = camera_layer_id.to_string();
+        let layer_id_str = camera_layer_id.value.clone();
         let mut applied = 0usize;
 
         for entry in entries {

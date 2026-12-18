@@ -1,23 +1,25 @@
 //! Stateless camera targeting, dynamic zoom, and 3D plane anchoring.
 //!
-//! Mirrors `modules/compositor/src/utility_camera_framing.py`. Utility files
-//! import taxonomy only (AES201 scope #5) — the `silk_ease` curve is passed
-//! in as a parameter by the composing capability, matching the Python shape
-//! (`ease` parameter, not a sibling-utility import).
+//! Camera projection functions are re-exported from `psd_animator::utility_animator_camera_projection`
+//! as the canonical implementation (AES404: utilities are stateless and not duplicated).
+//! Compositor-only scene helpers remain local.
 
 use std::collections::HashMap;
 
+use psd_animator::utility_animator_camera_projection::{
+    camera_target_for_layer, compute_frame_camera_state, layer_transition_weights,
+    manifest_motion_keyframe, spring_progress, world_anchor_for_output_point,
+    world_to_output_point,
+};
 use psd_scripting::taxonomy_scripting_constant::{INTRO_DURATION, INTRO_ZOOM_DURATION};
-use serde_json::Value;
 
-use crate::taxonomy_compositor_cache_vo::as_float;
 use crate::taxonomy_compositor_constant::{
     CAMERA_FOLLOW_THROUGH_FRAMES, CAMERA_ZOOM_MAX, CAMERA_ZOOM_MIN, OUTRO_CAMERA_DRIFT_MAX,
     OUTRO_CAMERA_LEAD_FRAMES, OUTRO_CAMERA_RESIDUAL_ZOOM, OUTRO_CAMERA_SETTLE_FRAMES,
     SENSOR_HEIGHT_MM,
 };
 use crate::taxonomy_compositor_scene_vo::{CameraState, SceneLayer, Vector3};
-use crate::taxonomy_compositor_vo::{CameraFramingConfig, CameraTimeline, clean_layer_name};
+use crate::taxonomy_compositor_vo::CameraFramingConfig;
 use crate::taxonomy_design_mockup_vo::LayerImageMap;
 
 /// Select the nearest Animator motion keyframe at a frame, clamped to range.

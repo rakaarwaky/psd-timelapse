@@ -58,6 +58,8 @@ impl ICompositorEffectcraftDragKeyframeProtocol for CapabilitiesCompositorEffect
     }
 }
 
+// ─── Block 3: Module Helpers ─────────────────────────────────────────────────
+
 impl CapabilitiesCompositorEffectcraftDragKeyframe {
     /// Construct the capability.
     #[must_use]
@@ -208,5 +210,3 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
         ))
     }
 }
-
-// ─── Block 3: Module Helpers ─────────────────────────────────────────────────

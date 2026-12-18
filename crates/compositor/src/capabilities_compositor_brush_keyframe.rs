@@ -36,6 +36,8 @@ impl ICompositorEffectcraftBrushKeyframeProtocol for CapabilitiesCompositorEffec
     }
 }
 
+// ─── Block 3: Module Helpers ────────────────────────────────────────────────
+
 impl CapabilitiesCompositorEffectcraftBrushKeyframe {
     /// Construct the capability.
     #[must_use]
@@ -263,8 +265,6 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
         })
     }
 }
-
-// ─── Block 3: Module Helpers ────────────────────────────────────────────────
 
 #[derive(Debug)]
 struct BrushLayerManifest {

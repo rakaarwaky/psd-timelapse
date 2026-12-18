@@ -14,6 +14,7 @@
 
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use psd_shared::taxonomy_pipeline_state_vo::PipelineStage;
+use crate::taxonomy_compositor_vo::LayerId;
 
 use crate::taxonomy_compositor_scene_vo::SceneFrame;
 use crate::taxonomy_compositor_vo::CompositedSceneVO;
@@ -234,7 +235,7 @@ pub trait ICompositorEffectcraftCameraProtocol: Send + Sync {
     /// # Errors
     ///
     /// Returns [`CompositorDomainError`] when the CLI invocation fails.
-    fn add_camera(&self, ecproj_path: &std::path::Path) -> Result<u32, CompositorDomainError>;
+    fn add_camera(&self, ecproj_path: &std::path::Path) -> Result<LayerId, CompositorDomainError>;
 
     /// Apply one camera keyframe (position/orientation/zoom).
     ///
@@ -259,7 +260,7 @@ pub trait ICompositorEffectcraftCameraProtocol: Send + Sync {
     fn apply_camera_keyframes_from_manifest(
         &self,
         ecproj_path: &std::path::Path,
-        camera_layer_id: u32,
+        camera_layer_id: LayerId,
         manifest_path: &std::path::Path,
         fps: f64,
     ) -> Result<usize, CompositorDomainError>;
