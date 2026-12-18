@@ -79,39 +79,6 @@ impl AnimatorAggregate for AnimatorOrchestrator {
                 Ok(AnimatorResponseVO::new(AnimatorOperationVO::Orchestrate)
                     .with_manifest_path(orch_path))
             }
-            AnimatorOperationVO::WriteManifest => {
-                let manifest = request.animator_manifest.clone().ok_or_else(|| {
-                    AnimatorDomainError::from(AnimatorError::new(
-                        "write_manifest requires animator_manifest",
-                    ))
-                })?;
-                let output_path = request.output_path.clone().ok_or_else(|| {
-                    AnimatorDomainError::from(AnimatorError::new(
-                        "write_manifest requires output_path",
-                    ))
-                })?;
-                let psd_path = request.psd_path.clone();
-                let manifest_path = self.manifest_writer.create_camera_manifest(
-                    &manifest,
-                    Some(&output_path),
-                    psd_path.as_ref(),
-                    None,
-                )?;
-                let _ = self.manifest_writer.create_brush_manifest(
-                    &manifest,
-                    Some(&output_path),
-                    psd_path.as_ref(),
-                    None,
-                );
-                let _ = self.manifest_writer.create_drag_manifest(
-                    &manifest,
-                    Some(&output_path),
-                    psd_path.as_ref(),
-                    None,
-                );
-                Ok(AnimatorResponseVO::new(AnimatorOperationVO::WriteManifest)
-                    .with_manifest_path(manifest_path))
-            }
         }
     }
 }

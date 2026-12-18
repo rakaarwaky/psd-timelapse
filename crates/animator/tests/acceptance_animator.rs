@@ -60,15 +60,15 @@ fn run_animator_manifest(
 ) -> (psd_animator::AnimatorManifestVO, String) {
     let container = AnimatorContainer::new();
     let orchestrate_path = write_scripting_manifest(dir, manifest);
-    let out = dir.join("animator-manifest.json");
-    let req = AnimatorRequestVO::new(AnimatorOperationVO::Orchestrate)
-        .with_manifest_path(orchestrate_path.clone())
-        .with_output_path(FilePath::from(out.clone()));
-    let resp = container.orchestrator().execute(req).expect("orchestrate");
-    let written = resp.manifest_path.expect("manifest_path");
-    let raw = std::fs::read_to_string(&written.value).expect("read animator manifest");
-    let animator =
-        psd_animator::AnimatorManifestVO::from_json(&raw).expect("deserialize animator manifest");
+    let read_req = AnimatorRequestVO::new(AnimatorOperationVO::ReadManifest)
+        .with_manifest_path(orchestrate_path.clone());
+    let read_resp = container.orchestrator().execute(read_req).expect("read");
+    let scripting = read_resp.scripting_manifest.expect("scripting manifest");
+    let calc_req = AnimatorRequestVO::new(AnimatorOperationVO::CalculateTimeline)
+        .with_scripting_manifest(scripting);
+    let calc_resp = container.orchestrator().execute(calc_req).expect("calculate");
+    let animator = calc_resp.animator_manifest.expect("animator manifest");
+    let raw = animator.to_json().expect("serialize animator manifest");
     (animator, raw)
 }
 

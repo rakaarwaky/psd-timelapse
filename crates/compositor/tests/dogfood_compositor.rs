@@ -94,7 +94,6 @@ fn dogfood_cancel_aborts_iter_frames_and_sets_cancelled_stage() {
         work_dir: dir.path().to_path_buf(),
         ecproj_path: dir.path().join("psd-timelapse.ecproj"),
         scripting_manifest_path: dir.path().join("s.json"),
-        animator_manifest_path: dir.path().join("a.json"),
         output_size: (64, 64),
         fps: 30.0,
         total_frames: 4,

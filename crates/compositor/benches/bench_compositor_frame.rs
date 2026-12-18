@@ -97,7 +97,6 @@ fn main() {
         work_dir: std::path::PathBuf::from("work"),
         ecproj_path: std::path::PathBuf::from("work/psd-timelapse.ecproj"),
         scripting_manifest_path: std::path::PathBuf::from("s.json"),
-        animator_manifest_path: std::path::PathBuf::from("a.json"),
         output_size: (256, 256),
         fps: 30.0,
         total_frames: 10,

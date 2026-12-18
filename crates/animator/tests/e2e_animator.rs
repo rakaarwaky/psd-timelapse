@@ -119,6 +119,8 @@ fn e2e_brush_animator_writes_valid_manifest() {
     let camera_manifest: serde_json::Value =
         serde_json::from_str(&raw).expect("parse camera manifest");
     assert!(camera_manifest.get("camera_keyframes").is_some());
+}
+
 #[test]
 fn e2e_drag_animator_writes_valid_manifest() {
     let dir = tempfile::tempdir().expect("tempdir");
