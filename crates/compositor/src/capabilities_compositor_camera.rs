@@ -29,14 +29,11 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
                 "{\"name\": \"Main Camera\", \"preset\": \"50mm\"}",
             ],
         )?;
-        let id = result
-            .get("id")
-            .and_then(|v| v.as_u64())
-            .ok_or_else(|| {
-                CompositorDomainError::Validation(
-                    "EffectCraft layer.newCamera returned no layer id".to_owned(),
-                )
-            })?;
+        let id = result.get("id").and_then(|v| v.as_u64()).ok_or_else(|| {
+            CompositorDomainError::Validation(
+                "EffectCraft layer.newCamera returned no layer id".to_owned(),
+            )
+        })?;
         Ok(LayerId::new(id.to_string()))
     }
 
@@ -66,17 +63,21 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
         manifest_path: &Path,
         fps: f64,
     ) -> Result<usize, CompositorDomainError> {
-        let content = std::fs::read_to_string(manifest_path)
-            .map_err(|e| CompositorDomainError::Validation(format!("Failed to read camera manifest: {e}")))?;
-        let value: serde_json::Value = serde_json::from_str(&content)
-            .map_err(|e| CompositorDomainError::Validation(format!("Invalid camera manifest JSON: {e}")))?;
+        let content = std::fs::read_to_string(manifest_path).map_err(|e| {
+            CompositorDomainError::Validation(format!("Failed to read camera manifest: {e}"))
+        })?;
+        let value: serde_json::Value = serde_json::from_str(&content).map_err(|e| {
+            CompositorDomainError::Validation(format!("Invalid camera manifest JSON: {e}"))
+        })?;
 
         let entries = value
             .get("camera_keyframes")
             .and_then(|v| v.as_array())
-            .ok_or_else(|| CompositorDomainError::Validation(
-                "camera_keyframes array not found in camera-manifest.json".to_owned(),
-            ))?;
+            .ok_or_else(|| {
+                CompositorDomainError::Validation(
+                    "camera_keyframes array not found in camera-manifest.json".to_owned(),
+                )
+            })?;
 
         let layer_id_str = camera_layer_id.value.clone();
         let mut applied = 0usize;
@@ -104,16 +105,19 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
                 ] {
                     if let Some(degrees) = rot.get(idx).and_then(|v| v.as_f64()) {
                         let radians = degrees * std::f64::consts::PI / 180.0;
-                        self.apply_camera_keyframe(ecproj_path, &layer_id_str, prop, time, radians)?;
+                        self.apply_camera_keyframe(
+                            ecproj_path,
+                            &layer_id_str,
+                            prop,
+                            time,
+                            radians,
+                        )?;
                     }
                 }
             }
 
             if let Some(pan) = entry.get("pan") {
-                for (idx, prop) in [
-                    ("x", "cameraPan[0]"),
-                    ("y", "cameraPan[1]"),
-                ] {
+                for (idx, prop) in [("x", "cameraPan[0]"), ("y", "cameraPan[1]")] {
                     if let Some(val) = pan.get(idx).and_then(|v| v.as_f64()) {
                         self.apply_camera_keyframe(ecproj_path, &layer_id_str, prop, time, val)?;
                     }
@@ -121,8 +125,20 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
             }
 
             if let Some(zoom) = entry.get("scale").and_then(|v| v.as_f64()) {
-                self.apply_camera_keyframe(ecproj_path, &layer_id_str, "transform.scale[0]", time, zoom)?;
-                self.apply_camera_keyframe(ecproj_path, &layer_id_str, "transform.scale[1]", time, zoom)?;
+                self.apply_camera_keyframe(
+                    ecproj_path,
+                    &layer_id_str,
+                    "transform.scale[0]",
+                    time,
+                    zoom,
+                )?;
+                self.apply_camera_keyframe(
+                    ecproj_path,
+                    &layer_id_str,
+                    "transform.scale[1]",
+                    time,
+                    zoom,
+                )?;
             }
 
             applied += 1;

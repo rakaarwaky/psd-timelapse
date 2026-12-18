@@ -23,7 +23,9 @@ pub struct CapabilitiesCompositorEffectcraftBrushKeyframe;
 
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
 
-impl ICompositorEffectcraftBrushKeyframeProtocol for CapabilitiesCompositorEffectcraftBrushKeyframe {
+impl ICompositorEffectcraftBrushKeyframeProtocol
+    for CapabilitiesCompositorEffectcraftBrushKeyframe
+{
     fn apply_brush_keyframes(
         &self,
         ecproj_path: &Path,
@@ -66,10 +68,10 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
     ) -> Result<u32, CompositorDomainError> {
         // 1) Parse brush-manifest.json
         let brush_layers = self.parse_brush_manifest(manifest_path)?;
-        
+
         // 2) Locate brush.png in shared assets
         let brush_asset = self.locate_brush_asset()?;
-        
+
         // 3) Import brush.png as a layer
         let brush_layer_id = importer.import_media(
             ecproj_path,
@@ -77,10 +79,10 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
             "image",
             true, // add to comp
         )?;
-        
+
         // 4) Enable switches (3D, motion blur)
         self.enable_brush_switches(ecproj_path, brush_layer_id)?;
-        
+
         // 5) Apply keyframes from manifest
         for brush_layer in &brush_layers {
             // Apply motion keyframes (position x, y)
@@ -101,7 +103,7 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
                     mk.y,
                 )?;
             }
-            
+
             // Apply brush keyframes (size and opacity)
             for bk in &brush_layer.brush_keyframes {
                 let time = bk.frame as f64 / fps;
@@ -130,27 +132,34 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
                 )?;
             }
         }
-        
+
         Ok(brush_layer_id)
     }
-    
-    fn parse_brush_manifest(&self, path: &Path) -> Result<Vec<BrushLayerManifest>, CompositorDomainError> {
-        let content = std::fs::read_to_string(path)
-            .map_err(|e| CompositorDomainError::Validation(format!("Failed to read brush manifest: {e}")))?;
-        let value: Value = serde_json::from_str(&content)
-            .map_err(|e| CompositorDomainError::Validation(format!("Invalid brush manifest JSON: {e}")))?;
-        
+
+    fn parse_brush_manifest(
+        &self,
+        path: &Path,
+    ) -> Result<Vec<BrushLayerManifest>, CompositorDomainError> {
+        let content = std::fs::read_to_string(path).map_err(|e| {
+            CompositorDomainError::Validation(format!("Failed to read brush manifest: {e}"))
+        })?;
+        let value: Value = serde_json::from_str(&content).map_err(|e| {
+            CompositorDomainError::Validation(format!("Invalid brush manifest JSON: {e}"))
+        })?;
+
         let layers = value
             .get("brush_layers")
             .and_then(|v| v.as_array())
-            .ok_or_else(|| CompositorDomainError::Validation("brush_layers array not found".to_owned()))?
+            .ok_or_else(|| {
+                CompositorDomainError::Validation("brush_layers array not found".to_owned())
+            })?
             .iter()
             .filter_map(|layer| self.parse_brush_layer(layer))
             .collect();
-        
+
         Ok(layers)
     }
-    
+
     fn parse_brush_layer(&self, layer: &Value) -> Option<BrushLayerManifest> {
         let motion_kfs = layer
             .get("motion_keyframes")
@@ -165,7 +174,7 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
                 ))
             })
             .collect();
-        
+
         let brush_kfs = layer
             .get("brush_keyframes")
             .and_then(|v| v.as_array())?
@@ -179,13 +188,13 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
                 ))
             })
             .collect();
-        
+
         Some(BrushLayerManifest {
             motion_keyframes: motion_kfs,
             brush_keyframes: brush_kfs,
         })
     }
-    
+
     fn locate_brush_asset(&self) -> Result<PathBuf, CompositorDomainError> {
         let candidates = [
             PathBuf::from("crates/shared/assets/brush.png"),
@@ -193,18 +202,18 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
             PathBuf::from("../shared/assets/brush.png"),
             PathBuf::from("./crates/shared/assets/brush.png"),
         ];
-        
+
         for candidate in candidates {
             if candidate.exists() {
                 return Ok(candidate);
             }
         }
-        
+
         Err(CompositorDomainError::Validation(
-            "brush.png not found in shared assets".to_owned()
+            "brush.png not found in shared assets".to_owned(),
         ))
     }
-    
+
     fn enable_brush_switches(
         &self,
         ecproj_path: &Path,
@@ -225,12 +234,14 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
                 "exec",
                 "layer.setSwitch",
                 "--params",
-                &format!("{{\"layers\": [{layer_id}], \"switch\": \"motionBlur\", \"value\": true}}"),
+                &format!(
+                    "{{\"layers\": [{layer_id}], \"switch\": \"motionBlur\", \"value\": true}}"
+                ),
             ],
         );
         Ok(())
     }
-    
+
     fn run_effectcraft(
         &self,
         ecproj_path: &Path,
@@ -246,7 +257,9 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .output()
-            .map_err(|e| CompositorDomainError::Validation(format!("Failed to spawn effectcraft-cli: {e}")))?;
+            .map_err(|e| {
+                CompositorDomainError::Validation(format!("Failed to spawn effectcraft-cli: {e}"))
+            })?;
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
             return Err(CompositorDomainError::Validation(format!(

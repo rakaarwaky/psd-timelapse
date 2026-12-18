@@ -13,8 +13,8 @@
 //! a fresh process.
 
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use psd_shared::taxonomy_pipeline_state_vo::PipelineStage;
 use crate::taxonomy_compositor_vo::LayerId;
+use psd_shared::taxonomy_pipeline_state_vo::PipelineStage;
 
 use crate::taxonomy_compositor_scene_vo::SceneFrame;
 use crate::taxonomy_compositor_vo::CompositedSceneVO;

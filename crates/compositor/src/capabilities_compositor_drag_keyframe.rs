@@ -128,16 +128,23 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
     }
 
     /// Parse drag-manifest.json into typed entries.
-    fn parse_drag_manifest(&self, path: &Path) -> Result<Vec<DragLayerEntry>, CompositorDomainError> {
-        let content = std::fs::read_to_string(path)
-            .map_err(|e| CompositorDomainError::Validation(format!("Failed to read drag manifest: {e}")))?;
-        let value: Value = serde_json::from_str(&content)
-            .map_err(|e| CompositorDomainError::Validation(format!("Invalid drag manifest JSON: {e}")))?;
+    fn parse_drag_manifest(
+        &self,
+        path: &Path,
+    ) -> Result<Vec<DragLayerEntry>, CompositorDomainError> {
+        let content = std::fs::read_to_string(path).map_err(|e| {
+            CompositorDomainError::Validation(format!("Failed to read drag manifest: {e}"))
+        })?;
+        let value: Value = serde_json::from_str(&content).map_err(|e| {
+            CompositorDomainError::Validation(format!("Invalid drag manifest JSON: {e}"))
+        })?;
 
         let layers = value
             .get("drag_layers")
             .and_then(|v| v.as_array())
-            .ok_or_else(|| CompositorDomainError::Validation("drag_layers array not found".to_owned()))?
+            .ok_or_else(|| {
+                CompositorDomainError::Validation("drag_layers array not found".to_owned())
+            })?
             .iter()
             .map(|layer| self.parse_drag_layer(layer))
             .collect::<Result<Vec<_>, CompositorDomainError>>()?;
@@ -149,7 +156,9 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
         let layer_id = layer
             .get("layer_id")
             .and_then(|v| v.as_str())
-            .ok_or_else(|| CompositorDomainError::Validation("drag layer missing layer_id".to_owned()))?
+            .ok_or_else(|| {
+                CompositorDomainError::Validation("drag layer missing layer_id".to_owned())
+            })?
             .to_owned();
 
         let name = layer
@@ -167,19 +176,21 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
         let drag_keyframes = layer
             .get("drag_keyframes")
             .and_then(|v| v.as_array())
-            .ok_or_else(|| CompositorDomainError::Validation("drag_keyframes array not found".to_owned()))?
+            .ok_or_else(|| {
+                CompositorDomainError::Validation("drag_keyframes array not found".to_owned())
+            })?
             .iter()
             .map(|kf| {
                 Ok(DragKeyframeEntry {
-                    frame: kf.get("frame")
-                        .and_then(|v| v.as_u64())
-                        .ok_or_else(|| CompositorDomainError::Validation("invalid drag keyframe frame".to_owned()))?,
-                    x: kf.get("x")
-                        .and_then(|v| v.as_f64())
-                        .ok_or_else(|| CompositorDomainError::Validation("invalid drag keyframe x".to_owned()))?,
-                    y: kf.get("y")
-                        .and_then(|v| v.as_f64())
-                        .ok_or_else(|| CompositorDomainError::Validation("invalid drag keyframe y".to_owned()))?,
+                    frame: kf.get("frame").and_then(|v| v.as_u64()).ok_or_else(|| {
+                        CompositorDomainError::Validation("invalid drag keyframe frame".to_owned())
+                    })?,
+                    x: kf.get("x").and_then(|v| v.as_f64()).ok_or_else(|| {
+                        CompositorDomainError::Validation("invalid drag keyframe x".to_owned())
+                    })?,
+                    y: kf.get("y").and_then(|v| v.as_f64()).ok_or_else(|| {
+                        CompositorDomainError::Validation("invalid drag keyframe y".to_owned())
+                    })?,
                 })
             })
             .collect::<Result<Vec<_>, CompositorDomainError>>()?;

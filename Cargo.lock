@@ -991,16 +991,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "psd-config"
-version = "0.1.0"
-dependencies = [
- "psd-shared",
- "serde",
- "thiserror",
- "uuid",
-]
-
-[[package]]
 name = "psd-job"
 version = "0.1.0"
 dependencies = [

@@ -6,7 +6,6 @@ members = [
     "crates/animator",
     "crates/compositor",
     "crates/job",
-    "crates/config",
     "crates/workspace",
 ]
 
@@ -29,7 +28,6 @@ psd-scripting = { path = "crates/scripting" }
 psd-animator = { path = "crates/animator" }
 psd-compositor = { path = "crates/compositor" }
 psd-job = { path = "crates/job" }
-psd-config = { path = "crates/config" }
 psd-workspace = { path = "crates/workspace" }
 
 # craft-libs shared foundation, pinned to a reproducible upstream commit.
