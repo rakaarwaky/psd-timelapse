@@ -201,6 +201,7 @@ mod surface_debug_command {
     use psd_shared::taxonomy_path_vo::PsdFilePathVO;
     use psd_animator::AnimatorAggregate;
     use psd_scripting::ScriptingAggregate;
+    use crate::display_path;
 
     /// Run the `debug` subcommand tree and render results to stderr.
     /// Returns 0 on success, 1 on failure.
@@ -264,7 +265,7 @@ mod surface_debug_command {
     // ── Stage 1: scripting only ─────────────────────────────────────────────
 
     fn debug_scripting(input_path: &str) -> i32 {
-        eprintln!("debug [scripting]: generating scripting manifest for {input_path}");
+        eprintln!("debug [scripting]: generating scripting manifest for {}", display_path(input_path));
         let container = psd_scripting::ScriptingContainer::new();
         let orchestrator = container.orchestrator();
 
@@ -290,7 +291,7 @@ mod surface_debug_command {
                 }
             }
             Err(err) => {
-                eprintln!("debug [scripting] error: {err}");
+                eprintln!("debug [scripting] error: {}", display_path(&err.to_string()));
                 1
             }
         }
@@ -305,7 +306,7 @@ mod surface_debug_command {
         }
 
         // Stage 2: animator — write sidecar manifests into a debug directory
-        eprintln!("debug [animator]: generating camera/brush/drag manifests for {input_path}");
+        eprintln!("debug [animator]: generating camera/brush/drag manifests for {}", display_path(input_path));
         let container = psd_animator::AnimatorContainer::new();
         let orchestrator = container.orchestrator();
 
@@ -323,7 +324,7 @@ mod surface_debug_command {
         let file_path = FilePath::new(manifest_path.clone());
         let output_path = FilePath::new(
             work_dir
-                .join("camera-manifest.json")
+                .join("animator-manifest.json")
                 .to_string_lossy()
                 .into_owned(),
         );
@@ -370,7 +371,7 @@ mod surface_debug_command {
         }
 
         // Stage 3: compositor (EffectCraft .ecproj)
-        eprintln!("debug [compositor]: generating EffectCraft .ecproj for {input_path}");
+        eprintln!("debug [compositor]: generating EffectCraft .ecproj for {}", display_path(input_path));
         let scripting_container = psd_scripting::ScriptingContainer::new();
         let animator_container = psd_animator::AnimatorContainer::new();
 
@@ -456,4 +457,18 @@ fn print_usage() {
            debug compositor <psd>       run scripting + animator + compositor stages\n\
            help                        show this help\n"
     );
+}
+
+/// Truncate a path string for display: show first `DISPLAY_PATH_LIMIT` chars
+/// and append `…` when the path is longer.
+pub const DISPLAY_PATH_LIMIT: usize = 200;
+
+#[must_use]
+pub fn display_path(path: &str) -> String {
+    if path.chars().count() <= DISPLAY_PATH_LIMIT {
+        path.to_owned()
+    } else {
+        let truncated: String = path.chars().take(DISPLAY_PATH_LIMIT).collect();
+        format!("{truncated}…")
+    }
 }

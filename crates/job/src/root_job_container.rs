@@ -11,12 +11,16 @@ use crate::capabilities_job_list::CapabilitiesJobList;
 use crate::capabilities_job_run::CapabilitiesJobRun;
 use crate::capabilities_job_status::CapabilitiesJobStatus;
 use crate::contract_job_aggregate::IJobAggregate;
-use crate::taxonomy_job_vo::{JobConfigVO, JobRegistry};
+use crate::taxonomy_job_vo::JobConfigVO;
+use crate::utility_job_persistence as persistence;
 
 /// Build the Job orchestrator with every default capability wired.
+///
+/// Loads previously persisted job records from the XDG data dir so that
+/// job IDs created in a prior CLI invocation remain queryable.
 #[must_use]
 pub fn build_job_orchestrator(config: JobConfigVO) -> JobOrchestrator {
-    let registry = Arc::new(JobRegistry::new());
+    let registry = Arc::new(persistence::load_registry());
     JobOrchestrator::new(
         Arc::new(CapabilitiesJobRun::new()),
         Arc::new(CapabilitiesJobList::new()),

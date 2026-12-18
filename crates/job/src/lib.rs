@@ -23,6 +23,7 @@ pub mod taxonomy_job_event;
 pub mod taxonomy_job_request;
 pub mod taxonomy_job_response;
 pub mod taxonomy_job_vo;
+pub mod utility_job_persistence;
 
 pub use agent_job_orchestrator::JobOrchestrator;
 pub use capabilities_job_cancel::CapabilitiesJobCancel;

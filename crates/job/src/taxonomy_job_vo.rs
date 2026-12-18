@@ -288,6 +288,24 @@ impl JobRegistry {
         }
     }
 
+    /// Construct a registry pre-populated with `records`.
+    #[must_use]
+    pub fn from_records(records: Vec<JobRunVO>) -> Self {
+        Self {
+            inner: Mutex::new(records),
+        }
+    }
+
+    /// Return a snapshot of all raw records (for persistence).
+    #[must_use]
+    pub fn snapshot(&self) -> Vec<JobRunVO> {
+        let guard = self
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        guard.clone()
+    }
+
     /// Insert a new job record.
     pub fn insert(&self, run: JobRunVO) {
         let mut guard = self

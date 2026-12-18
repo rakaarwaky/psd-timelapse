@@ -12,6 +12,18 @@ use psd_shared::taxonomy_common_vo::FilePath;
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 use psd_scripting::{ScriptingAggregate, ScriptingContainer, ScriptingRequestVO};
 
+/// Truncate a path string for display (max 200 chars + ellipsis).
+#[must_use]
+fn display_path(path: &str) -> String {
+    const LIMIT: usize = 200;
+    if path.chars().count() <= LIMIT {
+        path.to_owned()
+    } else {
+        let truncated: String = path.chars().take(LIMIT).collect();
+        format!("{truncated}…")
+    }
+}
+
 /// Run the `debug` subcommand tree. Returns 0 on success, 1 on failure.
 #[must_use]
 pub fn run_debug(args: &[String]) -> i32 {
@@ -79,7 +91,7 @@ fn parse_debug_args(args: &[&str]) -> Result<DebugVerb, String> {
 /// Stage 1: run the scripting aggregate and write `<stem>.manifest.json`
 /// next to the input PSD.
 fn debug_scripting(input_path: &str) -> i32 {
-    eprintln!("debug [scripting]: generating scripting manifest for {input_path}");
+    eprintln!("debug [scripting]: generating scripting manifest for {}", display_path(input_path));
     let container = ScriptingContainer::new();
     let orchestrator = container.orchestrator();
 
@@ -104,7 +116,7 @@ fn debug_scripting(input_path: &str) -> i32 {
             }
         }
         Err(err) => {
-            eprintln!("debug [scripting] error: {err}");
+            eprintln!("debug [scripting] error: {}", display_path(&err.to_string()));
             1
         }
     }
@@ -118,7 +130,7 @@ fn debug_animator(input_path: &str) -> i32 {
         return code;
     }
 
-    eprintln!("debug [animator]: generating camera/brush/drag manifests for {input_path}");
+    eprintln!("debug [animator]: generating camera/brush/drag manifests for {}", display_path(input_path));
     let container = AnimatorContainer::new();
     let orchestrator = container.orchestrator();
 

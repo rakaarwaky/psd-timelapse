@@ -167,16 +167,11 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
                     &format!("{{\"item\": {item_id}}}"),
                 ],
             )?;
-            let new_layer_id = add_res
-                .get("result")
-                .and_then(|v| v.get("id"))
-                .and_then(|v| v.as_u64())
-                .or_else(|| add_res.get("id").and_then(|v| v.as_u64()))
-                .ok_or_else(|| {
-                    CompositorDomainError::Validation(format!(
-                        "EffectCraft layer.addItem returned no layer id for item {item_id}"
-                    ))
-                })? as u32;
+            let new_layer_id = Self::parse_layer_id(&add_res).ok_or_else(|| {
+                CompositorDomainError::Validation(format!(
+                    "EffectCraft layer.addItem returned no layer id for item {item_id}"
+                ))
+            })? as u32;
             let _ = self.enable_layer_switches(ecproj_path, new_layer_id);
             // Rename the layer to the PSD layer name for stable manifest mapping.
             let _ = self.run_effectcraft(
@@ -257,16 +252,11 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
                     &format!("{{\"item\": {item_id}}}"),
                 ],
             )?;
-            let layer_id = add_res
-                .get("result")
-                .and_then(|v| v.get("id"))
-                .and_then(|v| v.as_u64())
-                .or_else(|| add_res.get("id").and_then(|v| v.as_u64()))
-                .ok_or_else(|| {
-                    CompositorDomainError::Validation(format!(
-                        "EffectCraft layer.addItem returned no layer id for asset {asset_name}"
-                    ))
-                })? as u32;
+            let layer_id = Self::parse_layer_id(&add_res).ok_or_else(|| {
+                CompositorDomainError::Validation(format!(
+                    "EffectCraft layer.addItem returned no layer id for asset {asset_name}"
+                ))
+            })? as u32;
             let _ = self.enable_layer_switches(ecproj_path, layer_id);
             let _ = self.run_effectcraft(
                 ecproj_path,
@@ -317,6 +307,32 @@ impl CapabilitiesCompositorEffectcraftImporter {
             ],
         );
         Ok(())
+    }
+
+    /// Extract a layer/item id from an EffectCraft `layer.addItem` response.
+    ///
+    /// Handles multiple response shapes the CLI may return:
+    /// - `{"result": {"id": N}}`
+    /// - `{"id": N}`
+    /// - `{"result": N}` (result is the numeric id directly)
+    /// - `{"layer": N}` (top-level `layer` field)
+    /// - `N` (bare number response)
+    fn parse_layer_id(response: &serde_json::Value) -> Option<u64> {
+        // {"result": {"id": N}}
+        response
+            .get("result")
+            .and_then(|v| v.get("id"))
+            .and_then(|v| v.as_u64())
+        // {"id": N}
+        .or_else(|| response.get("id").and_then(|v| v.as_u64()))
+        // {"result": N}
+        .or_else(|| response.get("result").and_then(|v| v.as_u64()))
+        // {"layer": N}
+        .or_else(|| response.get("layer").and_then(|v| v.as_u64()))
+        // {"result": {"layer": N}}
+        .or_else(|| response.get("result").and_then(|v| v.get("layer")).and_then(|v| v.as_u64()))
+        // bare number
+        .or_else(|| response.as_u64())
     }
 
     fn run_effectcraft(

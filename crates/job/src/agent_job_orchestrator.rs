@@ -16,6 +16,7 @@ use crate::taxonomy_job_response::JobResponseVO;
 use crate::taxonomy_job_vo::{
     JobConfigVO, JobOperationVO, JobRegistry,
 };
+use crate::utility_job_persistence as persistence;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -42,6 +43,7 @@ impl IJobAggregate for JobOrchestrator {
                 let run = self
                     .runner
                     .run_job(&self.registry, &request, &self.config)?;
+                persistence::save_registry(&self.registry);
                 Ok(JobResponseVO::RunCreated(run))
             }
             JobOperationVO::List => {
@@ -64,6 +66,7 @@ impl IJobAggregate for JobOrchestrator {
                         JobError::domain("cancel operation requires a job_id".to_owned())
                     })?;
                 let item = self.canceller.cancel_job(&self.registry, job_id)?;
+                persistence::save_registry(&self.registry);
                 Ok(JobResponseVO::Cancelled(item))
             }
         }
