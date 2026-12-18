@@ -28,8 +28,44 @@ impl IAnimateBrushProtocol for BrushPathAnimator {
         layer_bounds: Rect2D,
         frame_range: FrameRangeVO,
     ) -> Result<(Vec<MotionKeyframeVO>, Vec<BrushKeyframeVO>), AnimatorDomainError> {
-        Self::validate_bounds(layer_bounds)?;
-        let (start_x, start_y, end_x, end_y) = Self::sweep_endpoints(layer_bounds);
+        // Reject when the sweep path cannot be resolved (FR-002 error case).
+        let values = [
+            layer_bounds.x,
+            layer_bounds.y,
+            layer_bounds.width,
+            layer_bounds.height,
+        ];
+        if !values.iter().all(|v| v.is_finite()) {
+            return Err(AnimatorDomainError::from(BrushPathError::new(format!(
+                "Unresolvable brush path: non-finite bound values \
+                 ({}, {}, {}, {}).",
+                layer_bounds.x, layer_bounds.y, layer_bounds.width, layer_bounds.height
+            ))));
+        }
+        if layer_bounds.width <= 0.0 || layer_bounds.height <= 0.0 {
+            return Err(AnimatorDomainError::from(BrushPathError::new(format!(
+                "Unresolvable brush path: zero-dimension bounds \
+                 ({}x{}); cannot determine sweep axis.",
+                layer_bounds.width, layer_bounds.height
+            ))));
+        }
+        let center_x = layer_bounds.x + layer_bounds.width / 2.0;
+        let center_y = layer_bounds.y + layer_bounds.height / 2.0;
+        let (start_x, start_y, end_x, end_y) = if layer_bounds.width >= layer_bounds.height {
+            (
+                layer_bounds.x,
+                center_y,
+                layer_bounds.x + layer_bounds.width,
+                center_y,
+            )
+        } else {
+            (
+                center_x,
+                layer_bounds.y,
+                center_x,
+                layer_bounds.y + layer_bounds.height,
+            )
+        };
         let duration = MIN_REVEAL_FRAME_SPAN.max(frame_range.end.value - frame_range.start.value);
         let mut motion_keyframes: Vec<MotionKeyframeVO> = Vec::new();
         let mut brush_keyframes: Vec<BrushKeyframeVO> = Vec::new();
@@ -89,35 +125,5 @@ impl BrushPathAnimator {
     #[must_use]
     pub const fn new() -> Self {
         Self
-    }
-
-    /// Reject when the sweep path cannot be resolved (FR-002 error case).
-    fn validate_bounds(bounds: Rect2D) -> Result<(), AnimatorDomainError> {
-        let values = [bounds.x, bounds.y, bounds.width, bounds.height];
-        if !values.iter().all(|v| v.is_finite()) {
-            return Err(AnimatorDomainError::from(BrushPathError::new(format!(
-                "Unresolvable brush path: non-finite bound values \
-                 ({}, {}, {}, {}).",
-                bounds.x, bounds.y, bounds.width, bounds.height
-            ))));
-        }
-        if bounds.width <= 0.0 || bounds.height <= 0.0 {
-            return Err(AnimatorDomainError::from(BrushPathError::new(format!(
-                "Unresolvable brush path: zero-dimension bounds \
-                 ({}x{}); cannot determine sweep axis.",
-                bounds.width, bounds.height
-            ))));
-        }
-        Ok(())
-    }
-
-    fn sweep_endpoints(bounds: Rect2D) -> (f64, f64, f64, f64) {
-        let center_x = bounds.x + bounds.width / 2.0;
-        let center_y = bounds.y + bounds.height / 2.0;
-        if bounds.width >= bounds.height {
-            (bounds.x, center_y, bounds.x + bounds.width, center_y)
-        } else {
-            (center_x, bounds.y, center_x, bounds.y + bounds.height)
-        }
     }
 }
