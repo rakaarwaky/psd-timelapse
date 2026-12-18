@@ -46,7 +46,7 @@ pub use capabilities_manifest_writer::ManifestWriter;
 pub use contract_animator_aggregate::AnimatorAggregate;
 pub use contract_animator_protocol::{
     IAnimateBrushProtocol, IAnimatorProtocol, ICameraProjectionProtocol,
-    IDragPathGeneratorProtocol, IManifestWriterProtocol, IManifestWriterWriteProtocol,
+    IDragPathGeneratorProtocol, IManifestWriterProtocol,
 };
 pub use root_animator_container::{AnimatorContainer, build_animator_orchestrator};
 pub use taxonomy_animator_camera_vo::{

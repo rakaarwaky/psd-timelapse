@@ -3,17 +3,16 @@
 //! Additionally writes a standalone `camera-manifest.json` carrying per-frame
 //! camera transform keyframes (position, rotation/pan-tilt, zoom scale).
 //!
-//! This single capability implements both `IManifestWriterProtocol` (read + sidecar
-//! writes) and `IManifestWriterWriteProtocol` (write-only verbs). It reuses all
-//! stateless JSON serialization and path-resolution logic from
-//! `utility_manifest_writer_shared`.
+//! This capability implements `IManifestWriterProtocol` (read + sidecar
+//! writes) and reuses all stateless JSON serialization and path-resolution
+//! logic from `utility_manifest_writer_shared`.
 
 use std::fs;
 
 use psd_scripting::{LayerManifest, ScriptingManifest};
 use psd_shared::taxonomy_common_vo::{FilePath, Rect2D};
 
-use crate::contract_animator_protocol::{IManifestWriterProtocol, IManifestWriterWriteProtocol};
+use crate::contract_animator_protocol::IManifestWriterProtocol;
 use crate::taxonomy_animator_error::{AnimatorDomainError, AnimatorManifestError};
 use crate::taxonomy_animator_vo::AnimatorManifestVO;
 use crate::utility_manifest_writer_shared::{
@@ -24,8 +23,7 @@ use crate::utility_manifest_writer_shared::{
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
 /// Capability for preserving manifest metadata and serializing animator data.
-/// Implements both `IManifestWriterProtocol` (read + sidecar camera/brush/drag writes)
-/// and `IManifestWriterWriteProtocol` (write-only camera/brush/drag sidecar writes).
+/// Implements `IManifestWriterProtocol` (read + sidecar writes).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ManifestWriter;
 
@@ -106,68 +104,6 @@ impl IManifestWriterProtocol for ManifestWriter {
         })
     }
 
-    fn create_camera_manifest(
-        &self,
-        manifest: &AnimatorManifestVO,
-        output_path: Option<&FilePath>,
-        psd_path: Option<&FilePath>,
-        run_timestamp: Option<&str>,
-    ) -> Result<FilePath, AnimatorDomainError> {
-        let transforms = manifest
-            .camera_transform_keyframes
-            .as_ref()
-            .ok_or_else(|| {
-                AnimatorDomainError::from(AnimatorManifestError::new(
-                    "animator manifest carries no camera transform keyframes",
-                ))
-            })?;
-        let psd_value: Option<String> = psd_path.map(|p| p.value.clone());
-        let file_path =
-            resolve_camera_output_file(output_path, psd_value.as_deref(), run_timestamp);
-        let json = crate::utility_manifest_writer_shared::camera_manifest_json(transforms)?;
-        write_sub_manifest(&file_path, &json, "camera")
-    }
-
-    fn create_brush_manifest(
-        &self,
-        manifest: &AnimatorManifestVO,
-        output_path: Option<&FilePath>,
-        psd_path: Option<&FilePath>,
-        run_timestamp: Option<&str>,
-    ) -> Result<FilePath, AnimatorDomainError> {
-        let entries = collect_brush_entries(manifest)?;
-        let psd_value: Option<String> = psd_path.map(|p| p.value.clone());
-        let file_path = resolve_sub_manifest_output_file(
-            output_path,
-            psd_value.as_deref(),
-            run_timestamp,
-            "brush-manifest",
-        );
-        let json = sub_manifest_json("brush_layers", &entries)?;
-        write_sub_manifest(&file_path, &json, "brush")
-    }
-
-    fn create_drag_manifest(
-        &self,
-        manifest: &AnimatorManifestVO,
-        output_path: Option<&FilePath>,
-        psd_path: Option<&FilePath>,
-        run_timestamp: Option<&str>,
-    ) -> Result<FilePath, AnimatorDomainError> {
-        let entries = collect_drag_entries(manifest)?;
-        let psd_value: Option<String> = psd_path.map(|p| p.value.clone());
-        let file_path = resolve_sub_manifest_output_file(
-            output_path,
-            psd_value.as_deref(),
-            run_timestamp,
-            "drag-manifest",
-        );
-        let json = sub_manifest_json("drag_layers", &entries)?;
-        write_sub_manifest(&file_path, &json, "drag")
-    }
-}
-
-impl IManifestWriterWriteProtocol for ManifestWriter {
     fn create_camera_manifest(
         &self,
         manifest: &AnimatorManifestVO,
