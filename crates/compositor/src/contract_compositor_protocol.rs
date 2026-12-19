@@ -264,38 +264,6 @@ pub trait ICompositorEffectcraftCameraProtocol: Send + Sync {
     ) -> Result<usize, CompositorDomainError>;
 }
 
-/// EffectCraft mask reveal: rounded-rectangle (capsule) brush reveal.
-///
-/// Creates a shape layer with rounded rectangle (100% roundedness = capsule)
-/// and animates its size along the sweep axis to reveal the underlying layer.
-pub trait ICompositorEffectcraftMaskRevealProtocol: Send + Sync {
-    /// Apply rounded-rectangle mask reveal to a target layer.
-    ///
-    /// Creates a shape layer at the start position, then keyframes its size
-    /// along the sweep axis (horizontal or vertical) based on brush keyframes.
-    ///
-    /// # Arguments
-    /// * `ecproj_path` - Path to EffectCraft project
-    /// * `layer_id` - Target layer to reveal
-    /// * `motion_kfs` - Motion keyframes (position per frame)
-    /// * `brush_kfs` - Brush keyframes (size/pressure per frame)
-    /// * `config` - Reveal configuration (sweep axis, fps, etc.)
-    ///
-    /// # Returns
-    /// ID of the created shape layer (for reference/cleanup).
-    ///
-    /// # Errors
-    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
-    fn apply_mask_reveal(
-        &self,
-        ecproj_path: &std::path::Path,
-        layer_id: &str,
-        motion_kfs: &[crate::taxonomy_compositor_vo::MotionKeyframeVO],
-        brush_kfs: &[crate::taxonomy_compositor_vo::BrushKeyframeVO],
-        config: crate::taxonomy_compositor_vo::RoundedRectRevealConfig,
-    ) -> Result<u32, CompositorDomainError>;
-}
-
 /// Persistent EffectCraft session seam.
 ///
 /// Signature types are taxonomy-only (`EffectcraftTransportConfig` VO,
@@ -332,4 +300,36 @@ pub trait ICompositorEffectcraftSessionProtocol: Send {
 
     /// Disconnect and release all transport resources.
     fn close(&mut self) -> Result<(), CompositorDomainError>;
+}
+
+/// EffectCraft mask reveal: rounded-rectangle (capsule) brush reveal.
+///
+/// Creates a shape layer with rounded rectangle (100% roundedness = capsule)
+/// and animates its size along the sweep axis to reveal the underlying layer.
+pub trait ICompositorEffectcraftMaskRevealProtocol: Send + Sync {
+    /// Apply rounded-rectangle mask reveal to a target layer.
+    ///
+    /// Creates a shape layer at the start position, then keyframes its size
+    /// along the sweep axis (horizontal or vertical) based on brush keyframes.
+    ///
+    /// # Arguments
+    /// * `ecproj_path` - Path to EffectCraft project
+    /// * `layer_id` - Target layer to reveal
+    /// * `motion_kfs` - Motion keyframes (position per frame)
+    /// * `brush_kfs` - Brush keyframes (size/pressure per frame)
+    /// * `config` - Reveal configuration (sweep axis, fps, etc.)
+    ///
+    /// # Returns
+    /// ID of the created shape layer (for reference/cleanup).
+    ///
+    /// # Errors
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
+    fn apply_mask_reveal(
+        &self,
+        ecproj_path: &std::path::Path,
+        layer_id: &str,
+        motion_kfs: &[crate::taxonomy_compositor_vo::MotionKeyframeVO],
+        brush_kfs: &[crate::taxonomy_compositor_vo::BrushKeyframeVO],
+        config: crate::taxonomy_compositor_vo::RoundedRectRevealConfig,
+    ) -> Result<u32, CompositorDomainError>;
 }

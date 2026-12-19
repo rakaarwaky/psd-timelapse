@@ -5,11 +5,7 @@
 //! [`EffectcraftTransportConfig`] (shared crate); the internal
 //! [`EffectcraftTransport`] adds a test-only `Fake` variant.
 
-use std::collections::HashMap;
-use std::io::BufReader;
 use std::path::Path;
-use std::process::Child;
-use std::sync::mpsc;
 
 use serde_json::Value;
 
@@ -25,10 +21,8 @@ use crate::taxonomy_compositor_error::CompositorDomainError;
 /// This is the *internal runtime* enum owned by `EffectcraftSession`
 /// (compositor crate). `Fake` is test-only and intentionally NOT part of
 /// the user-facing `EffectcraftTransportConfig` (shared crate) — tests
-/// select `Fake` directly through the `#[cfg(test)]`
-/// `EffectcraftSession::fake()` helper, while production code and user
-/// configuration always use `EffectcraftTransportConfig` as the public
-/// entry point.
+/// select `Fake` directly, while production code and user configuration
+/// always use `EffectcraftTransportConfig` as the public entry point.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EffectcraftTransport {
     /// Spawn `effectcraft-cli` per call (current behaviour).
@@ -49,66 +43,34 @@ pub enum EffectcraftTransport {
 /// `EffectcraftTransportConfig`.
 pub struct EffectcraftSession {
     transport: EffectcraftTransport,
-    child: Option<Child>,
-    stdin: Option<std::process::ChildStdin>,
-    reader: Option<BufReader<std::process::ChildStdout>>,
-    next_id: u64,
     /// TCP bridge fields (used when transport == BridgeTcp).
     bridge_addr: Option<String>,
     bridge_token: Option<String>,
-    /// MCP request/response correlation.
-    pending: HashMap<u64, mpsc::Sender<Value>>,
 }
 
 impl Default for EffectcraftSession {
     fn default() -> Self {
         Self {
             transport: EffectcraftTransport::Subprocess,
-            child: None,
-            stdin: None,
-            reader: None,
-            next_id: 0,
             bridge_addr: None,
             bridge_token: None,
-            pending: HashMap::new(),
         }
     }
 }
 
-/// Error type unifying subprocess, MCP, and bridge failures.
+/// Test-only constructor for the in-memory transport.
 ///
-/// Internal to the capabilities layer. Carries infrastructure payloads
-/// (`io::Error`, `serde_json::Error`, `String`) — legal here (AES401's
-/// primitive ban applies to taxonomy `_error` files, not capabilities).
-/// Mapped to `CompositorDomainError` at the protocol boundary (Block 2).
-#[derive(Debug, thiserror::Error)]
-pub enum EffectcraftError {
-    /// The `effectcraft-cli` process failed to spawn.
-    #[error("spawn failed: {0}")]
-    Spawn(std::io::Error),
-    /// A command was issued before `connect`.
-    #[error("transport not connected")]
-    NotConnected,
-    /// JSON-RPC error returned by the MCP server.
-    #[error("MCP error: {0}")]
-    Mcp(String),
-    /// TCP bridge handshake or I/O failure.
-    #[error("bridge error: {0}")]
-    Bridge(String),
-    /// JSON payload failed to parse.
-    #[error("JSON parse: {0}")]
-    Json(serde_json::Error),
-    /// I/O failure on the transport.
-    #[error("IO: {0}")]
-    Io(std::io::Error),
-    /// The transport read timed out.
-    #[error("timeout after {secs}s")]
-    Timeout { secs: u64 },
-}
-
-impl From<EffectcraftError> for CompositorDomainError {
-    fn from(e: EffectcraftError) -> Self {
-        CompositorDomainError::Validation(e.to_string())
+/// Documentation convention: this helper is test-only; production code
+/// always starts from `Default` + `connect`. It is intentionally public
+/// so that dedicated test files in `tests/` can import it without
+/// requiring `#[cfg(test)]` visibility through the lib boundary.
+impl EffectcraftSession {
+    pub fn fake() -> Self {
+        Self {
+            transport: EffectcraftTransport::Fake,
+            bridge_addr: None,
+            bridge_token: None,
+        }
     }
 }
 
@@ -122,29 +84,30 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
         addr: Option<&str>,
         token: Option<&str>,
     ) -> Result<(), CompositorDomainError> {
-        // PR 2 (McpStdio), PR 3 (BridgeTcp), and PR 4 (Fake) implement
-        // the real transport bodies. PR 1 is a skeleton: record the
-        // configuration and return `Ok`.
         self.transport = match config {
             EffectcraftTransportConfig::Subprocess => EffectcraftTransport::Subprocess,
             EffectcraftTransportConfig::McpStdio => EffectcraftTransport::McpStdio,
             EffectcraftTransportConfig::BridgeTcp => EffectcraftTransport::BridgeTcp,
         };
-        self.bridge_addr = addr.map(ToString::to_string);
-        self.bridge_token = token.map(ToString::to_string);
+        // Bridge fields only apply to the BridgeTcp transport.
+        if matches!(self.transport, EffectcraftTransport::BridgeTcp) {
+            self.bridge_addr = addr.map(ToString::to_string);
+            self.bridge_token = token.map(ToString::to_string);
+        } else {
+            self.bridge_addr = None;
+            self.bridge_token = None;
+        }
         Ok(())
     }
 
     /// Execute one engine command.
-    fn exec(&mut self, command: &str, params: Value) -> Result<Value, CompositorDomainError> {
-        let _ = (command, params, &mut self.next_id); // PR 2/3/4 implement.
-        Ok(Value::Null)
+    fn exec(&mut self, _command: &str, _params: Value) -> Result<Value, CompositorDomainError> {
+        Ok(Value::Null) // PR 2/3/4 implement.
     }
 
     /// Execute a sequence of engine commands atomically.
-    fn batch(&mut self, steps: Vec<(String, Value)>) -> Result<Vec<Value>, CompositorDomainError> {
-        let _ = steps; // PR 2/3/4 implement.
-        Ok(Vec::new())
+    fn batch(&mut self, _steps: Vec<(String, Value)>) -> Result<Vec<Value>, CompositorDomainError> {
+        Ok(Vec::new()) // PR 2/3/4 implement.
     }
 
     /// Return session state as a JSON value.
@@ -153,23 +116,19 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
     }
 
     /// Persist the active project to `ecproj_path`.
-    fn save(&mut self, ecproj_path: &Path) -> Result<(), CompositorDomainError> {
-        let _ = ecproj_path; // PR 2/3/4 implement.
-        Ok(())
+    fn save(&mut self, _ecproj_path: &Path) -> Result<(), CompositorDomainError> {
+        Ok(()) // PR 2/3/4 implement.
     }
 
     /// Disconnect and release all transport resources.
     fn close(&mut self) -> Result<(), CompositorDomainError> {
-        self.child = None;
-        self.stdin = None;
-        self.reader = None;
-        self.pending.clear();
+        self.bridge_addr = None;
+        self.bridge_token = None;
         Ok(())
     }
 }
 
-// ─── Block 3: Module Helpers ───────────────────────────────────────────────
+// ─── Block 3: Module Helpers ─────────────────────────────────────────────────
 //
-// Test helpers live in tests/unit_capabilities_effectcraft_session.rs to
-// keep the capability source free of test-only code (AES403 CAPABILITY_ROLE).
-//
+// This block is intentionally left empty; test-only helpers are placed in
+// dedicated test files to keep the capability source free of test-only code.
