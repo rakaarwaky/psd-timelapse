@@ -147,8 +147,9 @@ impl CompositorContainer {
 
     /// Return the persistent EffectCraft session.
     ///
-    /// Concrete type (not `Arc<dyn ...>`) because the session is
-    /// `!Sync` and per-run; see plan `d77e51ff` § Container wiring.
+    /// Concrete type (not `Arc<dyn ...>`) because the session is per-run
+    /// and will be `!Sync` once PR2/PR3 add its child/pipe/TCP fields;
+    /// see plan `d77e51ff` § Container wiring.
     #[must_use]
     pub fn effectcraft_session(&self) -> &EffectcraftSession {
         &self.effectcraft_session
