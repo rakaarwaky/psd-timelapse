@@ -56,10 +56,6 @@ pub struct EffectcraftSession {
     transport: EffectcraftTransport,
     /// Bridge connection handle (used when transport == `BridgeTcp`).
     bridge_conn: Option<TcpStream>,
-    /// Bridge address string, e.g. `"127.0.0.1:9877"`.
-    bridge_addr: Option<String>,
-    /// Bridge auth token (from token file, env var, or caller-supplied).
-    bridge_token: Option<String>,
 }
 
 /// Effect type unifying subprocess, MCP, and bridge failures.
@@ -184,7 +180,7 @@ impl EffectcraftSession {
     ///
     /// Resolves the auth token from the caller-supplied value, the
     /// `EFFECTCRAFT_CONTROL_TOKEN` env var, or the token file at
-    /// `~/.config/effectcraft/control/<port>.token` (file-first, env fallback).
+    /// `~/.config/effectcraft/control/<port>.token` (caller first, env fallback).
     /// On any failure the session falls back to `McpStdio` with a warning.
     fn connect_bridge(
         &mut self,
@@ -214,8 +210,6 @@ impl EffectcraftSession {
         match conn_result {
             Ok(conn) => {
                 self.bridge_conn = Some(conn);
-                self.bridge_addr = Some(addr.to_owned());
-                self.bridge_token = Some(resolved_token);
                 self.transport = EffectcraftTransport::BridgeTcp;
                 Ok(())
             }
@@ -332,7 +326,7 @@ fn run_bridge_handshake(mut conn: TcpStream, token: &str) -> Result<TcpStream, E
 
 /// Resolve the bridge auth token.
 ///
-/// Precedence (store-first, env fallback — mirrors `utility_common_auth.rs`
+/// Precedence (caller first, env fallback — mirrors `utility_common_auth.rs`
 /// pattern):
 /// 1. Caller-supplied `token` (non-empty).
 /// 2. `EFFECTCRAFT_CONTROL_TOKEN` env var.
@@ -341,7 +335,7 @@ fn run_bridge_handshake(mut conn: TcpStream, token: &str) -> Result<TcpStream, E
 ///
 /// Returns `None` when no source yields a usable token.
 fn resolve_bridge_token(addr: &str, token: Option<&str>) -> Option<String> {
-    // Store-first: caller-supplied token.
+    // Caller-supplied token takes precedence.
     if let Some(t) = token {
         let trimmed = t.trim();
         if !trimmed.is_empty() {

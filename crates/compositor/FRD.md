@@ -275,6 +275,43 @@
 | Camera Motion Smoothness     | 100% (no duplicated or skipped keys) |
 
 
+### FR-COMPOSITOR-EC-009: BridgeTcp Transport
+
+**Description:** Selects an EffectCraft control service via TCP with HMAC-SHA256 challenge handshake. When the bridge is unreachable, the session falls back to MCP stdio with a `tracing::warn!` log line.
+
+#### Business Logic
+
+- Accepts an optional `host:port` address; if absent or connection fails, the transport silently downgrades to `McpStdio` and logs a warning.
+- Token resolution precedence (highest to lowest): explicit caller token → `EFFECTCRAFT_CONTROL_TOKEN` env var → `~/.config/effectcraft/control/<port>.token` file (port parsed from the address).
+- On auth failure or connection refused, the warning message includes which token source was attempted last, so the user knows what to check.
+
+#### Edge Cases
+
+- Missing or empty address triggers immediate `McpStdio` fallback.
+- IPv6 bracketed addresses (`[::1]:PORT`) are not parsed; use plain `host:port` only.
+- When the bridge falls back to `McpStdio`, subsequent `exec`/`info`/`save` calls that depend on `McpStdio` wiring (PR 5) will report `NotConnected` until that wiring is added.
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| Protocol | `ICompositorEffectcraftSessionProtocol` |
+| Method | `connect` (transport = `BridgeTcp`) |
+| Input | optional `host:port` string, optional caller-supplied token |
+| Output | `Result<(), CompositorDomainError>` — on bridge failure, returns `Ok(())` after downgrade |
+| EffectCraft Commands | none (transport-initialisation only) |
+| Error | `CompositorDomainError` (mapped from `EffectcraftError::Bridge` / `Json` / `Timeout`) |
+| Event | `tracing::warn!` on downgrade |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|-----------------------|
+| Bridge available, valid token | `connect(BridgeTcp, "127.0.0.1:9877", some_token)` | Session transitions to `BridgeTcp` mode; subsequent commands use the TCP pipe. |
+| Bridge unavailable (connection refused) | `connect(BridgeTcp, "127.0.0.1:9877", some_token)` | Session falls back to `McpStdio`; `tracing::warn!` emitted; `exec/info/save` continue via MCP path. |
+| No address given | `connect(BridgeTcp, None, None)` | Immediate `McpStdio` fallback; no warning beyond "BridgeTcp requires addr". |
+| Invalid token (wrong HMAC) | `connect(BridgeTcp, "127.0.0.1:9877", wrong_token)` | Handshake returns `{"ok":false}`; session falls back to `McpStdio`; warning logs the handshake failure. |
+
 ## Public Interface
 
 `psd-compositor` exposes `CompositorContainer`, `CompositorOrchestrator` (`CompositorAggregate`), `CompositorCapability` (`ICompositorProtocol`), `CapabilitiesCompositorEffectcraftSetup`, `CapabilitiesCompositorEffectcraftImporter`, `CapabilitiesCompositorEffectcraftTimeline`, `CapabilitiesCompositorEffectcraftKeyframe`, `CapabilitiesCompositorEffectcraftCamera`, plus the reusable overlay assets `cursor.png` and `brush.png`.
