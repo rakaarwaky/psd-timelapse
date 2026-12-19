@@ -60,7 +60,11 @@ jobs:
           RAW_TITLE: ${{ github.event.pull_request.title }}
           GITHUB_TOKEN: ${{ secrets.BOT_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
-          version=$(echo "$RAW_TITLE" | sed -E -e 's/^chore\(release\):[[:space:]]*v?//' -e 's/[[:space:]]*\(#[0-9]+\)$//' | xargs)
+          # Extract the first X.Y.Z semver from the PR title. The `chore(release):`
+          # branch replaces the whole line with the captured group, so a subject
+          # like "chore(release): v1.9.0 (#613)" yields "1.9.0" instead of
+          # an empty string (which previously failed the semver check).
+          version=$(printf '%s' "$RAW_TITLE" | sed -E 's/^chore\(release\): v?([0-9]+\.[0-9]+\.[0-9]+).*$/\1/; t; s/.* v([0-9]+\.[0-9]+\.[0-9]+).*$/\1/; t; s/.* v?([0-9]+\.[0-9]+\.[0-9]+).*$/\1/; t; s/.*([0-9]+\.[0-9]+\.[0-9]+).*$/\1/' | xargs)
           if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Invalid release version from PR title: ${version}"
             exit 1
