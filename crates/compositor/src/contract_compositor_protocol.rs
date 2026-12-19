@@ -14,7 +14,7 @@
 
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::LayerId;
-use psd_shared::taxonomy_pipeline_state_vo::PipelineStage;
+use psd_shared::{EffectcraftTransportConfig, taxonomy_pipeline_state_vo::PipelineStage};
 
 use crate::taxonomy_compositor_scene_vo::SceneFrame;
 use crate::taxonomy_compositor_vo::CompositedSceneVO;
@@ -294,4 +294,42 @@ pub trait ICompositorEffectcraftMaskRevealProtocol: Send + Sync {
         brush_kfs: &[crate::taxonomy_compositor_vo::BrushKeyframeVO],
         config: crate::taxonomy_compositor_vo::RoundedRectRevealConfig,
     ) -> Result<u32, CompositorDomainError>;
+}
+
+/// Persistent EffectCraft session seam.
+///
+/// Signature types are taxonomy-only (`EffectcraftTransportConfig` VO,
+/// `CompositorDomainError`, `serde_json::Value`, `std::path::Path`) —
+/// no capabilities imports, keeping AES201 row 6 clean.
+pub trait ICompositorEffectcraftSessionProtocol: Send {
+    /// Connect a session, resolving the transport from `config` and
+    /// recording the bridge `addr`/`token` when applicable.
+    fn connect(
+        &mut self,
+        config: EffectcraftTransportConfig,
+        addr: Option<&str>,
+        token: Option<&str>,
+    ) -> Result<(), CompositorDomainError>;
+
+    /// Execute one engine command and return its result value.
+    fn exec(
+        &mut self,
+        command: &str,
+        params: serde_json::Value,
+    ) -> Result<serde_json::Value, CompositorDomainError>;
+
+    /// Execute a sequence of engine commands atomically.
+    fn batch(
+        &mut self,
+        steps: Vec<(String, serde_json::Value)>,
+    ) -> Result<Vec<serde_json::Value>, CompositorDomainError>;
+
+    /// Return current session state as a JSON value.
+    fn info(&mut self) -> Result<serde_json::Value, CompositorDomainError>;
+
+    /// Persist the active project to `ecproj_path`.
+    fn save(&mut self, ecproj_path: &std::path::Path) -> Result<(), CompositorDomainError>;
+
+    /// Disconnect and release all transport resources.
+    fn close(&mut self) -> Result<(), CompositorDomainError>;
 }

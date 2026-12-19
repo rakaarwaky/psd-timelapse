@@ -13,6 +13,7 @@ pub mod taxonomy_auth_constant;
 pub mod taxonomy_common_constant;
 pub mod taxonomy_common_error;
 pub mod taxonomy_common_vo;
+pub mod taxonomy_effectcraft_transport_vo;
 pub mod taxonomy_logging_constant;
 pub mod taxonomy_path_vo;
 pub mod taxonomy_pipeline_state_error;
@@ -45,6 +46,7 @@ pub use taxonomy_common_vo::{
     BlendMode, Bounds, Duration, ErrorMessage, FilePath, FrameCount, FrameRate, Opacity, Rect2D,
     RequestIdGuard, RequestIdToken, Uuid, Vector3, as_float, validate_positive_size,
 };
+pub use taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig;
 pub use taxonomy_logging_constant::{
     DEFAULT_LOG_LEVEL, LOG_FILE_BACKUP_COUNT, LOG_FILE_DISABLED_VALUE, LOG_FILE_ENV_VAR,
     LOG_FILE_MAX_BYTES, LOG_FILE_NAME, LOG_FORMAT, LOG_LEVEL_ENV_VAR, LOGGER_NAME,
