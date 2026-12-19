@@ -52,7 +52,10 @@ fn container_wires_effectcraft_session_default_state() {
     // The container stores a fresh `EffectcraftSession::default()`; pin that
     // the wiring mirrors `new()` exactly (transport is `Subprocess`, the
     // not-connected default) so a silent change to the container's
-    // construction is caught.
+    // construction is caught. This is a state pin: the getter hands out
+    // `&EffectcraftSession`, so `exec` (which takes `&mut self`) cannot be
+    // exercised through it. The behavioral half — a default session reports
+    // not-connected — is covered by `default_session_without_connect_reports_not_connected`.
     let container = CompositorContainer::new();
     assert_eq!(
         container.effectcraft_session().transport(),
@@ -137,8 +140,15 @@ fn default_session_without_connect_reports_not_connected() {
         session.save(Path::new("artifacts/x.ecproj")).unwrap_err(),
         CompositorDomainError::Validation("transport not connected".to_string())
     );
+    // Pin the `Debug` derive: a silent removal of the derive would
+    // fail to compile this line.
+    let _ = format!("{session:?}");
 }
 
+// Pins the `From` mapping arms: `Spawn`/`Io` land in
+// `CompositorDomainError::Io`, which PR3/PR5 depend on. The exact
+// message strings pin the current `err.to_string()` pass-through and
+// may shift when PR3 implements real I/O.
 #[test]
 fn from_mapping_io_and_spawn_land_in_io_variant() {
     assert_eq!(
