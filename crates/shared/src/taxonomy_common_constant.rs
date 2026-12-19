@@ -9,32 +9,14 @@ pub const DEFAULT_WIDTH: u32 = 1080;
 /// Default portrait canvas height in pixels.
 pub const DEFAULT_HEIGHT: u32 = 1920;
 
-/// Default rendered output width in pixels.
-pub const DEFAULT_OUTPUT_WIDTH: u32 = 1080;
-
-/// Default rendered output height in pixels.
-pub const DEFAULT_OUTPUT_HEIGHT: u32 = 1920;
-
-/// Video stream width in pixels.
-pub const VIDEO_WIDTH: u32 = 1080;
-
-/// Video stream height in pixels.
-pub const VIDEO_HEIGHT: u32 = 1920;
-
-/// Certified locked output size `(width, height)`.
-pub const DEFAULT_OUTPUT_SIZE: (u32, u32) = (DEFAULT_OUTPUT_WIDTH, DEFAULT_OUTPUT_HEIGHT);
-
-/// Horizontal canvas center coordinate (1920x1080 reference).
-pub const CANVAS_CENTER_X: f64 = 960.0;
-
-/// Vertical canvas center coordinate (1920x1080 reference).
-pub const CANVAS_CENTER_Y: f64 = 540.0;
-
-/// Default integer frame rate (frames per second).
-pub const DEFAULT_FPS: u32 = 30;
+/// Certified locked output size `(width, height)`, composed from DEFAULT_WIDTH/DEFAULT_HEIGHT.
+pub const DEFAULT_OUTPUT_SIZE: (u32, u32) = (DEFAULT_WIDTH, DEFAULT_HEIGHT);
 
 /// Default floating-point frame rate (frames per second).
 pub const DEFAULT_FRAME_RATE: f64 = 30.0;
 
-/// Floating-point frame rate alias.
-pub const FPS: f64 = 30.0;
+/// Default video encoder preset name.
+pub const DEFAULT_ENCODER_PRESET: &str = "veryfast";
+
+/// Default video codec identifier.
+pub const DEFAULT_VIDEO_CODEC: &str = "libx264";

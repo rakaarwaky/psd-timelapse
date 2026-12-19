@@ -1,6 +1,9 @@
 use std::str::FromStr;
 
-use psd_shared::{PipelineProgress, PipelineStage, PsdToMp4Config};
+use psd_shared::{
+    DEFAULT_ENCODER_PRESET, DEFAULT_HEIGHT, DEFAULT_VIDEO_CODEC, DEFAULT_WIDTH, PipelineProgress,
+    PipelineStage, PsdToMp4Config,
+};
 
 #[test]
 fn pipeline_stage_round_trip_and_terminal_flags() {
@@ -62,11 +65,11 @@ fn pipeline_progress_percent_bounds() {
 #[test]
 fn psd_to_mp4_config_defaults_and_serde() {
     let cfg = PsdToMp4Config::default();
-    assert_eq!(cfg.width, 1080);
-    assert_eq!(cfg.height, 1920);
+    assert_eq!(cfg.width, DEFAULT_WIDTH);
+    assert_eq!(cfg.height, DEFAULT_HEIGHT);
     assert_eq!(cfg.crf, 18);
-    assert_eq!(cfg.preset, "veryfast");
-    assert_eq!(cfg.codec, "libx264");
+    assert_eq!(cfg.preset, DEFAULT_ENCODER_PRESET);
+    assert_eq!(cfg.codec, DEFAULT_VIDEO_CODEC);
     assert!(!cfg.png_sequence);
 
     let payload = serde_json::to_string(&cfg).expect("config should serialize");
