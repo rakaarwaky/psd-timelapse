@@ -8,7 +8,7 @@ use psd_scripting::{
     BRUSH_DURATION, CLIP_MASK_DURATION_SECONDS, CapabilitiesLayerClassifier,
     CapabilitiesPsdAdapter, CapabilitiesTimelineCalculator, DRAG_DURATION,
     ILayerClassifierProtocol, IPsdInputProtocol, ITimelineCalculatorProtocol, LayerId, LayerVO,
-    MAX_LAYER_RASTER_PIXELS, MotionAxis, RevealStyleVO, ScriptingError, ZLayer,
+    MAX_LAYER_RASTER_PIXELS, MotionAxis, RevealStyleVO, ScriptingError, SourceDirection, ZLayer,
     exceeds_raster_budget, extract_bbox, oriented_extent_from_alpha, sanitize_name,
     slugify_layer_id, tight_content_bbox_from_alpha,
 };
@@ -205,25 +205,25 @@ fn unit_classifier_rules_cover_all_branches_and_direction_resolution() {
     let side_v_res = classifier.classify_layer(&side_v);
     assert_eq!(side_v_res.reveal_style, RevealStyleVO::Brush);
     assert_eq!(side_v_res.motion, "vertical");
-    assert_eq!(side_v_res.source_direction, "top");
+    assert_eq!(side_v_res.source_direction, SourceDirection::Top);
 
     let side_h_right = make_layer("design right", ZLayer::Middle, 300.0, 100.0, 0.0);
     let side_h_right_res = classifier.classify_layer(&side_h_right);
     assert_eq!(side_h_right_res.reveal_style, RevealStyleVO::Brush);
     assert_eq!(side_h_right_res.motion, "horizontal");
-    assert_eq!(side_h_right_res.source_direction, "right");
+    assert_eq!(side_h_right_res.source_direction, SourceDirection::Right);
 
     let side_h_left = make_layer("design left", ZLayer::Middle, 300.0, 100.0, 0.0);
     let side_h_left_res = classifier.classify_layer(&side_h_left);
     assert_eq!(side_h_left_res.reveal_style, RevealStyleVO::Brush);
     assert_eq!(side_h_left_res.motion, "horizontal");
-    assert_eq!(side_h_left_res.source_direction, "left");
+    assert_eq!(side_h_left_res.source_direction, SourceDirection::Left);
 
     // Zero/negative dimensions fall back to Drag.
     let zero_dim = make_layer("empty_art", ZLayer::Middle, 0.0, 100.0, 0.0);
     let zero_res = classifier.classify_layer(&zero_dim);
     assert_eq!(zero_res.reveal_style, RevealStyleVO::Drag);
-    assert_eq!(zero_res.source_direction, "top");
+    assert_eq!(zero_res.source_direction, SourceDirection::Top);
 
     // Elongated horizontal, diagonal (45° and 135°), vertical, diagonal-vertical fallback, and drag.
     let horiz = make_layer("rhinestone", ZLayer::Middle, 400.0, 100.0, 0.0);
@@ -232,12 +232,12 @@ fn unit_classifier_rules_cover_all_branches_and_direction_resolution() {
     let diag_45 = make_layer("stripe", ZLayer::Middle, 400.0, 100.0, 45.0);
     let diag_45_res = classifier.classify_layer(&diag_45);
     assert_eq!(diag_45_res.motion, "diagonal");
-    assert_eq!(diag_45_res.source_direction, "bottom-left");
+    assert_eq!(diag_45_res.source_direction, SourceDirection::BottomLeft);
 
     let diag_135 = make_layer("stripe", ZLayer::Middle, 400.0, 100.0, 135.0);
     let diag_135_res = classifier.classify_layer(&diag_135);
     assert_eq!(diag_135_res.motion, "diagonal");
-    assert_eq!(diag_135_res.source_direction, "bottom-right");
+    assert_eq!(diag_135_res.source_direction, SourceDirection::BottomRight);
 
     let vert = make_layer("column", ZLayer::Middle, 100.0, 300.0, 0.0);
     assert_eq!(classifier.classify_layer(&vert).motion, "vertical");
@@ -256,65 +256,97 @@ fn unit_classifier_rules_cover_all_branches_and_direction_resolution() {
     let center = make_layer("design center", ZLayer::Middle, 500.0, 500.0, 0.0);
     let center_res = classifier.classify_layer(&center);
     assert_eq!(center_res.reveal_style, RevealStyleVO::Drag);
-    assert_eq!(center_res.source_direction, "bottom");
+    assert_eq!(center_res.source_direction, SourceDirection::Bottom);
 
     let non_center = make_layer("logo", ZLayer::Middle, 500.0, 500.0, 0.0);
     let non_center_res = classifier.classify_layer(&non_center);
     assert_eq!(non_center_res.reveal_style, RevealStyleVO::Drag);
-    assert_eq!(non_center_res.source_direction, "top");
+    assert_eq!(non_center_res.source_direction, SourceDirection::Top);
 
     // Direction resolution: previous == None defaults, alternation, and keyword overrides.
     let generic = make_layer("artwork", ZLayer::Middle, 200.0, 200.0, 0.0);
     assert_eq!(
         classifier.resolve_source_direction(&generic, MotionAxis::Horizontal, None),
-        "left"
+        SourceDirection::Left
     );
     assert_eq!(
-        classifier.resolve_source_direction(&generic, MotionAxis::Horizontal, Some("left")),
-        "right"
+        classifier.resolve_source_direction(
+            &generic,
+            MotionAxis::Horizontal,
+            Some(SourceDirection::Left)
+        ),
+        SourceDirection::Right
     );
     assert_eq!(
         classifier.resolve_source_direction(&generic, MotionAxis::Vertical, None),
-        "bottom"
+        SourceDirection::Bottom
     );
     assert_eq!(
-        classifier.resolve_source_direction(&generic, MotionAxis::Vertical, Some("bottom")),
-        "top"
+        classifier.resolve_source_direction(
+            &generic,
+            MotionAxis::Vertical,
+            Some(SourceDirection::Bottom)
+        ),
+        SourceDirection::Top
     );
     assert_eq!(
         classifier.resolve_source_direction(&generic, MotionAxis::Diagonal, None),
-        "bottom-left"
+        SourceDirection::BottomLeft
     );
     assert_eq!(
-        classifier.resolve_source_direction(&generic, MotionAxis::Diagonal, Some("bottom-left")),
-        "bottom-right"
+        classifier.resolve_source_direction(
+            &generic,
+            MotionAxis::Diagonal,
+            Some(SourceDirection::BottomLeft)
+        ),
+        SourceDirection::BottomRight
     );
 
     // Keyword overrides ignore `previous`.
     let kw_right = make_layer("sleeve right", ZLayer::Middle, 200.0, 200.0, 0.0);
     assert_eq!(
-        classifier.resolve_source_direction(&kw_right, MotionAxis::Horizontal, Some("right")),
-        "right"
+        classifier.resolve_source_direction(
+            &kw_right,
+            MotionAxis::Horizontal,
+            Some(SourceDirection::Right)
+        ),
+        SourceDirection::Right
     );
     let kw_left = make_layer("sleeve left", ZLayer::Middle, 200.0, 200.0, 0.0);
     assert_eq!(
-        classifier.resolve_source_direction(&kw_left, MotionAxis::Horizontal, Some("left")),
-        "left"
+        classifier.resolve_source_direction(
+            &kw_left,
+            MotionAxis::Horizontal,
+            Some(SourceDirection::Left)
+        ),
+        SourceDirection::Left
     );
     let kw_bottom = make_layer("hem bottom", ZLayer::Middle, 200.0, 200.0, 0.0);
     assert_eq!(
-        classifier.resolve_source_direction(&kw_bottom, MotionAxis::Vertical, Some("bottom")),
-        "bottom"
+        classifier.resolve_source_direction(
+            &kw_bottom,
+            MotionAxis::Vertical,
+            Some(SourceDirection::Bottom)
+        ),
+        SourceDirection::Bottom
     );
     let kw_center = make_layer("crest center", ZLayer::Middle, 200.0, 200.0, 0.0);
     assert_eq!(
-        classifier.resolve_source_direction(&kw_center, MotionAxis::Vertical, Some("bottom")),
-        "bottom"
+        classifier.resolve_source_direction(
+            &kw_center,
+            MotionAxis::Vertical,
+            Some(SourceDirection::Bottom)
+        ),
+        SourceDirection::Bottom
     );
     let kw_top = make_layer("collar top", ZLayer::Middle, 200.0, 200.0, 0.0);
     assert_eq!(
-        classifier.resolve_source_direction(&kw_top, MotionAxis::Vertical, Some("top")),
-        "top"
+        classifier.resolve_source_direction(
+            &kw_top,
+            MotionAxis::Vertical,
+            Some(SourceDirection::Top)
+        ),
+        SourceDirection::Top
     );
 }
 

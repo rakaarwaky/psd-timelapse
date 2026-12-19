@@ -21,21 +21,35 @@ fn is_truthy(raw: &str) -> bool {
     TRUTHY_ENV_VALUES.contains(&normalized.as_str())
 }
 
-/// Evaluate whether output confinement is lifted using an explicit environment map.
+/// Return `true` when output confinement is lifted.
+///
+/// `env_map` is an optional explicit environment map; when `None`, the current
+/// process environment is read. Only exact `"1"` for `PSD_TL_ALLOW_ANY_OUTPUT`
+/// enables the override; any truthy `PSD_TIMELAPSE_HOSTED` blocks it.
 #[must_use]
-pub fn any_output_allowed_from_map(env_map: &HashMap<String, String>) -> bool {
-    let override_val = env_map
-        .get(ALLOW_ANY_OUTPUT_ENV_VAR)
-        .map(|v| v.trim())
-        .unwrap_or_default();
-    if override_val != "1" {
+pub fn any_output_allowed(env_map: Option<&HashMap<String, String>>) -> bool {
+    let owned;
+    let (allow_raw, hosted_raw) = match env_map {
+        Some(map) => (
+            map.get(ALLOW_ANY_OUTPUT_ENV_VAR)
+                .map(String::as_str)
+                .unwrap_or_default(),
+            map.get(HOSTED_PROFILE_ENV_VAR)
+                .map(String::as_str)
+                .unwrap_or_default(),
+        ),
+        None => {
+            owned = (
+                env::var(ALLOW_ANY_OUTPUT_ENV_VAR).unwrap_or_default(),
+                env::var(HOSTED_PROFILE_ENV_VAR).unwrap_or_default(),
+            );
+            (owned.0.trim(), owned.1.trim())
+        }
+    };
+    if allow_raw.trim() != "1" {
         return false;
     }
-    let hosted = env_map
-        .get(HOSTED_PROFILE_ENV_VAR)
-        .map(String::as_str)
-        .unwrap_or_default();
-    if is_truthy(hosted) {
+    if is_truthy(hosted_raw) {
         tracing::warn!(
             target: LOGGER_NAME,
             "audit: {} ignored under {}=1; output confinement stays on",
@@ -50,21 +64,6 @@ pub fn any_output_allowed_from_map(env_map: &HashMap<String, String>) -> bool {
         ALLOW_ANY_OUTPUT_ENV_VAR,
     );
     true
-}
-
-/// Return `true` when the operator overrode output confinement via `PSD_TL_ALLOW_ANY_OUTPUT=1`.
-///
-/// Always returns `false` when `PSD_TIMELAPSE_HOSTED` is truthy.
-#[must_use]
-pub fn any_output_allowed() -> bool {
-    let mut env_map = HashMap::new();
-    if let Ok(value) = env::var(ALLOW_ANY_OUTPUT_ENV_VAR) {
-        env_map.insert(ALLOW_ANY_OUTPUT_ENV_VAR.to_owned(), value);
-    }
-    if let Ok(value) = env::var(HOSTED_PROFILE_ENV_VAR) {
-        env_map.insert(HOSTED_PROFILE_ENV_VAR.to_owned(), value);
-    }
-    any_output_allowed_from_map(&env_map)
 }
 
 const MAX_SYMLINK_HOPS: usize = 40;

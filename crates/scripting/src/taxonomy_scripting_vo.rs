@@ -162,6 +162,68 @@ impl FromStr for MotionAxis {
     }
 }
 
+/// Resolved semantic source direction for a layer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SourceDirection {
+    /// Vertical axis, top side.
+    #[default]
+    Top,
+    /// Vertical axis, bottom side.
+    Bottom,
+    /// Horizontal axis, left side.
+    Left,
+    /// Horizontal axis, right side.
+    Right,
+    /// Center of the canvas.
+    Center,
+    /// Diagonal toward bottom-left.
+    BottomLeft,
+    /// Diagonal toward bottom-right.
+    BottomRight,
+}
+
+impl SourceDirection {
+    /// Return the canonical lowercase string label.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Top => "top",
+            Self::Bottom => "bottom",
+            Self::Left => "left",
+            Self::Right => "right",
+            Self::Center => "center",
+            Self::BottomLeft => "bottom-left",
+            Self::BottomRight => "bottom-right",
+        }
+    }
+}
+
+impl fmt::Display for SourceDirection {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl FromStr for SourceDirection {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "top" => Ok(Self::Top),
+            "bottom" => Ok(Self::Bottom),
+            "left" => Ok(Self::Left),
+            "right" => Ok(Self::Right),
+            "center" => Ok(Self::Center),
+            "bottom-left" => Ok(Self::BottomLeft),
+            "bottom-right" => Ok(Self::BottomRight),
+            other => Err(format!(
+                "Unsupported source direction: '{other}' (expected one of ['top', 'bottom', 'left', 'right', 'center', 'bottom-left', 'bottom-right'])"
+            )),
+        }
+    }
+}
+
 /// Configuration for timeline generation.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct TimelineConfigVO {
@@ -196,7 +258,7 @@ pub struct PsdInfoVO {
     pub top_level_count: usize,
 }
 
-/// Final classification result for a single layer (with resolved direction).
+/// Layer classification result for a single layer (with resolved direction).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LayerClassificationVO {
     /// Category label.
@@ -208,7 +270,7 @@ pub struct LayerClassificationVO {
     /// Motion axis (`""`, `"horizontal"`, `"vertical"`, or `"diagonal"`).
     pub motion: String,
     /// Resolved semantic source direction.
-    pub source_direction: String,
+    pub source_direction: SourceDirection,
 }
 
 impl Default for LayerClassificationVO {
@@ -218,7 +280,7 @@ impl Default for LayerClassificationVO {
             reveal_style: RevealStyleVO::None,
             reason: String::new(),
             motion: String::new(),
-            source_direction: "top".to_owned(),
+            source_direction: SourceDirection::Top,
         }
     }
 }
@@ -281,25 +343,19 @@ pub struct TimelineAction {
     /// Motion axis (`""`, `"horizontal"`, `"vertical"`, or `"diagonal"`).
     pub motion: String,
     /// Resolved semantic source direction.
-    pub source_direction: String,
+    pub source_direction: SourceDirection,
     /// Post-reveal silhouette clip phase in seconds.
     pub clip_duration: f64,
 }
 
 /// Resolved timing and naming context for building one scripting manifest.
 ///
-/// Note: `fps`, `total_frames`, and `total_duration` are populated by the
-/// manifest writer from the timeline and target `FrameRate`; callers only need
-/// to populate `layer_bounds` and the optional layer metadata maps (or build
-/// one via [`ManifestContextVO::from_layers`]).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// Note: `fps`, `total_frames`, and `total_duration` were previously written into
+/// this struct by the manifest writer from the timeline/target FrameRate; they are
+/// now removed — callers only need to populate `layer_bounds` and the optional layer
+/// metadata maps (or build one via [`ManifestContextVO::from_layers`]).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ManifestContextVO {
-    /// Target FPS (writer-populated from the timeline/config when generating a manifest).
-    pub fps: f64,
-    /// Total timeline frame count (writer-populated).
-    pub total_frames: u64,
-    /// Total timeline duration in seconds (writer-populated).
-    pub total_duration: f64,
     /// Optional source PSD path string (used as fallback if `psd_path` arg is `None`).
     pub psd_path: Option<String>,
     /// Optional layer-id -> display-name map.
@@ -345,28 +401,12 @@ impl ManifestContextVO {
         }
 
         Self {
+            psd_path: None,
             names: Some(names),
             visibility: Some(visibility),
             layer_bounds,
             blend_modes: Some(blend_modes),
             mask_paths: Some(mask_paths),
-            ..Self::default()
-        }
-    }
-}
-
-impl Default for ManifestContextVO {
-    fn default() -> Self {
-        Self {
-            fps: DEFAULT_FPS,
-            total_frames: 0,
-            total_duration: 0.0,
-            psd_path: None,
-            names: None,
-            visibility: None,
-            layer_bounds: HashMap::new(),
-            blend_modes: None,
-            mask_paths: None,
         }
     }
 }

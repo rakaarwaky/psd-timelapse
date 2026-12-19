@@ -79,25 +79,13 @@ impl XDGPaths {
     /// `~/.config/psd-timelapse/` — Configuration files.
     #[must_use]
     pub fn config_dir() -> PathBuf {
-        Self::config_dir_with_env(None)
-    }
-
-    /// Resolve `config_dir` from an explicit environment map (or process env when `None`).
-    #[must_use]
-    pub fn config_dir_with_env(env_map: Option<&HashMap<String, String>>) -> PathBuf {
-        get_xdg_dir("XDG_CONFIG_HOME", ".config", env_map).join(APP_NAME)
+        get_xdg_dir("XDG_CONFIG_HOME", ".config", None).join(APP_NAME)
     }
 
     /// Preference-ordered system config search dirs (`$XDG_CONFIG_DIRS / APP_NAME`).
     #[must_use]
     pub fn config_dirs() -> Vec<PathBuf> {
-        Self::config_dirs_with_env(None)
-    }
-
-    /// Resolve `config_dirs` from an explicit environment map.
-    #[must_use]
-    pub fn config_dirs_with_env(env_map: Option<&HashMap<String, String>>) -> Vec<PathBuf> {
-        get_xdg_dirs("XDG_CONFIG_DIRS", &["/etc/xdg"], env_map)
+        get_xdg_dirs("XDG_CONFIG_DIRS", &["/etc/xdg"], None)
             .into_iter()
             .map(|base| base.join(APP_NAME))
             .collect()
@@ -106,22 +94,91 @@ impl XDGPaths {
     /// `~/.local/share/psd-timelapse/` — User data (manifests, outputs).
     #[must_use]
     pub fn data_dir() -> PathBuf {
-        Self::data_dir_with_env(None)
-    }
-
-    /// Resolve `data_dir` from an explicit environment map.
-    #[must_use]
-    pub fn data_dir_with_env(env_map: Option<&HashMap<String, String>>) -> PathBuf {
-        get_xdg_dir("XDG_DATA_HOME", ".local/share", env_map).join(APP_NAME)
+        get_xdg_dir("XDG_DATA_HOME", ".local/share", None).join(APP_NAME)
     }
 
     /// Preference-ordered system data search dirs (`$XDG_DATA_DIRS / APP_NAME`).
     #[must_use]
     pub fn data_dirs() -> Vec<PathBuf> {
-        Self::data_dirs_with_env(None)
+        get_xdg_dirs("XDG_DATA_DIRS", &["/usr/local/share", "/usr/share"], None)
+            .into_iter()
+            .map(|base| base.join(APP_NAME))
+            .collect()
     }
 
-    /// Resolve `data_dirs` from an explicit environment map.
+    /// `~/.local/share/psd-timelapse/venv/` — Legacy isolated Python virtual environment.
+    #[must_use]
+    pub fn venv_dir() -> PathBuf {
+        Self::data_dir().join("venv")
+    }
+
+    /// `<data_dir>/manifest/` — Manifests for renders without a PSD stem.
+    #[must_use]
+    pub fn manifest_dir() -> PathBuf {
+        Self::data_dir().join("manifest")
+    }
+
+    /// `~/.cache/psd-timelapse/` — Temporary rendered frames and intermediate files.
+    #[must_use]
+    pub fn cache_dir() -> PathBuf {
+        get_xdg_dir("XDG_CACHE_HOME", ".cache", None).join(APP_NAME)
+    }
+
+    /// `~/.local/state/psd-timelapse/` — Logs and history.
+    #[must_use]
+    pub fn state_dir() -> PathBuf {
+        get_xdg_dir("XDG_STATE_HOME", ".local/state", None).join(APP_NAME)
+    }
+
+    /// `$XDG_RUNTIME_DIR/psd-timelapse/` — Sockets and PID files.
+    ///
+    /// Per the Base Directory spec, `XDG_RUNTIME_DIR` has no fallback: returns
+    /// `None` when unset, empty, or relative.
+    #[must_use]
+    pub fn runtime_dir() -> Option<PathBuf> {
+        let raw = env_value(None, "XDG_RUNTIME_DIR");
+        if raw.is_empty() {
+            return None;
+        }
+        let path = Path::new(&raw);
+        if !path.is_absolute() {
+            return None;
+        }
+        Some(path.join(APP_NAME))
+    }
+
+    /// `<data_dir>/<psd-stem>-<timestamp>/` — Per-PSD output root.
+    #[must_use]
+    pub fn psd_output_dir(psd_stem: &str, timestamp: Option<&str>) -> PathBuf {
+        let ts = match timestamp {
+            Some(value) if !value.is_empty() => value.to_owned(),
+            _ => Local::now().format(RUN_FOLDER_TIMESTAMP_FORMAT).to_string(),
+        };
+        Self::data_dir().join(format!("{psd_stem}-{ts}"))
+    }
+
+    #[cfg(test)]
+    #[must_use]
+    pub fn config_dir_with_env(env_map: Option<&HashMap<String, String>>) -> PathBuf {
+        get_xdg_dir("XDG_CONFIG_HOME", ".config", env_map).join(APP_NAME)
+    }
+
+    #[cfg(test)]
+    #[must_use]
+    pub fn config_dirs_with_env(env_map: Option<&HashMap<String, String>>) -> Vec<PathBuf> {
+        get_xdg_dirs("XDG_CONFIG_DIRS", &["/etc/xdg"], env_map)
+            .into_iter()
+            .map(|base| base.join(APP_NAME))
+            .collect()
+    }
+
+    #[cfg(test)]
+    #[must_use]
+    pub fn data_dir_with_env(env_map: Option<&HashMap<String, String>>) -> PathBuf {
+        get_xdg_dir("XDG_DATA_HOME", ".local/share", env_map).join(APP_NAME)
+    }
+
+    #[cfg(test)]
     #[must_use]
     pub fn data_dirs_with_env(env_map: Option<&HashMap<String, String>>) -> Vec<PathBuf> {
         get_xdg_dirs(
@@ -134,64 +191,31 @@ impl XDGPaths {
         .collect()
     }
 
-    /// `~/.local/share/psd-timelapse/venv/` — Legacy isolated Python virtual environment.
-    #[must_use]
-    pub fn venv_dir() -> PathBuf {
-        Self::venv_dir_with_env(None)
-    }
-
-    /// Resolve `venv_dir` from an explicit environment map.
+    #[cfg(test)]
     #[must_use]
     pub fn venv_dir_with_env(env_map: Option<&HashMap<String, String>>) -> PathBuf {
         Self::data_dir_with_env(env_map).join("venv")
     }
 
-    /// `<data_dir>/manifest/` — Manifests for renders without a PSD stem.
-    #[must_use]
-    pub fn manifest_dir() -> PathBuf {
-        Self::manifest_dir_with_env(None)
-    }
-
-    /// Resolve `manifest_dir` from an explicit environment map.
+    #[cfg(test)]
     #[must_use]
     pub fn manifest_dir_with_env(env_map: Option<&HashMap<String, String>>) -> PathBuf {
         Self::data_dir_with_env(env_map).join("manifest")
     }
 
-    /// `~/.cache/psd-timelapse/` — Temporary rendered frames and intermediate files.
-    #[must_use]
-    pub fn cache_dir() -> PathBuf {
-        Self::cache_dir_with_env(None)
-    }
-
-    /// Resolve `cache_dir` from an explicit environment map.
+    #[cfg(test)]
     #[must_use]
     pub fn cache_dir_with_env(env_map: Option<&HashMap<String, String>>) -> PathBuf {
         get_xdg_dir("XDG_CACHE_HOME", ".cache", env_map).join(APP_NAME)
     }
 
-    /// `~/.local/state/psd-timelapse/` — Logs and history.
-    #[must_use]
-    pub fn state_dir() -> PathBuf {
-        Self::state_dir_with_env(None)
-    }
-
-    /// Resolve `state_dir` from an explicit environment map.
+    #[cfg(test)]
     #[must_use]
     pub fn state_dir_with_env(env_map: Option<&HashMap<String, String>>) -> PathBuf {
         get_xdg_dir("XDG_STATE_HOME", ".local/state", env_map).join(APP_NAME)
     }
 
-    /// `$XDG_RUNTIME_DIR/psd-timelapse/` — Sockets and PID files.
-    ///
-    /// Per the Base Directory spec, `XDG_RUNTIME_DIR` has no fallback: returns
-    /// `None` when unset, empty, or relative.
-    #[must_use]
-    pub fn runtime_dir() -> Option<PathBuf> {
-        Self::runtime_dir_with_env(None)
-    }
-
-    /// Resolve `runtime_dir` from an explicit environment map.
+    #[cfg(test)]
     #[must_use]
     pub fn runtime_dir_with_env(env_map: Option<&HashMap<String, String>>) -> Option<PathBuf> {
         let raw = match env_map {
@@ -208,13 +232,7 @@ impl XDGPaths {
         Some(path.join(APP_NAME))
     }
 
-    /// `<data_dir>/<psd-stem>-<timestamp>/` — Per-PSD output root.
-    #[must_use]
-    pub fn psd_output_dir(psd_stem: &str, timestamp: Option<&str>) -> PathBuf {
-        Self::psd_output_dir_with_env(psd_stem, timestamp, None)
-    }
-
-    /// Resolve `psd_output_dir` from an explicit environment map.
+    #[cfg(test)]
     #[must_use]
     pub fn psd_output_dir_with_env(
         psd_stem: &str,
@@ -226,5 +244,40 @@ impl XDGPaths {
             _ => Local::now().format(RUN_FOLDER_TIMESTAMP_FORMAT).to_string(),
         };
         Self::data_dir_with_env(env_map).join(format!("{psd_stem}-{ts}"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::XDGPaths;
+    use std::collections::HashMap;
+    use std::path::PathBuf;
+
+    #[test]
+    fn xdg_paths_fallback_to_home_when_unset_or_relative() {
+        let mut env_map = HashMap::new();
+        env_map.insert(String::from("HOME"), String::from("/home/tester"));
+        env_map.insert(
+            String::from("XDG_CONFIG_HOME"),
+            String::from("relative/cfg"),
+        );
+        env_map.insert(String::from("XDG_DATA_HOME"), String::from(""));
+
+        assert_eq!(
+            XDGPaths::config_dir_with_env(Some(&env_map)),
+            PathBuf::from("/home/tester/.config/psd-timelapse")
+        );
+        assert_eq!(
+            XDGPaths::data_dir_with_env(Some(&env_map)),
+            PathBuf::from("/home/tester/.local/share/psd-timelapse")
+        );
+        assert_eq!(
+            XDGPaths::cache_dir_with_env(Some(&env_map)),
+            PathBuf::from("/home/tester/.cache/psd-timelapse")
+        );
+        assert_eq!(
+            XDGPaths::state_dir_with_env(Some(&env_map)),
+            PathBuf::from("/home/tester/.local/state/psd-timelapse")
+        );
     }
 }

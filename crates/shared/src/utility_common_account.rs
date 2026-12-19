@@ -9,16 +9,8 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use hmac::Hmac;
-use pbkdf2::pbkdf2;
-use sha2::Sha256;
-use subtle::ConstantTimeEq;
-
 use crate::taxonomy_auth_constant::{
     ACCOUNTS_DIR_MODE, ACCOUNTS_FILE_MODE, AUTH_PASSWORD_HASH_ENV_VAR, AUTH_USERNAME_ENV_VAR,
-    PBKDF2_ITERATIONS, PBKDF2_KEY_LEN, PBKDF2_PREFIX, PBKDF2_SALT_BYTES, PBKDF2_SHA256_PREFIX,
 };
 use crate::taxonomy_xdg_paths_vo::XDGPaths;
 
@@ -46,63 +38,13 @@ pub fn accounts_path() -> PathBuf {
 /// `utility_common_auth::hash_password` (`pbkdf2_sha256$` format). Both formats
 /// are accepted by `verify_account_password` and `verify_login_at`.
 pub fn hash_account_password(password: &str) -> io::Result<String> {
-    let mut salt = [0u8; PBKDF2_SALT_BYTES];
-    getrandom::getrandom(&mut salt)
-        .map_err(|err| io::Error::other(format!("random salt generation failed: {err}")))?;
-    let mut digest = [0u8; PBKDF2_KEY_LEN];
-    pbkdf2::<Hmac<Sha256>>(password.as_bytes(), &salt, PBKDF2_ITERATIONS, &mut digest)
-        .map_err(|err| io::Error::other(format!("pbkdf2 key derivation failed: {err}")))?;
-    Ok(format!(
-        "{PBKDF2_PREFIX}{}${}",
-        hex::encode(salt),
-        hex::encode(digest)
-    ))
-}
-
-fn verify_pbkdf2_digest(password: &str, salt: &[u8], iterations: u32, expected: &[u8]) -> bool {
-    if salt.is_empty() || iterations == 0 || expected.len() != PBKDF2_KEY_LEN {
-        return false;
-    }
-    let mut derived = [0u8; PBKDF2_KEY_LEN];
-    if pbkdf2::<Hmac<Sha256>>(password.as_bytes(), salt, iterations, &mut derived).is_err() {
-        return false;
-    }
-    bool::from(ConstantTimeEq::ct_eq(derived.as_slice(), expected))
+    crate::utility_common_password::hash_account_password(password)
 }
 
 /// Verify a plaintext password against a stored `pbkdf2_sha256$` or `pbkdf2$` hash.
 #[must_use]
 pub fn verify_account_password(password: &str, hashed: &str) -> bool {
-    if let Some(rest) = hashed.strip_prefix(PBKDF2_SHA256_PREFIX) {
-        let mut parts = rest.split('$');
-        let (Some(iter_str), Some(salt_b64), Some(hash_b64), None) =
-            (parts.next(), parts.next(), parts.next(), parts.next())
-        else {
-            return false;
-        };
-        let Ok(iterations) = iter_str.parse::<u32>() else {
-            return false;
-        };
-        let (Ok(salt), Ok(expected)) = (
-            Engine::decode(&STANDARD, salt_b64),
-            Engine::decode(&STANDARD, hash_b64),
-        ) else {
-            return false;
-        };
-        return verify_pbkdf2_digest(password, &salt, iterations, &expected);
-    }
-    if let Some(rest) = hashed.strip_prefix(PBKDF2_PREFIX) {
-        let mut parts = rest.split('$');
-        let (Some(salt_hex), Some(digest_hex), None) = (parts.next(), parts.next(), parts.next())
-        else {
-            return false;
-        };
-        let (Ok(salt), Ok(expected)) = (hex::decode(salt_hex), hex::decode(digest_hex)) else {
-            return false;
-        };
-        return verify_pbkdf2_digest(password, &salt, PBKDF2_ITERATIONS, &expected);
-    }
-    false
+    crate::utility_common_password::verify_password(password, hashed)
 }
 
 /// Load accounts from an explicit JSON file path, returning an empty map if missing or invalid.
@@ -216,37 +158,46 @@ pub fn list_usernames() -> Vec<String> {
     list_usernames_at(&accounts_path())
 }
 
-/// Verify credentials against the store at `path`, falling back to explicit env credentials.
+/// Verify the username and password against the store at `path`.
 #[must_use]
-pub fn verify_login_at(
-    path: &Path,
+pub fn verify_login_at(path: &Path, username: &str, password: &str) -> bool {
+    load_accounts_at(path)
+        .get(username)
+        .is_some_and(|hashed| verify_account_password(password, hashed))
+}
+
+/// Verify the password against explicit env credentials.
+///
+/// Returns `true` only when the trimmed `env_username` is non-empty and
+/// equals `username`, and the password verifies against the trimmed
+/// `env_password_hash`.
+#[must_use]
+pub fn verify_env_login(
     username: &str,
     password: &str,
     env_username: Option<&str>,
     env_password_hash: Option<&str>,
 ) -> bool {
-    let accounts = load_accounts_at(path);
-    if let Some(hashed) = accounts.get(username) {
-        return verify_account_password(password, hashed);
-    }
     let fallback_user = env_username.map(str::trim).unwrap_or_default();
     let fallback_hash = env_password_hash.map(str::trim).unwrap_or_default();
-    if !fallback_user.is_empty() && !fallback_hash.is_empty() && username == fallback_user {
-        return verify_account_password(password, fallback_hash);
-    }
-    false
+    !fallback_user.is_empty()
+        && !fallback_hash.is_empty()
+        && username == fallback_user
+        && verify_account_password(password, fallback_hash)
 }
 
-/// Verify credentials against the default accounts store or `PSD_AUTH_USERNAME`/`PSD_AUTH_PASSWORD_HASH`.
+/// Verify credentials against the default accounts store or
+/// `PSD_AUTH_USERNAME`/`PSD_AUTH_PASSWORD_HASH`.
+///
+/// The store is checked first; env credentials are used only when
+/// `username` is absent from the store.
 #[must_use]
 pub fn verify_login(username: &str, password: &str) -> bool {
+    let path = accounts_path();
+    if load_accounts_at(&path).contains_key(username) {
+        return verify_login_at(&path, username, password);
+    }
     let env_user = env::var(AUTH_USERNAME_ENV_VAR).ok();
     let env_hash = env::var(AUTH_PASSWORD_HASH_ENV_VAR).ok();
-    verify_login_at(
-        &accounts_path(),
-        username,
-        password,
-        env_user.as_deref(),
-        env_hash.as_deref(),
-    )
+    verify_env_login(username, password, env_user.as_deref(), env_hash.as_deref())
 }

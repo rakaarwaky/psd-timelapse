@@ -121,6 +121,40 @@ fn unit_manifest_writer_xdg_manifest_dir_layout() {
 }
 
 #[test]
+fn unit_collect_brush_entries_empty_manifest_errors() {
+    let manifest = AnimatorManifestVO::new(6, 30.0, 0.2, std::collections::HashMap::new());
+    let err = psd_animator::utility_manifest_writer_shared::collect_brush_entries(&manifest)
+        .expect_err("empty manifest must fail");
+    match err {
+        AnimatorDomainError::AnimatorManifest(inner) => {
+            let message = inner.to_string();
+            assert!(
+                message.contains("no brush motion keyframes"),
+                "unexpected copy: {message}"
+            );
+        }
+        other => panic!("expected AnimatorManifest error, got {other}"),
+    }
+}
+
+#[test]
+fn unit_collect_drag_entries_empty_manifest_errors() {
+    let manifest = AnimatorManifestVO::new(6, 30.0, 0.2, std::collections::HashMap::new());
+    let err = psd_animator::utility_manifest_writer_shared::collect_drag_entries(&manifest)
+        .expect_err("empty manifest must fail");
+    match err {
+        AnimatorDomainError::AnimatorManifest(inner) => {
+            let message = inner.to_string();
+            assert!(
+                message.contains("no drag keyframes"),
+                "unexpected copy: {message}"
+            );
+        }
+        other => panic!("expected AnimatorManifest error, got {other}"),
+    }
+}
+
+#[test]
 fn unit_manifest_reader_not_found() {
     let dir = tempfile::tempdir().expect("tempdir");
     let missing = dir.path().join("nope.json");
