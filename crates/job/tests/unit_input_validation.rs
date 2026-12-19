@@ -33,7 +33,7 @@ fn rejects_wrong_extension_with_temp_dir_raii() {
     let config = JobConfigVO::default();
     // One temp root per test; files are auto-cleaned when the TempDir drops.
     let tmp_root = tempfile::TempDir::new().expect("temp dir should be created");
-    for name in ["test.png", "test.pdf", "test.txt"] {
+    for name in ["image.png", "doc.pdf", "text.txt"] {
         let path = tmp_root.path().join(format!("psd-timelapse-reject-{name}"));
         std::fs::write(&path, b"not a real psd").expect("write temp fixture");
         let request = JobRequestVO::run(path.to_string_lossy().into_owned());
@@ -151,5 +151,33 @@ fn xdg_default_output_path_derivation() {
     assert!(
         display.contains('-'),
         "expected '-' separator in XDG output dir: {display}"
+    );
+
+    // Exercise run_job with output_dir: None and assert the resulting
+    // output_path begins with the expected XDG data dir prefix.
+    let registry = JobRegistry::new();
+    let input_dir = tempfile::TempDir::new().expect("temp input dir");
+    let input_path = input_dir.path().join("xdg-run.psd");
+    std::fs::write(&input_path, b"fake psd content").expect("write PSD fixture");
+
+    let data_dir = psd_shared::taxonomy_xdg_paths_vo::XDGPaths::data_dir()
+        .to_string_lossy()
+        .into_owned();
+
+    let request = JobRequestVO::run(input_path.to_string_lossy().into_owned());
+    let run = CapabilitiesJobRun::new()
+        .run_job(
+            &registry,
+            &request,
+            &JobConfigVO {
+                output_dir: None,
+                preset: None,
+            },
+        )
+        .expect("run_job with XDG default output dir");
+    assert!(
+        run.output_path.0.starts_with(&data_dir),
+        "output_path {0} should start with XDG data dir {data_dir}",
+        run.output_path.0
     );
 }

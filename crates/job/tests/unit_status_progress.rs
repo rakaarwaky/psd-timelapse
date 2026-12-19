@@ -3,15 +3,14 @@ use psd_job::{
     contract_job_protocol::IJobStatusProtocol,
 };
 
-/// Helper: build a `JobRunVO` with a snapshot progress, clearing it when `None`.
+/// Helper: build a `JobRunVO` with an optional snapshot progress.
 fn make_run(job_id: JobId, status: JobStatusVO, snapshot: Option<JobProgressVO>) -> JobRunVO {
-    let placeholder = JobProgressVO::new(job_id, "queued", 0, "job queued");
     let mut run = JobRunVO::new(
         job_id,
         status,
         "input.psd",
         "/tmp/output/input.mp4",
-        placeholder,
+        JobProgressVO::new(job_id, "queued", 0, "job queued"),
     );
     run.progress = snapshot;
     run
