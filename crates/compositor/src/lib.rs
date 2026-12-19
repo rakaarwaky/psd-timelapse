@@ -11,6 +11,7 @@ pub mod agent_compositor_orchestrator;
 pub mod capabilities_compositor_brush_keyframe;
 pub mod capabilities_compositor_camera;
 pub mod capabilities_compositor_drag_keyframe;
+pub mod capabilities_compositor_effectcraft_session;
 pub mod capabilities_compositor_importer;
 pub mod capabilities_compositor_keyframe;
 pub mod capabilities_compositor_mask_reveal;
@@ -48,8 +49,9 @@ pub use contract_compositor_aggregate::{CompositorAggregate, CompositorDependenc
 pub use contract_compositor_protocol::{
     ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftCameraProtocol,
     ICompositorEffectcraftDragKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
-    ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSetupProtocol,
-    ICompositorEffectcraftTimelineProtocol, ICompositorProtocol,
+    ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSessionProtocol,
+    ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
+    ICompositorProtocol,
 };
 
 pub use root_compositor_container::CompositorContainer;
