@@ -958,7 +958,7 @@ dependencies = [
 
 [[package]]
 name = "psd-animator"
-version = "0.1.0"
+version = "1.9.0"
 dependencies = [
  "craft-ease",
  "image",
@@ -974,7 +974,7 @@ dependencies = [
 
 [[package]]
 name = "psd-cli"
-version = "0.1.0"
+version = "1.9.0"
 dependencies = [
  "psd-animator",
  "psd-compositor",
@@ -989,7 +989,7 @@ dependencies = [
 
 [[package]]
 name = "psd-compositor"
-version = "0.1.0"
+version = "1.9.0"
 dependencies = [
  "craft-psd",
  "image",
@@ -1007,7 +1007,7 @@ dependencies = [
 
 [[package]]
 name = "psd-job"
-version = "0.1.0"
+version = "1.9.0"
 dependencies = [
  "psd-shared",
  "serde",
@@ -1018,7 +1018,7 @@ dependencies = [
 
 [[package]]
 name = "psd-scripting"
-version = "0.1.0"
+version = "1.9.0"
 dependencies = [
  "craft-psd",
  "hex",
@@ -1033,7 +1033,7 @@ dependencies = [
 
 [[package]]
 name = "psd-shared"
-version = "0.1.0"
+version = "1.9.0"
 dependencies = [
  "base64",
  "chrono",
@@ -1053,7 +1053,7 @@ dependencies = [
 
 [[package]]
 name = "psd-workspace"
-version = "0.1.0"
+version = "1.9.0"
 dependencies = [
  "psd-shared",
  "serde",
