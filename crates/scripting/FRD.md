@@ -15,7 +15,7 @@ PSD file → ScriptingOrchestrator::execute()
 
 `ScriptingOrchestrator` is the only production agent entrypoint. `ScriptingContainer` wires `CapabilitiesPsdAdapter`, `CapabilitiesLayerClassifier`, `CapabilitiesTimelineCalculator`, `CapabilitiesManifestWriter`, and `ScriptingCapability` into `ScriptingOrchestrator` for default composition, while L2/L3 composition roots may also inject custom protocols via `build_scripting_orchestrator(...)`, `ScriptingCapability::new(...)`, and `ScriptingOrchestrator::new(...)`.
 
-The former Python implementation and external parity baseline are no longer available. Frozen assertions in `tests/acceptance_manifest_schema.rs` are the current baseline, not proof of parity for untested inputs.
+The former Python implementation and external parity baseline are no longer available. Frozen assertions in the scripting acceptance tests (`crates/scripting/tests/`) are the current golden baseline, not proof of parity for untested inputs.
 
 ## Functional Requirements
 
@@ -51,13 +51,13 @@ The former Python implementation and external parity baseline are no longer avai
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
-| FR-SCRIPTING-001 | Read and validate `fixtures/*.psd` | Dimensions, layer counts and manifest fields match the frozen assertions in `tests/acceptance_manifest_schema.rs`; negative paths are covered separately |
+| FR-SCRIPTING-001 | Read and validate `fixtures/*.psd` | Dimensions, layer counts, and manifest fields match the frozen golden baseline in the scripting acceptance tests (`crates/scripting/tests/`); negative paths are covered separately |
 
 #### Metric
 
 | Target Metric | Value |
 |---------------|-------|
-| Layer tree + RGBA8 parity | 100% match with the frozen golden baseline recorded in `tests/acceptance_manifest_schema.rs` (originally produced by the Python reference implementation, removed from the tree). |
+| Layer tree + RGBA8 parity | 100% match with the frozen golden baseline (expected manifest field values and schema) in the scripting acceptance tests (`crates/scripting/tests/`), originally produced by the removed Python reference implementation. |
 
 ### FR-SCRIPTING-002: Extract and classify layers
 
@@ -99,7 +99,7 @@ The former Python implementation and external parity baseline are no longer avai
 
 | Target Metric | Value |
 |---------------|-------|
-| Classification parity | 100% match with the frozen golden baseline recorded in `tests/acceptance_manifest_schema.rs` (originally produced by the Python reference implementation, removed from the tree); coverage limited to asserted cases |
+| Classification parity | 100% match with the frozen golden baseline (expected manifest field values and schema) in the scripting acceptance tests (`crates/scripting/tests/`), originally produced by the removed Python reference implementation; coverage limited to asserted cases. |
 
 ### FR-SCRIPTING-003: Calculate sequential timing
 
@@ -138,7 +138,7 @@ The former Python implementation and external parity baseline are no longer avai
 
 | Target Metric | Value |
 |---------------|-------|
-| Frame-boundary parity | Exact match with the frozen golden baseline in `tests/acceptance_manifest_schema.rs` (originally produced by the Python reference implementation, removed from the tree) |
+| Frame-boundary parity | Exact match with the frozen golden baseline (expected manifest field values and schema) in the scripting acceptance tests (`crates/scripting/tests/`), originally produced by the removed Python reference implementation. |
 
 ### FR-SCRIPTING-004: Write a manifest
 
@@ -162,7 +162,7 @@ The former Python implementation and external parity baseline are no longer avai
 | Protocol | `IManifestWriterProtocol` |
 | Method | `create_scripting_manifest` |
 | Input | PSD path, frame rate, total frames, layer metadata, animation type, source direction, visible range, and timing. |
-| Output | JSON manifest file matching the schema asserted in `tests/acceptance_manifest_schema.rs`. |
+| Output | JSON manifest file matching the schema asserted by the frozen golden baseline in the scripting acceptance tests (`crates/scripting/tests/`). |
 | Error | Return `ScriptingError::ScriptingManifest` on serialization or write failure. |
 | Event | None |
 
@@ -170,13 +170,13 @@ The former Python implementation and external parity baseline are no longer avai
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
-| FR-SCRIPTING-004 | Serialize and write manifests for `fixtures/*.psd` | JSON schema and asserted field values match the frozen values in `tests/acceptance_manifest_schema.rs` |
+| FR-SCRIPTING-004 | Serialize and write manifests for `fixtures/*.psd` | JSON schema and asserted field values match the frozen golden baseline in the scripting acceptance tests (`crates/scripting/tests/`) |
 
 #### Metric
 
 | Target Metric | Value |
 |---------------|-------|
-| Manifest JSON parity | 100% schema and value parity with the frozen golden baseline in `tests/acceptance_manifest_schema.rs` (originally produced by the Python reference implementation, removed from the tree) |
+| Manifest JSON parity | 100% schema and value parity with the frozen golden baseline (expected manifest field values and schema) in the scripting acceptance tests (`crates/scripting/tests/`), originally produced by the removed Python reference implementation. |
 
 ## Public Interface
 

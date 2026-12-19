@@ -30,9 +30,10 @@ JobRequest → JobOrchestrator::execute()
 
 #### Edge Cases
 
-- Missing `input_path`, an input that is not an existing file, or an input without a `.psd` extension for `Run` → `JobError`; no record is created.
+- Missing `input_path`, an input that is not an existing file, or a non-`.psd` input for `Run` → `JobError`; no record is created.
 - Missing `job_id` for `Status`/`Cancel` → `JobError`.
 - Cancelling a `Completed`/`Failed` job → `JobError`.
+- Input filename with no readable stem (e.g. a bare `.psd` name) → stem defaults to `untitled` for the output directory and file name.
 
 #### Technical Specification
 
@@ -156,8 +157,9 @@ JobRequest → JobOrchestrator::execute()
 
 #### Edge Cases
 
-- Input path with no `.psd` extension → stem is the full file name.
-- Input path without a parent directory (relative path) → output placed under XDG data dir.
+- Non-`.psd` inputs are rejected before stem extraction, so no stem fallback applies to them.
+- Relative input path (no parent directory) → output placed under the XDG data dir.
+- Input filename with no readable stem (e.g. a bare `.psd` name) → stem defaults to `untitled` for the output directory and file name.
 
 #### Technical Specification
 

@@ -235,6 +235,12 @@ impl JobRunVO {
             error: None,
         }
     }
+
+    #[must_use]
+    pub fn with_progress(mut self, progress: JobProgressVO) -> Self {
+        self.progress = Some(progress);
+        self
+    }
 }
 
 /// Configuration for a job run.

@@ -54,6 +54,9 @@ state/log ~/.local/state/psd-timelapse/
 
 ## 3. Smoke test after install
 
+The smoke-test steps below assume you are running them from the repository root
+(the relative `fixtures/...` paths only resolve there).
+
 ```bash
 psd-timelapse --help
 psd-timelapse debug scripting fixtures/fixture-simple.psd

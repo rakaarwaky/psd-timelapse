@@ -29,4 +29,8 @@ pub enum CliError {
     /// Unknown verb.
     #[error("unknown verb: {0} (expected run|list|status|cancel)")]
     UnknownVerb(ErrorMessage),
+
+    /// `run` verb with `--help`/`-h`: print usage and exit 0.
+    #[error("usage requested")]
+    PrintUsage,
 }

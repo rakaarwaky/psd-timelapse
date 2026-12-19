@@ -47,7 +47,11 @@ impl IJobRunProtocol for CapabilitiesJobRun {
                 input.display()
             )));
         }
-        if input.extension().and_then(|s| s.to_str()).is_none_or(|ext| !ext.eq_ignore_ascii_case("psd")) {
+        if input
+            .extension()
+            .and_then(|s| s.to_str())
+            .is_none_or(|ext| !ext.eq_ignore_ascii_case("psd"))
+        {
             return Err(JobError::new(format!(
                 "input path must have .psd extension: {}",
                 input_path
@@ -84,12 +88,7 @@ impl IJobRunProtocol for CapabilitiesJobRun {
 
         // Create initial progress snapshot: queued stage, 0 progress
         let job_id = JobId::generate();
-        let progress = JobProgressVO::new(
-            job_id,
-            JobStatusVO::Queued.label(),
-            0,
-            "job queued",
-        );
+        let progress = JobProgressVO::new(job_id, JobStatusVO::Queued.label(), 0, "job queued");
 
         let run = JobRunVO::new(
             job_id,

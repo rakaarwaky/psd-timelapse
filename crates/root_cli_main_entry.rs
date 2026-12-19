@@ -66,6 +66,14 @@ mod surface_job_command {
         }
         let verb = match args[0] {
             "run" => {
+                if args.get(1).is_some_and(|a| *a == "--help" || *a == "-h") {
+                    eprintln!(
+                        "job run <input.psd>\n\n\
+                         Queues a new render job for the given PSD input.\n\
+                         Output defaults to ~/.local/share/psd-timelapse/<stem>-<ts>/"
+                    );
+                    std::process::exit(0);
+                }
                 let path = args
                     .get(1)
                     .cloned()

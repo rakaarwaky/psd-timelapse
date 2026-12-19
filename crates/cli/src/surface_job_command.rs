@@ -33,6 +33,14 @@ pub fn run_job(args: &[String]) -> i32 {
                 }
             }
         }
+        Err(CliError::PrintUsage) => {
+            eprintln!(
+                "job run <input.psd>\n\n\
+                 Queues a new render job for the given PSD input.\n\
+                 Output defaults to ~/.local/share/psd-timelapse/<stem>-<ts>/"
+            );
+            std::process::exit(0);
+        }
         Err(err) => {
             eprintln!("usage error: {err}");
             1
@@ -68,6 +76,9 @@ fn parse_job_args(args: &[&str]) -> Result<JobRequestVO, CliError> {
     }
     let verb = match args[0] {
         "run" => {
+            if args.get(1).is_some_and(|a| *a == "--help" || *a == "-h") {
+                return Err(CliError::PrintUsage);
+            }
             let path = args.get(1).cloned().ok_or(CliError::MissingInputPath)?;
             JobVerb::Run {
                 input_path: path.to_string(),
