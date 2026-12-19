@@ -2,10 +2,10 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 use psd_shared::{
-    APP_NAME, BlendMode, Bounds, CANVAS_CENTER_X, CANVAS_CENTER_Y, DEFAULT_FPS, DEFAULT_FRAME_RATE,
-    DEFAULT_HEIGHT, DEFAULT_LOG_LEVEL, DEFAULT_OUTPUT_SIZE, DEFAULT_WIDTH, Duration, ErrorMessage,
-    FPS, FilePath, FrameCount, FrameRate, LOG_FILE_BACKUP_COUNT, LOG_FILE_MAX_BYTES, LOGGER_NAME,
-    ManifestPathVO, Opacity, PsdFilePathVO, Rect2D, Uuid, VALID_LOG_LEVELS,
+    APP_NAME, BlendMode, Bounds, DEFAULT_ENCODER_PRESET, DEFAULT_FRAME_RATE, DEFAULT_HEIGHT,
+    DEFAULT_LOG_LEVEL, DEFAULT_OUTPUT_SIZE, DEFAULT_VIDEO_CODEC, DEFAULT_WIDTH, Duration,
+    ErrorMessage, FilePath, FrameCount, FrameRate, LOG_FILE_BACKUP_COUNT, LOG_FILE_MAX_BYTES,
+    LOGGER_NAME, ManifestPathVO, Opacity, PsdFilePathVO, Rect2D, Uuid, VALID_LOG_LEVELS,
 };
 
 #[test]
@@ -14,11 +14,9 @@ fn common_constants_match_locked_spec() {
     assert_eq!(DEFAULT_WIDTH, 1080);
     assert_eq!(DEFAULT_HEIGHT, 1920);
     assert_eq!(DEFAULT_OUTPUT_SIZE, (1080, 1920));
-    assert_eq!(CANVAS_CENTER_X, 960.0);
-    assert_eq!(CANVAS_CENTER_Y, 540.0);
-    assert_eq!(DEFAULT_FPS, 30);
     assert_eq!(DEFAULT_FRAME_RATE, 30.0);
-    assert_eq!(FPS, 30.0);
+    assert_eq!(DEFAULT_ENCODER_PRESET, "veryfast");
+    assert_eq!(DEFAULT_VIDEO_CODEC, "libx264");
     assert_eq!(LOGGER_NAME, "psd_timelapse");
     assert_eq!(DEFAULT_LOG_LEVEL, "INFO");
     assert_eq!(LOG_FILE_MAX_BYTES, 5 * 1024 * 1024);
