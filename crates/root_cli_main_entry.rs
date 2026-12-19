@@ -66,6 +66,14 @@ mod surface_job_command {
         }
         let verb = match args[0] {
             "run" => {
+                if args.get(1).is_some_and(|a| *a == "--help" || *a == "-h") {
+                    eprintln!(
+                        "job run <input.psd>\n\n\
+                         Queues a new render job for the given PSD input.\n\
+                         Output defaults to ~/.local/share/psd-timelapse/<stem>-<ts>/"
+                    );
+                    std::process::exit(0);
+                }
                 let path = args
                     .get(1)
                     .cloned()
@@ -74,13 +82,40 @@ mod surface_job_command {
                     input_path: path.to_string(),
                 }
             }
-            "list" => JobVerb::List,
-            "status" => JobVerb::Status {
-                job_id: parse_job_id(args.get(1))?,
-            },
-            "cancel" => JobVerb::Cancel {
-                job_id: parse_job_id(args.get(1))?,
-            },
+            "list" => {
+                if args.get(1).is_some_and(|a| *a == "--help" || *a == "-h") {
+                    eprintln!(
+                        "job list\n\n\
+                         Lists all known jobs (queued and completed)."
+                    );
+                    std::process::exit(0);
+                }
+                JobVerb::List
+            }
+            "status" => {
+                if args.get(1).is_some_and(|a| *a == "--help" || *a == "-h") {
+                    eprintln!(
+                        "job status <job_id>\n\n\
+                         Shows live telemetry (stage and progress) for a job."
+                    );
+                    std::process::exit(0);
+                }
+                JobVerb::Status {
+                    job_id: parse_job_id(args.get(1))?,
+                }
+            }
+            "cancel" => {
+                if args.get(1).is_some_and(|a| *a == "--help" || *a == "-h") {
+                    eprintln!(
+                        "job cancel <job_id>\n\n\
+                         Cancels a queued or running job."
+                    );
+                    std::process::exit(0);
+                }
+                JobVerb::Cancel {
+                    job_id: parse_job_id(args.get(1))?,
+                }
+            }
             unknown => {
                 return Err(format!(
                     "unknown verb: {unknown} (expected run|list|status|cancel)"

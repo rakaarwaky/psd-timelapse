@@ -1,0 +1,74 @@
+//! Contract test: job protocol seams adhere to expected behavior (AES704).
+
+use psd_job::{
+    CapabilitiesJobCancel, CapabilitiesJobList, CapabilitiesJobRun, CapabilitiesJobStatus,
+    JobConfigVO, JobRegistry, JobRequestVO, JobStatusVO,
+    contract_job_protocol::{
+        IJobCancelProtocol, IJobListProtocol, IJobRunProtocol, IJobStatusProtocol,
+    },
+};
+
+#[test]
+fn contract_run_protocol_rejects_non_run_operation() {
+    let run_cap = CapabilitiesJobRun::new();
+    let registry = JobRegistry::new();
+    let config = JobConfigVO::default();
+    let request = JobRequestVO {
+        operation: psd_job::taxonomy_job_vo::JobOperationVO::List,
+        input_path: None,
+        job_id: None,
+    };
+    let err = run_cap.run_job(&registry, &request, &config).unwrap_err();
+    assert!(
+        err.to_string()
+            .contains("run_job requires JobOperationVO::Run")
+    );
+}
+
+#[test]
+fn contract_list_protocol_returns_empty_for_new_registry() {
+    let list_cap = CapabilitiesJobList::new();
+    let registry = JobRegistry::new();
+    let items = list_cap.list_jobs(&registry).expect("list jobs");
+    assert!(items.is_empty());
+}
+
+#[test]
+fn contract_status_protocol_reports_not_found_for_unknown_id() {
+    let status_cap = CapabilitiesJobStatus::new();
+    let registry = JobRegistry::new();
+    let job_id = psd_job::taxonomy_job_vo::JobId::generate();
+    let err = status_cap.status(&registry, job_id).unwrap_err();
+    assert!(err.to_string().contains("no job found"));
+}
+
+#[test]
+fn contract_cancel_protocol_rejects_unknown_job() {
+    let cancel_cap = CapabilitiesJobCancel::new();
+    let registry = JobRegistry::new();
+    let job_id = psd_job::taxonomy_job_vo::JobId::generate();
+    let err = cancel_cap.cancel_job(&registry, job_id).unwrap_err();
+    assert!(err.to_string().contains("no job found"));
+}
+
+#[test]
+fn contract_cancel_protocol_rejects_terminal_state() {
+    let registry = JobRegistry::new();
+    let run_cap = CapabilitiesJobRun::new();
+    let config = JobConfigVO::default();
+    let tmp_dir = tempfile::TempDir::new().expect("temp dir");
+    let input_path = tmp_dir.path().join("cancel.psd");
+    std::fs::write(&input_path, b"psd").expect("write PSD");
+
+    let request = JobRequestVO::run(input_path.to_string_lossy().into_owned());
+    let run = run_cap
+        .run_job(&registry, &request, &config)
+        .expect("run job");
+
+    // Mark completed
+    registry.update_status(&run.job_id, JobStatusVO::Completed);
+
+    let cancel_cap = CapabilitiesJobCancel::new();
+    let err = cancel_cap.cancel_job(&registry, run.job_id).unwrap_err();
+    assert!(err.to_string().contains("cannot be cancelled"));
+}

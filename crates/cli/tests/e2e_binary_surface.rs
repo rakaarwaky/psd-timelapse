@@ -29,3 +29,38 @@ fn job_run_rejects_a_missing_input() {
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("not an existing file"));
 }
+
+#[test]
+fn job_run_help_shows_usage() {
+    let output = run(&["job", "run", "--help"]);
+    assert!(output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("job run <input.psd>"));
+}
+
+#[test]
+fn job_status_help_shows_usage() {
+    let output = run(&["job", "status", "--help"]);
+    assert!(output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("job status <job_id>"));
+}
+
+#[test]
+fn job_list_help_shows_usage() {
+    let output = run(&["job", "list", "--help"]);
+    assert!(output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("job list"));
+}
+
+#[test]
+fn job_cancel_help_shows_usage() {
+    let output = run(&["job", "cancel", "--help"]);
+    assert!(output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("job cancel <job_id>"));
+}
+
+#[test]
+fn job_status_help_via_dash_h_shows_usage() {
+    let output = run(&["job", "status", "-h"]);
+    assert!(output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("job status <job_id>"));
+}

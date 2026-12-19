@@ -4,8 +4,7 @@
 
 use crate::contract_job_protocol::IJobStatusProtocol;
 use crate::taxonomy_job_error::JobError;
-use crate::taxonomy_job_vo::JobId;
-use crate::taxonomy_job_vo::{JobProgressVO, JobRegistry, JobStatusVO};
+use crate::taxonomy_job_vo::{JobId, JobProgressVO, JobRegistry, JobStatusVO};
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -21,18 +20,25 @@ impl IJobStatusProtocol for CapabilitiesJobStatus {
             .get(&job_id)
             .ok_or_else(|| JobError::new(format!("no job found for id '{job_id}'")))?;
 
-        let stage = match run.status {
-            JobStatusVO::Queued => "queued",
-            JobStatusVO::Running => "running",
-            JobStatusVO::Completed => "completed",
-            JobStatusVO::Cancelled => "cancelled",
-            JobStatusVO::Failed => "failed",
+        let stage = run.status.label();
+
+        // Use the stored progress snapshot if available; otherwise fall back to
+        // 0% (or 100% once terminal state is reached).
+        let percent = match &run.progress {
+            Some(progress) => progress.percent,
+            None => {
+                if matches!(run.status, JobStatusVO::Completed) {
+                    100
+                } else {
+                    0
+                }
+            }
         };
 
         Ok(JobProgressVO::new(
             job_id,
             stage.to_owned(),
-            0,
+            percent,
             format!("status: {}", run.status.label()),
         ))
     }

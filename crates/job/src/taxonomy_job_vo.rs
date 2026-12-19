@@ -224,13 +224,14 @@ impl JobRunVO {
         status: JobStatusVO,
         input_path: impl Into<String>,
         output_path: impl Into<String>,
+        progress: JobProgressVO,
     ) -> Self {
         Self {
             job_id,
             status,
             input_path: InputPathVO(input_path.into()),
             output_path: OutputPathVO(output_path.into()),
-            progress: None,
+            progress: Some(progress),
             error: None,
         }
     }

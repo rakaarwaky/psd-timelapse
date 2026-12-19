@@ -25,11 +25,10 @@ The Job feature owns the `run`, `list`, `status`, and `cancel` verbs for local r
 
 #### Edge Cases
 
-- `run` with missing `input_path` → `JobError`; no record is created.
-- `run` with an input path that is not an existing file → `JobError`; no record is created.
-- `status` or `cancel` with missing `job_id` → `JobError`.
-- `status` or `cancel` with an unknown `job_id` → `JobError` not-found.
-- `cancel` of a `Completed`/`Failed`/`Cancelled` job → `JobError` terminal-state violation.
+- Missing `input_path`, an input that is not an existing file, or a non-`.psd` input for `Run` → `JobError`; no record is created.
+- Missing `job_id` for `Status`/`Cancel` → `JobError`.
+- Cancelling a `Completed`/`Failed` job → `JobError`.
+- Input filename with no readable stem (e.g. a bare `.psd` name) → stem defaults to `untitled` for the output directory and file name.
 
 #### Technical Specification
 
@@ -66,9 +65,8 @@ The Job feature owns the `run`, `list`, `status`, and `cancel` verbs for local r
 
 - Missing `job_id` → `JobError`.
 - Stage labels: `queued`, `running`, `completed`, `cancelled`, `failed`.
-- Progress percentage is an integer 0..=100; 0 when no telemetry is available.
-- Message is `status: {label}`.
-- Terminal-state jobs still return a valid status response.
+- Progress percentage is taken from the job's progress snapshot when available; when no snapshot is present it is `0` for queued/running jobs and `100` for completed jobs.
+- Message is `"status: {label}"`.
 
 #### Edge Cases
 
@@ -147,15 +145,14 @@ The Job feature owns the `run`, `list`, `status`, and `cancel` verbs for local r
 
 #### Business Logic
 - `output_dir: Some(dir)` → output file placed under `dir` with name `{input_stem}.mp4`.
-- `output_dir: None` → output file placed next to the input PSD.
-- Input path with no `.psd` extension → stem is the full file name.
-- Input path without a parent directory (relative path) → output placed in the current directory.
-- `preset` is passed through unchanged; no downstream consumer acts on it yet.
-- `run` with missing `input_path` → `JobError` input-path-missing; no record created.
-- On success emit `JobCreated { job_id, status: Queued }`.
+- `output_dir: None` → output file placed under the XDG data directory `~/.local/share/psd-timelapse/<stem>-<timestamp>/` with name `{input_stem}.mp4`. The directory is created automatically with error propagation.
+- `preset` is passed through; no downstream consumer in the in-memory model yet.
 
 #### Edge Cases
-- Missing `input_path` on a `run` request → error before any record is created.
+
+- Non-`.psd` inputs are rejected before stem extraction, so no stem fallback applies to them.
+- Relative input path (no parent directory) → output placed under the XDG data dir.
+- Input filename with no readable stem (e.g. a bare `.psd` name) → stem defaults to `untitled` for the output directory and file name.
 
 #### Technical Specification
 
@@ -163,9 +160,9 @@ The Job feature owns the `run`, `list`, `status`, and `cancel` verbs for local r
 |--------|--------|
 | Protocol | `IJobRunProtocol` |
 | Method | `run_job` |
-| Input | `JobRequestVO` plus `JobConfigVO` |
-| Output | Job record `{ job_id, status, input_path, output_path }` |
-| Error | `JobError` when `input_path` missing from request |
+| Input | `request: &JobRequestVO`, `config: &JobConfigVO` |
+| Output | `JobRunVO { job_id, status, input_path, output_path }` |
+| Error | `JobError` when `input_path` missing from request, not an existing file, or not a `.psd` extension |
 | Event | `JobCreated { job_id, status: Queued }` |
 
 #### Test
@@ -173,7 +170,7 @@ The Job feature owns the `run`, `list`, `status`, and `cancel` verbs for local r
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | FR-JOB-004 | Run with `output_dir: Some("/tmp/out")` | Output path is `/tmp/out/{stem}.mp4` |
-| FR-JOB-004 | Run with `output_dir: None` | Output path is `{input_parent}/{stem}.mp4` |
+| FR-JOB-004 | Run with `output_dir: None` | Output path is `~/.local/share/psd-timelapse/{stem}-{ts}/{stem}.mp4` |
 | FR-JOB-004 | Run with missing `input_path` | `JobError` input-path-missing returned |
 
 #### Metric

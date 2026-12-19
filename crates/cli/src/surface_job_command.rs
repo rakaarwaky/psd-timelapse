@@ -33,6 +33,29 @@ pub fn run_job(args: &[String]) -> i32 {
                 }
             }
         }
+        Err(CliError::PrintUsage) => {
+            let usage = match args.first().map(String::as_str) {
+                Some("list") => {
+                    "job list\n\n\
+                     Lists all known jobs (queued and completed)."
+                }
+                Some("status") => {
+                    "job status <job_id>\n\n\
+                     Shows live telemetry (stage and progress) for a job."
+                }
+                Some("cancel") => {
+                    "job cancel <job_id>\n\n\
+                     Cancels a queued or running job."
+                }
+                _ => {
+                    "job run <input.psd>\n\n\
+                     Queues a new render job for the given PSD input.\n\
+                     Output defaults to ~/.local/share/psd-timelapse/<stem>-<ts>/"
+                }
+            };
+            eprintln!("{usage}");
+            std::process::exit(0);
+        }
         Err(err) => {
             eprintln!("usage error: {err}");
             1
@@ -68,18 +91,36 @@ fn parse_job_args(args: &[&str]) -> Result<JobRequestVO, CliError> {
     }
     let verb = match args[0] {
         "run" => {
+            if args.get(1).is_some_and(|a| *a == "--help" || *a == "-h") {
+                return Err(CliError::PrintUsage);
+            }
             let path = args.get(1).cloned().ok_or(CliError::MissingInputPath)?;
             JobVerb::Run {
                 input_path: path.to_string(),
             }
         }
-        "list" => JobVerb::List,
-        "status" => JobVerb::Status {
-            job_id: parse_job_id(args.get(1))?,
-        },
-        "cancel" => JobVerb::Cancel {
-            job_id: parse_job_id(args.get(1))?,
-        },
+        "list" => {
+            if args.get(1).is_some_and(|a| *a == "--help" || *a == "-h") {
+                return Err(CliError::PrintUsage);
+            }
+            JobVerb::List
+        }
+        "status" => {
+            if args.get(1).is_some_and(|a| *a == "--help" || *a == "-h") {
+                return Err(CliError::PrintUsage);
+            }
+            JobVerb::Status {
+                job_id: parse_job_id(args.get(1))?,
+            }
+        }
+        "cancel" => {
+            if args.get(1).is_some_and(|a| *a == "--help" || *a == "-h") {
+                return Err(CliError::PrintUsage);
+            }
+            JobVerb::Cancel {
+                job_id: parse_job_id(args.get(1))?,
+            }
+        }
         unknown => return Err(CliError::UnknownVerb(ErrorMessage::new(unknown))),
     };
     verb.to_request()
