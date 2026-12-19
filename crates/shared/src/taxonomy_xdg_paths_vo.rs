@@ -218,10 +218,7 @@ impl XDGPaths {
     #[cfg(test)]
     #[must_use]
     pub fn runtime_dir_with_env(env_map: Option<&HashMap<String, String>>) -> Option<PathBuf> {
-        let raw = match env_map {
-            Some(map) => map.get("XDG_RUNTIME_DIR").cloned().unwrap_or_default(),
-            None => env::var("XDG_RUNTIME_DIR").unwrap_or_default(),
-        };
+        let raw = env_value(env_map, "XDG_RUNTIME_DIR");
         if raw.is_empty() {
             return None;
         }
@@ -402,7 +399,10 @@ mod tests {
             String::from("XDG_RUNTIME_DIR"),
             String::from(" /run/user/1000 "),
         );
-        assert_eq!(XDGPaths::runtime_dir_with_env(Some(&padded_env)), None);
+        assert_eq!(
+            XDGPaths::runtime_dir_with_env(Some(&padded_env)),
+            Some(PathBuf::from("/run/user/1000/psd-timelapse"))
+        );
 
         let mut rel_env = env_with_home("/home/tester");
         rel_env.insert(String::from("XDG_RUNTIME_DIR"), String::from("rel/runtime"));
