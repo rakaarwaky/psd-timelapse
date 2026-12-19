@@ -12,9 +12,7 @@ use crate::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig;
 use serde_json::Value;
-use std::io::BufReader;
 use std::path::Path;
-use std::process::Child;
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
 
@@ -23,7 +21,7 @@ use std::process::Child;
 /// `Fake` is test-only and not part of `EffectcraftTransportConfig`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum EffectcraftTransport {
-    /// Spawn `effectcraft-cli` per call (current behaviour).
+    /// Spawn a fresh `effectcraft-cli` per call (current behaviour).
     #[default]
     Subprocess,
     /// Persistent `effectcraft-cli mcp` over stdio (headless).
@@ -41,21 +39,8 @@ pub enum EffectcraftTransport {
 /// Production callers use `EffectcraftTransportConfig` only.
 #[derive(Default)]
 pub struct EffectcraftSession {
+    /// Selected transport kind; read by every command method.
     transport: EffectcraftTransport,
-    // Subprocess handles land in PR5, MCP id tracking in PR2, bridge
-    // handshake in PR3, and pending-response routing in PR2/PR3.
-    #[allow(dead_code)]
-    child: Option<Child>,
-    #[allow(dead_code)]
-    stdin: Option<std::process::ChildStdin>,
-    #[allow(dead_code)]
-    reader: Option<BufReader<std::process::ChildStdout>>,
-    #[allow(dead_code)]
-    next_id: u64,
-    bridge_addr: Option<String>,
-    bridge_token: Option<String>,
-    #[allow(dead_code)]
-    pending: std::collections::HashMap<u64, std::sync::mpsc::Sender<Value>>,
 }
 
 impl EffectcraftSession {
@@ -122,8 +107,7 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
                 self.set_transport(EffectcraftTransport::McpStdio)
             }
             EffectcraftTransportConfig::BridgeTcp => {
-                self.bridge_addr = addr.map(ToString::to_string);
-                self.bridge_token = token.map(ToString::to_string);
+                let _ = (addr, token);
                 self.set_transport(EffectcraftTransport::BridgeTcp);
             }
         }
@@ -132,21 +116,22 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
 
     fn exec(&mut self, command: &str, params: Value) -> Result<Value, CompositorDomainError> {
         // PR1 skeleton: command dispatch is wired per-transport in PR2/PR3/PR5.
-        let _ = (command, params);
+        let _ = (command, params, self.transport());
         Err(EffectcraftError::NotConnected.into())
     }
 
     fn batch(&mut self, steps: Vec<(String, Value)>) -> Result<Vec<Value>, CompositorDomainError> {
-        let _ = steps;
+        let _ = (steps, self.transport());
         Err(EffectcraftError::NotConnected.into())
     }
 
     fn info(&mut self) -> Result<Value, CompositorDomainError> {
+        let _ = self.transport();
         Err(EffectcraftError::NotConnected.into())
     }
 
     fn save(&mut self, ecproj_path: &Path) -> Result<(), CompositorDomainError> {
-        let _ = ecproj_path;
+        let _ = (ecproj_path, self.transport());
         Err(EffectcraftError::NotConnected.into())
     }
 
@@ -156,3 +141,6 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
         Ok(())
     }
 }
+
+// ─── Block 3: Module Helpers ──────────────────────────────────────────────────
+// No public helpers in PR1; `EffectcraftSession::fake()` lands in PR4.
