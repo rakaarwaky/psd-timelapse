@@ -2,6 +2,12 @@
 
 This changelog shows the current release in full plus a summary of the previous release.
 Older releases are available as git tags.
+## [Unreleased]
+
+### Added
+
+- BridgeTcp transport for `EffectcraftSession`: TCP connection to a running `effectcraft --control` service with HMAC-SHA256 challenge handshake, JSON-lines command protocol, 65 s read timeout. Token resolution precedence: caller → `EFFECTCRAFT_CONTROL_TOKEN` env → `~/.config/effectcraft/control/<port>.token`. Falls back to `McpStdio` with a `tracing::warn!` when the bridge is unreachable or auth fails.
+
 ## [1.9.0] - 2026-12-19
 
 ### Added

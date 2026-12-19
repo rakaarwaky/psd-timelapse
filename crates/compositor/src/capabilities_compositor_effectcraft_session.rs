@@ -236,7 +236,12 @@ impl EffectcraftSession {
         conn.write_all(payload.as_bytes())
             .map_err(|e| EffectcraftError::Bridge(format!("connection lost: {e}")))?;
 
-        let mut reader = BufReader::new(conn.try_clone().map_err(EffectcraftError::Io)?);
+        let read_conn = conn.try_clone().map_err(EffectcraftError::Io)?;
+        // Bridge applies the same 65s read timeout as the McpStdio path.
+        read_conn
+            .set_read_timeout(Some(std::time::Duration::from_secs(65)))
+            .map_err(EffectcraftError::Io)?;
+        let mut reader = BufReader::new(read_conn);
         let mut line = String::new();
         let bytes = std::io::BufRead::read_line(&mut reader, &mut line)
             .map_err(|e| EffectcraftError::Bridge(format!("bridge read failed: {e}")))?;

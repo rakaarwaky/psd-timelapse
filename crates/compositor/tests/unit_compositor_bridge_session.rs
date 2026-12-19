@@ -163,6 +163,32 @@ fn bridge_tcp_exec_connection_lost_returns_bridge_error() {
 }
 
 #[test]
+fn bridge_tcp_wrong_token_falls_back_to_mcp_stdio() {
+    // The server authenticates with "good-token"; the client presents
+    // "bad-token", so the HMAC check returns {"ok":false} and the session
+    // falls back to McpStdio with a warning.
+    let (_tx, rx) = mpsc::channel::<Vec<String>>();
+    let addr_str = start_bridge_server("good-token", _tx);
+
+    let mut session = EffectcraftSession::default();
+    session
+        .connect(
+            EffectcraftTransportConfig::BridgeTcp,
+            Some(&addr_str),
+            Some("bad-token"),
+        )
+        .expect("connect should fall back, not error");
+    assert_eq!(
+        session.transport(),
+        EffectcraftTransport::McpStdio,
+        "wrong-token handshake must downgrade to McpStdio"
+    );
+    // The server's loop exits as soon as the client disconnects after
+    // the handshake rejection.
+    let _ = rx.recv();
+}
+
+#[test]
 fn bridge_tcp_token_env_var_fallback() {
     // No real server: use a port that is not listening. The test verifies
     // that when the token is missing (no env var, no file) the fallback
