@@ -18,7 +18,7 @@ use psd_shared::EffectcraftTransportConfig;
 use crate::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
 use crate::taxonomy_compositor_error::CompositorDomainError;
 
-// ─── Block 1: Types ─────────────────────────────────────────────────────────
+// ─── Block 1: Module Declaration ─────────────────────────────────────────────
 
 /// Transport for EffectCraft operations.
 ///
@@ -168,15 +168,8 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
     }
 }
 
-// ─── Test helpers ───────────────────────────────────────────────────────────
-
-#[cfg(test)]
-impl EffectcraftSession {
-    /// Construct an in-memory fake session for tests.
-    pub fn fake() -> Self {
-        Self {
-            transport: EffectcraftTransport::Fake,
-            ..Default::default()
-        }
-    }
-}
+// ─── Block 3: Module Helpers ───────────────────────────────────────────────
+//
+// Test helpers live in tests/unit_capabilities_effectcraft_session.rs to
+// keep the capability source free of test-only code (AES403 CAPABILITY_ROLE).
+//
