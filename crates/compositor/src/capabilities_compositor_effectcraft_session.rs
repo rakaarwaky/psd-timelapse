@@ -254,6 +254,21 @@ impl EffectcraftSession {
     }
 }
 
+/// Build the JSON-RPC 2.0 `tools/call` request line for one MCP tool.
+///
+/// The integration test in `crates/compositor/tests/unit_compositor_session.rs`
+/// exercises this exact production framing (method, params, correlation id,
+/// line termination) rather than a reimplementation.
+pub fn build_mcp_request_line(id: u64, tool: &str, args: &Value) -> String {
+    let request = json!({
+        "jsonrpc": "2.0",
+        "method": "tools/call",
+        "params": { "name": tool, "arguments": args },
+        "id": id,
+    });
+    serde_json::to_string(&request).expect("JSON-RPC request serialization cannot fail") + "\n"
+}
+
 /// Send one `tools/call` JSON-RPC request over the McpStdio pipes and
 /// return the parsed engine result.
 ///
@@ -270,13 +285,7 @@ fn mcp_tool_result(
 ) -> Result<Value, CompositorDomainError> {
     let id = session.next_id;
     session.next_id += 1;
-    let request = json!({
-        "jsonrpc": "2.0",
-        "method": "tools/call",
-        "params": { "name": tool, "arguments": args },
-        "id": id,
-    });
-    let line = serde_json::to_string(&request).map_err(EffectcraftError::Json)? + "\n";
+    let line = build_mcp_request_line(id, tool, &args);
     let stdin = session
         .stdin
         .as_mut()

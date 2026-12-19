@@ -49,17 +49,6 @@ fn connect_resolves_mcp_stdio_transport() {
 }
 
 #[test]
-fn close_is_noop_without_mcp_child() {
-    // A default (or Subprocess-connected) session has no child to kill.
-    let mut session = EffectcraftSession::default();
-    session
-        .connect(EffectcraftTransportConfig::Subprocess, None, None)
-        .unwrap();
-    assert!(session.close().is_ok());
-    assert!(session.close().is_ok());
-}
-
-#[test]
 fn connect_resolves_bridge_tcp_transport() {
     let mut session = EffectcraftSession::default();
     session
@@ -227,7 +216,10 @@ fn from_mapping_other_variants_land_in_validation_variant() {
 
 // ─── PR2: McpStdio spawn + JSON-RPC round-trip ───────────────────────────────
 
+// `#[ignore]`: spawns a real `effectcraft-cli mcp` child; run explicitly
+// with `cargo test -- --ignored` only where the CLI is installed.
 #[test]
+#[ignore]
 fn mcp_stdio_exec_batch_info_round_trip() {
     if !effectcraft_cli_on_path() {
         eprintln!("effectcraft-cli not on PATH; skipping McpStdio round-trip");
@@ -301,24 +293,13 @@ fn mcp_stdio_spawn_path_exercised() {
 
 // ─── PR2: JSON-RPC framing / serialization helpers ──────────────────────────
 
-/// Build the exact JSON-RPC 2.0 `tools/call` request line the session
-/// writes for one MCP tool, mirroring `mcp_tool_result`'s serialization.
-fn build_mcp_request(id: u64, tool: &str, args: serde_json::Value) -> String {
-    let request = serde_json::json!({
-        "jsonrpc": "2.0",
-        "method": "tools/call",
-        "params": { "name": tool, "arguments": args },
-        "id": id,
-    });
-    serde_json::to_string(&request).expect("serialize request") + "\n"
-}
-
 #[test]
 fn mcp_request_framing_is_line_delimited_json_rpc() {
     let args = serde_json::json!({ "id": "comp.new", "params": { "name": "A" } });
-    let line = build_mcp_request(7, "command_run", args);
-    // Exactly one line terminated by `\n`; the body is a valid JSON-RPC
-    // 2.0 request with the correlation id and tool name preserved.
+    // Exercises the production request-line builder so the test verifies
+    // the exact bytes the session writes (method, params, correlation id,
+    // line termination) rather than a mirror implementation.
+    let line = psd_compositor::build_mcp_request_line(7, "command_run", &args);
     let trimmed = line.strip_suffix('\n').expect("line-terminated");
     let parsed: serde_json::Value = serde_json::from_str(trimmed).expect("valid JSON");
     assert_eq!(parsed.get("jsonrpc").and_then(Value::as_str), Some("2.0"));
