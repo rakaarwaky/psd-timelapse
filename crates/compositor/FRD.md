@@ -277,7 +277,7 @@
 
 ## Public Interface
 
-`psd-compositor` exposes `CompositorContainer`, `CompositorOrchestrator` (`CompositorAggregate`), `CompositorCapability` (`ICompositorProtocol`), `CapabilitiesCompositorEffectcraftSetup`, `CapabilitiesCompositorEffectcraftImporter`, `CapabilitiesCompositorEffectcraftTimeline`, `CapabilitiesCompositorEffectcraftKeyframe`, `CapabilitiesCompositorEffectcraftCamera`, plus the reusable overlay assets `cursor.png` and `brush.png`.
+`psd-compositor` exposes `CompositorContainer`, `CompositorOrchestrator` (`CompositorAggregate`), `CompositorCapability` (`ICompositorProtocol`), `CapabilitiesCompositorEffectcraftSetup`, `CapabilitiesCompositorEffectcraftImporter`, `CapabilitiesCompositorEffectcraftTimeline`, `CapabilitiesCompositorEffectcraftKeyframe`, `CapabilitiesCompositorEffectcraftCamera`, `EffectcraftSession` (`ICompositorEffectcraftSessionProtocol`, including the test-only `Fake` transport behind `with_fake_transport()`), plus the reusable overlay assets `cursor.png` and `brush.png`.
 
 ## Reference
 
