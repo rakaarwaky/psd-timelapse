@@ -52,6 +52,12 @@ This kernel manages the value objects, error envelopes, constants, and stateless
 | auth_constants | Bearer/CSRF environment switches, header names, and PBKDF2 parameters |
 | transport_constants | Loopback host lists, wildcard hosts, hosted profile switch, and output confinement override |
 
+### DT-SHARED-006: EffectCraft transport config vocabulary
+
+| Type | Description |
+|------|-------------|
+| effectcraft_transport_config | EffectCraft transport backend selection (subprocess | mcp-stdio | bridge-tcp) |
+
 ## Reference
 
 | Artifact | Purpose | Link |

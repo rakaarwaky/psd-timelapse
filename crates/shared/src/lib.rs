@@ -19,7 +19,6 @@ pub mod taxonomy_pipeline_state_error;
 pub mod taxonomy_pipeline_state_vo;
 pub mod taxonomy_transport_constant;
 pub mod taxonomy_xdg_paths_vo;
-pub mod utility_common_account;
 pub mod utility_common_auth;
 pub mod utility_common_filesystem;
 pub mod utility_common_layer_name;
@@ -61,6 +60,7 @@ pub use taxonomy_transport_constant::{
     TRUTHY_ENV_VALUES, WILDCARD_HOSTS,
 };
 pub use taxonomy_xdg_paths_vo::XDGPaths;
+pub use taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig;
 pub use utility_common_account::{
     accounts_path, create_account, create_account_at, delete_account, delete_account_at,
     hash_account_password, list_usernames, list_usernames_at, load_accounts, load_accounts_at,
