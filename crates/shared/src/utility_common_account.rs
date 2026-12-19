@@ -190,12 +190,13 @@ pub fn verify_env_login(
 /// `PSD_AUTH_USERNAME`/`PSD_AUTH_PASSWORD_HASH`.
 ///
 /// The store is checked first; env credentials are used only when
-/// `username` is absent from the store.
+/// `username` is absent from the store. The store is read exactly once,
+/// so the store check and the env fallback agree on the same snapshot.
 #[must_use]
 pub fn verify_login(username: &str, password: &str) -> bool {
-    let path = accounts_path();
-    if load_accounts_at(&path).contains_key(username) {
-        return verify_login_at(&path, username, password);
+    let accounts = load_accounts_at(&accounts_path());
+    if let Some(hashed) = accounts.get(username) {
+        return verify_account_password(password, hashed);
     }
     let env_user = env::var(AUTH_USERNAME_ENV_VAR).ok();
     let env_hash = env::var(AUTH_PASSWORD_HASH_ENV_VAR).ok();
