@@ -71,6 +71,42 @@ fn get_xdg_dirs(
     default_dirs.iter().map(PathBuf::from).collect()
 }
 
+fn get_xdg_dir(
+    env_var: &str,
+    default_subdir: &str,
+    env_map: Option<&HashMap<String, String>>,
+) -> PathBuf {
+    let raw = env_value(env_map, env_var);
+    if !raw.is_empty() {
+        let candidate = PathBuf::from(&raw);
+        if candidate.is_absolute() {
+            return candidate;
+        }
+    }
+    home_dir_from_env(env_map).join(default_subdir)
+}
+
+fn get_xdg_dirs(
+    env_var: &str,
+    default_dirs: &[&str],
+    env_map: Option<&HashMap<String, String>>,
+) -> Vec<PathBuf> {
+    let raw = env_value(env_map, env_var);
+    if !raw.is_empty() {
+        let valid: Vec<PathBuf> = raw
+            .split(':')
+            .map(str::trim)
+            .filter(|entry| !entry.is_empty())
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
+            .collect();
+        if !valid.is_empty() {
+            return valid;
+        }
+    }
+    default_dirs.iter().map(PathBuf::from).collect()
+}
+
 /// Linux XDG Base Directory specification paths.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct XDGPaths;

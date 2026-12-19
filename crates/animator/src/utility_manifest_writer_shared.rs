@@ -1,13 +1,13 @@
 //! Shared helpers for the Animator manifest sidecar capability.
 //!
-//! Holds the JSON serialization and output-path resolution logic used by both
-//! `ManifestWriter` (read + write verbs) and `ManifestWriterWrite`
-//! (write-only verbs). Stateless, domain-specific functions.
+//! Holds the JSON serialization and output-path resolution logic used by
+//! `ManifestWriter` (read + write verbs). Stateless, domain-specific functions.
 
 use std::fs;
 use std::path::PathBuf;
 
 use psd_shared::taxonomy_common_vo::FilePath;
+use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 use psd_shared::taxonomy_xdg_paths_vo::XDGPaths;
 
 use crate::taxonomy_animator_camera_vo::CameraTransformKeyframe;
@@ -60,6 +60,7 @@ pub fn sub_manifest_json(
 }
 
 /// Resolve the camera manifest output path.
+#[must_use]
 pub fn resolve_camera_output_file(
     output_path: Option<&FilePath>,
     psd_value: Option<&str>,
@@ -70,20 +71,20 @@ pub fn resolve_camera_output_file(
 
 /// Resolve a sub-manifest output file path, honoring the `animator-manifest`
 /// rename convention when `output_path` is a file (not a directory).
+#[must_use]
 pub fn resolve_sub_manifest_output_file(
     output_path: Option<&FilePath>,
     psd_value: Option<&str>,
     run_timestamp: Option<&str>,
     stem: &str,
 ) -> PathBuf {
-    let psd_stem = psd_value
-        .filter(|v| !v.is_empty())
-        .and_then(|psd| {
-            std::path::Path::new(psd)
-                .file_stem()
-                .and_then(|s| s.to_str())
-        })
-        .map(str::to_owned);
+    let psd_stem = psd_value.filter(|v| !v.is_empty()).and_then(|psd| {
+        PsdFilePathVO::new(psd)
+            .as_ref()
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .map(str::to_owned)
+    });
 
     let Some(out) = output_path.filter(|p| !p.value.is_empty()) else {
         if let Some(s) = psd_stem {
@@ -97,7 +98,8 @@ pub fn resolve_sub_manifest_output_file(
         return XDGPaths::manifest_dir().join(format!("{stem}-{timestamp_owned}.json"));
     };
 
-    let path = std::path::Path::new(&out.value);
+    let manifest_path = ManifestPathVO::new(out.value.as_str());
+    let path = manifest_path.as_ref();
     let is_dir =
         path.is_dir() || out.value.ends_with('/') || out.value.ends_with(std::path::MAIN_SEPARATOR);
     if is_dir {

@@ -58,6 +58,12 @@ pub fn silk_ease(progress: f64) -> f64 {
     silk_ease_bisection(clamped)
 }
 
+/// Adapt the shared `f64` silk-ease curve to `f32` math (camera framing).
+#[must_use]
+pub fn silk_ease_f32(progress: f32) -> f32 {
+    silk_ease(f64::from(progress)) as f32
+}
+
 fn silk_ease_bisection(progress: f64) -> f64 {
     let clamped = progress.clamp(0.0, 1.0);
     let mut low = 0.0;

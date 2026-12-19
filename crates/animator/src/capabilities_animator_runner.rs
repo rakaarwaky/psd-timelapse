@@ -19,18 +19,18 @@ use crate::contract_animator_protocol::{
 use crate::taxonomy_animator_camera_vo::{CameraKeyframe, CameraMotion, CameraTransformKeyframe};
 use crate::taxonomy_animator_canvas_vo::CameraFramingConfig;
 use crate::taxonomy_animator_constant::{
-    ANIMATION_TYPE_BRUSH, ANIMATION_TYPE_DRAG, ANIMATION_TYPE_NONE, BG_FADE_ENABLED,
-    CANONICAL_ANIMATOR_HEIGHT, CANONICAL_ANIMATOR_WIDTH, CANVAS_CENTER_X, CANVAS_CENTER_Y,
-    DEFAULT_CAMERA_DISTANCE, DEFAULT_FOCAL_LENGTH, SAFE_ZONE_FIT_FACTOR,
+    ANIMATION_TYPE_BRUSH, ANIMATION_TYPE_DRAG, ANIMATION_TYPE_NONE, CANONICAL_ANIMATOR_HEIGHT,
+    CANONICAL_ANIMATOR_WIDTH, CANVAS_CENTER_X, CANVAS_CENTER_Y, DEFAULT_CAMERA_DISTANCE,
+    DEFAULT_FOCAL_LENGTH, SAFE_ZONE_FIT_FACTOR,
 };
 use crate::taxonomy_animator_error::{AnimatorDomainError, TrajectoryGenerationError};
 use crate::taxonomy_animator_vo::{
     AnimatorLayerManifestVO, AnimatorManifestVO, BrushKeyframeVO, DragKeyframeVO, FrameNumber,
     FrameRangeVO, LayerImageMap, MotionKeyframeVO, SourceDirectionVO,
 };
-use crate::utility_animator_bg_fade::generate_bg_fade_keyframes;
 use crate::utility_animator_camera_projection::compute_frame_camera_state as compute_camera_state;
 use crate::utility_animator_clip_warning::warn_clip_clamped;
+use crate::utility_animator_silk_easing::silk_ease_f32;
 use crate::utility_animator_timeline::compute_reveal_frame_range;
 use crate::utility_motion_quality::motion_quality_issues;
 
@@ -54,66 +54,6 @@ impl IAnimatorProtocol for AnimatorCapability {
     }
 
     fn calculate_timeline(
-        &self,
-        manifest: &ScriptingManifest,
-        progress_callback: Option<&ProgressCallback>,
-    ) -> Result<AnimatorManifestVO, AnimatorDomainError> {
-        self.calculate_timeline_impl(manifest, progress_callback)
-    }
-
-    fn orchestrate(
-        &self,
-        manifest_path: FilePath,
-        output_path: Option<&FilePath>,
-        psd_path: Option<&FilePath>,
-        progress_callback: Option<&ProgressCallback>,
-    ) -> Result<FilePath, AnimatorDomainError> {
-        let scripting_manifest = self.read_scripting_manifest(manifest_path)?;
-        let animator_manifest = self.calculate_timeline(&scripting_manifest, progress_callback)?;
-        let resolved_psd_path: Option<FilePath> = psd_path
-            .cloned()
-            .or_else(|| scripting_manifest.psd_path.clone().map(FilePath::new));
-        // Sidecar manifests for camera, brush, and drag paths.
-        let camera_path = self.manifest_writer.create_camera_manifest(
-            &animator_manifest,
-            output_path,
-            resolved_psd_path.as_ref(),
-            None,
-        )?;
-        let _ = self.manifest_writer.create_brush_manifest(
-            &animator_manifest,
-            output_path,
-            resolved_psd_path.as_ref(),
-            None,
-        );
-        let _ = self.manifest_writer.create_drag_manifest(
-            &animator_manifest,
-            output_path,
-            resolved_psd_path.as_ref(),
-            None,
-        );
-        Ok(camera_path)
-    }
-}
-
-// ─── Block 3: Module Helpers ────────────────────────────────────────────────
-
-impl AnimatorCapability {
-    /// Construct an `AnimatorCapability` from its three injected capability protocols.
-    #[must_use]
-    pub fn new(
-        manifest_writer: Arc<dyn IManifestWriterProtocol>,
-        drag_animator: Arc<dyn IDragPathGeneratorProtocol>,
-        brush_animator: Arc<dyn IAnimateBrushProtocol>,
-    ) -> Self {
-        Self {
-            manifest_writer,
-            drag_animator,
-            brush_animator,
-        }
-    }
-
-    fn calculate_timeline_impl(
         &self,
         manifest: &ScriptingManifest,
         progress_callback: Option<&ProgressCallback>,
@@ -155,10 +95,7 @@ impl AnimatorCapability {
                     );
                 }
                 ANIMATION_TYPE_NONE => {
-                    if BG_FADE_ENABLED {
-                        motion_keyframes =
-                            generate_bg_fade_keyframes(manifest, &layer.id, full_start, full_end);
-                    }
+                    // Background fade is disabled; no-op for this animation type.
                 }
                 _ => {
                     return Err(AnimatorDomainError::from(TrajectoryGenerationError::new(
@@ -256,7 +193,7 @@ impl AnimatorCapability {
                 &animator_layers_json,
                 frame_index as usize,
                 &framing,
-                ease_f32,
+                silk_ease_f32,
                 None,
             );
             let keyframe =
@@ -280,11 +217,58 @@ impl AnimatorCapability {
         .with_camera(Some(camera_keyframes), camera_motion, Some(framing))
         .with_camera_transform_keyframes(Some(camera_transform_keyframes)))
     }
+
+    fn orchestrate(
+        &self,
+        manifest_path: FilePath,
+        output_path: Option<&FilePath>,
+        psd_path: Option<&FilePath>,
+        progress_callback: Option<&ProgressCallback>,
+    ) -> Result<FilePath, AnimatorDomainError> {
+        let scripting_manifest = self.read_scripting_manifest(manifest_path)?;
+        let animator_manifest = self.calculate_timeline(&scripting_manifest, progress_callback)?;
+        let resolved_psd_path: Option<FilePath> = psd_path
+            .cloned()
+            .or_else(|| scripting_manifest.psd_path.clone().map(FilePath::new));
+        // Sidecar manifests for camera, brush, and drag paths.
+        let camera_path = self.manifest_writer.create_camera_manifest(
+            &animator_manifest,
+            output_path,
+            resolved_psd_path.as_ref(),
+            None,
+        )?;
+        let _ = self.manifest_writer.create_brush_manifest(
+            &animator_manifest,
+            output_path,
+            resolved_psd_path.as_ref(),
+            None,
+        );
+        let _ = self.manifest_writer.create_drag_manifest(
+            &animator_manifest,
+            output_path,
+            resolved_psd_path.as_ref(),
+            None,
+        );
+        Ok(camera_path)
+    }
 }
 
-/// Adapt the animator's `f64` silk-ease curve to the camera framing `f32` math.
-fn ease_f32(progress: f32) -> f32 {
-    crate::utility_animator_silk_easing::silk_ease(f64::from(progress)) as f32
+// ─── Block 3: Module Helpers ────────────────────────────────────────────────
+
+impl AnimatorCapability {
+    /// Construct an `AnimatorCapability` from its three injected capability protocols.
+    #[must_use]
+    pub fn new(
+        manifest_writer: Arc<dyn IManifestWriterProtocol>,
+        drag_animator: Arc<dyn IDragPathGeneratorProtocol>,
+        brush_animator: Arc<dyn IAnimateBrushProtocol>,
+    ) -> Self {
+        Self {
+            manifest_writer,
+            drag_animator,
+            brush_animator,
+        }
+    }
 }
 
 /// Compute scene size and origin as the bounding box of all layer `bounds`

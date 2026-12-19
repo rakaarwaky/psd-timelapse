@@ -11,9 +11,10 @@
 use std::path::Path;
 
 use image::{Rgba, RgbaImage};
+use psd_shared::taxonomy_common_vo::as_float;
 use serde_json::Value;
 
-use crate::taxonomy_compositor_cache_vo::{as_float, select_keyframe_at_frame};
+use crate::taxonomy_compositor_cache_vo::select_keyframe_at_frame;
 use crate::taxonomy_compositor_constant::{
     BRUSH_MIN_RADIUS, BRUSH_OBJECT_RADIUS_SCALE, MOUSE_POINTER_HOTSPOT, MOUSE_POINTER_SIZE,
 };

@@ -5,10 +5,10 @@
 
 use std::collections::HashMap;
 use std::path::Path;
-use std::process::{Command, Stdio};
 
 use crate::contract_compositor_protocol::ICompositorEffectcraftImporterProtocol;
 use crate::taxonomy_compositor_error::CompositorDomainError;
+use crate::utility_effectcraft_runner::run_effectcraft;
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
 
@@ -32,8 +32,7 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
             import_as,
             add_to_comp
         );
-        let result =
-            self.run_effectcraft(ecproj_path, &["exec", "file.import", "--params", &params])?;
+        let result = run_effectcraft(ecproj_path, &["exec", "file.import", "--params", &params])?;
 
         let item_id = result
             .get("result")
@@ -64,8 +63,7 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
             "{{\"paths\": [\"{}\"], \"importAs\": \"compositionLayerSizes\", \"addToComp\": false}}",
             psd_path.display()
         );
-        let result =
-            self.run_effectcraft(ecproj_path, &["exec", "file.import", "--params", &params])?;
+        let result = run_effectcraft(ecproj_path, &["exec", "file.import", "--params", &params])?;
 
         let result_obj = result.get("result").unwrap_or(&result);
 
@@ -87,7 +85,7 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
             .unwrap_or_default();
 
         // Open the imported PSD composition to read its layer names in order.
-        let _ = self.run_effectcraft(
+        let _ = run_effectcraft(
             ecproj_path,
             &[
                 "exec",
@@ -96,7 +94,7 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
                 &format!("{{\"comp\": {comp_id}}}"),
             ],
         )?;
-        let info = self.run_effectcraft(ecproj_path, &["--json", "info"])?;
+        let info = run_effectcraft(ecproj_path, &["--json", "info"])?;
         let psd_layers = info
             .get("activeComp")
             .and_then(|v| v.get("layers"))
@@ -163,7 +161,7 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
         }
 
         // Switch back to the main composition (id 1, created by setup).
-        let _ = self.run_effectcraft(
+        let _ = run_effectcraft(
             ecproj_path,
             &["exec", "comp.open", "--params", "{\"comp\": 1}"],
         )?;
@@ -177,7 +175,7 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
         for i in (0..count).rev() {
             let name = &layer_names[i];
             let item_id = image_item_ids[i];
-            let add_res = self.run_effectcraft(
+            let add_res = run_effectcraft(
                 ecproj_path,
                 &[
                     "exec",
@@ -193,7 +191,7 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
             })? as u32;
             let _ = self.enable_layer_switches(ecproj_path, new_layer_id);
             // Rename the layer to the PSD layer name for stable manifest mapping.
-            let _ = self.run_effectcraft(
+            let _ = run_effectcraft(
                 ecproj_path,
                 &[
                     "exec",
@@ -276,7 +274,7 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
 
         // 3) Add brush.png and cursor.png as image layers to main comp
         for (asset_name, item_id) in assets {
-            let add_res = self.run_effectcraft(
+            let add_res = run_effectcraft(
                 ecproj_path,
                 &[
                     "exec",
@@ -291,7 +289,7 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
                 ))
             })? as u32;
             let _ = self.enable_layer_switches(ecproj_path, layer_id);
-            let _ = self.run_effectcraft(
+            let _ = run_effectcraft(
                 ecproj_path,
                 &[
                     "exec",
@@ -336,7 +334,7 @@ impl CapabilitiesCompositorEffectcraftImporter {
         layer_name: &str,
     ) -> Result<(), CompositorDomainError> {
         // Open the imported comp and read its layer ids.
-        let _ = self.run_effectcraft(
+        let _ = run_effectcraft(
             ecproj_path,
             &[
                 "exec",
@@ -345,7 +343,7 @@ impl CapabilitiesCompositorEffectcraftImporter {
                 &format!("{{\"comp\": {imported_comp_id}}}"),
             ],
         )?;
-        let info = self.run_effectcraft(ecproj_path, &["--json", "info"])?;
+        let info = run_effectcraft(ecproj_path, &["--json", "info"])?;
         let imported_layer_id: u64 = info
             .get("activeComp")
             .and_then(|v| v.get("layers"))
@@ -355,7 +353,7 @@ impl CapabilitiesCompositorEffectcraftImporter {
             .unwrap_or(0);
         if imported_layer_id == 0 {
             // Could not resolve the layer; switch back and bail out.
-            let _ = self.run_effectcraft(
+            let _ = run_effectcraft(
                 ecproj_path,
                 &["exec", "comp.open", "--params", "{\"comp\": 1}"],
             );
@@ -365,24 +363,22 @@ impl CapabilitiesCompositorEffectcraftImporter {
         // Read position and anchor via prop.get.
         let pos_params =
             format!("{{\"layer\": {imported_layer_id}, \"path\": \"transform/position\"}}");
-        let pos_res =
-            self.run_effectcraft(ecproj_path, &["exec", "prop.get", "--params", &pos_params])?;
+        let pos_res = run_effectcraft(ecproj_path, &["exec", "prop.get", "--params", &pos_params])?;
         let pos_value = pos_res.get("result").and_then(|v| v.get("value")).cloned();
         let anc_params =
             format!("{{\"layer\": {imported_layer_id}, \"path\": \"transform/anchor\"}}");
-        let anc_res =
-            self.run_effectcraft(ecproj_path, &["exec", "prop.get", "--params", &anc_params])?;
+        let anc_res = run_effectcraft(ecproj_path, &["exec", "prop.get", "--params", &anc_params])?;
         let anc_value = anc_res.get("result").and_then(|v| v.get("value")).cloned();
 
         // Switch back to the main comp.
-        let _ = self.run_effectcraft(
+        let _ = run_effectcraft(
             ecproj_path,
             &["exec", "comp.open", "--params", "{\"comp\": 1}"],
         )?;
 
         if let Some(pos) = pos_value {
             let val = serde_json::to_string(&pos).unwrap_or_default();
-            let _ = self.run_effectcraft(
+            let _ = run_effectcraft(
                 ecproj_path,
                 &[
                     "exec",
@@ -396,7 +392,7 @@ impl CapabilitiesCompositorEffectcraftImporter {
         }
         if let Some(anc) = anc_value {
             let val = serde_json::to_string(&anc).unwrap_or_default();
-            let _ = self.run_effectcraft(
+            let _ = run_effectcraft(
                 ecproj_path,
                 &[
                     "exec",
@@ -417,7 +413,7 @@ impl CapabilitiesCompositorEffectcraftImporter {
         ecproj_path: &Path,
         layer_id: u32,
     ) -> Result<(), CompositorDomainError> {
-        let _ = self.run_effectcraft(
+        let _ = run_effectcraft(
             ecproj_path,
             &[
                 "exec",
@@ -426,7 +422,7 @@ impl CapabilitiesCompositorEffectcraftImporter {
                 &format!("{{\"layers\": [{layer_id}], \"switch\": \"threeD\", \"value\": true}}"),
             ],
         );
-        let _ = self.run_effectcraft(
+        let _ = run_effectcraft(
             ecproj_path,
             &[
                 "exec",
@@ -489,41 +485,5 @@ impl CapabilitiesCompositorEffectcraftImporter {
             })
             // bare number
             .or_else(|| response.as_u64())
-    }
-
-    fn run_effectcraft(
-        &self,
-        ecproj_path: &Path,
-        args: &[&str],
-    ) -> Result<serde_json::Value, CompositorDomainError> {
-        let mut cmd = Command::new("effectcraft-cli");
-        cmd.arg("--project").arg(ecproj_path);
-        cmd.args(args);
-        if args.first().copied() == Some("exec") {
-            cmd.arg("--save-as").arg(ecproj_path);
-        }
-        let output = cmd
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .output()
-            .map_err(|e| {
-                CompositorDomainError::Validation(format!("Failed to spawn effectcraft-cli: {e}"))
-            })?;
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(CompositorDomainError::Validation(format!(
-                "effectcraft-cli failed: {stderr}"
-            )));
-        }
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let trimmed = stdout.trim();
-        if trimmed.is_empty() {
-            return Ok(serde_json::Value::Null);
-        }
-        serde_json::from_str(trimmed).map_err(|e| {
-            CompositorDomainError::Validation(format!(
-                "Failed to parse effectcraft-cli JSON output: {e}; stdout: {trimmed}"
-            ))
-        })
     }
 }

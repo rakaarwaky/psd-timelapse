@@ -20,7 +20,7 @@ The CLI surface is a deterministic Rust binary (`psd-timelapse`) that parses pro
 | Variant | Use case | Token | Value |
 |---------|----------|-------|-------|
 | Signature | all handlers accept `Vec<String>` and return `i32` | `handler.sig` | `fn run_*(args: &[String]) -> i32` |
-| Render | handlers render to stderr (errors) and stdout (progress) | `handler.output` | human-readable, no parsing, no file I/O |
+| Render | handlers render to stderr (errors) and stdout (progress) | `handler.output` | human-readable; debug stages create and read documented artifacts, reporting I/O errors |
 
 ### DS-CLI-003: Exit codes
 
@@ -42,7 +42,7 @@ The CLI surface is a deterministic Rust binary (`psd-timelapse`) that parses pro
 
 | Variant | Use case | Token | Value |
 |---------|----------|-------|-------|
-| Job run created | `job <id> started\n  input: <path>\n  output: <path>` | `out.job.run` | three lines, indent 2 spaces |
+| Job run created | `job <id> queued (render execution not yet implemented)\n  input: <path>\n  output: <path>` | `out.job.run` | three lines, indent 2 spaces |
 | Job list | `<id>  <status>  <input>` | `out.job.list` | three columns, status padded to 10 chars |
 | Job status | `job <id>  stage=<stage>  progress=<N>%` | `out.job.status` | single line, key=value pairs |
 | Job cancelled | `job <id> cancelled (status: <status>)` | `out.job.cancel` | single line |

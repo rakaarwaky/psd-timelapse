@@ -7,12 +7,12 @@
 //! builds the scripting and animator manifests, creates the `.ecproj`,
 //! imports the PSD layers, applies per-layer timing, and returns a
 //! `CompositedSceneVO` describing the run-static scene. The frame
-//! descriptors in `iter_frames` are thin — the renderer consumes the
-//! `.ecproj` directly via `effectcraft-cli render`.
+//! descriptors in `iter_frames` are thin. The intended downstream consumer
+//! is the EffectCraft render queue.
 //!
 //! This capability does NOT call `effectcraft-cli render`. Rendering is
-//! the responsibility of the renderer crate, which receives the prepared
-//! `.ecproj` path from `CompositedSceneVO`.
+//! intended to be performed by the EffectCraft render queue; integration
+//! and MP4 output configuration have not yet been implemented.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
