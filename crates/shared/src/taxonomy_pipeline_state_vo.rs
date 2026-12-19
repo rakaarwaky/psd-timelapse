@@ -5,7 +5,9 @@ use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 
-use crate::taxonomy_common_constant::{DEFAULT_HEIGHT, DEFAULT_WIDTH};
+use crate::taxonomy_common_constant::{
+    DEFAULT_ENCODER_PRESET, DEFAULT_HEIGHT, DEFAULT_VIDEO_CODEC, DEFAULT_WIDTH,
+};
 
 /// Ordered stages exposed by the local render controller.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -145,8 +147,8 @@ impl Default for PsdToMp4Config {
             width: DEFAULT_WIDTH,
             height: DEFAULT_HEIGHT,
             crf: 18,
-            preset: String::from("veryfast"),
-            codec: String::from("libx264"),
+            preset: String::from(DEFAULT_ENCODER_PRESET),
+            codec: String::from(DEFAULT_VIDEO_CODEC),
             png_sequence: false,
         }
     }

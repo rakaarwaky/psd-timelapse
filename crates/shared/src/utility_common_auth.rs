@@ -7,17 +7,11 @@
 use std::env;
 use std::io;
 
-use base64::Engine;
-use base64::engine::general_purpose::STANDARD;
-use hmac::Hmac;
-use pbkdf2::pbkdf2;
-use sha2::Sha256;
 use subtle::ConstantTimeEq;
 
 use crate::taxonomy_auth_constant::{
     AUTH_PASSWORD_HASH_ENV_VAR, AUTH_TOKEN_ENV_VAR, AUTH_USERNAME_ENV_VAR, BEARER_PREFIX,
-    CSRF_TOKEN_ENV_VAR, PBKDF2_ITERATIONS, PBKDF2_KEY_LEN, PBKDF2_PREFIX, PBKDF2_SALT_BYTES,
-    PBKDF2_SHA256_PREFIX,
+    CSRF_TOKEN_ENV_VAR,
 };
 
 fn configured_env(name: &str) -> String {
@@ -102,73 +96,13 @@ pub fn has_parent_traversal(raw_path: &str) -> bool {
 /// Hash a plaintext password using PBKDF2-HMAC-SHA256 (`pbkdf2_sha256$<iter>$<salt_b64>$<hash_b64>`).
 ///
 /// This is the preferred format for new password hashes (including `PSD_AUTH_PASSWORD_HASH`).
+#[must_use = "use the resulting hash; store it or verify it before discarding"]
 pub fn hash_password(password: &str) -> io::Result<String> {
-    let mut salt = [0u8; PBKDF2_SALT_BYTES];
-    getrandom::getrandom(&mut salt)
-        .map_err(|err| io::Error::other(format!("random salt generation failed: {err}")))?;
-    let mut derived = [0u8; PBKDF2_KEY_LEN];
-    pbkdf2::<Hmac<Sha256>>(password.as_bytes(), &salt, PBKDF2_ITERATIONS, &mut derived)
-        .map_err(|err| io::Error::other(format!("pbkdf2 key derivation failed: {err}")))?;
-    let salt_b64 = Engine::encode(&STANDARD, salt);
-    let hash_b64 = Engine::encode(&STANDARD, derived);
-    Ok(format!(
-        "{PBKDF2_SHA256_PREFIX}{PBKDF2_ITERATIONS}${salt_b64}${hash_b64}"
-    ))
+    crate::utility_common_password::hash_password(password)
 }
 
 /// Verify a plaintext password against a stored `pbkdf2_sha256$` or `pbkdf2$` hash.
 #[must_use]
 pub fn verify_password(password: &str, stored_hash: &str) -> bool {
-    if stored_hash.is_empty() {
-        return false;
-    }
-    if let Some(rest) = stored_hash.strip_prefix(PBKDF2_SHA256_PREFIX) {
-        return verify_pbkdf2_sha256(password, rest);
-    }
-    if let Some(rest) = stored_hash.strip_prefix(PBKDF2_PREFIX) {
-        return verify_pbkdf2_hex(password, rest);
-    }
-    false
-}
-
-fn verify_pbkdf2_digest(password: &str, salt: &[u8], iterations: u32, expected: &[u8]) -> bool {
-    if salt.is_empty() || iterations == 0 || expected.len() != PBKDF2_KEY_LEN {
-        return false;
-    }
-    let mut derived = [0u8; PBKDF2_KEY_LEN];
-    if pbkdf2::<Hmac<Sha256>>(password.as_bytes(), salt, iterations, &mut derived).is_err() {
-        return false;
-    }
-    bool::from(ConstantTimeEq::ct_eq(derived.as_slice(), expected))
-}
-
-fn verify_pbkdf2_sha256(password: &str, rest: &str) -> bool {
-    let mut parts = rest.split('$');
-    let (Some(iter_str), Some(salt_b64), Some(hash_b64), None) =
-        (parts.next(), parts.next(), parts.next(), parts.next())
-    else {
-        return false;
-    };
-    let Ok(iterations) = iter_str.parse::<u32>() else {
-        return false;
-    };
-    let (Ok(salt), Ok(expected)) = (
-        Engine::decode(&STANDARD, salt_b64),
-        Engine::decode(&STANDARD, hash_b64),
-    ) else {
-        return false;
-    };
-    verify_pbkdf2_digest(password, &salt, iterations, &expected)
-}
-
-fn verify_pbkdf2_hex(password: &str, rest: &str) -> bool {
-    let mut parts = rest.split('$');
-    let (Some(salt_hex), Some(digest_hex), None) = (parts.next(), parts.next(), parts.next())
-    else {
-        return false;
-    };
-    let (Ok(salt), Ok(expected)) = (hex::decode(salt_hex), hex::decode(digest_hex)) else {
-        return false;
-    };
-    verify_pbkdf2_digest(password, &salt, PBKDF2_ITERATIONS, &expected)
+    crate::utility_common_password::verify_password(password, stored_hash)
 }

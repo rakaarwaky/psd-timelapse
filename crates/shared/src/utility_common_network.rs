@@ -31,6 +31,12 @@ pub fn is_loopback_host(host: &str) -> bool {
         .is_ok_and(|ip| ip.is_loopback())
 }
 
+/// Return `true` when `raw` matches a truthy environment value (case-insensitive).
+fn is_truthy(raw: &str) -> bool {
+    let normalized = raw.trim().to_ascii_lowercase();
+    TRUTHY_ENV_VALUES.contains(&normalized.as_str())
+}
+
 /// Parse extra browser CORS origins from an explicit environment map, dropping `*`.
 #[must_use]
 pub fn extra_cors_origins_from_map(env_map: &HashMap<String, String>) -> Vec<String> {
@@ -56,24 +62,18 @@ fn parse_cors_origins(raw: &str) -> Vec<String> {
         .collect()
 }
 
-fn is_truthy(raw: &str) -> bool {
-    let normalized = raw.trim().to_ascii_lowercase();
-    TRUTHY_ENV_VALUES.contains(&normalized.as_str())
-}
-
-/// Return `true` when the hosted profile flag is enabled in `env_map`.
-#[must_use]
-pub fn hosted_profile_enabled_from_map(env_map: &HashMap<String, String>) -> bool {
-    let raw = env_map
-        .get(HOSTED_PROFILE_ENV_VAR)
-        .map(String::as_str)
-        .unwrap_or_default();
-    is_truthy(raw)
-}
-
 /// Return `true` when the operator approved serving beyond loopback (`PSD_TIMELAPSE_HOSTED`).
+///
+/// `env_map` is an optional explicit environment map; when `None`, the current
+/// process environment is read.
 #[must_use]
-pub fn hosted_profile_enabled() -> bool {
-    let raw = env::var(HOSTED_PROFILE_ENV_VAR).unwrap_or_default();
-    is_truthy(&raw)
+pub fn hosted_profile_enabled(env_map: Option<&HashMap<String, String>>) -> bool {
+    let raw = match env_map {
+        Some(map) => map
+            .get(HOSTED_PROFILE_ENV_VAR)
+            .map(String::as_str)
+            .unwrap_or_default(),
+        None => return is_truthy(&env::var(HOSTED_PROFILE_ENV_VAR).unwrap_or_default()),
+    };
+    is_truthy(raw)
 }
