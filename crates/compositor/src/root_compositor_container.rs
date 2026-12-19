@@ -11,6 +11,7 @@ use crate::agent_compositor_orchestrator::CompositorOrchestrator;
 use crate::capabilities_compositor_brush_keyframe::CapabilitiesCompositorEffectcraftBrushKeyframe;
 use crate::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera;
 use crate::capabilities_compositor_drag_keyframe::CapabilitiesCompositorEffectcraftDragKeyframe;
+use crate::capabilities_compositor_effectcraft_session::EffectcraftSession;
 use crate::capabilities_compositor_importer::CapabilitiesCompositorEffectcraftImporter;
 use crate::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
 use crate::capabilities_compositor_runner::CompositorCapability;
@@ -20,8 +21,8 @@ use crate::contract_compositor_aggregate::{CompositorAggregate, CompositorDepend
 use crate::contract_compositor_protocol::{
     ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftCameraProtocol,
     ICompositorEffectcraftDragKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
-    ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSetupProtocol,
-    ICompositorEffectcraftTimelineProtocol,
+    ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSessionProtocol,
+    ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
 };
 
 /// Own the concrete EffectCraft compositor dependencies.
@@ -33,6 +34,7 @@ pub struct CompositorContainer {
     effectcraft_mask_reveal: Arc<dyn ICompositorEffectcraftMaskRevealProtocol>,
     effectcraft_brush_keyframe: Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol>,
     effectcraft_drag_keyframe: Arc<dyn ICompositorEffectcraftDragKeyframeProtocol>,
+    effectcraft_session: Arc<dyn ICompositorEffectcraftSessionProtocol>,
     orchestrator: Option<Arc<dyn CompositorAggregate>>,
 }
 
@@ -52,6 +54,7 @@ impl CompositorContainer {
             effectcraft_drag_keyframe: Arc::new(
                 CapabilitiesCompositorEffectcraftDragKeyframe::new(),
             ),
+            effectcraft_session: Arc::new(EffectcraftSession::default()),
             orchestrator: None,
         }
     }
@@ -140,6 +143,12 @@ impl CompositorContainer {
     #[must_use]
     pub fn effectcraft_camera(&self) -> &Arc<dyn ICompositorEffectcraftCameraProtocol> {
         &self.effectcraft_camera
+    }
+
+    /// Return the persistent EffectCraft session.
+    #[must_use]
+    pub fn effectcraft_session(&self) -> &Arc<dyn ICompositorEffectcraftSessionProtocol> {
+        &self.effectcraft_session
     }
 
     /// Build a dependency bundle for callers that still need the aggregate seam.

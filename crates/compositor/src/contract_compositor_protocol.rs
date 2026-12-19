@@ -272,6 +272,9 @@ pub trait ICompositorEffectcraftCameraProtocol: Send + Sync {
 pub trait ICompositorEffectcraftSessionProtocol: Send {
     /// Connect a session, resolving the transport from `config` and
     /// recording the bridge `addr`/`token` when applicable.
+    ///
+    /// For `BridgeTcp`, pass the bridge host/port and token; for
+    /// `Subprocess` and `McpStdio`, pass `None` (values are ignored).
     fn connect(
         &mut self,
         config: EffectcraftTransportConfig,

@@ -1,16 +1,17 @@
 //! EffectCraft session capability.
 //!
-//! Persistent EffectCraft session that owns the transport connection
-//! (McpStdio or BridgeTcp) or the child process (Subprocess). Implements
-//! `ICompositorEffectcraftSessionProtocol` (AES403). In PR1 the session is
-//! a skeleton: `connect` resolves the config to the internal transport
-//! enum, and command methods return a not-yet-wired domain error until
-//! the McpStdio/BridgeTcp/Fake transports land in PR2/PR3/PR4.
-//! Subprocess mode delegates to the `run_effectcraft` helper in PR5.
+//! In PR1 the session is a skeleton: `connect` resolves the
+//! `EffectcraftTransportConfig` to the internal transport enum, and
+//! command methods return a not-yet-wired domain error. The
+//! per-transport connection fields (McpStdio/BridgeTcp) land in
+//! PR2/PR3; Subprocess mode delegates to the `run_effectcraft` helper
+//! in PR5.
+//!
+//! Implements `ICompositorEffectcraftSessionProtocol` (AES403).
 
 use crate::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig;
+pub use psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig;
 use serde_json::Value;
 use std::path::Path;
 
@@ -18,7 +19,8 @@ use std::path::Path;
 
 /// Internal runtime transport enum (owned by `EffectcraftSession`).
 ///
-/// `Fake` is test-only and not part of `EffectcraftTransportConfig`.
+/// `Fake` is test-only and not part of `EffectcraftTransportConfig`; it
+/// lands with the `EffectcraftSession::fake()` helper in PR4.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum EffectcraftTransport {
     /// Spawn a fresh `effectcraft-cli` per call (current behaviour).
@@ -28,8 +30,6 @@ pub enum EffectcraftTransport {
     McpStdio,
     /// Persistent TCP bridge to `effectcraft --control` GUI.
     BridgeTcp,
-    /// In-memory transport for tests (test-only).
-    Fake,
 }
 
 /// Persistent EffectCraft session.
@@ -37,22 +37,14 @@ pub enum EffectcraftTransport {
 /// Implements `ICompositorEffectcraftSessionProtocol`. The `connect`
 /// helper resolves `EffectcraftTransportConfig` to `EffectcraftTransport`.
 /// Production callers use `EffectcraftTransportConfig` only.
+///
+/// `Default` means not connected yet: the transport kind defaults to
+/// `Subprocess`, and command methods report not-connected until
+/// `connect` is called.
 #[derive(Default)]
 pub struct EffectcraftSession {
     /// Selected transport kind; read by every command method.
     transport: EffectcraftTransport,
-}
-
-impl EffectcraftSession {
-    /// Internal: mark the transport as connected.
-    fn set_transport(&mut self, transport: EffectcraftTransport) {
-        self.transport = transport;
-    }
-
-    /// Internal: current transport kind.
-    fn transport(&self) -> EffectcraftTransport {
-        self.transport
-    }
 }
 
 /// Effect type unifying subprocess, MCP, and bridge failures.
@@ -61,6 +53,10 @@ impl EffectcraftSession {
 /// (`io::Error`, `serde_json::Error`, `String`). Mapped to
 /// `CompositorDomainError` at the `ICompositorEffectcraftSessionProtocol`
 /// boundary.
+///
+/// In PR1 only `NotConnected` is produced; the remaining variants are
+/// forward surface: `Spawn` is wired by PR5, `Mcp` by PR2, and
+/// `Bridge`/`Json`/`Io`/`Timeout` by PR3.
 #[derive(Debug, thiserror::Error)]
 pub enum EffectcraftError {
     #[error("spawn failed: {0}")]
@@ -82,7 +78,9 @@ pub enum EffectcraftError {
 impl From<EffectcraftError> for CompositorDomainError {
     fn from(e: EffectcraftError) -> Self {
         match e {
-            EffectcraftError::Io(err) => CompositorDomainError::Io(err.to_string()),
+            EffectcraftError::Spawn(err) | EffectcraftError::Io(err) => {
+                CompositorDomainError::Io(err.to_string())
+            }
             other => CompositorDomainError::Validation(other.to_string()),
         }
     }
@@ -101,14 +99,15 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
         // lands in PR2, BridgeTcp handshake in PR3, Subprocess delegation in PR5.
         match config {
             EffectcraftTransportConfig::Subprocess => {
-                self.set_transport(EffectcraftTransport::Subprocess)
+                self.transport = EffectcraftTransport::Subprocess;
             }
             EffectcraftTransportConfig::McpStdio => {
-                self.set_transport(EffectcraftTransport::McpStdio)
+                self.transport = EffectcraftTransport::McpStdio;
             }
             EffectcraftTransportConfig::BridgeTcp => {
+                // PR3: handshake stores addr/token.
                 let _ = (addr, token);
-                self.set_transport(EffectcraftTransport::BridgeTcp);
+                self.transport = EffectcraftTransport::BridgeTcp;
             }
         }
         Ok(())
@@ -116,31 +115,31 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
 
     fn exec(&mut self, command: &str, params: Value) -> Result<Value, CompositorDomainError> {
         // PR1 skeleton: command dispatch is wired per-transport in PR2/PR3/PR5.
-        let _ = (command, params, self.transport());
+        let _ = (command, params, self.transport);
         Err(EffectcraftError::NotConnected.into())
     }
 
     fn batch(&mut self, steps: Vec<(String, Value)>) -> Result<Vec<Value>, CompositorDomainError> {
-        let _ = (steps, self.transport());
+        let _ = (steps, self.transport);
         Err(EffectcraftError::NotConnected.into())
     }
 
     fn info(&mut self) -> Result<Value, CompositorDomainError> {
-        let _ = self.transport();
+        let _ = self.transport;
         Err(EffectcraftError::NotConnected.into())
     }
 
     fn save(&mut self, ecproj_path: &Path) -> Result<(), CompositorDomainError> {
-        let _ = (ecproj_path, self.transport());
+        let _ = (ecproj_path, self.transport);
         Err(EffectcraftError::NotConnected.into())
     }
 
     fn close(&mut self) -> Result<(), CompositorDomainError> {
         // PR1 skeleton: child/bridge teardown lands with the transports.
-        let _ = self.transport();
+        let _ = self.transport;
         Ok(())
     }
 }
 
 // ─── Block 3: Module Helpers ──────────────────────────────────────────────────
-// No public helpers in PR1; `EffectcraftSession::fake()` lands in PR4.
+// No public helpers in PR1; PR4 adds the `#[cfg(test)]` `fake()` helper.
