@@ -4,6 +4,7 @@ use psd_compositor::capabilities_compositor_effectcraft_session::{
     EffectcraftError, EffectcraftSession, EffectcraftTransport,
 };
 use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
+use psd_compositor::root_compositor_container::CompositorContainer;
 use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
 use psd_shared::EffectcraftTransportConfig;
 use serde_json::Value;
@@ -12,34 +13,50 @@ use std::path::Path;
 #[test]
 fn connect_resolves_subprocess_transport() {
     let mut session = EffectcraftSession::default();
-    assert!(
-        session
-            .connect(EffectcraftTransportConfig::Subprocess, None, None)
-            .is_ok()
-    );
+    session
+        .connect(EffectcraftTransportConfig::Subprocess, None, None)
+        .unwrap();
+    assert_eq!(session.transport(), EffectcraftTransport::Subprocess);
 }
 
 #[test]
 fn connect_resolves_mcp_stdio_transport() {
     let mut session = EffectcraftSession::default();
-    assert!(
-        session
-            .connect(EffectcraftTransportConfig::McpStdio, None, None)
-            .is_ok()
-    );
+    session
+        .connect(EffectcraftTransportConfig::McpStdio, None, None)
+        .unwrap();
+    assert_eq!(session.transport(), EffectcraftTransport::McpStdio);
 }
 
 #[test]
 fn connect_resolves_bridge_tcp_transport() {
     let mut session = EffectcraftSession::default();
+    session
+        .connect(
+            EffectcraftTransportConfig::BridgeTcp,
+            Some("127.0.0.1:54200"),
+            Some("tok"),
+        )
+        .unwrap();
+    assert_eq!(session.transport(), EffectcraftTransport::BridgeTcp);
+    // PR1 "accept anything" contract: missing addr/token is still accepted.
     assert!(
         session
-            .connect(
-                EffectcraftTransportConfig::BridgeTcp,
-                Some("127.0.0.1:54200"),
-                Some("tok"),
-            )
+            .connect(EffectcraftTransportConfig::BridgeTcp, None, None)
             .is_ok()
+    );
+}
+
+#[test]
+fn container_wires_effectcraft_session_default_state() {
+    // The container stores a fresh `EffectcraftSession::default()`; pin that
+    // the wiring mirrors `new()` exactly (transport is `Subprocess`, the
+    // not-connected default) so a silent change to the container's
+    // construction is caught.
+    let container = CompositorContainer::new();
+    assert_eq!(
+        container.effectcraft_session().transport(),
+        EffectcraftTransport::Subprocess
     );
 }
 
@@ -103,6 +120,23 @@ fn default_session_without_connect_reports_not_connected() {
         CompositorDomainError::Validation("transport not connected".to_string())
     );
     assert!(session.close().is_ok());
+    // Pre-connect state for the remaining verbs is pinned here: the
+    // dedicated `*_reports_not_connected_skeleton` tests cover the
+    // post-`connect` case.
+    assert_eq!(
+        session
+            .batch(vec![("comp.new".to_string(), Value::Null)])
+            .unwrap_err(),
+        CompositorDomainError::Validation("transport not connected".to_string())
+    );
+    assert_eq!(
+        session.info().unwrap_err(),
+        CompositorDomainError::Validation("transport not connected".to_string())
+    );
+    assert_eq!(
+        session.save(Path::new("artifacts/x.ecproj")).unwrap_err(),
+        CompositorDomainError::Validation("transport not connected".to_string())
+    );
 }
 
 #[test]
@@ -145,10 +179,7 @@ fn from_mapping_other_variants_land_in_validation_variant() {
     );
 }
 
-#[test]
-fn transport_default_is_subprocess() {
-    assert_eq!(
-        EffectcraftTransport::default(),
-        EffectcraftTransport::Subprocess
-    );
-}
+// `EffectcraftTransport::default()` is compile-verified by the `#[default]`
+// attribute and pinned consumer-side by `default_resolves_to_subprocess` in
+// `crates/shared/src/taxonomy_effectcraft_transport_vo.rs`; re-add a
+// session-level default test in PR4/PR5 where `fake()` reads it.

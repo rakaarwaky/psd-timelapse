@@ -21,8 +21,8 @@ use crate::contract_compositor_aggregate::{CompositorAggregate, CompositorDepend
 use crate::contract_compositor_protocol::{
     ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftCameraProtocol,
     ICompositorEffectcraftDragKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
-    ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSessionProtocol,
-    ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
+    ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSetupProtocol,
+    ICompositorEffectcraftTimelineProtocol,
 };
 
 /// Own the concrete EffectCraft compositor dependencies.
@@ -34,7 +34,7 @@ pub struct CompositorContainer {
     effectcraft_mask_reveal: Arc<dyn ICompositorEffectcraftMaskRevealProtocol>,
     effectcraft_brush_keyframe: Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol>,
     effectcraft_drag_keyframe: Arc<dyn ICompositorEffectcraftDragKeyframeProtocol>,
-    effectcraft_session: Arc<dyn ICompositorEffectcraftSessionProtocol>,
+    effectcraft_session: EffectcraftSession,
     orchestrator: Option<Arc<dyn CompositorAggregate>>,
 }
 
@@ -54,7 +54,7 @@ impl CompositorContainer {
             effectcraft_drag_keyframe: Arc::new(
                 CapabilitiesCompositorEffectcraftDragKeyframe::new(),
             ),
-            effectcraft_session: Arc::new(EffectcraftSession::default()),
+            effectcraft_session: EffectcraftSession::default(),
             orchestrator: None,
         }
     }
@@ -146,8 +146,11 @@ impl CompositorContainer {
     }
 
     /// Return the persistent EffectCraft session.
+    ///
+    /// Concrete type (not `Arc<dyn ...>`) because the session is
+    /// `!Sync` and per-run; see plan `d77e51ff` § Container wiring.
     #[must_use]
-    pub fn effectcraft_session(&self) -> &Arc<dyn ICompositorEffectcraftSessionProtocol> {
+    pub fn effectcraft_session(&self) -> &EffectcraftSession {
         &self.effectcraft_session
     }
 

@@ -11,7 +11,7 @@
 
 use crate::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
 use crate::taxonomy_compositor_error::CompositorDomainError;
-pub use psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig;
+use psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig;
 use serde_json::Value;
 use std::path::Path;
 
@@ -41,7 +41,7 @@ pub enum EffectcraftTransport {
 /// `Default` means not connected yet: the transport kind defaults to
 /// `Subprocess`, and command methods report not-connected until
 /// `connect` is called.
-#[derive(Default)]
+#[derive(Default, Debug)]
 pub struct EffectcraftSession {
     /// Selected transport kind; read by every command method.
     transport: EffectcraftTransport,
@@ -55,8 +55,8 @@ pub struct EffectcraftSession {
 /// boundary.
 ///
 /// In PR1 only `NotConnected` is produced; the remaining variants are
-/// forward surface: `Spawn` is wired by PR5, `Mcp` by PR2, and
-/// `Bridge`/`Json`/`Io`/`Timeout` by PR3.
+/// forward surface: `Mcp`/`Json`/`Timeout` by PR2, `Bridge` by PR3,
+/// `Spawn` by PR2/PR5.
 #[derive(Debug, thiserror::Error)]
 pub enum EffectcraftError {
     #[error("spawn failed: {0}")]
@@ -142,4 +142,12 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
 }
 
 // ─── Block 3: Module Helpers ──────────────────────────────────────────────────
-// No public helpers in PR1; PR4 adds the `#[cfg(test)]` `fake()` helper.
+impl EffectcraftSession {
+    /// Return the resolved transport kind (observable after `connect`).
+    #[must_use]
+    pub fn transport(&self) -> EffectcraftTransport {
+        self.transport
+    }
+}
+
+// PR4 adds the `#[cfg(test)]` `fake()` helper.
