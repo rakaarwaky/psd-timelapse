@@ -33,6 +33,7 @@ pub mod taxonomy_design_mockup_vo;
 pub mod utility_brush_reveal;
 pub mod utility_camera_framing;
 pub mod utility_effectcraft_runner;
+pub mod utility_effectcraft_transport;
 pub mod utility_manifest_ui;
 pub mod utility_photoshop_chrome;
 pub mod utility_photoshop_geometry;
@@ -44,9 +45,7 @@ pub mod utility_software_rasterizer;
 pub mod utility_texture_registry;
 
 pub use agent_compositor_orchestrator::CompositorOrchestrator;
-pub use capabilities_compositor_effectcraft_session::{
-    EffectcraftSession, EffectcraftTransport, build_mcp_request_line,
-};
+pub use capabilities_compositor_effectcraft_session::{EffectcraftSession, EffectcraftTransport};
 pub use capabilities_compositor_runner::CompositorCapability;
 pub use contract_compositor_aggregate::{CompositorAggregate, CompositorDependencies};
 pub use contract_compositor_protocol::{
@@ -56,6 +55,7 @@ pub use contract_compositor_protocol::{
     ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
     ICompositorProtocol,
 };
+pub use utility_effectcraft_transport::build_mcp_request_line;
 
 pub use root_compositor_container::CompositorContainer;
 pub use taxonomy_compositor_blend_vo::blend_nonnormal;

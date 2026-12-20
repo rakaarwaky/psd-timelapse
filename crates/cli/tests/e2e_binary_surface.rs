@@ -194,9 +194,21 @@ fn debug_compositor_fake_cli_flag_and_equals_syntax_succeed_without_env() {
             )
         };
         let stderr = String::from_utf8_lossy(&output.stderr);
+        let stdout = String::from_utf8_lossy(&output.stdout);
         assert!(
             output.status.success(),
             "debug compositor with fake transport ({tag}) must succeed: {stderr}"
+        );
+        assert!(
+            !stdout.contains("camera_keyframes"),
+            "debug compositor must not dump camera-manifest.json to stdout"
+        );
+        assert_eq!(
+            stdout.trim(),
+            dir.join(".psd-timelapse-debug")
+                .join("psd-timelapse.ecproj")
+                .to_string_lossy(),
+            "debug compositor stdout must only emit the .ecproj path, got: {stdout}"
         );
         assert!(
             dir.join(".psd-timelapse-debug")
@@ -263,7 +275,17 @@ fn debug_compositor_cli_overrides_env_precedence() {
             ],
             Some("fake"),
         );
-        if !has_cli {
+        if has_cli {
+            assert!(
+                output.status.success(),
+                "CLI mcp-stdio with effectcraft-cli on PATH must succeed: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            assert!(
+                !String::from_utf8_lossy(&output.stdout).contains("camera_keyframes"),
+                "CLI mcp-stdio must not dump camera-manifest.json to stdout"
+            );
+        } else {
             assert!(
                 !output.status.success(),
                 "CLI mcp-stdio must override EFFECTCRAFT_TRANSPORT=fake and not silently use Fake"
@@ -271,4 +293,28 @@ fn debug_compositor_cli_overrides_env_precedence() {
         }
         let _ = std::fs::remove_dir_all(&dir);
     }
+}
+
+#[test]
+fn debug_animator_emits_camera_manifest_to_stdout() {
+    let (dir, psd) = temp_fixture_copy("animator-stdout");
+    let psd_str = psd.to_string_lossy().into_owned();
+    let output = run_with_env(&["debug", "animator", &psd_str], None);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        output.status.success(),
+        "debug animator must succeed: {stderr}"
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("camera_keyframes"),
+        "debug animator stdout must carry camera-manifest.json, got: {stdout}"
+    );
+    assert!(
+        dir.join(".psd-timelapse-debug")
+            .join("camera-manifest.json")
+            .is_file(),
+        "debug animator must write camera-manifest.json into .psd-timelapse-debug"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }

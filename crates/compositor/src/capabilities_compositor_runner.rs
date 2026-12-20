@@ -43,9 +43,9 @@ use crate::taxonomy_compositor_vo::{
     ScreenSpaceTransform, SessionPreparationParams,
 };
 use crate::utility_effectcraft_runner::{
-    keyframe_scalar_params, layer_manifest_key, parse_effectcraft_layer_id,
-    session_apply_camera_manifest, session_apply_vec3_keyframe, session_comp_new_params,
-    session_timing_params,
+    compute_psd_fit_transform, layer_manifest_key, parse_effectcraft_layer_id,
+    session_apply_camera_manifest, session_apply_scalar_keyframe, session_apply_vec3_keyframe,
+    session_comp_new_params, session_timing_params,
 };
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
@@ -321,7 +321,12 @@ impl CompositorCapability {
             0,
             "Building camera/brush/drag manifests",
         );
+        let animator_out = manifest_dir
+            .join("animator-manifest.json")
+            .to_string_lossy()
+            .into_owned();
         let animator_req = AnimatorRequestVO::orchestrate(FilePath::new(scripting_out))
+            .with_output_path(FilePath::new(animator_out))
             .with_psd_path(FilePath::new(psd_str));
         self.animator.execute(animator_req).map_err(|err| {
             CompositorDomainError::Compositor(CompositorError::new(err.to_string()))
@@ -423,6 +428,17 @@ impl CompositorCapability {
             .and_then(|v| v.as_array())
             .cloned()
             .unwrap_or_default();
+        let psd_w = scripting_json
+            .get("canvas")
+            .and_then(|c| c.get("width"))
+            .and_then(|v| v.as_f64())
+            .unwrap_or(1080.0);
+        let psd_h = scripting_json
+            .get("canvas")
+            .and_then(|c| c.get("height"))
+            .and_then(|v| v.as_f64())
+            .unwrap_or(1920.0);
+        let fit_transform = compute_psd_fit_transform(psd_w, psd_h, 1080.0, 1920.0);
 
         self.emit_progress(
             PipelineStage::Compositing,
@@ -486,16 +502,12 @@ impl CompositorCapability {
                     .and_then(|r| r.first())
                     .and_then(|v| v.as_u64())
                     .unwrap_or(0);
-                let end_frame = visible_range
-                    .and_then(|r| r.get(1))
-                    .and_then(|v| v.as_u64())
-                    .unwrap_or(total_frames_u64 - 1);
                 if let Some(ec_layer_id) = layer_mapping.get(layer_id) {
                     self.ec_timeline.apply_timeline(
                         &ecproj_path,
                         &ec_layer_id.to_string(),
                         start_frame as f64 / fps_f64,
-                        (end_frame + 1) as f64 / fps_f64,
+                        duration_sec,
                         duration_sec,
                     )?;
                 }
@@ -514,6 +526,7 @@ impl CompositorCapability {
                     &layer_mapping,
                     &drag_manifest_path,
                     fps_f64,
+                    fit_transform,
                 )?;
             }
             if brush_manifest_path.is_file() {
@@ -522,6 +535,7 @@ impl CompositorCapability {
                     &*self.ec_importer,
                     &brush_manifest_path,
                     fps_f64,
+                    fit_transform,
                 )?;
             }
 
@@ -611,6 +625,15 @@ impl CompositorCapability {
             if let Err(err) =
                 session.connect(transport, bridge_addr.as_deref(), bridge_token.as_deref())
             {
+                // Missing `effectcraft-cli` is not a transport failure to
+                // mask with a `Subprocess` fallback: `run_effectcraft` would
+                // fail identically, so surface the actionable error now.
+                if matches!(
+                    err,
+                    CompositorDomainError::Io(ref msg) if msg.contains("not found on PATH")
+                ) {
+                    return Err(err);
+                }
                 tracing::warn!(
                     "EffectCraft {transport:?} connect failed ({err}); falling back to Subprocess"
                 );
@@ -656,6 +679,7 @@ impl CompositorCapability {
                 .and_then(|s| s.to_str())
                 .unwrap_or("untitled")
         );
+        session.exec("file.newProject", json!({}))?;
         session.exec(
             "comp.new",
             session_comp_new_params(&comp_name, fps_f64, duration_sec),
@@ -697,8 +721,18 @@ impl CompositorCapability {
             })?;
         session.exec("comp.open", json!({"comp": comp_id}))?;
         let info = session.info()?;
-        let psd_layer_names: Vec<String> = info
-            .get("activeComp")
+        let imported_comp = info.get("activeComp");
+        let psd_w = imported_comp
+            .and_then(|v| v.get("width"))
+            .and_then(|v| v.as_f64())
+            .unwrap_or(1080.0);
+        let psd_h = imported_comp
+            .and_then(|v| v.get("height"))
+            .and_then(|v| v.as_f64())
+            .unwrap_or(1920.0);
+        let (fit_scale, offset_x, offset_y) =
+            compute_psd_fit_transform(psd_w, psd_h, 1080.0, 1920.0);
+        let psd_layer_names: Vec<String> = imported_comp
             .and_then(|v| v.get("layers"))
             .and_then(|v| v.as_array())
             .ok_or_else(|| {
@@ -726,9 +760,9 @@ impl CompositorCapability {
             .cloned()
             .unwrap_or_default();
 
-        let mut image_item_ids: Vec<u64> = Vec::new();
-        if project_items.len() == imported_item_ids.len() {
-            image_item_ids.extend(imported_item_ids.iter().filter_map(|item_id| {
+        let image_item_ids: Vec<u64> = imported_item_ids
+            .iter()
+            .filter_map(|item_id| {
                 let is_non_image_container = project_items.iter().any(|it| {
                     it.get("id").and_then(|v| v.as_u64()) == Some(*item_id)
                         && matches!(
@@ -741,14 +775,14 @@ impl CompositorCapability {
                 } else {
                     Some(*item_id)
                 }
-            }));
-        }
+            })
+            .collect();
 
         session.exec("comp.open", json!({"comp": 1}))?;
 
         // Add image items in reverse so the top-most PSD layer lands on top;
         // each added layer gets 3D + motion-blur switches, its name, and
-        // its PSD-placed anchor/position restored from the imported comp.
+        // its PSD-placed anchor/position/scale restored from the imported comp.
         let mut layer_mapping: std::collections::HashMap<String, u32> =
             std::collections::HashMap::new();
         let count = psd_layer_names.len().min(image_item_ids.len());
@@ -762,31 +796,36 @@ impl CompositorCapability {
             })?;
             let _ = session.exec(
                 "layer.setSwitch",
-                json!({"layers": [layer_id], "switch": "threeD", "value": true}),
+                json!({"layer": layer_id, "switch": "threeD", "value": true}),
             );
             let _ = session.exec(
                 "layer.setSwitch",
-                json!({"layers": [layer_id], "switch": "motionBlur", "value": true}),
+                json!({"layer": layer_id, "switch": "motionBlur", "value": true}),
             );
-            let layer_name = psd_layer_names[i].clone();
+            let raw_name = &psd_layer_names[i];
+            let layer_name = crate::utility_effectcraft_runner::clean_imported_layer_name(raw_name);
             let _ = session.exec(
                 "layer.rename",
-                json!({"layers": [layer_id], "name": layer_name}),
+                json!({"layer": layer_id, "name": layer_name}),
             );
+            layer_mapping.insert(raw_name.clone(), layer_id);
             layer_mapping.insert(layer_name.clone(), layer_id);
-            let manifest_key = layer_manifest_key(&layer_name);
+            let manifest_key = layer_manifest_key(raw_name);
             if !manifest_key.is_empty() {
                 layer_mapping.insert(manifest_key, layer_id);
             }
-            // Restore the PSD layer's anchor/position from the imported
+            // Restore the PSD layer's anchor/position/scale from the imported
             // composition (mirrors `set_layer_anchor_from_imported` in the
             // Subprocess importer; best-effort, unresolvable ids skipped).
             session.restore_layer_anchor(comp_id, i, layer_id);
         }
+        // Close the temporary imported PSD comp so openComps only holds main comp.
+        let _ = session.exec("comp.close", json!({"comp": comp_id}));
+        let _ = session.exec("comp.open", json!({"comp": 1}));
 
         runner.ensure_not_cancelled()?;
 
-        // Timeline: per-layer in/out points.
+        // Timeline: per-layer in/out points (revealed layers stay visible until comp end).
         for layer_value in manifest_layers {
             let layer_id = layer_value
                 .get("id")
@@ -797,17 +836,13 @@ impl CompositorCapability {
                 .and_then(|r| r.first())
                 .and_then(|v| v.as_u64())
                 .unwrap_or(0);
-            let end_frame = visible_range
-                .and_then(|r| r.get(1))
-                .and_then(|v| v.as_u64())
-                .unwrap_or(params.total_frames - 1);
             if let Some(ec_layer_id) = layer_mapping.get(layer_id) {
                 session.exec(
                     "layer.timing",
                     session_timing_params(
                         *ec_layer_id,
                         start_frame as f64 / fps_f64,
-                        (end_frame + 1) as f64 / fps_f64,
+                        duration_sec,
                         duration_sec,
                     ),
                 )?;
@@ -848,8 +883,10 @@ impl CompositorCapability {
                 };
                 for kf in kfs {
                     let frame = kf.get("frame").and_then(|v| v.as_u64()).unwrap_or(0);
-                    let x = kf.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0);
-                    let y = kf.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                    let x =
+                        offset_x + kf.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0) * fit_scale;
+                    let y =
+                        offset_y + kf.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0) * fit_scale;
                     let time = frame as f64 / fps_f64;
                     session_apply_vec3_keyframe(
                         session,
@@ -878,7 +915,12 @@ impl CompositorCapability {
             // keys its motion/size/opacity keyframes onto that single
             // layer (mirrors the Subprocess path).
             let brush_layer_vo = session.import_brush_overlay()?;
-            let brush_layer: u32 = brush_layer_vo.value.parse().unwrap_or(0);
+            let brush_layer: u32 = brush_layer_vo.value.parse().map_err(|e| {
+                CompositorDomainError::Validation(format!(
+                    "invalid brush layer id '{}': {e}",
+                    brush_layer_vo.value
+                ))
+            })?;
             for layer in layers {
                 let Some(motion_arr) = layer.get("motion_keyframes").and_then(|v| v.as_array())
                 else {
@@ -902,8 +944,8 @@ impl CompositorCapability {
                             .filter_map(|kf| {
                                 Some((
                                     kf.get("frame")?.as_u64().unwrap_or(0),
-                                    kf.get("size")?.as_f64().unwrap_or(0.0),
-                                    kf.get("opacity")?.as_f64().unwrap_or(1.0),
+                                    kf.get("size").and_then(|v| v.as_f64()).unwrap_or(100.0),
+                                    kf.get("opacity").and_then(|v| v.as_f64()).unwrap_or(1.0),
                                 ))
                             })
                             .collect()
@@ -919,7 +961,7 @@ impl CompositorCapability {
                         brush_layer,
                         "transform/position",
                         time,
-                        [*x, *y, 0.0],
+                        [offset_x + *x * fit_scale, offset_y + *y * fit_scale, 0.0],
                     )?;
                 }
                 for (frame, size, opacity) in &brush_kfs {
@@ -929,16 +971,15 @@ impl CompositorCapability {
                         brush_layer,
                         "transform/scale",
                         time,
-                        [*size, *size, 100.0],
+                        [*size * fit_scale, *size * fit_scale, 100.0],
                     )?;
-                    let opacity_params = keyframe_scalar_params(
+                    session_apply_scalar_keyframe(
+                        session,
                         brush_layer,
                         "transform/opacity",
                         time,
                         *opacity * 100.0,
-                    );
-                    let _ = session.exec("prop.toggleAnimation", opacity_params.clone());
-                    session.exec("prop.addKey", opacity_params)?;
+                    )?;
                 }
             }
         }

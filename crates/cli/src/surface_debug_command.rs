@@ -222,6 +222,20 @@ fn debug_scripting(input_path: &str) -> i32 {
 /// writes `animator-manifest.json`, `camera-manifest.json`, `brush-manifest.json`,
 /// and `drag-manifest.json` into a debug directory next to the input PSD.
 fn debug_animator(input_path: &str) -> i32 {
+    let code = run_animator_stage(input_path);
+    if code != 0 {
+        return code;
+    }
+    let camera_file = debug_work_dir(input_path).join("camera-manifest.json");
+    if camera_file.is_file()
+        && let Ok(content) = std::fs::read_to_string(&camera_file)
+    {
+        println!("{content}");
+    }
+    0
+}
+
+fn run_animator_stage(input_path: &str) -> i32 {
     let code = debug_scripting(input_path);
     if code != 0 {
         return code;
@@ -262,11 +276,6 @@ fn debug_animator(input_path: &str) -> i32 {
             let camera_file = work_dir.join("camera-manifest.json");
             let brush_file = work_dir.join("brush-manifest.json");
             let drag_file = work_dir.join("drag-manifest.json");
-            if camera_file.is_file()
-                && let Ok(content) = std::fs::read_to_string(&camera_file)
-            {
-                println!("{content}");
-            }
             eprintln!("debug [animator]: wrote:");
             for file in [&camera_file, &brush_file, &drag_file] {
                 eprintln!("  - {}", file.display());
@@ -286,7 +295,7 @@ fn debug_animator(input_path: &str) -> i32 {
 /// `transport` is the parsed `--effectcraft-transport` value (plan
 /// `d77e51ff` PR7); it overrides `EFFECTCRAFT_TRANSPORT` when `Some`.
 fn debug_compositor(input_path: &str, transport: Option<EffectcraftTransportConfig>) -> i32 {
-    let code = debug_animator(input_path);
+    let code = run_animator_stage(input_path);
     if code != 0 {
         return code;
     }

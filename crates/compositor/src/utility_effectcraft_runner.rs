@@ -31,7 +31,14 @@ pub fn run_effectcraft(
         .stderr(std::process::Stdio::piped())
         .output()
         .map_err(|e| {
-            CompositorDomainError::Validation(format!("Failed to spawn effectcraft-cli: {e}"))
+            if e.kind() == std::io::ErrorKind::NotFound {
+                CompositorDomainError::Io(
+                    "effectcraft-cli not found on PATH; install EffectCraft CLI or add it to PATH"
+                        .to_owned(),
+                )
+            } else {
+                CompositorDomainError::Validation(format!("Failed to spawn effectcraft-cli: {e}"))
+            }
         })?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -51,15 +58,56 @@ pub fn run_effectcraft(
     })
 }
 
+/// Compute uniform scale and center offset to fit a PSD canvas `(psd_w, psd_h)`
+/// inside the target EffectCraft composition `(comp_w, comp_h)`.
+///
+/// Returns `(fit_scale, offset_x, offset_y)`. When any dimension is non-finite
+/// or `<= 0.0`, returns `(1.0, 0.0, 0.0)`.
+#[must_use]
+pub fn compute_psd_fit_transform(
+    psd_w: f64,
+    psd_h: f64,
+    comp_w: f64,
+    comp_h: f64,
+) -> (f64, f64, f64) {
+    if !psd_w.is_finite()
+        || !psd_h.is_finite()
+        || !comp_w.is_finite()
+        || !comp_h.is_finite()
+        || psd_w <= 0.0
+        || psd_h <= 0.0
+        || comp_w <= 0.0
+        || comp_h <= 0.0
+    {
+        return (1.0, 0.0, 0.0);
+    }
+    let scale = (comp_w / psd_w).min(comp_h / psd_h);
+    let offset_x = (comp_w - psd_w * scale) * 0.5;
+    let offset_y = (comp_h - psd_h * scale) * 0.5;
+    (scale, offset_x, offset_y)
+}
+
+/// Strip a trailing `/<file>.psd` or `\<file>.psd` (or `.psb`) suffix from an
+/// imported EffectCraft layer name while preserving legitimate `/` in layer
+/// names like `"BG / Sky"`.
+#[must_use]
+pub fn clean_imported_layer_name(name: &str) -> String {
+    let trimmed = name.trim();
+    if let Some((prefix, suffix)) = trimmed.rsplit_once(['/', '\\']) {
+        let lower = suffix.trim().to_ascii_lowercase();
+        if lower.ends_with(".psd") || lower.ends_with(".psb") {
+            let cleaned = prefix.trim();
+            if !cleaned.is_empty() {
+                return cleaned.to_owned();
+            }
+        }
+    }
+    trimmed.to_owned()
+}
+
 /// Convert a PSD layer name to the manifest's canonical layer id.
 pub fn layer_manifest_key(name: &str) -> String {
-    let base = name
-        .split('/')
-        .next()
-        .unwrap_or(name)
-        .split('\\')
-        .next()
-        .unwrap_or(name);
+    let base = clean_imported_layer_name(name);
     let Some(num) = base
         .rsplit_once(' ')
         .and_then(|(_, rest)| rest.parse::<usize>().ok())
@@ -97,10 +145,48 @@ pub fn session_timing_params(
     })
 }
 
-/// Parse a layer id from an EffectCraft `layer.addItem`/`layer.newCamera` result.
-/// Probe order mirrors `parse_layer_id` in the Subprocess importer
-/// (`capabilities_compositor_importer.rs`), including the `{"result":
-/// {"layer": N}}` and bare-number shapes.
+/// Locate `brush.png` in shared assets.
+///
+/// Searches CWD-relative repo paths, the executable's directory tree, and the
+/// build-tree `CARGO_MANIFEST_DIR` fallback; returns the canonicalized path
+/// of the first existing candidate.
+pub fn locate_brush_asset() -> Result<std::path::PathBuf, CompositorDomainError> {
+    let mut candidates: Vec<std::path::PathBuf> = [
+        "crates/shared/assets/brush.png",
+        "../../shared/assets/brush.png",
+        "../shared/assets/brush.png",
+        "./crates/shared/assets/brush.png",
+    ]
+    .iter()
+    .map(std::path::PathBuf::from)
+    .collect();
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(dir) = exe.parent()
+    {
+        candidates.push(dir.join("crates/shared/assets/brush.png"));
+        candidates.push(dir.join("assets/brush.png"));
+    }
+    candidates.push(
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../shared/assets/brush.png"),
+    );
+
+    for candidate in candidates {
+        if candidate.exists() {
+            return candidate
+                .canonicalize()
+                .map_err(|e| CompositorDomainError::Io(e.to_string()));
+        }
+    }
+
+    Err(CompositorDomainError::Validation(
+        "brush.png not found in shared assets".to_owned(),
+    ))
+}
+
+/// Parse a layer id from an EffectCraft `layer.addItem`/`layer.newCamera`
+/// result. Supported shapes: `{"result": {"id": N}}` (subprocess), `{"id": N}`
+/// (MCP), `{"result": N}`, `{"layer": N}`, `{"result": {"layer": N}}`, and a
+/// bare number. Returns `None` when no shape matches.
 pub fn parse_effectcraft_layer_id(v: &Value) -> Option<u32> {
     v.get("result")
         .and_then(|r| r.get("id"))
@@ -127,7 +213,7 @@ pub fn keyframe_vec3_params(layer: u32, prop_path: &str, time: f64, value: [f64;
     })
 }
 
-/// Apply one animated vec3 keyframe (toggle animation then add key).
+/// Apply one animated vec3 keyframe.
 pub fn session_apply_vec3_keyframe(
     session: &mut dyn crate::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol,
     layer: u32,
@@ -136,7 +222,19 @@ pub fn session_apply_vec3_keyframe(
     value: [f64; 3],
 ) -> Result<(), CompositorDomainError> {
     let params = keyframe_vec3_params(layer, prop_path, time, value);
-    let _ = session.exec("prop.toggleAnimation", params.clone());
+    session.exec("prop.addKey", params)?;
+    Ok(())
+}
+
+/// Apply one animated scalar keyframe.
+pub fn session_apply_scalar_keyframe(
+    session: &mut dyn crate::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol,
+    layer: u32,
+    prop_path: &str,
+    time: f64,
+    value: f64,
+) -> Result<(), CompositorDomainError> {
+    let params = keyframe_scalar_params(layer, prop_path, time, value);
     session.exec("prop.addKey", params)?;
     Ok(())
 }
@@ -147,7 +245,7 @@ pub fn keyframe_scalar_params(layer: u32, prop_path: &str, time: f64, value: f64
 }
 
 /// Apply the camera-manifest keyframes to a persistent session: create the
-/// `Main Camera` layer, then add position/orientation/poi/scale keyframes.
+/// `Main Camera` layer, then add position/orientation/poi/zoom keyframes.
 pub fn session_apply_camera_manifest(
     session: &mut dyn crate::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol,
     camera_manifest_path: &Path,
@@ -188,9 +286,9 @@ pub fn session_apply_camera_manifest(
         let time = frame as f64 / fps_f64;
         if let Some(pos) = entry.get("position") {
             let val = [
-                pos.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0),
-                pos.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0),
-                pos.get("z").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                540.0 + pos.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                960.0 + pos.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                -pos.get("z").and_then(|v| v.as_f64()).unwrap_or(0.0).abs(),
             ];
             session_apply_vec3_keyframe(session, camera_layer, "transform/position", time, val)?;
         }
@@ -204,19 +302,19 @@ pub fn session_apply_camera_manifest(
         }
         if let Some(target) = entry.get("target") {
             let val = [
-                target.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0),
-                target.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                540.0 + target.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                960.0 + target.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0),
                 target.get("z").and_then(|v| v.as_f64()).unwrap_or(0.0),
             ];
             session_apply_vec3_keyframe(session, camera_layer, "transform/poi", time, val)?;
         }
         if let Some(zoom) = entry.get("scale").and_then(|v| v.as_f64()) {
-            session_apply_vec3_keyframe(
+            session_apply_scalar_keyframe(
                 session,
                 camera_layer,
-                "transform/scale",
+                "cameraOptions/zoom",
                 time,
-                [zoom, zoom, zoom],
+                1500.0 * zoom,
             )?;
         }
     }
