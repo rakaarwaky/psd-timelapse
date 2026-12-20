@@ -1,4 +1,4 @@
-//! Unit tests for the EffectCraft session skeleton (PR1).
+//! Unit tests for the EffectCraft session (PR1 skeleton + PR2 McpStdio).
 
 use psd_compositor::capabilities_compositor_effectcraft_session::{
     EffectcraftError, EffectcraftSession, EffectcraftTransport,
@@ -19,13 +19,33 @@ fn connect_resolves_subprocess_transport() {
     assert_eq!(session.transport(), EffectcraftTransport::Subprocess);
 }
 
+// PR2: McpStdio connect now spawns `effectcraft-cli mcp`. Gate on PATH so
+// the CI gate passes without the binary; the spawn path is exercised by
+// the `#[ignore]`-gated test below when the CLI is available.
+fn effectcraft_cli_on_path() -> bool {
+    std::env::var_os("PATH")
+        .map(|paths| std::env::split_paths(&paths).any(|dir| dir.join("effectcraft-cli").is_file()))
+        .unwrap_or(false)
+}
+
 #[test]
 fn connect_resolves_mcp_stdio_transport() {
     let mut session = EffectcraftSession::default();
+    if !effectcraft_cli_on_path() {
+        // effectcraft-cli not on PATH: McpStdio spawn must fail cleanly
+        // with a Spawn error mapped to Io, not panic or hang.
+        let result = session.connect(EffectcraftTransportConfig::McpStdio, None, None);
+        assert!(
+            matches!(result, Err(CompositorDomainError::Io(_))),
+            "McpStdio connect without CLI must be an Io error: {result:?}"
+        );
+        return;
+    }
     session
         .connect(EffectcraftTransportConfig::McpStdio, None, None)
         .unwrap();
     assert_eq!(session.transport(), EffectcraftTransport::McpStdio);
+    session.close().unwrap();
 }
 
 #[test]
@@ -193,3 +213,150 @@ fn from_mapping_other_variants_land_in_validation_variant() {
 // attribute and pinned consumer-side by `default_resolves_to_subprocess` in
 // `crates/shared/src/taxonomy_effectcraft_transport_vo.rs`; re-add a
 // session-level default test in PR4/PR5 where `fake()` reads it.
+
+// ─── PR2: McpStdio spawn + JSON-RPC round-trip ───────────────────────────────
+
+// `#[ignore]`: spawns a real `effectcraft-cli mcp` child; run explicitly
+// with `cargo test -- --ignored` only where the CLI is installed.
+#[test]
+#[ignore]
+fn mcp_stdio_exec_batch_info_round_trip() {
+    if !effectcraft_cli_on_path() {
+        eprintln!("effectcraft-cli not on PATH; skipping McpStdio round-trip");
+        return;
+    }
+    let mut session = EffectcraftSession::default();
+    session
+        .connect(EffectcraftTransportConfig::McpStdio, None, None)
+        .expect("McpStdio spawn");
+    assert_eq!(session.transport(), EffectcraftTransport::McpStdio);
+
+    // info() → MCP get_project tool → project overview JSON.
+    let info = session.info().expect("info");
+    assert!(
+        info.get("items").and_then(Value::as_array).is_some(),
+        "get_project result must carry an items array: {info}"
+    );
+
+    // exec() → MCP command_run tool → engine command result JSON.
+    let params = serde_json::json!({
+        "name": "Main", "width": 100, "height": 100,
+        "frameRate": 30, "duration": 1.0
+    });
+    let result = session.exec("comp.new", params).expect("exec comp.new");
+    assert!(
+        result.get("comp").and_then(Value::as_u64) == Some(1),
+        "comp.new must return the created comp id: {result}"
+    );
+
+    // batch() → MCP command_batch tool → per-step results.
+    let steps = vec![
+        ("time.set".to_string(), serde_json::json!({ "time": 0.5 })),
+        ("time.set".to_string(), serde_json::json!({ "time": 1.0 })),
+    ];
+    let results = session.batch(steps).expect("batch time.set");
+    assert_eq!(results.len(), 2, "two steps, two results: {results:?}");
+    for entry in &results {
+        assert!(entry.get("ok").and_then(Value::as_bool) == Some(true));
+    }
+
+    // save() → MCP save_project tool → file written to disk.
+    let ecproj = std::env::temp_dir().join(format!("mcp-session-{}.ecproj", std::process::id()));
+    session.save(&ecproj).expect("save_project");
+    assert!(
+        ecproj.is_file(),
+        "save_project must write the .ecproj: {ecproj:?}"
+    );
+    let _ = std::fs::remove_file(&ecproj);
+
+    session.close().expect("close");
+}
+
+// `#[ignore]`: spawns a real `effectcraft-cli mcp` child; run explicitly
+// with `cargo test -- --ignored` only where the CLI is installed.
+#[test]
+#[ignore]
+fn mcp_stdio_spawn_path_exercised() {
+    if !effectcraft_cli_on_path() {
+        eprintln!("effectcraft-cli not on PATH; cannot exercise spawn path");
+        return;
+    }
+    let mut session = EffectcraftSession::default();
+    assert!(
+        session
+            .connect(EffectcraftTransportConfig::McpStdio, None, None)
+            .is_ok()
+    );
+    assert!(session.info().is_ok());
+    assert!(session.close().is_ok());
+}
+
+// ─── PR2: JSON-RPC framing / serialization helpers ──────────────────────────
+
+#[test]
+fn mcp_request_framing_is_line_delimited_json_rpc() {
+    let args = serde_json::json!({ "id": "comp.new", "params": { "name": "A" } });
+    // Exercises the production request-line builder so the test verifies
+    // the exact bytes the session writes (method, params, correlation id,
+    // line termination) rather than a mirror implementation.
+    let line = psd_compositor::build_mcp_request_line(7, "command_run", &args);
+    let trimmed = line.strip_suffix('\n').expect("line-terminated");
+    let parsed: serde_json::Value = serde_json::from_str(trimmed).expect("valid JSON");
+    assert_eq!(parsed.get("jsonrpc").and_then(Value::as_str), Some("2.0"));
+    assert_eq!(
+        parsed.get("method").and_then(Value::as_str),
+        Some("tools/call")
+    );
+    assert_eq!(parsed.get("id").and_then(Value::as_u64), Some(7));
+    let params = parsed.get("params").expect("params object");
+    assert_eq!(
+        params.get("name").and_then(Value::as_str),
+        Some("command_run")
+    );
+    assert_eq!(
+        params
+            .get("arguments")
+            .and_then(|v| v.get("id"))
+            .and_then(Value::as_str),
+        Some("comp.new")
+    );
+}
+
+#[test]
+fn mcp_response_error_maps_to_mcp_error() {
+    // A JSON-RPC error response (correlated by id) must surface as
+    // `EffectcraftError::Mcp` → `CompositorDomainError::Validation`.
+    let err = CompositorDomainError::from(EffectcraftError::Mcp("process died".to_string()));
+    assert_eq!(
+        err,
+        CompositorDomainError::Validation("MCP error: process died".to_string())
+    );
+}
+
+#[test]
+fn mcp_response_missing_result_maps_to_mcp_error() {
+    let err =
+        CompositorDomainError::from(EffectcraftError::Mcp("response missing result".to_string()));
+    assert_eq!(
+        err,
+        CompositorDomainError::Validation("MCP error: response missing result".to_string())
+    );
+}
+
+#[test]
+fn malformed_mcp_stdout_maps_to_json_error() {
+    // Malformed stdout (not valid JSON) must surface as
+    // `EffectcraftError::Json` → `CompositorDomainError::Validation`.
+    let json_err = serde_json::from_str::<serde_json::Value>("{").expect_err("bad json");
+    let err = CompositorDomainError::from(EffectcraftError::Json(json_err));
+    assert!(matches!(err, CompositorDomainError::Validation(_)));
+}
+
+#[test]
+fn mcp_timeout_maps_to_validation() {
+    let err = CompositorDomainError::from(EffectcraftError::Timeout { secs: 65 });
+    assert_eq!(
+        err,
+        CompositorDomainError::Validation("timeout after 65s".to_string())
+    );
+}
