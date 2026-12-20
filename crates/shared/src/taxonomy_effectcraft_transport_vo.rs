@@ -9,19 +9,20 @@ use serde::{Deserialize, Serialize};
 
 /// Transport backend selection for EffectCraft operations.
 ///
-/// The no-selection fallback default is `Subprocess`; the `effectcraft_mcp`
-/// compositor Cargo feature flips the *compile-time* fallback to `McpStdio`
-/// via `EffectcraftSession::resolve_transport_cli` (plan `d77e51ff` PR7).
+/// The default transport is `McpStdio` (plan `d77e51ff` PR8); `Subprocess`
+/// is used on explicit selection (`--effectcraft-transport subprocess` or
+/// `EFFECTCRAFT_TRANSPORT=subprocess`) or automatic fallback when
+/// persistent connect/spawn fails.
 ///
 /// Serde/CLI wire form (kebab-case): `subprocess`, `mcp-stdio`,
 /// `bridge-tcp`, `fake` (mirrored in `DATA.md`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum EffectcraftTransportConfig {
-    /// Current: fresh `effectcraft-cli` process per command (subprocess).
-    #[default]
+    /// Fresh `effectcraft-cli` process per command (explicit selection or fallback).
     Subprocess,
-    /// Persistent stdio-based JSON-RPC 2.0 (headless, default for CI).
+    /// Persistent stdio-based JSON-RPC 2.0 (headless, default).
+    #[default]
     McpStdio,
     /// Persistent TCP bridge to `effectcraft --control` GUI (desktop).
     BridgeTcp,
@@ -81,10 +82,10 @@ mod tests {
     use super::EffectcraftTransportConfig;
 
     #[test]
-    fn default_resolves_to_subprocess() {
+    fn default_resolves_to_mcp_stdio() {
         assert_eq!(
             EffectcraftTransportConfig::default(),
-            EffectcraftTransportConfig::Subprocess
+            EffectcraftTransportConfig::McpStdio
         );
     }
 

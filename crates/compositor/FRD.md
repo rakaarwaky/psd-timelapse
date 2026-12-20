@@ -281,10 +281,10 @@
 
 #### Business Logic
 
-- Resolves the runtime transport from `EFFECTCRAFT_TRANSPORT` (`subprocess` | `mcp-stdio` | `bridge-tcp` | `fake`); default is `subprocess` (behaviour-identical to the per-call CLI path). `fake` (test-only, plan `d77e51ff` PR6/PR7) resolves to `EffectcraftTransportConfig::Fake`, which routes the persistent drive path through the in-memory `EffectcraftSession::with_fake_transport()` — no `effectcraft-cli` spawn.
-- **PR7 transport precedence:** CLI flag `--effectcraft-transport` > `EFFECTCRAFT_TRANSPORT` env var > feature-gated compile-time default. When the `effectcraft_mcp` Cargo feature is enabled and no env var or CLI flag is set, the default is `McpStdio` instead of `Subprocess`. `EffectcraftSession::resolve_transport_override` / `resolve_transport_cli` is the single source of truth; `resolve_transport()` delegates to `resolve_transport_override(None)`. Invalid `--effectcraft-transport` values on `debug compositor` fail immediately with exit code `1` before scripting/animator run, whereas an invalid `EFFECTCRAFT_TRANSPORT` env var logs a `tracing::warn!` and falls back to the feature default. CI validates both paths: `cargo test --workspace` (default = Subprocess) and `cargo test --workspace --features psd-compositor/effectcraft_mcp` (MCP default).
-- `Subprocess`: the runner calls the per-capability EffectCraft protocols exactly as today (no session connection).
-- `McpStdio` / `BridgeTcp` (persistent): the runner connects the session, drives setup/import/timeline/keyframes/camera via `exec`/`batch`/`info`, calls `save(ecproj_path)` once, then `close()`.
+- Resolves the runtime transport from `EFFECTCRAFT_TRANSPORT` (`subprocess` | `mcp-stdio` | `bridge-tcp` | `fake`); default is `mcp-stdio` (`McpStdio`, persistent headless JSON-RPC 2.0 over stdio; plan `d77e51ff` PR8). `fake` (test-only, plan `d77e51ff` PR6/PR7) resolves to `EffectcraftTransportConfig::Fake`, which routes the persistent drive path through the in-memory `EffectcraftSession::with_fake_transport()` — no `effectcraft-cli` spawn.
+- **Transport precedence (PR8):** CLI flag `--effectcraft-transport` > `EFFECTCRAFT_TRANSPORT` env var > default (`McpStdio`). The `effectcraft_mcp` Cargo feature flag has been removed; `EffectcraftSession::resolve_transport_override` / `resolve_transport_cli` is the single source of truth, and `resolve_transport()` delegates to `resolve_transport_override(None)`. Invalid `--effectcraft-transport` values on `debug compositor` fail immediately with exit code `1` before scripting/animator run, whereas an invalid `EFFECTCRAFT_TRANSPORT` env var logs a `tracing::warn!` and falls back to `McpStdio`. CI runs the single standard `cargo test --workspace`.
+- `Subprocess` (per-capability `effectcraft-cli` invocations): used only on explicit selection (`--effectcraft-transport subprocess` or `EFFECTCRAFT_TRANSPORT=subprocess`) or automatic fallback when persistent `connect`/spawn fails.
+- `McpStdio` / `BridgeTcp` (persistent): the runner connects the session, drives setup/import/timeline/keyframes/camera via `exec`/`batch`/`info`, calls `save(ecproj_path)` once, then `close()`. When `connect` fails (e.g. `effectcraft-cli` spawn error), `execute_preparation` logs a `tracing::warn!` and falls back to `Subprocess`.
 - `BridgeTcp` reads the bridge address from `EFFECTCRAFT_BRIDGE_ADDR` and the token from `EFFECTCRAFT_CONTROL_TOKEN` (or the token file), falling back to `McpStdio` when connect/handshake fails.
 
 #### Edge Cases
@@ -313,7 +313,7 @@
 | ----------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------- |
 | Fake session, `comp.new` then `save`      | `exec`/`save` on `with_fake_transport()` | In-memory state is written as JSON to the target path.              |
 | Default session, `exec` before `connect`  | `exec`                                    | `NotConnected` domain error.                                        |
-| Subprocess transport (default)            | runner `prepare_scene`                    | Per-capability protocols run; no session connect.                   |
+| `Subprocess` transport (explicit/fallback)| runner `prepare_scene`                    | Per-capability protocols run; no session connect.                   |
 
 
 #### Metric

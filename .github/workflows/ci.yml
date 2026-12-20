@@ -100,12 +100,3 @@ jobs:
           PSD_RASTER_BACKEND: cpu
         run: |
           cargo test --workspace --verbose
-
-      # PR7 (plan d77e51ff): run the MCP transport path. The effectcraft_mcp
-      # feature flips the resolve_transport() fallback to McpStdio; tests are
-      # feature-gated in crates/compositor/tests/unit_compositor_session.rs.
-      - name: Run Rust tests (effectcraft_mcp feature)
-        env:
-          PSD_RASTER_BACKEND: cpu
-        run: |
-          cargo test --workspace --features psd-compositor/effectcraft_mcp

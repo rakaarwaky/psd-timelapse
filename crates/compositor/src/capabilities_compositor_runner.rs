@@ -83,14 +83,13 @@ pub struct CompositorCapability {
     ec_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
     ec_brush: Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol>,
     ec_drag: Arc<dyn ICompositorEffectcraftDragKeyframeProtocol>,
-    /// Per-run persistent EffectCraft session (plan `d77e51ff` PR5).
+    /// Per-run persistent EffectCraft session (plan `d77e51ff` PR5/PR8).
     ///
     /// `Default` (not connected) keeps `new()` backwards-compatible; the
-    /// composition root injects a live session via `with_session`. In
-    /// Subprocess transport (the default) `execute_preparation` routes
-    /// EffectCraft work through the per-capability protocols exactly as
-    /// before; the session is used only for persistent transports
-    /// (`McpStdio`/`BridgeTcp`).
+    /// composition root injects a live session via `with_session`. Default
+    /// transport is `McpStdio` (persistent); `Subprocess` (per-capability
+    /// protocols) is used on explicit selection or automatic fallback when
+    /// persistent `connect()` fails.
     /// Deviates from plan d77e51ff "No mutex" — protocol method is &self;
     /// remove only when the signature can become &mut (post-PR8).
     session: Mutex<crate::EffectcraftSession>,
@@ -439,7 +438,7 @@ impl CompositorCapability {
             .lock()
             .map(|s| s.transport() == crate::EffectcraftTransport::Fake)
             .unwrap_or(false);
-        if matches!(
+        let use_persistent = if matches!(
             transport,
             EffectcraftTransportConfig::McpStdio | EffectcraftTransportConfig::BridgeTcp
         ) || fake_selected
@@ -468,36 +467,57 @@ impl CompositorCapability {
                     "EffectCraft session lock poisoned",
                 ))
             })?;
-            if fake_selected {
+            let connected_persistent = if fake_selected {
                 // Swap in the in-memory session (test-only code path,
                 // plan d77e51ff PR6); `connect` stays a no-op on Fake.
                 *session = crate::EffectcraftSession::with_fake_transport();
-            } else if session.transport() != crate::EffectcraftTransport::Fake {
-                session.connect(transport, bridge_addr.as_deref(), bridge_token.as_deref())?;
-            }
-            // Best-effort `close()` on any mid-drive error so a failed run
-            // never leaks the spawned MCP child; the success path's trailing
-            // `close()` is idempotent (a second close is a no-op).
-            if let Err(err) = Self::drive_session_preparation(
-                &mut *session,
-                self,
-                SessionPreparationParams {
-                    ecproj_path: &ecproj_path,
-                    source_path: &source_path,
-                    fps_f64,
-                    duration_sec,
-                    total_frames: total_frames_u64,
-                    manifest_layers: &manifest_layers,
-                    camera_manifest_path: &camera_manifest_path,
-                    brush_manifest_path: &brush_manifest_path,
-                    drag_manifest_path: &drag_manifest_path,
-                },
-            ) {
-                let _ = session.close();
-                return Err(err);
+                true
+            } else if session.transport() == crate::EffectcraftTransport::Fake {
+                true
+            } else {
+                match session.connect(transport, bridge_addr.as_deref(), bridge_token.as_deref()) {
+                    Ok(()) => session.transport() != crate::EffectcraftTransport::Subprocess,
+                    Err(err) => {
+                        tracing::warn!(
+                            "EffectCraft {transport:?} connect failed ({err}); falling back to Subprocess"
+                        );
+                        false
+                    }
+                }
+            };
+            if connected_persistent {
+                // Best-effort `close()` on any mid-drive error so a failed run
+                // never leaks the spawned MCP child; the success path's trailing
+                // `close()` is idempotent (a second close is a no-op).
+                if let Err(err) = Self::drive_session_preparation(
+                    &mut *session,
+                    self,
+                    SessionPreparationParams {
+                        ecproj_path: &ecproj_path,
+                        source_path: &source_path,
+                        fps_f64,
+                        duration_sec,
+                        total_frames: total_frames_u64,
+                        manifest_layers: &manifest_layers,
+                        camera_manifest_path: &camera_manifest_path,
+                        brush_manifest_path: &brush_manifest_path,
+                        drag_manifest_path: &drag_manifest_path,
+                    },
+                ) {
+                    let _ = session.close();
+                    return Err(err);
+                }
+                true
+            } else {
+                false
             }
         } else {
-            // Subprocess (default): unchanged per-capability protocol
+            false
+        };
+
+        if !use_persistent {
+            // Subprocess (explicit selection or automatic fallback when
+            // persistent connect fails): unchanged per-capability protocol
             // invocation, one `effectcraft-cli` process per call.
             self.ec_setup.create_effectcraft_comp(
                 &ecproj_path,

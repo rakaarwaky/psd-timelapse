@@ -372,17 +372,17 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
 impl EffectcraftSession {
     /// Resolve the runtime transport selection: `EFFECTCRAFT_TRANSPORT`
     /// env var (`subprocess` | `mcp-stdio` | `bridge-tcp` | `fake`);
-    /// with no env value the `effectcraft_mcp` Cargo feature flips
-    /// the fallback to `McpStdio`, otherwise `Subprocess`. JSON-quoted
-    /// forms are tolerated; unrecognized non-empty values warn and
-    /// fall back to the same default.
+    /// when unset or empty, defaults to `McpStdio`
+    /// (`EffectcraftTransportConfig::default()`). JSON-quoted forms are
+    /// tolerated; unrecognized non-empty values warn and fall back to
+    /// `McpStdio`.
     #[must_use]
     pub fn resolve_transport() -> EffectcraftTransportConfig {
         Self::resolve_transport_override(None)
     }
 
     /// Resolve the transport given an already-parsed CLI override.
-    /// Precedence: CLI > `EFFECTCRAFT_TRANSPORT` env > feature default.
+    /// Precedence: CLI > `EFFECTCRAFT_TRANSPORT` env > default (`McpStdio`).
     #[must_use]
     pub fn resolve_transport_override(
         cli_transport: Option<EffectcraftTransportConfig>,
@@ -394,7 +394,7 @@ impl EffectcraftSession {
     }
 
     /// Resolve the transport with an optional raw CLI flag value.
-    /// Precedence: CLI > env > feature default. The CLI value is
+    /// Precedence: CLI > env > default (`McpStdio`). The CLI value is
     /// parsed via `EffectcraftTransportConfig::parse_cli_value`.
     #[must_use]
     pub fn resolve_transport_cli(cli_value: Option<&str>) -> EffectcraftTransportConfig {
@@ -410,11 +410,7 @@ impl EffectcraftSession {
     }
 
     fn resolve_transport_from_env() -> EffectcraftTransportConfig {
-        let default = if cfg!(feature = "effectcraft_mcp") {
-            EffectcraftTransportConfig::McpStdio
-        } else {
-            EffectcraftTransportConfig::Subprocess
-        };
+        let default = EffectcraftTransportConfig::default();
         let Ok(raw) = std::env::var("EFFECTCRAFT_TRANSPORT") else {
             return default;
         };

@@ -30,12 +30,6 @@ psd-animator.workspace = true
 psd-shared.workspace = true
 tempfile.workspace = true
 
-[features]
-# PR7 (plan d77e51ff): gates the resolve_transport() no-env fallback default
-# from Subprocess to McpStdio via cfg! in capabilities_compositor_effectcraft_session.rs.
-# Does NOT gate any code — both feature builds compile identically.
-effectcraft_mcp = []
-
 [lints]
 workspace = true
 

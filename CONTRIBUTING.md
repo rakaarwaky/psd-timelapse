@@ -17,6 +17,7 @@ Before making changes, observe these non-negotiable rules. Each rule states the 
 1. **Layer boundaries**: Every file must follow the AES layer model in `ARCHITECTURE.md`. Layers depend only on allowed layers; never import across forbidden boundaries.
 2. **XDG Base Directory compliance**: Persistent data and caches belong under `$HOME/.local/share/psd-timelapse/`; never write to `/tmp` for artifacts.
 3. **Single source of truth**: `PRD.md` wins on ambiguity; `AGENTS.md` owns operational guardrails; `ARCHITECTURE.md` owns boundary rules.
+4. **EffectCraft transport**: `McpStdio` (persistent headless JSON-RPC 2.0 over stdio) is the default transport. Override via `--effectcraft-transport <subprocess|mcp-stdio|bridge-tcp|fake>` or `EFFECTCRAFT_TRANSPORT` (`Subprocess` is explicit selection or automatic fallback on connect/spawn failure; the `effectcraft_mcp` Cargo feature flag has been removed). Tests use the in-memory `Fake` transport (`with_fake_transport()`) and pass without `effectcraft-cli` on `PATH`.
 
 ---
 

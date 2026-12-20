@@ -1,13 +1,13 @@
 //! Unit tests for the EffectCraft session (PR1 skeleton + PR2 McpStdio).
 
 use psd_animator::build_animator_orchestrator;
+use psd_compositor::CompositorRequestVO;
 use psd_compositor::capabilities_compositor_effectcraft_session::{
     EffectcraftError, EffectcraftSession, EffectcraftTransport,
 };
 use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
 use psd_compositor::root_compositor_container::CompositorContainer;
 use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
-use psd_compositor::{CompositorOperationVO, CompositorRequestVO};
 use psd_scripting::build_scripting_orchestrator;
 use psd_scripting::{
     CapabilitiesLayerClassifier, CapabilitiesManifestWriter, CapabilitiesPsdAdapter,
@@ -214,9 +214,8 @@ fn from_mapping_other_variants_land_in_validation_variant() {
 }
 
 // `EffectcraftTransport::default()` is compile-verified by the `#[default]`
-// attribute and pinned consumer-side by `default_resolves_to_subprocess` in
-// `crates/shared/src/taxonomy_effectcraft_transport_vo.rs`; re-add a
-// session-level default test in PR4/PR5 where `fake()` reads it.
+// attribute and pinned consumer-side by `default_resolves_to_mcp_stdio` in
+// `crates/shared/src/taxonomy_effectcraft_transport_vo.rs`.
 
 // ─── G1: EFFECTCRAFT_TRANSPORT env-matrix ───────────────────────────────────
 
@@ -224,30 +223,24 @@ fn from_mapping_other_variants_land_in_validation_variant() {
 // and Edition 2024 makes `std::env::set_var`/`remove_var` unsafe — so the
 // matrix cannot mutate the process env. Instead it observes the value the
 // env already carries: in a clean test environment (CI and local) the
-// variable is unset, so `resolve_transport()` must return `Subprocess`
-// for BOTH the unset value and the bare/JSON-quoted "subprocess" forms,
-// while every other documented value resolves to its variant.
+// variable is unset, so `resolve_transport()` must return `McpStdio`
+// for the unset value, while every other documented value resolves to
+// its variant.
 //
-// PR7 note: `resolve_transport_cli(cli_value)` with a valid CLI value
+// PR8 note: `resolve_transport_cli(cli_value)` with a valid CLI value
 // returns that value regardless of env; with an invalid CLI value it
-// warns and falls back to the env/default path. The feature-gated
-// default is `McpStdio` when `effectcraft_mcp` is enabled, otherwise
-// `Subprocess`.
+// warns and falls back to the env/default path (`McpStdio`).
 #[test]
 fn resolve_transport_cli_precedence() {
-    let default = if cfg!(feature = "effectcraft_mcp") {
-        EffectcraftTransportConfig::McpStdio
-    } else {
-        EffectcraftTransportConfig::Subprocess
-    };
+    let default = EffectcraftTransportConfig::McpStdio;
     let current = std::env::var("EFFECTCRAFT_TRANSPORT").ok();
     match current.as_deref() {
-        // Clean env: CLI flag value wins over the feature default.
+        // Clean env: CLI flag value wins over the default.
         None | Some("") => {
             assert_eq!(
                 EffectcraftSession::resolve_transport_cli(Some("mcp-stdio")),
                 EffectcraftTransportConfig::McpStdio,
-                "CLI flag must override the feature default"
+                "CLI flag must resolve to McpStdio"
             );
             assert_eq!(
                 EffectcraftSession::resolve_transport_cli(Some("bridge-tcp")),
@@ -257,11 +250,11 @@ fn resolve_transport_cli_precedence() {
                 EffectcraftSession::resolve_transport_cli(Some("subprocess")),
                 EffectcraftTransportConfig::Subprocess,
             );
-            // Unrecognized CLI value falls back to the feature default.
+            // Unrecognized CLI value falls back to the default (McpStdio).
             assert_eq!(
                 EffectcraftSession::resolve_transport_cli(Some("bogus")),
                 default,
-                "unrecognized CLI value must fall back to the feature default"
+                "unrecognized CLI value must fall back to the default (McpStdio)"
             );
             // `fake` resolves to EffectcraftTransportConfig::Fake.
             assert_eq!(
@@ -313,23 +306,17 @@ fn resolve_transport_override_precedence() {
 
 #[test]
 fn resolve_transport_env_matrix() {
-    // PR7: the feature-gated default is McpStdio when `effectcraft_mcp`
-    // is enabled; Subprocess otherwise.
-    let default = if cfg!(feature = "effectcraft_mcp") {
-        EffectcraftTransportConfig::McpStdio
-    } else {
-        EffectcraftTransportConfig::Subprocess
-    };
+    // PR8: the default transport is McpStdio.
+    let default = EffectcraftTransportConfig::McpStdio;
     let current = std::env::var("EFFECTCRAFT_TRANSPORT").ok();
     let observed = current.as_deref();
     match observed {
-        // Unset or empty: every non-persistent value must resolve to
-        // the feature default without clobbering the empty default.
+        // Unset or empty: resolves to McpStdio.
         None | Some("") => {
             assert_eq!(
                 EffectcraftSession::resolve_transport(),
                 default,
-                "unset/empty EFFECTCRAFT_TRANSPORT must default to the feature default"
+                "unset/empty EFFECTCRAFT_TRANSPORT must default to McpStdio"
             );
             assert!(
                 !EffectcraftSession::fake_transport_selected(),
@@ -605,19 +592,18 @@ fn mcp_timeout_maps_to_validation() {
     );
 }
 
-// `#[ignore]`: the Subprocess default arm of `execute_preparation` spawns
-// a real `effectcraft-cli` per step (plan `d77e51ff` PR6 test review,
-// gap §6c). Run explicitly with `cargo test -- --ignored` where the CLI
-// is installed; self-skips (like `mcp_stdio_spawn_path_exercised`) when
-// it is not on PATH. Exercises the per-capability `ec_setup`/`ec_importer`/
+// `#[ignore]`: the explicit Subprocess arm of `execute_preparation` spawns
+// a real `effectcraft-cli` per step (plan `d77e51ff` PR6/PR8). Run
+// explicitly with `cargo test -- --ignored` where the CLI is installed;
+// self-skips (like `mcp_stdio_spawn_path_exercised`) when it is not on
+// PATH. Exercises the per-capability `ec_setup`/`ec_importer`/
 // `ec_timeline`/`ec_camera`/`save_project` path on a container built
-// WITHOUT `with_fake_transport()`, so a regression in the default
-// branch is caught even though the suite's Fake transport is never used.
+// WITHOUT `with_fake_transport()` using explicit `Subprocess` selection.
 #[test]
 #[ignore]
 fn subprocess_prepare_scene_default_path_exercised() {
     if !effectcraft_cli_on_path() {
-        eprintln!("effectcraft-cli not on PATH; skipping Subprocess default path");
+        eprintln!("effectcraft-cli not on PATH; skipping Subprocess path");
         return;
     }
     let fixture = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -626,8 +612,8 @@ fn subprocess_prepare_scene_default_path_exercised() {
         .join("fixture-simple.psd");
     let dir = tempfile::tempdir().expect("tempdir");
 
-    // Default container: no `with_fake_transport()`, so the Subprocess
-    // arm of `execute_preparation` drives per-capability protocols.
+    // Default container: no `with_fake_transport()`, explicit `Subprocess`
+    // selection drives per-capability protocols.
     let container = CompositorContainer::new().with_aggregates(
         Arc::new(build_scripting_orchestrator(
             Arc::new(CapabilitiesPsdAdapter::new()),
@@ -638,12 +624,10 @@ fn subprocess_prepare_scene_default_path_exercised() {
         Arc::new(build_animator_orchestrator(None, None, None)),
     );
     let agg = Arc::clone(container.orchestrator().expect("orchestrator wired"));
-    let result = agg.execute(CompositorRequestVO {
-        operation: CompositorOperationVO::PrepareScene,
-        psd_path: Some(fixture),
-        work_dir: Some(dir.path().to_path_buf()),
-        ..Default::default()
-    });
+    let result = agg.execute(
+        CompositorRequestVO::prepare_scene(fixture, dir.path().to_path_buf())
+            .with_effectcraft_transport(EffectcraftTransportConfig::Subprocess),
+    );
     let response = match result {
         Ok(resp) => resp,
         Err(err) => {
@@ -666,6 +650,43 @@ fn subprocess_prepare_scene_default_path_exercised() {
         scene.ecproj_path.is_file(),
         "Subprocess path must persist the .ecproj: {:?}",
         scene.ecproj_path
+    );
+}
+
+#[test]
+fn prepare_scene_mcp_stdio_falls_back_to_subprocess_when_cli_absent() {
+    if effectcraft_cli_on_path() {
+        return;
+    }
+    let fixture = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join("fixtures")
+        .join("fixture-simple.psd");
+    let dir = tempfile::tempdir().expect("tempdir");
+
+    let container = CompositorContainer::new().with_aggregates(
+        Arc::new(build_scripting_orchestrator(
+            Arc::new(CapabilitiesPsdAdapter::new()),
+            Arc::new(CapabilitiesLayerClassifier::new()),
+            Arc::new(CapabilitiesTimelineCalculator::new()),
+            Arc::new(CapabilitiesManifestWriter::new()),
+        )),
+        Arc::new(build_animator_orchestrator(None, None, None)),
+    );
+    let agg = Arc::clone(container.orchestrator().expect("orchestrator wired"));
+    let err = agg
+        .execute(
+            CompositorRequestVO::prepare_scene(fixture, dir.path().to_path_buf())
+                .with_effectcraft_transport(EffectcraftTransportConfig::McpStdio),
+        )
+        .expect_err("without effectcraft-cli on PATH, fallback Subprocess must fail on spawn");
+    assert!(
+        matches!(
+            err,
+            CompositorDomainError::Validation(ref msg)
+                if msg.contains("effectcraft-cli") || msg.contains("spawn") || msg.contains("No such file")
+        ),
+        "McpStdio fallback to Subprocess must surface CLI spawn error (not NotConnected): {err:?}"
     );
 }
 
