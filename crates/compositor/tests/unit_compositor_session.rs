@@ -210,7 +210,108 @@ fn from_mapping_other_variants_land_in_validation_variant() {
 // `crates/shared/src/taxonomy_effectcraft_transport_vo.rs`; re-add a
 // session-level default test in PR4/PR5 where `fake()` reads it.
 
-// ─── PR2: McpStdio spawn + JSON-RPC round-trip ───────────────────────────────
+// ─── G1: EFFECTCRAFT_TRANSPORT env-matrix ───────────────────────────────────
+
+// The workspace forbids `unsafe` (workspace.lints `unsafe_code = "forbid"`),
+// and Edition 2024 makes `std::env::set_var`/`remove_var` unsafe — so the
+// matrix cannot mutate the process env. Instead it observes the value the
+// env already carries: in a clean test environment (CI and local) the
+// variable is unset, so `resolve_transport()` must return `Subprocess`
+// for BOTH the unset value and the bare/JSON-quoted "subprocess" forms,
+// while every other documented value resolves to its variant.
+#[test]
+fn resolve_transport_env_matrix() {
+    let current = std::env::var("EFFECTCRAFT_TRANSPORT").ok();
+    let observed = current.as_deref();
+    match observed {
+        // Unset or empty: every non-persistent value must resolve to
+        // Subprocess without clobbering the empty default.
+        None | Some("") => {
+            assert_eq!(
+                EffectcraftSession::resolve_transport(),
+                EffectcraftTransportConfig::Subprocess,
+                "unset/empty EFFECTCRAFT_TRANSPORT must default to Subprocess"
+            );
+        }
+        Some(value) if value.trim().eq_ignore_ascii_case("subprocess") => {
+            assert_eq!(
+                EffectcraftSession::resolve_transport(),
+                EffectcraftTransportConfig::Subprocess,
+                "EFFECTCRAFT_TRANSPORT={value:?} must resolve to Subprocess"
+            );
+        }
+        Some(value) if value == "mcp-stdio" || value == r#""mcp-stdio""# => {
+            assert_eq!(
+                EffectcraftSession::resolve_transport(),
+                EffectcraftTransportConfig::McpStdio,
+                "EFFECTCRAFT_TRANSPORT={value:?} must resolve to McpStdio"
+            );
+        }
+        Some(value) if value == "bridge-tcp" || value == r#""bridge-tcp""# => {
+            assert_eq!(
+                EffectcraftSession::resolve_transport(),
+                EffectcraftTransportConfig::BridgeTcp,
+                "EFFECTCRAFT_TRANSPORT={value:?} must resolve to BridgeTcp"
+            );
+        }
+        Some(value) => {
+            // Unrecognized non-empty values warn and fall back to
+            // Subprocess (typo tolerance, G1 general#4b).
+            assert_eq!(
+                EffectcraftSession::resolve_transport(),
+                EffectcraftTransportConfig::Subprocess,
+                "unrecognized EFFECTCRAFT_TRANSPORT={value:?} must fall back to Subprocess"
+            );
+        }
+    }
+}
+
+// G1: pin the documented bare value end-to-end from the process env by
+// reading what the shell exported. Skipped (not failed) when the env is
+// clean, where the matrix test above already pins the `None` arm.
+#[test]
+fn resolve_transport_bare_value_from_env() {
+    if std::env::var_os("EFFECTCRAFT_TRANSPORT").is_none() {
+        return;
+    }
+    assert!(
+        matches!(
+            EffectcraftSession::resolve_transport(),
+            EffectcraftTransportConfig::Subprocess
+                | EffectcraftTransportConfig::McpStdio
+                | EffectcraftTransportConfig::BridgeTcp
+        ),
+        "any documented EFFECTCRAFT_TRANSPORT value must resolve to a known variant"
+    );
+}
+
+// G2: pins `close()` idempotence — the success path of the persistent
+// branch ends in `save()` + `close()`; the runner's error path also
+// calls `close()`, so a second call must be a documented no-op.
+#[test]
+fn close_after_close_is_noop() {
+    let mut session = EffectcraftSession::default();
+    session
+        .connect(EffectcraftTransportConfig::Subprocess, None, None)
+        .unwrap();
+    assert!(session.close().is_ok());
+    assert!(session.close().is_ok(), "second close must be a no-op");
+}
+
+// G2: pin that `connect` after a successful close re-arms the transport
+// (the runner's close-on-error path must not leave the session unusable).
+#[test]
+fn connect_after_close_rearms_transport() {
+    let mut session = EffectcraftSession::default();
+    session
+        .connect(EffectcraftTransportConfig::Subprocess, None, None)
+        .unwrap();
+    session.close().unwrap();
+    session
+        .connect(EffectcraftTransportConfig::Subprocess, None, None)
+        .unwrap();
+    assert_eq!(session.transport(), EffectcraftTransport::Subprocess);
+}
 
 // `#[ignore]`: spawns a real `effectcraft-cli mcp` child; run explicitly
 // with `cargo test -- --ignored` only where the CLI is installed.

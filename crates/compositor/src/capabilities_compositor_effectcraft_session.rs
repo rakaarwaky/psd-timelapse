@@ -42,8 +42,6 @@ use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-type HmacSha256 = Hmac<Sha256>;
-
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
 
 /// Internal runtime transport enum (owned by `EffectcraftSession`).
@@ -302,6 +300,99 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
         self.bridge_conn = None;
         Ok(())
     }
+
+    fn restore_layer_anchor(
+        &mut self,
+        imported_comp_id: u64,
+        layer_index: usize,
+        main_layer_id: u32,
+    ) {
+        let _ = self.exec("comp.open", json!({"comp": imported_comp_id}));
+        let info_res = match self.info() {
+            Ok(v) => v,
+            Err(_) => {
+                let _ = self.exec("comp.open", json!({"comp": 1}));
+                return;
+            }
+        };
+        let imported_layer_id = info_res
+            .get("activeComp")
+            .and_then(|v| v.get("layers"))
+            .and_then(|v| v.get(layer_index))
+            .and_then(|v| v.get("id"))
+            .and_then(|v| v.as_u64())
+            .unwrap_or(0);
+        if imported_layer_id == 0 {
+            let _ = self.exec("comp.open", json!({"comp": 1}));
+            return;
+        }
+        let mut get_value = |path: &str| -> Option<Value> {
+            self.exec(
+                "prop.get",
+                json!({"layer": imported_layer_id, "path": path}),
+            )
+            .ok()
+            .and_then(|res| res.get("value").cloned())
+            .filter(|v| !v.is_null())
+        };
+        let (pos_value, anc_value) = (
+            get_value("transform/position"),
+            get_value("transform/anchor"),
+        );
+        let _ = self.exec("comp.open", json!({"comp": 1}));
+        for (prop, value_opt) in [
+            ("position", pos_value.as_ref()),
+            ("anchor", anc_value.as_ref()),
+        ] {
+            let Some(value) = value_opt.cloned() else {
+                continue;
+            };
+            let _ = self.exec(
+                "layer.setTransform",
+                json!({"layers": [main_layer_id], "prop": prop, "value": value}),
+            );
+        }
+    }
+
+    fn import_brush_overlay(
+        &mut self,
+    ) -> Result<crate::taxonomy_compositor_vo::LayerId, CompositorDomainError> {
+        let asset = [
+            "crates/shared/assets/brush.png",
+            "../../shared/assets/brush.png",
+            "../shared/assets/brush.png",
+            "./crates/shared/assets/brush.png",
+        ]
+        .iter()
+        .map(std::path::PathBuf::from)
+        .find(|p| p.exists())
+        .ok_or_else(|| {
+            CompositorDomainError::Validation("brush.png not found in shared assets".to_owned())
+        })?;
+        let res = self.exec(
+            "file.import",
+            json!({
+                "paths": [asset.display().to_string()],
+                "importAs": "image",
+                "addToComp": true,
+            }),
+        )?;
+        let layer_id = crate::utility_effectcraft_runner::parse_effectcraft_layer_id(&res)
+            .ok_or_else(|| {
+                CompositorDomainError::Validation(
+                    "EffectCraft brush import returned no layer id".to_owned(),
+                )
+            })?;
+        for switch in ["threeD", "motionBlur"] {
+            let _ = self.exec(
+                "layer.setSwitch",
+                json!({"layers": [layer_id], "switch": switch, "value": true}),
+            );
+        }
+        Ok(crate::taxonomy_compositor_vo::LayerId::new(
+            layer_id.to_string(),
+        ))
+    }
 }
 
 // ─── Block 3: Module Helpers ──────────────────────────────────────────────────
@@ -310,12 +401,22 @@ impl EffectcraftSession {
     /// Resolve the runtime transport selection: `EFFECTCRAFT_TRANSPORT`
     /// env var (`subprocess` | `mcp-stdio` | `bridge-tcp`) wins, otherwise
     /// `EffectcraftTransportConfig::default()` (`Subprocess` until PR 7/8).
+    /// JSON-quoted forms (`"mcp-stdio"`) are tolerated; unrecognized
+    /// non-empty values warn and fall back to `Subprocess`.
     #[must_use]
     pub fn resolve_transport() -> EffectcraftTransportConfig {
-        std::env::var("EFFECTCRAFT_TRANSPORT")
-            .ok()
-            .and_then(|v| serde_json::from_str(v.as_str()).ok())
-            .unwrap_or_default()
+        match std::env::var("EFFECTCRAFT_TRANSPORT").ok().as_deref() {
+            Some("mcp-stdio") | Some("\"mcp-stdio\"") => EffectcraftTransportConfig::McpStdio,
+            Some("subprocess") | Some("\"subprocess\"") => EffectcraftTransportConfig::Subprocess,
+            Some("bridge-tcp") | Some("\"bridge-tcp\"") => EffectcraftTransportConfig::BridgeTcp,
+            Some(other) if !other.trim().is_empty() => {
+                tracing::warn!(
+                    "unrecognized EFFECTCRAFT_TRANSPORT value {other:?}; falling back to Subprocess"
+                );
+                EffectcraftTransportConfig::Subprocess
+            }
+            _ => EffectcraftTransportConfig::Subprocess,
+        }
     }
 
     /// Return the resolved transport kind (observable after `connect`).
@@ -662,7 +763,7 @@ fn run_bridge_handshake(mut conn: TcpStream, token: &str) -> Result<TcpStream, E
             .and_then(Value::as_str)
             .ok_or_else(|| EffectcraftError::Bridge("bridge nonce missing".to_string()))?;
 
-        let mut mac = HmacSha256::new_from_slice(token.as_bytes())
+        let mut mac = Hmac::<Sha256>::new_from_slice(token.as_bytes())
             .map_err(|_| EffectcraftError::Bridge("HMAC key init failed".to_string()))?;
         Mac::update(&mut mac, nonce.as_bytes());
         let tag = Mac::finalize(mac).into_bytes();

@@ -98,6 +98,9 @@ pub fn session_timing_params(
 }
 
 /// Parse a layer id from an EffectCraft `layer.addItem`/`layer.newCamera` result.
+/// Probe order mirrors `parse_layer_id` in the Subprocess importer
+/// (`capabilities_compositor_importer.rs`), including the `{"result":
+/// {"layer": N}}` and bare-number shapes.
 pub fn parse_effectcraft_layer_id(v: &Value) -> Option<u32> {
     v.get("result")
         .and_then(|r| r.get("id"))
@@ -105,6 +108,12 @@ pub fn parse_effectcraft_layer_id(v: &Value) -> Option<u32> {
         .or_else(|| v.get("id").and_then(|x| x.as_u64()))
         .or_else(|| v.get("result").and_then(|x| x.as_u64()))
         .or_else(|| v.get("layer").and_then(|x| x.as_u64()))
+        .or_else(|| {
+            v.get("result")
+                .and_then(|r| r.get("layer"))
+                .and_then(|x| x.as_u64())
+        })
+        .or_else(|| v.as_u64())
         .map(|n| n as u32)
 }
 

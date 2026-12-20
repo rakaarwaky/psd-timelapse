@@ -415,6 +415,9 @@ pub struct SessionPreparationParams<'a> {
     pub fps_f64: f64,
     /// Total composition duration in seconds.
     pub duration_sec: f64,
+    /// Total frame count (used to default a missing `visible_range` end
+    /// to the last frame, mirroring the Subprocess timeline path).
+    pub total_frames: u64,
     /// Scripting manifest layer entries.
     pub manifest_layers: &'a [serde_json::Value],
     /// Camera manifest path.

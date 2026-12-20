@@ -42,6 +42,11 @@ use crate::taxonomy_compositor_vo::{
     BuildSceneVoParams, CanvasRect, CompositedSceneVO, CompositorCapabilityParams,
     ScreenSpaceTransform, SessionPreparationParams,
 };
+use crate::utility_effectcraft_runner::{
+    keyframe_scalar_params, layer_manifest_key, parse_effectcraft_layer_id,
+    session_apply_camera_manifest, session_apply_vec3_keyframe, session_comp_new_params,
+    session_timing_params,
+};
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -86,6 +91,8 @@ pub struct CompositorCapability {
     /// EffectCraft work through the per-capability protocols exactly as
     /// before; the session is used only for persistent transports
     /// (`McpStdio`/`BridgeTcp`).
+    /// Deviates from plan d77e51ff "No mutex" — protocol method is &self;
+    /// remove only when the signature can become &mut (post-PR8).
     session: Mutex<crate::EffectcraftSession>,
     state: Mutex<CompositorRunState>,
 }
@@ -452,7 +459,10 @@ impl CompositorCapability {
                 ))
             })?;
             session.connect(transport, bridge_addr.as_deref(), bridge_token.as_deref())?;
-            Self::drive_session_preparation(
+            // Best-effort `close()` on any mid-drive error so a failed run
+            // never leaks the spawned MCP child; the success path's trailing
+            // `close()` is idempotent (a second close is a no-op).
+            if let Err(err) = Self::drive_session_preparation(
                 &mut *session,
                 self,
                 SessionPreparationParams {
@@ -460,12 +470,16 @@ impl CompositorCapability {
                     source_path: &source_path,
                     fps_f64,
                     duration_sec,
+                    total_frames: total_frames_u64,
                     manifest_layers: &manifest_layers,
                     camera_manifest_path: &camera_manifest_path,
                     brush_manifest_path: &brush_manifest_path,
                     drag_manifest_path: &drag_manifest_path,
                 },
-            )?;
+            ) {
+                let _ = session.close();
+                return Err(err);
+            }
         } else {
             // Subprocess (default): unchanged per-capability protocol
             // invocation, one `effectcraft-cli` process per call.
@@ -585,10 +599,10 @@ impl CompositorCapability {
         Ok(scene)
     }
 
-    /// Drive the EffectCraft pipeline over the persistent session (McpStdio
-    /// / BridgeTcp): setup, import, per-layer timing, keyframes, camera,
-    /// then one `save` (plan `d77e51ff` PR5 — replaces the per-call
-    /// subprocess round-trips). The session was connected by
+    /// Drive the EffectCraft pipeline over the persistent session
+    /// (McpStdio / BridgeTcp): setup, import, per-layer timing, keyframes,
+    /// camera, then one `save` (plan `d77e51ff` PR5 — replaces the
+    /// per-call subprocess round-trips). The session was connected by
     /// `execute_preparation` before this runs.
     fn drive_session_preparation(
         session: &mut dyn ICompositorEffectcraftSessionProtocol,
@@ -616,11 +630,7 @@ impl CompositorCapability {
         );
         session.exec(
             "comp.new",
-            crate::utility_effectcraft_runner::session_comp_new_params(
-                &comp_name,
-                fps_f64,
-                duration_sec,
-            ),
+            session_comp_new_params(&comp_name, fps_f64, duration_sec),
         )?;
         session.exec(
             "comp.settings",
@@ -654,7 +664,7 @@ impl CompositorCapability {
             .and_then(|v| v.as_u64())
             .ok_or_else(|| {
                 CompositorDomainError::Validation(
-                    "EffectCraft PSD import returned no composition ID".to_owned(),
+                    "PSD import returned no composition ID".to_owned(),
                 )
             })?;
         session.exec("comp.open", json!({"comp": comp_id}))?;
@@ -709,19 +719,19 @@ impl CompositorCapability {
         session.exec("comp.open", json!({"comp": 1}))?;
 
         // Add image items in reverse so the top-most PSD layer lands on top;
-        // each added layer gets 3D + motion-blur switches and its name.
+        // each added layer gets 3D + motion-blur switches, its name, and
+        // its PSD-placed anchor/position restored from the imported comp.
         let mut layer_mapping: std::collections::HashMap<String, u32> =
             std::collections::HashMap::new();
         let count = psd_layer_names.len().min(image_item_ids.len());
         for i in (0..count).rev() {
             let item_id = image_item_ids[i];
             let add_res = session.exec("layer.addItem", json!({"item": item_id}))?;
-            let layer_id = crate::utility_effectcraft_runner::parse_effectcraft_layer_id(&add_res)
-                .ok_or_else(|| {
-                    CompositorDomainError::Validation(format!(
-                        "EffectCraft layer.addItem returned no layer id for item {item_id}"
-                    ))
-                })?;
+            let layer_id = parse_effectcraft_layer_id(&add_res).ok_or_else(|| {
+                CompositorDomainError::Validation(format!(
+                    "EffectCraft layer.addItem returned no layer id for item {item_id}"
+                ))
+            })?;
             let _ = session.exec(
                 "layer.setSwitch",
                 json!({"layers": [layer_id], "switch": "threeD", "value": true}),
@@ -736,10 +746,14 @@ impl CompositorCapability {
                 json!({"layers": [layer_id], "name": layer_name}),
             );
             layer_mapping.insert(layer_name.clone(), layer_id);
-            let manifest_key = crate::utility_effectcraft_runner::layer_manifest_key(&layer_name);
+            let manifest_key = layer_manifest_key(&layer_name);
             if !manifest_key.is_empty() {
                 layer_mapping.insert(manifest_key, layer_id);
             }
+            // Restore the PSD layer's anchor/position from the imported
+            // composition (mirrors `set_layer_anchor_from_imported` in the
+            // Subprocess importer; best-effort, unresolvable ids skipped).
+            session.restore_layer_anchor(comp_id, i, layer_id);
         }
 
         runner.ensure_not_cancelled()?;
@@ -758,14 +772,14 @@ impl CompositorCapability {
             let end_frame = visible_range
                 .and_then(|r| r.get(1))
                 .and_then(|v| v.as_u64())
-                .unwrap_or(0);
+                .unwrap_or(params.total_frames - 1);
             if let Some(ec_layer_id) = layer_mapping.get(layer_id) {
                 session.exec(
                     "layer.timing",
-                    crate::utility_effectcraft_runner::session_timing_params(
+                    session_timing_params(
                         *ec_layer_id,
                         start_frame as f64 / fps_f64,
-                        ((end_frame + 1) as f64 / fps_f64).min(duration_sec),
+                        (end_frame + 1) as f64 / fps_f64,
                         duration_sec,
                     ),
                 )?;
@@ -809,7 +823,7 @@ impl CompositorCapability {
                     let x = kf.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0);
                     let y = kf.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0);
                     let time = frame as f64 / fps_f64;
-                    crate::utility_effectcraft_runner::session_apply_vec3_keyframe(
+                    session_apply_vec3_keyframe(
                         session,
                         *ec_layer,
                         "transform/position",
@@ -832,6 +846,11 @@ impl CompositorCapability {
                 .ok_or_else(|| {
                     CompositorDomainError::Validation("brush_layers array not found".to_owned())
                 })?;
+            // Import the shared brush overlay once; every manifest entry
+            // keys its motion/size/opacity keyframes onto that single
+            // layer (mirrors the Subprocess path).
+            let brush_layer_vo = session.import_brush_overlay()?;
+            let brush_layer: u32 = brush_layer_vo.value.parse().unwrap_or(0);
             for layer in layers {
                 let Some(motion_arr) = layer.get("motion_keyframes").and_then(|v| v.as_array())
                 else {
@@ -865,10 +884,9 @@ impl CompositorCapability {
                 if motion_kfs.is_empty() && brush_kfs.is_empty() {
                     continue;
                 }
-                let brush_layer = Self::import_brush_overlay(session)?;
                 for (frame, x, y) in &motion_kfs {
                     let time = *frame as f64 / fps_f64;
-                    crate::utility_effectcraft_runner::session_apply_vec3_keyframe(
+                    session_apply_vec3_keyframe(
                         session,
                         brush_layer,
                         "transform/position",
@@ -878,14 +896,14 @@ impl CompositorCapability {
                 }
                 for (frame, size, opacity) in &brush_kfs {
                     let time = *frame as f64 / fps_f64;
-                    crate::utility_effectcraft_runner::session_apply_vec3_keyframe(
+                    session_apply_vec3_keyframe(
                         session,
                         brush_layer,
                         "transform/scale",
                         time,
                         [*size, *size, 100.0],
                     )?;
-                    let opacity_params = crate::utility_effectcraft_runner::keyframe_scalar_params(
+                    let opacity_params = keyframe_scalar_params(
                         brush_layer,
                         "transform/opacity",
                         time,
@@ -900,55 +918,10 @@ impl CompositorCapability {
         runner.ensure_not_cancelled()?;
 
         // Camera: 3D camera + manifest keyframes.
-        crate::utility_effectcraft_runner::session_apply_camera_manifest(
-            session,
-            camera_manifest_path,
-            fps_f64,
-        )?;
+        session_apply_camera_manifest(session, camera_manifest_path, fps_f64)?;
 
         // Persist once at the end (plan d77e51ff: one save, not 39).
         session.save(ecproj_path)?;
         session.close()
-    }
-
-    /// Import the shared brush overlay asset and enable its 3D / motion-blur
-    /// switches; returns the created layer id.
-    fn import_brush_overlay(
-        session: &mut dyn ICompositorEffectcraftSessionProtocol,
-    ) -> Result<u32, CompositorDomainError> {
-        use serde_json::json;
-        let asset = [
-            "crates/shared/assets/brush.png",
-            "../../shared/assets/brush.png",
-        ]
-        .iter()
-        .map(|c| std::path::PathBuf::from(*c))
-        .find(|p| p.exists())
-        .ok_or_else(|| {
-            CompositorDomainError::Validation("brush.png not found in shared assets".to_owned())
-        })?;
-        let res = session.exec(
-            "file.import",
-            json!({
-                "paths": [asset.display().to_string()],
-                "importAs": "image",
-                "addToComp": true,
-            }),
-        )?;
-        let layer_id = crate::utility_effectcraft_runner::parse_effectcraft_layer_id(&res)
-            .ok_or_else(|| {
-                CompositorDomainError::Validation(
-                    "EffectCraft brush import returned no layer id".to_owned(),
-                )
-            })?;
-        let _ = session.exec(
-            "layer.setSwitch",
-            json!({"layers": [layer_id], "switch": "threeD", "value": true}),
-        );
-        let _ = session.exec(
-            "layer.setSwitch",
-            json!({"layers": [layer_id], "switch": "motionBlur", "value": true}),
-        );
-        Ok(layer_id)
     }
 }
