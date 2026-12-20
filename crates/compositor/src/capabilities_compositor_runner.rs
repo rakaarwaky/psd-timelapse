@@ -432,88 +432,20 @@ impl CompositorCapability {
         );
 
         let transport = crate::EffectcraftSession::resolve_transport_override(cli_transport);
-        let fake_selected = transport == EffectcraftTransportConfig::Fake;
-        let session_already_fake = self
-            .session
-            .lock()
-            .map(|s| s.transport() == crate::EffectcraftTransport::Fake)
-            .unwrap_or(false);
-        let use_persistent = if matches!(
+        let use_persistent = self.try_drive_persistent_session(
             transport,
-            EffectcraftTransportConfig::McpStdio | EffectcraftTransportConfig::BridgeTcp
-        ) || fake_selected
-            || session_already_fake
-        {
-            // Persistent transport: drive every EffectCraft step through
-            // the owned session, bypassing the per-capability protocols
-            // (plan d77e51ff PR5). One `session.save()` at the end
-            // replaces the per-call `--save-as` disk round-trips.
-            let bridge_addr = (matches!(transport, EffectcraftTransportConfig::BridgeTcp))
-                .then(|| {
-                    std::env::var_os("EFFECTCRAFT_BRIDGE_ADDR")
-                        .map(|a| a.into_string())
-                        .into_iter()
-                        .flatten()
-                        .find(|a| !a.is_empty())
-                })
-                .flatten();
-            let bridge_token = std::env::var_os("EFFECTCRAFT_CONTROL_TOKEN")
-                .map(|t| t.into_string())
-                .into_iter()
-                .flatten()
-                .find(|t| !t.is_empty());
-            let mut session = self.session.lock().map_err(|_| {
-                CompositorDomainError::Compositor(CompositorError::new(
-                    "EffectCraft session lock poisoned",
-                ))
-            })?;
-            let connected_persistent = if fake_selected {
-                // Swap in the in-memory session (test-only code path,
-                // plan d77e51ff PR6); `connect` stays a no-op on Fake.
-                *session = crate::EffectcraftSession::with_fake_transport();
-                true
-            } else if session.transport() == crate::EffectcraftTransport::Fake {
-                true
-            } else {
-                match session.connect(transport, bridge_addr.as_deref(), bridge_token.as_deref()) {
-                    Ok(()) => session.transport() != crate::EffectcraftTransport::Subprocess,
-                    Err(err) => {
-                        tracing::warn!(
-                            "EffectCraft {transport:?} connect failed ({err}); falling back to Subprocess"
-                        );
-                        false
-                    }
-                }
-            };
-            if connected_persistent {
-                // Best-effort `close()` on any mid-drive error so a failed run
-                // never leaks the spawned MCP child; the success path's trailing
-                // `close()` is idempotent (a second close is a no-op).
-                if let Err(err) = Self::drive_session_preparation(
-                    &mut *session,
-                    self,
-                    SessionPreparationParams {
-                        ecproj_path: &ecproj_path,
-                        source_path: &source_path,
-                        fps_f64,
-                        duration_sec,
-                        total_frames: total_frames_u64,
-                        manifest_layers: &manifest_layers,
-                        camera_manifest_path: &camera_manifest_path,
-                        brush_manifest_path: &brush_manifest_path,
-                        drag_manifest_path: &drag_manifest_path,
-                    },
-                ) {
-                    let _ = session.close();
-                    return Err(err);
-                }
-                true
-            } else {
-                false
-            }
-        } else {
-            false
-        };
+            SessionPreparationParams {
+                ecproj_path: &ecproj_path,
+                source_path: &source_path,
+                fps_f64,
+                duration_sec,
+                total_frames: total_frames_u64,
+                manifest_layers: &manifest_layers,
+                camera_manifest_path: &camera_manifest_path,
+                brush_manifest_path: &brush_manifest_path,
+                drag_manifest_path: &drag_manifest_path,
+            },
+        )?;
 
         if !use_persistent {
             // Subprocess (explicit selection or automatic fallback when
@@ -633,6 +565,66 @@ impl CompositorCapability {
             .validate()
             .map_err(CompositorDomainError::Validation)?;
         Ok(scene)
+    }
+
+    /// Attempt to connect and drive the persistent EffectCraft session.
+    ///
+    /// Returns `Ok(true)` if the persistent path (Fake, McpStdio, or
+    /// BridgeTcp) ran, or `Ok(false)` if `Subprocess` should run (either
+    /// explicitly selected or via fallback when persistent `connect()` fails).
+    fn try_drive_persistent_session(
+        &self,
+        transport: EffectcraftTransportConfig,
+        params: SessionPreparationParams<'_>,
+    ) -> Result<bool, CompositorDomainError> {
+        let mut session = self.session.lock().map_err(|_| {
+            CompositorDomainError::Compositor(CompositorError::new(
+                "EffectCraft session lock poisoned",
+            ))
+        })?;
+        if transport == EffectcraftTransportConfig::Fake {
+            // Swap in the in-memory session (test-only code path,
+            // plan d77e51ff PR6); `connect` stays a no-op on Fake.
+            *session = crate::EffectcraftSession::with_fake_transport();
+        } else if session.transport() != crate::EffectcraftTransport::Fake {
+            if !matches!(
+                transport,
+                EffectcraftTransportConfig::McpStdio | EffectcraftTransportConfig::BridgeTcp
+            ) {
+                // Explicit `Subprocess` selection: per-capability path.
+                return Ok(false);
+            }
+            let bridge_addr = (transport == EffectcraftTransportConfig::BridgeTcp)
+                .then(|| {
+                    std::env::var_os("EFFECTCRAFT_BRIDGE_ADDR")
+                        .map(|a| a.into_string())
+                        .into_iter()
+                        .flatten()
+                        .find(|a| !a.is_empty())
+                })
+                .flatten();
+            let bridge_token = std::env::var_os("EFFECTCRAFT_CONTROL_TOKEN")
+                .map(|t| t.into_string())
+                .into_iter()
+                .flatten()
+                .find(|t| !t.is_empty());
+            if let Err(err) =
+                session.connect(transport, bridge_addr.as_deref(), bridge_token.as_deref())
+            {
+                tracing::warn!(
+                    "EffectCraft {transport:?} connect failed ({err}); falling back to Subprocess"
+                );
+                return Ok(false);
+            }
+        }
+        // Best-effort `close()` on any mid-drive error so a failed run
+        // never leaks the spawned MCP child; the success path's trailing
+        // `close()` is idempotent (a second close is a no-op).
+        if let Err(err) = Self::drive_session_preparation(&mut *session, self, params) {
+            let _ = session.close();
+            return Err(err);
+        }
+        Ok(true)
     }
 
     /// Drive the EffectCraft pipeline over the persistent session

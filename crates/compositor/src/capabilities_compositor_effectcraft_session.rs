@@ -118,6 +118,7 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
         addr: Option<&str>,
         token: Option<&str>,
     ) -> Result<(), CompositorDomainError> {
+        let _ = self.close();
         match config {
             EffectcraftTransportConfig::Subprocess => {
                 self.transport = EffectcraftTransport::Subprocess;
@@ -270,6 +271,9 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
             let _ = conn.shutdown(Shutdown::Both);
         }
         self.bridge_conn = None;
+        if self.transport != EffectcraftTransport::Fake {
+            self.transport = EffectcraftTransport::Subprocess;
+        }
         Ok(())
     }
 
@@ -748,26 +752,26 @@ impl EffectcraftSession {
     /// Resolves the auth token from the caller-supplied value, the
     /// `EFFECTCRAFT_CONTROL_TOKEN` env var, or the token file at
     /// `~/.config/effectcraft/control/<port>.token` (caller first, env fallback).
-    /// On any failure the session falls back to `McpStdio` with a warning.
+    /// On any failure the session falls back to `connect_mcp_stdio()` with a
+    /// warning (returning its `Result` so callers fall back to `Subprocess` if
+    /// `effectcraft-cli` cannot be spawned).
     fn connect_bridge(
         &mut self,
         addr: Option<&str>,
         token: Option<&str>,
     ) -> Result<(), CompositorDomainError> {
         let Some(addr) = addr else {
-            // Missing addr: fall back rather than erroring, so the caller
-            // still gets a usable (non-bridge) session.
+            // Missing addr: fall back to a connected McpStdio session rather
+            // than erroring, or surface the spawn error if CLI is absent.
             tracing::warn!("BridgeTcp requires addr; falling back to MCP stdio");
-            self.transport = EffectcraftTransport::McpStdio;
-            return Ok(());
+            return self.connect_mcp_stdio().map_err(Into::into);
         };
 
         let resolved_token = match resolve_bridge_token(addr, token) {
             Some(t) => t,
             None => {
                 tracing::warn!("no bridge auth token available; falling back to MCP stdio");
-                self.transport = EffectcraftTransport::McpStdio;
-                return Ok(());
+                return self.connect_mcp_stdio().map_err(Into::into);
             }
         };
 
@@ -782,8 +786,7 @@ impl EffectcraftSession {
             }
             Err(e) => {
                 tracing::warn!("Bridge connect failed: {e}; falling back to MCP stdio");
-                self.transport = EffectcraftTransport::McpStdio;
-                Ok(())
+                self.connect_mcp_stdio().map_err(Into::into)
             }
         }
     }

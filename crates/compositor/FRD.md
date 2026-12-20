@@ -290,7 +290,7 @@
 #### Edge Cases
 
 - `exec`/`batch`/`info`/`save` before `connect` return `NotConnected` (mapped to a domain validation error).
-- Persistent transport connect failure propagates as a domain error; Subprocess path never opens a session.
+- Persistent transport connect failure logs a `tracing::warn!` and falls back to `Subprocess`; explicit `Subprocess` path never opens a session.
 - `save` in persistent mode writes once at the end of `prepare_scene`.
 
 #### Technical Specification
@@ -338,7 +338,7 @@
 
 - Missing or empty address triggers immediate `McpStdio` fallback.
 - IPv6 bracketed addresses (`[::1]:PORT`) are not parsed; use plain `host:port` only.
-- When the bridge falls back to `McpStdio`, subsequent `exec`/`info`/`save` calls that depend on `McpStdio` wiring (PR 5) will report `NotConnected` until that wiring is added.
+- When the bridge falls back to `McpStdio`, `connect_bridge` invokes `connect_mcp_stdio()` so subsequent `exec`/`info`/`save` calls run over the connected MCP stdio child (or, if `effectcraft-cli` cannot be spawned, `connect` returns an error and the runner falls back to `Subprocess`).
 
 #### Technical Specification
 

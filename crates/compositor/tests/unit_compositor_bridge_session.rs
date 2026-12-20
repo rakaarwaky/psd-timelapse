@@ -9,12 +9,19 @@ use psd_compositor::capabilities_compositor_effectcraft_session::{
     EffectcraftSession, EffectcraftTransport,
 };
 use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
+use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
 use psd_shared::EffectcraftTransportConfig;
 use serde_json::{Value, json};
 use std::io::{BufRead, Write};
 use std::net::TcpListener;
 use std::sync::mpsc;
 use std::thread;
+
+fn effectcraft_cli_on_path() -> bool {
+    std::env::var_os("PATH")
+        .map(|paths| std::env::split_paths(&paths).any(|dir| dir.join("effectcraft-cli").is_file()))
+        .unwrap_or(false)
+}
 
 // ── Test helpers ──────────────────────────────────────────────────────────────
 
@@ -140,21 +147,29 @@ fn bridge_tcp_connect_handshake_and_exec() {
 #[test]
 fn bridge_tcp_exec_connection_lost_returns_bridge_error() {
     // Bind and immediately drop the listener so the client connects to a
-    // closed port → handshake fails → falls back to McpStdio.
+    // closed port -> handshake fails -> falls back to McpStdio (succeeds if
+    // effectcraft-cli is on PATH, or returns Io spawn error if absent).
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
     let addr_str = listener.local_addr().expect("addr").to_string();
-    // Drop listener so the port is no longer accepting.
     drop(listener);
 
     let mut session = EffectcraftSession::default();
-    session
-        .connect(
-            EffectcraftTransportConfig::BridgeTcp,
-            Some(&addr_str),
-            Some("tok"),
-        )
-        .expect("connect should fall back to McpStdio");
-    // With no live bridge connection, `exec` reports not-connected.
+    let res = session.connect(
+        EffectcraftTransportConfig::BridgeTcp,
+        Some(&addr_str),
+        Some("tok"),
+    );
+    if effectcraft_cli_on_path() {
+        res.expect("fallback to McpStdio must succeed when effectcraft-cli is on PATH");
+        assert_eq!(session.transport(), EffectcraftTransport::McpStdio);
+        session.close().expect("close");
+    } else {
+        assert!(
+            matches!(res, Err(CompositorDomainError::Io(_))),
+            "fallback without effectcraft-cli must surface Io spawn error: {res:?}"
+        );
+    }
+    // After close() or failed connect(), `exec` reports not-connected.
     let err = session.exec("comp.new", Value::Null).unwrap_err();
     assert!(
         err.to_string().contains("not connected") || err.to_string().contains("MCP"),
@@ -166,23 +181,30 @@ fn bridge_tcp_exec_connection_lost_returns_bridge_error() {
 fn bridge_tcp_wrong_token_falls_back_to_mcp_stdio() {
     // The server authenticates with "good-token"; the client presents
     // "bad-token", so the HMAC check returns {"ok":false} and the session
-    // falls back to McpStdio with a warning.
+    // falls back to McpStdio (or returns Io spawn error if CLI is absent).
     let (_tx, rx) = mpsc::channel::<Vec<String>>();
     let addr_str = start_bridge_server("good-token", _tx);
 
     let mut session = EffectcraftSession::default();
-    session
-        .connect(
-            EffectcraftTransportConfig::BridgeTcp,
-            Some(&addr_str),
-            Some("bad-token"),
-        )
-        .expect("connect should fall back, not error");
-    assert_eq!(
-        session.transport(),
-        EffectcraftTransport::McpStdio,
-        "wrong-token handshake must downgrade to McpStdio"
+    let res = session.connect(
+        EffectcraftTransportConfig::BridgeTcp,
+        Some(&addr_str),
+        Some("bad-token"),
     );
+    if effectcraft_cli_on_path() {
+        res.expect("fallback to McpStdio must succeed when CLI is on PATH");
+        assert_eq!(
+            session.transport(),
+            EffectcraftTransport::McpStdio,
+            "wrong-token handshake must downgrade to McpStdio"
+        );
+        session.close().expect("close");
+    } else {
+        assert!(
+            matches!(res, Err(CompositorDomainError::Io(_))),
+            "wrong-token fallback without CLI must return Io spawn error: {res:?}"
+        );
+    }
     // The server's loop exits as soon as the client disconnects after
     // the handshake rejection.
     let _ = rx.recv();
@@ -190,18 +212,28 @@ fn bridge_tcp_wrong_token_falls_back_to_mcp_stdio() {
 
 #[test]
 fn bridge_tcp_token_env_var_fallback() {
-    // No real server: use a port that is not listening. The test verifies
-    // that when the token is missing (no env var, no file) the fallback
-    // still succeeds (McpStdio), not a token error.
+    // No real server: use a port that is not listening. When the token is
+    // missing (no env var, no file), connect_bridge falls back to McpStdio
+    // (succeeds if CLI is on PATH, or returns Io spawn error if absent).
     let mut session = EffectcraftSession::default();
     let result = session.connect(
         EffectcraftTransportConfig::BridgeTcp,
         Some("127.0.0.1:1"),
         None,
     );
-    // Port 1 (tcpmux) is not listening → connection refused → fallback.
-    assert!(result.is_ok(), "fallback should not propagate an error");
-    assert_eq!(session.transport(), EffectcraftTransport::McpStdio);
+    if effectcraft_cli_on_path() {
+        assert!(
+            result.is_ok(),
+            "fallback should succeed with CLI on PATH: {result:?}"
+        );
+        assert_eq!(session.transport(), EffectcraftTransport::McpStdio);
+        session.close().expect("close");
+    } else {
+        assert!(
+            matches!(result, Err(CompositorDomainError::Io(_))),
+            "fallback without CLI must return Io spawn error: {result:?}"
+        );
+    }
 }
 
 #[test]
@@ -265,10 +297,19 @@ fn bridge_tcp_connect_failure_falls_back_to_mcp_stdio() {
         Some("127.0.0.1:1"),
         Some("tok"),
     );
-    // Connection refused → fallback to McpStdio.
-    assert!(
-        result.is_ok(),
-        "fallback should not propagate an error: {result:?}"
-    );
-    assert_eq!(session.transport(), EffectcraftTransport::McpStdio);
+    // Connection refused -> fallback to McpStdio (succeeds if CLI is on PATH,
+    // or returns Io spawn error if absent).
+    if effectcraft_cli_on_path() {
+        assert!(
+            result.is_ok(),
+            "fallback should succeed with CLI on PATH: {result:?}"
+        );
+        assert_eq!(session.transport(), EffectcraftTransport::McpStdio);
+        session.close().expect("close");
+    } else {
+        assert!(
+            matches!(result, Err(CompositorDomainError::Io(_))),
+            "fallback without CLI must return Io spawn error: {result:?}"
+        );
+    }
 }

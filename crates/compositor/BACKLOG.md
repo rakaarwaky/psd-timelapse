@@ -114,7 +114,7 @@ In Progress: None. Blocked: None.
 | State | Done |
 | Done | Added `EffectcraftTransport::BridgeTcp` to `EffectcraftSession`: TCP connect + HMAC-SHA256 challenge handshake, JSON-lines protocol. On connect/handshake/auth failure falls back to `McpStdio` with `tracing::warn!`. Token precedence: caller → `EFFECTCRAFT_CONTROL_TOKEN` env → `~/.config/effectcraft/control/<port>.token` file. IPv6 bracketed addrs not parsed (`host:port` only). |
 | In Progress | None |
-| Risk | Silent fallback masks bridge errors; surfacing the downgrade to callers is deferred to PR 5 runner wiring (post-fallback `McpStdio` returns `NotConnected` until wired). |
+| Risk | Fallback emits `tracing::warn!` and connects `McpStdio` (or falls back to `Subprocess` in the runner if `effectcraft-cli` spawn fails). |
 | Updated | 2026-12-20 |
 
 ## Reference

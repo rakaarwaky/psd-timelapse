@@ -59,16 +59,24 @@ fn connect_resolves_mcp_stdio_transport() {
 #[test]
 fn connect_resolves_bridge_tcp_transport() {
     // BridgeTcp connect falls back to McpStdio when no TCP server is
-    // reachable (port 54200 is not listening in CI); pin the fallback.
+    // reachable (port 54200 is not listening in CI); McpStdio succeeds when
+    // effectcraft-cli is on PATH or returns Io spawn error when absent.
     let mut session = EffectcraftSession::default();
-    session
-        .connect(
-            EffectcraftTransportConfig::BridgeTcp,
-            Some("127.0.0.1:54200"),
-            Some("tok"),
-        )
-        .unwrap();
-    assert_eq!(session.transport(), EffectcraftTransport::McpStdio);
+    let res = session.connect(
+        EffectcraftTransportConfig::BridgeTcp,
+        Some("127.0.0.1:54200"),
+        Some("tok"),
+    );
+    if effectcraft_cli_on_path() {
+        res.expect("BridgeTcp fallback to McpStdio must succeed with CLI on PATH");
+        assert_eq!(session.transport(), EffectcraftTransport::McpStdio);
+        session.close().unwrap();
+    } else {
+        assert!(
+            matches!(res, Err(CompositorDomainError::Io(_))),
+            "BridgeTcp fallback without CLI must return Io spawn error: {res:?}"
+        );
+    }
 }
 
 #[test]
@@ -601,7 +609,7 @@ fn mcp_timeout_maps_to_validation() {
 // WITHOUT `with_fake_transport()` using explicit `Subprocess` selection.
 #[test]
 #[ignore]
-fn subprocess_prepare_scene_default_path_exercised() {
+fn subprocess_prepare_scene_explicit_selection_exercised() {
     if !effectcraft_cli_on_path() {
         eprintln!("effectcraft-cli not on PATH; skipping Subprocess path");
         return;
@@ -653,9 +661,26 @@ fn subprocess_prepare_scene_default_path_exercised() {
     );
 }
 
+/// Verify that `McpStdio` falls back to `Subprocess` when `effectcraft-cli`
+/// cannot be spawned. When `effectcraft-cli` is installed on `PATH`, re-invokes
+/// this exact test in a child process with `PATH=""` so the fallback is
+/// exercised deterministically in every environment rather than skipped.
 #[test]
 fn prepare_scene_mcp_stdio_falls_back_to_subprocess_when_cli_absent() {
     if effectcraft_cli_on_path() {
+        let exe = std::env::current_exe().expect("current_exe");
+        let status = std::process::Command::new(exe)
+            .env("PATH", "")
+            .args([
+                "--exact",
+                "prepare_scene_mcp_stdio_falls_back_to_subprocess_when_cli_absent",
+            ])
+            .status()
+            .expect("spawn child test with empty PATH");
+        assert!(
+            status.success(),
+            "child test with empty PATH must pass: {status}"
+        );
         return;
     }
     let fixture = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -687,6 +712,60 @@ fn prepare_scene_mcp_stdio_falls_back_to_subprocess_when_cli_absent() {
                 if msg.contains("effectcraft-cli") || msg.contains("spawn") || msg.contains("No such file")
         ),
         "McpStdio fallback to Subprocess must surface CLI spawn error (not NotConnected): {err:?}"
+    );
+}
+
+/// Verify the full `BridgeTcp -> McpStdio -> Subprocess` fallback chain when
+/// the bridge is unreachable and `effectcraft-cli` cannot be spawned.
+#[test]
+fn prepare_scene_bridge_tcp_falls_back_to_subprocess_when_cli_absent() {
+    if effectcraft_cli_on_path() {
+        let exe = std::env::current_exe().expect("current_exe");
+        let status = std::process::Command::new(exe)
+            .env("PATH", "")
+            .args([
+                "--exact",
+                "prepare_scene_bridge_tcp_falls_back_to_subprocess_when_cli_absent",
+            ])
+            .status()
+            .expect("spawn child test with empty PATH");
+        assert!(
+            status.success(),
+            "child test with empty PATH must pass: {status}"
+        );
+        return;
+    }
+    let fixture = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join("fixtures")
+        .join("fixture-simple.psd");
+    let dir = tempfile::tempdir().expect("tempdir");
+
+    let container = CompositorContainer::new().with_aggregates(
+        Arc::new(build_scripting_orchestrator(
+            Arc::new(CapabilitiesPsdAdapter::new()),
+            Arc::new(CapabilitiesLayerClassifier::new()),
+            Arc::new(CapabilitiesTimelineCalculator::new()),
+            Arc::new(CapabilitiesManifestWriter::new()),
+        )),
+        Arc::new(build_animator_orchestrator(None, None, None)),
+    );
+    let agg = Arc::clone(container.orchestrator().expect("orchestrator wired"));
+    let err = agg
+        .execute(
+            CompositorRequestVO::prepare_scene(fixture, dir.path().to_path_buf())
+                .with_effectcraft_transport(EffectcraftTransportConfig::BridgeTcp),
+        )
+        .expect_err(
+            "with unreachable bridge and absent CLI, BridgeTcp -> McpStdio -> Subprocess must fail on spawn",
+        );
+    assert!(
+        matches!(
+            err,
+            CompositorDomainError::Validation(ref msg)
+                if msg.contains("effectcraft-cli") || msg.contains("spawn") || msg.contains("No such file")
+        ),
+        "BridgeTcp fallback to Subprocess must surface CLI spawn error (not NotConnected): {err:?}"
     );
 }
 
