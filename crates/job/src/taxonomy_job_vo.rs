@@ -244,6 +244,8 @@ pub struct JobConfigVO {
     pub output_dir: Option<String>,
     /// Optional preset name.
     pub preset: Option<String>,
+    /// Optional output video format override (defaults to `"h264"`).
+    pub video_format: Option<String>,
 }
 
 /// Operation verbs for the Job feature.
@@ -252,6 +254,8 @@ pub struct JobConfigVO {
 pub enum JobOperationVO {
     /// Run a new job.
     Run,
+    /// Render an existing queued job to MP4.
+    Render,
     /// List all jobs.
     List,
     /// Query live status for a running job.
@@ -264,6 +268,7 @@ impl fmt::Display for JobOperationVO {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             JobOperationVO::Run => write!(f, "run"),
+            JobOperationVO::Render => write!(f, "render"),
             JobOperationVO::List => write!(f, "list"),
             JobOperationVO::Status => write!(f, "status"),
             JobOperationVO::Cancel => write!(f, "cancel"),
@@ -274,7 +279,7 @@ impl fmt::Display for JobOperationVO {
 /// In-memory registry shared across the Job capability suite.
 ///
 /// Holds one [`JobRunVO`] per running or finished job; the agent wires one
-/// registry into every capability so run/list/status/cancel see the same state.
+/// registry into every capability so run/render/list/status/cancel see the same state.
 #[derive(Debug, Default)]
 pub struct JobRegistry {
     inner: Mutex<Vec<JobRunVO>>,
@@ -335,6 +340,51 @@ impl JobRegistry {
         if let Some(run) = guard.iter_mut().find(|run| run.job_id == *job_id) {
             run.status = status;
         }
+    }
+
+    /// Update the status, progress snapshot, and optional error of a job in place.
+    pub fn update_progress(
+        &self,
+        job_id: &JobId,
+        status: JobStatusVO,
+        progress: JobProgressVO,
+        error: Option<JobErrorDetailVO>,
+    ) {
+        let mut guard = self
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(run) = guard.iter_mut().find(|run| run.job_id == *job_id) {
+            run.status = status;
+            run.progress = Some(progress);
+            run.error = error;
+        }
+    }
+
+    /// Atomically transition a `Queued` job to `Running` under a single lock acquisition.
+    ///
+    /// Returns `Ok(updated_run)` if the job was `Queued`, `Err(None)` if no job
+    /// exists with `job_id`, or `Err(Some(actual_status))` if the job was in a
+    /// non-`Queued` state.
+    pub fn try_transition_from_queued(
+        &self,
+        job_id: &JobId,
+        progress: JobProgressVO,
+    ) -> Result<JobRunVO, Option<JobStatusVO>> {
+        let mut guard = self
+            .inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let Some(run) = guard.iter_mut().find(|run| run.job_id == *job_id) else {
+            return Err(None);
+        };
+        if run.status != JobStatusVO::Queued {
+            return Err(Some(run.status));
+        }
+        run.status = JobStatusVO::Running;
+        run.progress = Some(progress);
+        run.error = None;
+        Ok(run.clone())
     }
 
     /// Snapshot all records as list items.

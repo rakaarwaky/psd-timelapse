@@ -1,6 +1,6 @@
 //! Dependency wiring for the Job feature (AES702).
 //!
-//! Assembles the four capabilities, the shared registry, and the agent
+//! Assembles the five capabilities, the shared registry, and the agent
 //! orchestrator into one `IJobAggregate` surface.
 
 use std::sync::Arc;
@@ -8,6 +8,7 @@ use std::sync::Arc;
 use crate::agent_job_orchestrator::JobOrchestrator;
 use crate::capabilities_job_cancel::CapabilitiesJobCancel;
 use crate::capabilities_job_list::CapabilitiesJobList;
+use crate::capabilities_job_render::CapabilitiesJobRender;
 use crate::capabilities_job_run::CapabilitiesJobRun;
 use crate::capabilities_job_status::CapabilitiesJobStatus;
 use crate::contract_job_aggregate::IJobAggregate;
@@ -26,6 +27,7 @@ pub fn build_job_orchestrator(config: JobConfigVO) -> JobOrchestrator {
         Arc::new(CapabilitiesJobList::new()),
         Arc::new(CapabilitiesJobStatus::new()),
         Arc::new(CapabilitiesJobCancel::new()),
+        Arc::new(CapabilitiesJobRender::with_config(&config)),
         registry,
         config,
     )

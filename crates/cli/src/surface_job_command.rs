@@ -142,6 +142,9 @@ fn render_response(response: JobResponseVO) {
                 run.job_id, run.input_path.0, run.output_path.0
             );
         }
+        JobResponseVO::Rendered(run) => {
+            eprintln!("job {} rendered -> {}", run.job_id, run.output_path.0);
+        }
         JobResponseVO::JobList(items) => {
             if items.is_empty() {
                 eprintln!("(no jobs)");

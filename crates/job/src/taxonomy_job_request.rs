@@ -16,6 +16,11 @@ pub enum JobRequest {
         /// Optional preset name.
         preset: Option<String>,
     },
+    /// Render an existing queued job to MP4.
+    Render {
+        /// Job identifier to render.
+        job_id: JobId,
+    },
     /// List all known jobs.
     List,
     /// Query live status for a running job.
@@ -38,6 +43,12 @@ impl JobRequest {
             input_path: input_path.into(),
             preset,
         }
+    }
+
+    /// Construct a `Render` request.
+    #[must_use]
+    pub fn render(job_id: JobId) -> Self {
+        Self::Render { job_id }
     }
 
     /// Construct a `List` request.
@@ -63,6 +74,7 @@ impl JobRequest {
     pub fn operation(&self) -> JobOperationVO {
         match self {
             Self::Run { .. } => JobOperationVO::Run,
+            Self::Render { .. } => JobOperationVO::Render,
             Self::List => JobOperationVO::List,
             Self::Status { .. } => JobOperationVO::Status,
             Self::Cancel { .. } => JobOperationVO::Cancel,
@@ -73,7 +85,9 @@ impl JobRequest {
     #[must_use]
     pub fn job_id(&self) -> Option<JobId> {
         match self {
-            Self::Status { job_id } | Self::Cancel { job_id } => Some(*job_id),
+            Self::Render { job_id } | Self::Status { job_id } | Self::Cancel { job_id } => {
+                Some(*job_id)
+            }
             _ => None,
         }
     }
@@ -95,7 +109,7 @@ pub struct JobRequestVO {
     pub operation: JobOperationVO,
     /// Input PSD file path, used for `Run`.
     pub input_path: Option<String>,
-    /// Job identifier, used for `Status` and `Cancel`.
+    /// Job identifier, used for `Render`, `Status`, and `Cancel`.
     pub job_id: Option<JobId>,
 }
 
@@ -107,6 +121,16 @@ impl JobRequestVO {
             operation: JobOperationVO::Run,
             input_path: Some(input_path.into()),
             job_id: None,
+        }
+    }
+
+    /// Construct a render request.
+    #[must_use]
+    pub fn render(job_id: JobId) -> Self {
+        Self {
+            operation: JobOperationVO::Render,
+            input_path: None,
+            job_id: Some(job_id),
         }
     }
 

@@ -5,6 +5,10 @@
 //! the per-verb seams the orchestrator injects. Capabilities are stateless
 //! units, so the shared [`JobRegistry`] travels through each call: the agent
 //! owns it and passes it down.
+//!
+//! Note: `IJobRenderProtocol` is the forward-looking render seam; no
+//! production CLI caller invokes it yet (`crates/cli` should expose a `render`
+//! verb in a follow-up).
 
 use crate::taxonomy_job_vo::JobId;
 
@@ -39,4 +43,10 @@ pub trait IJobStatusProtocol: Send + Sync {
 pub trait IJobCancelProtocol: Send + Sync {
     /// Cancel the given job id.
     fn cancel_job(&self, registry: &JobRegistry, job_id: JobId) -> Result<JobListItemVO, JobError>;
+}
+
+/// Protocol for rendering a queued job to MP4 via EffectCraft.
+pub trait IJobRenderProtocol: Send + Sync {
+    /// Render the given job id against the shared registry.
+    fn render_job(&self, registry: &JobRegistry, job_id: JobId) -> Result<JobRunVO, JobError>;
 }

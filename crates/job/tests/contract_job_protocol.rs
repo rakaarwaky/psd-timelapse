@@ -1,10 +1,11 @@
 //! Contract test: job protocol seams adhere to expected behavior (AES704).
 
 use psd_job::{
-    CapabilitiesJobCancel, CapabilitiesJobList, CapabilitiesJobRun, CapabilitiesJobStatus,
-    JobConfigVO, JobRegistry, JobRequestVO, JobStatusVO,
+    CapabilitiesJobCancel, CapabilitiesJobList, CapabilitiesJobRender, CapabilitiesJobRun,
+    CapabilitiesJobStatus, JobConfigVO, JobId, JobRegistry, JobRequestVO, JobStatusVO,
     contract_job_protocol::{
-        IJobCancelProtocol, IJobListProtocol, IJobRunProtocol, IJobStatusProtocol,
+        IJobCancelProtocol, IJobListProtocol, IJobRenderProtocol, IJobRunProtocol,
+        IJobStatusProtocol,
     },
 };
 
@@ -22,6 +23,43 @@ fn contract_run_protocol_rejects_non_run_operation() {
     assert!(
         err.to_string()
             .contains("run_job requires JobOperationVO::Run")
+    );
+}
+
+#[test]
+fn contract_render_protocol_rejects_unknown_job() {
+    let render_cap = CapabilitiesJobRender::new();
+    let registry = JobRegistry::new();
+    let err = render_cap
+        .render_job(&registry, JobId::generate())
+        .unwrap_err();
+    assert!(err.to_string().contains("not found"));
+}
+
+#[test]
+fn contract_render_protocol_rejects_non_queued_state() {
+    let registry = JobRegistry::new();
+    let run_cap = CapabilitiesJobRun::new();
+    let tmp_dir = tempfile::TempDir::new().expect("temp dir");
+    let input_path = tmp_dir.path().join("render-contract.psd");
+    std::fs::write(&input_path, b"psd").expect("write PSD");
+
+    let config = JobConfigVO {
+        output_dir: Some(tmp_dir.path().to_string_lossy().into_owned()),
+        ..Default::default()
+    };
+    let request = JobRequestVO::run(input_path.to_string_lossy().into_owned());
+    let run = run_cap
+        .run_job(&registry, &request, &config)
+        .expect("run job");
+
+    registry.update_status(&run.job_id, JobStatusVO::Completed);
+
+    let render_cap = CapabilitiesJobRender::new();
+    let err = render_cap.render_job(&registry, run.job_id).unwrap_err();
+    assert!(
+        err.to_string().contains("requires a queued job"),
+        "got: {err}"
     );
 }
 

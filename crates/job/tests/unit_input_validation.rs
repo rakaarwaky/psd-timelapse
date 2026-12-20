@@ -58,7 +58,7 @@ fn existing_file_is_queued_hermetic_with_explicit_output_dir() {
             &request,
             &JobConfigVO {
                 output_dir: Some(tmp_dir.path().to_string_lossy().into_owned()),
-                preset: None,
+                ..Default::default()
             },
         )
         .unwrap();
@@ -113,7 +113,7 @@ fn accepts_uppercase_psd_extension() {
             &request,
             &JobConfigVO {
                 output_dir: Some(tmp_dir.path().to_string_lossy().into_owned()),
-                preset: None,
+                ..Default::default()
             },
         )
         .unwrap();
@@ -171,7 +171,7 @@ fn xdg_default_output_path_derivation() {
             &request,
             &JobConfigVO {
                 output_dir: None,
-                preset: None,
+                ..Default::default()
             },
         )
         .expect("run_job with XDG default output dir");
