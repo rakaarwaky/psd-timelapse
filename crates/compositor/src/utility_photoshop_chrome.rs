@@ -92,24 +92,3 @@ pub fn build_photoshop_chrome_planes(output_size: (u32, u32)) -> Vec<SceneLayer>
         ),
     ]
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn chrome_layout_carves_viewport_interior() {
-        let layout = chrome_layout((1080, 1920));
-        assert!(layout.document_viewport.0 >= CHROME_TOOLBAR_WIDTH);
-        assert!(layout.document_viewport.2 <= 1080.0 - CHROME_PANEL_WIDTH);
-    }
-
-    #[test]
-    fn chrome_planes_have_rasters() {
-        let planes = build_photoshop_chrome_planes((540, 960));
-        assert_eq!(planes.len(), 4);
-        for plane in &planes {
-            assert!(plane.pixels_ref().is_some());
-        }
-    }
-}

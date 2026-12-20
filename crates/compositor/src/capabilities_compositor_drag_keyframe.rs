@@ -5,7 +5,7 @@
 //! drag path, and the PSD layers are repositioned to their drag targets.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::contract_compositor_protocol::ICompositorEffectcraftDragKeyframeProtocol;
 use crate::taxonomy_compositor_error::CompositorDomainError;
@@ -76,7 +76,7 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
     /// # Returns
     /// Map from layer name to cursor overlay EffectCraft layer id
     /// (one per drag layer, or `None` if no drag layers exist).
-    pub fn run_apply_drag_keyframes(
+    fn run_apply_drag_keyframes(
         &self,
         ecproj_path: &Path,
         layer_mapping: &HashMap<String, u32>,
@@ -190,23 +190,6 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
             source_direction,
             drag_keyframes,
         })
-    }
-
-    /// Locate cursor.png in shared assets.
-    pub fn locate_cursor_asset() -> Result<PathBuf, CompositorDomainError> {
-        let candidates = [
-            PathBuf::from("crates/shared/assets/cursor.png"),
-            PathBuf::from("../../shared/assets/cursor.png"),
-            PathBuf::from("../shared/assets/cursor.png"),
-        ];
-        for c in candidates {
-            if c.exists() {
-                return Ok(c);
-            }
-        }
-        Err(CompositorDomainError::Validation(
-            "cursor.png not found in shared assets".to_owned(),
-        ))
     }
 
     fn apply_keyframe(

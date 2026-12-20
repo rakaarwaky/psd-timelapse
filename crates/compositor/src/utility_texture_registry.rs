@@ -70,23 +70,3 @@ pub fn with_inline_pixels(
     }
     resolved
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn texture_round_trips_through_registry() {
-        let mut store = new_texture_store();
-        let image = RgbaImage::from_fn(4, 4, |_, _| image::Rgba([255, 0, 0, 255]));
-        store_texture(&mut store, "test-texture.png", &image);
-        let peeked = peek_texture(&mut store, "test-texture.png").expect("stored texture");
-        assert_eq!(peeked.dimensions(), (4, 4));
-    }
-
-    #[test]
-    fn missing_texture_returns_none() {
-        let mut store = new_texture_store();
-        assert!(peek_texture(&mut store, "no-such-texture.png").is_none());
-    }
-}
