@@ -2,6 +2,43 @@
 
 This changelog shows the current release in full plus a summary of the previous release.
 Older releases are available as git tags.
+## [1.10.0] - 2026-12-20
+
+### Fixed
+
+- *(release)* Extract tag version from PR title with capture group
+
+### Other
+
+- Add EffectCraft transport types and EffectcraftSession skeleton (#617)
+
+* pr-1: add EffectcraftSession skeleton with transport types
+
+- shared: add EffectcraftTransportConfig VO (kebab-case serde)
+- compositor: add capabilities_compositor_effectcraft_session.rs
+  - EffectcraftTransport enum (Subprocess, McpStdio, BridgeTcp, Fake)
+  - EffectcraftSession struct with connect/exec/batch/info/save/close
+  - EffectcraftError enum, mapped to CompositorDomainError::Validation
+- compositor: add ICompositorEffectcraftSessionProtocol to contract
+  - Taxonomy-only signatures (AES201 row 6 clean)
+- FRD: add FR-COMPOSITOR-EC-006 session entry
+- DATA.md: add effectcraft_transport_config row
+
+* fix(lint): canonical Block 3 banner in EffectcraftSession
+
+* Add EffectCraft transport types and EffectcraftSession skeleton
+
+- Trim `EffectcraftSession` to the PR 1 skeleton: drop unused
+  subprocess/MCP fields (`child`, `stdin`, `reader`, `next_id`,
+  `pending`), the `EffectcraftError` enum, and its `From` impl, and
+  add a public test-only `fake()` constructor.
+- In `connect`, only record bridge fields for the `BridgeTcp`
+  transport; `exec`/`batch`/`save`/`close` remain stubs to be
+  implemented in PR 2/3/4.
+- Move `ICompositorEffectcraftMaskRevealProtocol` to after
+  `ICompositorEffectcraftSessionProtocol` in the contract file.
+- Document `subprocess` as the default transport selection in
+  shared `DATA.md`.
 ## [1.9.0] - 2026-12-19
 
 ### Added
@@ -1555,35 +1592,4 @@ Clarify verb‑to‑protocol mapping in the job feature documentation and add in
 
 Co-authored-by: rakaarwaky <245127434+rakaarwaky@users.noreply.github.com>
 Co-authored-by: arena-ai-coding-agent[bot] <298482267+arena-ai-coding-agent[bot]@users.noreply.github.com>
-
-## [1.8.0] - 2026-12-14
-
-### Added
-
-- Change bg to black (#592): add `--black`, `--white`, `--gray` background flags to `render`; default background is now black.
-
-### Changed
-
-- Apply background color to document canvas plane in compositor.
-- Remove Photoshop UI shell from render pipeline (#589).
-- Reduce brush ring cursor opacity from fully opaque to 60% (#587).
-
-### Fixed
-
-- *(renderer)* Correct GPU UI rows-strip world-Y position (#567).
-- *(ci)* Scope main concurrency + add workflow_dispatch; drop setup-uv cache tar (#563).
-
-### Other
-
-- docs: reconcile root and module docs against live source (#595).
-- Fill out compositor FRD test and metric tables (#584).
-- Reframe renderer FRD and drop shipped clipping backlog item (#583).
-- refactor(api): apply deep-clean SAFE+CAREFUL findings for modules/api (#565).
-- Deep clean system (#579).
-- refactor(animator): deep-clean — remove dead code, consolidate, fix quality issues (#569).
-- deep-clean(compositor): remove 30 dead items, merge 4 utility modules, fix indexing bug (#578).
-- chore(renderer): apply deep-clean SAFE+CAREFUL findings (#576).
-- deep-clean debug: apply SAFE + CAREFUL merger-report findings (#574).
-- dev(cli): deep-clean modules/cli — remove dead methods, fix queued-wait bug, drop dead params (#572).
-- refactor(scripting): apply CAREFUL deep-clean findings (#570).
 
