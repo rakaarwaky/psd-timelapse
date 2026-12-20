@@ -168,3 +168,26 @@ fn fake_save_writes_state_as_json() {
     );
     let _ = std::fs::remove_file(path);
 }
+
+#[test]
+fn fake_import_cursor_overlay_imports_cursor_and_adds_layer() {
+    let mut session = fake_session();
+    session.exec("comp.new", json!({"name": "main"})).unwrap();
+
+    let layer_id = session
+        .import_cursor_overlay()
+        .expect("import_cursor_overlay succeeds on fake transport");
+    assert!(!layer_id.value.is_empty());
+
+    let info = session.info().unwrap();
+    let imported = info
+        .get("imported")
+        .and_then(Value::as_array)
+        .expect("imported list");
+    assert_eq!(imported.len(), 1);
+    let added_layers = info
+        .get("added_layers")
+        .and_then(Value::as_array)
+        .expect("added_layers list");
+    assert_eq!(added_layers.len(), 1);
+}

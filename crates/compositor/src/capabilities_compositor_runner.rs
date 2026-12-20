@@ -44,8 +44,8 @@ use crate::taxonomy_compositor_vo::{
 };
 use crate::utility_effectcraft_runner::{
     compute_psd_fit_transform, layer_manifest_key, parse_effectcraft_layer_id,
-    session_apply_camera_manifest, session_apply_scalar_keyframe, session_apply_vec3_keyframe,
-    session_comp_new_params, session_timing_params,
+    session_apply_camera_manifest, session_apply_drag_manifest, session_apply_scalar_keyframe,
+    session_apply_vec3_keyframe, session_comp_new_params, session_timing_params,
 };
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
@@ -523,6 +523,7 @@ impl CompositorCapability {
             if drag_manifest_path.is_file() {
                 self.ec_drag.apply_drag_keyframes(
                     &ecproj_path,
+                    &*self.ec_importer,
                     &layer_mapping,
                     &drag_manifest_path,
                     fps_f64,
@@ -853,51 +854,13 @@ impl CompositorCapability {
 
         // Keyframes: drag and brush manifests (same shapes as the
         // Subprocess keyframe capabilities).
-        if drag_manifest_path.is_file() {
-            let content = std::fs::read_to_string(drag_manifest_path).map_err(|e| {
-                CompositorDomainError::Validation(format!("Failed to read drag manifest: {e}"))
-            })?;
-            let value: Value = serde_json::from_str(&content).map_err(|e| {
-                CompositorDomainError::Validation(format!("Invalid drag manifest JSON: {e}"))
-            })?;
-            let layers = value
-                .get("drag_layers")
-                .and_then(|v| v.as_array())
-                .ok_or_else(|| {
-                    CompositorDomainError::Validation("drag_layers array not found".to_owned())
-                })?;
-            for layer in layers {
-                let layer_id = layer
-                    .get("layer_id")
-                    .and_then(|v| v.as_str())
-                    .ok_or_else(|| {
-                        CompositorDomainError::Validation("drag layer missing layer_id".to_owned())
-                    })?;
-                let Some(ec_layer) = layer_mapping.get(layer_id) else {
-                    return Err(CompositorDomainError::Validation(format!(
-                        "drag manifest references unknown layer id: {layer_id}"
-                    )));
-                };
-                let Some(kfs) = layer.get("drag_keyframes").and_then(|v| v.as_array()) else {
-                    continue;
-                };
-                for kf in kfs {
-                    let frame = kf.get("frame").and_then(|v| v.as_u64()).unwrap_or(0);
-                    let x =
-                        offset_x + kf.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0) * fit_scale;
-                    let y =
-                        offset_y + kf.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0) * fit_scale;
-                    let time = frame as f64 / fps_f64;
-                    session_apply_vec3_keyframe(
-                        session,
-                        *ec_layer,
-                        "transform/position",
-                        time,
-                        [x, y, 0.0],
-                    )?;
-                }
-            }
-        }
+        session_apply_drag_manifest(
+            session,
+            &layer_mapping,
+            drag_manifest_path,
+            fps_f64,
+            (fit_scale, offset_x, offset_y),
+        )?;
         if brush_manifest_path.is_file() {
             let content = std::fs::read_to_string(brush_manifest_path).map_err(|e| {
                 CompositorDomainError::Validation(format!("Failed to read brush manifest: {e}"))

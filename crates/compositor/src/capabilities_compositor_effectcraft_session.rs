@@ -385,6 +385,25 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
         &mut self,
     ) -> Result<crate::taxonomy_compositor_vo::LayerId, CompositorDomainError> {
         let asset = crate::utility_effectcraft_runner::locate_brush_asset()?;
+        self.import_overlay_asset(&asset, "brush")
+    }
+
+    fn import_cursor_overlay(
+        &mut self,
+    ) -> Result<crate::taxonomy_compositor_vo::LayerId, CompositorDomainError> {
+        let asset = crate::utility_effectcraft_runner::locate_cursor_asset()?;
+        self.import_overlay_asset(&asset, "cursor")
+    }
+}
+
+// ─── Block 3: Module Helpers ──────────────────────────────────────────────────
+
+impl EffectcraftSession {
+    fn import_overlay_asset(
+        &mut self,
+        asset: &Path,
+        label: &str,
+    ) -> Result<crate::taxonomy_compositor_vo::LayerId, CompositorDomainError> {
         let res = self.exec(
             "file.import",
             json!({
@@ -399,16 +418,16 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
             .and_then(|a| a.first())
             .and_then(|v| v.as_u64())
             .ok_or_else(|| {
-                CompositorDomainError::Validation(
-                    "EffectCraft brush import returned no item id".to_owned(),
-                )
+                CompositorDomainError::Validation(format!(
+                    "EffectCraft {label} import returned no item id"
+                ))
             })?;
         let add_res = self.exec("layer.addItem", json!({"item": item_id}))?;
         let layer_id = crate::utility_effectcraft_runner::parse_effectcraft_layer_id(&add_res)
             .ok_or_else(|| {
-                CompositorDomainError::Validation(
-                    "EffectCraft brush layer.addItem returned no layer id".to_owned(),
-                )
+                CompositorDomainError::Validation(format!(
+                    "EffectCraft {label} layer.addItem returned no layer id"
+                ))
             })?;
         for switch in ["threeD", "motionBlur"] {
             let _ = self.exec(
@@ -416,15 +435,11 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
                 json!({"layer": layer_id, "switch": switch, "value": true}),
             );
         }
+        let _ = self.exec("layer.rename", json!({"layer": layer_id, "name": label}));
         Ok(crate::taxonomy_compositor_vo::LayerId::new(
             layer_id.to_string(),
         ))
     }
-}
-
-// ─── Block 3: Module Helpers ──────────────────────────────────────────────────
-
-impl EffectcraftSession {
     /// Resolve the runtime transport selection: `EFFECTCRAFT_TRANSPORT`
     /// env var (`subprocess` | `mcp-stdio` | `bridge-tcp` | `fake`);
     /// when unset or empty, defaults to `McpStdio`
