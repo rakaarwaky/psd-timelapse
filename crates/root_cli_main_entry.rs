@@ -252,7 +252,7 @@ mod surface_debug_command {
                 DebugVerb::Compositor {
                     input_path,
                     transport,
-                } => debug_compositor(&input_path, transport.as_deref()),
+                } => debug_compositor(&input_path, transport),
             },
             Err(msg) => {
                 eprintln!("debug usage error: {msg}");
@@ -270,7 +270,7 @@ mod surface_debug_command {
         },
         Compositor {
             input_path: String,
-            transport: Option<String>,
+            transport: Option<EffectcraftTransportConfig>,
         },
     }
 
@@ -298,13 +298,10 @@ mod surface_debug_command {
                 }
             }
             "compositor" => {
-                let path = args
-                    .get(1)
-                    .cloned()
-                    .ok_or("missing input path: `debug compositor <input.psd>`".to_string())?;
-                let transport = parse_effectcraft_transport_arg(args, "compositor", path)?;
+                let (input_path, transport) =
+                    psd_cli::surface_debug_command::parse_compositor_args(&args[1..])?;
                 DebugVerb::Compositor {
-                    input_path: path.to_string(),
+                    input_path,
                     transport,
                 }
             }
@@ -315,25 +312,6 @@ mod surface_debug_command {
             }
         };
         Ok(verb)
-    }
-
-    fn parse_effectcraft_transport_arg(
-        args: &[&str],
-        verb: &str,
-        input_path: &str,
-    ) -> Result<Option<String>, String> {
-        let rest = &args[2..];
-        let Some(pos) = rest.iter().position(|a| *a == "--effectcraft-transport") else {
-            return Ok(None);
-        };
-        let value = rest
-            .get(pos + 1)
-            .cloned()
-            .ok_or_else(|| format!(
-                "missing value: `debug {verb} <input.psd> --effectcraft-transport <subprocess|mcp-stdio|bridge-tcp|fake>`"
-            ))?;
-        let _ = input_path;
-        Ok(Some(value.to_string()))
     }
 
     // ── Stage 1: scripting only ─────────────────────────────────────────────
@@ -456,7 +434,7 @@ mod surface_debug_command {
 
     // ── Stages 1 + 2 + 3: scripting → animator → compositor ────────────────
 
-    fn debug_compositor(input_path: &str, transport: Option<&str>) -> i32 {
+    fn debug_compositor(input_path: &str, transport: Option<EffectcraftTransportConfig>) -> i32 {
         // Stages 1 + 2 (scripting + animator)
         if let code @ 1 = debug_animator(input_path) {
             return code;
@@ -494,24 +472,13 @@ mod surface_debug_command {
                     return 1;
                 }
 
-                let request = psd_compositor::taxonomy_compositor_preparation_vo::CompositorRequestVO::prepare_scene(
+                let mut request = psd_compositor::taxonomy_compositor_preparation_vo::CompositorRequestVO::prepare_scene(
                     psd_path.clone(),
                     work_dir.clone(),
                 );
-                let request = match transport {
-                    Some(value) => {
-                        match EffectcraftTransportConfig::parse_cli_value(value, false) {
-                            Ok(config) => request.with_effectcraft_transport(config),
-                            Err(_) => {
-                                eprintln!(
-                                    "debug [compositor] error: unrecognized --effectcraft-transport value {value:?}"
-                                );
-                                return 1;
-                            }
-                        }
-                    }
-                    None => request,
-                };
+                if let Some(config) = transport {
+                    request = request.with_effectcraft_transport(config);
+                }
 
                 match orchestrator.execute(request) {
                     Ok(response) => {

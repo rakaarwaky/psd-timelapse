@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 /// via `EffectcraftSession::resolve_transport_cli` (plan `d77e51ff` PR7).
 ///
 /// Serde/CLI wire form (kebab-case): `subprocess`, `mcp-stdio`,
-/// `bridge-tcp` (mirrored in `DATA.md`).
+/// `bridge-tcp`, `fake` (mirrored in `DATA.md`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum EffectcraftTransportConfig {
@@ -25,30 +25,30 @@ pub enum EffectcraftTransportConfig {
     McpStdio,
     /// Persistent TCP bridge to `effectcraft --control` GUI (desktop).
     BridgeTcp,
+    /// In-memory transport for tests and `--effectcraft-transport fake`.
+    Fake,
 }
 
 impl EffectcraftTransportConfig {
     /// Return the kebab-case CLI/env wire form of this config.
     ///
     /// `Subprocess` → `"subprocess"`, `McpStdio` → `"mcp-stdio"`,
-    /// `BridgeTcp` → `"bridge-tcp"`.
+    /// `BridgeTcp` → `"bridge-tcp"`, `Fake` → `"fake"`.
     pub fn as_cli_value(&self) -> &'static str {
         match self {
             EffectcraftTransportConfig::Subprocess => "subprocess",
             EffectcraftTransportConfig::McpStdio => "mcp-stdio",
             EffectcraftTransportConfig::BridgeTcp => "bridge-tcp",
+            EffectcraftTransportConfig::Fake => "fake",
         }
     }
 
     /// Parse a kebab-case CLI/env token into a transport config.
     ///
-    /// Accepts the three documented variants plus `fake` (test-only marker
-    /// for `EffectcraftSession::with_fake_transport()`); `fake` maps to
-    /// `Subprocess` on the public enum, matching `resolve_transport`
-    /// semantics. The optional `strip_json` flag mirrors
-    /// `EffectcraftSession::effectcraft_transport_env_value` so JSON-quoted
-    /// forms (`"mcp-stdio"`) parse in the shared single place. Unrecognized
-    /// non-empty values yield `Err(value)`.
+    /// Accepts `subprocess`, `mcp-stdio`, `bridge-tcp`, and `fake`.
+    /// When `strip_json` is `true`, JSON-quoted forms (`"mcp-stdio"`)
+    /// are unwrapped before matching. Unrecognized or empty values
+    /// yield `Err(value)`.
     pub fn parse_cli_value(
         raw: &str,
         strip_json: bool,
@@ -58,11 +58,7 @@ impl EffectcraftTransportConfig {
             "subprocess" => EffectcraftTransportConfig::Subprocess,
             "mcp-stdio" => EffectcraftTransportConfig::McpStdio,
             "bridge-tcp" => EffectcraftTransportConfig::BridgeTcp,
-            // `fake` is test-only (plan d77e51ff PR6): the Fake variant is
-            // not part of the public config enum; it resolves to
-            // Subprocess here and is detected separately by
-            // `EffectcraftSession::fake_transport_selected()`.
-            "fake" => EffectcraftTransportConfig::Subprocess,
+            "fake" => EffectcraftTransportConfig::Fake,
             _ => return Err(value),
         })
     }
@@ -98,9 +94,7 @@ mod tests {
             ("subprocess", EffectcraftTransportConfig::Subprocess),
             ("mcp-stdio", EffectcraftTransportConfig::McpStdio),
             ("bridge-tcp", EffectcraftTransportConfig::BridgeTcp),
-            // `fake` (test-only, plan d77e51ff PR6) maps to Subprocess on
-            // the public config enum.
-            ("fake", EffectcraftTransportConfig::Subprocess),
+            ("fake", EffectcraftTransportConfig::Fake),
         ] {
             assert_eq!(
                 EffectcraftTransportConfig::parse_cli_value(raw, true),
@@ -115,7 +109,15 @@ mod tests {
         );
         // Without strip_json the quoted form is unrecognized.
         assert!(EffectcraftTransportConfig::parse_cli_value(r#""mcp-stdio""#, false).is_err());
-        // Unrecognized non-empty values are rejected.
+        // Empty and unrecognized values are rejected.
+        assert_eq!(
+            EffectcraftTransportConfig::parse_cli_value("", false),
+            Err(String::new())
+        );
+        assert_eq!(
+            EffectcraftTransportConfig::parse_cli_value("   ", true),
+            Err(String::new())
+        );
         assert!(EffectcraftTransportConfig::parse_cli_value("bogus", true).is_err());
         assert!(EffectcraftTransportConfig::parse_cli_value("bogus", false).is_err());
         // Whitespace is tolerated.
@@ -126,11 +128,29 @@ mod tests {
     }
 
     #[test]
+    fn as_cli_value_round_trips_with_parse_cli_value() {
+        for (config, expected) in [
+            (EffectcraftTransportConfig::Subprocess, "subprocess"),
+            (EffectcraftTransportConfig::McpStdio, "mcp-stdio"),
+            (EffectcraftTransportConfig::BridgeTcp, "bridge-tcp"),
+            (EffectcraftTransportConfig::Fake, "fake"),
+        ] {
+            let cli = config.as_cli_value();
+            assert_eq!(cli, expected);
+            assert_eq!(
+                EffectcraftTransportConfig::parse_cli_value(cli, false),
+                Ok(config)
+            );
+        }
+    }
+
+    #[test]
     fn serde_round_trips_use_kebab_case() {
         for config in [
             EffectcraftTransportConfig::Subprocess,
             EffectcraftTransportConfig::McpStdio,
             EffectcraftTransportConfig::BridgeTcp,
+            EffectcraftTransportConfig::Fake,
         ] {
             let json = serde_json::to_string(&config).expect("serialize");
             match config {
@@ -142,6 +162,9 @@ mod tests {
                 }
                 EffectcraftTransportConfig::BridgeTcp => {
                     assert_eq!(json, "\"bridge-tcp\"");
+                }
+                EffectcraftTransportConfig::Fake => {
+                    assert_eq!(json, "\"fake\"");
                 }
             }
             let back: EffectcraftTransportConfig =

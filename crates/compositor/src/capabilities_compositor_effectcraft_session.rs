@@ -130,6 +130,9 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
                 // fallback; read it back to avoid overwriting the fallback.
                 self.connect_bridge(addr, token)?;
             }
+            EffectcraftTransportConfig::Fake => {
+                self.transport = EffectcraftTransport::Fake;
+            }
         }
         Ok(())
     }
@@ -372,23 +375,29 @@ impl EffectcraftSession {
     /// with no env value the `effectcraft_mcp` Cargo feature flips
     /// the fallback to `McpStdio`, otherwise `Subprocess`. JSON-quoted
     /// forms are tolerated; unrecognized non-empty values warn and
-    /// fall back to the same default. `fake` is detected separately
-    /// by `fake_transport_selected()`.
+    /// fall back to the same default.
     #[must_use]
     pub fn resolve_transport() -> EffectcraftTransportConfig {
-        Self::resolve_transport_cli(None)
+        Self::resolve_transport_override(None)
     }
 
-    /// Resolve the transport with an optional CLI flag value.
+    /// Resolve the transport given an already-parsed CLI override.
+    /// Precedence: CLI > `EFFECTCRAFT_TRANSPORT` env > feature default.
+    #[must_use]
+    pub fn resolve_transport_override(
+        cli_transport: Option<EffectcraftTransportConfig>,
+    ) -> EffectcraftTransportConfig {
+        if let Some(config) = cli_transport {
+            return config;
+        }
+        Self::resolve_transport_from_env()
+    }
+
+    /// Resolve the transport with an optional raw CLI flag value.
     /// Precedence: CLI > env > feature default. The CLI value is
     /// parsed via `EffectcraftTransportConfig::parse_cli_value`.
     #[must_use]
     pub fn resolve_transport_cli(cli_value: Option<&str>) -> EffectcraftTransportConfig {
-        let default = if cfg!(feature = "effectcraft_mcp") {
-            EffectcraftTransportConfig::McpStdio
-        } else {
-            EffectcraftTransportConfig::Subprocess
-        };
         if let Some(cli_value) = cli_value {
             if let Ok(config) = EffectcraftTransportConfig::parse_cli_value(cli_value, false) {
                 return config;
@@ -397,43 +406,38 @@ impl EffectcraftSession {
                 "unrecognized --effectcraft-transport value {cli_value:?}; falling back to default"
             );
         }
-        match Self::effectcraft_transport_env_value().as_str() {
-            "fake" => EffectcraftTransportConfig::Subprocess,
-            "mcp-stdio" => EffectcraftTransportConfig::McpStdio,
-            "subprocess" => EffectcraftTransportConfig::Subprocess,
-            "bridge-tcp" => EffectcraftTransportConfig::BridgeTcp,
-            other if !other.is_empty() => {
+        Self::resolve_transport_from_env()
+    }
+
+    fn resolve_transport_from_env() -> EffectcraftTransportConfig {
+        let default = if cfg!(feature = "effectcraft_mcp") {
+            EffectcraftTransportConfig::McpStdio
+        } else {
+            EffectcraftTransportConfig::Subprocess
+        };
+        let Ok(raw) = std::env::var("EFFECTCRAFT_TRANSPORT") else {
+            return default;
+        };
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            return default;
+        }
+        match EffectcraftTransportConfig::parse_cli_value(trimmed, true) {
+            Ok(config) => config,
+            Err(other) => {
                 tracing::warn!(
                     "unrecognized EFFECTCRAFT_TRANSPORT value {other:?}; falling back to default"
                 );
                 default
             }
-            _ => default,
         }
     }
 
-    /// Single source of truth for the `EFFECTCRAFT_TRANSPORT` env read:
-    /// trims the raw value and strips JSON quoting so `resolve_transport`
-    /// and `fake_transport_selected` never diverge on alias handling.
-    fn effectcraft_transport_env_value() -> String {
-        let raw = match std::env::var("EFFECTCRAFT_TRANSPORT") {
-            Ok(value) => value,
-            Err(_) => return String::new(),
-        };
-        let trimmed = raw.trim();
-        trimmed
-            .strip_prefix('"')
-            .and_then(|s| s.strip_suffix('"'))
-            .map(str::to_owned)
-            .unwrap_or_else(|| trimmed.to_owned())
-    }
-
     /// True when `EFFECTCRAFT_TRANSPORT=fake` selects the in-memory
-    /// Fake transport. The runner's persistent drive path then runs
-    /// over `with_fake_transport()` instead of spawning `effectcraft-cli`.
+    /// Fake transport.
     #[must_use]
     pub fn fake_transport_selected() -> bool {
-        Self::effectcraft_transport_env_value() == "fake"
+        Self::resolve_transport() == EffectcraftTransportConfig::Fake
     }
 
     /// Return the resolved transport kind (observable after `connect`).
@@ -590,9 +594,7 @@ impl EffectcraftSession {
             items.push(item);
         }
     }
-}
 
-impl EffectcraftSession {
     /// Spawn the headless `effectcraft-cli mcp` child and arm the MCP
     /// pipe state (`child`, `stdin`, `reader`, `next_id`).
     fn connect_mcp_stdio(&mut self) -> Result<(), EffectcraftError> {

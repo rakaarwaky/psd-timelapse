@@ -40,7 +40,7 @@ pub fn run_debug(args: &[String]) -> i32 {
             DebugVerb::Compositor {
                 input_path,
                 transport,
-            } => debug_compositor(&input_path, transport.as_deref()),
+            } => debug_compositor(&input_path, transport),
         },
         Err(msg) => {
             eprintln!("debug usage error: {msg}");
@@ -60,7 +60,7 @@ enum DebugVerb {
     Compositor {
         input_path: String,
         /// `--effectcraft-transport <value>` (compositor only, plan d77e51ff PR7).
-        transport: Option<String>,
+        transport: Option<EffectcraftTransportConfig>,
     },
 }
 
@@ -89,13 +89,9 @@ fn parse_debug_args(args: &[&str]) -> Result<DebugVerb, String> {
             }
         }
         "compositor" => {
-            let path = args
-                .get(1)
-                .cloned()
-                .ok_or("missing input path: `debug compositor <input.psd>`".to_string())?;
-            let transport = parse_effectcraft_transport_arg(args, "compositor", path)?;
+            let (input_path, transport) = parse_compositor_args(&args[1..])?;
             DebugVerb::Compositor {
-                input_path: path.to_string(),
+                input_path,
                 transport,
             }
         }
@@ -108,31 +104,62 @@ fn parse_debug_args(args: &[&str]) -> Result<DebugVerb, String> {
     Ok(verb)
 }
 
-/// Parse `--effectcraft-transport <value>` from the args that follow
-/// the verb + input path.
+/// Parse `debug compositor` trailing arguments: `<input.psd>` and optional
+/// `--effectcraft-transport <value>` / `--effectcraft-transport=<value>`
+/// in any order.
 ///
-/// Returns `None` when the flag is absent; `Err` when present without a
-/// value. The value itself is NOT validated here — it flows through
-/// `EffectcraftSession::resolve_transport_cli`, which is the single
-/// source of truth for parse + fallback semantics (plan d77e51ff PR7).
-fn parse_effectcraft_transport_arg(
+/// Validates the transport value immediately via
+/// `EffectcraftTransportConfig::parse_cli_value` so invalid values fail
+/// before scripting/animator run.
+pub fn parse_compositor_args(
     args: &[&str],
-    verb: &str,
-    input_path: &str,
-) -> Result<Option<String>, String> {
-    // Skip the verb and input path; look at the remaining args.
-    let rest = &args[2..];
-    let Some(pos) = rest.iter().position(|a| *a == "--effectcraft-transport") else {
-        return Ok(None);
-    };
-    let value = rest
-        .get(pos + 1)
-        .cloned()
-        .ok_or_else(|| format!(
-            "missing value: `debug {verb} <input.psd> --effectcraft-transport <subprocess|mcp-stdio|bridge-tcp|fake>`"
-        ))?;
-    let _ = input_path; // keep for future use
-    Ok(Some(value.to_string()))
+) -> Result<(String, Option<EffectcraftTransportConfig>), String> {
+    const VALID_VALUES: &str = "subprocess|mcp-stdio|bridge-tcp|fake";
+    let mut input_path: Option<&str> = None;
+    let mut transport: Option<EffectcraftTransportConfig> = None;
+    let mut i = 0;
+    while i < args.len() {
+        let arg = args[i];
+        if arg == "--effectcraft-transport" {
+            let value = args.get(i + 1).copied().ok_or_else(|| {
+                format!(
+                    "missing value: `debug compositor <input.psd> --effectcraft-transport <{VALID_VALUES}>`"
+                )
+            })?;
+            transport = Some(
+                EffectcraftTransportConfig::parse_cli_value(value, false).map_err(|_| {
+                    format!(
+                        "unrecognized --effectcraft-transport value {value:?} (expected {VALID_VALUES})"
+                    )
+                })?,
+            );
+            i += 2;
+        } else if let Some(value) = arg.strip_prefix("--effectcraft-transport=") {
+            if value.is_empty() {
+                return Err(format!(
+                    "missing value: `debug compositor <input.psd> --effectcraft-transport <{VALID_VALUES}>`"
+                ));
+            }
+            transport = Some(
+                EffectcraftTransportConfig::parse_cli_value(value, false).map_err(|_| {
+                    format!(
+                        "unrecognized --effectcraft-transport value {value:?} (expected {VALID_VALUES})"
+                    )
+                })?,
+            );
+            i += 1;
+        } else if arg.starts_with("--") {
+            return Err(format!("unknown flag: {arg}"));
+        } else if input_path.is_none() {
+            input_path = Some(arg);
+            i += 1;
+        } else {
+            return Err(format!("unexpected argument: {arg}"));
+        }
+    }
+    let path = input_path
+        .ok_or_else(|| "missing input path: `debug compositor <input.psd>`".to_string())?;
+    Ok((path.to_string(), transport))
 }
 
 /// Stage 1: run the scripting aggregate and write `<stem>.manifest.json`
@@ -249,7 +276,7 @@ fn debug_animator(input_path: &str) -> i32 {
 ///
 /// `transport` is the parsed `--effectcraft-transport` value (plan
 /// `d77e51ff` PR7); it overrides `EFFECTCRAFT_TRANSPORT` when `Some`.
-fn debug_compositor(input_path: &str, transport: Option<&str>) -> i32 {
+fn debug_compositor(input_path: &str, transport: Option<EffectcraftTransportConfig>) -> i32 {
     if let code @ 1 = debug_animator(input_path) {
         return code;
     }
@@ -280,22 +307,14 @@ fn debug_compositor(input_path: &str, transport: Option<&str>) -> i32 {
                 return 1;
             }
 
-            let request = psd_compositor::taxonomy_compositor_preparation_vo::CompositorRequestVO::prepare_scene(
-                psd_path,
-                work_dir,
-            );
-            let request = match transport {
-                Some(value) => match EffectcraftTransportConfig::parse_cli_value(value, false) {
-                    Ok(config) => request.with_effectcraft_transport(config),
-                    Err(_) => {
-                        eprintln!(
-                            "debug [compositor] error: unrecognized --effectcraft-transport value {value:?}"
-                        );
-                        return 1;
-                    }
-                },
-                None => request,
-            };
+            let mut request =
+                psd_compositor::taxonomy_compositor_preparation_vo::CompositorRequestVO::prepare_scene(
+                    psd_path,
+                    work_dir,
+                );
+            if let Some(config) = transport {
+                request = request.with_effectcraft_transport(config);
+            }
 
             match orchestrator.execute(request) {
                 Ok(response) => {

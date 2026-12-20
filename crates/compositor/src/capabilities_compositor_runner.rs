@@ -432,12 +432,8 @@ impl CompositorCapability {
             "Creating EffectCraft project",
         );
 
-        let transport = crate::EffectcraftSession::resolve_transport_cli(
-            cli_transport
-                .as_ref()
-                .map(EffectcraftTransportConfig::as_cli_value),
-        );
-        let fake_selected = crate::EffectcraftSession::fake_transport_selected();
+        let transport = crate::EffectcraftSession::resolve_transport_override(cli_transport);
+        let fake_selected = transport == EffectcraftTransportConfig::Fake;
         let session_already_fake = self
             .session
             .lock()

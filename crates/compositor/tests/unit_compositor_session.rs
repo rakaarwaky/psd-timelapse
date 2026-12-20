@@ -263,10 +263,10 @@ fn resolve_transport_cli_precedence() {
                 default,
                 "unrecognized CLI value must fall back to the feature default"
             );
-            // `fake` maps to Subprocess on the public enum.
+            // `fake` resolves to EffectcraftTransportConfig::Fake.
             assert_eq!(
                 EffectcraftSession::resolve_transport_cli(Some("fake")),
-                EffectcraftTransportConfig::Subprocess,
+                EffectcraftTransportConfig::Fake,
             );
         }
         Some(env_value) => {
@@ -281,15 +281,34 @@ fn resolve_transport_cli_precedence() {
             match env_value {
                 "mcp-stdio" => assert_eq!(env_resolved, EffectcraftTransportConfig::McpStdio),
                 "bridge-tcp" => assert_eq!(env_resolved, EffectcraftTransportConfig::BridgeTcp),
-                "subprocess" | "fake" => {
-                    assert_eq!(env_resolved, EffectcraftTransportConfig::Subprocess)
-                }
+                "subprocess" => assert_eq!(env_resolved, EffectcraftTransportConfig::Subprocess),
+                "fake" => assert_eq!(env_resolved, EffectcraftTransportConfig::Fake),
                 _ => {
                     assert_eq!(env_resolved, default)
                 }
             }
         }
     }
+}
+
+#[test]
+fn resolve_transport_override_precedence() {
+    for config in [
+        EffectcraftTransportConfig::Subprocess,
+        EffectcraftTransportConfig::McpStdio,
+        EffectcraftTransportConfig::BridgeTcp,
+        EffectcraftTransportConfig::Fake,
+    ] {
+        assert_eq!(
+            EffectcraftSession::resolve_transport_override(Some(config)),
+            config,
+            "CLI override {config:?} must win regardless of env or feature default"
+        );
+    }
+    assert_eq!(
+        EffectcraftSession::resolve_transport_override(None),
+        EffectcraftSession::resolve_transport(),
+    );
 }
 
 #[test]
@@ -338,14 +357,11 @@ fn resolve_transport_env_matrix() {
                 "EFFECTCRAFT_TRANSPORT={value:?} must resolve to BridgeTcp"
             );
         }
-        // PR6: `fake` resolves to `Subprocess` on the public config enum
-        // (the Fake variant is test-only) but selects the in-memory
-        // transport via `fake_transport_selected()`.
         Some(value) if value == "fake" || value == r#""fake""# => {
             assert_eq!(
                 EffectcraftSession::resolve_transport(),
-                EffectcraftTransportConfig::Subprocess,
-                "EFFECTCRAFT_TRANSPORT=fake must resolve to Subprocess on the public enum"
+                EffectcraftTransportConfig::Fake,
+                "EFFECTCRAFT_TRANSPORT=fake must resolve to Fake"
             );
             assert!(
                 EffectcraftSession::fake_transport_selected(),
@@ -374,19 +390,21 @@ fn resolve_transport_bare_value_from_env() {
     };
     let bare = raw.trim().trim_matches('"');
     match bare {
-        "subprocess" | "fake" => {
-            // PR6: `fake` resolves to `Subprocess` on the public enum and
-            // is detected separately by `fake_transport_selected()`.
+        "subprocess" => {
             assert_eq!(
                 EffectcraftSession::resolve_transport(),
                 EffectcraftTransportConfig::Subprocess,
-                "EFFECTCRAFT_TRANSPORT={raw:?} must resolve to Subprocess on the public enum"
+                "EFFECTCRAFT_TRANSPORT={raw:?} must resolve to Subprocess"
             );
+            assert!(!EffectcraftSession::fake_transport_selected());
+        }
+        "fake" => {
             assert_eq!(
-                EffectcraftSession::fake_transport_selected(),
-                bare == "fake",
-                "fake detection must track EFFECTCRAFT_TRANSPORT={raw:?}"
+                EffectcraftSession::resolve_transport(),
+                EffectcraftTransportConfig::Fake,
+                "EFFECTCRAFT_TRANSPORT={raw:?} must resolve to Fake"
             );
+            assert!(EffectcraftSession::fake_transport_selected());
         }
         "mcp-stdio" => {
             assert_eq!(
@@ -647,6 +665,50 @@ fn subprocess_prepare_scene_default_path_exercised() {
     assert!(
         scene.ecproj_path.is_file(),
         "Subprocess path must persist the .ecproj: {:?}",
+        scene.ecproj_path
+    );
+}
+
+#[test]
+fn request_vo_with_effectcraft_transport_fake_drives_prepare_scene() {
+    assert!(
+        CompositorRequestVO::default()
+            .effectcraft_transport
+            .is_none()
+    );
+
+    let fixture = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join("fixtures")
+        .join("fixture-simple.psd");
+    let dir = tempfile::tempdir().expect("tempdir");
+
+    // Default container (no with_fake_transport()): `with_effectcraft_transport(Fake)`
+    // must route PrepareScene through Fake transport without spawning effectcraft-cli.
+    let container = CompositorContainer::new().with_aggregates(
+        Arc::new(build_scripting_orchestrator(
+            Arc::new(CapabilitiesPsdAdapter::new()),
+            Arc::new(CapabilitiesLayerClassifier::new()),
+            Arc::new(CapabilitiesTimelineCalculator::new()),
+            Arc::new(CapabilitiesManifestWriter::new()),
+        )),
+        Arc::new(build_animator_orchestrator(None, None, None)),
+    );
+    let agg = Arc::clone(container.orchestrator().expect("orchestrator wired"));
+    let request = CompositorRequestVO::prepare_scene(fixture, dir.path().to_path_buf())
+        .with_effectcraft_transport(EffectcraftTransportConfig::Fake);
+    assert_eq!(
+        request.effectcraft_transport,
+        Some(EffectcraftTransportConfig::Fake)
+    );
+
+    let response = agg
+        .execute(request)
+        .expect("PrepareScene with EffectcraftTransportConfig::Fake must succeed");
+    let scene = response.scene.expect("scene in response");
+    assert!(
+        scene.ecproj_path.is_file(),
+        "Fake transport via CompositorRequestVO must persist .ecproj: {:?}",
         scene.ecproj_path
     );
 }

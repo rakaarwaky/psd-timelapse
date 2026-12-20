@@ -123,8 +123,9 @@ pub struct CompositorRequestVO {
     pub background: Option<String>,
     /// EffectCraft transport selection override from the CLI
     /// `--effectcraft-transport` flag (plan `d77e51ff` PR7). When set,
-    /// overrides `EFFECTCRAFT_TRANSPORT` env var; when absent, falls
-    /// back to the feature-gated compile-time default.
+    /// overrides `EFFECTCRAFT_TRANSPORT` env var and the feature-gated
+    /// compile-time default; when absent, falls back to
+    /// `EFFECTCRAFT_TRANSPORT` then the feature-gated default.
     pub effectcraft_transport: Option<EffectcraftTransportConfig>,
     /// Progress callback for `SetProgressCallback`.
     pub progress_callback: Option<ProgressCallback>,

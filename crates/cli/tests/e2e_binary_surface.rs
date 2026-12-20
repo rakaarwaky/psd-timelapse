@@ -58,9 +58,205 @@ fn job_cancel_help_shows_usage() {
     assert!(String::from_utf8_lossy(&output.stderr).contains("job cancel <job_id>"));
 }
 
+fn run_with_env(args: &[&str], env_transport: Option<&str>) -> std::process::Output {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_psd-timelapse"));
+    cmd.args(args);
+    match env_transport {
+        Some(val) => {
+            cmd.env("EFFECTCRAFT_TRANSPORT", val);
+        }
+        None => {
+            cmd.env_remove("EFFECTCRAFT_TRANSPORT");
+        }
+    }
+    cmd.output().expect("run CLI")
+}
+
+fn temp_fixture_copy(tag: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+    let dir = std::env::temp_dir().join(format!("psd-cli-e2e-{}-{tag}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let src = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join("fixtures")
+        .join("fixture-simple.psd");
+    let dst = dir.join("fixture-simple.psd");
+    std::fs::copy(&src, &dst).expect("copy fixture");
+    (dir, dst)
+}
+
 #[test]
 fn job_status_help_via_dash_h_shows_usage() {
     let output = run(&["job", "status", "-h"]);
     assert!(output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("job status <job_id>"));
+}
+
+#[test]
+fn help_advertises_debug_compositor_effectcraft_transport() {
+    let output = run(&["--help"]);
+    assert!(output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains(
+            "debug compositor <input.psd> [--effectcraft-transport <subprocess|mcp-stdio|bridge-tcp|fake>]"
+        ),
+        "help must advertise --effectcraft-transport: {stderr}"
+    );
+}
+
+#[test]
+fn debug_compositor_missing_transport_value_exits_1() {
+    for args in [
+        &["debug", "compositor", "foo.psd", "--effectcraft-transport"][..],
+        &["debug", "compositor", "foo.psd", "--effectcraft-transport="][..],
+    ] {
+        let output = run(args);
+        assert!(!output.status.success());
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("missing value")
+                && stderr.contains("subprocess|mcp-stdio|bridge-tcp|fake"),
+            "missing value error must mention valid options: {stderr}"
+        );
+    }
+}
+
+#[test]
+fn debug_compositor_invalid_transport_fails_before_scripting() {
+    let (dir, psd) = temp_fixture_copy("invalid-before-scripting");
+    let psd_str = psd.to_string_lossy().into_owned();
+    let output = run_with_env(
+        &[
+            "debug",
+            "compositor",
+            &psd_str,
+            "--effectcraft-transport",
+            "bogus",
+        ],
+        None,
+    );
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("unrecognized --effectcraft-transport value \"bogus\"")
+            && stderr.contains("subprocess|mcp-stdio|bridge-tcp|fake"),
+        "invalid value error must mention valid options: {stderr}"
+    );
+    assert!(
+        !psd.with_extension("manifest.json").exists(),
+        "invalid --effectcraft-transport must fail before scripting writes manifest.json"
+    );
+    assert!(
+        !dir.join(".psd-timelapse-debug").exists(),
+        "invalid --effectcraft-transport must fail before animator creates .psd-timelapse-debug"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn debug_compositor_fake_cli_flag_and_equals_syntax_succeed_without_env() {
+    for (tag, flag_before) in [("space-after", false), ("eq-before", true)] {
+        let (dir, psd) = temp_fixture_copy(tag);
+        let psd_str = psd.to_string_lossy().into_owned();
+        let output = if flag_before {
+            run_with_env(
+                &[
+                    "debug",
+                    "compositor",
+                    "--effectcraft-transport=fake",
+                    &psd_str,
+                ],
+                None,
+            )
+        } else {
+            run_with_env(
+                &[
+                    "debug",
+                    "compositor",
+                    &psd_str,
+                    "--effectcraft-transport",
+                    "fake",
+                ],
+                None,
+            )
+        };
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            output.status.success(),
+            "debug compositor with fake transport ({tag}) must succeed: {stderr}"
+        );
+        assert!(
+            dir.join(".psd-timelapse-debug")
+                .join("psd-timelapse.ecproj")
+                .is_file(),
+            "fake transport must write .ecproj"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[test]
+fn debug_compositor_cli_overrides_env_precedence() {
+    // 1. Env=fake with no CLI flag -> uses Fake and succeeds.
+    {
+        let (dir, psd) = temp_fixture_copy("env-fake");
+        let psd_str = psd.to_string_lossy().into_owned();
+        let output = run_with_env(&["debug", "compositor", &psd_str], Some("fake"));
+        assert!(
+            output.status.success(),
+            "EFFECTCRAFT_TRANSPORT=fake with no CLI flag must succeed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // 2. Env=subprocess with CLI=fake -> CLI wins, uses Fake and succeeds.
+    {
+        let (dir, psd) = temp_fixture_copy("cli-fake-over-env-sub");
+        let psd_str = psd.to_string_lossy().into_owned();
+        let output = run_with_env(
+            &[
+                "debug",
+                "compositor",
+                &psd_str,
+                "--effectcraft-transport",
+                "fake",
+            ],
+            Some("subprocess"),
+        );
+        assert!(
+            output.status.success(),
+            "CLI fake must override EFFECTCRAFT_TRANSPORT=subprocess: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // 3. Env=fake with CLI=mcp-stdio -> CLI wins, does NOT use Fake.
+    //    (When effectcraft-cli is absent on PATH, McpStdio spawn fails; when present, it runs McpStdio.)
+    {
+        let (dir, psd) = temp_fixture_copy("cli-mcp-over-env-fake");
+        let psd_str = psd.to_string_lossy().into_owned();
+        let has_cli = std::env::var_os("PATH")
+            .map(|p| std::env::split_paths(&p).any(|d| d.join("effectcraft-cli").is_file()))
+            .unwrap_or(false);
+        let output = run_with_env(
+            &[
+                "debug",
+                "compositor",
+                &psd_str,
+                "--effectcraft-transport",
+                "mcp-stdio",
+            ],
+            Some("fake"),
+        );
+        if !has_cli {
+            assert!(
+                !output.status.success(),
+                "CLI mcp-stdio must override EFFECTCRAFT_TRANSPORT=fake and not silently use Fake"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
