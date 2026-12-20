@@ -75,8 +75,8 @@ fn job_render_help_shows_usage() {
     let output = run(&["job", "render", "--help"]);
     assert!(output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("job render <job_id> [--format <mp4|png-sequence>]"));
-    assert!(stderr.contains("png-sequence"));
+    assert!(stderr.contains("job render <job_id> [--format mp4|png]"));
+    assert!(stderr.contains("png"));
     assert!(stderr.contains("mp4"));
 }
 
@@ -95,7 +95,7 @@ fn job_bare_help_and_dash_h_return_zero_with_subcommand_summary() {
             "help summary must list subcommands: {stderr}"
         );
         assert!(
-            stderr.contains("[--format <mp4|png-sequence>]"),
+            stderr.contains("[--format mp4|png]"),
             "help summary must advertise --format: {stderr}"
         );
     }
@@ -250,7 +250,7 @@ fn help_advertises_debug_compositor_effectcraft_transport() {
         "top-level help must advertise the job subcommands: {stderr}"
     );
     assert!(
-        stderr.contains("--format mp4|png-sequence"),
+        stderr.contains("--format mp4|png"),
         "top-level help must mention the render formats: {stderr}"
     );
 }

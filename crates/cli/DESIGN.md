@@ -18,7 +18,7 @@ The CLI surface is a deterministic Rust binary (`psd-timelapse`) that parses pro
 | Job verb | Usage | Behavior |
 |----------|-------|----------|
 | `run` | `job run <input.psd>` | queues a new render job |
-| `render` | `job render <job_id> [--format <mp4\|png-sequence>]` | renders a queued job via `effectcraft-cli`; `--format` defaults to `mp4`; `png-sequence` writes frames under `<output_dir>/frames/` |
+| `render` | `job render <job_id> [--format mp4\|png]` | renders a queued job via `effectcraft-cli`; `--format` defaults to `mp4`; `png` writes frames under `<output_dir>/frames/` |
 | `list` | `job list` | lists all known jobs |
 | `status` | `job status <job_id>` | live telemetry for a job |
 | `cancel` | `job cancel <job_id>` | cancels a queued or running job |
@@ -50,7 +50,7 @@ The CLI surface is a deterministic Rust binary (`psd-timelapse`) that parses pro
 
 | Variant | Use case | Token | Value |
 |---------|----------|-------|-------|
-| Job run created | `job <id> queued\n  input:  <path>\n  output: <path>\n  next:   psd-timelapse job render <id> [--format mp4\|png-sequence]` | `out.job.run` | four lines, indent 2 spaces |
+| Job run created | `job <id> queued\n  input:  <path>\n  output: <path>\n  next:   psd-timelapse job render <id> [--format mp4\|png]` | `out.job.run` | four lines, indent 2 spaces |
 | Job rendered | `job <id> rendered -> <path>` | `out.job.render` | single line |
 | Job list | `<id>  <status>  <input>` | `out.job.list` | three columns, status padded to 10 chars |
 | Job status | `job <id>  stage=<stage>  progress=<N>%` | `out.job.status` | single line, key=value pairs |

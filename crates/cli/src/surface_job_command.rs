@@ -59,7 +59,7 @@ fn render_response(response: JobResponseVO) {
                     "job {} queued\n",
                     "  input:  {}\n",
                     "  output: {}\n",
-                    "  next:   psd-timelapse job render {} [--format mp4|png-sequence]",
+                    "  next:   psd-timelapse job render {} [--format mp4|png]",
                 ),
                 run.job_id, run.input_path.0, run.output_path.0, run.job_id,
             );
@@ -173,7 +173,7 @@ pub fn parse_job_args(args: &[&str]) -> Result<JobRequestVO, CliError> {
     verb.to_request()
 }
 
-/// Parse `job render <job_id> [--format <mp4|png-sequence>]` arguments.
+/// Parse `job render <job_id> [--format mp4|png]` arguments.
 ///
 /// Duplicate `--format` flags are rejected.
 fn parse_render_args(rest: &[&str]) -> Result<JobVerb, CliError> {
@@ -226,7 +226,7 @@ fn parse_render_args(rest: &[&str]) -> Result<JobVerb, CliError> {
 /// Build the `CliError` for a missing `--format` value.
 fn missing_format_value() -> CliError {
     CliError::InvalidArgument(ErrorMessage::new(
-        "missing value for --format (expected mp4|png-sequence)",
+        "missing value for --format (expected mp4|png)",
     ))
 }
 
@@ -241,11 +241,11 @@ fn parse_job_id(arg: Option<&&str>) -> Result<JobId, CliError> {
 fn verb_usage(verb: &str) -> &'static str {
     match verb {
         "render" => concat!(
-            "job render <job_id> [--format <mp4|png-sequence>]\n\n",
+            "job render <job_id> [--format mp4|png]\n\n",
             "Renders a queued job via effectcraft-cli.\n",
             "Formats:\n",
-            "  mp4           H.264 MP4 video (default)\n",
-            "  png-sequence  PNG frame sequence under <output_dir>/frames/",
+            "  mp4   H.264 MP4 video (default)\n",
+            "  png   PNG frame sequence under <output_dir>/frames/",
         ),
         "list" => "job list\n\nLists all known jobs (queued and completed).",
         "status" => "job status <job_id>\n\nShows live telemetry (stage and progress) for a job.",
@@ -263,11 +263,11 @@ fn job_subcommand_summary() -> &'static str {
     concat!(
         "job <run|render|list|status|cancel>\n\n",
         "Subcommands:\n",
-        "  run <input.psd>                                  Queue a new render job\n",
-        "  render <job_id> [--format <mp4|png-sequence>]    Render a queued job\n",
-        "  list                                             List all known jobs\n",
-        "  status <job_id>                                  Live telemetry for a job\n",
-        "  cancel <job_id>                                  Cancel a queued or running job\n\n",
+        "  run <input.psd>                       Queue a new render job\n",
+        "  render <job_id> [--format mp4|png]    Render a queued job\n",
+        "  list                                  List all known jobs\n",
+        "  status <job_id>                       Live telemetry for a job\n",
+        "  cancel <job_id>                       Cancel a queued or running job\n\n",
         "Run `psd-timelapse job <subcommand> --help` for subcommand help.",
     )
 }
