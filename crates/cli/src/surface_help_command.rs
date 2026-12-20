@@ -12,7 +12,8 @@ pub fn run_help() -> i32 {
            init                            prepare workspace (.gitignore + .psd symlink)\n\
            debug scripting  <input.psd>    run scripting stage (manifest)\n\
            debug animator   <input.psd>    run scripting + animator (camera/brush/drag manifests)\n\
-           debug compositor <input.psd>    run scripting + animator + compositor (.ecproj)\n\
+           debug compositor <input.psd> [--effectcraft-transport <subprocess|mcp-stdio|bridge-tcp|fake>]\n\
+                                           run scripting + animator + compositor (.ecproj)\n\
            help                            show this help"
     );
     0

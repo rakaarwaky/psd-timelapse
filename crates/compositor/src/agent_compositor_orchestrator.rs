@@ -53,7 +53,12 @@ impl CompositorAggregate for CompositorOrchestrator {
                         "PREPARE_SCENE requires psd_path and work_dir on the request".to_owned(),
                     )
                 })?;
-                let scene = cap.prepare_scene(psd_path, work_dir, request.background.as_deref())?;
+                let scene = cap.prepare_scene(
+                    psd_path,
+                    work_dir,
+                    request.background.as_deref(),
+                    request.effectcraft_transport,
+                )?;
                 Ok(CompositorResponseVO::new(request.operation)
                     .with_scene(scene)
                     .with_stage(cap.stage()))
@@ -164,9 +169,12 @@ impl CompositorOrchestrator {
         psd_path: &std::path::Path,
         work_dir: &std::path::Path,
         background: Option<&str>,
+        effectcraft_transport: Option<
+            psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig,
+        >,
     ) -> Result<CompositedSceneVO, CompositorDomainError> {
         self.capability
-            .prepare_scene(psd_path, work_dir, background)
+            .prepare_scene(psd_path, work_dir, background, effectcraft_transport)
     }
 
     /// Yield immutable frame descriptors on demand in monotonic order.

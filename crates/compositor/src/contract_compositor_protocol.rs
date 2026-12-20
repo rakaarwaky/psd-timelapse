@@ -44,6 +44,7 @@ pub trait ICompositorProtocol: Send + Sync {
         psd_path: &std::path::Path,
         work_dir: &std::path::Path,
         background: Option<&str>,
+        effectcraft_transport: Option<EffectcraftTransportConfig>,
     ) -> Result<CompositedSceneVO, CompositorDomainError>;
 
     /// Yield immutable frame descriptors on demand in monotonic order.
@@ -272,6 +273,9 @@ pub trait ICompositorEffectcraftCameraProtocol: Send + Sync {
 pub trait ICompositorEffectcraftSessionProtocol: Send {
     /// Connect a session, resolving the transport from `config` and
     /// recording the bridge `addr`/`token` when applicable.
+    ///
+    /// For `BridgeTcp`, pass the bridge host/port and token; for
+    /// `Subprocess` and `McpStdio`, pass `None` (values are ignored).
     fn connect(
         &mut self,
         config: EffectcraftTransportConfig,
@@ -300,6 +304,23 @@ pub trait ICompositorEffectcraftSessionProtocol: Send {
 
     /// Disconnect and release all transport resources.
     fn close(&mut self) -> Result<(), CompositorDomainError>;
+
+    /// Restore a PSD layer's anchor/position from an imported composition
+    /// into the main layer. Session-style port of
+    /// `set_layer_anchor_from_imported` (Subprocess importer); unresolvable
+    /// ids skip, per-value errors tolerated.
+    fn restore_layer_anchor(
+        &mut self,
+        imported_comp_id: u64,
+        layer_index: usize,
+        main_layer_id: u32,
+    );
+
+    /// Import the shared brush overlay asset and enable its 3D / motion-blur
+    /// switches; returns the created layer id.
+    fn import_brush_overlay(
+        &mut self,
+    ) -> Result<crate::taxonomy_compositor_vo::LayerId, CompositorDomainError>;
 }
 
 /// EffectCraft mask reveal: rounded-rectangle (capsule) brush reveal.

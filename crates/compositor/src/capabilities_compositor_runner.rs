@@ -22,6 +22,7 @@ use psd_animator::taxonomy_animator_request::AnimatorRequestVO;
 use psd_scripting::contract_scripting_aggregate::ScriptingAggregate;
 use psd_scripting::taxonomy_scripting_request::{ScriptingOperationVO, ScriptingRequestVO};
 use psd_shared::taxonomy_common_vo::FilePath;
+use psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig;
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 use psd_shared::taxonomy_pipeline_state_error::PipelineCancelledError;
 use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage};
@@ -29,8 +30,8 @@ use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage};
 use crate::contract_compositor_protocol::{
     ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftCameraProtocol,
     ICompositorEffectcraftDragKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
-    ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
-    ICompositorProtocol,
+    ICompositorEffectcraftSessionProtocol, ICompositorEffectcraftSetupProtocol,
+    ICompositorEffectcraftTimelineProtocol, ICompositorProtocol,
 };
 use crate::taxonomy_compositor_error::{
     CompositorDomainError, CompositorError, RunReservationError,
@@ -39,7 +40,12 @@ use crate::taxonomy_compositor_preparation_vo::ProgressCallback;
 use crate::taxonomy_compositor_scene_vo::{SceneFrame, SceneLayer};
 use crate::taxonomy_compositor_vo::{
     BuildSceneVoParams, CanvasRect, CompositedSceneVO, CompositorCapabilityParams,
-    ScreenSpaceTransform,
+    ScreenSpaceTransform, SessionPreparationParams,
+};
+use crate::utility_effectcraft_runner::{
+    keyframe_scalar_params, layer_manifest_key, parse_effectcraft_layer_id,
+    session_apply_camera_manifest, session_apply_vec3_keyframe, session_comp_new_params,
+    session_timing_params,
 };
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
@@ -77,6 +83,16 @@ pub struct CompositorCapability {
     ec_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
     ec_brush: Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol>,
     ec_drag: Arc<dyn ICompositorEffectcraftDragKeyframeProtocol>,
+    /// Per-run persistent EffectCraft session (plan `d77e51ff` PR5/PR8).
+    ///
+    /// `Default` (not connected) keeps `new()` backwards-compatible; the
+    /// composition root injects a live session via `with_session`. Default
+    /// transport is `McpStdio` (persistent); `Subprocess` (per-capability
+    /// protocols) is used on explicit selection or automatic fallback when
+    /// persistent `connect()` fails.
+    /// Deviates from plan d77e51ff "No mutex" — protocol method is &self;
+    /// remove only when the signature can become &mut (post-PR8).
+    session: Mutex<crate::EffectcraftSession>,
     state: Mutex<CompositorRunState>,
 }
 
@@ -111,9 +127,10 @@ impl ICompositorProtocol for CompositorCapability {
         psd_path: &Path,
         work_dir: &Path,
         _background: Option<&str>,
+        effectcraft_transport: Option<EffectcraftTransportConfig>,
     ) -> Result<CompositedSceneVO, CompositorDomainError> {
         let _guard = self.acquire_run(true)?;
-        self.execute_preparation(psd_path, work_dir)
+        self.execute_preparation(psd_path, work_dir, effectcraft_transport)
     }
 
     fn iter_frames(
@@ -162,8 +179,20 @@ impl CompositorCapability {
             ec_camera: params.ec_camera,
             ec_brush: params.ec_brush,
             ec_drag: params.ec_drag,
+            session: Mutex::new(crate::EffectcraftSession::default()),
             state: Mutex::new(CompositorRunState::default()),
         }
+    }
+
+    /// Attach the persistent EffectCraft session owned by the composition
+    /// root (plan `d77e51ff` § Container wiring). The session is
+    /// unconnected here; `execute_preparation` connects and closes it per
+    /// run when the resolved transport is persistent.
+    pub fn with_session(self, session: crate::EffectcraftSession) -> Self {
+        if let Ok(mut guard) = self.session.lock() {
+            *guard = session;
+        }
+        self
     }
 
     /// Build a single frame descriptor for lazy streaming.
@@ -347,6 +376,7 @@ impl CompositorCapability {
         &self,
         psd_path: &Path,
         work_dir: &Path,
+        cli_transport: Option<EffectcraftTransportConfig>,
     ) -> Result<CompositedSceneVO, CompositorDomainError> {
         let source_path = Self::validate_psd_source(psd_path)?;
 
@@ -400,103 +430,125 @@ impl CompositorCapability {
             total_frames_u64,
             "Creating EffectCraft project",
         );
-        self.ec_setup.create_effectcraft_comp(
-            &ecproj_path,
-            fps_f64 as u32,
-            duration_sec,
-            &source_path,
+
+        let transport = crate::EffectcraftSession::resolve_transport_override(cli_transport);
+        let use_persistent = self.try_drive_persistent_session(
+            transport,
+            SessionPreparationParams {
+                ecproj_path: &ecproj_path,
+                source_path: &source_path,
+                fps_f64,
+                duration_sec,
+                total_frames: total_frames_u64,
+                manifest_layers: &manifest_layers,
+                camera_manifest_path: &camera_manifest_path,
+                brush_manifest_path: &brush_manifest_path,
+                drag_manifest_path: &drag_manifest_path,
+            },
         )?;
-        self.ensure_not_cancelled()?;
 
-        self.emit_progress(
-            PipelineStage::Compositing,
-            1,
-            total_frames_u64,
-            "Importing PSD layers",
-        );
-        let layer_mapping = self
-            .ec_importer
-            .import_psd_layers(&ecproj_path, &source_path)?;
-        self.ensure_not_cancelled()?;
+        if !use_persistent {
+            // Subprocess (explicit selection or automatic fallback when
+            // persistent connect fails): unchanged per-capability protocol
+            // invocation, one `effectcraft-cli` process per call.
+            self.ec_setup.create_effectcraft_comp(
+                &ecproj_path,
+                fps_f64 as u32,
+                duration_sec,
+                &source_path,
+            )?;
+            self.ensure_not_cancelled()?;
 
-        self.emit_progress(
-            PipelineStage::Compositing,
-            2,
-            total_frames_u64,
-            "Applying layer timing",
-        );
-        for layer_value in &manifest_layers {
-            let layer_id = layer_value
-                .get("id")
-                .and_then(|v| v.as_str())
-                .unwrap_or_default();
-            let visible_range = layer_value.get("visible_range").and_then(|v| v.as_array());
-            let start_frame = visible_range
-                .and_then(|r| r.first())
-                .and_then(|v| v.as_u64())
-                .unwrap_or(0);
-            let end_frame = visible_range
-                .and_then(|r| r.get(1))
-                .and_then(|v| v.as_u64())
-                .unwrap_or(total_frames_u64 - 1);
-            if let Some(ec_layer_id) = layer_mapping.get(layer_id) {
-                self.ec_timeline.apply_timeline(
+            self.emit_progress(
+                PipelineStage::Compositing,
+                1,
+                total_frames_u64,
+                "Importing PSD layers",
+            );
+            let layer_mapping = self
+                .ec_importer
+                .import_psd_layers(&ecproj_path, &source_path)?;
+            self.ensure_not_cancelled()?;
+
+            self.emit_progress(
+                PipelineStage::Compositing,
+                2,
+                total_frames_u64,
+                "Applying layer timing",
+            );
+            for layer_value in &manifest_layers {
+                let layer_id = layer_value
+                    .get("id")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default();
+                let visible_range = layer_value.get("visible_range").and_then(|v| v.as_array());
+                let start_frame = visible_range
+                    .and_then(|r| r.first())
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0);
+                let end_frame = visible_range
+                    .and_then(|r| r.get(1))
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(total_frames_u64 - 1);
+                if let Some(ec_layer_id) = layer_mapping.get(layer_id) {
+                    self.ec_timeline.apply_timeline(
+                        &ecproj_path,
+                        &ec_layer_id.to_string(),
+                        start_frame as f64 / fps_f64,
+                        (end_frame + 1) as f64 / fps_f64,
+                        duration_sec,
+                    )?;
+                }
+            }
+            self.ensure_not_cancelled()?;
+
+            self.emit_progress(
+                PipelineStage::Compositing,
+                3,
+                total_frames_u64,
+                "Applying keyframes",
+            );
+            if drag_manifest_path.is_file() {
+                self.ec_drag.apply_drag_keyframes(
                     &ecproj_path,
-                    &ec_layer_id.to_string(),
-                    start_frame as f64 / fps_f64,
-                    (end_frame + 1) as f64 / fps_f64,
-                    duration_sec,
+                    &layer_mapping,
+                    &drag_manifest_path,
+                    fps_f64,
                 )?;
             }
-        }
-        self.ensure_not_cancelled()?;
+            if brush_manifest_path.is_file() {
+                self.ec_brush.apply_brush_keyframes(
+                    &ecproj_path,
+                    &*self.ec_importer,
+                    &brush_manifest_path,
+                    fps_f64,
+                )?;
+            }
 
-        self.emit_progress(
-            PipelineStage::Compositing,
-            3,
-            total_frames_u64,
-            "Applying keyframes",
-        );
-        if drag_manifest_path.is_file() {
-            self.ec_drag.apply_drag_keyframes(
-                &ecproj_path,
-                &layer_mapping,
-                &drag_manifest_path,
-                fps_f64,
-            )?;
-        }
-        if brush_manifest_path.is_file() {
-            self.ec_brush.apply_brush_keyframes(
-                &ecproj_path,
-                &*self.ec_importer,
-                &brush_manifest_path,
-                fps_f64,
-            )?;
-        }
+            self.emit_progress(
+                PipelineStage::Compositing,
+                4,
+                total_frames_u64,
+                "Applying camera",
+            );
+            if camera_manifest_path.is_file() {
+                let camera_id = self.ec_camera.add_camera(&ecproj_path)?;
+                self.ec_camera.apply_camera_keyframes_from_manifest(
+                    &ecproj_path,
+                    camera_id,
+                    &camera_manifest_path,
+                    fps_f64,
+                )?;
+            }
 
-        self.emit_progress(
-            PipelineStage::Compositing,
-            4,
-            total_frames_u64,
-            "Applying camera",
-        );
-        if camera_manifest_path.is_file() {
-            let camera_id = self.ec_camera.add_camera(&ecproj_path)?;
-            self.ec_camera.apply_camera_keyframes_from_manifest(
-                &ecproj_path,
-                camera_id,
-                &camera_manifest_path,
-                fps_f64,
-            )?;
+            self.emit_progress(
+                PipelineStage::Compositing,
+                5,
+                total_frames_u64,
+                "Saving EffectCraft composition",
+            );
+            self.ec_setup.save_project(&ecproj_path)?;
         }
-
-        self.emit_progress(
-            PipelineStage::Compositing,
-            5,
-            total_frames_u64,
-            "Saving EffectCraft composition",
-        );
-        self.ec_setup.save_project(&ecproj_path)?;
         self.ensure_not_cancelled()?;
 
         let scene = Self::build_scene_vo(BuildSceneVoParams {
@@ -513,5 +565,391 @@ impl CompositorCapability {
             .validate()
             .map_err(CompositorDomainError::Validation)?;
         Ok(scene)
+    }
+
+    /// Attempt to connect and drive the persistent EffectCraft session.
+    ///
+    /// Returns `Ok(true)` if the persistent path (Fake, McpStdio, or
+    /// BridgeTcp) ran, or `Ok(false)` if `Subprocess` should run (either
+    /// explicitly selected or via fallback when persistent `connect()` fails).
+    fn try_drive_persistent_session(
+        &self,
+        transport: EffectcraftTransportConfig,
+        params: SessionPreparationParams<'_>,
+    ) -> Result<bool, CompositorDomainError> {
+        let mut session = self.session.lock().map_err(|_| {
+            CompositorDomainError::Compositor(CompositorError::new(
+                "EffectCraft session lock poisoned",
+            ))
+        })?;
+        if transport == EffectcraftTransportConfig::Fake {
+            // Swap in the in-memory session (test-only code path,
+            // plan d77e51ff PR6); `connect` stays a no-op on Fake.
+            *session = crate::EffectcraftSession::with_fake_transport();
+        } else if session.transport() != crate::EffectcraftTransport::Fake {
+            if !matches!(
+                transport,
+                EffectcraftTransportConfig::McpStdio | EffectcraftTransportConfig::BridgeTcp
+            ) {
+                // Explicit `Subprocess` selection: per-capability path.
+                return Ok(false);
+            }
+            let bridge_addr = (transport == EffectcraftTransportConfig::BridgeTcp)
+                .then(|| {
+                    std::env::var_os("EFFECTCRAFT_BRIDGE_ADDR")
+                        .map(|a| a.into_string())
+                        .into_iter()
+                        .flatten()
+                        .find(|a| !a.is_empty())
+                })
+                .flatten();
+            let bridge_token = std::env::var_os("EFFECTCRAFT_CONTROL_TOKEN")
+                .map(|t| t.into_string())
+                .into_iter()
+                .flatten()
+                .find(|t| !t.is_empty());
+            if let Err(err) =
+                session.connect(transport, bridge_addr.as_deref(), bridge_token.as_deref())
+            {
+                tracing::warn!(
+                    "EffectCraft {transport:?} connect failed ({err}); falling back to Subprocess"
+                );
+                return Ok(false);
+            }
+        }
+        // Best-effort `close()` on any mid-drive error so a failed run
+        // never leaks the spawned MCP child; the success path's trailing
+        // `close()` is idempotent (a second close is a no-op).
+        if let Err(err) = Self::drive_session_preparation(&mut *session, self, params) {
+            let _ = session.close();
+            return Err(err);
+        }
+        Ok(true)
+    }
+
+    /// Drive the EffectCraft pipeline over the persistent session
+    /// (McpStdio / BridgeTcp): setup, import, per-layer timing, keyframes,
+    /// camera, then one `save` (plan `d77e51ff` PR5 — replaces the
+    /// per-call subprocess round-trips). The session was connected by
+    /// `execute_preparation` before this runs.
+    fn drive_session_preparation(
+        session: &mut dyn ICompositorEffectcraftSessionProtocol,
+        runner: &Self,
+        params: SessionPreparationParams<'_>,
+    ) -> Result<(), CompositorDomainError> {
+        let ecproj_path = params.ecproj_path;
+        let source_path = params.source_path;
+        let fps_f64 = params.fps_f64;
+        let duration_sec = params.duration_sec;
+        let manifest_layers = params.manifest_layers;
+        let camera_manifest_path = params.camera_manifest_path;
+        let brush_manifest_path = params.brush_manifest_path;
+        let drag_manifest_path = params.drag_manifest_path;
+        use serde_json::{Value, json};
+
+        // Setup: fresh project + 1080×1920 vertical comp, mirroring the
+        // Subprocess `create_effectcraft_comp` step (setup.rs).
+        let comp_name = format!(
+            "PSD Timelapse {}",
+            source_path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("untitled")
+        );
+        session.exec(
+            "comp.new",
+            session_comp_new_params(&comp_name, fps_f64, duration_sec),
+        )?;
+        session.exec(
+            "comp.settings",
+            json!({
+                "comp": comp_name,
+                "motionBlurSamples": 16,
+                "renderer": "advanced3D",
+            }),
+        )?;
+        session.exec(
+            "comp.setSwitch",
+            json!({"comp": comp_name, "switch": "motionBlur", "value": true}),
+        )?;
+        session.exec("comp.open", json!({"comp": comp_name}))?;
+
+        runner.ensure_not_cancelled()?;
+
+        // Import: PSD layers + shared overlay assets.
+        let import_res = session.exec(
+            "file.import",
+            json!({
+                "paths": [source_path.display().to_string()],
+                "importAs": "compositionLayerSizes",
+                "addToComp": false,
+            }),
+        )?;
+        let comp_id = import_res
+            .get("comps")
+            .and_then(|v| v.as_array())
+            .and_then(|a| a.first())
+            .and_then(|v| v.as_u64())
+            .ok_or_else(|| {
+                CompositorDomainError::Validation(
+                    "PSD import returned no composition ID".to_owned(),
+                )
+            })?;
+        session.exec("comp.open", json!({"comp": comp_id}))?;
+        let info = session.info()?;
+        let psd_layer_names: Vec<String> = info
+            .get("activeComp")
+            .and_then(|v| v.get("layers"))
+            .and_then(|v| v.as_array())
+            .ok_or_else(|| {
+                CompositorDomainError::Validation(
+                    "EffectCraft import returned no activeComp.layers".to_owned(),
+                )
+            })?
+            .iter()
+            .filter_map(|layer| {
+                layer
+                    .get("name")
+                    .and_then(|v| v.as_str())
+                    .map(|n| n.split('\0').next().unwrap_or(n).to_owned())
+            })
+            .collect();
+        let imported_item_ids: Vec<u64> = import_res
+            .get("items")
+            .and_then(|v| v.as_array())
+            .map(|arr| arr.iter().filter_map(|v| v.as_u64()).collect())
+            .unwrap_or_default();
+        let project_items: Vec<Value> = info
+            .get("project")
+            .and_then(|v| v.get("items"))
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+
+        let mut image_item_ids: Vec<u64> = Vec::new();
+        if project_items.len() == imported_item_ids.len() {
+            image_item_ids.extend(imported_item_ids.iter().filter_map(|item_id| {
+                let is_non_image_container = project_items.iter().any(|it| {
+                    it.get("id").and_then(|v| v.as_u64()) == Some(*item_id)
+                        && matches!(
+                            it.get("type").and_then(|v| v.as_str()),
+                            Some("Composition") | Some("Folder")
+                        )
+                });
+                if is_non_image_container {
+                    None
+                } else {
+                    Some(*item_id)
+                }
+            }));
+        }
+
+        session.exec("comp.open", json!({"comp": 1}))?;
+
+        // Add image items in reverse so the top-most PSD layer lands on top;
+        // each added layer gets 3D + motion-blur switches, its name, and
+        // its PSD-placed anchor/position restored from the imported comp.
+        let mut layer_mapping: std::collections::HashMap<String, u32> =
+            std::collections::HashMap::new();
+        let count = psd_layer_names.len().min(image_item_ids.len());
+        for i in (0..count).rev() {
+            let item_id = image_item_ids[i];
+            let add_res = session.exec("layer.addItem", json!({"item": item_id}))?;
+            let layer_id = parse_effectcraft_layer_id(&add_res).ok_or_else(|| {
+                CompositorDomainError::Validation(format!(
+                    "EffectCraft layer.addItem returned no layer id for item {item_id}"
+                ))
+            })?;
+            let _ = session.exec(
+                "layer.setSwitch",
+                json!({"layers": [layer_id], "switch": "threeD", "value": true}),
+            );
+            let _ = session.exec(
+                "layer.setSwitch",
+                json!({"layers": [layer_id], "switch": "motionBlur", "value": true}),
+            );
+            let layer_name = psd_layer_names[i].clone();
+            let _ = session.exec(
+                "layer.rename",
+                json!({"layers": [layer_id], "name": layer_name}),
+            );
+            layer_mapping.insert(layer_name.clone(), layer_id);
+            let manifest_key = layer_manifest_key(&layer_name);
+            if !manifest_key.is_empty() {
+                layer_mapping.insert(manifest_key, layer_id);
+            }
+            // Restore the PSD layer's anchor/position from the imported
+            // composition (mirrors `set_layer_anchor_from_imported` in the
+            // Subprocess importer; best-effort, unresolvable ids skipped).
+            session.restore_layer_anchor(comp_id, i, layer_id);
+        }
+
+        runner.ensure_not_cancelled()?;
+
+        // Timeline: per-layer in/out points.
+        for layer_value in manifest_layers {
+            let layer_id = layer_value
+                .get("id")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default();
+            let visible_range = layer_value.get("visible_range").and_then(|v| v.as_array());
+            let start_frame = visible_range
+                .and_then(|r| r.first())
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0);
+            let end_frame = visible_range
+                .and_then(|r| r.get(1))
+                .and_then(|v| v.as_u64())
+                .unwrap_or(params.total_frames - 1);
+            if let Some(ec_layer_id) = layer_mapping.get(layer_id) {
+                session.exec(
+                    "layer.timing",
+                    session_timing_params(
+                        *ec_layer_id,
+                        start_frame as f64 / fps_f64,
+                        (end_frame + 1) as f64 / fps_f64,
+                        duration_sec,
+                    ),
+                )?;
+            }
+        }
+
+        runner.ensure_not_cancelled()?;
+
+        // Keyframes: drag and brush manifests (same shapes as the
+        // Subprocess keyframe capabilities).
+        if drag_manifest_path.is_file() {
+            let content = std::fs::read_to_string(drag_manifest_path).map_err(|e| {
+                CompositorDomainError::Validation(format!("Failed to read drag manifest: {e}"))
+            })?;
+            let value: Value = serde_json::from_str(&content).map_err(|e| {
+                CompositorDomainError::Validation(format!("Invalid drag manifest JSON: {e}"))
+            })?;
+            let layers = value
+                .get("drag_layers")
+                .and_then(|v| v.as_array())
+                .ok_or_else(|| {
+                    CompositorDomainError::Validation("drag_layers array not found".to_owned())
+                })?;
+            for layer in layers {
+                let layer_id = layer
+                    .get("layer_id")
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| {
+                        CompositorDomainError::Validation("drag layer missing layer_id".to_owned())
+                    })?;
+                let Some(ec_layer) = layer_mapping.get(layer_id) else {
+                    return Err(CompositorDomainError::Validation(format!(
+                        "drag manifest references unknown layer id: {layer_id}"
+                    )));
+                };
+                let Some(kfs) = layer.get("drag_keyframes").and_then(|v| v.as_array()) else {
+                    continue;
+                };
+                for kf in kfs {
+                    let frame = kf.get("frame").and_then(|v| v.as_u64()).unwrap_or(0);
+                    let x = kf.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                    let y = kf.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                    let time = frame as f64 / fps_f64;
+                    session_apply_vec3_keyframe(
+                        session,
+                        *ec_layer,
+                        "transform/position",
+                        time,
+                        [x, y, 0.0],
+                    )?;
+                }
+            }
+        }
+        if brush_manifest_path.is_file() {
+            let content = std::fs::read_to_string(brush_manifest_path).map_err(|e| {
+                CompositorDomainError::Validation(format!("Failed to read brush manifest: {e}"))
+            })?;
+            let value: Value = serde_json::from_str(&content).map_err(|e| {
+                CompositorDomainError::Validation(format!("Invalid brush manifest JSON: {e}"))
+            })?;
+            let layers = value
+                .get("brush_layers")
+                .and_then(|v| v.as_array())
+                .ok_or_else(|| {
+                    CompositorDomainError::Validation("brush_layers array not found".to_owned())
+                })?;
+            // Import the shared brush overlay once; every manifest entry
+            // keys its motion/size/opacity keyframes onto that single
+            // layer (mirrors the Subprocess path).
+            let brush_layer_vo = session.import_brush_overlay()?;
+            let brush_layer: u32 = brush_layer_vo.value.parse().unwrap_or(0);
+            for layer in layers {
+                let Some(motion_arr) = layer.get("motion_keyframes").and_then(|v| v.as_array())
+                else {
+                    continue;
+                };
+                let motion_kfs = motion_arr
+                    .iter()
+                    .filter_map(|kf| {
+                        Some((
+                            kf.get("frame")?.as_u64().unwrap_or(0),
+                            kf.get("x")?.as_f64().unwrap_or(0.0),
+                            kf.get("y")?.as_f64().unwrap_or(0.0),
+                        ))
+                    })
+                    .collect::<Vec<_>>();
+                let brush_kfs: Vec<(u64, f64, f64)> = layer
+                    .get("brush_keyframes")
+                    .and_then(|v| v.as_array())
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|kf| {
+                                Some((
+                                    kf.get("frame")?.as_u64().unwrap_or(0),
+                                    kf.get("size")?.as_f64().unwrap_or(0.0),
+                                    kf.get("opacity")?.as_f64().unwrap_or(1.0),
+                                ))
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                if motion_kfs.is_empty() && brush_kfs.is_empty() {
+                    continue;
+                }
+                for (frame, x, y) in &motion_kfs {
+                    let time = *frame as f64 / fps_f64;
+                    session_apply_vec3_keyframe(
+                        session,
+                        brush_layer,
+                        "transform/position",
+                        time,
+                        [*x, *y, 0.0],
+                    )?;
+                }
+                for (frame, size, opacity) in &brush_kfs {
+                    let time = *frame as f64 / fps_f64;
+                    session_apply_vec3_keyframe(
+                        session,
+                        brush_layer,
+                        "transform/scale",
+                        time,
+                        [*size, *size, 100.0],
+                    )?;
+                    let opacity_params = keyframe_scalar_params(
+                        brush_layer,
+                        "transform/opacity",
+                        time,
+                        *opacity * 100.0,
+                    );
+                    let _ = session.exec("prop.toggleAnimation", opacity_params.clone());
+                    session.exec("prop.addKey", opacity_params)?;
+                }
+            }
+        }
+
+        runner.ensure_not_cancelled()?;
+
+        // Camera: 3D camera + manifest keyframes.
+        session_apply_camera_manifest(session, camera_manifest_path, fps_f64)?;
+
+        // Persist once at the end (plan d77e51ff: one save, not 39).
+        session.save(ecproj_path)?;
+        session.close()
     }
 }

@@ -22,6 +22,11 @@ pub trait CompositorAggregate: Send + Sync {
 }
 
 /// Dependencies bundle the composition root assembles into an orchestrator.
+///
+/// `effectcraft_session` and the brush/drag keyframe seams are intentionally
+/// absent: the session is a per-run object owned by `CompositorCapability`
+/// (PR5, wired via `CompositorContainer::with_aggregates()` / `with_session`);
+/// brush/drag keyframe seams join the bundle in a follow-up.
 pub struct CompositorDependencies {
     /// Capability seam for the legacy Compositor aggregate.
     pub capability: Arc<dyn ICompositorProtocol>,
