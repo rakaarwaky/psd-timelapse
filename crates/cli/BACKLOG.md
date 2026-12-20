@@ -15,7 +15,7 @@ All six CLI surface design requirements (DS-CLI-001..006) are implemented in `cr
 | Aspect       | Detail |
 |--------------|--------|
 | State        | Done |
-| Done         | `root_cli_main_entry.rs` matches `args[0]` to `surface_*_command::run_*`; unknown commands print usage and exit 1. |
+| Done         | `root_cli_main_entry.rs` is a thin dispatcher: it routes process args to `psd_cli::surface_*_command::run_*` handlers and converts their returned code into `std::process::ExitCode`; no duplicated handler logic remains in the entrypoint. |
 | In Progress  | None |
 | Risk         | None |
 | Updated      | 2026-12-18 |
@@ -55,7 +55,7 @@ All six CLI surface design requirements (DS-CLI-001..006) are implemented in `cr
 | Aspect       | Detail |
 |--------------|--------|
 | State        | Done |
-| Done         | Job run/list/status/cancel and debug manifest path outputs match the DS-CLI-005 table; all rendered via `eprintln!` (stderr) except the debug compositor `.ecproj` path (stdout). |
+| Done         | Job run/list/status/cancel and debug manifest path outputs match the DS-CLI-005 table; all rendered via `eprintln!` (stderr) except the debug animator camera manifest and compositor `.ecproj` path (stdout). |
 | In Progress  | None |
 | Risk         | None |
 | Updated      | 2026-12-18 |
