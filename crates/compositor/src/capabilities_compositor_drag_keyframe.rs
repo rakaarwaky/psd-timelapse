@@ -51,8 +51,15 @@ impl ICompositorEffectcraftDragKeyframeProtocol for CapabilitiesCompositorEffect
         layer_mapping: &HashMap<String, u32>,
         manifest_path: &Path,
         fps: f64,
+        fit_transform: (f64, f64, f64),
     ) -> Result<HashMap<String, u32>, CompositorDomainError> {
-        self.run_apply_drag_keyframes(ecproj_path, layer_mapping, manifest_path, fps)
+        self.run_apply_drag_keyframes(
+            ecproj_path,
+            layer_mapping,
+            manifest_path,
+            fps,
+            fit_transform,
+        )
     }
 }
 
@@ -82,7 +89,9 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
         layer_mapping: &HashMap<String, u32>,
         manifest_path: &Path,
         fps: f64,
+        fit_transform: (f64, f64, f64),
     ) -> Result<HashMap<String, u32>, CompositorDomainError> {
+        let (fit_scale, offset_x, offset_y) = fit_transform;
         let drag_layers = self.parse_drag_manifest(manifest_path)?;
         let cursor_layer_ids: HashMap<String, u32> = HashMap::new();
 
@@ -102,7 +111,11 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
                     &target_ec_layer.to_string(),
                     "transform/position",
                     time,
-                    &[kf.x, kf.y, 0.0],
+                    &[
+                        offset_x + kf.x * fit_scale,
+                        offset_y + kf.y * fit_scale,
+                        0.0,
+                    ],
                 )?;
             }
 
@@ -203,10 +216,6 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
         let params = format!(
             "{{\"layer\": {layer_id}, \"path\": \"{prop_path}\", \"time\": {time_sec}, \"value\": [{},{},{}]}}",
             value[0], value[1], value[2]
-        );
-        let _ = run_effectcraft(
-            ecproj_path,
-            &["exec", "prop.toggleAnimation", "--params", &params],
         );
         let _ = run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
         Ok(())

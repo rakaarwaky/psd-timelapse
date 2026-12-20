@@ -216,6 +216,23 @@ fn dogfood_prepare_scene_over_fake_transport_without_cli() {
             .is_some_and(|l| !l.is_empty()),
         ".ecproj must record the layer.addItem steps: {parsed}"
     );
+    let timings = parsed
+        .get("timings")
+        .and_then(serde_json::Value::as_array)
+        .expect(".ecproj must record layer.timing steps");
+    assert!(!timings.is_empty(), "timings must not be empty: {parsed}");
+    let expected_duration = f64::from(scene.as_ref().expect("scene in response").total_frames)
+        / f64::from(scene.as_ref().expect("scene in response").fps);
+    for timing in timings {
+        let out = timing
+            .get("out")
+            .and_then(serde_json::Value::as_f64)
+            .expect("timing out");
+        assert!(
+            (out - expected_duration).abs() < 1e-6,
+            "revealed layer out_point ({out}) must equal comp duration ({expected_duration})"
+        );
+    }
     assert_eq!(
         scene.as_ref().expect("scene in response").ecproj_path,
         ecproj

@@ -193,6 +193,16 @@ fn from_mapping_io_and_spawn_land_in_io_variant() {
         ))),
         CompositorDomainError::Io("spawn failed".to_string())
     );
+    assert_eq!(
+        CompositorDomainError::from(EffectcraftError::Spawn(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            "No such file or directory"
+        ))),
+        CompositorDomainError::Io(
+            "effectcraft-cli not found on PATH; install EffectCraft CLI or add it to PATH"
+                .to_string()
+        )
+    );
 }
 
 #[test]
@@ -470,11 +480,15 @@ fn mcp_stdio_exec_batch_info_round_trip() {
         .expect("McpStdio spawn");
     assert_eq!(session.transport(), EffectcraftTransport::McpStdio);
 
-    // info() → MCP get_project tool → project overview JSON.
+    // info() → MCP get_project + get_comp → project overview + activeComp JSON.
     let info = session.info().expect("info");
     assert!(
-        info.get("items").and_then(Value::as_array).is_some(),
-        "get_project result must carry an items array: {info}"
+        info.get("project")
+            .and_then(|p| p.get("items"))
+            .and_then(Value::as_array)
+            .is_some()
+            || info.get("items").and_then(Value::as_array).is_some(),
+        "info() result must carry project.items array: {info}"
     );
 
     // exec() → MCP command_run tool → engine command result JSON.
@@ -661,20 +675,17 @@ fn subprocess_prepare_scene_explicit_selection_exercised() {
     );
 }
 
-/// Verify that `McpStdio` falls back to `Subprocess` when `effectcraft-cli`
-/// cannot be spawned. When `effectcraft-cli` is installed on `PATH`, re-invokes
-/// this exact test in a child process with `PATH=""` so the fallback is
-/// exercised deterministically in every environment rather than skipped.
+/// Verify that `McpStdio` short-circuits with an actionable `Io` error when
+/// `effectcraft-cli` cannot be spawned. When `effectcraft-cli` is installed on
+/// `PATH`, re-invokes this exact test in a child process with `PATH=""` so the
+/// missing-CLI path is exercised deterministically in every environment.
 #[test]
-fn prepare_scene_mcp_stdio_falls_back_to_subprocess_when_cli_absent() {
+fn prepare_scene_mcp_stdio_errors_when_cli_absent() {
     if effectcraft_cli_on_path() {
         let exe = std::env::current_exe().expect("current_exe");
         let status = std::process::Command::new(exe)
             .env("PATH", "")
-            .args([
-                "--exact",
-                "prepare_scene_mcp_stdio_falls_back_to_subprocess_when_cli_absent",
-            ])
+            .args(["--exact", "prepare_scene_mcp_stdio_errors_when_cli_absent"])
             .status()
             .expect("spawn child test with empty PATH");
         assert!(
@@ -704,29 +715,28 @@ fn prepare_scene_mcp_stdio_falls_back_to_subprocess_when_cli_absent() {
             CompositorRequestVO::prepare_scene(fixture, dir.path().to_path_buf())
                 .with_effectcraft_transport(EffectcraftTransportConfig::McpStdio),
         )
-        .expect_err("without effectcraft-cli on PATH, fallback Subprocess must fail on spawn");
+        .expect_err(
+            "without effectcraft-cli on PATH, missing CLI must fail with an actionable Io error",
+        );
     assert!(
         matches!(
             err,
-            CompositorDomainError::Validation(ref msg)
-                if msg.contains("effectcraft-cli") || msg.contains("spawn") || msg.contains("No such file")
+            CompositorDomainError::Io(ref msg) if msg.contains("not found on PATH")
         ),
-        "McpStdio fallback to Subprocess must surface CLI spawn error (not NotConnected): {err:?}"
+        "missing effectcraft-cli must surface an actionable Io error, not fall back to Subprocess: {err:?}"
     );
 }
 
-/// Verify the full `BridgeTcp -> McpStdio -> Subprocess` fallback chain when
-/// the bridge is unreachable and `effectcraft-cli` cannot be spawned.
+/// Verify that `BridgeTcp` falls back to `McpStdio` when the bridge is
+/// unreachable and short-circuits with an actionable `Io` error when
+/// `effectcraft-cli` cannot be spawned.
 #[test]
-fn prepare_scene_bridge_tcp_falls_back_to_subprocess_when_cli_absent() {
+fn prepare_scene_bridge_tcp_errors_when_cli_absent() {
     if effectcraft_cli_on_path() {
         let exe = std::env::current_exe().expect("current_exe");
         let status = std::process::Command::new(exe)
             .env("PATH", "")
-            .args([
-                "--exact",
-                "prepare_scene_bridge_tcp_falls_back_to_subprocess_when_cli_absent",
-            ])
+            .args(["--exact", "prepare_scene_bridge_tcp_errors_when_cli_absent"])
             .status()
             .expect("spawn child test with empty PATH");
         assert!(
@@ -756,16 +766,13 @@ fn prepare_scene_bridge_tcp_falls_back_to_subprocess_when_cli_absent() {
             CompositorRequestVO::prepare_scene(fixture, dir.path().to_path_buf())
                 .with_effectcraft_transport(EffectcraftTransportConfig::BridgeTcp),
         )
-        .expect_err(
-            "with unreachable bridge and absent CLI, BridgeTcp -> McpStdio -> Subprocess must fail on spawn",
-        );
+        .expect_err("with unreachable bridge and absent CLI, missing CLI must fail with an actionable Io error");
     assert!(
         matches!(
             err,
-            CompositorDomainError::Validation(ref msg)
-                if msg.contains("effectcraft-cli") || msg.contains("spawn") || msg.contains("No such file")
+            CompositorDomainError::Io(ref msg) if msg.contains("not found on PATH")
         ),
-        "BridgeTcp fallback to Subprocess must surface CLI spawn error (not NotConnected): {err:?}"
+        "missing effectcraft-cli must surface an actionable Io error, not fall back to Subprocess: {err:?}"
     );
 }
 

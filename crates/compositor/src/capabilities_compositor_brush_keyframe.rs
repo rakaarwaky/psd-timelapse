@@ -4,7 +4,7 @@
 //! (from `crates/shared/assets/brush.png`) using the motion and brush keyframes.
 //! The brush overlay is imported as a layer and its position/opacity are keyframed.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::contract_compositor_protocol::{
     ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
@@ -32,8 +32,9 @@ impl ICompositorEffectcraftBrushKeyframeProtocol for CapabilitiesCompositorEffec
         importer: &dyn ICompositorEffectcraftImporterProtocol,
         manifest_path: &Path,
         fps: f64,
+        fit_transform: (f64, f64, f64),
     ) -> Result<u32, CompositorDomainError> {
-        self.animate_brush_from_manifest(ecproj_path, importer, manifest_path, fps)
+        self.animate_brush_from_manifest(ecproj_path, importer, manifest_path, fps, fit_transform)
     }
 }
 
@@ -61,20 +62,30 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
         importer: &dyn ICompositorEffectcraftImporterProtocol,
         manifest_path: &Path,
         fps: f64,
+        fit_transform: (f64, f64, f64),
     ) -> Result<u32, CompositorDomainError> {
+        let (fit_scale, offset_x, offset_y) = fit_transform;
         // 1) Parse brush-manifest.json
         let brush_layers = self.parse_brush_manifest(manifest_path)?;
 
         // 2) Locate brush.png in shared assets
-        let brush_asset = self.locate_brush_asset()?;
+        let brush_asset = crate::utility_effectcraft_runner::locate_brush_asset()?;
 
-        // 3) Import brush.png as a layer
-        let brush_layer_id = importer.import_media(
+        // 3) Import brush.png as footage and add to comp
+        let brush_item_id = importer.import_media(ecproj_path, &brush_asset, "footage", false)?;
+        let add_params = format!("{{\"item\": {brush_item_id}}}");
+        let add_res = run_effectcraft(
             ecproj_path,
-            &brush_asset,
-            "image",
-            true, // add to comp
+            &["exec", "layer.addItem", "--params", &add_params],
         )?;
+        let brush_layer_id = crate::utility_effectcraft_runner::parse_effectcraft_layer_id(
+            &add_res,
+        )
+        .ok_or_else(|| {
+            CompositorDomainError::Validation(
+                "EffectCraft brush layer.addItem returned no layer id".to_owned(),
+            )
+        })?;
 
         // 4) Enable switches (3D, motion blur)
         self.enable_brush_switches(ecproj_path, brush_layer_id)?;
@@ -89,7 +100,11 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
                     &brush_layer_id.to_string(),
                     "transform/position",
                     time,
-                    [mk.x, mk.y, 0.0],
+                    [
+                        offset_x + mk.x * fit_scale,
+                        offset_y + mk.y * fit_scale,
+                        0.0,
+                    ],
                 )?;
             }
 
@@ -102,7 +117,7 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
                     &brush_layer_id.to_string(),
                     "transform/scale",
                     time,
-                    [bk.size, bk.size, 100.0],
+                    [bk.size * fit_scale, bk.size * fit_scale, 100.0],
                 )?;
                 // opacity
                 self.apply_scalar_keyframe(
@@ -130,10 +145,6 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
             "{{\"layer\": {layer_id}, \"path\": \"{prop_path}\", \"time\": {time_sec}, \"value\": [{},{},{}]}}",
             value[0], value[1], value[2]
         );
-        let _ = run_effectcraft(
-            ecproj_path,
-            &["exec", "prop.toggleAnimation", "--params", &params],
-        );
         let _ = run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
         Ok(())
     }
@@ -149,15 +160,12 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
         let params = format!(
             "{{\"layer\": {layer_id}, \"path\": \"{prop_path}\", \"time\": {time_sec}, \"value\": {value}}}"
         );
-        let _ = run_effectcraft(
-            ecproj_path,
-            &["exec", "prop.toggleAnimation", "--params", &params],
-        );
-        let _ = run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
+        run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
         Ok(())
     }
 
-    fn parse_brush_manifest(
+    /// Parse `brush-manifest.json` into typed layer entries.
+    pub fn parse_brush_manifest(
         &self,
         path: &Path,
     ) -> Result<Vec<BrushLayerManifest>, CompositorDomainError> {
@@ -198,41 +206,25 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
 
         let brush_kfs = layer
             .get("brush_keyframes")
-            .and_then(|v| v.as_array())?
-            .iter()
-            .filter_map(|kf| {
-                Some(BrushKeyframeVO::new(
-                    kf.get("frame")?.as_i64()?,
-                    kf.get("pressure")?.as_f64()?,
-                    kf.get("size")?.as_f64()?,
-                    kf.get("opacity")?.as_f64().unwrap_or(1.0),
-                ))
+            .and_then(|v| v.as_array())
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|kf| {
+                        Some(BrushKeyframeVO::new(
+                            kf.get("frame")?.as_i64()?,
+                            kf.get("pressure").and_then(|v| v.as_f64()).unwrap_or(1.0),
+                            kf.get("size").and_then(|v| v.as_f64()).unwrap_or(100.0),
+                            kf.get("opacity").and_then(|v| v.as_f64()).unwrap_or(1.0),
+                        ))
+                    })
+                    .collect()
             })
-            .collect();
+            .unwrap_or_default();
 
         Some(BrushLayerManifest {
             motion_keyframes: motion_kfs,
             brush_keyframes: brush_kfs,
         })
-    }
-
-    fn locate_brush_asset(&self) -> Result<PathBuf, CompositorDomainError> {
-        let candidates = [
-            PathBuf::from("crates/shared/assets/brush.png"),
-            PathBuf::from("../../shared/assets/brush.png"),
-            PathBuf::from("../shared/assets/brush.png"),
-            PathBuf::from("./crates/shared/assets/brush.png"),
-        ];
-
-        for candidate in candidates {
-            if candidate.exists() {
-                return Ok(candidate);
-            }
-        }
-
-        Err(CompositorDomainError::Validation(
-            "brush.png not found in shared assets".to_owned(),
-        ))
     }
 
     fn enable_brush_switches(
@@ -246,7 +238,7 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
                 "exec",
                 "layer.setSwitch",
                 "--params",
-                &format!("{{\"layers\": [{layer_id}], \"switch\": \"threeD\", \"value\": true}}"),
+                &format!("{{\"layer\": {layer_id}, \"switch\": \"threeD\", \"value\": true}}"),
             ],
         );
         let _ = run_effectcraft(
@@ -255,17 +247,18 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
                 "exec",
                 "layer.setSwitch",
                 "--params",
-                &format!(
-                    "{{\"layers\": [{layer_id}], \"switch\": \"motionBlur\", \"value\": true}}"
-                ),
+                &format!("{{\"layer\": {layer_id}, \"switch\": \"motionBlur\", \"value\": true}}"),
             ],
         );
         Ok(())
     }
 }
 
+/// Parsed entry from `brush-manifest.json`.
 #[derive(Debug)]
-struct BrushLayerManifest {
-    motion_keyframes: Vec<MotionKeyframeVO>,
-    brush_keyframes: Vec<BrushKeyframeVO>,
+pub struct BrushLayerManifest {
+    /// Motion keyframes (`frame`, `x`, `y`, `pressure`).
+    pub motion_keyframes: Vec<MotionKeyframeVO>,
+    /// Brush keyframes (`frame`, `size`, `opacity`).
+    pub brush_keyframes: Vec<BrushKeyframeVO>,
 }
