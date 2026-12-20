@@ -40,3 +40,15 @@ pub trait IJobCancelProtocol: Send + Sync {
     /// Cancel the given job id.
     fn cancel_job(&self, registry: &JobRegistry, job_id: JobId) -> Result<JobListItemVO, JobError>;
 }
+
+/// Protocol for rendering a queued job via EffectCraft (MP4 or PNG sequence).
+pub trait IJobRenderProtocol: Send + Sync {
+    /// Render the given job id against the shared registry with an optional
+    /// format override (`"mp4"` or `"png-sequence"`).
+    fn render_job(
+        &self,
+        registry: &JobRegistry,
+        job_id: JobId,
+        format: Option<&str>,
+    ) -> Result<JobRunVO, JobError>;
+}

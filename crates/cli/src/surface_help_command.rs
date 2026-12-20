@@ -5,16 +5,17 @@
 /// Run the `help` command and render the usage help to stderr.
 #[must_use]
 pub fn run_help() -> i32 {
-    eprintln!(
-        "usage: psd-timelapse <command> [options]\n\n\
-         commands:\n\
-           job <run|list|status|cancel>    job management\n\
-           init                            prepare workspace (.gitignore + .psd symlink)\n\
-           debug scripting  <input.psd>    run scripting stage (manifest)\n\
-           debug animator   <input.psd>    run scripting + animator (camera/brush/drag manifests)\n\
-           debug compositor <input.psd> [--effectcraft-transport <subprocess|mcp-stdio|bridge-tcp|fake>]\n\
-                                           run scripting + animator + compositor (.ecproj)\n\
-           help                            show this help"
-    );
+    eprintln!(concat!(
+        "usage: psd-timelapse <command> [options]\n\n",
+        "commands:\n",
+        "  job <run|render|list|status|cancel>    job management (render supports --format mp4|png)\n",
+        "  init                                   prepare workspace (.gitignore + .psd symlink)\n",
+        "  debug scripting  <input.psd>           run scripting stage (manifest)\n",
+        "  debug animator   <input.psd>           run scripting + animator (camera/brush/drag manifests)\n",
+        "  debug compositor <input.psd> [--effectcraft-transport <subprocess|mcp-stdio|bridge-tcp|fake>]\n",
+        "                                         run scripting + animator + compositor (.ecproj)\n",
+        "  help                                   show this help\n\n",
+        "Run 'psd-timelapse job <subcommand> --help' for subcommand options (e.g. --format mp4|png).",
+    ));
     0
 }

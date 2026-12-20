@@ -11,15 +11,15 @@ use psd_shared::taxonomy_common_vo::ErrorMessage;
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 pub enum CliError {
     /// No verb provided (e.g. `job` with no subcommand).
-    #[error("missing verb: expected run|list|status|cancel")]
+    #[error("missing verb: expected run|render|list|status|cancel")]
     MissingVerb,
 
     /// `run` verb with no input path.
     #[error("missing input path: `job run <input.psd>`")]
     MissingInputPath,
 
-    /// `status` or `cancel` verb with no job id.
-    #[error("missing job id: `job status <id>` / `job cancel <id>`")]
+    /// `render`, `status`, or `cancel` verb with no job id.
+    #[error("missing job id: `job render <id>` / `job status <id>` / `job cancel <id>`")]
     MissingJobId,
 
     /// Job id is not a valid UUID.
@@ -27,8 +27,12 @@ pub enum CliError {
     InvalidJobId(ErrorMessage),
 
     /// Unknown verb.
-    #[error("unknown verb: {0} (expected run|list|status|cancel)")]
+    #[error("unknown verb: {0} (expected run|render|list|status|cancel)")]
     UnknownVerb(ErrorMessage),
+
+    /// Invalid flag or argument value for a subcommand.
+    #[error("{0}")]
+    InvalidArgument(ErrorMessage),
 
     /// `run` verb with `--help`/`-h`: print usage and exit 0.
     #[error("usage requested")]

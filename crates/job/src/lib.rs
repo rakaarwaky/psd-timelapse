@@ -1,7 +1,8 @@
 //! `psd-job` — Job orchestration capabilities for PSD Timelapse.
 //!
-//! AES 7-layer crate exposing four capabilities:
+//! AES 7-layer crate exposing five capabilities:
 //! - `capabilities_job_run` — execute a new job end-to-end
+//! - `capabilities_job_render` — render a queued job to MP4 or a PNG sequence via EffectCraft
 //! - `capabilities_job_list` — list all jobs
 //! - `capabilities_job_status` — query live telemetry for a running job
 //! - `capabilities_job_cancel` — cancel a running/queued job
@@ -11,6 +12,7 @@
 pub mod agent_job_orchestrator;
 pub mod capabilities_job_cancel;
 pub mod capabilities_job_list;
+pub mod capabilities_job_render;
 pub mod capabilities_job_run;
 pub mod capabilities_job_status;
 pub mod contract_job_aggregate;
@@ -28,6 +30,7 @@ pub mod utility_job_persistence;
 pub use agent_job_orchestrator::JobOrchestrator;
 pub use capabilities_job_cancel::CapabilitiesJobCancel;
 pub use capabilities_job_list::CapabilitiesJobList;
+pub use capabilities_job_render::CapabilitiesJobRender;
 pub use capabilities_job_run::CapabilitiesJobRun;
 pub use capabilities_job_status::CapabilitiesJobStatus;
 pub use contract_job_aggregate::IJobAggregate;
@@ -41,4 +44,5 @@ pub use taxonomy_job_response::{JobResponse, JobResponseVO};
 pub use taxonomy_job_vo::{
     InputPathVO, JobConfigVO, JobDurationVO, JobErrorDetailVO, JobId, JobListItemVO,
     JobOperationVO, JobProgressVO, JobRegistry, JobRunVO, JobStageVO, JobStatusVO, OutputPathVO,
+    RenderFormatVO,
 };

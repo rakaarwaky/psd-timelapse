@@ -13,6 +13,8 @@ use crate::taxonomy_job_vo::{JobListItemVO, JobProgressVO, JobRunVO};
 pub enum JobResponse {
     /// A new job was started.
     RunCreated(JobRunVO),
+    /// A queued job finished rendering (MP4 or PNG sequence).
+    Rendered(JobRunVO),
     /// A list of job records.
     JobList(Vec<JobListItemVO>),
     /// Live telemetry for a running job.
@@ -27,6 +29,15 @@ impl JobResponse {
     pub fn into_run_created(self) -> Option<JobRunVO> {
         match self {
             Self::RunCreated(run) => Some(run),
+            _ => None,
+        }
+    }
+
+    /// Take the `Rendered` outcome. Returns `None` if a different verb was served.
+    #[must_use]
+    pub fn into_rendered(self) -> Option<JobRunVO> {
+        match self {
+            Self::Rendered(run) => Some(run),
             _ => None,
         }
     }
@@ -64,6 +75,8 @@ impl JobResponse {
 pub enum JobResponseVO {
     /// A new job was started.
     RunCreated(JobRunVO),
+    /// A queued job finished rendering (MP4 or PNG sequence).
+    Rendered(JobRunVO),
     /// A list of job records.
     JobList(Vec<JobListItemVO>),
     /// Live telemetry for a running job.

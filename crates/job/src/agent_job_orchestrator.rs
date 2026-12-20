@@ -1,13 +1,13 @@
 //! Agent orchestrator for the Job feature.
 //!
-//! Coordinates the run/list/status/cancel capabilities into the
+//! Coordinates the run/render/list/status/cancel capabilities into the
 //! `IJobAggregate` single-entry-point surface (AES402/AES405).
 
 use std::sync::Arc;
 
 use crate::contract_job_aggregate::IJobAggregate;
 use crate::contract_job_protocol::{
-    IJobCancelProtocol, IJobListProtocol, IJobRunProtocol, IJobStatusProtocol,
+    IJobCancelProtocol, IJobListProtocol, IJobRenderProtocol, IJobRunProtocol, IJobStatusProtocol,
 };
 use crate::taxonomy_job_error::JobError;
 use crate::taxonomy_job_request::JobRequestVO;
@@ -20,7 +20,7 @@ use crate::utility_job_persistence as persistence;
 
 /// Job orchestrator implementing the `IJobAggregate` contract.
 ///
-/// Owns one shared [`JobRegistry`] and the four capability seams
+/// Owns one shared [`JobRegistry`] and the five capability seams
 /// (AES405: exactly one capability seam per verb family, no storage-only
 /// fields beyond the coordination state).
 pub struct JobOrchestrator {
@@ -28,6 +28,7 @@ pub struct JobOrchestrator {
     lister: Arc<dyn IJobListProtocol>,
     statuser: Arc<dyn IJobStatusProtocol>,
     canceller: Arc<dyn IJobCancelProtocol>,
+    renderer: Arc<dyn IJobRenderProtocol>,
     registry: Arc<JobRegistry>,
     config: JobConfigVO,
 }
@@ -43,6 +44,19 @@ impl IJobAggregate for JobOrchestrator {
                     .run_job(&self.registry, &request, &self.config)?;
                 persistence::save_registry(&self.registry);
                 Ok(JobResponseVO::RunCreated(run))
+            }
+            JobOperationVO::Render => {
+                let job_id: JobId = request.job_id.ok_or_else(|| {
+                    JobError::domain("render operation requires a job_id".to_owned())
+                })?;
+                let result = self.renderer.render_job(
+                    &self.registry,
+                    job_id,
+                    request.render_format.as_deref(),
+                );
+                persistence::save_registry(&self.registry);
+                let run = result?;
+                Ok(JobResponseVO::Rendered(run))
             }
             JobOperationVO::List => {
                 let items = self.lister.list_jobs(&self.registry)?;
@@ -70,13 +84,14 @@ impl IJobAggregate for JobOrchestrator {
 // ─── Block 3: Module Helpers ────────────────────────────────────────────────
 
 impl JobOrchestrator {
-    /// Construct the orchestrator from its four capability seams.
+    /// Construct the orchestrator from its capability seams.
     #[must_use]
     pub fn new(
         runner: Arc<dyn IJobRunProtocol>,
         lister: Arc<dyn IJobListProtocol>,
         statuser: Arc<dyn IJobStatusProtocol>,
         canceller: Arc<dyn IJobCancelProtocol>,
+        renderer: Arc<dyn IJobRenderProtocol>,
         registry: Arc<JobRegistry>,
         config: JobConfigVO,
     ) -> Self {
@@ -85,6 +100,7 @@ impl JobOrchestrator {
             lister,
             statuser,
             canceller,
+            renderer,
             registry,
             config,
         }
