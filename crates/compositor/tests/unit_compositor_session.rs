@@ -227,18 +227,90 @@ fn from_mapping_other_variants_land_in_validation_variant() {
 // variable is unset, so `resolve_transport()` must return `Subprocess`
 // for BOTH the unset value and the bare/JSON-quoted "subprocess" forms,
 // while every other documented value resolves to its variant.
+//
+// PR7 note: `resolve_transport_cli(cli_value)` with a valid CLI value
+// returns that value regardless of env; with an invalid CLI value it
+// warns and falls back to the env/default path. The feature-gated
+// default is `McpStdio` when `effectcraft_mcp` is enabled, otherwise
+// `Subprocess`.
+#[test]
+fn resolve_transport_cli_precedence() {
+    let default = if cfg!(feature = "effectcraft_mcp") {
+        EffectcraftTransportConfig::McpStdio
+    } else {
+        EffectcraftTransportConfig::Subprocess
+    };
+    let current = std::env::var("EFFECTCRAFT_TRANSPORT").ok();
+    match current.as_deref() {
+        // Clean env: CLI flag value wins over the feature default.
+        None | Some("") => {
+            assert_eq!(
+                EffectcraftSession::resolve_transport_cli(Some("mcp-stdio")),
+                EffectcraftTransportConfig::McpStdio,
+                "CLI flag must override the feature default"
+            );
+            assert_eq!(
+                EffectcraftSession::resolve_transport_cli(Some("bridge-tcp")),
+                EffectcraftTransportConfig::BridgeTcp,
+            );
+            assert_eq!(
+                EffectcraftSession::resolve_transport_cli(Some("subprocess")),
+                EffectcraftTransportConfig::Subprocess,
+            );
+            // Unrecognized CLI value falls back to the feature default.
+            assert_eq!(
+                EffectcraftSession::resolve_transport_cli(Some("bogus")),
+                default,
+                "unrecognized CLI value must fall back to the feature default"
+            );
+            // `fake` maps to Subprocess on the public enum.
+            assert_eq!(
+                EffectcraftSession::resolve_transport_cli(Some("fake")),
+                EffectcraftTransportConfig::Subprocess,
+            );
+        }
+        Some(env_value) => {
+            // With the env set, the CLI value still wins over env.
+            assert_eq!(
+                EffectcraftSession::resolve_transport_cli(Some("bridge-tcp")),
+                EffectcraftTransportConfig::BridgeTcp,
+                "CLI flag must override the env value"
+            );
+            // No CLI value: env value wins.
+            let env_resolved = EffectcraftSession::resolve_transport_cli(None);
+            match env_value {
+                "mcp-stdio" => assert_eq!(env_resolved, EffectcraftTransportConfig::McpStdio),
+                "bridge-tcp" => assert_eq!(env_resolved, EffectcraftTransportConfig::BridgeTcp),
+                "subprocess" | "fake" => {
+                    assert_eq!(env_resolved, EffectcraftTransportConfig::Subprocess)
+                }
+                _ => {
+                    assert_eq!(env_resolved, default)
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn resolve_transport_env_matrix() {
+    // PR7: the feature-gated default is McpStdio when `effectcraft_mcp`
+    // is enabled; Subprocess otherwise.
+    let default = if cfg!(feature = "effectcraft_mcp") {
+        EffectcraftTransportConfig::McpStdio
+    } else {
+        EffectcraftTransportConfig::Subprocess
+    };
     let current = std::env::var("EFFECTCRAFT_TRANSPORT").ok();
     let observed = current.as_deref();
     match observed {
         // Unset or empty: every non-persistent value must resolve to
-        // Subprocess without clobbering the empty default.
+        // the feature default without clobbering the empty default.
         None | Some("") => {
             assert_eq!(
                 EffectcraftSession::resolve_transport(),
-                EffectcraftTransportConfig::Subprocess,
-                "unset/empty EFFECTCRAFT_TRANSPORT must default to Subprocess"
+                default,
+                "unset/empty EFFECTCRAFT_TRANSPORT must default to the feature default"
             );
             assert!(
                 !EffectcraftSession::fake_transport_selected(),
@@ -281,12 +353,12 @@ fn resolve_transport_env_matrix() {
             );
         }
         Some(value) => {
-            // Unrecognized non-empty values warn and fall back to
-            // Subprocess (typo tolerance, G1 general#4b).
+            // Unrecognized non-empty values warn and fall back to the
+            // feature default (typo tolerance, G1 general#4b).
             assert_eq!(
                 EffectcraftSession::resolve_transport(),
-                EffectcraftTransportConfig::Subprocess,
-                "unrecognized EFFECTCRAFT_TRANSPORT={value:?} must fall back to Subprocess"
+                default,
+                "unrecognized EFFECTCRAFT_TRANSPORT={value:?} must fall back to the feature default"
             );
         }
     }

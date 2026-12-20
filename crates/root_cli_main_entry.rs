@@ -238,6 +238,8 @@ mod surface_debug_command {
     use psd_shared::taxonomy_common_vo::FilePath;
     use psd_shared::taxonomy_path_vo::PsdFilePathVO;
 
+    use psd_shared::EffectcraftTransportConfig;
+
     /// Run the `debug` subcommand tree and render results to stderr.
     /// Returns 0 on success, 1 on failure.
     #[must_use]
@@ -247,7 +249,10 @@ mod surface_debug_command {
             Ok(verb) => match verb {
                 DebugVerb::Scripting { input_path } => debug_scripting(&input_path),
                 DebugVerb::Animator { input_path } => debug_animator(&input_path),
-                DebugVerb::Compositor { input_path } => debug_compositor(&input_path),
+                DebugVerb::Compositor {
+                    input_path,
+                    transport,
+                } => debug_compositor(&input_path, transport.as_deref()),
             },
             Err(msg) => {
                 eprintln!("debug usage error: {msg}");
@@ -257,9 +262,16 @@ mod surface_debug_command {
     }
 
     enum DebugVerb {
-        Scripting { input_path: String },
-        Animator { input_path: String },
-        Compositor { input_path: String },
+        Scripting {
+            input_path: String,
+        },
+        Animator {
+            input_path: String,
+        },
+        Compositor {
+            input_path: String,
+            transport: Option<String>,
+        },
     }
 
     fn parse_debug_args(args: &[&str]) -> Result<DebugVerb, String> {
@@ -290,8 +302,10 @@ mod surface_debug_command {
                     .get(1)
                     .cloned()
                     .ok_or("missing input path: `debug compositor <input.psd>`".to_string())?;
+                let transport = parse_effectcraft_transport_arg(args, "compositor", path)?;
                 DebugVerb::Compositor {
                     input_path: path.to_string(),
+                    transport,
                 }
             }
             unknown => {
@@ -301,6 +315,25 @@ mod surface_debug_command {
             }
         };
         Ok(verb)
+    }
+
+    fn parse_effectcraft_transport_arg(
+        args: &[&str],
+        verb: &str,
+        input_path: &str,
+    ) -> Result<Option<String>, String> {
+        let rest = &args[2..];
+        let Some(pos) = rest.iter().position(|a| *a == "--effectcraft-transport") else {
+            return Ok(None);
+        };
+        let value = rest
+            .get(pos + 1)
+            .cloned()
+            .ok_or_else(|| format!(
+                "missing value: `debug {verb} <input.psd> --effectcraft-transport <subprocess|mcp-stdio|bridge-tcp|fake>`"
+            ))?;
+        let _ = input_path;
+        Ok(Some(value.to_string()))
     }
 
     // ── Stage 1: scripting only ─────────────────────────────────────────────
@@ -423,7 +456,7 @@ mod surface_debug_command {
 
     // ── Stages 1 + 2 + 3: scripting → animator → compositor ────────────────
 
-    fn debug_compositor(input_path: &str) -> i32 {
+    fn debug_compositor(input_path: &str, transport: Option<&str>) -> i32 {
         // Stages 1 + 2 (scripting + animator)
         if let code @ 1 = debug_animator(input_path) {
             return code;
@@ -465,6 +498,20 @@ mod surface_debug_command {
                     psd_path.clone(),
                     work_dir.clone(),
                 );
+                let request = match transport {
+                    Some(value) => {
+                        match EffectcraftTransportConfig::parse_cli_value(value, false) {
+                            Ok(config) => request.with_effectcraft_transport(config),
+                            Err(_) => {
+                                eprintln!(
+                                    "debug [compositor] error: unrecognized --effectcraft-transport value {value:?}"
+                                );
+                                return 1;
+                            }
+                        }
+                    }
+                    None => request,
+                };
 
                 match orchestrator.execute(request) {
                     Ok(response) => {

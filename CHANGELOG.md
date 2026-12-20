@@ -6,6 +6,7 @@ Older releases are available as git tags.
 
 ### Added
 
+- EffectCraft transport selection surface (plan `d77e51ff` PR7): `effectcraft_mcp` Cargo feature on `psd-compositor` flips the compile-time transport default to `McpStdio` when enabled (CI runs `cargo test --workspace --features psd-compositor/effectcraft_mcp`); `--effectcraft-transport <subprocess|mcp-stdio|bridge-tcp|fake>` CLI flag on `debug compositor` overrides `EFFECTCRAFT_TRANSPORT`. Transport precedence: CLI flag > `EFFECTCRAFT_TRANSPORT` env > feature-gated compile-time default.
 - Session-driven EffectCraft preparation: `EFFECTCRAFT_TRANSPORT` env selection (`subprocess` | `mcp-stdio` | `bridge-tcp` | `fake`, default `subprocess`); persistent transports drive all steps in one process with a single end-of-run `save`. The `fake` value routes the persistent drive path through the in-memory Fake session (`EffectcraftSession::with_fake_transport()`), so `PrepareScene` succeeds without `effectcraft-cli` on PATH (plan `d77e51ff` PR6).
 - BridgeTcp transport for `EffectcraftSession`: TCP connection to a running `effectcraft --control` service with HMAC-SHA256 challenge handshake, JSON-lines command protocol, 65 s read timeout. Token resolution precedence: caller → `EFFECTCRAFT_CONTROL_TOKEN` env → `~/.config/effectcraft/control/<port>.token`. Falls back to `McpStdio` with a `tracing::warn!` when the bridge is unreachable or auth fails.
 

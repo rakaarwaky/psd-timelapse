@@ -128,9 +128,10 @@ impl ICompositorProtocol for CompositorCapability {
         psd_path: &Path,
         work_dir: &Path,
         _background: Option<&str>,
+        effectcraft_transport: Option<EffectcraftTransportConfig>,
     ) -> Result<CompositedSceneVO, CompositorDomainError> {
         let _guard = self.acquire_run(true)?;
-        self.execute_preparation(psd_path, work_dir)
+        self.execute_preparation(psd_path, work_dir, effectcraft_transport)
     }
 
     fn iter_frames(
@@ -376,6 +377,7 @@ impl CompositorCapability {
         &self,
         psd_path: &Path,
         work_dir: &Path,
+        cli_transport: Option<EffectcraftTransportConfig>,
     ) -> Result<CompositedSceneVO, CompositorDomainError> {
         let source_path = Self::validate_psd_source(psd_path)?;
 
@@ -430,12 +432,11 @@ impl CompositorCapability {
             "Creating EffectCraft project",
         );
 
-        let transport = crate::EffectcraftSession::resolve_transport();
-        // PR6: an in-memory Fake session (injected via
-        // `CompositorContainer::with_fake_transport()`) or the
-        // `EFFECTCRAFT_TRANSPORT=fake` env marker routes the preparation
-        // through the persistent drive path so `PrepareScene` succeeds
-        // without `effectcraft-cli` on PATH.
+        let transport = crate::EffectcraftSession::resolve_transport_cli(
+            cli_transport
+                .as_ref()
+                .map(EffectcraftTransportConfig::as_cli_value),
+        );
         let fake_selected = crate::EffectcraftSession::fake_transport_selected();
         let session_already_fake = self
             .session

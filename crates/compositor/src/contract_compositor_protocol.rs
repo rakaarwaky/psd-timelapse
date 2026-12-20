@@ -44,6 +44,7 @@ pub trait ICompositorProtocol: Send + Sync {
         psd_path: &std::path::Path,
         work_dir: &std::path::Path,
         background: Option<&str>,
+        effectcraft_transport: Option<EffectcraftTransportConfig>,
     ) -> Result<CompositedSceneVO, CompositorDomainError>;
 
     /// Yield immutable frame descriptors on demand in monotonic order.
