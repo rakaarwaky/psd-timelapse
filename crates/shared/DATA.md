@@ -51,7 +51,7 @@ This kernel manages the value objects, error envelopes, constants, and stateless
 |------|-------------|
 | auth_constants | Bearer/CSRF environment switches, header names, and PBKDF2 parameters |
 | transport_constants | Loopback host lists, wildcard hosts, hosted profile switch, and output confinement override |
-| effectcraft_transport_config | EffectCraft transport selection vocabulary: `subprocess` (default) \| `mcp-stdio` \| `bridge-tcp` |
+| effectcraft_transport_config | EffectCraft transport selection vocabulary: `subprocess` (default) \| `mcp-stdio` \| `bridge-tcp` \| `fake` (in-memory test transport, plan `d77e51ff` PR6) |
 | effectcraft_env_vars | EffectCraft environment switch names: `EFFECTCRAFT_TRANSPORT` (transport selection), `EFFECTCRAFT_BRIDGE_ADDR` (bridge TCP endpoint), `EFFECTCRAFT_CONTROL_TOKEN` (bridge auth token) |
 
 ## Reference

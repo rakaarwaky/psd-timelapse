@@ -399,24 +399,24 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
 
 impl EffectcraftSession {
     /// Resolve the runtime transport selection: `EFFECTCRAFT_TRANSPORT`
-    /// env var (`subprocess` | `mcp-stdio` | `bridge-tcp`) wins, otherwise
+    /// env var (`subprocess` | `mcp-stdio` | `bridge-tcp` | `fake`,
+    /// default `subprocess`) wins, otherwise
     /// `EffectcraftTransportConfig::default()` (`Subprocess` until PR 7/8).
     /// JSON-quoted forms (`"mcp-stdio"`) are tolerated; unrecognized
     /// non-empty values warn and fall back to `Subprocess`.
-    /// `fake` selects the in-memory Fake transport (plan `d77e51ff` PR6):
-    /// it resolves to `Subprocess` here (the Fake variant is not part of
-    /// the public config enum) and is detected separately by
+    /// `fake` resolves to `Subprocess` here (the Fake variant is not
+    /// part of the public config enum) and is detected separately by
     /// `fake_transport_selected()` so the runner's drive path runs over
     /// `EffectcraftSession::with_fake_transport()` without spawning
     /// `effectcraft-cli`.
     #[must_use]
     pub fn resolve_transport() -> EffectcraftTransportConfig {
-        match std::env::var("EFFECTCRAFT_TRANSPORT").ok().as_deref() {
-            Some("fake") => EffectcraftTransportConfig::Subprocess,
-            Some("mcp-stdio") | Some("\"mcp-stdio\"") => EffectcraftTransportConfig::McpStdio,
-            Some("subprocess") | Some("\"subprocess\"") => EffectcraftTransportConfig::Subprocess,
-            Some("bridge-tcp") | Some("\"bridge-tcp\"") => EffectcraftTransportConfig::BridgeTcp,
-            Some(other) if !other.trim().is_empty() => {
+        match Self::effectcraft_transport_env_value().as_str() {
+            "fake" => EffectcraftTransportConfig::Subprocess,
+            "mcp-stdio" => EffectcraftTransportConfig::McpStdio,
+            "subprocess" => EffectcraftTransportConfig::Subprocess,
+            "bridge-tcp" => EffectcraftTransportConfig::BridgeTcp,
+            other if !other.is_empty() => {
                 tracing::warn!(
                     "unrecognized EFFECTCRAFT_TRANSPORT value {other:?}; falling back to Subprocess"
                 );
@@ -426,17 +426,33 @@ impl EffectcraftSession {
         }
     }
 
+    /// Single source of truth for the `EFFECTCRAFT_TRANSPORT` env read
+    /// (plan `d77e51ff` PR6): trims the raw value and strips JSON
+    /// quoting so `resolve_transport` and `fake_transport_selected`
+    /// never diverge on alias handling. Returns the owned value because
+    /// the env var is read per call (the value is short-lived).
+    fn effectcraft_transport_env_value() -> String {
+        let raw = match std::env::var("EFFECTCRAFT_TRANSPORT") {
+            Ok(value) => value,
+            Err(_) => return String::new(),
+        };
+        let trimmed = raw.trim();
+        trimmed
+            .strip_prefix('"')
+            .and_then(|s| s.strip_suffix('"'))
+            .map(str::to_owned)
+            .unwrap_or_else(|| trimmed.to_owned())
+    }
+
     /// True when `EFFECTCRAFT_TRANSPORT=fake` selects the in-memory Fake
     /// transport (plan `d77e51ff` PR6). The runner's persistent drive
     /// path then runs over `EffectcraftSession::with_fake_transport()`
     /// instead of spawning `effectcraft-cli`, so `PrepareScene` succeeds
-    /// without the CLI on PATH.
+    /// without the CLI on PATH. Shares the single env read with
+    /// `resolve_transport` via `effectcraft_transport_env_value`.
     #[must_use]
     pub fn fake_transport_selected() -> bool {
-        matches!(
-            std::env::var("EFFECTCRAFT_TRANSPORT").ok().as_deref(),
-            Some("fake")
-        )
+        Self::effectcraft_transport_env_value() == "fake"
     }
 
     /// Return the resolved transport kind (observable after `connect`).
@@ -463,8 +479,10 @@ impl EffectcraftSession {
     /// Stub shapes mirror the engine responses the persistent
     /// preparation drive loop (plan d77e51ff PR5) reads: `file.import`
     /// returns the `id`/`comps`/`items` shape plus the imported comp's
-    /// layer names under `activeComp`; `layer.addItem` returns a
-    /// deterministic layer id; the remaining verbs are recorded no-ops.
+    /// layer names under `activeComp`; `layer.addItem` and
+    /// `layer.newCamera` return a deterministic layer id (the camera
+    /// verb mirrors the importer's `newCamera` result shape); the
+    /// remaining verbs are recorded no-ops.
     /// No `#[cfg(test)]` items — the function itself is always present
     /// (AES403 sub-check 7), only invoked through the Fake transport.
     fn fake_exec(&mut self, command: &str, params: Value) -> Value {
@@ -575,6 +593,25 @@ impl EffectcraftSession {
                     }),
                 );
                 json!({"result": {"id": layer_id}})
+            }
+            // Camera manifest drive (plan d77e51ff PR6): mirrors the
+            // `layer.addItem` shape so `parse_effectcraft_layer_id`
+            // resolves a deterministic camera layer id.
+            "layer.newCamera" => {
+                let next = self
+                    .state
+                    .get("cameras")
+                    .and_then(|v| v.as_array().map(|a| a.len()))
+                    .unwrap_or(0);
+                let camera_id = next as u64 + 1;
+                self.push_list_entry(
+                    "cameras",
+                    json!({
+                        "id": camera_id,
+                        "name": params.get("name").cloned().unwrap_or(Value::Null),
+                    }),
+                );
+                json!({"result": {"id": camera_id}})
             }
             "layer.setSwitch" | "layer.rename" | "layer.timing" => {
                 json!({"ok": true})

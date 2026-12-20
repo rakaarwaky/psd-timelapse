@@ -11,6 +11,7 @@ use psd_compositor::capabilities_compositor_effectcraft_session::{
     EffectcraftSession, EffectcraftTransport,
 };
 use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
+use psd_compositor::root_compositor_container::CompositorContainer;
 use serde_json::{Value, json};
 
 fn fake_session() -> EffectcraftSession {
@@ -22,6 +23,30 @@ fn fake_session_reports_fake_transport() {
     let mut session = fake_session();
     assert_eq!(session.transport(), EffectcraftTransport::Fake);
     assert!(session.close().is_ok());
+}
+
+// PR6 review (test, §6a): state-pin for the builder ordering invariant —
+// `with_fake_transport()` must be called BEFORE `with_aggregates()`,
+// which moves the session into the wired `CompositorCapability`. Pin
+// the pre-wiring container state observably: the accessor's session is
+// the Fake transport after `with_fake_transport()` and the default
+// Subprocess otherwise. A silent reversion (`with_aggregates().with_fake_transport()`)
+// would leave the accessor at Subprocess and fail this assertion.
+#[test]
+fn fake_builder_orders_before_aggregates_pin_container_state() {
+    assert_eq!(
+        CompositorContainer::new()
+            .with_fake_transport()
+            .effectcraft_session()
+            .transport(),
+        EffectcraftTransport::Fake,
+        "with_fake_transport() must install the Fake session on the container"
+    );
+    assert_eq!(
+        CompositorContainer::new().effectcraft_session().transport(),
+        EffectcraftTransport::Subprocess,
+        "the default container session is Subprocess (not connected)"
+    );
 }
 
 #[test]
@@ -96,11 +121,17 @@ fn fake_batch_applies_steps_in_order() {
         .unwrap();
     assert_eq!(results.len(), 3);
     assert_eq!(results[0], json!({"ok": true}));
-    assert_eq!(results[2], json!({}));
+    // PR6: `layer.newCamera` now returns a deterministic camera layer id
+    // (mirrors the `layer.addItem` shape) instead of the catch-all {}.
+    assert_eq!(results[2], json!({"result": {"id": 1}}));
     let info = session.info().unwrap();
     assert_eq!(
         info.get("comp").and_then(|comp| comp.get("name")),
         Some(&json!("batch"))
+    );
+    assert_eq!(
+        info.get("cameras").and_then(Value::as_array).map(Vec::len),
+        Some(1)
     );
     assert_eq!(
         info.get("keyframes")

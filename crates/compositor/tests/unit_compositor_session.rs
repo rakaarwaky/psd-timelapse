@@ -1,14 +1,22 @@
 //! Unit tests for the EffectCraft session (PR1 skeleton + PR2 McpStdio).
 
+use psd_animator::build_animator_orchestrator;
 use psd_compositor::capabilities_compositor_effectcraft_session::{
     EffectcraftError, EffectcraftSession, EffectcraftTransport,
 };
 use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
 use psd_compositor::root_compositor_container::CompositorContainer;
 use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
+use psd_compositor::{CompositorOperationVO, CompositorRequestVO};
+use psd_scripting::build_scripting_orchestrator;
+use psd_scripting::{
+    CapabilitiesLayerClassifier, CapabilitiesManifestWriter, CapabilitiesPsdAdapter,
+    CapabilitiesTimelineCalculator,
+};
 use psd_shared::EffectcraftTransportConfig;
 use serde_json::Value;
 use std::path::Path;
+use std::sync::Arc;
 
 #[test]
 fn connect_resolves_subprocess_transport() {
@@ -232,6 +240,10 @@ fn resolve_transport_env_matrix() {
                 EffectcraftTransportConfig::Subprocess,
                 "unset/empty EFFECTCRAFT_TRANSPORT must default to Subprocess"
             );
+            assert!(
+                !EffectcraftSession::fake_transport_selected(),
+                "unset EFFECTCRAFT_TRANSPORT must not select the Fake transport"
+            );
         }
         Some(value) if value.trim().eq_ignore_ascii_case("subprocess") => {
             assert_eq!(
@@ -254,6 +266,20 @@ fn resolve_transport_env_matrix() {
                 "EFFECTCRAFT_TRANSPORT={value:?} must resolve to BridgeTcp"
             );
         }
+        // PR6: `fake` resolves to `Subprocess` on the public config enum
+        // (the Fake variant is test-only) but selects the in-memory
+        // transport via `fake_transport_selected()`.
+        Some(value) if value == "fake" || value == r#""fake""# => {
+            assert_eq!(
+                EffectcraftSession::resolve_transport(),
+                EffectcraftTransportConfig::Subprocess,
+                "EFFECTCRAFT_TRANSPORT=fake must resolve to Subprocess on the public enum"
+            );
+            assert!(
+                EffectcraftSession::fake_transport_selected(),
+                "EFFECTCRAFT_TRANSPORT=fake must select the Fake transport"
+            );
+        }
         Some(value) => {
             // Unrecognized non-empty values warn and fall back to
             // Subprocess (typo tolerance, G1 general#4b).
@@ -271,18 +297,49 @@ fn resolve_transport_env_matrix() {
 // clean, where the matrix test above already pins the `None` arm.
 #[test]
 fn resolve_transport_bare_value_from_env() {
-    if std::env::var_os("EFFECTCRAFT_TRANSPORT").is_none() {
+    let Some(Ok(raw)) = std::env::var_os("EFFECTCRAFT_TRANSPORT").map(|v| v.into_string()) else {
         return;
+    };
+    let bare = raw.trim().trim_matches('"');
+    match bare {
+        "subprocess" | "fake" => {
+            // PR6: `fake` resolves to `Subprocess` on the public enum and
+            // is detected separately by `fake_transport_selected()`.
+            assert_eq!(
+                EffectcraftSession::resolve_transport(),
+                EffectcraftTransportConfig::Subprocess,
+                "EFFECTCRAFT_TRANSPORT={raw:?} must resolve to Subprocess on the public enum"
+            );
+            assert_eq!(
+                EffectcraftSession::fake_transport_selected(),
+                bare == "fake",
+                "fake detection must track EFFECTCRAFT_TRANSPORT={raw:?}"
+            );
+        }
+        "mcp-stdio" => {
+            assert_eq!(
+                EffectcraftSession::resolve_transport(),
+                EffectcraftTransportConfig::McpStdio
+            );
+        }
+        "bridge-tcp" => {
+            assert_eq!(
+                EffectcraftSession::resolve_transport(),
+                EffectcraftTransportConfig::BridgeTcp
+            );
+        }
+        _ => {
+            assert!(
+                matches!(
+                    EffectcraftSession::resolve_transport(),
+                    EffectcraftTransportConfig::Subprocess
+                        | EffectcraftTransportConfig::McpStdio
+                        | EffectcraftTransportConfig::BridgeTcp
+                ),
+                "any documented EFFECTCRAFT_TRANSPORT value must resolve to a known variant"
+            );
+        }
     }
-    assert!(
-        matches!(
-            EffectcraftSession::resolve_transport(),
-            EffectcraftTransportConfig::Subprocess
-                | EffectcraftTransportConfig::McpStdio
-                | EffectcraftTransportConfig::BridgeTcp
-        ),
-        "any documented EFFECTCRAFT_TRANSPORT value must resolve to a known variant"
-    );
 }
 
 // G2: pins `close()` idempotence — the success path of the persistent
@@ -455,5 +512,69 @@ fn mcp_timeout_maps_to_validation() {
     assert_eq!(
         err,
         CompositorDomainError::Validation("timeout after 65s".to_string())
+    );
+}
+
+// `#[ignore]`: the Subprocess default arm of `execute_preparation` spawns
+// a real `effectcraft-cli` per step (plan `d77e51ff` PR6 test review,
+// gap §6c). Run explicitly with `cargo test -- --ignored` where the CLI
+// is installed; self-skips (like `mcp_stdio_spawn_path_exercised`) when
+// it is not on PATH. Exercises the per-capability `ec_setup`/`ec_importer`/
+// `ec_timeline`/`ec_camera`/`save_project` path on a container built
+// WITHOUT `with_fake_transport()`, so a regression in the default
+// branch is caught even though the suite's Fake transport is never used.
+#[test]
+#[ignore]
+fn subprocess_prepare_scene_default_path_exercised() {
+    if !effectcraft_cli_on_path() {
+        eprintln!("effectcraft-cli not on PATH; skipping Subprocess default path");
+        return;
+    }
+    let fixture = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join("fixtures")
+        .join("fixture-simple.psd");
+    let dir = tempfile::tempdir().expect("tempdir");
+
+    // Default container: no `with_fake_transport()`, so the Subprocess
+    // arm of `execute_preparation` drives per-capability protocols.
+    let container = CompositorContainer::new().with_aggregates(
+        Arc::new(build_scripting_orchestrator(
+            Arc::new(CapabilitiesPsdAdapter::new()),
+            Arc::new(CapabilitiesLayerClassifier::new()),
+            Arc::new(CapabilitiesTimelineCalculator::new()),
+            Arc::new(CapabilitiesManifestWriter::new()),
+        )),
+        Arc::new(build_animator_orchestrator(None, None, None)),
+    );
+    let agg = Arc::clone(container.orchestrator().expect("orchestrator wired"));
+    let result = agg.execute(CompositorRequestVO {
+        operation: CompositorOperationVO::PrepareScene,
+        psd_path: Some(fixture),
+        work_dir: Some(dir.path().to_path_buf()),
+        ..Default::default()
+    });
+    let response = match result {
+        Ok(resp) => resp,
+        Err(err) => {
+            // Without a working CLI the per-capability `run_effectcraft`
+            // arm must fail with a spawn error, not panic.
+            assert!(
+                matches!(
+                    err,
+                    CompositorDomainError::Validation(msg)
+                        if msg.contains("effectcraft-cli")
+                            || msg.contains("spawn")
+                ),
+                "Subprocess path without CLI must surface a spawn error"
+            );
+            return;
+        }
+    };
+    let scene = response.scene.expect("scene in response");
+    assert!(
+        scene.ecproj_path.is_file(),
+        "Subprocess path must persist the .ecproj: {:?}",
+        scene.ecproj_path
     );
 }
