@@ -15,6 +15,15 @@ fn init_rejects_extra_arguments() {
 }
 
 #[test]
+fn version_flag_prints_the_crate_version() {
+    let output = run(&["--version"]);
+    assert!(output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("psd-timelapse"), "stderr: {stderr}");
+    assert!(stderr.contains(env!("CARGO_PKG_VERSION")), "stderr: {stderr}");
+}
+
+#[test]
 fn help_and_usage_share_the_same_text() {
     let help = run(&["--help"]);
     let usage = run(&[]);
