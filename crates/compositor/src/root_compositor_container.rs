@@ -59,6 +59,15 @@ impl CompositorContainer {
         }
     }
 
+    /// Swap in a `Fake`-transport EffectCraft session (plan `d77e51ff`
+    /// PR6) so the persistent preparation path runs in-memory with no
+    /// `effectcraft-cli` on PATH. Call before `with_aggregates`; the
+    /// session is moved into the wired `CompositorCapability`.
+    pub fn with_fake_transport(mut self) -> Self {
+        self.effectcraft_session = EffectcraftSession::with_fake_transport();
+        self
+    }
+
     /// Return the wired orchestrator, or `None` when the upstream scripting
     /// and animator aggregates have not been injected.
     #[must_use]

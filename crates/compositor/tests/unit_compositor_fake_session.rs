@@ -1,9 +1,11 @@
-//! Unit tests for the `EffectcraftSession` Fake transport (PR4).
+//! Unit tests for the `EffectcraftSession` Fake transport (PR4/PR6).
 //!
 //! Exercises the plan `d77e51ff` §2 fake behaviour: `with_fake_transport()`
 //! → `comp.new` → `file.import` → `prop.addKey` → `batch` → `info` →
 //! `save` into a temp file → read the file back. No `effectcraft-cli`
-//! required.
+//! required. The `file.import` stub returns the richer engine shape
+//! (`id`/`comps`/`items`) so the persistent preparation drive loop can
+//! resolve comp ids and layer names from `info`.
 
 use psd_compositor::capabilities_compositor_effectcraft_session::{
     EffectcraftSession, EffectcraftTransport,
@@ -27,11 +29,26 @@ fn fake_exec_initialises_project_and_records_keyframes() {
     let mut session = fake_session();
 
     session.exec("comp.new", json!({"name": "main"})).unwrap();
+    // PR6: the import stub returns the richer engine shape
+    // (`comps`/`items`) plus a deterministic numeric item id; the
+    // imported-list entry keeps the legacy `import-N` string id.
     let import = session
         .exec("file.import", json!({"source": "psd.psd"}))
         .unwrap();
-    let import_id = import.get("id").and_then(Value::as_str).expect("import id");
-    assert_eq!(import_id, "import-0");
+    let item_id = import
+        .get("items")
+        .and_then(Value::as_array)
+        .and_then(|a| a.first())
+        .and_then(Value::as_u64)
+        .expect("import item id");
+    assert_eq!(item_id, 1);
+    let comp_id = import
+        .get("comps")
+        .and_then(Value::as_array)
+        .and_then(|a| a.first())
+        .and_then(Value::as_u64)
+        .expect("import comp id");
+    assert_eq!(comp_id, 1);
 
     session
         .exec(
@@ -57,7 +74,7 @@ fn fake_exec_initialises_project_and_records_keyframes() {
             .and_then(Value::as_array)
             .expect("imported list")
             .iter()
-            .any(|item| item.get("id") == Some(&json!(import_id)))
+            .any(|item| item.get("id") == Some(&json!("import-1")))
     );
     let keyframes = info
         .get("keyframes")

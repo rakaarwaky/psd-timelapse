@@ -431,10 +431,23 @@ impl CompositorCapability {
         );
 
         let transport = crate::EffectcraftSession::resolve_transport();
+        // PR6: an in-memory Fake session (injected via
+        // `CompositorContainer::with_fake_transport()`) or the
+        // `EFFECTCRAFT_TRANSPORT=fake` env marker routes the preparation
+        // through the persistent drive path so `PrepareScene` succeeds
+        // without `effectcraft-cli` on PATH.
+        let fake_selected = crate::EffectcraftSession::fake_transport_selected();
+        let session_already_fake = self
+            .session
+            .lock()
+            .map(|s| s.transport() == crate::EffectcraftTransport::Fake)
+            .unwrap_or(false);
         if matches!(
             transport,
             EffectcraftTransportConfig::McpStdio | EffectcraftTransportConfig::BridgeTcp
-        ) {
+        ) || fake_selected
+            || session_already_fake
+        {
             // Persistent transport: drive every EffectCraft step through
             // the owned session, bypassing the per-capability protocols
             // (plan d77e51ff PR5). One `session.save()` at the end
@@ -458,7 +471,13 @@ impl CompositorCapability {
                     "EffectCraft session lock poisoned",
                 ))
             })?;
-            session.connect(transport, bridge_addr.as_deref(), bridge_token.as_deref())?;
+            if fake_selected {
+                // Swap in the in-memory session (test-only code path,
+                // plan d77e51ff PR6); `connect` stays a no-op on Fake.
+                *session = crate::EffectcraftSession::with_fake_transport();
+            } else if session.transport() != crate::EffectcraftTransport::Fake {
+                session.connect(transport, bridge_addr.as_deref(), bridge_token.as_deref())?;
+            }
             // Best-effort `close()` on any mid-drive error so a failed run
             // never leaks the spawned MCP child; the success path's trailing
             // `close()` is idempotent (a second close is a no-op).

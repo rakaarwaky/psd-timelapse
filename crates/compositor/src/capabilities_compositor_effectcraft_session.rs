@@ -403,9 +403,16 @@ impl EffectcraftSession {
     /// `EffectcraftTransportConfig::default()` (`Subprocess` until PR 7/8).
     /// JSON-quoted forms (`"mcp-stdio"`) are tolerated; unrecognized
     /// non-empty values warn and fall back to `Subprocess`.
+    /// `fake` selects the in-memory Fake transport (plan `d77e51ff` PR6):
+    /// it resolves to `Subprocess` here (the Fake variant is not part of
+    /// the public config enum) and is detected separately by
+    /// `fake_transport_selected()` so the runner's drive path runs over
+    /// `EffectcraftSession::with_fake_transport()` without spawning
+    /// `effectcraft-cli`.
     #[must_use]
     pub fn resolve_transport() -> EffectcraftTransportConfig {
         match std::env::var("EFFECTCRAFT_TRANSPORT").ok().as_deref() {
+            Some("fake") => EffectcraftTransportConfig::Subprocess,
             Some("mcp-stdio") | Some("\"mcp-stdio\"") => EffectcraftTransportConfig::McpStdio,
             Some("subprocess") | Some("\"subprocess\"") => EffectcraftTransportConfig::Subprocess,
             Some("bridge-tcp") | Some("\"bridge-tcp\"") => EffectcraftTransportConfig::BridgeTcp,
@@ -417,6 +424,19 @@ impl EffectcraftSession {
             }
             _ => EffectcraftTransportConfig::Subprocess,
         }
+    }
+
+    /// True when `EFFECTCRAFT_TRANSPORT=fake` selects the in-memory Fake
+    /// transport (plan `d77e51ff` PR6). The runner's persistent drive
+    /// path then runs over `EffectcraftSession::with_fake_transport()`
+    /// instead of spawning `effectcraft-cli`, so `PrepareScene` succeeds
+    /// without the CLI on PATH.
+    #[must_use]
+    pub fn fake_transport_selected() -> bool {
+        matches!(
+            std::env::var("EFFECTCRAFT_TRANSPORT").ok().as_deref(),
+            Some("fake")
+        )
     }
 
     /// Return the resolved transport kind (observable after `connect`).
@@ -439,6 +459,14 @@ impl EffectcraftSession {
     }
 
     /// Fake dispatch: mutate `state` and return the step result.
+    ///
+    /// Stub shapes mirror the engine responses the persistent
+    /// preparation drive loop (plan d77e51ff PR5) reads: `file.import`
+    /// returns the `id`/`comps`/`items` shape plus the imported comp's
+    /// layer names under `activeComp`; `layer.addItem` returns a
+    /// deterministic layer id; the remaining verbs are recorded no-ops.
+    /// No `#[cfg(test)]` items — the function itself is always present
+    /// (AES403 sub-check 7), only invoked through the Fake transport.
     fn fake_exec(&mut self, command: &str, params: Value) -> Value {
         match command {
             "comp.new" => {
@@ -451,6 +479,11 @@ impl EffectcraftSession {
                 );
                 json!({"ok": true})
             }
+            // PSD-layer import driven by the persistent preparation path
+            // (plan d77e51ff PR5/PR6): the same `file.import` stub returns
+            // the richer engine shape — one composition plus one item id —
+            // so the session drive loop can resolve comp ids, layer names,
+            // and item ids.
             "file.import" => {
                 // Synthetic item ID, deterministic per import call.
                 let next = self
@@ -458,12 +491,60 @@ impl EffectcraftSession {
                     .get("imported")
                     .and_then(|v| v.as_array().map(|a| a.len()))
                     .unwrap_or(0);
-                let id = format!("import-{next}");
+                let item_id = next as u64 + 1;
+                let id = format!("import-{item_id}");
                 self.push_list_entry(
                     "imported",
                     json!({"id": id, "source": params.get("source").cloned().unwrap_or(Value::Null)}),
                 );
-                json!({"id": id})
+                // Same stub shape regardless of `importAs`: the engine
+                // returns one composition plus one image item, and the
+                // active imported comp exposes synthetic layer names so
+                // the persistent preparation drive loop can resolve
+                // layer ids from `info` (plan d77e51ff PR5/PR6). The
+                // deterministic id is also exposed as `id` for
+                // `import_brush_overlay` (brush.png import).
+                let layers = (0..item_id)
+                    .map(|i| {
+                        json!({
+                            "name": format!("Layer {}", i + 1),
+                            "id": i + 1,
+                            "type": "Solid",
+                        })
+                    })
+                    .collect::<Vec<Value>>();
+                self.state.insert(
+                    "activeComp".to_string(),
+                    json!({
+                        "id": item_id,
+                        "name": "PSD import comp",
+                        "layers": layers,
+                    }),
+                );
+                // The drive loop filters imported items against
+                // `info().project.items`; record the imported comp item
+                // so the lengths match and the item id is not filtered
+                // out as a container.
+                let project = self
+                    .state
+                    .entry("project".to_string())
+                    .or_insert_with(|| json!({ "items": [] }));
+                if let Value::Object(map) = project {
+                    let items = map
+                        .entry("items".to_string())
+                        .or_insert_with(|| Value::Array(Vec::new()));
+                    if let Value::Array(arr) = items {
+                        arr.push(json!({
+                            "id": item_id,
+                            "type": "Solid",
+                        }));
+                    }
+                }
+                json!({
+                    "id": item_id,
+                    "comps": [item_id],
+                    "items": [item_id],
+                })
             }
             "prop.addKey" => {
                 let layer = params.get("layer").cloned().unwrap_or(Value::Null);
@@ -473,6 +554,32 @@ impl EffectcraftSession {
                     "keyframes",
                     json!({"layer": layer, "frame": frame, "value": value}),
                 );
+                json!({"ok": true})
+            }
+            // Persistent preparation drive (plan d77e51ff PR5/PR6): the
+            // drive loop adds imported image items to the comp, switches,
+            // renames, and times the layers. `layer.addItem` returns a
+            // fresh deterministic layer id; the rest record no-ops.
+            "layer.addItem" => {
+                let next = self
+                    .state
+                    .get("added_layers")
+                    .and_then(|v| v.as_array().map(|a| a.len()))
+                    .unwrap_or(0);
+                let layer_id = next as u64 + 1;
+                self.push_list_entry(
+                    "added_layers",
+                    json!({
+                        "id": layer_id,
+                        "item": params.get("item").cloned().unwrap_or(Value::Null),
+                    }),
+                );
+                json!({"result": {"id": layer_id}})
+            }
+            "layer.setSwitch" | "layer.rename" | "layer.timing" => {
+                json!({"ok": true})
+            }
+            "comp.open" => {
                 json!({"ok": true})
             }
             _ => json!({}),
