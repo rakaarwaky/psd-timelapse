@@ -162,6 +162,24 @@ pub fn parse_compositor_args(
     Ok((path.to_string(), transport))
 }
 
+/// Build `<stem>.manifest.json` path next to the input PSD.
+#[must_use]
+fn manifest_path_for(input_path: &str) -> String {
+    std::path::Path::new(input_path)
+        .with_extension("manifest.json")
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// Build `.psd-timelapse-debug` directory path next to the input PSD.
+#[must_use]
+fn debug_work_dir(input_path: &str) -> std::path::PathBuf {
+    std::path::Path::new(input_path)
+        .parent()
+        .unwrap_or_else(|| std::path::Path::new("."))
+        .join(".psd-timelapse-debug")
+}
+
 /// Stage 1: run the scripting aggregate and write `<stem>.manifest.json`
 /// next to the input PSD.
 fn debug_scripting(input_path: &str) -> i32 {
@@ -173,12 +191,7 @@ fn debug_scripting(input_path: &str) -> i32 {
     let orchestrator = container.orchestrator();
 
     let psd_path = PsdFilePathVO::new(input_path.to_string());
-    let output_path = ManifestPathVO::new(
-        std::path::Path::new(input_path)
-            .with_extension("manifest.json")
-            .to_string_lossy()
-            .into_owned(),
-    );
+    let output_path = ManifestPathVO::new(manifest_path_for(input_path));
 
     let request = ScriptingRequestVO::orchestrate(psd_path).with_output_path(output_path);
 
@@ -209,7 +222,8 @@ fn debug_scripting(input_path: &str) -> i32 {
 /// writes `animator-manifest.json`, `camera-manifest.json`, `brush-manifest.json`,
 /// and `drag-manifest.json` into a debug directory next to the input PSD.
 fn debug_animator(input_path: &str) -> i32 {
-    if let code @ 1 = debug_scripting(input_path) {
+    let code = debug_scripting(input_path);
+    if code != 0 {
         return code;
     }
 
@@ -220,11 +234,7 @@ fn debug_animator(input_path: &str) -> i32 {
     let container = AnimatorContainer::new();
     let orchestrator = container.orchestrator();
 
-    let psd_path = std::path::PathBuf::from(input_path);
-    let work_dir = psd_path
-        .parent()
-        .unwrap_or_else(|| std::path::Path::new("."))
-        .join(".psd-timelapse-debug");
+    let work_dir = debug_work_dir(input_path);
     if let Err(err) = std::fs::create_dir_all(&work_dir) {
         eprintln!(
             "debug [animator] error: cannot create {}: {err}",
@@ -233,10 +243,7 @@ fn debug_animator(input_path: &str) -> i32 {
         return 1;
     }
 
-    let manifest_path = std::path::Path::new(input_path)
-        .with_extension("manifest.json")
-        .to_string_lossy()
-        .to_string();
+    let manifest_path = manifest_path_for(input_path);
     let file_path = FilePath::new(manifest_path);
     let output_path = FilePath::new(
         work_dir
@@ -252,14 +259,16 @@ fn debug_animator(input_path: &str) -> i32 {
 
     match orchestrator.execute(request) {
         Ok(_resp) => {
-            let files = [
-                work_dir.join("animator-manifest.json"),
-                work_dir.join("camera-manifest.json"),
-                work_dir.join("brush-manifest.json"),
-                work_dir.join("drag-manifest.json"),
-            ];
+            let camera_file = work_dir.join("camera-manifest.json");
+            let brush_file = work_dir.join("brush-manifest.json");
+            let drag_file = work_dir.join("drag-manifest.json");
+            if camera_file.is_file()
+                && let Ok(content) = std::fs::read_to_string(&camera_file)
+            {
+                println!("{content}");
+            }
             eprintln!("debug [animator]: wrote:");
-            for file in &files {
+            for file in [&camera_file, &brush_file, &drag_file] {
                 eprintln!("  - {}", file.display());
             }
             0
@@ -277,28 +286,29 @@ fn debug_animator(input_path: &str) -> i32 {
 /// `transport` is the parsed `--effectcraft-transport` value (plan
 /// `d77e51ff` PR7); it overrides `EFFECTCRAFT_TRANSPORT` when `Some`.
 fn debug_compositor(input_path: &str, transport: Option<EffectcraftTransportConfig>) -> i32 {
-    if let code @ 1 = debug_animator(input_path) {
+    let code = debug_animator(input_path);
+    if code != 0 {
         return code;
     }
 
-    eprintln!("debug [compositor]: generating EffectCraft .ecproj for {input_path}");
+    eprintln!(
+        "debug [compositor]: generating EffectCraft .ecproj for {}",
+        display_path(input_path)
+    );
     let scripting_container = ScriptingContainer::new();
     let animator_container = AnimatorContainer::new();
 
     let compositor_container = psd_compositor::CompositorContainer::new().with_aggregates(
         std::sync::Arc::new(scripting_container.into_orchestrator())
-            as std::sync::Arc<dyn psd_scripting::ScriptingAggregate>,
+            as std::sync::Arc<dyn ScriptingAggregate>,
         std::sync::Arc::new(animator_container.into_orchestrator())
-            as std::sync::Arc<dyn psd_animator::AnimatorAggregate>,
+            as std::sync::Arc<dyn AnimatorAggregate>,
     );
 
     match compositor_container.orchestrator() {
         Some(orchestrator) => {
             let psd_path = std::path::PathBuf::from(input_path);
-            let work_dir = psd_path
-                .parent()
-                .unwrap_or_else(|| std::path::Path::new("."))
-                .join(".psd-timelapse-debug");
+            let work_dir = debug_work_dir(input_path);
             if let Err(err) = std::fs::create_dir_all(&work_dir) {
                 eprintln!(
                     "debug [compositor] error: cannot create {}: {err}",
@@ -323,6 +333,7 @@ fn debug_compositor(input_path: &str, transport: Option<EffectcraftTransportConf
                             "debug [compositor]: .ecproj written to {}",
                             scene.ecproj_path.display()
                         );
+                        println!("{}", scene.ecproj_path.display());
                         0
                     } else {
                         eprintln!("debug [compositor]: no scene in compositor response");

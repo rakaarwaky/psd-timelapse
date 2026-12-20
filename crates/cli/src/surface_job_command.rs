@@ -54,7 +54,7 @@ pub fn run_job(args: &[String]) -> i32 {
                 }
             };
             eprintln!("{usage}");
-            std::process::exit(0);
+            0
         }
         Err(err) => {
             eprintln!("usage error: {err}");

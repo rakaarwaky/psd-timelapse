@@ -20,7 +20,10 @@ fn version_flag_prints_the_crate_version() {
     assert!(output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("psd-timelapse"), "stderr: {stderr}");
-    assert!(stderr.contains(env!("CARGO_PKG_VERSION")), "stderr: {stderr}");
+    assert!(
+        stderr.contains(env!("CARGO_PKG_VERSION")),
+        "stderr: {stderr}"
+    );
 }
 
 #[test]
