@@ -44,6 +44,9 @@ pub mod utility_software_rasterizer;
 pub mod utility_texture_registry;
 
 pub use agent_compositor_orchestrator::CompositorOrchestrator;
+pub use capabilities_compositor_effectcraft_session::{
+    EffectcraftSession, EffectcraftTransport, build_mcp_request_line,
+};
 pub use capabilities_compositor_runner::CompositorCapability;
 pub use contract_compositor_aggregate::{CompositorAggregate, CompositorDependencies};
 pub use contract_compositor_protocol::{

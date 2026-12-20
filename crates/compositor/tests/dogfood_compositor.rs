@@ -1,4 +1,10 @@
 //! Dogfood tests for `psd-compositor` error paths and cancellation.
+//!
+//! PR6: the Fake transport is wired into `CompositorContainer` via the
+//! `with_fake_transport()` builder so `PrepareScene` runs in-memory
+//! without `effectcraft-cli` on PATH. The persistent drive path (PR5)
+//! drives `comp.new` → `file.import` → `layer.addItem` → … over the
+//! Fake session; the Subprocess arm is not exercised.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -124,6 +130,96 @@ fn dogfood_prepare_scene_rejects_missing_and_non_psd_inputs() {
         ..Default::default()
     });
     assert!(unsupported.is_err());
+}
+
+/// PR6: wiring `CompositorContainer::with_fake_transport()` routes the
+/// persistent preparation path through
+/// `EffectcraftSession::with_fake_transport()` instead of spawning
+/// `effectcraft-cli`, so `PrepareScene` succeeds with no CLI on PATH.
+/// The drive path writes the `.ecproj` JSON via `session.save()`.
+#[test]
+fn dogfood_prepare_scene_over_fake_transport_without_cli() {
+    let fixture = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join("fixtures")
+        .join("fixture-simple.psd");
+    let dir = tempfile::tempdir().expect("tempdir");
+
+    let container = CompositorContainer::new()
+        .with_fake_transport()
+        .with_aggregates(
+            Arc::new(build_scripting_orchestrator(
+                Arc::new(CapabilitiesPsdAdapter::new()),
+                Arc::new(CapabilitiesLayerClassifier::new()),
+                Arc::new(CapabilitiesTimelineCalculator::new()),
+                Arc::new(CapabilitiesManifestWriter::new()),
+            )),
+            Arc::new(build_animator_orchestrator(None, None, None)),
+        );
+    let agg = Arc::clone(container.orchestrator().expect("orchestrator wired"));
+    let result = agg.execute(CompositorRequestVO {
+        operation: CompositorOperationVO::PrepareScene,
+        psd_path: Some(fixture),
+        work_dir: Some(dir.path().to_path_buf()),
+        ..Default::default()
+    });
+    let scene = result
+        .expect("PrepareScene must succeed over Fake transport")
+        .scene;
+    // The persistent drive path wrote the `.ecproj` JSON via
+    // `session.save()`; assert it exists and is valid JSON.
+    let ecproj = dir.path().join("psd-timelapse.ecproj");
+    assert!(
+        ecproj.is_file(),
+        "Fake session.save() must write the .ecproj: {ecproj:?}"
+    );
+    let text = std::fs::read_to_string(&ecproj).expect("ecproj readable");
+    let parsed: serde_json::Value = serde_json::from_str(&text).expect("ecproj is valid JSON");
+    // PR6 review (test §5): pin the drive-loop content — a degenerate
+    // no-op drive would leave these fields missing/empty.
+    let active_comp = parsed
+        .get("activeComp")
+        .expect(".ecproj must carry the imported activeComp");
+    assert!(
+        active_comp
+            .get("layers")
+            .and_then(serde_json::Value::as_array)
+            .is_some_and(|l| !l.is_empty()),
+        ".ecproj activeComp must expose the imported PSD layers: {parsed}"
+    );
+    assert!(
+        active_comp
+            .get("id")
+            .and_then(serde_json::Value::as_u64)
+            .is_some(),
+        ".ecproj activeComp must carry the imported comp id: {parsed}"
+    );
+    assert!(
+        parsed
+            .get("imported")
+            .and_then(serde_json::Value::as_array)
+            .is_some_and(|i| !i.is_empty()),
+        ".ecproj must record the file.import step: {parsed}"
+    );
+    assert!(
+        parsed
+            .get("project")
+            .and_then(|p| p.get("items"))
+            .and_then(serde_json::Value::as_array)
+            .is_some_and(|i| !i.is_empty()),
+        ".ecproj project.items must record the imported comp item: {parsed}"
+    );
+    assert!(
+        parsed
+            .get("added_layers")
+            .and_then(serde_json::Value::as_array)
+            .is_some_and(|l| !l.is_empty()),
+        ".ecproj must record the layer.addItem steps: {parsed}"
+    );
+    assert_eq!(
+        scene.as_ref().expect("scene in response").ecproj_path,
+        ecproj
+    );
 }
 
 #[test]

@@ -238,6 +238,8 @@ mod surface_debug_command {
     use psd_shared::taxonomy_common_vo::FilePath;
     use psd_shared::taxonomy_path_vo::PsdFilePathVO;
 
+    use psd_shared::EffectcraftTransportConfig;
+
     /// Run the `debug` subcommand tree and render results to stderr.
     /// Returns 0 on success, 1 on failure.
     #[must_use]
@@ -247,7 +249,10 @@ mod surface_debug_command {
             Ok(verb) => match verb {
                 DebugVerb::Scripting { input_path } => debug_scripting(&input_path),
                 DebugVerb::Animator { input_path } => debug_animator(&input_path),
-                DebugVerb::Compositor { input_path } => debug_compositor(&input_path),
+                DebugVerb::Compositor {
+                    input_path,
+                    transport,
+                } => debug_compositor(&input_path, transport),
             },
             Err(msg) => {
                 eprintln!("debug usage error: {msg}");
@@ -257,9 +262,16 @@ mod surface_debug_command {
     }
 
     enum DebugVerb {
-        Scripting { input_path: String },
-        Animator { input_path: String },
-        Compositor { input_path: String },
+        Scripting {
+            input_path: String,
+        },
+        Animator {
+            input_path: String,
+        },
+        Compositor {
+            input_path: String,
+            transport: Option<EffectcraftTransportConfig>,
+        },
     }
 
     fn parse_debug_args(args: &[&str]) -> Result<DebugVerb, String> {
@@ -286,12 +298,11 @@ mod surface_debug_command {
                 }
             }
             "compositor" => {
-                let path = args
-                    .get(1)
-                    .cloned()
-                    .ok_or("missing input path: `debug compositor <input.psd>`".to_string())?;
+                let (input_path, transport) =
+                    psd_cli::surface_debug_command::parse_compositor_args(&args[1..])?;
                 DebugVerb::Compositor {
-                    input_path: path.to_string(),
+                    input_path,
+                    transport,
                 }
             }
             unknown => {
@@ -423,7 +434,7 @@ mod surface_debug_command {
 
     // ── Stages 1 + 2 + 3: scripting → animator → compositor ────────────────
 
-    fn debug_compositor(input_path: &str) -> i32 {
+    fn debug_compositor(input_path: &str, transport: Option<EffectcraftTransportConfig>) -> i32 {
         // Stages 1 + 2 (scripting + animator)
         if let code @ 1 = debug_animator(input_path) {
             return code;
@@ -461,10 +472,13 @@ mod surface_debug_command {
                     return 1;
                 }
 
-                let request = psd_compositor::taxonomy_compositor_preparation_vo::CompositorRequestVO::prepare_scene(
+                let mut request = psd_compositor::taxonomy_compositor_preparation_vo::CompositorRequestVO::prepare_scene(
                     psd_path.clone(),
                     work_dir.clone(),
                 );
+                if let Some(config) = transport {
+                    request = request.with_effectcraft_transport(config);
+                }
 
                 match orchestrator.execute(request) {
                     Ok(response) => {

@@ -10,7 +10,10 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage};
+use psd_shared::{
+    taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig,
+    taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage},
+};
 use serde_json::Value;
 
 use crate::taxonomy_compositor_scene_vo::{SceneFrame, SceneLayer};
@@ -118,6 +121,12 @@ pub struct CompositorRequestVO {
     pub frame_index: Option<usize>,
     /// Optional background name overriding the config for this run.
     pub background: Option<String>,
+    /// EffectCraft transport selection override from the CLI
+    /// `--effectcraft-transport` flag (plan `d77e51ff` PR7). When set,
+    /// overrides `EFFECTCRAFT_TRANSPORT` env var and the feature-gated
+    /// compile-time default; when absent, falls back to
+    /// `EFFECTCRAFT_TRANSPORT` then the feature-gated default.
+    pub effectcraft_transport: Option<EffectcraftTransportConfig>,
     /// Progress callback for `SetProgressCallback`.
     pub progress_callback: Option<ProgressCallback>,
 }
@@ -130,6 +139,7 @@ impl std::fmt::Debug for CompositorRequestVO {
             .field("work_dir", &self.work_dir)
             .field("scene", &self.scene)
             .field("background", &self.background)
+            .field("effectcraft_transport", &self.effectcraft_transport)
             .field(
                 "progress_callback",
                 &self.progress_callback.as_ref().map(|_| "<callback>"),
@@ -148,6 +158,7 @@ impl Default for CompositorRequestVO {
             shared_scene: None,
             frame_index: None,
             background: None,
+            effectcraft_transport: None,
             progress_callback: None,
         }
     }
@@ -169,6 +180,13 @@ impl CompositorRequestVO {
     #[must_use]
     pub fn with_background(mut self, background: impl Into<String>) -> Self {
         self.background = Some(background.into());
+        self
+    }
+
+    /// Attach an EffectCraft transport selection override to a request.
+    #[must_use]
+    pub fn with_effectcraft_transport(mut self, config: EffectcraftTransportConfig) -> Self {
+        self.effectcraft_transport = Some(config);
         self
     }
 

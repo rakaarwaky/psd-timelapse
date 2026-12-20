@@ -1,75 +1,110 @@
-//! EffectCraft session: persistent transport layer for driving EffectCraft.
+//! EffectCraft session capability.
 //!
-//! Replaces per-call `effectcraft-cli` subprocess invocations with one
-//! long-lived connection. The transport is selected via
-//! [`EffectcraftTransportConfig`] (shared crate); the internal
-//! [`EffectcraftTransport`] adds a test-only `Fake` variant.
-
-use std::path::Path;
-
-use serde_json::Value;
-
-use psd_shared::EffectcraftTransportConfig;
+//! Four transports: `Subprocess` (fresh `effectcraft-cli` per call),
+//! `McpStdio` (headless JSON-RPC 2.0 over child stdio, 65 s read
+//! deadline), `BridgeTcp` (persistent TCP with HMAC-SHA256 challenge
+//! handshake, `McpStdio` fallback), and `Fake` (in-memory test
+//! session via `with_fake_transport()`).
+//!
+//! The 65 s deadline is enforced with a reader thread + channel: each
+//! blocking `read_line` happens on a spawned thread that owns the
+//! `BufReader`, and the main thread waits with `recv_timeout` (chosen
+//! over `set_read_timeout`, which is unavailable on child pipes in
+//! stable Rust, and over a persistent reader loop). The reader is
+//! returned to the session after each correlated read; a timeout
+//! loses the reader and the caller must reconnect.
+//!
+//! Implements `ICompositorEffectcraftSessionProtocol` (AES403).
 
 use crate::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
 use crate::taxonomy_compositor_error::CompositorDomainError;
+use hmac::{Hmac, Mac};
+use psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig;
+use serde_json::{Value, json};
+use sha2::Sha256;
+use std::collections::HashMap;
+use std::io::{BufReader, Write};
+use std::net::{Shutdown, TcpStream};
+use std::path::Path;
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
 
-/// Transport for EffectCraft operations.
+/// Internal runtime transport enum (owned by `EffectcraftSession`).
 ///
-/// This is the *internal runtime* enum owned by `EffectcraftSession`
-/// (compositor crate). `Fake` is test-only and intentionally NOT part of
-/// the user-facing `EffectcraftTransportConfig` (shared crate) — tests
-/// select `Fake` directly, while production code and user configuration
-/// always use `EffectcraftTransportConfig` as the public entry point.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// `Fake` is test-only; tests select it via `with_fake_transport()`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum EffectcraftTransport {
-    /// Spawn `effectcraft-cli` per call (current behaviour).
+    /// Spawn a fresh `effectcraft-cli` per call (current behaviour).
+    #[default]
     Subprocess,
-    /// Persistent `effectcraft-cli mcp` over stdio (headless, default for CI).
+    /// Persistent `effectcraft-cli mcp` over stdio (headless).
     McpStdio,
-    /// Persistent TCP bridge to `effectcraft --control PORT` (desktop GUI).
+    /// Persistent TCP bridge to `effectcraft --control` GUI.
     BridgeTcp,
-    /// In-memory transport for tests; test-only, no user selection.
+    /// In-memory transport for tests; no process, no network.
     Fake,
 }
 
 /// Persistent EffectCraft session.
 ///
-/// Implemented over `ICompositorEffectcraftSessionProtocol` (Block 2). The
-/// `connect` helper resolves `EffectcraftTransportConfig` →
-/// `EffectcraftTransport`; all production callers only ever name
-/// `EffectcraftTransportConfig`.
+/// Implements `ICompositorEffectcraftSessionProtocol`. `connect`
+/// resolves `EffectcraftTransportConfig` to `EffectcraftTransport`
+/// and, for `McpStdio`, spawns the child MCP process. `Fake` keeps
+/// an in-memory `state` map; other transports keep it empty.
+/// `Default` means not connected; command methods report
+/// not-connected until `connect` is called.
+#[derive(Debug, Default)]
 pub struct EffectcraftSession {
+    /// Selected transport kind; read by every command method.
     transport: EffectcraftTransport,
-    /// TCP bridge fields (used when transport == BridgeTcp).
-    bridge_addr: Option<String>,
-    bridge_token: Option<String>,
+    /// Child `effectcraft-cli mcp` process (McpStdio only).
+    child: Option<Child>,
+    /// Child stdin pipe for writing JSON-RPC requests (McpStdio only).
+    stdin: Option<std::process::ChildStdin>,
+    /// Child stdout reader for JSON-RPC responses (McpStdio only).
+    reader: Option<BufReader<std::process::ChildStdout>>,
+    /// Next JSON-RPC correlation id (monotonic per session).
+    next_id: u64,
+    /// Bridge connection handle (used when transport == `BridgeTcp`).
+    bridge_conn: Option<TcpStream>,
+    /// In-memory project state, active when `transport == Fake`.
+    state: HashMap<String, Value>,
 }
 
-impl Default for EffectcraftSession {
-    fn default() -> Self {
-        Self {
-            transport: EffectcraftTransport::Subprocess,
-            bridge_addr: None,
-            bridge_token: None,
-        }
-    }
-}
-
-/// Test-only constructor for the in-memory transport.
+/// Effect type unifying subprocess, MCP, and bridge failures.
 ///
-/// Documentation convention: this helper is test-only; production code
-/// always starts from `Default` + `connect`. It is intentionally public
-/// so that dedicated test files in `tests/` can import it without
-/// requiring `#[cfg(test)]` visibility through the lib boundary.
-impl EffectcraftSession {
-    pub fn fake() -> Self {
-        Self {
-            transport: EffectcraftTransport::Fake,
-            bridge_addr: None,
-            bridge_token: None,
+/// Carries infrastructure payloads (`io::Error`, `serde_json::Error`,
+/// `String`). Mapped to `CompositorDomainError` at the protocol
+/// boundary. `Spawn`/`Io` from McpStdio pipes; `Mcp`/`Timeout` from
+/// the JSON-RPC loop; `Bridge` from the handshake; `NotConnected`
+/// when a command runs before `connect`.
+#[derive(Debug, thiserror::Error)]
+pub enum EffectcraftError {
+    #[error("spawn failed: {0}")]
+    Spawn(std::io::Error),
+    #[error("transport not connected")]
+    NotConnected,
+    #[error("MCP error: {0}")]
+    Mcp(String),
+    #[error("bridge error: {0}")]
+    Bridge(String),
+    #[error("JSON parse: {0}")]
+    Json(serde_json::Error),
+    #[error("IO: {0}")]
+    Io(std::io::Error),
+    #[error("timeout after {secs}s")]
+    Timeout { secs: u64 },
+}
+
+impl From<EffectcraftError> for CompositorDomainError {
+    fn from(e: EffectcraftError) -> Self {
+        match e {
+            EffectcraftError::Spawn(err) | EffectcraftError::Io(err) => {
+                CompositorDomainError::Io(err.to_string())
+            }
+            other => CompositorDomainError::Validation(other.to_string()),
         }
     }
 }
@@ -77,58 +112,830 @@ impl EffectcraftSession {
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
 
 impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
-    /// Connect a session using the user-facing config enum.
     fn connect(
         &mut self,
         config: EffectcraftTransportConfig,
         addr: Option<&str>,
         token: Option<&str>,
     ) -> Result<(), CompositorDomainError> {
-        self.transport = match config {
-            EffectcraftTransportConfig::Subprocess => EffectcraftTransport::Subprocess,
-            EffectcraftTransportConfig::McpStdio => EffectcraftTransport::McpStdio,
-            EffectcraftTransportConfig::BridgeTcp => EffectcraftTransport::BridgeTcp,
-        };
-        // Bridge fields only apply to the BridgeTcp transport.
-        if matches!(self.transport, EffectcraftTransport::BridgeTcp) {
-            self.bridge_addr = addr.map(ToString::to_string);
-            self.bridge_token = token.map(ToString::to_string);
-        } else {
-            self.bridge_addr = None;
-            self.bridge_token = None;
+        let _ = self.close();
+        match config {
+            EffectcraftTransportConfig::Subprocess => {
+                self.transport = EffectcraftTransport::Subprocess;
+            }
+            EffectcraftTransportConfig::McpStdio => {
+                self.connect_mcp_stdio()?;
+            }
+            EffectcraftTransportConfig::BridgeTcp => {
+                // `connect_bridge` sets `self.transport` on success OR
+                // fallback; read it back to avoid overwriting the fallback.
+                self.connect_bridge(addr, token)?;
+            }
+            EffectcraftTransportConfig::Fake => {
+                self.transport = EffectcraftTransport::Fake;
+            }
         }
         Ok(())
     }
 
-    /// Execute one engine command.
-    fn exec(&mut self, _command: &str, _params: Value) -> Result<Value, CompositorDomainError> {
-        Ok(Value::Null) // PR 2/3/4 implement.
+    fn exec(&mut self, command: &str, params: Value) -> Result<Value, CompositorDomainError> {
+        if self.transport == EffectcraftTransport::Fake {
+            return Ok(self.fake_exec(command, params));
+        }
+        match self.transport {
+            EffectcraftTransport::McpStdio => {
+                // 1:1 mapping: the engine command id and params feed
+                // the MCP `command_run` tool.
+                let args = json!({ "id": command, "params": params });
+                mcp_tool_result(self, "command_run", args)
+            }
+            EffectcraftTransport::BridgeTcp => {
+                self.send_request(&json!({ "id": command, "params": params }))
+            }
+            _ => {
+                // Subprocess maps to `run_effectcraft` via
+                // `session_apply_*` helpers; until then the session
+                // tracks no ecproj path and reports not-connected.
+                let _ = (command, params);
+                Err(EffectcraftError::NotConnected.into())
+            }
+        }
     }
 
-    /// Execute a sequence of engine commands atomically.
-    fn batch(&mut self, _steps: Vec<(String, Value)>) -> Result<Vec<Value>, CompositorDomainError> {
-        Ok(Vec::new()) // PR 2/3/4 implement.
+    fn batch(&mut self, steps: Vec<(String, Value)>) -> Result<Vec<Value>, CompositorDomainError> {
+        if self.transport == EffectcraftTransport::Fake {
+            let results = steps
+                .into_iter()
+                .map(|(command, params)| self.fake_exec(&command, params))
+                .collect();
+            return Ok(results);
+        }
+        match self.transport {
+            EffectcraftTransport::McpStdio => {
+                // One MCP request carries every step; the server runs it
+                // as a single engine.batch undo step.
+                let step_objs: Vec<Value> = steps
+                    .into_iter()
+                    .map(|(id, params)| json!({ "id": id, "params": params }))
+                    .collect();
+                let args = json!({ "steps": step_objs });
+                let result = mcp_tool_result(self, "command_batch", args)?;
+                result
+                    .get("results")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .ok_or_else(|| {
+                        CompositorDomainError::from(EffectcraftError::Mcp(
+                            "command_batch response missing results".to_string(),
+                        ))
+                    })
+            }
+            EffectcraftTransport::BridgeTcp => {
+                let items: Vec<Value> = steps
+                    .into_iter()
+                    .map(|(id, params)| json!({ "id": id, "params": params }))
+                    .collect();
+                let response = self.send_request(&json!({ "steps": items }))?;
+                match response {
+                    Value::Array(results) => Ok(results),
+                    _ => Ok(vec![response]),
+                }
+            }
+            _ => {
+                let _ = (steps,);
+                Err(EffectcraftError::NotConnected.into())
+            }
+        }
     }
 
-    /// Return session state as a JSON value.
     fn info(&mut self) -> Result<Value, CompositorDomainError> {
-        Ok(Value::Null)
+        if self.transport == EffectcraftTransport::Fake {
+            return Ok(Value::Object(self.state.clone().into_iter().collect()));
+        }
+        match self.transport {
+            EffectcraftTransport::McpStdio => mcp_tool_result(self, "get_project", json!({})),
+            EffectcraftTransport::BridgeTcp => self.send_request(&json!({ "command": "info" })),
+            _ => {
+                // Subprocess maps to `run_effectcraft(ecproj,
+                // ["--json", "info"])`; the session tracks no ecproj
+                // path yet, so report not-connected.
+                Err(EffectcraftError::NotConnected.into())
+            }
+        }
     }
 
-    /// Persist the active project to `ecproj_path`.
-    fn save(&mut self, _ecproj_path: &Path) -> Result<(), CompositorDomainError> {
-        Ok(()) // PR 2/3/4 implement.
+    fn save(&mut self, ecproj_path: &Path) -> Result<(), CompositorDomainError> {
+        if self.transport == EffectcraftTransport::Fake {
+            let json = serde_json::to_string_pretty(&Value::Object(
+                self.state.clone().into_iter().collect(),
+            ))
+            .map_err(EffectcraftError::Json)?;
+            let mut file = std::fs::File::create(ecproj_path).map_err(EffectcraftError::Io)?;
+            file.write_all(json.as_bytes())
+                .map_err(EffectcraftError::Io)?;
+            return Ok(());
+        }
+        match self.transport {
+            EffectcraftTransport::McpStdio => {
+                let args = json!({ "path": ecproj_path.display().to_string() });
+                mcp_tool_result(self, "save_project", args)?;
+                Ok(())
+            }
+            EffectcraftTransport::BridgeTcp => {
+                let response = self.send_request(&json!({
+                    "command": "file.save",
+                    "params": { "path": ecproj_path.to_string_lossy() }
+                }))?;
+                match response {
+                    Value::Bool(ok) if !ok => {
+                        Err(EffectcraftError::Bridge("save rejected by server".to_string()).into())
+                    }
+                    _ => Ok(()),
+                }
+            }
+            _ => {
+                let _ = (ecproj_path,);
+                Err(EffectcraftError::NotConnected.into())
+            }
+        }
     }
 
-    /// Disconnect and release all transport resources.
     fn close(&mut self) -> Result<(), CompositorDomainError> {
-        self.bridge_addr = None;
-        self.bridge_token = None;
+        if let Some(mut child) = self.child.take() {
+            child.kill().map_err(EffectcraftError::Io)?;
+            child.wait().map_err(EffectcraftError::Io)?;
+        }
+        self.stdin = None;
+        self.reader = None;
+        if let Some(conn) = self.bridge_conn.as_mut() {
+            let _ = conn.shutdown(Shutdown::Both);
+        }
+        self.bridge_conn = None;
+        if self.transport != EffectcraftTransport::Fake {
+            self.transport = EffectcraftTransport::Subprocess;
+        }
+        Ok(())
+    }
+
+    fn restore_layer_anchor(
+        &mut self,
+        imported_comp_id: u64,
+        layer_index: usize,
+        main_layer_id: u32,
+    ) {
+        let _ = self.exec("comp.open", json!({"comp": imported_comp_id}));
+        let info_res = match self.info() {
+            Ok(v) => v,
+            Err(_) => {
+                let _ = self.exec("comp.open", json!({"comp": 1}));
+                return;
+            }
+        };
+        let imported_layer_id = info_res
+            .get("activeComp")
+            .and_then(|v| v.get("layers"))
+            .and_then(|v| v.get(layer_index))
+            .and_then(|v| v.get("id"))
+            .and_then(|v| v.as_u64())
+            .unwrap_or(0);
+        if imported_layer_id == 0 {
+            let _ = self.exec("comp.open", json!({"comp": 1}));
+            return;
+        }
+        let mut get_value = |path: &str| -> Option<Value> {
+            self.exec(
+                "prop.get",
+                json!({"layer": imported_layer_id, "path": path}),
+            )
+            .ok()
+            .and_then(|res| res.get("value").cloned())
+            .filter(|v| !v.is_null())
+        };
+        let (pos_value, anc_value) = (
+            get_value("transform/position"),
+            get_value("transform/anchor"),
+        );
+        let _ = self.exec("comp.open", json!({"comp": 1}));
+        for (prop, value_opt) in [
+            ("position", pos_value.as_ref()),
+            ("anchor", anc_value.as_ref()),
+        ] {
+            let Some(value) = value_opt.cloned() else {
+                continue;
+            };
+            let _ = self.exec(
+                "layer.setTransform",
+                json!({"layers": [main_layer_id], "prop": prop, "value": value}),
+            );
+        }
+    }
+
+    fn import_brush_overlay(
+        &mut self,
+    ) -> Result<crate::taxonomy_compositor_vo::LayerId, CompositorDomainError> {
+        let asset = [
+            "crates/shared/assets/brush.png",
+            "../../shared/assets/brush.png",
+            "../shared/assets/brush.png",
+            "./crates/shared/assets/brush.png",
+        ]
+        .iter()
+        .map(std::path::PathBuf::from)
+        .find(|p| p.exists())
+        .ok_or_else(|| {
+            CompositorDomainError::Validation("brush.png not found in shared assets".to_owned())
+        })?;
+        let res = self.exec(
+            "file.import",
+            json!({
+                "paths": [asset.display().to_string()],
+                "importAs": "image",
+                "addToComp": true,
+            }),
+        )?;
+        let layer_id = crate::utility_effectcraft_runner::parse_effectcraft_layer_id(&res)
+            .ok_or_else(|| {
+                CompositorDomainError::Validation(
+                    "EffectCraft brush import returned no layer id".to_owned(),
+                )
+            })?;
+        for switch in ["threeD", "motionBlur"] {
+            let _ = self.exec(
+                "layer.setSwitch",
+                json!({"layers": [layer_id], "switch": switch, "value": true}),
+            );
+        }
+        Ok(crate::taxonomy_compositor_vo::LayerId::new(
+            layer_id.to_string(),
+        ))
+    }
+}
+
+// ─── Block 3: Module Helpers ──────────────────────────────────────────────────
+
+impl EffectcraftSession {
+    /// Resolve the runtime transport selection: `EFFECTCRAFT_TRANSPORT`
+    /// env var (`subprocess` | `mcp-stdio` | `bridge-tcp` | `fake`);
+    /// when unset or empty, defaults to `McpStdio`
+    /// (`EffectcraftTransportConfig::default()`). JSON-quoted forms are
+    /// tolerated; unrecognized non-empty values warn and fall back to
+    /// `McpStdio`.
+    #[must_use]
+    pub fn resolve_transport() -> EffectcraftTransportConfig {
+        Self::resolve_transport_override(None)
+    }
+
+    /// Resolve the transport given an already-parsed CLI override.
+    /// Precedence: CLI > `EFFECTCRAFT_TRANSPORT` env > default (`McpStdio`).
+    #[must_use]
+    pub fn resolve_transport_override(
+        cli_transport: Option<EffectcraftTransportConfig>,
+    ) -> EffectcraftTransportConfig {
+        if let Some(config) = cli_transport {
+            return config;
+        }
+        Self::resolve_transport_from_env()
+    }
+
+    /// Resolve the transport with an optional raw CLI flag value.
+    /// Precedence: CLI > env > default (`McpStdio`). The CLI value is
+    /// parsed via `EffectcraftTransportConfig::parse_cli_value`.
+    #[must_use]
+    pub fn resolve_transport_cli(cli_value: Option<&str>) -> EffectcraftTransportConfig {
+        if let Some(cli_value) = cli_value {
+            if let Ok(config) = EffectcraftTransportConfig::parse_cli_value(cli_value, false) {
+                return config;
+            }
+            tracing::warn!(
+                "unrecognized --effectcraft-transport value {cli_value:?}; falling back to default"
+            );
+        }
+        Self::resolve_transport_from_env()
+    }
+
+    fn resolve_transport_from_env() -> EffectcraftTransportConfig {
+        let default = EffectcraftTransportConfig::default();
+        let Ok(raw) = std::env::var("EFFECTCRAFT_TRANSPORT") else {
+            return default;
+        };
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            return default;
+        }
+        match EffectcraftTransportConfig::parse_cli_value(trimmed, true) {
+            Ok(config) => config,
+            Err(other) => {
+                tracing::warn!(
+                    "unrecognized EFFECTCRAFT_TRANSPORT value {other:?}; falling back to default"
+                );
+                default
+            }
+        }
+    }
+
+    /// True when `EFFECTCRAFT_TRANSPORT=fake` selects the in-memory
+    /// Fake transport.
+    #[must_use]
+    pub fn fake_transport_selected() -> bool {
+        Self::resolve_transport() == EffectcraftTransportConfig::Fake
+    }
+
+    /// Return the resolved transport kind (observable after `connect`).
+    #[must_use]
+    pub fn transport(&self) -> EffectcraftTransport {
+        self.transport
+    }
+
+    /// Return a ready-to-use session backed by
+    /// `EffectcraftTransport::Fake`. Bypasses the public `connect`
+    /// entry point and needs no `effectcraft-cli` on PATH; production
+    /// callers use `connect(EffectcraftTransportConfig, ...)` only.
+    #[must_use]
+    pub fn with_fake_transport() -> Self {
+        Self {
+            transport: EffectcraftTransport::Fake,
+            ..Self::default()
+        }
+    }
+
+    /// Fake dispatch: mutate `state` and return the step result.
+    /// Stub shapes mirror the engine responses the persistent
+    /// preparation drive loop reads.
+    fn fake_exec(&mut self, command: &str, params: Value) -> Value {
+        match command {
+            "comp.new" => {
+                self.state.insert(
+                    "comp".to_string(),
+                    json!({
+                        "name": params.get("name").cloned().unwrap_or_else(|| Value::String("comp".to_string())),
+                        "layers": []
+                    }),
+                );
+                json!({"ok": true})
+            }
+            // PSD-layer import: one composition plus one item id, so the
+            // drive loop can resolve comp ids, layer names, and item ids.
+            "file.import" => {
+                // Synthetic item ID, deterministic per import call.
+                let next = self
+                    .state
+                    .get("imported")
+                    .and_then(|v| v.as_array().map(|a| a.len()))
+                    .unwrap_or(0);
+                let item_id = next as u64 + 1;
+                let id = format!("import-{item_id}");
+                self.push_list_entry(
+                    "imported",
+                    json!({"id": id, "source": params.get("source").cloned().unwrap_or(Value::Null)}),
+                );
+                // The engine returns one composition plus one image item;
+                // the active imported comp exposes synthetic layer names so
+                // the drive loop can resolve layer ids from `info`.
+                let layers = (0..item_id)
+                    .map(|i| {
+                        json!({
+                            "name": format!("Layer {}", i + 1),
+                            "id": i + 1,
+                            "type": "Solid",
+                        })
+                    })
+                    .collect::<Vec<Value>>();
+                self.state.insert(
+                    "activeComp".to_string(),
+                    json!({
+                        "id": item_id,
+                        "name": "PSD import comp",
+                        "layers": layers,
+                    }),
+                );
+                // Record the imported comp item so the drive loop
+                // filter against `info().project.items` keeps it.
+                let project = self
+                    .state
+                    .entry("project".to_string())
+                    .or_insert_with(|| json!({ "items": [] }));
+                if let Value::Object(map) = project {
+                    let items = map
+                        .entry("items".to_string())
+                        .or_insert_with(|| Value::Array(Vec::new()));
+                    if let Value::Array(arr) = items {
+                        arr.push(json!({
+                            "id": item_id,
+                            "type": "Solid",
+                        }));
+                    }
+                }
+                json!({
+                    "id": item_id,
+                    "comps": [item_id],
+                    "items": [item_id],
+                })
+            }
+            "prop.addKey" => {
+                let layer = params.get("layer").cloned().unwrap_or(Value::Null);
+                let frame = params.get("frame").cloned().unwrap_or(Value::Null);
+                let value = params.get("value").cloned().unwrap_or(Value::Null);
+                self.push_list_entry(
+                    "keyframes",
+                    json!({"layer": layer, "frame": frame, "value": value}),
+                );
+                json!({"ok": true})
+            }
+            "layer.addItem" => {
+                let next = self
+                    .state
+                    .get("added_layers")
+                    .and_then(|v| v.as_array().map(|a| a.len()))
+                    .unwrap_or(0);
+                let layer_id = next as u64 + 1;
+                self.push_list_entry(
+                    "added_layers",
+                    json!({
+                        "id": layer_id,
+                        "item": params.get("item").cloned().unwrap_or(Value::Null),
+                    }),
+                );
+                json!({"result": {"id": layer_id}})
+            }
+            // Mirrors the `layer.addItem` shape for camera layer ids.
+            "layer.newCamera" => {
+                let next = self
+                    .state
+                    .get("cameras")
+                    .and_then(|v| v.as_array().map(|a| a.len()))
+                    .unwrap_or(0);
+                let camera_id = next as u64 + 1;
+                self.push_list_entry(
+                    "cameras",
+                    json!({
+                        "id": camera_id,
+                        "name": params.get("name").cloned().unwrap_or(Value::Null),
+                    }),
+                );
+                json!({"result": {"id": camera_id}})
+            }
+            "layer.setSwitch" | "layer.rename" | "layer.timing" => {
+                json!({"ok": true})
+            }
+            "comp.open" => {
+                json!({"ok": true})
+            }
+            _ => json!({}),
+        }
+    }
+
+    /// Append `item` to the `key` list, creating the list if absent.
+    fn push_list_entry(&mut self, key: &str, item: Value) {
+        let list = self
+            .state
+            .entry(key.to_string())
+            .or_insert_with(|| Value::Array(Vec::new()));
+        if let Value::Array(items) = list {
+            items.push(item);
+        }
+    }
+
+    /// Spawn the headless `effectcraft-cli mcp` child and arm the MCP
+    /// pipe state (`child`, `stdin`, `reader`, `next_id`).
+    fn connect_mcp_stdio(&mut self) -> Result<(), EffectcraftError> {
+        let mut child = Command::new("effectcraft-cli")
+            .arg("mcp")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(EffectcraftError::Spawn)?;
+        let stdin = child
+            .stdin
+            .take()
+            .ok_or_else(|| EffectcraftError::Mcp("child stdin handle unavailable".to_string()))?;
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or_else(|| EffectcraftError::Mcp("child stdout handle unavailable".to_string()))?;
+        self.child = Some(child);
+        self.stdin = Some(stdin);
+        self.reader = Some(BufReader::new(stdout));
+        self.next_id = 0;
+        self.transport = EffectcraftTransport::McpStdio;
         Ok(())
     }
 }
 
-// ─── Block 3: Module Helpers ─────────────────────────────────────────────────
-//
-// This block is intentionally left empty; test-only helpers are placed in
-// dedicated test files to keep the capability source free of test-only code.
+/// Build the JSON-RPC 2.0 `tools/call` request line for one MCP tool.
+///
+/// The integration test in `crates/compositor/tests/unit_compositor_session.rs`
+/// exercises this exact production framing (method, params, correlation id,
+/// line termination) rather than a reimplementation.
+pub fn build_mcp_request_line(id: u64, tool: &str, args: &Value) -> String {
+    let request = json!({
+        "jsonrpc": "2.0",
+        "method": "tools/call",
+        "params": { "name": tool, "arguments": args },
+        "id": id,
+    });
+    // The payload is built from values that always serialize to valid JSON,
+    // so failure cannot occur; return an empty line as a documented no-op
+    // fallback rather than an expect.
+    let line = serde_json::to_string(&request).unwrap_or_else(|_| String::new());
+    format!("{line}\n")
+}
+
+/// Send one `tools/call` JSON-RPC request over the McpStdio pipes and
+/// return the parsed engine result.
+///
+/// The request is written as one line to child stdin; the response is
+/// read one line at a time from child stdout until the id correlates.
+/// The server wraps tool payloads in a single text content entry whose
+/// body is the engine JSON, so the text is parsed back into a `Value`
+/// before returning (a JSON `null` payload yields `Value::Null`, not an
+/// error).
+fn mcp_tool_result(
+    session: &mut EffectcraftSession,
+    tool: &str,
+    args: Value,
+) -> Result<Value, CompositorDomainError> {
+    let id = session.next_id;
+    session.next_id += 1;
+    let line = build_mcp_request_line(id, tool, &args);
+    let stdin = session
+        .stdin
+        .as_mut()
+        .ok_or(EffectcraftError::NotConnected)?;
+    stdin
+        .write_all(line.as_bytes())
+        .map_err(EffectcraftError::Io)?;
+    stdin.flush().map_err(EffectcraftError::Io)?;
+
+    let reader = session
+        .reader
+        .take()
+        .ok_or(EffectcraftError::NotConnected)?;
+    // 65 s read deadline: the server itself times out requests at 60 s,
+    // so the client budget exceeds the server's by 5 s.
+    // `BufReader` over a child pipe has no `set_read_timeout` on stable
+    // Rust, so the deadline is enforced with a reader thread that owns
+    // the `BufReader`, blocks on `read_line`, and sends the result (and
+    // the reader back, for the next line) via a channel; the main
+    // thread waits with `recv_timeout`. On timeout the reader is lost
+    // (held by the still-blocked thread); the session is broken and the
+    // caller must reconnect.
+    let deadline = Instant::now() + Duration::from_secs(65);
+    let mut owned_reader = reader;
+    let response_value;
+    loop {
+        let remaining = deadline
+            .checked_duration_since(Instant::now())
+            .ok_or(EffectcraftError::Timeout { secs: 65 })?;
+        if remaining == Duration::ZERO {
+            // The reader was moved into a still-blocked reader thread on
+            // the previous iteration and cannot be recovered; the session
+            // is broken. Leave `session.reader` unset so the next call
+            // reports not-connected.
+            return Err(EffectcraftError::Timeout { secs: 65 }.into());
+        }
+        // Spawn a reader thread that owns the `BufReader`, blocks on
+        // `read_line`, and sends the result plus the reader back.
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut buf = String::new();
+            let result = std::io::BufRead::read_line(&mut owned_reader, &mut buf);
+            // I/O errors surface as a zero-byte read: the main side
+            // reports "process died" (pipe closed/failed).
+            let n: usize = result.unwrap_or_default();
+            let _ = tx.send((n, buf, owned_reader));
+        });
+        let (read, line, next_reader) = rx
+            .recv_timeout(remaining)
+            .map_err(|_| EffectcraftError::Timeout { secs: 65 })?;
+        if read == 0 {
+            session.reader = Some(next_reader);
+            return Err(EffectcraftError::Mcp("process died".to_string()).into());
+        }
+        let response: Value = serde_json::from_str(&line).map_err(EffectcraftError::Json)?;
+        if response.get("id").and_then(Value::as_u64) == Some(id) {
+            if let Some(error) = response.get("error") {
+                session.reader = Some(next_reader);
+                return Err(EffectcraftError::Mcp(error.to_string()).into());
+            }
+            response_value = response
+                .get("result")
+                .cloned()
+                .ok_or_else(|| EffectcraftError::Mcp("response missing result".to_string()))?;
+            session.reader = Some(next_reader);
+            break;
+        }
+        // Non-matching id (notification or stray line): keep reading.
+        owned_reader = next_reader;
+    }
+
+    let result = &response_value;
+    let text = result
+        .get("content")
+        .and_then(Value::as_array)
+        .and_then(|items| items.iter().find_map(|item| item.get("text")))
+        .and_then(Value::as_str)
+        .ok_or_else(|| EffectcraftError::Mcp("MCP result has no text content".to_string()))?;
+    let payload: Value = serde_json::from_str(text).map_err(EffectcraftError::Json)?;
+    if result.get("isError").and_then(Value::as_bool) == Some(true) {
+        let message = payload
+            .as_str()
+            .map_or_else(|| format!("tool {tool} failed: {payload}"), str::to_string);
+        return Err(EffectcraftError::Mcp(message).into());
+    }
+    Ok(payload)
+}
+
+impl EffectcraftSession {
+    /// Connect to the bridge TCP endpoint and run the HMAC challenge handshake.
+    ///
+    /// Resolves the auth token from the caller-supplied value, the
+    /// `EFFECTCRAFT_CONTROL_TOKEN` env var, or the token file at
+    /// `~/.config/effectcraft/control/<port>.token` (caller first, env fallback).
+    /// On any failure the session falls back to `connect_mcp_stdio()` with a
+    /// warning (returning its `Result` so callers fall back to `Subprocess` if
+    /// `effectcraft-cli` cannot be spawned).
+    fn connect_bridge(
+        &mut self,
+        addr: Option<&str>,
+        token: Option<&str>,
+    ) -> Result<(), CompositorDomainError> {
+        let Some(addr) = addr else {
+            // Missing addr: fall back to a connected McpStdio session rather
+            // than erroring, or surface the spawn error if CLI is absent.
+            tracing::warn!("BridgeTcp requires addr; falling back to MCP stdio");
+            return self.connect_mcp_stdio().map_err(Into::into);
+        };
+
+        let resolved_token = match resolve_bridge_token(addr, token) {
+            Some(t) => t,
+            None => {
+                tracing::warn!("no bridge auth token available; falling back to MCP stdio");
+                return self.connect_mcp_stdio().map_err(Into::into);
+            }
+        };
+
+        let conn_result: Result<TcpStream, EffectcraftError> = TcpStream::connect(addr)
+            .map_err(|e| EffectcraftError::Bridge(format!("TCP connect failed: {e}")))
+            .and_then(|conn| run_bridge_handshake(conn, &resolved_token));
+        match conn_result {
+            Ok(conn) => {
+                self.bridge_conn = Some(conn);
+                self.transport = EffectcraftTransport::BridgeTcp;
+                Ok(())
+            }
+            Err(e) => {
+                tracing::warn!("Bridge connect failed: {e}; falling back to MCP stdio");
+                self.connect_mcp_stdio().map_err(Into::into)
+            }
+        }
+    }
+
+    /// Send one JSON-lines request over the bridge connection and read the reply.
+    ///
+    /// Returns `EffectcraftError::Bridge("connection lost")` if the TCP
+    /// stream has been dropped (read 0 bytes or write error).
+    fn send_request(&mut self, request: &Value) -> Result<Value, CompositorDomainError> {
+        let conn = self
+            .bridge_conn
+            .as_mut()
+            .ok_or(EffectcraftError::NotConnected)?;
+
+        let mut payload = serde_json::to_string(request).map_err(EffectcraftError::Json)?;
+        payload.push('\n');
+        conn.write_all(payload.as_bytes())
+            .map_err(|e| EffectcraftError::Bridge(format!("connection lost: {e}")))?;
+
+        let read_conn = conn.try_clone().map_err(EffectcraftError::Io)?;
+        // Bridge applies the same 65s read timeout as the McpStdio path.
+        read_conn
+            .set_read_timeout(Some(std::time::Duration::from_secs(65)))
+            .map_err(EffectcraftError::Io)?;
+        let mut reader = BufReader::new(read_conn);
+        let mut line = String::new();
+        let bytes = std::io::BufRead::read_line(&mut reader, &mut line)
+            .map_err(|e| EffectcraftError::Bridge(format!("bridge read failed: {e}")))?;
+        if bytes == 0 {
+            return Err(EffectcraftError::Bridge("connection lost".to_string()).into());
+        }
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            return Err(EffectcraftError::Bridge("connection lost".to_string()).into());
+        }
+        let value: Value = serde_json::from_str(trimmed).map_err(EffectcraftError::Json)?;
+        match value.get("error") {
+            Some(Value::String(msg)) if !msg.is_empty() => {
+                return Err(EffectcraftError::Bridge(format!("bridge error: {msg}")).into());
+            }
+            _ => {}
+        }
+        Ok(value)
+    }
+}
+
+/// Run the HMAC challenge handshake over an already-connected `TcpStream`.
+///
+/// Protocol: server sends a JSON nonce line, client responds with the
+/// hex-encoded HMAC-SHA256 of the nonce keyed by the auth token. The
+/// server replies with `{"ok":true}` on success.
+///
+/// Copied from EffectCraft effectcraft-automation BridgeClient (MIT,
+/// private source; re-sync manually on protocol changes).
+fn run_bridge_handshake(mut conn: TcpStream, token: &str) -> Result<TcpStream, EffectcraftError> {
+    // Set a generous read timeout so the handshake does not hang indefinitely
+    // when the server is unresponsive. The timeout is applied on a cloned
+    // handle (shared fd) and cleared on the original before returning.
+    {
+        let stream = conn.try_clone().map_err(EffectcraftError::Io)?;
+        stream
+            .set_read_timeout(Some(std::time::Duration::from_secs(15)))
+            .map_err(EffectcraftError::Io)?;
+        let mut nonce_line = String::new();
+        let mut reader = BufReader::new(stream);
+        let bytes = std::io::BufRead::read_line(&mut reader, &mut nonce_line)
+            .map_err(EffectcraftError::Io)?;
+        if bytes == 0 {
+            return Err(EffectcraftError::Bridge(
+                "bridge closed before nonce".to_string(),
+            ));
+        }
+        // The nonce line is a JSON object: {"nonce":"<hex-string>"}.
+        let nonce_value: Value =
+            serde_json::from_str(nonce_line.trim()).map_err(EffectcraftError::Json)?;
+        let nonce: &str = nonce_value
+            .get("nonce")
+            .and_then(Value::as_str)
+            .ok_or_else(|| EffectcraftError::Bridge("bridge nonce missing".to_string()))?;
+
+        let mut mac = Hmac::<Sha256>::new_from_slice(token.as_bytes())
+            .map_err(|_| EffectcraftError::Bridge("HMAC key init failed".to_string()))?;
+        Mac::update(&mut mac, nonce.as_bytes());
+        let tag = Mac::finalize(mac).into_bytes();
+        let tag_hex: String = tag.iter().map(|b| format!("{b:02x}")).collect();
+
+        let write_line = format!("{tag_hex}\n");
+        conn.write_all(write_line.as_bytes())
+            .map_err(|e| EffectcraftError::Bridge(format!("handshake write failed: {e}")))?;
+        conn.set_read_timeout(None).map_err(EffectcraftError::Io)?;
+    }
+
+    let mut ok_line = String::new();
+    let mut ok_reader = BufReader::new(conn);
+    let ok_bytes =
+        std::io::BufRead::read_line(&mut ok_reader, &mut ok_line).map_err(EffectcraftError::Io)?;
+    if ok_bytes == 0 {
+        return Err(EffectcraftError::Bridge(
+            "bridge closed after challenge".to_string(),
+        ));
+    }
+    let ok_value: Value = serde_json::from_str(ok_line.trim()).map_err(EffectcraftError::Json)?;
+    let ok = ok_value.get("ok").and_then(Value::as_bool).unwrap_or(false);
+    if !ok {
+        return Err(EffectcraftError::Bridge(
+            "bridge handshake rejected".to_string(),
+        ));
+    }
+    let conn = ok_reader.into_inner();
+    Ok(conn)
+}
+
+/// Resolve the bridge auth token.
+///
+/// Precedence (caller first, env fallback — mirrors `utility_common_auth.rs`
+/// pattern):
+/// 1. Caller-supplied `token` (non-empty).
+/// 2. `EFFECTCRAFT_CONTROL_TOKEN` env var.
+/// 3. `~/.config/effectcraft/control/<port>.token` file (path constructed
+///    from the port parsed out of `addr`).
+///
+/// Returns `None` when no source yields a usable token.
+fn resolve_bridge_token(addr: &str, token: Option<&str>) -> Option<String> {
+    // Caller-supplied token takes precedence.
+    if let Some(t) = token {
+        let trimmed = t.trim();
+        if !trimmed.is_empty() {
+            return Some(trimmed.to_owned());
+        }
+    }
+    // Env fallback.
+    if let Ok(env_token) = std::env::var("EFFECTCRAFT_CONTROL_TOKEN") {
+        let trimmed = env_token.trim();
+        if !trimmed.is_empty() {
+            return Some(trimmed.to_owned());
+        }
+    }
+    // Token file: ~/.config/effectcraft/control/<port>.token
+    let port = addr.rsplit(':').next()?.trim().parse::<u16>().ok()?;
+    let home = std::env::var("HOME").ok()?;
+    let path = std::path::PathBuf::from(home)
+        .join(".config")
+        .join("effectcraft")
+        .join("control")
+        .join(format!("{port}.token"));
+    let content = std::fs::read_to_string(path).ok()?;
+    let trimmed = content.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    Some(trimmed.to_owned())
+}

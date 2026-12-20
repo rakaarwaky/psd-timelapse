@@ -275,9 +275,95 @@
 | Camera Motion Smoothness     | 100% (no duplicated or skipped keys) |
 
 
+### FR-COMPOSITOR-EC-006: EffectCraft Session 
+
+**Description:** Owns a persistent EffectCraft transport session for one compositor run so setup/import/timeline/keyframe/camera steps execute over a connected session and the project is saved once at the end.
+
+#### Business Logic
+
+- Resolves the runtime transport from `EFFECTCRAFT_TRANSPORT` (`subprocess` | `mcp-stdio` | `bridge-tcp` | `fake`); default is `mcp-stdio` (`McpStdio`, persistent headless JSON-RPC 2.0 over stdio; plan `d77e51ff` PR8). `fake` (test-only, plan `d77e51ff` PR6/PR7) resolves to `EffectcraftTransportConfig::Fake`, which routes the persistent drive path through the in-memory `EffectcraftSession::with_fake_transport()` — no `effectcraft-cli` spawn.
+- **Transport precedence (PR8):** CLI flag `--effectcraft-transport` > `EFFECTCRAFT_TRANSPORT` env var > default (`McpStdio`). The `effectcraft_mcp` Cargo feature flag has been removed; `EffectcraftSession::resolve_transport_override` / `resolve_transport_cli` is the single source of truth, and `resolve_transport()` delegates to `resolve_transport_override(None)`. Invalid `--effectcraft-transport` values on `debug compositor` fail immediately with exit code `1` before scripting/animator run, whereas an invalid `EFFECTCRAFT_TRANSPORT` env var logs a `tracing::warn!` and falls back to `McpStdio`. CI runs the single standard `cargo test --workspace`.
+- `Subprocess` (per-capability `effectcraft-cli` invocations): used only on explicit selection (`--effectcraft-transport subprocess` or `EFFECTCRAFT_TRANSPORT=subprocess`) or automatic fallback when persistent `connect`/spawn fails.
+- `McpStdio` / `BridgeTcp` (persistent): the runner connects the session, drives setup/import/timeline/keyframes/camera via `exec`/`batch`/`info`, calls `save(ecproj_path)` once, then `close()`. When `connect` fails (e.g. `effectcraft-cli` spawn error), `execute_preparation` logs a `tracing::warn!` and falls back to `Subprocess`.
+- `BridgeTcp` reads the bridge address from `EFFECTCRAFT_BRIDGE_ADDR` and the token from `EFFECTCRAFT_CONTROL_TOKEN` (or the token file), falling back to `McpStdio` when connect/handshake fails.
+
+#### Edge Cases
+
+- `exec`/`batch`/`info`/`save` before `connect` return `NotConnected` (mapped to a domain validation error).
+- Persistent transport connect failure logs a `tracing::warn!` and falls back to `Subprocess`; explicit `Subprocess` path never opens a session.
+- `save` in persistent mode writes once at the end of `prepare_scene`.
+
+#### Technical Specification
+
+
+| Aspect    | Detail                                                                                       |
+| --------- | -------------------------------------------------------------------------------------------- |
+| Protocol  | `ICompositorEffectcraftSessionProtocol`                                                      |
+| Method    | `connect`, `exec`, `batch`, `info`, `save`, `close`                                          |
+| Input     | `EffectcraftTransportConfig`, optional bridge addr/token, command id + params, `.ecproj` path |
+| Output    | command result `Value`, project-info `Value`, or persisted `.ecproj`                         |
+| Error     | `CompositorDomainError` (mapped from `EffectcraftError`)                                     |
+| Event     | None                                                                                         |
+
+
+#### Test
+
+
+| Context                                   | When Action                               | Then Observable Result                                              |
+| ----------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------- |
+| Fake session, `comp.new` then `save`      | `exec`/`save` on `with_fake_transport()` | In-memory state is written as JSON to the target path.              |
+| Default session, `exec` before `connect`  | `exec`                                    | `NotConnected` domain error.                                        |
+| `Subprocess` transport (explicit/fallback)| runner `prepare_scene`                    | Per-capability protocols run; no session connect.                   |
+
+
+#### Metric
+
+
+| Target Metric                 | Value                                        |
+| ----------------------------- | -------------------------------------------- |
+| Persistent session save count | 1 per `prepare_scene` (persistent transports) |
+
+
+### FR-COMPOSITOR-EC-009: BridgeTcp Transport
+
+**Description:** Selects an EffectCraft control service via TCP with HMAC-SHA256 challenge handshake. When the bridge is unreachable, the session falls back to MCP stdio with a `tracing::warn!` log line.
+
+#### Business Logic
+
+- Accepts an optional `host:port` address; if absent or connection fails, the transport silently downgrades to `McpStdio` and logs a warning.
+- Token resolution precedence (highest to lowest): explicit caller token → `EFFECTCRAFT_CONTROL_TOKEN` env var → `~/.config/effectcraft/control/<port>.token` file (port parsed from the address).
+- On auth failure or connection refused, the warning message includes which token source was attempted last, so the user knows what to check.
+
+#### Edge Cases
+
+- Missing or empty address triggers immediate `McpStdio` fallback.
+- IPv6 bracketed addresses (`[::1]:PORT`) are not parsed; use plain `host:port` only.
+- When the bridge falls back to `McpStdio`, `connect_bridge` invokes `connect_mcp_stdio()` so subsequent `exec`/`info`/`save` calls run over the connected MCP stdio child (or, if `effectcraft-cli` cannot be spawned, `connect` returns an error and the runner falls back to `Subprocess`).
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| Protocol | `ICompositorEffectcraftSessionProtocol` |
+| Method | `connect` (transport = `BridgeTcp`) |
+| Input | optional `host:port` string, optional caller-supplied token |
+| Output | `Result<(), CompositorDomainError>` — on bridge failure, returns `Ok(())` after downgrade |
+| EffectCraft Commands | none (transport-initialisation only) |
+| Error | `CompositorDomainError` (mapped from `EffectcraftError::Bridge` / `Json` / `Timeout`) |
+| Event | `tracing::warn!` on downgrade |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|-----------------------|
+| Bridge available, valid token | `connect(BridgeTcp, "127.0.0.1:9877", some_token)` | Session transitions to `BridgeTcp` mode; subsequent commands use the TCP pipe. |
+| Bridge unavailable (connection refused) | `connect(BridgeTcp, "127.0.0.1:9877", some_token)` | Session falls back to `McpStdio`; `tracing::warn!` emitted; `exec/info/save` continue via MCP path. |
+| No address given | `connect(BridgeTcp, None, None)` | Immediate `McpStdio` fallback; no warning beyond "BridgeTcp requires addr". |
+| Invalid token (wrong HMAC) | `connect(BridgeTcp, "127.0.0.1:9877", wrong_token)` | Handshake returns `{"ok":false}`; session falls back to `McpStdio`; warning logs the handshake failure. |
+
 ## Public Interface
 
-`psd-compositor` exposes `CompositorContainer`, `CompositorOrchestrator` (`CompositorAggregate`), `CompositorCapability` (`ICompositorProtocol`), `CapabilitiesCompositorEffectcraftSetup`, `CapabilitiesCompositorEffectcraftImporter`, `CapabilitiesCompositorEffectcraftTimeline`, `CapabilitiesCompositorEffectcraftKeyframe`, `CapabilitiesCompositorEffectcraftCamera`, plus the reusable overlay assets `cursor.png` and `brush.png`.
+`psd-compositor` exposes `CompositorContainer`, `CompositorOrchestrator` (`CompositorAggregate`), `CompositorCapability` (`ICompositorProtocol`), `CapabilitiesCompositorEffectcraftSetup`, `CapabilitiesCompositorEffectcraftImporter`, `CapabilitiesCompositorEffectcraftTimeline`, `CapabilitiesCompositorEffectcraftKeyframe`, `CapabilitiesCompositorEffectcraftCamera`, `EffectcraftSession` (`ICompositorEffectcraftSessionProtocol`, including the test-only `Fake` transport behind `with_fake_transport()`), plus the reusable overlay assets `cursor.png` and `brush.png`.
 
 ## Reference
 

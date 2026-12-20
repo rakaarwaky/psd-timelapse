@@ -11,6 +11,7 @@ use crate::agent_compositor_orchestrator::CompositorOrchestrator;
 use crate::capabilities_compositor_brush_keyframe::CapabilitiesCompositorEffectcraftBrushKeyframe;
 use crate::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera;
 use crate::capabilities_compositor_drag_keyframe::CapabilitiesCompositorEffectcraftDragKeyframe;
+use crate::capabilities_compositor_effectcraft_session::EffectcraftSession;
 use crate::capabilities_compositor_importer::CapabilitiesCompositorEffectcraftImporter;
 use crate::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
 use crate::capabilities_compositor_runner::CompositorCapability;
@@ -33,6 +34,7 @@ pub struct CompositorContainer {
     effectcraft_mask_reveal: Arc<dyn ICompositorEffectcraftMaskRevealProtocol>,
     effectcraft_brush_keyframe: Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol>,
     effectcraft_drag_keyframe: Arc<dyn ICompositorEffectcraftDragKeyframeProtocol>,
+    effectcraft_session: EffectcraftSession,
     orchestrator: Option<Arc<dyn CompositorAggregate>>,
 }
 
@@ -52,8 +54,18 @@ impl CompositorContainer {
             effectcraft_drag_keyframe: Arc::new(
                 CapabilitiesCompositorEffectcraftDragKeyframe::new(),
             ),
+            effectcraft_session: EffectcraftSession::default(),
             orchestrator: None,
         }
+    }
+
+    /// Swap in a `Fake`-transport EffectCraft session (plan `d77e51ff`
+    /// PR6) so the persistent preparation path runs in-memory with no
+    /// `effectcraft-cli` on PATH. Call before `with_aggregates`; the
+    /// session is moved into the wired `CompositorCapability`.
+    pub fn with_fake_transport(mut self) -> Self {
+        self.effectcraft_session = EffectcraftSession::with_fake_transport();
+        self
     }
 
     /// Return the wired orchestrator, or `None` when the upstream scripting
@@ -71,19 +83,23 @@ impl CompositorContainer {
         scripting: Arc<dyn psd_scripting::contract_scripting_aggregate::ScriptingAggregate>,
         animator: Arc<dyn psd_animator::contract_animator_aggregate::AnimatorAggregate>,
     ) -> Self {
+        let session = std::mem::take(&mut self.effectcraft_session);
         let deps = CompositorDependencies {
-            capability: Arc::new(CompositorCapability::new(
-                crate::taxonomy_compositor_vo::CompositorCapabilityParams {
-                    scripting: Arc::clone(&scripting),
-                    animator: Arc::clone(&animator),
-                    ec_setup: Arc::clone(&self.effectcraft_setup),
-                    ec_importer: Arc::clone(&self.effectcraft_importer),
-                    ec_timeline: Arc::clone(&self.effectcraft_timeline),
-                    ec_camera: Arc::clone(&self.effectcraft_camera),
-                    ec_brush: Arc::clone(&self.effectcraft_brush_keyframe),
-                    ec_drag: Arc::clone(&self.effectcraft_drag_keyframe),
-                },
-            )),
+            capability: Arc::new(
+                CompositorCapability::new(
+                    crate::taxonomy_compositor_vo::CompositorCapabilityParams {
+                        scripting: Arc::clone(&scripting),
+                        animator: Arc::clone(&animator),
+                        ec_setup: Arc::clone(&self.effectcraft_setup),
+                        ec_importer: Arc::clone(&self.effectcraft_importer),
+                        ec_timeline: Arc::clone(&self.effectcraft_timeline),
+                        ec_camera: Arc::clone(&self.effectcraft_camera),
+                        ec_brush: Arc::clone(&self.effectcraft_brush_keyframe),
+                        ec_drag: Arc::clone(&self.effectcraft_drag_keyframe),
+                    },
+                )
+                .with_session(session),
+            ),
             effectcraft_setup: Arc::clone(&self.effectcraft_setup),
             effectcraft_importer: Arc::clone(&self.effectcraft_importer),
             effectcraft_timeline: Arc::clone(&self.effectcraft_timeline),
@@ -140,6 +156,18 @@ impl CompositorContainer {
     #[must_use]
     pub fn effectcraft_camera(&self) -> &Arc<dyn ICompositorEffectcraftCameraProtocol> {
         &self.effectcraft_camera
+    }
+
+    /// Return the persistent EffectCraft session.
+    ///
+    /// Concrete type (not `Arc<dyn ...>`) because the session is per-run
+    /// and will be `!Sync` once PR2/PR3 add its child/pipe/TCP fields;
+    /// see plan `d77e51ff` § Container wiring. After `with_aggregates()`
+    /// this returns the default (moved-out) session; the live session is
+    /// owned by the wired `CompositorCapability`.
+    #[must_use]
+    pub fn effectcraft_session(&self) -> &EffectcraftSession {
+        &self.effectcraft_session
     }
 
     /// Build a dependency bundle for callers that still need the aggregate seam.
