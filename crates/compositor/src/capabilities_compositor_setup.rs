@@ -79,7 +79,16 @@ impl ICompositorEffectcraftSetupProtocol for CapabilitiesCompositorEffectcraftSe
             .stderr(Stdio::piped())
             .status()
             .map_err(|e| {
-                CompositorDomainError::Validation(format!("Failed to spawn effectcraft-cli: {e}"))
+                if e.kind() == std::io::ErrorKind::NotFound {
+                    CompositorDomainError::Io(
+                        "effectcraft-cli not found on PATH; install EffectCraft CLI or add it to PATH"
+                            .to_owned(),
+                    )
+                } else {
+                    CompositorDomainError::Validation(format!(
+                        "Failed to spawn effectcraft-cli: {e}"
+                    ))
+                }
             })?;
         if !status.success() {
             return Err(CompositorDomainError::Validation(format!(
@@ -114,7 +123,16 @@ impl ICompositorEffectcraftSetupProtocol for CapabilitiesCompositorEffectcraftSe
             .stderr(Stdio::piped())
             .status()
             .map_err(|e| {
-                CompositorDomainError::Validation(format!("Failed to spawn effectcraft-cli: {e}"))
+                if e.kind() == std::io::ErrorKind::NotFound {
+                    CompositorDomainError::Io(
+                        "effectcraft-cli not found on PATH; install EffectCraft CLI or add it to PATH"
+                            .to_owned(),
+                    )
+                } else {
+                    CompositorDomainError::Validation(format!(
+                        "Failed to spawn effectcraft-cli: {e}"
+                    ))
+                }
             })?;
         if !status.success() {
             return Err(CompositorDomainError::Validation(format!(

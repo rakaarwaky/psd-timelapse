@@ -29,11 +29,12 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
                 "{\"name\": \"Main Camera\", \"preset\": \"50mm\"}",
             ],
         )?;
-        let id = result.get("id").and_then(|v| v.as_u64()).ok_or_else(|| {
-            CompositorDomainError::Validation(
-                "EffectCraft layer.newCamera returned no layer id".to_owned(),
-            )
-        })?;
+        let id = crate::utility_effectcraft_runner::parse_effectcraft_layer_id(&result)
+            .ok_or_else(|| {
+                CompositorDomainError::Validation(
+                    "EffectCraft layer.newCamera returned no layer id".to_owned(),
+                )
+            })?;
         Ok(LayerId::new(id.to_string()))
     }
 
@@ -46,12 +47,8 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
         value: [f64; 3],
     ) -> Result<(), CompositorDomainError> {
         let params = format!(
-            "{{\"layer\": {layer_id}, \"path\": \"{prop_path}\", \"time\": {time_sec}, \"value\": [{},{},{}]}}",
+            "{{\"layer\": {layer_id}, \"path\": \"{prop_path}\", \"time\": {time_sec}, \"value\": [{}, {}, {}]}}",
             value[0], value[1], value[2]
-        );
-        let _ = run_effectcraft(
-            ecproj_path,
-            &["exec", "prop.toggleAnimation", "--params", &params],
         );
         run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
         Ok(())
@@ -88,9 +85,9 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
             let time = frame as f64 / fps;
 
             if let Some(pos) = entry.get("position") {
-                let pos_val = pos.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0);
-                let pos_y = pos.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0);
-                let pos_z = pos.get("z").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                let pos_val = 540.0 + pos.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                let pos_y = 960.0 + pos.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                let pos_z = -pos.get("z").and_then(|v| v.as_f64()).unwrap_or(0.0).abs();
                 self.apply_camera_keyframe(
                     ecproj_path,
                     &layer_id_str,
@@ -117,8 +114,8 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
             }
 
             if let Some(target) = entry.get("target") {
-                let target_val = target.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0);
-                let target_y = target.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                let target_val = 540.0 + target.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                let target_y = 960.0 + target.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0);
                 let target_z = target.get("z").and_then(|v| v.as_f64()).unwrap_or(0.0);
                 self.apply_camera_keyframe(
                     ecproj_path,
@@ -130,12 +127,13 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
             }
 
             if let Some(zoom) = entry.get("scale").and_then(|v| v.as_f64()) {
-                self.apply_camera_keyframe(
+                let zoom_val = 1500.0 * zoom;
+                let add_params = format!(
+                    "{{\"layer\": {layer_id_str}, \"path\": \"cameraOptions/zoom\", \"time\": {time}, \"value\": {zoom_val}}}"
+                );
+                run_effectcraft(
                     ecproj_path,
-                    &layer_id_str,
-                    "transform/scale",
-                    time,
-                    [zoom, zoom, zoom],
+                    &["exec", "prop.addKey", "--params", &add_params],
                 )?;
             }
 

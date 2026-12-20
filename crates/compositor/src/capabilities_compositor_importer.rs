@@ -34,9 +34,9 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
         );
         let result = run_effectcraft(ecproj_path, &["exec", "file.import", "--params", &params])?;
 
-        let item_id = result
-            .get("result")
-            .and_then(|v| v.get("items"))
+        let result_obj = result.get("result").unwrap_or(&result);
+        let item_id = result_obj
+            .get("items")
             .and_then(|v| v.as_array())
             .and_then(|arr| arr.first())
             .and_then(|v| v.as_u64())
@@ -184,38 +184,59 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
                     &format!("{{\"item\": {item_id}}}"),
                 ],
             )?;
-            let new_layer_id = Self::parse_layer_id(&add_res).ok_or_else(|| {
-                CompositorDomainError::Validation(format!(
-                    "EffectCraft layer.addItem returned no layer id for item {item_id}"
-                ))
-            })? as u32;
+            let new_layer_id =
+                crate::utility_effectcraft_runner::parse_effectcraft_layer_id(&add_res)
+                    .map(u64::from)
+                    .ok_or_else(|| {
+                        CompositorDomainError::Validation(format!(
+                            "EffectCraft layer.addItem returned no layer id for item {item_id}"
+                        ))
+                    })? as u32;
             let _ = self.enable_layer_switches(ecproj_path, new_layer_id);
             // Rename the layer to the PSD layer name for stable manifest mapping.
+            let raw_name = name;
+            let layer_name = crate::utility_effectcraft_runner::clean_imported_layer_name(raw_name);
+            let rename_params = serde_json::json!({
+                "layer": new_layer_id,
+                "name": layer_name,
+            })
+            .to_string();
             let _ = run_effectcraft(
                 ecproj_path,
-                &[
-                    "exec",
-                    "layer.rename",
-                    "--params",
-                    &format!(
-                        "{{\"layers\": [{new_layer_id}], \"name\": \"{}\"}}",
-                        name.replace('"', "\\\"")
-                    ),
-                ],
+                &["exec", "layer.rename", "--params", &rename_params],
             );
             // Restore the PSD layer's anchor and position from the imported
             // composition so the layer sits where Photoshop placed it, not
             // at the comp center.
-            let _ =
-                self.set_layer_anchor_from_imported(ecproj_path, comp_id, i, new_layer_id, name);
-            mapping.insert(name.clone(), new_layer_id);
+            let _ = self.set_layer_anchor_from_imported(
+                ecproj_path,
+                comp_id,
+                i,
+                new_layer_id,
+                raw_name,
+            );
+            mapping.insert(raw_name.clone(), new_layer_id);
+            mapping.insert(layer_name, new_layer_id);
             // Also key by the manifest's canonical layer id ("layer_3").
             // "Layer 3" → "layer_3"; "Layer 3/fixture-simple.psd" → "layer_3".
-            let manifest_key = Self::layer_manifest_key(name);
+            let manifest_key = crate::utility_effectcraft_runner::layer_manifest_key(raw_name);
             if !manifest_key.is_empty() {
                 mapping.insert(manifest_key, new_layer_id);
             }
         }
+        let _ = run_effectcraft(
+            ecproj_path,
+            &[
+                "exec",
+                "comp.close",
+                "--params",
+                &format!("{{\"comp\": {comp_id}}}"),
+            ],
+        );
+        let _ = run_effectcraft(
+            ecproj_path,
+            &["exec", "comp.open", "--params", "{\"comp\": 1}"],
+        );
 
         Ok(mapping)
     }
@@ -241,7 +262,7 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
                 let item_id = self.import_media(
                     ecproj_path,
                     &asset_path,
-                    "image",
+                    "footage",
                     false, // don't add to comp yet
                 )?;
                 mapping.insert(asset_name.to_owned(), item_id);
@@ -283,11 +304,13 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
                     &format!("{{\"item\": {item_id}}}"),
                 ],
             )?;
-            let layer_id = Self::parse_layer_id(&add_res).ok_or_else(|| {
-                CompositorDomainError::Validation(format!(
-                    "EffectCraft layer.addItem returned no layer id for asset {asset_name}"
-                ))
-            })? as u32;
+            let layer_id = crate::utility_effectcraft_runner::parse_effectcraft_layer_id(&add_res)
+                .map(u64::from)
+                .ok_or_else(|| {
+                    CompositorDomainError::Validation(format!(
+                        "EffectCraft layer.addItem returned no layer id for asset {asset_name}"
+                    ))
+                })? as u32;
             let _ = self.enable_layer_switches(ecproj_path, layer_id);
             let _ = run_effectcraft(
                 ecproj_path,
@@ -296,7 +319,7 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
                     "layer.rename",
                     "--params",
                     &format!(
-                        "{{\"layers\": [{layer_id}], \"name\": \"{}\"}}",
+                        "{{\"layer\": {layer_id}, \"name\": \"{}\"}}",
                         asset_name.replace(".png", "")
                     ),
                 ],
@@ -344,8 +367,20 @@ impl CapabilitiesCompositorEffectcraftImporter {
             ],
         )?;
         let info = run_effectcraft(ecproj_path, &["--json", "info"])?;
-        let imported_layer_id: u64 = info
-            .get("activeComp")
+        let active_comp = info.get("activeComp");
+        let psd_w = active_comp
+            .and_then(|v| v.get("width"))
+            .and_then(|v| v.as_f64())
+            .unwrap_or(1080.0);
+        let psd_h = active_comp
+            .and_then(|v| v.get("height"))
+            .and_then(|v| v.as_f64())
+            .unwrap_or(1920.0);
+        let (fit_scale, offset_x, offset_y) =
+            crate::utility_effectcraft_runner::compute_psd_fit_transform(
+                psd_w, psd_h, 1080.0, 1920.0,
+            );
+        let imported_layer_id: u64 = active_comp
             .and_then(|v| v.get("layers"))
             .and_then(|v| v.get(layer_index))
             .and_then(|v| v.get("id"))
@@ -364,11 +399,19 @@ impl CapabilitiesCompositorEffectcraftImporter {
         let pos_params =
             format!("{{\"layer\": {imported_layer_id}, \"path\": \"transform/position\"}}");
         let pos_res = run_effectcraft(ecproj_path, &["exec", "prop.get", "--params", &pos_params])?;
-        let pos_value = pos_res.get("result").and_then(|v| v.get("value")).cloned();
+        let pos_value = pos_res
+            .get("result")
+            .unwrap_or(&pos_res)
+            .get("value")
+            .cloned();
         let anc_params =
             format!("{{\"layer\": {imported_layer_id}, \"path\": \"transform/anchor\"}}");
         let anc_res = run_effectcraft(ecproj_path, &["exec", "prop.get", "--params", &anc_params])?;
-        let anc_value = anc_res.get("result").and_then(|v| v.get("value")).cloned();
+        let anc_value = anc_res
+            .get("result")
+            .unwrap_or(&anc_res)
+            .get("value")
+            .cloned();
 
         // Switch back to the main comp.
         let _ = run_effectcraft(
@@ -377,7 +420,16 @@ impl CapabilitiesCompositorEffectcraftImporter {
         )?;
 
         if let Some(pos) = pos_value {
-            let val = serde_json::to_string(&pos).unwrap_or_default();
+            let fitted = if let Some(arr) = pos.as_array()
+                && arr.len() >= 2
+                && let (Some(px), Some(py)) = (arr[0].as_f64(), arr[1].as_f64())
+            {
+                let pz = arr.get(2).and_then(|v| v.as_f64()).unwrap_or(0.0);
+                serde_json::json!([offset_x + px * fit_scale, offset_y + py * fit_scale, pz])
+            } else {
+                pos
+            };
+            let val = serde_json::to_string(&fitted).unwrap_or_default();
             let _ = run_effectcraft(
                 ecproj_path,
                 &[
@@ -404,6 +456,20 @@ impl CapabilitiesCompositorEffectcraftImporter {
                 ],
             );
         }
+        if (fit_scale - 1.0).abs() > 1e-6 {
+            let scale_pct = fit_scale * 100.0;
+            let _ = run_effectcraft(
+                ecproj_path,
+                &[
+                    "exec",
+                    "layer.setTransform",
+                    "--params",
+                    &format!(
+                        "{{\"layers\": [{main_layer_id}], \"prop\": \"scale\", \"value\": [{scale_pct}, {scale_pct}, {scale_pct}]}}"
+                    ),
+                ],
+            );
+        }
         let _ = layer_name; // suppresses unused-var warning
         Ok(())
     }
@@ -419,7 +485,7 @@ impl CapabilitiesCompositorEffectcraftImporter {
                 "exec",
                 "layer.setSwitch",
                 "--params",
-                &format!("{{\"layers\": [{layer_id}], \"switch\": \"threeD\", \"value\": true}}"),
+                &format!("{{\"layer\": {layer_id}, \"switch\": \"threeD\", \"value\": true}}"),
             ],
         );
         let _ = run_effectcraft(
@@ -428,62 +494,9 @@ impl CapabilitiesCompositorEffectcraftImporter {
                 "exec",
                 "layer.setSwitch",
                 "--params",
-                &format!(
-                    "{{\"layers\": [{layer_id}], \"switch\": \"motionBlur\", \"value\": true}}"
-                ),
+                &format!("{{\"layer\": {layer_id}, \"switch\": \"motionBlur\", \"value\": true}}"),
             ],
         );
         Ok(())
-    }
-
-    /// Convert a PSD layer name to the manifest's canonical layer id.
-    ///
-    /// The scripting manifest keys layers by `"layer_1"`, `"layer_2"`, …
-    /// (see `generate_layer_id`). PSD layer names look like `"Layer 1"` or
-    /// `"Layer 1/fixture-simple.psd"`; both must map to `"layer_1"`.
-    ///
-    /// Returns an empty string when no numeric suffix is present, so callers
-    /// can skip inserting the alias.
-    fn layer_manifest_key(name: &str) -> String {
-        // Take the part before any path separator or extension.
-        let base = name
-            .split('/')
-            .next()
-            .unwrap_or(name)
-            .split('\\')
-            .next()
-            .unwrap_or(name);
-        // Expect a leading numeric suffix: "Layer 1" / "Layer 1/fixture-simple.psd"
-        let Some(num) = base
-            .rsplit_once(' ')
-            .and_then(|(_, rest)| rest.parse::<usize>().ok())
-        else {
-            return String::new();
-        };
-        format!("layer_{num}")
-    }
-
-    /// Extract a layer/item id from an EffectCraft `layer.addItem` response.
-    fn parse_layer_id(response: &serde_json::Value) -> Option<u64> {
-        // {"result": {"id": N}}
-        response
-            .get("result")
-            .and_then(|v| v.get("id"))
-            .and_then(|v| v.as_u64())
-            // {"id": N}
-            .or_else(|| response.get("id").and_then(|v| v.as_u64()))
-            // {"result": N}
-            .or_else(|| response.get("result").and_then(|v| v.as_u64()))
-            // {"layer": N}
-            .or_else(|| response.get("layer").and_then(|v| v.as_u64()))
-            // {"result": {"layer": N}}
-            .or_else(|| {
-                response
-                    .get("result")
-                    .and_then(|v| v.get("layer"))
-                    .and_then(|v| v.as_u64())
-            })
-            // bare number
-            .or_else(|| response.as_u64())
     }
 }

@@ -206,6 +206,7 @@ pub trait ICompositorEffectcraftDragKeyframeProtocol: Send + Sync {
         layer_mapping: &std::collections::HashMap<String, u32>,
         manifest_path: &std::path::Path,
         fps: f64,
+        fit_transform: (f64, f64, f64),
     ) -> Result<std::collections::HashMap<String, u32>, CompositorDomainError>;
 }
 
@@ -224,6 +225,7 @@ pub trait ICompositorEffectcraftBrushKeyframeProtocol: Send + Sync {
         importer: &dyn ICompositorEffectcraftImporterProtocol,
         manifest_path: &std::path::Path,
         fps: f64,
+        fit_transform: (f64, f64, f64),
     ) -> Result<u32, CompositorDomainError>;
 }
 
