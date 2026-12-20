@@ -97,6 +97,16 @@ In Progress: None. Blocked: None.
 | Risk | None |
 | Updated | 2026-12-13 |
 
+### FR-COMPOSITOR-EC-009: BridgeTcp Transport
+
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | Added `EffectcraftTransport::BridgeTcp` to `EffectcraftSession`: TCP connect + HMAC-SHA256 challenge handshake, JSON-lines protocol. On connect/handshake/auth failure falls back to `McpStdio` with `tracing::warn!`. Token precedence: caller → `EFFECTCRAFT_CONTROL_TOKEN` env → `~/.config/effectcraft/control/<port>.token` file. IPv6 bracketed addrs not parsed (`host:port` only). |
+| In Progress | None |
+| Risk | Silent fallback masks bridge errors; surfacing the downgrade to callers is deferred to PR 5 runner wiring (post-fallback `McpStdio` returns `NotConnected` until wired). |
+| Updated | 2026-12-20 |
+
 ## Reference
 
 | Artifact | Purpose | Link |
