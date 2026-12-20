@@ -71,6 +71,7 @@ fn e2e_unknown_operation_payload_is_rejected() {
             operation: JobOperationVO::Status,
             input_path: None,
             job_id: None,
+            render_format: None,
         })
         .expect_err("status without job_id must fail");
     assert!(err.to_string().contains("job_id"));

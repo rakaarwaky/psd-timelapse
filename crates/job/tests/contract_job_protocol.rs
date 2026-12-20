@@ -18,6 +18,7 @@ fn contract_run_protocol_rejects_non_run_operation() {
         operation: psd_job::taxonomy_job_vo::JobOperationVO::List,
         input_path: None,
         job_id: None,
+        render_format: None,
     };
     let err = run_cap.run_job(&registry, &request, &config).unwrap_err();
     assert!(
@@ -31,7 +32,7 @@ fn contract_render_protocol_rejects_unknown_job() {
     let render_cap = CapabilitiesJobRender::new();
     let registry = JobRegistry::new();
     let err = render_cap
-        .render_job(&registry, JobId::generate())
+        .render_job(&registry, JobId::generate(), None)
         .unwrap_err();
     assert!(err.to_string().contains("not found"));
 }
@@ -56,7 +57,9 @@ fn contract_render_protocol_rejects_non_queued_state() {
     registry.update_status(&run.job_id, JobStatusVO::Completed);
 
     let render_cap = CapabilitiesJobRender::new();
-    let err = render_cap.render_job(&registry, run.job_id).unwrap_err();
+    let err = render_cap
+        .render_job(&registry, run.job_id, None)
+        .unwrap_err();
     assert!(
         err.to_string().contains("requires a queued job"),
         "got: {err}"

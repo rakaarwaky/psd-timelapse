@@ -10,10 +10,18 @@ The CLI surface is a deterministic Rust binary (`psd-timelapse`) that parses pro
 
 | Variant | Use case | Token | Value |
 |---------|----------|-------|-------|
-| Job | `psd-timelapse job <run\|list\|status\|cancel> ...` | `cmd.job` | routes to `surface_job_command::run_job` |
+| Job | `psd-timelapse job <run\|render\|list\|status\|cancel> ...` | `cmd.job` | routes to `surface_job_command::run_job` |
 | Init | `psd-timelapse init` | `cmd.init` | routes to `surface_init_command::run_init` |
 | Debug | `psd-timelapse debug <scripting\|animator\|compositor> <psd>` | `cmd.debug` | routes to `surface_debug_command::run_debug` |
 | Help | `psd-timelapse help` / `-h` / `--help` | `cmd.help` | prints usage and exits 0 |
+
+| Job verb | Usage | Behavior |
+|----------|-------|----------|
+| `run` | `job run <input.psd>` | queues a new render job |
+| `render` | `job render <job_id> [--format <mp4\|png-sequence>]` | renders a queued job via `effectcraft-cli`; `--format` defaults to `mp4`; `png-sequence` writes frames under `<output_dir>/frames/` |
+| `list` | `job list` | lists all known jobs |
+| `status` | `job status <job_id>` | live telemetry for a job |
+| `cancel` | `job cancel <job_id>` | cancels a queued or running job |
 
 ### DS-CLI-002: Surface handler contract
 
@@ -42,7 +50,8 @@ The CLI surface is a deterministic Rust binary (`psd-timelapse`) that parses pro
 
 | Variant | Use case | Token | Value |
 |---------|----------|-------|-------|
-| Job run created | `job <id> queued (render execution not yet implemented)\n  input: <path>\n  output: <path>` | `out.job.run` | three lines, indent 2 spaces |
+| Job run created | `job <id> queued\n  input:  <path>\n  output: <path>\n  next:   psd-timelapse job render <id> [--format mp4\|png-sequence]` | `out.job.run` | four lines, indent 2 spaces |
+| Job rendered | `job <id> rendered -> <path>` | `out.job.render` | single line |
 | Job list | `<id>  <status>  <input>` | `out.job.list` | three columns, status padded to 10 chars |
 | Job status | `job <id>  stage=<stage>  progress=<N>%` | `out.job.status` | single line, key=value pairs |
 | Job cancelled | `job <id> cancelled (status: <status>)` | `out.job.cancel` | single line |

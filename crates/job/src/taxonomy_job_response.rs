@@ -13,7 +13,7 @@ use crate::taxonomy_job_vo::{JobListItemVO, JobProgressVO, JobRunVO};
 pub enum JobResponse {
     /// A new job was started.
     RunCreated(JobRunVO),
-    /// A queued job finished rendering to MP4.
+    /// A queued job finished rendering (MP4 or PNG sequence).
     Rendered(JobRunVO),
     /// A list of job records.
     JobList(Vec<JobListItemVO>),
@@ -75,7 +75,7 @@ impl JobResponse {
 pub enum JobResponseVO {
     /// A new job was started.
     RunCreated(JobRunVO),
-    /// A queued job finished rendering to MP4.
+    /// A queued job finished rendering (MP4 or PNG sequence).
     Rendered(JobRunVO),
     /// A list of job records.
     JobList(Vec<JobListItemVO>),

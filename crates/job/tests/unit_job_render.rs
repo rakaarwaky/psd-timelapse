@@ -8,7 +8,7 @@ use psd_job::{
     CapabilitiesJobCancel, CapabilitiesJobList, CapabilitiesJobRender, CapabilitiesJobRun,
     CapabilitiesJobStatus, IJobAggregate, JobConfigVO, JobError, JobId, JobOperationVO,
     JobOrchestrator, JobProgressVO, JobRegistry, JobRequestVO, JobResponseVO, JobRunVO,
-    JobStatusVO,
+    JobStatusVO, RenderFormatVO,
     contract_job_protocol::{IJobRenderProtocol, IJobRunProtocol},
 };
 use tempfile::TempDir;
@@ -57,15 +57,35 @@ fn write_executable_script(dir: &Path, name: &str, body: &str, mode: u32) -> Pat
 
 struct StubRenderProtocol {
     expected_job_id: JobId,
+    last_format: Mutex<Option<Option<String>>>,
+}
+
+impl StubRenderProtocol {
+    fn new(expected_job_id: JobId) -> Self {
+        Self {
+            expected_job_id,
+            last_format: Mutex::new(None),
+        }
+    }
 }
 
 impl IJobRenderProtocol for StubRenderProtocol {
-    fn render_job(&self, registry: &JobRegistry, job_id: JobId) -> Result<JobRunVO, JobError> {
+    fn render_job(
+        &self,
+        registry: &JobRegistry,
+        job_id: JobId,
+        format: Option<&str>,
+    ) -> Result<JobRunVO, JobError> {
         assert_eq!(job_id, self.expected_job_id);
+        *self
+            .last_format
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(format.map(str::to_owned));
         registry.update_progress(
             &job_id,
             JobStatusVO::Completed,
             JobProgressVO::new(job_id, "rendered", 100, "stub render complete"),
+            None,
             None,
         );
         registry
@@ -79,7 +99,7 @@ fn render_rejects_missing_registry_entry() {
     let registry = JobRegistry::new();
     let unknown_id = JobId::generate();
     let err = CapabilitiesJobRender::new()
-        .render_job(&registry, unknown_id)
+        .render_job(&registry, unknown_id, None)
         .unwrap_err();
     assert!(err.to_string().contains("not found"), "got: {err}");
 }
@@ -97,7 +117,7 @@ fn render_rejects_non_queued_job_and_preserves_status() {
         registry.update_status(&job_id, status);
 
         let err = CapabilitiesJobRender::new()
-            .render_job(&registry, job_id)
+            .render_job(&registry, job_id, None)
             .unwrap_err();
         assert!(
             err.to_string().contains("requires a queued job"),
@@ -114,7 +134,7 @@ fn render_rejects_missing_ecproj_and_preserves_queued() {
     let (registry, job_id, _) = setup_queued_job(tmp.path(), false);
 
     let err = CapabilitiesJobRender::new()
-        .render_job(&registry, job_id)
+        .render_job(&registry, job_id, None)
         .unwrap_err();
     let err_str = err.to_string();
     assert!(
@@ -138,7 +158,7 @@ fn render_rejects_directory_ecproj_and_preserves_queued() {
     fs::create_dir(&ecproj_path).expect("create ecproj directory");
 
     let err = CapabilitiesJobRender::new()
-        .render_job(&registry, job_id)
+        .render_job(&registry, job_id, None)
         .unwrap_err();
     assert!(
         err.to_string().contains("input .ecproj not found"),
@@ -179,7 +199,12 @@ fn render_maps_not_found_executable_to_path_error_and_marks_failed() {
     let (registry, job_id, _) = setup_queued_job(tmp.path(), true);
 
     let err = CapabilitiesJobRender::new()
-        .render_with_executable(&registry, job_id, "nonexistent-effectcraft-cli-binary")
+        .render_with_executable(
+            &registry,
+            job_id,
+            "nonexistent-effectcraft-cli-binary",
+            None,
+        )
         .unwrap_err();
     assert!(err.to_string().contains("not found on PATH"), "got: {err}");
 
@@ -234,7 +259,12 @@ fn render_succeeds_with_fake_cli_and_marks_completed() {
         write_executable_script(tmp.path(), "fake-effectcraft-cli.sh", &script_body, 0o755);
 
     let run = CapabilitiesJobRender::new()
-        .render_with_executable(&registry, job_id, script_path.to_str().expect("utf8 path"))
+        .render_with_executable(
+            &registry,
+            job_id,
+            script_path.to_str().expect("utf8 path"),
+            None,
+        )
         .expect("render should succeed");
 
     assert_eq!(run.status, JobStatusVO::Completed);
@@ -257,30 +287,260 @@ fn render_uses_configured_video_format_override() {
         .unwrap_or_else(|poisoned| poisoned.into_inner());
 
     let tmp = TempDir::new().expect("temp dir");
-    let (registry, job_id, _) = setup_queued_job(tmp.path(), true);
+    let (registry, job_id, ecproj_path) = setup_queued_job(tmp.path(), true);
+    let expected_frames_dir = tmp.path().join("frames");
+    let expected_out = expected_frames_dir.join("sample.png");
 
-    let script_body = "#!/bin/sh\n\
-         if [ \"$6\" != \"--format\" ] || [ \"$7\" != \"hevc\" ]; then\n\
-           printf 'expected --format hevc, got %s %s\\n' \"$6\" \"$7\" >&2\n\
+    let script_body = format!(
+        "#!/bin/sh\n\
+         if [ \"$#\" -ne 7 ]; then\n\
+           printf 'expected 7 args, got %s\\n' \"$#\" >&2\n\
            exit 1\n\
          fi\n\
-         printf 'hevc-mp4' > \"$5\"\n\
-         exit 0\n";
-    let script_path = write_executable_script(tmp.path(), "fake-hevc-cli.sh", script_body, 0o755);
+         if [ \"$1\" != \"--project\" ] || [ \"$2\" != \"{ecproj}\" ]; then\n\
+           printf 'unexpected project arg: %s %s\\n' \"$1\" \"$2\" >&2\n\
+           exit 1\n\
+         fi\n\
+         if [ \"$3\" != \"render\" ]; then\n\
+           printf 'expected render subcommand, got %s\\n' \"$3\" >&2\n\
+           exit 1\n\
+         fi\n\
+         if [ \"$4\" != \"--out\" ] || [ \"$5\" != \"{out}\" ]; then\n\
+           printf 'unexpected out arg: %s %s\\n' \"$4\" \"$5\" >&2\n\
+           exit 1\n\
+         fi\n\
+         if [ \"$6\" != \"--format\" ] || [ \"$7\" != \"png\" ]; then\n\
+           printf 'expected --format png, got %s %s\\n' \"$6\" \"$7\" >&2\n\
+           exit 1\n\
+         fi\n\
+         printf 'png-frame' > \"${{5%.png}}_00000.png\"\n\
+         exit 0\n",
+        ecproj = ecproj_path.display(),
+        out = expected_out.display(),
+    );
+    let script_path = write_executable_script(tmp.path(), "fake-png-cli.sh", &script_body, 0o755);
 
     let config = JobConfigVO {
-        video_format: Some("hevc".to_owned()),
+        video_format: Some("png-sequence".to_owned()),
         ..Default::default()
     };
     let run = CapabilitiesJobRender::with_config(&config)
-        .render_with_executable(&registry, job_id, script_path.to_str().expect("utf8 path"))
-        .expect("render with hevc should succeed");
+        .render_with_executable(
+            &registry,
+            job_id,
+            script_path.to_str().expect("utf8 path"),
+            None,
+        )
+        .expect("render with png-sequence should succeed");
 
     assert_eq!(run.status, JobStatusVO::Completed);
+    assert_eq!(Path::new(&run.output_path.0), expected_frames_dir.as_path());
+    assert!(expected_frames_dir.is_dir());
     assert_eq!(
-        fs::read(&run.output_path.0).expect("read output"),
-        b"hevc-mp4"
+        fs::read(expected_frames_dir.join("sample_00000.png")).expect("read frame"),
+        b"png-frame"
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn render_png_sequence_creates_frames_dir_and_updates_output_path() {
+    let _guard = SCRIPT_EXEC_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+
+    let tmp = TempDir::new().expect("temp dir");
+    let (registry, job_id, ecproj_path) = setup_queued_job(tmp.path(), true);
+    let expected_frames_dir = tmp.path().join("frames");
+    let expected_out = expected_frames_dir.join("sample.png");
+
+    let script_body = format!(
+        "#!/bin/sh\n\
+         if [ \"$1\" != \"--project\" ] || [ \"$2\" != \"{ecproj}\" ]; then\n\
+           printf 'unexpected project: %s %s\\n' \"$1\" \"$2\" >&2\n\
+           exit 1\n\
+         fi\n\
+         if [ \"$3\" != \"render\" ] || [ \"$4\" != \"--out\" ] || [ \"$5\" != \"{out}\" ]; then\n\
+           printf 'unexpected out: %s %s %s\\n' \"$3\" \"$4\" \"$5\" >&2\n\
+           exit 1\n\
+         fi\n\
+         if [ \"$6\" != \"--format\" ] || [ \"$7\" != \"png\" ]; then\n\
+           printf 'unexpected format: %s %s\\n' \"$6\" \"$7\" >&2\n\
+           exit 1\n\
+         fi\n\
+         printf 'frame0' > \"${{5%.png}}_00000.png\"\n\
+         printf 'frame1' > \"${{5%.png}}_00001.png\"\n\
+         exit 0\n",
+        ecproj = ecproj_path.display(),
+        out = expected_out.display(),
+    );
+    let script_path =
+        write_executable_script(tmp.path(), "fake-png-seq-cli.sh", &script_body, 0o755);
+
+    let run = CapabilitiesJobRender::new()
+        .render_with_executable(
+            &registry,
+            job_id,
+            script_path.to_str().expect("utf8 path"),
+            Some("png-sequence"),
+        )
+        .expect("png-sequence render should succeed");
+
+    assert_eq!(run.status, JobStatusVO::Completed);
+    assert_eq!(Path::new(&run.output_path.0), expected_frames_dir.as_path());
+    assert!(expected_frames_dir.is_dir());
+    assert_eq!(
+        fs::read(expected_frames_dir.join("sample_00000.png")).expect("frame 0"),
+        b"frame0"
+    );
+    assert_eq!(
+        fs::read(expected_frames_dir.join("sample_00001.png")).expect("frame 1"),
+        b"frame1"
+    );
+}
+
+#[test]
+fn render_format_parse_is_case_insensitive_and_trimmed() {
+    assert_eq!(RenderFormatVO::parse("MP4").unwrap(), RenderFormatVO::Mp4);
+    assert_eq!(RenderFormatVO::parse("H264").unwrap(), RenderFormatVO::Mp4);
+    assert_eq!(RenderFormatVO::parse(" mP4 ").unwrap(), RenderFormatVO::Mp4);
+    assert_eq!(
+        RenderFormatVO::parse("PNG-SEQUENCE").unwrap(),
+        RenderFormatVO::PngSequence
+    );
+    assert_eq!(
+        RenderFormatVO::parse("PNG").unwrap(),
+        RenderFormatVO::PngSequence
+    );
+    assert_eq!(
+        RenderFormatVO::parse(" Png_Sequence ").unwrap(),
+        RenderFormatVO::PngSequence
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn render_explicit_format_overrides_configured_video_format() {
+    let _guard = SCRIPT_EXEC_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+
+    let tmp = TempDir::new().expect("temp dir");
+    let (registry, job_id, ecproj_path) = setup_queued_job(tmp.path(), true);
+    let expected_out = tmp.path().join("sample.mp4");
+
+    let script_body = format!(
+        "#!/bin/sh\n\
+         if [ \"$#\" -ne 7 ] || [ \"$1\" != \"--project\" ] || [ \"$2\" != \"{ecproj}\" ] || \
+            [ \"$3\" != \"render\" ] || [ \"$4\" != \"--out\" ] || [ \"$5\" != \"{out}\" ] || \
+            [ \"$6\" != \"--format\" ] || [ \"$7\" != \"h264\" ]; then\n\
+           exit 1\n\
+         fi\n\
+         printf 'fake-mp4' > \"$5\"\n",
+        ecproj = ecproj_path.display(),
+        out = expected_out.display(),
+    );
+    let script_path =
+        write_executable_script(tmp.path(), "fake-override-cli.sh", &script_body, 0o755);
+
+    let config = JobConfigVO {
+        video_format: Some("png-sequence".to_owned()),
+        ..Default::default()
+    };
+    let run = CapabilitiesJobRender::with_config(&config)
+        .render_with_executable(
+            &registry,
+            job_id,
+            script_path.to_str().expect("utf8 path"),
+            Some("mp4"),
+        )
+        .expect("explicit mp4 should override config png-sequence");
+
+    assert_eq!(run.status, JobStatusVO::Completed);
+    assert_eq!(Path::new(&run.output_path.0), expected_out.as_path());
+}
+
+#[cfg(unix)]
+#[test]
+fn render_accepts_format_aliases() {
+    let _guard = SCRIPT_EXEC_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+
+    for (alias, expected_ec_fmt, is_frames) in [
+        ("h264", "h264", false),
+        ("png_sequence", "png", true),
+        ("png", "png", true),
+    ] {
+        let tmp = TempDir::new().expect("temp dir");
+        let (registry, job_id, _) = setup_queued_job(tmp.path(), true);
+        let script_body = format!(
+            "#!/bin/sh\n\
+             if [ \"$6\" != \"--format\" ] || [ \"$7\" != \"{expected_ec_fmt}\" ]; then\n\
+               printf 'expected --format {expected_ec_fmt}, got %s %s\\n' \"$6\" \"$7\" >&2\n\
+               exit 1\n\
+             fi\n\
+             printf 'ok' > \"$5\"\n"
+        );
+        let script_path =
+            write_executable_script(tmp.path(), "fake-alias-cli.sh", &script_body, 0o755);
+
+        let run = CapabilitiesJobRender::new()
+            .render_with_executable(
+                &registry,
+                job_id,
+                script_path.to_str().expect("utf8 path"),
+                Some(alias),
+            )
+            .unwrap_or_else(|e| panic!("alias {alias} should succeed: {e}"));
+
+        assert_eq!(run.status, JobStatusVO::Completed);
+        if is_frames {
+            assert_eq!(Path::new(&run.output_path.0), tmp.path().join("frames"));
+        } else {
+            assert_eq!(Path::new(&run.output_path.0), tmp.path().join("sample.mp4"));
+        }
+    }
+}
+
+#[test]
+fn render_png_sequence_fails_when_frames_dir_cannot_be_created() {
+    let tmp = TempDir::new().expect("temp dir");
+    let (registry, job_id, _) = setup_queued_job(tmp.path(), true);
+    // Create a regular file at `<work_dir>/frames` so `create_dir_all` fails.
+    fs::write(tmp.path().join("frames"), b"not-a-dir").expect("write blocking file");
+
+    let err = CapabilitiesJobRender::new()
+        .render_with_executable(&registry, job_id, "effectcraft-cli", Some("png-sequence"))
+        .unwrap_err();
+    assert!(
+        err.to_string()
+            .contains("failed to create frames directory"),
+        "got: {err}"
+    );
+    let updated = registry.get(&job_id).expect("job still in registry");
+    assert_eq!(updated.status, JobStatusVO::Failed);
+    assert!(updated.error.is_some());
+}
+
+#[test]
+fn render_rejects_unsupported_format_and_preserves_queued() {
+    let tmp = TempDir::new().expect("temp dir");
+    let (registry, job_id, _) = setup_queued_job(tmp.path(), true);
+
+    let err = CapabilitiesJobRender::new()
+        .render_with_executable(&registry, job_id, "effectcraft-cli", Some("avi"))
+        .unwrap_err();
+    let msg = err.to_string();
+    assert!(
+        msg.contains("unsupported render format 'avi'"),
+        "got: {msg}"
+    );
+    assert!(msg.contains("mp4, png-sequence"), "got: {msg}");
+
+    let preserved = registry.get(&job_id).expect("job still in registry");
+    assert_eq!(preserved.status, JobStatusVO::Queued);
+    assert!(preserved.error.is_none());
 }
 
 #[cfg(unix)]
@@ -301,7 +561,12 @@ fn render_handles_nonzero_exit_from_cli_and_marks_failed() {
     );
 
     let err = CapabilitiesJobRender::new()
-        .render_with_executable(&registry, job_id, script_path.to_str().expect("utf8 path"))
+        .render_with_executable(
+            &registry,
+            job_id,
+            script_path.to_str().expect("utf8 path"),
+            None,
+        )
         .unwrap_err();
     assert!(err.to_string().contains("encoder exploded"), "got: {err}");
 
@@ -328,7 +593,12 @@ fn render_handles_nonzero_exit_with_empty_stderr_fallback() {
     );
 
     let err = CapabilitiesJobRender::new()
-        .render_with_executable(&registry, job_id, script_path.to_str().expect("utf8 path"))
+        .render_with_executable(
+            &registry,
+            job_id,
+            script_path.to_str().expect("utf8 path"),
+            None,
+        )
         .unwrap_err();
     assert!(
         err.to_string().contains("render exited with status"),
@@ -354,7 +624,12 @@ fn render_handles_non_executable_script_permission_denied() {
         write_executable_script(tmp.path(), "nonexec-cli.sh", "#!/bin/sh\nexit 0\n", 0o644);
 
     let err = CapabilitiesJobRender::new()
-        .render_with_executable(&registry, job_id, script_path.to_str().expect("utf8 path"))
+        .render_with_executable(
+            &registry,
+            job_id,
+            script_path.to_str().expect("utf8 path"),
+            None,
+        )
         .unwrap_err();
     assert!(err.to_string().contains("failed to spawn"), "got: {err}");
 
@@ -393,6 +668,7 @@ fn render_fails_when_output_dir_is_unwritable() {
         &registry,
         job_id,
         script_path.to_str().expect("utf8 path"),
+        None,
     );
 
     let mut rw_perms = fs::metadata(out_tmp.path())
@@ -416,15 +692,14 @@ fn orchestrator_dispatches_render_request_and_requires_job_id() {
     let tmp = TempDir::new().expect("temp dir");
     let (registry, job_id, _) = setup_queued_job(tmp.path(), true);
     let registry = Arc::new(registry);
+    let stub = Arc::new(StubRenderProtocol::new(job_id));
 
     let orchestrator = JobOrchestrator::new(
         Arc::new(CapabilitiesJobRun::new()),
         Arc::new(CapabilitiesJobList::new()),
         Arc::new(CapabilitiesJobStatus::new()),
         Arc::new(CapabilitiesJobCancel::new()),
-        Arc::new(StubRenderProtocol {
-            expected_job_id: job_id,
-        }),
+        stub.clone(),
         registry,
         JobConfigVO::default(),
     );
@@ -434,6 +709,7 @@ fn orchestrator_dispatches_render_request_and_requires_job_id() {
             operation: JobOperationVO::Render,
             input_path: None,
             job_id: None,
+            render_format: None,
         })
         .unwrap_err();
     assert!(
@@ -443,7 +719,10 @@ fn orchestrator_dispatches_render_request_and_requires_job_id() {
     );
 
     let resp = orchestrator
-        .execute(JobRequestVO::render(job_id))
+        .execute(JobRequestVO::render(
+            job_id,
+            Some("png-sequence".to_owned()),
+        ))
         .expect("orchestrator render should succeed");
     match resp {
         JobResponseVO::Rendered(run) => {
@@ -452,4 +731,11 @@ fn orchestrator_dispatches_render_request_and_requires_job_id() {
         }
         other => panic!("expected JobResponseVO::Rendered, got {other:?}"),
     }
+    assert_eq!(
+        *stub
+            .last_format
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()),
+        Some(Some("png-sequence".to_owned()))
+    );
 }

@@ -49,7 +49,11 @@ impl IJobAggregate for JobOrchestrator {
                 let job_id: JobId = request.job_id.ok_or_else(|| {
                     JobError::domain("render operation requires a job_id".to_owned())
                 })?;
-                let result = self.renderer.render_job(&self.registry, job_id);
+                let result = self.renderer.render_job(
+                    &self.registry,
+                    job_id,
+                    request.render_format.as_deref(),
+                );
                 persistence::save_registry(&self.registry);
                 let run = result?;
                 Ok(JobResponseVO::Rendered(run))

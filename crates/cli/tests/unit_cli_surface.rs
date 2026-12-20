@@ -3,7 +3,7 @@ use psd_cli::{
     surface_debug_command::{parse_compositor_args, run_debug},
     surface_help_command::run_help,
     surface_init_command::run_init,
-    surface_job_command::run_job,
+    surface_job_command::{parse_job_args, run_job},
 };
 use psd_shared::taxonomy_common_vo::ErrorMessage;
 
@@ -30,22 +30,97 @@ fn job_missing_or_unknown_verb_returns_one() {
 #[test]
 fn job_missing_arguments_return_one() {
     assert_eq!(run_job(&args(&["run"])), 1);
+    assert_eq!(run_job(&args(&["render"])), 1);
     assert_eq!(run_job(&args(&["status"])), 1);
     assert_eq!(run_job(&args(&["cancel"])), 1);
 }
 
 #[test]
 fn job_invalid_uuid_returns_one() {
+    assert_eq!(run_job(&args(&["render", "not-a-uuid"])), 1);
     assert_eq!(run_job(&args(&["status", "not-a-uuid"])), 1);
     assert_eq!(run_job(&args(&["cancel", "not-a-uuid"])), 1);
 }
 
 #[test]
+fn job_render_invalid_flags_return_one() {
+    let valid_uuid = "00000000-0000-0000-0000-000000000000";
+    assert_eq!(run_job(&args(&["render", valid_uuid, "--format"])), 1);
+    assert_eq!(run_job(&args(&["render", valid_uuid, "--format="])), 1);
+    assert_eq!(run_job(&args(&["render", valid_uuid, "--bogus"])), 1);
+    assert_eq!(run_job(&args(&["render", valid_uuid, "extra-arg"])), 1);
+}
+
+#[test]
 fn job_help_flags_return_zero_in_process() {
-    for verb in ["run", "list", "status", "cancel"] {
+    for verb in ["run", "render", "list", "status", "cancel"] {
         assert_eq!(run_job(&args(&[verb, "--help"])), 0, "verb={verb} --help");
         assert_eq!(run_job(&args(&[verb, "-h"])), 0, "verb={verb} -h");
     }
+}
+
+#[test]
+fn job_help_and_dash_h_return_zero_with_subcommand_summary() {
+    for flag in ["--help", "-h", "help"] {
+        assert_eq!(run_job(&args(&[flag])), 0, "flag={flag}");
+    }
+}
+
+#[test]
+fn job_render_accepts_equals_and_flag_before_id() {
+    let valid_uuid = "00000000-0000-0000-0000-000000000000";
+
+    let request = parse_job_args(&["render", valid_uuid, "--format=png-sequence"])
+        .expect("--format=png-sequence should parse");
+    assert_eq!(request.render_format.as_deref(), Some("png-sequence"));
+
+    let request =
+        parse_job_args(&["render", valid_uuid, "--format=mp4"]).expect("--format=mp4 should parse");
+    assert_eq!(request.render_format.as_deref(), Some("mp4"));
+
+    let request = parse_job_args(&["render", "--format", "png-sequence", valid_uuid])
+        .expect("flag-before-id should parse");
+    assert_eq!(request.render_format.as_deref(), Some("png-sequence"));
+
+    let request = parse_job_args(&["render", valid_uuid]).expect("no format should parse");
+    assert!(request.render_format.is_none());
+}
+
+#[test]
+fn job_render_duplicate_format_flag_rejected() {
+    let valid_uuid = "00000000-0000-0000-0000-000000000000";
+    assert_eq!(
+        run_job(&args(&[
+            "render",
+            valid_uuid,
+            "--format",
+            "mp4",
+            "--format",
+            "png-sequence"
+        ])),
+        1
+    );
+    assert_eq!(
+        run_job(&args(&[
+            "render",
+            valid_uuid,
+            "--format=mp4",
+            "--format=png-sequence"
+        ])),
+        1
+    );
+}
+
+#[test]
+fn job_render_rejects_flag_like_format_value() {
+    let valid_uuid = "00000000-0000-0000-0000-000000000000";
+    let result = parse_job_args(&["render", valid_uuid, "--format", "-x"]);
+    assert!(
+        matches!(result, Err(CliError::InvalidArgument(_))),
+        "got: {result:?}"
+    );
+    let err = result.unwrap_err();
+    assert!(err.to_string().contains("missing value for --format"));
 }
 
 #[test]
@@ -87,7 +162,7 @@ fn cli_error_display_messages_are_stable() {
     assert!(
         CliError::MissingVerb
             .to_string()
-            .contains("expected run|list|status|cancel")
+            .contains("expected run|render|list|status|cancel")
     );
     assert!(
         CliError::MissingInputPath
@@ -97,7 +172,7 @@ fn cli_error_display_messages_are_stable() {
     assert!(
         CliError::MissingJobId
             .to_string()
-            .contains("job status <id>")
+            .contains("job render <id>")
     );
     assert!(
         CliError::InvalidJobId(ErrorMessage::new("abc"))

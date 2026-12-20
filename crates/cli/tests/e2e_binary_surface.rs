@@ -70,6 +70,136 @@ fn job_cancel_help_shows_usage() {
     assert!(String::from_utf8_lossy(&output.stderr).contains("job cancel <job_id>"));
 }
 
+#[test]
+fn job_render_help_shows_usage() {
+    let output = run(&["job", "render", "--help"]);
+    assert!(output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("job render <job_id> [--format <mp4|png-sequence>]"));
+    assert!(stderr.contains("png-sequence"));
+    assert!(stderr.contains("mp4"));
+}
+
+#[test]
+fn job_bare_help_and_dash_h_return_zero_with_subcommand_summary() {
+    for args in [
+        &["job", "--help"][..],
+        &["job", "-h"][..],
+        &["job", "help"][..],
+    ] {
+        let output = run(args);
+        assert!(output.status.success(), "args: {args:?}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("job <run|render|list|status|cancel>"),
+            "help summary must list subcommands: {stderr}"
+        );
+        assert!(
+            stderr.contains("[--format <mp4|png-sequence>]"),
+            "help summary must advertise --format: {stderr}"
+        );
+    }
+}
+
+#[test]
+fn job_render_missing_id_and_invalid_uuid_exit_1() {
+    let missing = run(&["job", "render"]);
+    assert!(!missing.status.success());
+    assert!(String::from_utf8_lossy(&missing.stderr).contains("missing job id"));
+
+    let invalid = run(&["job", "render", "not-a-uuid"]);
+    assert!(!invalid.status.success());
+    assert!(String::from_utf8_lossy(&invalid.stderr).contains("invalid job id"));
+}
+
+#[test]
+fn job_render_invalid_flag_and_missing_format_exit_1() {
+    let valid_uuid = "00000000-0000-0000-0000-000000000000";
+
+    let missing_val = run(&["job", "render", valid_uuid, "--format"]);
+    assert!(!missing_val.status.success());
+    assert!(String::from_utf8_lossy(&missing_val.stderr).contains("missing value for --format"));
+
+    let flag_like_value = run(&["job", "render", valid_uuid, "--format", "-x"]);
+    assert!(!flag_like_value.status.success());
+    assert!(
+        String::from_utf8_lossy(&flag_like_value.stderr).contains("missing value for --format")
+    );
+
+    let equals_empty = run(&["job", "render", valid_uuid, "--format="]);
+    assert!(!equals_empty.status.success());
+    assert!(String::from_utf8_lossy(&equals_empty.stderr).contains("missing value for --format"));
+
+    let duplicate = run(&[
+        "job",
+        "render",
+        valid_uuid,
+        "--format",
+        "mp4",
+        "--format",
+        "png-sequence",
+    ]);
+    assert!(!duplicate.status.success());
+    assert!(String::from_utf8_lossy(&duplicate.stderr).contains("duplicate --format"));
+
+    let bad_flag = run(&["job", "render", valid_uuid, "--unknown"]);
+    assert!(!bad_flag.status.success());
+    assert!(String::from_utf8_lossy(&bad_flag.stderr).contains("unknown flag"));
+}
+
+#[test]
+fn job_render_with_format_dispatches_to_job_aggregate() {
+    let valid_uuid = "00000000-0000-0000-0000-000000000000";
+
+    // Both formats and the omitted-format path dispatch to the job
+    // aggregate (failing with `not found` against the empty registry).
+    for args in [
+        vec![
+            "job".to_string(),
+            "render".to_string(),
+            valid_uuid.to_string(),
+            "--format".to_string(),
+            "mp4".to_string(),
+        ],
+        vec![
+            "job".to_string(),
+            "render".to_string(),
+            valid_uuid.to_string(),
+            "--format".to_string(),
+            "png-sequence".to_string(),
+        ],
+        vec![
+            "job".to_string(),
+            "render".to_string(),
+            valid_uuid.to_string(),
+            "--format=png-sequence".to_string(),
+        ],
+        vec![
+            "job".to_string(),
+            "render".to_string(),
+            "--format".to_string(),
+            "png-sequence".to_string(),
+            valid_uuid.to_string(),
+        ],
+        vec![
+            "job".to_string(),
+            "render".to_string(),
+            valid_uuid.to_string(),
+        ],
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_psd-timelapse"))
+            .args(&args)
+            .output()
+            .expect("run CLI");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            output.status.success()
+                || (stderr.contains("job error:") && stderr.contains("not found")),
+            "args: {args:?}, stderr: {stderr}"
+        );
+    }
+}
+
 fn run_with_env(args: &[&str], env_transport: Option<&str>) -> std::process::Output {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_psd-timelapse"));
     cmd.args(args);
@@ -114,6 +244,14 @@ fn help_advertises_debug_compositor_effectcraft_transport() {
             "debug compositor <input.psd> [--effectcraft-transport <subprocess|mcp-stdio|bridge-tcp|fake>]"
         ),
         "help must advertise --effectcraft-transport: {stderr}"
+    );
+    assert!(
+        stderr.contains("job <run|render|list|status|cancel>"),
+        "top-level help must advertise the job subcommands: {stderr}"
+    );
+    assert!(
+        stderr.contains("--format mp4|png-sequence"),
+        "top-level help must mention the render formats: {stderr}"
     );
 }
 

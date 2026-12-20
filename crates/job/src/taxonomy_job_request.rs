@@ -16,10 +16,12 @@ pub enum JobRequest {
         /// Optional preset name.
         preset: Option<String>,
     },
-    /// Render an existing queued job to MP4.
+    /// Render an existing queued job (MP4 or PNG sequence).
     Render {
         /// Job identifier to render.
         job_id: JobId,
+        /// Optional render output format (`"mp4"` or `"png-sequence"`).
+        render_format: Option<String>,
     },
     /// List all known jobs.
     List,
@@ -47,8 +49,11 @@ impl JobRequest {
 
     /// Construct a `Render` request.
     #[must_use]
-    pub fn render(job_id: JobId) -> Self {
-        Self::Render { job_id }
+    pub fn render(job_id: JobId, render_format: Option<String>) -> Self {
+        Self::Render {
+            job_id,
+            render_format,
+        }
     }
 
     /// Construct a `List` request.
@@ -85,7 +90,7 @@ impl JobRequest {
     #[must_use]
     pub fn job_id(&self) -> Option<JobId> {
         match self {
-            Self::Render { job_id } | Self::Status { job_id } | Self::Cancel { job_id } => {
+            Self::Render { job_id, .. } | Self::Status { job_id } | Self::Cancel { job_id } => {
                 Some(*job_id)
             }
             _ => None,
@@ -111,6 +116,8 @@ pub struct JobRequestVO {
     pub input_path: Option<String>,
     /// Job identifier, used for `Render`, `Status`, and `Cancel`.
     pub job_id: Option<JobId>,
+    /// Optional render output format (`"mp4"` or `"png-sequence"`), used for `Render`.
+    pub render_format: Option<String>,
 }
 
 impl JobRequestVO {
@@ -121,16 +128,18 @@ impl JobRequestVO {
             operation: JobOperationVO::Run,
             input_path: Some(input_path.into()),
             job_id: None,
+            render_format: None,
         }
     }
 
-    /// Construct a render request.
+    /// Construct a render request with an optional format (`"mp4"` or `"png-sequence"`).
     #[must_use]
-    pub fn render(job_id: JobId) -> Self {
+    pub fn render(job_id: JobId, format: Option<String>) -> Self {
         Self {
             operation: JobOperationVO::Render,
             input_path: None,
             job_id: Some(job_id),
+            render_format: format,
         }
     }
 
@@ -141,6 +150,7 @@ impl JobRequestVO {
             operation: JobOperationVO::List,
             input_path: None,
             job_id: None,
+            render_format: None,
         }
     }
 
@@ -151,6 +161,7 @@ impl JobRequestVO {
             operation: JobOperationVO::Status,
             input_path: None,
             job_id: Some(job_id),
+            render_format: None,
         }
     }
 
@@ -161,6 +172,7 @@ impl JobRequestVO {
             operation: JobOperationVO::Cancel,
             input_path: None,
             job_id: Some(job_id),
+            render_format: None,
         }
     }
 }

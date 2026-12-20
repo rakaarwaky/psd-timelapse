@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 
 use psd_shared::taxonomy_common_vo::Uuid as SharedUuid;
 
+use crate::taxonomy_job_error::JobError;
+
 /// Identity value object for a job (leaf VO encapsulating a shared `Uuid`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct JobId(SharedUuid);
@@ -51,7 +53,7 @@ impl InputPathVO {
     }
 }
 
-/// Output MP4 file path value object.
+/// Output file or directory path value object (e.g. MP4 file or PNG frames directory).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OutputPathVO(pub String);
 
@@ -237,6 +239,56 @@ impl JobRunVO {
     }
 }
 
+/// Render output format for `job render` (EffectCraft `--format` mapping).
+///
+/// Only two formats are supported end-to-end:
+/// - [`RenderFormatVO::Mp4`] — single `h264` MP4 file at `<work_dir>/<stem>.mp4`
+/// - [`RenderFormatVO::PngSequence`] — PNG frame sequence under `<work_dir>/frames/`
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RenderFormatVO {
+    /// MP4 container (EffectCraft `--format h264`).
+    Mp4,
+    /// PNG frame sequence (EffectCraft `--format png`); the CLI appends
+    /// `_00000`, `_00001`, ... to the `--out` stem.
+    PngSequence,
+}
+
+impl RenderFormatVO {
+    /// Parse a user-supplied format string (case-insensitive, trimmed).
+    ///
+    /// Accepted spellings: `"mp4"`/`"h264"` -> [`RenderFormatVO::Mp4`];
+    /// `"png-sequence"`/`"png_sequence"`/`"png"` -> [`RenderFormatVO::PngSequence`].
+    /// Any other value is rejected with an actionable error.
+    pub fn parse(raw: &str) -> Result<Self, JobError> {
+        let normalized = raw.trim().to_ascii_lowercase();
+        match normalized.as_str() {
+            "mp4" | "h264" => Ok(Self::Mp4),
+            "png-sequence" | "png_sequence" | "png" => Ok(Self::PngSequence),
+            _ => Err(JobError::invalid_operation(format!(
+                "unsupported render format '{raw}'; supported formats: mp4, png-sequence"
+            ))),
+        }
+    }
+
+    /// The `effectcraft-cli --format` value for this render format.
+    #[must_use]
+    pub const fn effectcraft_format(self) -> &'static str {
+        match self {
+            Self::Mp4 => "h264",
+            Self::PngSequence => "png",
+        }
+    }
+
+    /// Human-readable CLI label (e.g. for `job render --format` help text).
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Mp4 => "mp4",
+            Self::PngSequence => "png-sequence",
+        }
+    }
+}
+
 /// Configuration for a job run.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct JobConfigVO {
@@ -244,7 +296,10 @@ pub struct JobConfigVO {
     pub output_dir: Option<String>,
     /// Optional preset name.
     pub preset: Option<String>,
-    /// Optional output video format override (defaults to `"h264"`).
+    /// Optional output format override.
+    ///
+    /// `"mp4"` (default, EffectCraft `h264`) or `"png-sequence"` (PNG frame
+    /// sequence under `<work_dir>/frames/`); parsed via [`RenderFormatVO::parse`].
     pub video_format: Option<String>,
 }
 
@@ -254,7 +309,7 @@ pub struct JobConfigVO {
 pub enum JobOperationVO {
     /// Run a new job.
     Run,
-    /// Render an existing queued job to MP4.
+    /// Render an existing queued job (MP4 or PNG sequence).
     Render,
     /// List all jobs.
     List,
@@ -342,13 +397,15 @@ impl JobRegistry {
         }
     }
 
-    /// Update the status, progress snapshot, and optional error of a job in place.
+    /// Update the status, progress snapshot, optional error, and optional
+    /// output path of a job in place under a single lock acquisition.
     pub fn update_progress(
         &self,
         job_id: &JobId,
         status: JobStatusVO,
         progress: JobProgressVO,
         error: Option<JobErrorDetailVO>,
+        output_path: Option<OutputPathVO>,
     ) {
         let mut guard = self
             .inner
@@ -358,6 +415,9 @@ impl JobRegistry {
             run.status = status;
             run.progress = Some(progress);
             run.error = error;
+            if let Some(path) = output_path {
+                run.output_path = path;
+            }
         }
     }
 
