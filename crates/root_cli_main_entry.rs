@@ -524,6 +524,10 @@ fn main() -> std::process::ExitCode {
             print_usage();
             std::process::ExitCode::from(0)
         }
+        "version" | "--version" | "-V" => {
+            eprintln!("psd-timelapse {}", env!("CARGO_PKG_VERSION"));
+            std::process::ExitCode::from(0)
+        }
         unknown => {
             eprintln!("unknown command: {unknown}\n");
             print_usage();
