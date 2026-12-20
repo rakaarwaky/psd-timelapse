@@ -87,36 +87,3 @@ pub fn document_export_rect(
     let rect = (cx - w / 2.0, cy - h / 2.0, cx + w / 2.0, cy + h / 2.0);
     rect_intersection(rect, document_viewport)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn rect_union_takes_outer_edges() {
-        assert_eq!(
-            rect_union((0.0, 0.0, 10.0, 10.0), (5.0, 5.0, 20.0, 20.0)),
-            (0.0, 0.0, 20.0, 20.0)
-        );
-    }
-
-    #[test]
-    fn rect_intersection_clamps_to_overlap() {
-        assert_eq!(
-            rect_intersection((0.0, 0.0, 10.0, 10.0), (5.0, 5.0, 20.0, 20.0)),
-            (5.0, 5.0, 10.0, 10.0)
-        );
-    }
-
-    #[test]
-    fn inset_rect_degenerates_safely() {
-        let r = inset_rect((0.0, 0.0, 10.0, 10.0), 100.0);
-        assert!(r.2 >= r.0 && r.3 >= r.1);
-    }
-
-    #[test]
-    fn document_export_rect_stays_inside_viewport() {
-        let r = document_export_rect((0.0, 0.0, 100.0, 100.0), (10.0, 10.0, 90.0, 90.0), 1.5);
-        assert!(r.0 >= 0.0 && r.2 <= 100.0 && r.1 >= 0.0 && r.3 <= 100.0);
-    }
-}

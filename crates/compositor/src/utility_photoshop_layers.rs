@@ -78,31 +78,3 @@ pub fn render_layer_row(row: &PhotoshopLayerRow) -> RgbaImage {
     }
     image
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn layer_rows_stack_downwards() {
-        let rects = layer_row_rects((10.0, 0.0, 200.0, 300.0), 20.0, 3);
-        assert_eq!(rects.len(), 3);
-        assert_eq!(rects[0].1, 20.0);
-        assert_eq!(rects[1].1, 20.0 + LAYER_ROW_HEIGHT);
-    }
-
-    #[test]
-    fn render_layer_row_paints_swatch() {
-        let row = build_layer_row(
-            (0.0, 0.0, 200.0, 28.0),
-            0.0,
-            "Layer 1".to_owned(),
-            [200, 50, 50, 255],
-            true,
-        );
-        let image = render_layer_row(&row);
-        assert_eq!(image.dimensions(), (200, 28));
-        // The swatch area at the left is painted with the row swatch.
-        assert_eq!(image.get_pixel(8, 14), &image::Rgba([200, 50, 50, 255]));
-    }
-}

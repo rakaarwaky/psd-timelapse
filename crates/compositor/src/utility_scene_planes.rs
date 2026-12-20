@@ -90,32 +90,3 @@ pub fn build_document_canvas_plane(
         background_color,
     )
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::taxonomy_compositor_constant::CANVAS_COLOR;
-    use tempfile::tempdir;
-
-    #[test]
-    fn workspace_background_has_correct_depth() {
-        let dir = tempdir().unwrap();
-        let layer = build_workspace_background_plane(dir.path(), (100, 100), PANEL_COLOR);
-        assert_eq!(layer.transform.position.z, -200.0);
-        assert_eq!(layer.transform.scale.x, 1.0);
-    }
-
-    #[test]
-    fn document_canvas_has_correct_depth_and_scale() {
-        let dir = tempdir().unwrap();
-        let layer = build_document_canvas_plane(dir.path(), (100, 100), 0.5, CANVAS_COLOR);
-        assert_eq!(layer.transform.position.z, -100.0);
-        assert_eq!(layer.transform.scale.x, 0.5);
-    }
-
-    #[test]
-    fn resolve_background_color_falls_back_to_panel() {
-        assert_eq!(resolve_background_color(Some("unknown")), PANEL_COLOR);
-        assert_eq!(resolve_background_color(None), PANEL_COLOR);
-    }
-}

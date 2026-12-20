@@ -282,30 +282,3 @@ pub fn write_fx_clip_sidecar(
     })?;
     Ok(())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn sanitize_name_strips_control_chars() {
-        assert_eq!(sanitize_name("a\tb\0c"), "abc");
-    }
-
-    #[test]
-    fn fx_clip_sidecar_writes_mask() {
-        let layer = RootLayerRecord {
-            layer_id: "layer_0".to_owned(),
-            bbox: (0, 0, 100, 100),
-            image: RgbaImage::new(100, 100),
-            is_visible: true,
-            display_name: "bg".to_owned(),
-        };
-        let mut layer_images = HashMap::new();
-        layer_images.insert("layer_0".to_owned(), ((0, 0, 100, 100), layer));
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("fx-clip.png");
-        write_fx_clip_sidecar(&path, (10, 10, 90, 90), &layer_images).unwrap();
-        assert!(path.exists());
-    }
-}

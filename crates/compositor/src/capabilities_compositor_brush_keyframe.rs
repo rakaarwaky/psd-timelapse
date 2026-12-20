@@ -55,7 +55,7 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
     ///
     /// # Returns
     /// The created brush overlay layer id.
-    pub fn animate_brush_from_manifest(
+    fn animate_brush_from_manifest(
         &self,
         ecproj_path: &Path,
         importer: &dyn ICompositorEffectcraftImporterProtocol,
