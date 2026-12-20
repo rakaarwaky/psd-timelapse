@@ -405,6 +405,26 @@ pub struct BuildSceneVoParams {
     pub manifest_layers: Vec<serde_json::Value>,
 }
 
+/// Parameters for one persistent-session preparation run.
+pub struct SessionPreparationParams<'a> {
+    /// Path to the `.ecproj` to persist at the end.
+    pub ecproj_path: &'a Path,
+    /// Canonicalized PSD source path.
+    pub source_path: &'a Path,
+    /// Frames per second.
+    pub fps_f64: f64,
+    /// Total composition duration in seconds.
+    pub duration_sec: f64,
+    /// Scripting manifest layer entries.
+    pub manifest_layers: &'a [serde_json::Value],
+    /// Camera manifest path.
+    pub camera_manifest_path: &'a Path,
+    /// Brush manifest path.
+    pub brush_manifest_path: &'a Path,
+    /// Drag manifest path.
+    pub drag_manifest_path: &'a Path,
+}
+
 /// Parameters for constructing the CompositorCapability.
 pub struct CompositorCapabilityParams {
     /// Upstream scripting aggregate.

@@ -108,6 +108,11 @@ pub struct EffectcraftSession {
 /// `Timeout` by the JSON-RPC read loop; `Bridge` by the handshake and
 /// connection paths; `NotConnected` is produced when a command method
 /// runs before `connect`.
+///
+/// The `connect`, `exec`, `batch`, `info`, `save`, and `close` protocol
+/// verbs on `EffectcraftSession` live in Block 2 under
+/// `ICompositorEffectcraftSessionProtocol`; the inherent helpers in
+/// Block 3 cover transport wiring only.
 #[derive(Debug, thiserror::Error)]
 pub enum EffectcraftError {
     #[error("spawn failed: {0}")]
@@ -302,6 +307,17 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
 // ─── Block 3: Module Helpers ──────────────────────────────────────────────────
 
 impl EffectcraftSession {
+    /// Resolve the runtime transport selection: `EFFECTCRAFT_TRANSPORT`
+    /// env var (`subprocess` | `mcp-stdio` | `bridge-tcp`) wins, otherwise
+    /// `EffectcraftTransportConfig::default()` (`Subprocess` until PR 7/8).
+    #[must_use]
+    pub fn resolve_transport() -> EffectcraftTransportConfig {
+        std::env::var("EFFECTCRAFT_TRANSPORT")
+            .ok()
+            .and_then(|v| serde_json::from_str(v.as_str()).ok())
+            .unwrap_or_default()
+    }
+
     /// Return the resolved transport kind (observable after `connect`).
     #[must_use]
     pub fn transport(&self) -> EffectcraftTransport {

@@ -275,6 +275,54 @@
 | Camera Motion Smoothness     | 100% (no duplicated or skipped keys) |
 
 
+### FR-COMPOSITOR-EC-006: EffectCraft Session 
+
+**Description:** Owns a persistent EffectCraft transport session for one compositor run so setup/import/timeline/keyframe/camera steps execute over a connected session and the project is saved once at the end.
+
+#### Business Logic
+
+- Resolves the runtime transport from `EFFECTCRAFT_TRANSPORT` (`subprocess` | `mcp-stdio` | `bridge-tcp`); default is `subprocess` (behaviour-identical to the per-call CLI path).
+- `Subprocess`: the runner calls the per-capability EffectCraft protocols exactly as today (no session connection).
+- `McpStdio` / `BridgeTcp` (persistent): the runner connects the session, drives setup/import/timeline/keyframes/camera via `exec`/`batch`/`info`, calls `save(ecproj_path)` once, then `close()`.
+- `BridgeTcp` reads the bridge address from `EFFECTCRAFT_BRIDGE_ADDR` and the token from `EFFECTCRAFT_CONTROL_TOKEN` (or the token file), falling back to `McpStdio` when connect/handshake fails.
+
+#### Edge Cases
+
+- `exec`/`batch`/`info`/`save` before `connect` return `NotConnected` (mapped to a domain validation error).
+- Persistent transport connect failure propagates as a domain error; Subprocess path never opens a session.
+- `save` in persistent mode writes once at the end of `prepare_scene`.
+
+#### Technical Specification
+
+
+| Aspect    | Detail                                                                                       |
+| --------- | -------------------------------------------------------------------------------------------- |
+| Protocol  | `ICompositorEffectcraftSessionProtocol`                                                      |
+| Method    | `connect`, `exec`, `batch`, `info`, `save`, `close`                                          |
+| Input     | `EffectcraftTransportConfig`, optional bridge addr/token, command id + params, `.ecproj` path |
+| Output    | command result `Value`, project-info `Value`, or persisted `.ecproj`                         |
+| Error     | `CompositorDomainError` (mapped from `EffectcraftError`)                                     |
+| Event     | None                                                                                         |
+
+
+#### Test
+
+
+| Context                                   | When Action                               | Then Observable Result                                              |
+| ----------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------- |
+| Fake session, `comp.new` then `save`      | `exec`/`save` on `with_fake_transport()` | In-memory state is written as JSON to the target path.              |
+| Default session, `exec` before `connect`  | `exec`                                    | `NotConnected` domain error.                                        |
+| Subprocess transport (default)            | runner `prepare_scene`                    | Per-capability protocols run; no session connect.                   |
+
+
+#### Metric
+
+
+| Target Metric                 | Value                                        |
+| ----------------------------- | -------------------------------------------- |
+| Persistent session save count | 1 per `prepare_scene` (persistent transports) |
+
+
 ### FR-COMPOSITOR-EC-009: BridgeTcp Transport
 
 **Description:** Selects an EffectCraft control service via TCP with HMAC-SHA256 challenge handshake. When the bridge is unreachable, the session falls back to MCP stdio with a `tracing::warn!` log line.

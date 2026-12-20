@@ -74,19 +74,23 @@ impl CompositorContainer {
         scripting: Arc<dyn psd_scripting::contract_scripting_aggregate::ScriptingAggregate>,
         animator: Arc<dyn psd_animator::contract_animator_aggregate::AnimatorAggregate>,
     ) -> Self {
+        let session = std::mem::take(&mut self.effectcraft_session);
         let deps = CompositorDependencies {
-            capability: Arc::new(CompositorCapability::new(
-                crate::taxonomy_compositor_vo::CompositorCapabilityParams {
-                    scripting: Arc::clone(&scripting),
-                    animator: Arc::clone(&animator),
-                    ec_setup: Arc::clone(&self.effectcraft_setup),
-                    ec_importer: Arc::clone(&self.effectcraft_importer),
-                    ec_timeline: Arc::clone(&self.effectcraft_timeline),
-                    ec_camera: Arc::clone(&self.effectcraft_camera),
-                    ec_brush: Arc::clone(&self.effectcraft_brush_keyframe),
-                    ec_drag: Arc::clone(&self.effectcraft_drag_keyframe),
-                },
-            )),
+            capability: Arc::new(
+                CompositorCapability::new(
+                    crate::taxonomy_compositor_vo::CompositorCapabilityParams {
+                        scripting: Arc::clone(&scripting),
+                        animator: Arc::clone(&animator),
+                        ec_setup: Arc::clone(&self.effectcraft_setup),
+                        ec_importer: Arc::clone(&self.effectcraft_importer),
+                        ec_timeline: Arc::clone(&self.effectcraft_timeline),
+                        ec_camera: Arc::clone(&self.effectcraft_camera),
+                        ec_brush: Arc::clone(&self.effectcraft_brush_keyframe),
+                        ec_drag: Arc::clone(&self.effectcraft_drag_keyframe),
+                    },
+                )
+                .with_session(session),
+            ),
             effectcraft_setup: Arc::clone(&self.effectcraft_setup),
             effectcraft_importer: Arc::clone(&self.effectcraft_importer),
             effectcraft_timeline: Arc::clone(&self.effectcraft_timeline),
@@ -149,7 +153,9 @@ impl CompositorContainer {
     ///
     /// Concrete type (not `Arc<dyn ...>`) because the session is per-run
     /// and will be `!Sync` once PR2/PR3 add its child/pipe/TCP fields;
-    /// see plan `d77e51ff` § Container wiring.
+    /// see plan `d77e51ff` § Container wiring. After `with_aggregates()`
+    /// this returns the default (moved-out) session; the live session is
+    /// owned by the wired `CompositorCapability`.
     #[must_use]
     pub fn effectcraft_session(&self) -> &EffectcraftSession {
         &self.effectcraft_session

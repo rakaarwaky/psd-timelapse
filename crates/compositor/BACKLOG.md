@@ -97,14 +97,14 @@ In Progress: None. Blocked: None.
 | Risk | None |
 | Updated | 2026-12-13 |
 
-### FR-COMPOSITOR-EC-006: EffectCraft Session (Fake Transport)
+### FR-COMPOSITOR-EC-006: EffectCraft Session (Persistent Transport)
 
 | Aspect | Detail |
 |--------|--------|
 | State | In Progress |
-| Done | `EffectcraftTransport::Fake` variant and `EffectcraftSession::with_fake_transport()` in `capabilities_compositor_effectcraft_session.rs` (plan `d77e51ff` PR4): in-memory `state` map; `exec`/`batch` mutate it (`comp.new` initialises the project, `file.import` returns deterministic item IDs, `prop.addKey` records keyframes, other commands no-op), `info` serialises the map, `save` writes it to disk. Unit tests in `tests/unit_compositor_fake_session.rs` (AES103 `unit_` prefix); no `effectcraft-cli` required. PR2 (`McpStdio`) and PR3 (`BridgeTcp`) transport backends are merged. |
-| In Progress | PR5 runner migration; PR6 test-suite migration to `Fake`. |
-| Risk | `save` writes JSON, not `.ecproj` binary; acceptable for test assertions (plan §2). |
+| Done | `EffectcraftTransport::Fake` variant and `EffectcraftSession::with_fake_transport()` (plan `d77e51ff` PR4): in-memory state, `exec`/`batch`/`info`/`save`, unit tests (`tests/unit_compositor_fake_session.rs`). PR2 (`McpStdio`) and PR3 (`BridgeTcp`) transport backends merged. PR5 runner migration: `CompositorCapability` owns a `Mutex<EffectcraftSession>` (injected via `with_session`); `execute_preparation` resolves transport (`EFFECTCRAFT_TRANSPORT` / default `Subprocess`) — `Subprocess` keeps the per-capability protocol path unchanged, `McpStdio`/`BridgeTcp` connect the session and drive setup/import/timeline/drag+brush keyframes/camera via `exec`/`info`/`save` (one save) then `close()`; `CompositorContainer` constructs the session and wires it (AES503). |
+| In Progress | PR6 test-suite migration to `Fake`; PR7 feature flag/CLI/env selection. |
+| Risk | Persistent path re-implements the Subprocess keyframe/import shapes inline (session has no ecproj-per-call); drift is bounded by the shared command ids and covered once PR6 routes tests through `Fake`. |
 | Updated | 2026-12-20 |
 
 ### FR-COMPOSITOR-EC-009: BridgeTcp Transport
