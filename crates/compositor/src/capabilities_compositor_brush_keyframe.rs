@@ -120,7 +120,6 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
 
         self.enable_brush_switches_with_runner(ecproj_path, brush_layer_id, run_cmd)?;
 
-        let brush_layer_str = brush_layer_id.to_string();
         for op in ops {
             match op {
                 BrushKeyframeOp::Scalar {
@@ -129,7 +128,7 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
                     value,
                 } => self.apply_scalar_keyframe_with_runner(
                     ecproj_path,
-                    &brush_layer_str,
+                    brush_layer_id,
                     path,
                     time_sec,
                     value,
@@ -141,7 +140,7 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
                     value,
                 } => self.apply_vec3_keyframe_with_runner(
                     ecproj_path,
-                    &brush_layer_str,
+                    brush_layer_id,
                     path,
                     time_sec,
                     value,
@@ -262,16 +261,5 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
             })?;
         }
         Ok(())
-    }
-
-    fn enable_brush_switches(
-        &self,
-        ecproj_path: &Path,
-        layer_id: u32,
-    ) -> Result<(), CompositorDomainError> {
-        Self::enable_brush_switches_with(layer_id, |cmd, params| {
-            let params_str = params.to_string();
-            run_effectcraft(ecproj_path, &["exec", cmd, "--params", &params_str])
-        })
     }
 }

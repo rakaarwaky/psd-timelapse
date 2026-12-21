@@ -843,8 +843,8 @@ pub fn plan_brush_keyframes(
     }
 
     for layer in layers {
-        if !all_lack_brush_keyframes
-            && layer.brush_keyframes.is_empty()
+        if layer.brush_keyframes.is_empty()
+            && !all_lack_brush_keyframes
             && let Some(first_mk) = layer.motion_keyframes.first()
         {
             ops.push(BrushKeyframeOp::Vec3 {

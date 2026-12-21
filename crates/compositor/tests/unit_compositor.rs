@@ -298,8 +298,6 @@ impl RecordingSession {
             import_brush_calls: 0,
         }
     }
-        }
-    }
 }
 
 impl psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol
@@ -949,23 +947,22 @@ fn subprocess_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
         .expect("subprocess brush keyframes");
     assert_eq!(layer_id, 77);
     assert_eq!(importer.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
-    assert!(cmds.iter().any(|c| {
-        c.get(1).map(String::as_str) == Some("prop.addKey")
-            && c.get(3).is_some_and(|p| {
-                p.contains("\"path\": \"transform/scale\"") && p.contains("[72,72,100]")
-            })
+    let key_params: Vec<serde_json::Value> = cmds
+        .iter()
+        .filter(|c| c.get(1).map(String::as_str) == Some("prop.addKey"))
+        .filter_map(|c| c.get(3).and_then(|p| serde_json::from_str(p).ok()))
+        .collect();
+    assert!(key_params.iter().any(|p| {
+        p.get("path").and_then(serde_json::Value::as_str) == Some("transform/scale")
+            && p.get("value") == Some(&serde_json::json!([100.0 * 0.72, 100.0 * 0.72, 100.0]))
     }));
-    assert!(cmds.iter().any(|c| {
-        c.get(1).map(String::as_str) == Some("prop.addKey")
-            && c.get(3).is_some_and(|p| {
-                p.contains("\"path\": \"transform/opacity\"") && p.contains("\"value\": 80")
-            })
+    assert!(key_params.iter().any(|p| {
+        p.get("path").and_then(serde_json::Value::as_str) == Some("transform/opacity")
+            && (p.get("value").and_then(serde_json::Value::as_f64) == Some(80.0))
     }));
-    assert!(cmds.iter().any(|c| {
-        c.get(1).map(String::as_str) == Some("prop.addKey")
-            && c.get(3).is_some_and(|p| {
-                p.contains("\"path\": \"transform/opacity\"") && p.contains("\"value\": 0")
-            })
+    assert!(key_params.iter().any(|p| {
+        p.get("path").and_then(serde_json::Value::as_str) == Some("transform/opacity")
+            && (p.get("value").and_then(serde_json::Value::as_f64) == Some(0.0))
     }));
 }
 
