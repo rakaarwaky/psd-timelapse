@@ -76,6 +76,9 @@ fn job_render_help_shows_usage() {
     assert!(output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("job render <job_id> [--format mp4|png]"));
+    assert!(stderr.contains("psd-timelapse.ecproj"));
+    assert!(stderr.contains("debug compositor"));
+    assert!(stderr.contains("job run"));
     assert!(stderr.contains("png"));
     assert!(stderr.contains("mp4"));
 }
@@ -455,4 +458,495 @@ fn debug_animator_emits_camera_manifest_to_stdout() {
         "debug animator must write camera-manifest.json into .psd-timelapse-debug"
     );
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn bin() -> &'static str {
+    env!("CARGO_BIN_EXE_psd-timelapse")
+}
+
+struct TempTestDir(std::path::PathBuf);
+
+impl TempTestDir {
+    fn new(prefix: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!(
+            "psd-cli-e2e-{prefix}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos())
+        ));
+        std::fs::create_dir_all(&dir).expect("create temp test dir");
+        Self(dir)
+    }
+
+    fn path(&self) -> &std::path::Path {
+        &self.0
+    }
+}
+
+impl Drop for TempTestDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn debug_help_and_compositor_help_return_zero() {
+    for args in [
+        &["debug", "--help"][..],
+        &["debug", "-h"][..],
+        &["debug", "compositor", "--help"][..],
+        &["debug", "compositor", "-h"][..],
+    ] {
+        let output = run(args);
+        assert!(
+            output.status.success(),
+            "expected exit 0 for {args:?}, stderr: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+}
+
+#[test]
+fn debug_compositor_supports_relative_unicode_space_filename() {
+    let tmp = TempTestDir::new("unicode-space");
+    let src =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/fixture-simple.psd");
+    let filename = "ユニークドキュメント の PSD-fixture-simple.psd";
+    std::fs::copy(&src, tmp.path().join(filename)).expect("copy fixture");
+
+    let output = Command::new(bin())
+        .current_dir(tmp.path())
+        .args([
+            "debug",
+            "compositor",
+            filename,
+            "--effectcraft-transport",
+            "fake",
+        ])
+        .output()
+        .expect("run debug compositor");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        output.status.success(),
+        "debug compositor with relative Unicode+space path must succeed: {stderr}"
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let ecproj = std::path::Path::new(stdout.trim());
+    assert_eq!(
+        ecproj,
+        tmp.path()
+            .join(".psd-timelapse-debug")
+            .join("psd-timelapse.ecproj")
+    );
+    assert!(
+        ecproj.is_file(),
+        "expected .ecproj file on disk: {}",
+        ecproj.display()
+    );
+    assert!(
+        tmp.path()
+            .join("ユニークドキュメント の PSD-fixture-simple.manifest.json")
+            .is_file(),
+        "expected manifest.json next to input PSD"
+    );
+
+    // Nested relative path with space + Unicode.
+    let sub_dir = tmp.path().join("sub dir");
+    std::fs::create_dir_all(&sub_dir).expect("sub dir");
+    let nested_rel = "sub dir/ユニーク.psd";
+    std::fs::copy(&src, tmp.path().join(nested_rel)).expect("copy nested fixture");
+    let nested_out = Command::new(bin())
+        .current_dir(tmp.path())
+        .args([
+            "debug",
+            "compositor",
+            nested_rel,
+            "--effectcraft-transport",
+            "fake",
+        ])
+        .output()
+        .expect("run nested debug compositor");
+    assert!(
+        nested_out.status.success(),
+        "nested relative Unicode+space path must succeed: {}",
+        String::from_utf8_lossy(&nested_out.stderr)
+    );
+    let nested_ecproj = std::path::Path::new(
+        std::str::from_utf8(&nested_out.stdout)
+            .expect("utf8 stdout")
+            .trim(),
+    );
+    assert_eq!(
+        nested_ecproj,
+        sub_dir
+            .join(".psd-timelapse-debug")
+            .join("psd-timelapse.ecproj")
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn job_status_reports_live_rendering_progress_during_encode() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let tmp = TempTestDir::new("live-progress");
+    let xdg_data = tmp.path().join("xdg-data");
+    let fake_bin_dir = tmp.path().join("fake-bin");
+    std::fs::create_dir_all(&xdg_data).expect("xdg dir");
+    std::fs::create_dir_all(&fake_bin_dir).expect("bin dir");
+
+    let psd_path = tmp.path().join("sample.psd");
+    std::fs::write(&psd_path, b"psd").expect("write psd");
+
+    let run_out = Command::new(bin())
+        .env("XDG_DATA_HOME", &xdg_data)
+        .args(["job", "run", &psd_path.to_string_lossy()])
+        .output()
+        .expect("run job");
+    assert!(run_out.status.success());
+    let run_stderr = String::from_utf8_lossy(&run_out.stderr);
+    let job_id = run_stderr
+        .lines()
+        .next()
+        .and_then(|l| l.strip_prefix("job "))
+        .and_then(|l| l.strip_suffix(" queued"))
+        .expect("extract job id")
+        .to_owned();
+    let output_line = run_stderr
+        .lines()
+        .find(|l| l.trim_start().starts_with("output:"))
+        .expect("output line");
+    let out_mp4 = output_line
+        .split_once("output:")
+        .expect("split output")
+        .1
+        .trim();
+    let work_dir = std::path::Path::new(out_mp4).parent().expect("work dir");
+    std::fs::write(work_dir.join("psd-timelapse.ecproj"), b"{}").expect("write ecproj");
+
+    let gate_file = tmp.path().join("gate");
+    let fake_cli = fake_bin_dir.join("effectcraft-cli");
+    let script = format!(
+        "#!/bin/sh\n\
+         printf 'progress 50 100 1.0 1.0\\n' >&2\n\
+         i=0\n\
+         while [ ! -f \"{gate}\" ] && [ \"$i\" -lt 500 ]; do\n\
+           sleep 0.02\n\
+           i=$((i + 1))\n\
+         done\n\
+         printf 'mp4' > \"$5\"\n",
+        gate = gate_file.display()
+    );
+    std::fs::write(&fake_cli, script).expect("write fake cli");
+    let mut perms = std::fs::metadata(&fake_cli).expect("meta").permissions();
+    perms.set_mode(0o755);
+    std::fs::set_permissions(&fake_cli, perms).expect("chmod");
+
+    let path_env = format!(
+        "{}:{}",
+        fake_bin_dir.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let mut render_child = Command::new(bin())
+        .env("XDG_DATA_HOME", &xdg_data)
+        .env("PATH", &path_env)
+        .args(["job", "render", &job_id, "--format", "mp4"])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("spawn job render");
+
+    let mut saw_rendering = false;
+    for _ in 0..200 {
+        if let Some(status) = render_child.try_wait().expect("try_wait") {
+            panic!("job render exited early with {status}");
+        }
+        let status_out = Command::new(bin())
+            .env("XDG_DATA_HOME", &xdg_data)
+            .args(["job", "status", &job_id])
+            .output()
+            .expect("poll status");
+        let status_err = String::from_utf8_lossy(&status_out.stderr);
+        if status_err.contains("stage=rendering")
+            && status_err.contains("progress=54%")
+            && status_err.contains("50/100 frames")
+        {
+            saw_rendering = true;
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+
+    std::fs::write(&gate_file, b"go").expect("release gate");
+    let render_output = render_child.wait_with_output().expect("wait render");
+    let render_stderr = String::from_utf8_lossy(&render_output.stderr);
+    assert!(
+        render_output.status.success(),
+        "job render should succeed, stderr: {render_stderr}"
+    );
+    assert!(
+        render_stderr.contains("stage=rendering  progress=54%"),
+        "foreground stderr should include live progress, got: {render_stderr}"
+    );
+    assert!(
+        saw_rendering,
+        "expected `job status` to report stage=rendering progress=54% during encode"
+    );
+}
+
+#[cfg(unix)]
+fn assert_signal_terminates_and_reaps_child(sig: &str) {
+    use std::os::unix::fs::PermissionsExt;
+
+    let tmp = TempTestDir::new("signal-reap");
+    let xdg_data = tmp.path().join("xdg-data");
+    let fake_bin_dir = tmp.path().join("fake-bin");
+    std::fs::create_dir_all(&xdg_data).expect("xdg dir");
+    std::fs::create_dir_all(&fake_bin_dir).expect("bin dir");
+
+    let psd_path = tmp.path().join("sample.psd");
+    std::fs::write(&psd_path, b"psd").expect("write psd");
+
+    let run_out = Command::new(bin())
+        .env("XDG_DATA_HOME", &xdg_data)
+        .args(["job", "run", &psd_path.to_string_lossy()])
+        .output()
+        .expect("run job");
+    assert!(run_out.status.success());
+    let run_stderr = String::from_utf8_lossy(&run_out.stderr);
+    let job_id = run_stderr
+        .lines()
+        .next()
+        .and_then(|l| l.strip_prefix("job "))
+        .and_then(|l| l.strip_suffix(" queued"))
+        .expect("extract job id")
+        .to_owned();
+    let output_line = run_stderr
+        .lines()
+        .find(|l| l.trim_start().starts_with("output:"))
+        .expect("output line");
+    let out_mp4 = output_line
+        .split_once("output:")
+        .expect("split output")
+        .1
+        .trim();
+    let work_dir = std::path::Path::new(out_mp4).parent().expect("work dir");
+    std::fs::write(work_dir.join("psd-timelapse.ecproj"), b"{}").expect("write ecproj");
+
+    let pid_file = tmp.path().join("child.pid");
+    let fake_cli = fake_bin_dir.join("effectcraft-cli");
+    let script = format!(
+        "#!/bin/sh\n\
+         printf '%s\\n' \"$$\" > \"{pid_file}.tmp\" && mv \"{pid_file}.tmp\" \"{pid_file}\"\n\
+         exec sleep 30\n",
+        pid_file = pid_file.display()
+    );
+    std::fs::write(&fake_cli, script).expect("write fake cli");
+    let mut perms = std::fs::metadata(&fake_cli).expect("meta").permissions();
+    perms.set_mode(0o755);
+    std::fs::set_permissions(&fake_cli, perms).expect("chmod");
+
+    let path_env = format!(
+        "{}:{}",
+        fake_bin_dir.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let render_child = Command::new(bin())
+        .env("XDG_DATA_HOME", &xdg_data)
+        .env("PATH", &path_env)
+        .args(["job", "render", &job_id, "--format", "mp4"])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("spawn job render");
+
+    let mut child_pid_str = None;
+    for _ in 0..200 {
+        if let Ok(raw) = std::fs::read_to_string(&pid_file)
+            && raw.ends_with('\n')
+            && !raw.trim().is_empty()
+        {
+            child_pid_str = Some(raw.trim().to_owned());
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let child_pid_str = child_pid_str.expect("child pid file should be written");
+    let parent_pid = render_child.id().to_string();
+
+    let kill_status = Command::new("kill")
+        .args([sig, &parent_pid])
+        .status()
+        .expect("send signal");
+    assert!(kill_status.success());
+
+    let output = render_child.wait_with_output().expect("wait for parent");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        !output.status.success(),
+        "interrupted render ({sig}) must exit non-zero"
+    );
+    assert!(
+        stderr.contains("interrupted by signal"),
+        "expected 'interrupted by signal' on stderr for {sig}, got: {stderr}"
+    );
+
+    // Verify child process was terminated and reaped (not alive or zombie).
+    let alive = Command::new("kill")
+        .args(["-0", &child_pid_str])
+        .stderr(std::process::Stdio::null())
+        .status()
+        .expect("check child pid");
+    assert!(
+        !alive.success(),
+        "child effectcraft-cli pid {child_pid_str} must not remain alive after {sig}"
+    );
+
+    let status_out = Command::new(bin())
+        .env("XDG_DATA_HOME", &xdg_data)
+        .args(["job", "status", &job_id])
+        .output()
+        .expect("poll status after signal");
+    let status_err = String::from_utf8_lossy(&status_out.stderr);
+    assert!(
+        status_err.contains("stage=failed"),
+        "expected `job status` to report stage=failed after {sig}, got: {status_err}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn job_render_sigint_terminates_and_reaps_child() {
+    assert_signal_terminates_and_reaps_child("-INT");
+}
+
+#[cfg(unix)]
+#[test]
+fn job_render_sigterm_terminates_and_reaps_child() {
+    assert_signal_terminates_and_reaps_child("-TERM");
+}
+
+#[cfg(unix)]
+#[test]
+fn job_render_sigkill_fallback_and_partial_output_cleanup_on_signal() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let tmp = TempTestDir::new("sigkill-cleanup");
+    let xdg_data = tmp.path().join("xdg-data");
+    let fake_bin_dir = tmp.path().join("fake-bin");
+    std::fs::create_dir_all(&xdg_data).expect("xdg dir");
+    std::fs::create_dir_all(&fake_bin_dir).expect("bin dir");
+
+    let psd_path = tmp.path().join("sample.psd");
+    std::fs::write(&psd_path, b"psd").expect("write psd");
+
+    let run_out = Command::new(bin())
+        .env("XDG_DATA_HOME", &xdg_data)
+        .args(["job", "run", &psd_path.to_string_lossy()])
+        .output()
+        .expect("run job");
+    assert!(run_out.status.success());
+    let run_stderr = String::from_utf8_lossy(&run_out.stderr);
+    let job_id = run_stderr
+        .lines()
+        .next()
+        .and_then(|l| l.strip_prefix("job "))
+        .and_then(|l| l.strip_suffix(" queued"))
+        .expect("extract job id")
+        .to_owned();
+    let output_line = run_stderr
+        .lines()
+        .find(|l| l.trim_start().starts_with("output:"))
+        .expect("output line");
+    let out_mp4 = output_line
+        .split_once("output:")
+        .expect("split output")
+        .1
+        .trim();
+    let work_dir = std::path::Path::new(out_mp4).parent().expect("work dir");
+    std::fs::write(work_dir.join("psd-timelapse.ecproj"), b"{}").expect("write ecproj");
+
+    let pid_file = tmp.path().join("child.pid");
+    let fake_cli = fake_bin_dir.join("effectcraft-cli");
+    // Ignore SIGTERM to force the parent's SIGKILL fallback, and write a partial
+    // output file to `$5` before signaling readiness via pid_file.
+    let script = format!(
+        "#!/bin/sh\n\
+         trap '' TERM\n\
+         printf 'partial' > \"$5\"\n\
+         printf '%s\\n' \"$$\" > \"{pid_file}.tmp\" && mv \"{pid_file}.tmp\" \"{pid_file}\"\n\
+         i=0\n\
+         while [ \"$i\" -lt 300 ]; do\n\
+           sleep 0.1\n\
+           i=$((i + 1))\n\
+         done\n",
+        pid_file = pid_file.display()
+    );
+    std::fs::write(&fake_cli, script).expect("write fake cli");
+    let mut perms = std::fs::metadata(&fake_cli).expect("meta").permissions();
+    perms.set_mode(0o755);
+    std::fs::set_permissions(&fake_cli, perms).expect("chmod");
+
+    let path_env = format!(
+        "{}:{}",
+        fake_bin_dir.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let render_child = Command::new(bin())
+        .env("XDG_DATA_HOME", &xdg_data)
+        .env("PATH", &path_env)
+        .args(["job", "render", &job_id, "--format", "mp4"])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("spawn job render");
+
+    let mut child_pid_str = None;
+    for _ in 0..200 {
+        if let Ok(raw) = std::fs::read_to_string(&pid_file)
+            && raw.ends_with('\n')
+            && !raw.trim().is_empty()
+        {
+            child_pid_str = Some(raw.trim().to_owned());
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let child_pid_str = child_pid_str.expect("child pid file should be written");
+    let out_mp4_path = std::path::Path::new(out_mp4);
+    assert!(
+        out_mp4_path.exists(),
+        "fake child should have created partial output before signal"
+    );
+
+    let parent_pid = render_child.id().to_string();
+    let kill_status = Command::new("kill")
+        .args(["-INT", &parent_pid])
+        .status()
+        .expect("send SIGINT");
+    assert!(kill_status.success());
+
+    let output = render_child.wait_with_output().expect("wait for parent");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success());
+    assert!(
+        stderr.contains("interrupted by signal"),
+        "expected 'interrupted by signal' on stderr, got: {stderr}"
+    );
+
+    let alive = Command::new("kill")
+        .args(["-0", &child_pid_str])
+        .stderr(std::process::Stdio::null())
+        .status()
+        .expect("check child pid");
+    assert!(
+        !alive.success(),
+        "child pid {child_pid_str} must be reaped via SIGKILL fallback"
+    );
+    assert!(
+        !out_mp4_path.exists(),
+        "partial output {} must be removed on interrupt",
+        out_mp4_path.display()
+    );
 }
