@@ -168,14 +168,14 @@ pub trait ICompositorEffectcraftTimelineProtocol: Send + Sync {
     fn apply_timeline(
         &self,
         ecproj_path: &std::path::Path,
-        layer_id: &str,
+        layer: crate::taxonomy_compositor_vo::LayerTarget<'_>,
         start_sec: f64,
         end_sec: f64,
         total_duration: f64,
     ) -> Result<(), CompositorDomainError>;
 }
 
-/// EffectCraft keyframe: apply animator keyframes to layer properties.
+/// EffectCraft keyframe: apply scalar keyframes to layer properties.
 pub trait ICompositorEffectcraftKeyframeProtocol: Send + Sync {
     /// Apply one property keyframe at a time.
     ///
@@ -185,7 +185,7 @@ pub trait ICompositorEffectcraftKeyframeProtocol: Send + Sync {
     fn apply_keyframe(
         &self,
         ecproj_path: &std::path::Path,
-        layer_id: &str,
+        layer: crate::taxonomy_compositor_vo::LayerTarget<'_>,
         prop_path: &str,
         time_sec: f64,
         value: f64,
@@ -247,7 +247,7 @@ pub trait ICompositorEffectcraftCameraProtocol: Send + Sync {
     fn apply_camera_keyframe(
         &self,
         ecproj_path: &std::path::Path,
-        layer_id: &str,
+        layer: crate::taxonomy_compositor_vo::LayerTarget<'_>,
         prop_path: &str,
         time_sec: f64,
         value: [f64; 3],
@@ -309,15 +309,15 @@ pub trait ICompositorEffectcraftSessionProtocol: Send {
     fn close(&mut self) -> Result<(), CompositorDomainError>;
 
     /// Restore a PSD layer's anchor/position from an imported composition
-    /// into the main layer. Session-style port of
-    /// `set_layer_anchor_from_imported` (Subprocess importer); unresolvable
-    /// ids skip, per-value errors tolerated.
+    /// into the main layer, matching `set_layer_anchor_from_imported`:
+    /// unresolvable layer IDs are skipped after reopening main comp 1, while
+    /// EffectCraft command errors propagate.
     fn restore_layer_anchor(
         &mut self,
         imported_comp_id: u64,
         layer_index: usize,
         main_layer_id: u32,
-    );
+    ) -> Result<(), CompositorDomainError>;
 
     /// Import the shared brush overlay asset and enable its 3D / motion-blur
     /// switches; returns the created layer id.
@@ -357,7 +357,7 @@ pub trait ICompositorEffectcraftMaskRevealProtocol: Send + Sync {
     fn apply_mask_reveal(
         &self,
         ecproj_path: &std::path::Path,
-        layer_id: &str,
+        layer: crate::taxonomy_compositor_vo::LayerTarget<'_>,
         motion_kfs: &[crate::taxonomy_compositor_vo::MotionKeyframeVO],
         brush_kfs: &[crate::taxonomy_compositor_vo::BrushKeyframeVO],
         config: &crate::taxonomy_compositor_vo::RoundedRectRevealConfig,

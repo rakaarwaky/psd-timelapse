@@ -21,7 +21,8 @@ use crate::contract_compositor_protocol::{
 };
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{
-    BrushKeyframeVO, MaskRevealPlan, MotionKeyframeVO, RoundedRectRevealConfig, SweepAxis,
+    BrushKeyframeVO, LayerTarget, MaskRevealPlan, MotionKeyframeVO, RoundedRectRevealConfig,
+    SweepAxis,
 };
 use crate::utility_effectcraft_runner::{parse_effectcraft_layer_id, run_effectcraft};
 
@@ -38,12 +39,12 @@ impl ICompositorEffectcraftMaskRevealProtocol for CapabilitiesCompositorEffectcr
     fn apply_mask_reveal(
         &self,
         ecproj_path: &Path,
-        layer_id: &str,
+        layer: LayerTarget<'_>,
         motion_kfs: &[MotionKeyframeVO],
         brush_kfs: &[BrushKeyframeVO],
         config: &RoundedRectRevealConfig,
     ) -> Result<u32, CompositorDomainError> {
-        apply_mask_reveal_with(layer_id, motion_kfs, brush_kfs, config, |cmd, params| {
+        Self::apply_mask_reveal_with(layer, motion_kfs, brush_kfs, config, |cmd, params| {
             let params_str = params.to_string();
             run_effectcraft(ecproj_path, &["exec", cmd, "--params", &params_str])
         })
@@ -57,9 +58,14 @@ impl ICompositorEffectcraftMaskRevealProtocol for CapabilitiesCompositorEffectcr
         brush_kfs: &[BrushKeyframeVO],
         config: &RoundedRectRevealConfig,
     ) -> Result<u32, CompositorDomainError> {
-        apply_mask_reveal_with(layer_id, motion_kfs, brush_kfs, config, |cmd, params| {
-            session.exec(cmd, params)
-        })
+        let numeric_id = parse_target_layer_id(layer_id)?;
+        Self::apply_mask_reveal_with(
+            LayerTarget::Id(u64::from(numeric_id)),
+            motion_kfs,
+            brush_kfs,
+            config,
+            |cmd, params| session.exec(cmd, params),
+        )
     }
 }
 
@@ -71,105 +77,115 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
     pub const fn new() -> Self {
         Self
     }
-}
 
-fn apply_mask_reveal_with<F>(
-    layer_id: &str,
-    motion_kfs: &[MotionKeyframeVO],
-    brush_kfs: &[BrushKeyframeVO],
-    config: &RoundedRectRevealConfig,
-    mut exec: F,
-) -> Result<u32, CompositorDomainError>
-where
-    F: FnMut(&str, Value) -> Result<Value, CompositorDomainError>,
-{
-    let plan = build_mask_reveal_plan(motion_kfs, brush_kfs, config)?;
-    let target_layer = parse_target_layer_value(layer_id)?;
+    /// Apply rounded-rectangle mask reveal using an injectable EffectCraft
+    /// command executor.
+    pub fn apply_mask_reveal_with<F>(
+        layer: LayerTarget<'_>,
+        motion_kfs: &[MotionKeyframeVO],
+        brush_kfs: &[BrushKeyframeVO],
+        config: &RoundedRectRevealConfig,
+        mut exec: F,
+    ) -> Result<u32, CompositorDomainError>
+    where
+        F: FnMut(&str, Value) -> Result<Value, CompositorDomainError>,
+    {
+        let plan = build_mask_reveal_plan(motion_kfs, brush_kfs, config)?;
 
-    // 1) Create the capsule shape layer at the transformed start position
-    //    with non-zero cross-axis thickness.
-    let result = exec(
-        "layer.newShape",
-        json!({
-            "kind": "rounded",
-            "name": config.shape_name,
-            "size": plan.initial_size,
-            "position": plan.initial_pos,
-            "fill": [255, 255, 255],
-            "fillType": "solid",
-            "stroke": false,
-        }),
-    )?;
-    let shape_id = parse_effectcraft_layer_id(&result).ok_or_else(|| {
-        CompositorDomainError::Validation(
-            "EffectCraft layer.newShape returned no layer id".to_owned(),
-        )
-    })?;
+        // 1) Create the capsule shape layer at the transformed start position
+        //    with non-zero cross-axis thickness.
+        let result = exec(
+            "layer.newShape",
+            json!({
+                "kind": "rounded",
+                "name": config.shape_name,
+                "size": plan.initial_size,
+                "position": plan.initial_pos,
+                "fill": [255, 255, 255],
+                "fillType": "solid",
+                "stroke": false,
+            }),
+        )?;
+        let shape_id = parse_effectcraft_layer_id(&result).ok_or_else(|| {
+            CompositorDomainError::Validation(
+                "EffectCraft layer.newShape returned no layer id".to_owned(),
+            )
+        })?;
 
-    // 2) Set the rounded rectangle corner radius (capsule / stadium).
-    let roundness_path = "contents/group/contents/rect/roundness";
-    exec(
-        "prop.toggleAnimation",
-        json!({"layer": shape_id, "path": roundness_path}),
-    )?;
-    exec(
-        "prop.addKey",
-        json!({
-            "layer": shape_id,
-            "path": roundness_path,
-            "time": 0.0,
-            "value": f64::from(config.roundedness),
-        }),
-    )?;
-
-    // 3) Keyframe size [width, height] with non-zero cross-axis thickness.
-    let size_path = "contents/group/contents/rect/size";
-    exec(
-        "prop.toggleAnimation",
-        json!({"layer": shape_id, "path": size_path}),
-    )?;
-    for (time, size) in &plan.size_keys {
+        // 2) Set the rounded rectangle corner radius (capsule / stadium).
+        let roundness_path = "contents/group/contents/rect/roundness";
+        Self::toggle_animation(shape_id, roundness_path, &mut exec);
         exec(
             "prop.addKey",
             json!({
                 "layer": shape_id,
-                "path": size_path,
-                "time": *time,
-                "value": [size[0], size[1]],
+                "path": roundness_path,
+                "time": 0.0,
+                "value": f64::from(config.roundedness),
             }),
         )?;
+
+        // 3) Keyframe size [width, height] with non-zero cross-axis thickness.
+        let size_path = "contents/group/contents/rect/size";
+        Self::toggle_animation(shape_id, size_path, &mut exec);
+        for (time, size) in &plan.size_keys {
+            exec(
+                "prop.addKey",
+                json!({
+                    "layer": shape_id,
+                    "path": size_path,
+                    "time": *time,
+                    "value": [size[0], size[1]],
+                }),
+            )?;
+        }
+
+        // 4) Keyframe transform/position at the midpoint of the running sweep
+        //    envelope so the capsule spans [min .. max] without re-hiding pixels.
+        let pos_path = "transform/position";
+        Self::toggle_animation(shape_id, pos_path, &mut exec);
+        for (time, pos) in &plan.pos_keys {
+            exec(
+                "prop.addKey",
+                json!({
+                    "layer": shape_id,
+                    "path": pos_path,
+                    "time": *time,
+                    "value": [pos[0], pos[1], pos[2]],
+                }),
+            )?;
+        }
+
+        // 5) Assign the shape layer as an Alpha Track Matte on the target layer.
+        exec(
+            "layer.setTrackMatte",
+            json!({
+                "layer": layer.to_json_value(),
+                "matte": shape_id,
+                "kind": "alpha",
+            }),
+        )?;
+
+        Ok(shape_id)
     }
 
-    // 4) Keyframe transform/position at the midpoint of the running sweep
-    //    envelope so the capsule spans [min .. max] without re-hiding pixels.
-    let pos_path = "transform/position";
-    exec(
-        "prop.toggleAnimation",
-        json!({"layer": shape_id, "path": pos_path}),
-    )?;
-    for (time, pos) in &plan.pos_keys {
-        exec(
-            "prop.addKey",
+    /// Toggle animation on a property path (best-effort; `prop.addKey` still runs).
+    fn toggle_animation<F>(shape_id: u32, prop_path: &str, exec_fn: &mut F)
+    where
+        F: FnMut(&str, Value) -> Result<Value, CompositorDomainError>,
+    {
+        if let Err(e) = exec_fn(
+            "prop.toggleAnimation",
             json!({
                 "layer": shape_id,
-                "path": pos_path,
-                "time": *time,
-                "value": [pos[0], pos[1], pos[2]],
+                "path": prop_path,
             }),
-        )?;
+        ) {
+            tracing::warn!(
+                "prop.toggleAnimation failed for shape {shape_id} {prop_path} (non-fatal, continuing with prop.addKey): {e}"
+            );
+        }
     }
-
-    // 5) Assign the shape layer as an Alpha Track Matte on the target layer.
-    exec(
-        "layer.setTrackMatte",
-        json!({
-            "layer": target_layer,
-            "matte": shape_id,
-            "kind": "alpha",
-        }),
-    )?;
-
-    Ok(shape_id)
 }
 
 /// Build the composition-space mask reveal keyframe plan from motion keyframes
@@ -179,7 +195,7 @@ where
 /// using a monotonic `[min, max]` envelope along `config.sweep_axis`, scaled by
 /// `config.fit_transform`. When `brush_kfs` is non-empty, `bk.size * fit_scale`
 /// (falling back to `config.cross_axis_size` when `<= 0.0`) modulates the
-/// cross-axis thickness per keyframe; when `brush_kfs` is empty (the standard
+/// cross-axis thickness per keyframe; when `brush_kfs` is empty,
 /// `config.cross_axis_size` is used.
 ///
 /// # Errors
@@ -259,12 +275,11 @@ pub fn build_mask_reveal_plan(
     })
 }
 
-fn parse_target_layer_value(layer_id: &str) -> Result<Value, CompositorDomainError> {
+fn parse_target_layer_id(layer_id: &str) -> Result<u32, CompositorDomainError> {
     let trimmed = layer_id.trim();
-    let num = trimmed.parse::<u32>().map_err(|_| {
+    trimmed.parse::<u32>().map_err(|_| {
         CompositorDomainError::Validation(format!(
             "mask reveal target layer_id must be a numeric u32 id, got {layer_id:?}"
         ))
-    })?;
-    Ok(json!(num))
+    })
 }
