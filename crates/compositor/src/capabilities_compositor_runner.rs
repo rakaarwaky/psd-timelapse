@@ -45,7 +45,7 @@ use crate::taxonomy_compositor_vo::{
 };
 use crate::utility_effectcraft_runner::{
     compute_psd_fit_transform, layer_manifest_key, mask_reveal_config_for_layer,
-    parse_brush_manifest_file, parse_effectcraft_layer_id, session_apply_camera_manifest,
+    parse_brush_manifest, parse_effectcraft_layer_id, session_apply_camera_manifest,
     session_apply_drag_manifest, session_apply_scalar_keyframe, session_apply_vec3_keyframe,
     session_comp_new_params, session_timing_params,
 };
@@ -527,6 +527,7 @@ impl CompositorCapability {
             if drag_manifest_path.is_file() {
                 self.ec_drag.apply_drag_keyframes(
                     &ecproj_path,
+                    &*self.ec_importer,
                     &layer_mapping,
                     &drag_manifest_path,
                     fps_f64,
@@ -541,7 +542,7 @@ impl CompositorCapability {
                     fps_f64,
                     fit_transform,
                 )?;
-                let brush_layers = parse_brush_manifest_file(&brush_manifest_path)?;
+                let brush_layers = parse_brush_manifest(&brush_manifest_path)?;
                 for brush_layer in &brush_layers {
                     if brush_layer.motion_keyframes.is_empty() {
                         continue;
@@ -901,17 +902,15 @@ impl CompositorCapability {
 
         // Keyframes: drag and brush manifests (same shapes as the
         // Subprocess keyframe capabilities).
-        if drag_manifest_path.is_file() {
-            session_apply_drag_manifest(
-                session,
-                drag_manifest_path,
-                &layer_mapping,
-                fps_f64,
-                (fit_scale, offset_x, offset_y),
-            )?;
-        }
+        session_apply_drag_manifest(
+            session,
+            &layer_mapping,
+            drag_manifest_path,
+            fps_f64,
+            (fit_scale, offset_x, offset_y),
+        )?;
         if brush_manifest_path.is_file() {
-            let brush_layers = parse_brush_manifest_file(brush_manifest_path)?;
+            let brush_layers = parse_brush_manifest(brush_manifest_path)?;
             let brush_layer_vo = session.import_brush_overlay()?;
             let brush_layer_id: u32 = brush_layer_vo.value.parse().map_err(|e| {
                 CompositorDomainError::Validation(format!(

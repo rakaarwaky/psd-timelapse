@@ -540,3 +540,23 @@ pub enum BrushKeyframeOp {
         value: [f64; 3],
     },
 }
+
+/// Parsed drag keyframe entry from `drag-manifest.json`.
+#[derive(Debug, Clone, Copy)]
+pub struct ParsedDragKeyframe {
+    /// Animation frame index.
+    pub frame: u64,
+    /// Horizontal canvas coordinate.
+    pub x: f64,
+    /// Vertical canvas coordinate.
+    pub y: f64,
+}
+
+/// Parsed drag layer entry from `drag-manifest.json`.
+#[derive(Debug, Clone)]
+pub struct ParsedDragLayer {
+    /// Source layer identifier.
+    pub layer_id: String,
+    /// Ordered drag keyframes for the layer.
+    pub drag_keyframes: Vec<ParsedDragKeyframe>,
+}

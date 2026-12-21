@@ -13,7 +13,7 @@ use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::BrushKeyframeOp;
 pub use crate::taxonomy_compositor_vo::BrushLayerManifest;
 use crate::utility_effectcraft_runner::{
-    parse_brush_manifest_file, plan_brush_keyframes, run_effectcraft,
+    parse_brush_manifest, plan_brush_keyframes, run_effectcraft,
 };
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
@@ -197,7 +197,7 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
         &self,
         path: &Path,
     ) -> Result<Vec<BrushLayerManifest>, CompositorDomainError> {
-        parse_brush_manifest_file(path)
+        parse_brush_manifest(path)
     }
 
     fn enable_brush_switches_with_runner<F>(
