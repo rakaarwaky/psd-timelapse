@@ -35,7 +35,14 @@ fn effectcraft_cli_on_path() -> bool {
 /// 4. Serves JSON-lines requests: reads `{"id":...}`, replies `{"result":...}`.
 /// 5. Sends the received request lines over a channel so the test can
 ///    assert on them, then exits.
-fn start_bridge_server(auth_token: &str, request_tx: mpsc::Sender<Vec<String>>) -> String {
+fn start_bridge_server_with_handler<F>(
+    auth_token: &str,
+    request_tx: mpsc::Sender<Vec<String>>,
+    mut handler: F,
+) -> String
+where
+    F: FnMut(&Value) -> Value + Send + 'static,
+{
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind listener");
     let addr = listener.local_addr().expect("local addr");
     let addr_str = addr.to_string();
@@ -66,9 +73,6 @@ fn start_bridge_server(auth_token: &str, request_tx: mpsc::Sender<Vec<String>>) 
         conn.write_all(b"\n").expect("send ok newline");
 
         // Step 3: serve JSON-lines requests until the client disconnects.
-        // Read on a cloned handle (shared fd) wrapped in `BufReader`, write on
-        // the original so the borrow checker does not see simultaneous
-        // `&conn` / `&mut conn`.
         let mut requests: Vec<String> = Vec::new();
         let mut read_side = std::io::BufReader::new(conn.try_clone().expect("clone for reads"));
         loop {
@@ -81,7 +85,8 @@ fn start_bridge_server(auth_token: &str, request_tx: mpsc::Sender<Vec<String>>) 
                         continue;
                     }
                     requests.push(trimmed.clone());
-                    let reply = r#"{"result":true}"#;
+                    let req_val: Value = serde_json::from_str(&trimmed).unwrap_or(Value::Null);
+                    let reply = handler(&req_val).to_string();
                     if conn.write_all(reply.as_bytes()).is_err() {
                         break;
                     }
@@ -94,6 +99,10 @@ fn start_bridge_server(auth_token: &str, request_tx: mpsc::Sender<Vec<String>>) 
     });
 
     addr_str
+}
+
+fn start_bridge_server(auth_token: &str, request_tx: mpsc::Sender<Vec<String>>) -> String {
+    start_bridge_server_with_handler(auth_token, request_tx, |_| json!({"result": true}))
 }
 
 /// Compute the lowercase hex HMAC-SHA256 of `message` keyed by `key`.
@@ -312,4 +321,240 @@ fn bridge_tcp_connect_failure_falls_back_to_mcp_stdio() {
             "fallback without CLI must return Io spawn error: {result:?}"
         );
     }
+}
+
+#[test]
+fn bridge_tcp_import_brush_overlay_propagates_set_switch_and_step_errors() {
+    // Case 1: first switch ("threeD") fails -> stops immediately without calling "motionBlur".
+    let (tx, rx) = mpsc::channel();
+    let addr = start_bridge_server_with_handler("switch-err-token", tx, |req| {
+        let cmd = req.get("id").and_then(Value::as_str).unwrap_or("");
+        match cmd {
+            "file.import" => json!({"items": [10]}),
+            "layer.addItem" => json!({"result": {"id": 20}}),
+            "layer.setSwitch" => json!({"error": "switch failed"}),
+            _ => json!({"ok": true}),
+        }
+    });
+
+    let mut session = EffectcraftSession::default();
+    session
+        .connect(
+            EffectcraftTransportConfig::BridgeTcp,
+            Some(&addr),
+            Some("switch-err-token"),
+        )
+        .expect("connect");
+
+    let err = session
+        .import_brush_overlay()
+        .expect_err("layer.setSwitch failure must propagate");
+    assert!(
+        matches!(&err, CompositorDomainError::Validation(msg) if msg.contains("switch failed")),
+        "unexpected error: {err:?}"
+    );
+    session.close().expect("close");
+
+    let requests = rx.recv().expect("requests");
+    let cmds: Vec<String> = requests
+        .iter()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter_map(|v| v.get("id").and_then(Value::as_str).map(str::to_owned))
+        .collect();
+    assert_eq!(
+        cmds,
+        vec!["file.import", "layer.addItem", "layer.setSwitch"]
+    );
+    let switch_req: Value = serde_json::from_str(&requests[2]).unwrap();
+    assert_eq!(switch_req["params"]["switch"], json!("threeD"));
+
+    // Case 2: "threeD" succeeds, second switch ("motionBlur") fails.
+    let (tx2, rx2) = mpsc::channel();
+    let addr2 = start_bridge_server_with_handler("switch-mb-token", tx2, |req| {
+        let cmd = req.get("id").and_then(Value::as_str).unwrap_or("");
+        match cmd {
+            "file.import" => json!({"items": [10]}),
+            "layer.addItem" => json!({"result": {"id": 20}}),
+            "layer.setSwitch"
+                if req
+                    .get("params")
+                    .and_then(|p| p.get("switch"))
+                    .and_then(Value::as_str)
+                    == Some("motionBlur") =>
+            {
+                json!({"error": "motionBlur failed"})
+            }
+            "layer.setSwitch" => json!({"ok": true}),
+            _ => json!({"ok": true}),
+        }
+    });
+    let mut session2 = EffectcraftSession::default();
+    session2
+        .connect(
+            EffectcraftTransportConfig::BridgeTcp,
+            Some(&addr2),
+            Some("switch-mb-token"),
+        )
+        .expect("connect");
+    let err2 = session2
+        .import_brush_overlay()
+        .expect_err("second switch failure must propagate");
+    assert!(
+        matches!(&err2, CompositorDomainError::Validation(msg) if msg.contains("motionBlur failed")),
+        "unexpected error: {err2:?}"
+    );
+    session2.close().expect("close");
+    let requests2 = rx2.recv().expect("requests2");
+    assert_eq!(requests2.len(), 4);
+
+    // Case 3: file.import missing items -> Validation error without layer.addItem.
+    let (tx3, rx3) = mpsc::channel();
+    let addr3 =
+        start_bridge_server_with_handler("import-missing-token", tx3, |_| json!({"items": []}));
+    let mut session3 = EffectcraftSession::default();
+    session3
+        .connect(
+            EffectcraftTransportConfig::BridgeTcp,
+            Some(&addr3),
+            Some("import-missing-token"),
+        )
+        .expect("connect");
+    let err3 = session3
+        .import_brush_overlay()
+        .expect_err("missing imported item id must fail");
+    assert!(matches!(err3, CompositorDomainError::Validation(_)));
+    session3.close().expect("close");
+    assert_eq!(rx3.recv().expect("requests3").len(), 1);
+
+    // Case 4: layer.addItem missing id -> Validation error without layer.setSwitch.
+    let (tx4, rx4) = mpsc::channel();
+    let addr4 = start_bridge_server_with_handler("add-missing-token", tx4, |req| {
+        let cmd = req.get("id").and_then(Value::as_str).unwrap_or("");
+        match cmd {
+            "file.import" => json!({"items": [10]}),
+            _ => json!({"result": {}}),
+        }
+    });
+    let mut session4 = EffectcraftSession::default();
+    session4
+        .connect(
+            EffectcraftTransportConfig::BridgeTcp,
+            Some(&addr4),
+            Some("add-missing-token"),
+        )
+        .expect("connect");
+    let err4 = session4
+        .import_brush_overlay()
+        .expect_err("missing added layer id must fail");
+    assert!(matches!(err4, CompositorDomainError::Validation(_)));
+    session4.close().expect("close");
+    assert_eq!(rx4.recv().expect("requests4").len(), 2);
+}
+
+#[test]
+fn bridge_tcp_restore_layer_anchor_handles_open_info_and_missing_layer() {
+    // 1. comp.open(imported_comp_id) failure returns Err immediately without calling info.
+    let (tx1, rx1) = mpsc::channel();
+    let addr1 = start_bridge_server_with_handler("open-fail", tx1, |req| {
+        let cmd = req.get("id").and_then(Value::as_str).unwrap_or("");
+        if cmd == "comp.open" {
+            json!({"error": "cannot open comp 2"})
+        } else {
+            json!({"ok": true})
+        }
+    });
+    let mut s1 = EffectcraftSession::default();
+    s1.connect(
+        EffectcraftTransportConfig::BridgeTcp,
+        Some(&addr1),
+        Some("open-fail"),
+    )
+    .expect("connect");
+    let err1 = s1
+        .restore_layer_anchor(2, 0, 10)
+        .expect_err("comp.open failure must fail without falling through to info");
+    assert!(
+        matches!(err1, CompositorDomainError::Validation(msg) if msg.contains("cannot open comp 2"))
+    );
+    s1.close().expect("close");
+    let reqs1 = rx1.recv().expect("reqs1");
+    assert_eq!(reqs1.len(), 1, "must not call info after comp.open fails");
+
+    // 2. info failure reopens main comp 1 and returns Err.
+    let (tx2, rx2) = mpsc::channel();
+    let addr2 = start_bridge_server_with_handler("info-fail", tx2, |req| {
+        let cmd = req
+            .get("id")
+            .or_else(|| req.get("command"))
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        if cmd == "info" {
+            json!({"error": "info failed"})
+        } else {
+            json!({"ok": true})
+        }
+    });
+    let mut s2 = EffectcraftSession::default();
+    s2.connect(
+        EffectcraftTransportConfig::BridgeTcp,
+        Some(&addr2),
+        Some("info-fail"),
+    )
+    .expect("connect");
+    let err2 = s2
+        .restore_layer_anchor(2, 0, 10)
+        .expect_err("info failure must propagate");
+    assert!(matches!(err2, CompositorDomainError::Validation(msg) if msg.contains("info failed")));
+    s2.close().expect("close");
+    let reqs2 = rx2.recv().expect("reqs2");
+    let cmds2: Vec<String> = reqs2
+        .iter()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .filter_map(|v| {
+            v.get("id")
+                .or_else(|| v.get("command"))
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        })
+        .collect();
+    assert_eq!(cmds2, vec!["comp.open", "info", "comp.open"]);
+    let reopen2: Value = serde_json::from_str(&reqs2[2]).unwrap();
+    assert_eq!(reopen2["params"]["comp"], json!(1));
+
+    // 3. imported_layer_id == 0 (unresolved layer) reopens main comp 1 and returns Ok(()).
+    let (tx3, rx3) = mpsc::channel();
+    let addr3 = start_bridge_server_with_handler("unresolved-layer", tx3, |req| {
+        let cmd = req
+            .get("id")
+            .or_else(|| req.get("command"))
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        if cmd == "info" {
+            json!({"activeComp": {"width": 1080.0, "height": 1920.0, "layers": []}})
+        } else {
+            json!({"ok": true})
+        }
+    });
+    let mut s3 = EffectcraftSession::default();
+    s3.connect(
+        EffectcraftTransportConfig::BridgeTcp,
+        Some(&addr3),
+        Some("unresolved-layer"),
+    )
+    .expect("connect");
+    s3.restore_layer_anchor(2, 0, 10)
+        .expect("unresolved layer index must reopen main comp 1 and return Ok(())");
+    s3.close().expect("close");
+    let reqs3 = rx3.recv().expect("reqs3");
+    let cmds3: Vec<String> = reqs3
+        .iter()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .filter_map(|v| {
+            v.get("id")
+                .or_else(|| v.get("command"))
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        })
+        .collect();
+    assert_eq!(cmds3, vec!["comp.open", "info", "comp.open"]);
 }
