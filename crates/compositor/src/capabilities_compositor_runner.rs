@@ -44,10 +44,9 @@ use crate::taxonomy_compositor_vo::{
     ScreenSpaceTransform, SessionPreparationParams,
 };
 use crate::utility_effectcraft_runner::{
-    compute_psd_fit_transform, layer_manifest_key, mask_reveal_config_for_layer,
-    parse_brush_manifest, parse_effectcraft_layer_id, session_apply_camera_manifest,
-    session_apply_drag_manifest, session_apply_scalar_keyframe, session_apply_vec3_keyframe,
-    session_comp_new_params, session_timing_params,
+    compute_psd_fit_transform, layer_manifest_key, parse_effectcraft_layer_id,
+    session_apply_camera_manifest, session_apply_drag_manifest, session_apply_scalar_keyframe,
+    session_apply_vec3_keyframe, session_comp_new_params, session_timing_params,
 };
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
@@ -527,6 +526,7 @@ impl CompositorCapability {
             if drag_manifest_path.is_file() {
                 self.ec_drag.apply_drag_keyframes(
                     &ecproj_path,
+                    &*self.ec_importer,
                     &layer_mapping,
                     &drag_manifest_path,
                     fps_f64,
@@ -903,8 +903,8 @@ impl CompositorCapability {
         // Subprocess keyframe capabilities).
         session_apply_drag_manifest(
             session,
-            drag_manifest_path,
             &layer_mapping,
+            drag_manifest_path,
             fps_f64,
             (fit_scale, offset_x, offset_y),
         )?;
