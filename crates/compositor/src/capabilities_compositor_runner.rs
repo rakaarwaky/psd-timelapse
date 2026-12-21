@@ -563,7 +563,7 @@ impl CompositorCapability {
                         );
                         self.ec_mask_reveal.apply_mask_reveal(
                             &ecproj_path,
-                            &ec_layer_id.to_string(),
+                            crate::taxonomy_compositor_vo::LayerTarget::Id(u64::from(ec_layer_id)),
                             &brush_layer.motion_keyframes,
                             &brush_layer.brush_keyframes,
                             &reveal_config,

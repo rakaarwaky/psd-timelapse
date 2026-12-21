@@ -473,7 +473,7 @@ fn execute_preparation_subprocess_propagates_duration_out_sec_and_fit_transform(
     };
     use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
     use psd_compositor::taxonomy_compositor_vo::{
-        BrushKeyframeVO, CompositorCapabilityParams, LayerId, MotionKeyframeVO,
+        BrushKeyframeVO, CompositorCapabilityParams, LayerId, LayerTarget, MotionKeyframeVO,
         RoundedRectRevealConfig,
     };
     use psd_scripting::{
@@ -633,17 +633,21 @@ fn execute_preparation_subprocess_propagates_duration_out_sec_and_fit_transform(
         fn apply_mask_reveal(
             &self,
             _ecproj_path: &Path,
-            layer_id: &str,
+            layer: LayerTarget<'_>,
             motion_kfs: &[MotionKeyframeVO],
             _brush_kfs: &[BrushKeyframeVO],
             config: &RoundedRectRevealConfig,
         ) -> Result<u32, CompositorDomainError> {
             assert!(!motion_kfs.is_empty(), "mask reveal requires motion_kfs");
+            let layer_id = match layer {
+                LayerTarget::Id(id) => id.to_string(),
+                LayerTarget::Name(name) => name.to_owned(),
+            };
             self.0
                 .lock()
                 .unwrap()
                 .mask_reveals
-                .push((layer_id.to_owned(), config.clone()));
+                .push((layer_id, config.clone()));
             Ok(88)
         }
 
@@ -1000,7 +1004,9 @@ fn mask_reveal_plan_vertical_axis_preserves_nonzero_width() {
 fn mask_reveal_rejects_invalid_config_and_propagates_subprocess_error() {
     use psd_compositor::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
     use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftMaskRevealProtocol;
-    use psd_compositor::taxonomy_compositor_vo::{MotionKeyframeVO, RoundedRectRevealConfig};
+    use psd_compositor::taxonomy_compositor_vo::{
+        LayerTarget, MotionKeyframeVO, RoundedRectRevealConfig,
+    };
 
     let cap = CapabilitiesCompositorEffectcraftMaskReveal::new();
     let motion_kfs = vec![MotionKeyframeVO::new(0, 10.0, 20.0, 1.0)];
@@ -1009,7 +1015,7 @@ fn mask_reveal_rejects_invalid_config_and_propagates_subprocess_error() {
     let err = cap
         .apply_mask_reveal(
             std::path::Path::new("/nonexistent.ecproj"),
-            "2",
+            LayerTarget::Id(2),
             &[],
             &[],
             &RoundedRectRevealConfig::default(),
@@ -1025,7 +1031,7 @@ fn mask_reveal_rejects_invalid_config_and_propagates_subprocess_error() {
     let err = cap
         .apply_mask_reveal(
             std::path::Path::new("/nonexistent.ecproj"),
-            "2",
+            LayerTarget::Id(2),
             &motion_kfs,
             &[],
             &bad_cfg,
@@ -1037,7 +1043,7 @@ fn mask_reveal_rejects_invalid_config_and_propagates_subprocess_error() {
     let err = cap
         .apply_mask_reveal(
             std::path::Path::new("/tmp/definitely-missing-issue-634.ecproj"),
-            "2",
+            LayerTarget::Id(2),
             &motion_kfs,
             &[],
             &RoundedRectRevealConfig::default(),
@@ -1702,19 +1708,20 @@ fn capabilities_importer_mask_reveal_and_brush_propagate_errors() {
         sweep_axis: SweepAxis::Horizontal,
         roundedness: 100,
         fps: 30.0,
+        ..RoundedRectRevealConfig::default()
     };
     let mut matte_layer_seen = None;
     let shape_id = CapabilitiesCompositorEffectcraftMaskReveal::apply_mask_reveal_with(
         LayerTarget::Name("007"),
         &motion,
         &brush,
-        cfg.clone(),
+        &cfg,
         |cmd, params| match cmd {
             "layer.newShape" => Ok(json!({"layer": 88})),
             "prop.toggleAnimation" => Err(CompositorDomainError::Validation(
                 "already animated".to_owned(),
             )),
-            "layer.setMatte" => {
+            "layer.setTrackMatte" => {
                 matte_layer_seen = params.get("layer").cloned();
                 Ok(json!({"ok": true}))
             }
@@ -1729,14 +1736,16 @@ fn capabilities_importer_mask_reveal_and_brush_propagate_errors() {
         LayerTarget::Id(5),
         &motion,
         &brush,
-        cfg,
+        &cfg,
         |cmd, _| match cmd {
             "layer.newShape" => Ok(json!({"layer": 88})),
-            "layer.setMatte" => Err(CompositorDomainError::Validation("matte failed".to_owned())),
+            "layer.setTrackMatte" => {
+                Err(CompositorDomainError::Validation("matte failed".to_owned()))
+            }
             _ => Ok(json!({"ok": true})),
         },
     )
-    .expect_err("layer.setMatte failure must propagate");
+    .expect_err("layer.setTrackMatte failure must propagate");
     assert!(matches!(err, CompositorDomainError::Validation(msg) if msg.contains("matte failed")));
 }
 

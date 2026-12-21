@@ -169,69 +169,6 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
         Ok(())
     }
 
-    /// Parse `brush-manifest.json` into typed layer entries.
-    pub fn parse_brush_manifest(
-        &self,
-        path: &Path,
-    ) -> Result<Vec<BrushLayerManifest>, CompositorDomainError> {
-        let content = std::fs::read_to_string(path).map_err(|e| {
-            CompositorDomainError::Validation(format!("Failed to read brush manifest: {e}"))
-        })?;
-        let value: Value = serde_json::from_str(&content).map_err(|e| {
-            CompositorDomainError::Validation(format!("Invalid brush manifest JSON: {e}"))
-        })?;
-
-        let layers = value
-            .get("brush_layers")
-            .and_then(|v| v.as_array())
-            .ok_or_else(|| {
-                CompositorDomainError::Validation("brush_layers array not found".to_owned())
-            })?
-            .iter()
-            .filter_map(|layer| self.parse_brush_layer(layer))
-            .collect();
-
-        Ok(layers)
-    }
-
-    fn parse_brush_layer(&self, layer: &Value) -> Option<BrushLayerManifest> {
-        let motion_kfs = layer
-            .get("motion_keyframes")
-            .and_then(|v| v.as_array())?
-            .iter()
-            .filter_map(|kf| {
-                Some(MotionKeyframeVO::new(
-                    kf.get("frame")?.as_i64()?,
-                    kf.get("x")?.as_f64()?,
-                    kf.get("y")?.as_f64()?,
-                    kf.get("opacity")?.as_f64().unwrap_or(1.0),
-                ))
-            })
-            .collect();
-
-        let brush_kfs = layer
-            .get("brush_keyframes")
-            .and_then(|v| v.as_array())
-            .map(|arr| {
-                arr.iter()
-                    .filter_map(|kf| {
-                        Some(BrushKeyframeVO::new(
-                            kf.get("frame")?.as_i64()?,
-                            kf.get("pressure").and_then(|v| v.as_f64()).unwrap_or(1.0),
-                            kf.get("size").and_then(|v| v.as_f64()).unwrap_or(100.0),
-                            kf.get("opacity").and_then(|v| v.as_f64()).unwrap_or(1.0),
-                        ))
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-
-        Some(BrushLayerManifest {
-            motion_keyframes: motion_kfs,
-            brush_keyframes: brush_kfs,
-        })
-    }
-
     /// Enable `threeD` and `motionBlur` switches for a brush overlay layer
     /// using an injectable EffectCraft command executor.
     pub fn enable_brush_switches_with<F>(

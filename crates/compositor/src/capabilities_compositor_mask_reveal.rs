@@ -21,7 +21,8 @@ use crate::contract_compositor_protocol::{
 };
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{
-    BrushKeyframeVO, MaskRevealPlan, MotionKeyframeVO, RoundedRectRevealConfig, SweepAxis,
+    BrushKeyframeVO, LayerTarget, MaskRevealPlan, MotionKeyframeVO, RoundedRectRevealConfig,
+    SweepAxis,
 };
 use crate::utility_effectcraft_runner::{parse_effectcraft_layer_id, run_effectcraft};
 
@@ -38,7 +39,7 @@ impl ICompositorEffectcraftMaskRevealProtocol for CapabilitiesCompositorEffectcr
     fn apply_mask_reveal(
         &self,
         ecproj_path: &Path,
-        layer: crate::taxonomy_compositor_vo::LayerTarget<'_>,
+        layer: LayerTarget<'_>,
         motion_kfs: &[MotionKeyframeVO],
         brush_kfs: &[BrushKeyframeVO],
         config: &RoundedRectRevealConfig,
@@ -47,6 +48,24 @@ impl ICompositorEffectcraftMaskRevealProtocol for CapabilitiesCompositorEffectcr
             let params_str = params.to_string();
             run_effectcraft(ecproj_path, &["exec", cmd, "--params", &params_str])
         })
+    }
+
+    fn apply_mask_reveal_session(
+        &self,
+        session: &mut dyn ICompositorEffectcraftSessionProtocol,
+        layer_id: &str,
+        motion_kfs: &[MotionKeyframeVO],
+        brush_kfs: &[BrushKeyframeVO],
+        config: &RoundedRectRevealConfig,
+    ) -> Result<u32, CompositorDomainError> {
+        let numeric_id = parse_target_layer_id(layer_id)?;
+        Self::apply_mask_reveal_with(
+            LayerTarget::Id(u64::from(numeric_id)),
+            motion_kfs,
+            brush_kfs,
+            config,
+            |cmd, params| session.exec(cmd, params),
+        )
     }
 }
 
@@ -62,117 +81,102 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
     /// Apply rounded-rectangle mask reveal using an injectable EffectCraft
     /// command executor.
     pub fn apply_mask_reveal_with<F>(
-        layer: crate::taxonomy_compositor_vo::LayerTarget<'_>,
+        layer: LayerTarget<'_>,
         motion_kfs: &[MotionKeyframeVO],
         brush_kfs: &[BrushKeyframeVO],
-        config: RoundedRectRevealConfig,
-        mut exec_fn: F,
-    ) -> Result<u32, CompositorDomainError>
-    where
-        F: FnMut(&str, serde_json::Value) -> Result<serde_json::Value, CompositorDomainError>,
-    {
-        config
-            .validate()
-            .map_err(CompositorDomainError::Validation)?;
-        if motion_kfs.is_empty() || brush_kfs.is_empty() {
-            return Err(CompositorDomainError::Validation(
-                "mask reveal requires non-empty motion and brush keyframes".to_owned(),
-            ));
-        }
-
-        // 1) Create the capsule shape layer at the start position.
-        let start = motion_kfs[0];
-        let shape_id =
-            Self::create_rounded_rect_shape_with(&config, start.x, start.y, &mut exec_fn)?;
-
-        // 2) Set the rounded rectangle corner to 100 % (capsule / stadium).
-        let corner_path = "shape[0].cornerLength";
-        Self::toggle_animation(shape_id, corner_path, &mut exec_fn);
-        Self::add_key(
-            shape_id,
-            corner_path,
-            0.0,
-            f64::from(config.roundedness),
-            &mut exec_fn,
-        )?;
-
-        // 3) Keyframe size along the sweep axis for each brush keyframe.
-        let size_path = match config.sweep_axis {
-            SweepAxis::Horizontal => "shape[0].size[0]",
-            SweepAxis::Vertical => "shape[0].size[1]",
-        };
-        Self::toggle_animation(shape_id, size_path, &mut exec_fn);
-
-        for bk in brush_kfs {
-            let time = bk.frame as f64 / config.fps;
-            Self::add_key(shape_id, size_path, time, bk.size, &mut exec_fn)?;
-        }
-
-        // 4) Track the brush head position along the sweep axis so the
-        // capsule "leads" with the brush; the opposite axis stays at the
-        // start coordinate (the capsule grows from there).
-        let pos_x = "transform[0].position[0]";
-        let pos_y = "transform[0].position[1]";
-        Self::toggle_animation(shape_id, pos_x, &mut exec_fn);
-        Self::toggle_animation(shape_id, pos_y, &mut exec_fn);
-
-        for mk in motion_kfs {
-            let time = mk.frame as f64 / config.fps;
-            Self::add_key(shape_id, pos_x, time, mk.x, &mut exec_fn)?;
-            Self::add_key(shape_id, pos_y, time, mk.y, &mut exec_fn)?;
-        }
-
-        // 5) Assign the shape layer as a track matte (Alpha Matte) on the
-        // target layer so the capsule reveals it.
-        exec_fn(
-            "layer.setMatte",
-            serde_json::json!({
-                "layer": layer.to_json_value(),
-                "matte": "alpha",
-                "source": shape_id,
-            }),
-        )
-        .map_err(|e| {
-            CompositorDomainError::Validation(format!(
-                "failed to set alpha matte on layer {layer:?} using shape {shape_id}: {e}"
-            ))
-        })?;
-
-        Ok(shape_id)
-    }
-
-    /// Create a rounded-rectangle shape layer via `layer.newShape`.
-    fn create_rounded_rect_shape_with<F>(
         config: &RoundedRectRevealConfig,
-        x: f64,
-        y: f64,
-        exec_fn: &mut F,
+        mut exec: F,
     ) -> Result<u32, CompositorDomainError>
     where
-        F: FnMut(&str, serde_json::Value) -> Result<serde_json::Value, CompositorDomainError>,
+        F: FnMut(&str, Value) -> Result<Value, CompositorDomainError>,
     {
-        let result = exec_fn(
+        let plan = build_mask_reveal_plan(motion_kfs, brush_kfs, config)?;
+
+        // 1) Create the capsule shape layer at the transformed start position
+        //    with non-zero cross-axis thickness.
+        let result = exec(
             "layer.newShape",
-            serde_json::json!({
+            json!({
                 "kind": "rounded",
                 "name": config.shape_name,
-                "size": [0, 0],
-                "position": [x, y],
-                "fill": [0, 0, 0],
+                "size": plan.initial_size,
+                "position": plan.initial_pos,
+                "fill": [255, 255, 255],
                 "fillType": "solid",
                 "stroke": false,
             }),
         )?;
+        let shape_id = parse_effectcraft_layer_id(&result).ok_or_else(|| {
+            CompositorDomainError::Validation(
+                "EffectCraft layer.newShape returned no layer id".to_owned(),
+            )
+        })?;
+
+        // 2) Set the rounded rectangle corner radius (capsule / stadium).
+        let roundness_path = "contents/group/contents/rect/roundness";
+        Self::toggle_animation(shape_id, roundness_path, &mut exec);
+        exec(
+            "prop.addKey",
+            json!({
+                "layer": shape_id,
+                "path": roundness_path,
+                "time": 0.0,
+                "value": f64::from(config.roundedness),
+            }),
+        )?;
+
+        // 3) Keyframe size [width, height] with non-zero cross-axis thickness.
+        let size_path = "contents/group/contents/rect/size";
+        Self::toggle_animation(shape_id, size_path, &mut exec);
+        for (time, size) in &plan.size_keys {
+            exec(
+                "prop.addKey",
+                json!({
+                    "layer": shape_id,
+                    "path": size_path,
+                    "time": *time,
+                    "value": [size[0], size[1]],
+                }),
+            )?;
+        }
+
+        // 4) Keyframe transform/position at the midpoint of the running sweep
+        //    envelope so the capsule spans [min .. max] without re-hiding pixels.
+        let pos_path = "transform/position";
+        Self::toggle_animation(shape_id, pos_path, &mut exec);
+        for (time, pos) in &plan.pos_keys {
+            exec(
+                "prop.addKey",
+                json!({
+                    "layer": shape_id,
+                    "path": pos_path,
+                    "time": *time,
+                    "value": [pos[0], pos[1], pos[2]],
+                }),
+            )?;
+        }
+
+        // 5) Assign the shape layer as an Alpha Track Matte on the target layer.
+        exec(
+            "layer.setTrackMatte",
+            json!({
+                "layer": layer.to_json_value(),
+                "matte": shape_id,
+                "kind": "alpha",
+            }),
+        )?;
+
+        Ok(shape_id)
     }
 
     /// Toggle animation on a property path (best-effort; `prop.addKey` still runs).
     fn toggle_animation<F>(shape_id: u32, prop_path: &str, exec_fn: &mut F)
     where
-        F: FnMut(&str, serde_json::Value) -> Result<serde_json::Value, CompositorDomainError>,
+        F: FnMut(&str, Value) -> Result<Value, CompositorDomainError>,
     {
         if let Err(e) = exec_fn(
             "prop.toggleAnimation",
-            serde_json::json!({
+            json!({
                 "layer": shape_id,
                 "path": prop_path,
             }),
@@ -182,33 +186,85 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
             );
         }
     }
+}
 
-    /// Add one keyframe on a property path.
-    fn add_key<F>(
-        shape_id: u32,
-        prop_path: &str,
-        time_sec: f64,
-        value: f64,
-        exec_fn: &mut F,
-    ) -> Result<(), CompositorDomainError>
-    where
-        F: FnMut(&str, serde_json::Value) -> Result<serde_json::Value, CompositorDomainError>,
-    {
-        exec_fn(
-            "prop.addKey",
-            serde_json::json!({
-                "layer": shape_id,
-                "path": prop_path,
-                "time": time_sec,
-                "value": value,
-            }),
-        )
-        .map_err(|e| {
-            CompositorDomainError::Validation(format!(
-                "failed to add keyframe on shape {shape_id} {prop_path} at {time_sec}s: {e}"
-            ))
-        })?;
-        Ok(())
+/// Build the composition-space mask reveal keyframe plan from motion keyframes
+/// and optional brush keyframes.
+///
+/// Sweep extent and midpoint position are derived uniformly from `motion_kfs`
+/// using a monotonic `[min, max]` envelope along `config.sweep_axis`, scaled by
+/// `config.fit_transform`. When `brush_kfs` is non-empty, `bk.size * fit_scale`
+/// (falling back to `config.cross_axis_size` when `<= 0.0`) modulates the
+/// cross-axis thickness per keyframe; when `brush_kfs` is empty,
+/// `config.cross_axis_size` is used.
+///
+/// # Errors
+/// Returns [`CompositorDomainError::Validation`] when `config` is invalid or
+/// `motion_kfs` is empty.
+pub fn build_mask_reveal_plan(
+    motion_kfs: &[MotionKeyframeVO],
+    brush_kfs: &[BrushKeyframeVO],
+    config: &RoundedRectRevealConfig,
+) -> Result<MaskRevealPlan, CompositorDomainError> {
+    config
+        .validate()
+        .map_err(CompositorDomainError::Validation)?;
+    if motion_kfs.is_empty() {
+        return Err(CompositorDomainError::Validation(
+            "mask reveal requires non-empty motion keyframes".to_owned(),
+        ));
+    }
+
+    let (fit_scale, offset_x, offset_y) = config.fit_transform;
+    let start = motion_kfs[0];
+    let start_x = offset_x + start.x * fit_scale;
+    let start_y = offset_y + start.y * fit_scale;
+    let cross_default = config.cross_axis_size;
+
+    let initial_size = match config.sweep_axis {
+        SweepAxis::Horizontal => [0.0, cross_default],
+        SweepAxis::Vertical => [cross_default, 0.0],
+    };
+    let initial_pos = [start_x, start_y];
+
+    let mut min_x = start_x;
+    let mut max_x = start_x;
+    let mut min_y = start_y;
+    let mut max_y = start_y;
+
+    let mut size_keys = Vec::with_capacity(motion_kfs.len());
+    let mut pos_keys = Vec::with_capacity(motion_kfs.len());
+
+    for (idx, mk) in motion_kfs.iter().enumerate() {
+        let time = mk.frame as f64 / config.fps;
+        let tx = offset_x + mk.x * fit_scale;
+        let ty = offset_y + mk.y * fit_scale;
+
+        min_x = min_x.min(tx);
+        max_x = max_x.max(tx);
+        min_y = min_y.min(ty);
+        max_y = max_y.max(ty);
+
+        let cross = brush_kfs
+            .get(idx)
+            .and_then(|bk| {
+                let raw = bk.size * fit_scale;
+                (raw > 0.0).then_some(raw)
+            })
+            .unwrap_or(cross_default);
+
+        let (size, pos) = match config.sweep_axis {
+            SweepAxis::Horizontal => (
+                [max_x - min_x, cross],
+                [(min_x + max_x) * 0.5, (start_y + ty) * 0.5, 0.0],
+            ),
+            SweepAxis::Vertical => (
+                [cross, max_y - min_y],
+                [(start_x + tx) * 0.5, (min_y + max_y) * 0.5, 0.0],
+            ),
+        };
+        size_keys.push((time, size));
+        pos_keys.push((time, pos));
     }
 
     Ok(MaskRevealPlan {
@@ -219,12 +275,11 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
     })
 }
 
-fn parse_target_layer_value(layer_id: &str) -> Result<Value, CompositorDomainError> {
+fn parse_target_layer_id(layer_id: &str) -> Result<u32, CompositorDomainError> {
     let trimmed = layer_id.trim();
-    let num = trimmed.parse::<u32>().map_err(|_| {
+    trimmed.parse::<u32>().map_err(|_| {
         CompositorDomainError::Validation(format!(
             "mask reveal target layer_id must be a numeric u32 id, got {layer_id:?}"
         ))
-    })?;
-    Ok(json!(num))
+    })
 }
