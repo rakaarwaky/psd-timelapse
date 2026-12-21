@@ -424,8 +424,9 @@ fn parse_brush_manifest_defaults_omitted_opacity_size_opacity() {
     )
     .expect("write manifest");
 
-    let layers = psd_compositor::utility_effectcraft_runner::parse_brush_manifest(&manifest_path)
-        .expect("parse brush manifest");
+    let layers =
+        psd_compositor::utility_effectcraft_runner::parse_brush_manifest_file(&manifest_path)
+            .expect("parse brush manifest");
     assert_eq!(layers.len(), 1);
     assert_eq!(layers[0].layer_id, "layer_1");
     assert_eq!(layers[0].motion_keyframes.len(), 1);

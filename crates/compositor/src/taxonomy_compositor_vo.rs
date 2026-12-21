@@ -518,15 +518,6 @@ pub struct CompositorCapabilityParams {
     >,
 }
 
-/// Parsed entry from `brush-manifest.json`.
-#[derive(Debug)]
-pub struct BrushLayerManifest {
-    /// Motion keyframes (`frame`, `x`, `y`, `opacity`).
-    pub motion_keyframes: Vec<MotionKeyframeVO>,
-    /// Brush keyframes (`frame`, `pressure`, `size`, `opacity`).
-    pub brush_keyframes: Vec<BrushKeyframeVO>,
-}
-
 /// Planned EffectCraft keyframe operation for the shared brush overlay layer.
 #[derive(Debug, Clone, PartialEq)]
 pub enum BrushKeyframeOp {
