@@ -631,11 +631,36 @@ impl EffectcraftSession {
             "prop.addKey" => {
                 let layer = params.get("layer").cloned().unwrap_or(Value::Null);
                 let frame = params.get("frame").cloned().unwrap_or(Value::Null);
+                let time = params.get("time").cloned().unwrap_or(Value::Null);
+                let path = params.get("path").cloned().unwrap_or(Value::Null);
                 let value = params.get("value").cloned().unwrap_or(Value::Null);
                 self.push_list_entry(
                     "keyframes",
-                    json!({"layer": layer, "frame": frame, "value": value}),
+                    json!({"layer": layer, "frame": frame, "time": time, "path": path, "value": value}),
                 );
+                json!({"ok": true})
+            }
+            "prop.toggleAnimation" => json!({"ok": true}),
+            "layer.newShape" => {
+                let next = self
+                    .state
+                    .get("shapes")
+                    .and_then(|v| v.as_array().map(|a| a.len()))
+                    .unwrap_or(0);
+                let shape_id = next as u64 + 100;
+                self.push_list_entry(
+                    "shapes",
+                    json!({
+                        "id": shape_id,
+                        "name": params.get("name").cloned().unwrap_or(Value::Null),
+                        "size": params.get("size").cloned().unwrap_or(Value::Null),
+                        "position": params.get("position").cloned().unwrap_or(Value::Null),
+                    }),
+                );
+                json!({"layer": shape_id})
+            }
+            "layer.setTrackMatte" => {
+                self.push_list_entry("track_mattes", params);
                 json!({"ok": true})
             }
             "layer.addItem" => {

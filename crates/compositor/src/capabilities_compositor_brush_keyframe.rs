@@ -10,9 +10,7 @@ use crate::contract_compositor_protocol::{
     ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
 };
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use crate::taxonomy_compositor_vo::{BrushKeyframeVO, MotionKeyframeVO};
 use crate::utility_effectcraft_runner::run_effectcraft;
-use serde_json::Value;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -66,7 +64,7 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
     ) -> Result<u32, CompositorDomainError> {
         let (fit_scale, offset_x, offset_y) = fit_transform;
         // 1) Parse brush-manifest.json
-        let brush_layers = self.parse_brush_manifest(manifest_path)?;
+        let brush_layers = crate::utility_effectcraft_runner::parse_brush_manifest(manifest_path)?;
 
         // 2) Locate brush.png in shared assets
         let brush_asset = crate::utility_effectcraft_runner::locate_brush_asset()?;
@@ -271,13 +269,4 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
             run_effectcraft(ecproj_path, &["exec", cmd, "--params", &params_str])
         })
     }
-}
-
-/// Parsed entry from `brush-manifest.json`.
-#[derive(Debug)]
-pub struct BrushLayerManifest {
-    /// Motion keyframes (`frame`, `x`, `y`, `pressure`).
-    pub motion_keyframes: Vec<MotionKeyframeVO>,
-    /// Brush keyframes (`frame`, `size`, `opacity`).
-    pub brush_keyframes: Vec<BrushKeyframeVO>,
 }

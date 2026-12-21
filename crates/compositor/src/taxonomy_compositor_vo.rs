@@ -43,7 +43,18 @@ pub enum SweepAxis {
     Vertical,
 }
 
-/// Config for a rounded-rectangle (capsule) mask reveal.
+/// Parsed entry from `brush-manifest.json`.
+#[derive(Debug)]
+pub struct BrushLayerManifest {
+    /// Canonical manifest layer id (e.g. `"layer_2"`).
+    pub layer_id: String,
+    /// Motion keyframes (`frame`, `x`, `y`, `pressure`).
+    pub motion_keyframes: Vec<MotionKeyframeVO>,
+    /// Brush keyframes (`frame`, `size`, `opacity`).
+    pub brush_keyframes: Vec<BrushKeyframeVO>,
+}
+
+/// Configuration for rounded-rectangle mask reveal.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RoundedRectRevealConfig {
     /// Axis along which the capsule grows.
@@ -54,6 +65,12 @@ pub struct RoundedRectRevealConfig {
     pub shape_name: String,
     /// Roundedness percentage (0..=100); 100 yields a capsule.
     pub roundedness: u8,
+    /// `(fit_scale, offset_x, offset_y)` mapping PSD coordinates into the
+    /// 1080×1920 EffectCraft composition.
+    pub fit_transform: (f64, f64, f64),
+    /// Non-zero thickness (in composition pixels) along the axis
+    /// perpendicular to `sweep_axis`.
+    pub cross_axis_size: f64,
 }
 
 impl Default for RoundedRectRevealConfig {
@@ -63,24 +80,60 @@ impl Default for RoundedRectRevealConfig {
             fps: 30.0,
             shape_name: "BrushReveal".to_owned(),
             roundedness: 100,
+            fit_transform: (1.0, 0.0, 0.0),
+            cross_axis_size: 200.0,
         }
     }
 }
 
 impl RoundedRectRevealConfig {
-    /// Validate roundedness and frame rate.
+    /// Validate roundedness, frame rate, fit transform, and cross-axis thickness.
     pub fn validate(&self) -> Result<(), String> {
         if self.roundedness > 100 {
-            return Err("Roundedness must be between 0 and 100".to_owned());
+            return Err(format!(
+                "Roundedness must be between 0 and 100, got {}",
+                self.roundedness
+            ));
         }
-        if self.fps <= 0.0 {
-            return Err("Reveal config fps must be positive".to_owned());
+        if !self.fps.is_finite() || self.fps <= 0.0 {
+            return Err(format!(
+                "Reveal config fps must be finite and positive, got {}",
+                self.fps
+            ));
         }
         if self.shape_name.trim().is_empty() {
-            return Err("Reveal shape layer name must not be empty".to_owned());
+            return Err(format!(
+                "Reveal shape layer name must not be empty, got {:?}",
+                self.shape_name
+            ));
+        }
+        if !self.cross_axis_size.is_finite() || self.cross_axis_size <= 0.0 {
+            return Err(format!(
+                "Reveal cross_axis_size must be finite and positive, got {}",
+                self.cross_axis_size
+            ));
+        }
+        let (scale, off_x, off_y) = self.fit_transform;
+        if !scale.is_finite() || scale <= 0.0 || !off_x.is_finite() || !off_y.is_finite() {
+            return Err(format!(
+                "Reveal fit_transform must have finite values and positive scale, got ({scale}, {off_x}, {off_y})"
+            ));
         }
         Ok(())
     }
+}
+
+/// Precomputed keyframe plan for a rounded-rectangle capsule mask reveal.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MaskRevealPlan {
+    /// Initial center position `[x, y]` of the shape layer in composition space.
+    pub initial_pos: [f64; 2],
+    /// Initial `[width, height]` of the capsule (zero sweep, non-zero cross-axis).
+    pub initial_size: [f64; 2],
+    /// Timed `contents/group/contents/rect/size` keyframes `(time_sec, [w, h])`.
+    pub size_keys: Vec<(f64, [f64; 2])>,
+    /// Timed `transform/position` midpoint keyframes `(time_sec, [x, y, 0.0])`.
+    pub pos_keys: Vec<(f64, [f64; 3])>,
 }
 
 // ── CanvasMapping ────────────────────────────────────────────────────────────
@@ -458,6 +511,10 @@ pub struct CompositorCapabilityParams {
     /// EffectCraft drag keyframe protocol.
     pub ec_drag: std::sync::Arc<
         dyn crate::contract_compositor_protocol::ICompositorEffectcraftDragKeyframeProtocol,
+    >,
+    /// EffectCraft mask reveal protocol.
+    pub ec_mask_reveal: std::sync::Arc<
+        dyn crate::contract_compositor_protocol::ICompositorEffectcraftMaskRevealProtocol,
     >,
 }
 

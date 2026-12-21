@@ -82,10 +82,17 @@ fn render_response(response: JobResponseVO) {
             }
         }
         JobResponseVO::JobStatus(progress) => {
-            eprintln!(
-                "job {}  stage={}  progress={}%",
-                progress.job_id, progress.stage.0, progress.percent
-            );
+            if progress.message.is_empty() {
+                eprintln!(
+                    "job {}  stage={}  progress={}%",
+                    progress.job_id, progress.stage.0, progress.percent
+                );
+            } else {
+                eprintln!(
+                    "job {}  stage={}  progress={}%  ({})",
+                    progress.job_id, progress.stage.0, progress.percent, progress.message
+                );
+            }
         }
         JobResponseVO::Cancelled(item) => {
             eprintln!(
@@ -243,6 +250,13 @@ fn verb_usage(verb: &str) -> &'static str {
         "render" => concat!(
             "job render <job_id> [--format mp4|png]\n\n",
             "Renders a queued job via effectcraft-cli.\n",
+            "Precondition:\n",
+            "  Requires <output_dir>/psd-timelapse.ecproj, where <output_dir> is the\n",
+            "  parent directory of the `output:` path printed by `job run`\n",
+            "  (default ~/.local/share/psd-timelapse/<stem>-<ts>/).\n",
+            "  Generate it with `psd-timelapse debug compositor <input.psd>` (which\n",
+            "  writes <psd_dir>/.psd-timelapse-debug/psd-timelapse.ecproj) and copy\n",
+            "  that file into <output_dir>/psd-timelapse.ecproj.\n",
             "Formats:\n",
             "  mp4   H.264 MP4 video (default)\n",
             "  png   PNG frame sequence under <output_dir>/frames/",

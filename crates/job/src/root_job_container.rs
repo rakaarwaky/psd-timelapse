@@ -27,7 +27,7 @@ pub fn build_job_orchestrator(config: JobConfigVO) -> JobOrchestrator {
         Arc::new(CapabilitiesJobList::new()),
         Arc::new(CapabilitiesJobStatus::new()),
         Arc::new(CapabilitiesJobCancel::new()),
-        Arc::new(CapabilitiesJobRender::with_config(&config)),
+        Arc::new(CapabilitiesJobRender::with_config(&config).with_persistence(true)),
         registry,
         config,
     )

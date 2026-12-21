@@ -1,22 +1,29 @@
 //! EffectCraft mask reveal capability.
 //!
 //! Creates a rounded-rectangle (capsule) shape layer at the brush start
-//! position and animates its size along the sweep axis so the underlying
-//! layer is revealed as the capsule grows. The capsule stays open at every
-//! already-swept point because the shape grows from its start edge.
+//! position and animates its size and midpoint position along the sweep axis
+//! so the underlying layer is revealed progressively as the capsule grows.
 //!
-//! EffectCraft shape properties used:
-//! - `layer.newShape` → create shape layer (`kind: rounded`, `roundedness: 100`)
-//! - `prop.toggleAnimation` + `prop.addKey` → keyframe `size` (width or height)
+//! EffectCraft shape commands & property paths used:
+//! - `layer.newShape` → create shape layer (`kind: rounded`, non-zero cross-axis)
+//! - `prop.toggleAnimation` + `prop.addKey` on:
+//!   - `contents/group/contents/rect/roundness`
+//!   - `contents/group/contents/rect/size` (`[width, height]`)
+//!   - `transform/position` (`[x, y, 0.0]`)
+//! - `layer.setTrackMatte` → assign shape layer as `alpha` track matte
 
 use std::path::Path;
 
-use crate::contract_compositor_protocol::ICompositorEffectcraftMaskRevealProtocol;
+use serde_json::{Value, json};
+
+use crate::contract_compositor_protocol::{
+    ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSessionProtocol,
+};
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{
-    BrushKeyframeVO, MotionKeyframeVO, RoundedRectRevealConfig, SweepAxis,
+    BrushKeyframeVO, MaskRevealPlan, MotionKeyframeVO, RoundedRectRevealConfig, SweepAxis,
 };
-use crate::utility_effectcraft_runner::run_effectcraft;
+use crate::utility_effectcraft_runner::{parse_effectcraft_layer_id, run_effectcraft};
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -34,7 +41,7 @@ impl ICompositorEffectcraftMaskRevealProtocol for CapabilitiesCompositorEffectcr
         layer: crate::taxonomy_compositor_vo::LayerTarget<'_>,
         motion_kfs: &[MotionKeyframeVO],
         brush_kfs: &[BrushKeyframeVO],
-        config: RoundedRectRevealConfig,
+        config: &RoundedRectRevealConfig,
     ) -> Result<u32, CompositorDomainError> {
         Self::apply_mask_reveal_with(layer, motion_kfs, brush_kfs, config, |cmd, params| {
             let params_str = params.to_string();
@@ -156,15 +163,6 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
                 "stroke": false,
             }),
         )?;
-        result
-            .get("layer")
-            .and_then(|v| v.as_u64())
-            .map(|id| id as u32)
-            .ok_or_else(|| {
-                CompositorDomainError::Validation(
-                    "EffectCraft layer.newShape returned no layer id".to_owned(),
-                )
-            })
     }
 
     /// Toggle animation on a property path (best-effort; `prop.addKey` still runs).
@@ -212,4 +210,21 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
         })?;
         Ok(())
     }
+
+    Ok(MaskRevealPlan {
+        initial_size,
+        initial_pos,
+        size_keys,
+        pos_keys,
+    })
+}
+
+fn parse_target_layer_value(layer_id: &str) -> Result<Value, CompositorDomainError> {
+    let trimmed = layer_id.trim();
+    let num = trimmed.parse::<u32>().map_err(|_| {
+        CompositorDomainError::Validation(format!(
+            "mask reveal target layer_id must be a numeric u32 id, got {layer_id:?}"
+        ))
+    })?;
+    Ok(json!(num))
 }

@@ -230,8 +230,8 @@ fn render_succeeds_with_fake_cli_and_marks_completed() {
 
     let script_body = format!(
         "#!/bin/sh\n\
-         if [ \"$#\" -ne 7 ]; then\n\
-           printf 'expected 7 args, got %s\\n' \"$#\" >&2\n\
+         if [ \"$#\" -ne 8 ]; then\n\
+           printf 'expected 8 args, got %s\\n' \"$#\" >&2\n\
            exit 1\n\
          fi\n\
          if [ \"$1\" != \"--project\" ] || [ \"$2\" != \"{ecproj}\" ]; then\n\
@@ -246,8 +246,8 @@ fn render_succeeds_with_fake_cli_and_marks_completed() {
            printf 'unexpected out arg: %s %s\\n' \"$4\" \"$5\" >&2\n\
            exit 1\n\
          fi\n\
-         if [ \"$6\" != \"--format\" ] || [ \"$7\" != \"h264\" ]; then\n\
-           printf 'unexpected format arg: %s %s\\n' \"$6\" \"$7\" >&2\n\
+         if [ \"$6\" != \"--format\" ] || [ \"$7\" != \"h264\" ] || [ \"$8\" != \"--progress\" ]; then\n\
+           printf 'unexpected format/progress args: %s %s %s\\n' \"$6\" \"$7\" \"$8\" >&2\n\
            exit 1\n\
          fi\n\
          printf 'fake-mp4' > \"$5\"\n\
@@ -293,8 +293,8 @@ fn render_uses_configured_video_format_override() {
 
     let script_body = format!(
         "#!/bin/sh\n\
-         if [ \"$#\" -ne 7 ]; then\n\
-           printf 'expected 7 args, got %s\\n' \"$#\" >&2\n\
+         if [ \"$#\" -ne 8 ]; then\n\
+           printf 'expected 8 args, got %s\\n' \"$#\" >&2\n\
            exit 1\n\
          fi\n\
          if [ \"$1\" != \"--project\" ] || [ \"$2\" != \"{ecproj}\" ]; then\n\
@@ -309,8 +309,8 @@ fn render_uses_configured_video_format_override() {
            printf 'unexpected out arg: %s %s\\n' \"$4\" \"$5\" >&2\n\
            exit 1\n\
          fi\n\
-         if [ \"$6\" != \"--format\" ] || [ \"$7\" != \"png\" ]; then\n\
-           printf 'expected --format png, got %s %s\\n' \"$6\" \"$7\" >&2\n\
+         if [ \"$6\" != \"--format\" ] || [ \"$7\" != \"png\" ] || [ \"$8\" != \"--progress\" ]; then\n\
+           printf 'unexpected format/progress args: %s %s %s\\n' \"$6\" \"$7\" \"$8\" >&2\n\
            exit 1\n\
          fi\n\
          printf 'png-frame' > \"${{5%.png}}_00000.png\"\n\
@@ -431,9 +431,9 @@ fn render_explicit_format_overrides_configured_video_format() {
 
     let script_body = format!(
         "#!/bin/sh\n\
-         if [ \"$#\" -ne 7 ] || [ \"$1\" != \"--project\" ] || [ \"$2\" != \"{ecproj}\" ] || \
+         if [ \"$#\" -ne 8 ] || [ \"$1\" != \"--project\" ] || [ \"$2\" != \"{ecproj}\" ] || \
             [ \"$3\" != \"render\" ] || [ \"$4\" != \"--out\" ] || [ \"$5\" != \"{out}\" ] || \
-            [ \"$6\" != \"--format\" ] || [ \"$7\" != \"h264\" ]; then\n\
+            [ \"$6\" != \"--format\" ] || [ \"$7\" != \"h264\" ] || [ \"$8\" != \"--progress\" ]; then\n\
            exit 1\n\
          fi\n\
          printf 'fake-mp4' > \"$5\"\n",
@@ -738,4 +738,149 @@ fn orchestrator_dispatches_render_request_and_requires_job_id() {
             .unwrap_or_else(|poisoned| poisoned.into_inner()),
         Some(Some("png-sequence".to_owned()))
     );
+}
+
+#[test]
+fn parse_progress_line_extracts_done_and_total() {
+    use psd_job::capabilities_job_render::parse_progress_line;
+
+    assert_eq!(
+        parse_progress_line("progress 5 100 1.2 22.8"),
+        Some((5, 100))
+    );
+    assert_eq!(parse_progress_line("progress 0 60 0.0 -"), Some((0, 60)));
+    assert_eq!(parse_progress_line("progress 0 0 0.0 -"), Some((0, 0)));
+    assert_eq!(
+        parse_progress_line("  progress   5   100  "),
+        Some((5, 100))
+    );
+    assert_eq!(parse_progress_line(""), None);
+    assert_eq!(parse_progress_line("progress"), None);
+    assert_eq!(parse_progress_line("progress 5"), None);
+    assert_eq!(parse_progress_line("progress 5 bad"), None);
+    assert_eq!(parse_progress_line("not progress"), None);
+    assert_eq!(parse_progress_line("progress bad 100"), None);
+    assert_eq!(parse_progress_line("progress -1 100"), None);
+    assert_eq!(parse_progress_line("progress 5.0 100"), None);
+    assert_eq!(
+        parse_progress_line("progress 18446744073709551616 100"),
+        None
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn render_updates_live_progress_in_registry_during_encode() {
+    let _guard = SCRIPT_EXEC_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+
+    let tmp = TempDir::new().expect("temp dir");
+    let (registry, job_id, _) = setup_queued_job(tmp.path(), true);
+    let registry = Arc::new(registry);
+    let gate_file = tmp.path().join("gate");
+
+    let script_body = format!(
+        "#!/bin/sh\n\
+         printf 'progress 50 100 1.0 1.0\\n' >&2\n\
+         i=0\n\
+         while [ ! -f \"{gate}\" ] && [ \"$i\" -lt 500 ]; do\n\
+           sleep 0.02\n\
+           i=$((i + 1))\n\
+         done\n\
+         printf 'fake-mp4' > \"$5\"\n",
+        gate = gate_file.display(),
+    );
+    let script_path =
+        write_executable_script(tmp.path(), "fake-progress-cli.sh", &script_body, 0o755);
+
+    let reg_bg = Arc::clone(&registry);
+    let exe = script_path.to_str().expect("utf8 path").to_owned();
+    let handle = std::thread::spawn(move || {
+        CapabilitiesJobRender::new().render_with_executable(&reg_bg, job_id, &exe, None)
+    });
+
+    // Poll until live progress reflects `rendering` at exact scaled 54% while child is running.
+    let mut observed: Option<JobProgressVO> = None;
+    for _ in 0..250 {
+        if let Some(run) = registry.get(&job_id)
+            && run.status == JobStatusVO::Running
+            && let Some(prog) = run.progress
+            && prog.stage.0 == "rendering"
+            && prog.percent > 10
+        {
+            observed = Some(prog);
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    fs::write(&gate_file, b"go").expect("release gate");
+
+    let run = handle
+        .join()
+        .expect("render thread")
+        .expect("render should succeed");
+    let prog = observed.expect("expected registry to reflect live rendering progress before exit");
+    assert_eq!(prog.percent, 54);
+    assert_eq!(prog.message, "rendering mp4 (50/100 frames)");
+    assert_eq!(run.status, JobStatusVO::Completed);
+}
+
+#[cfg(unix)]
+#[test]
+fn render_progress_handles_zero_total_clamping_and_non_monotonic_lines() {
+    let _guard = SCRIPT_EXEC_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+
+    let tmp = TempDir::new().expect("temp dir");
+    let (registry, job_id, _) = setup_queued_job(tmp.path(), true);
+    let registry = Arc::new(registry);
+    let gate_file = tmp.path().join("gate");
+
+    // Emit total=0 (ignored), 80/100 (81%), non-monotonic 20/100 (ignored),
+    // and done>total 200/100 (clamped to 99%).
+    let script_body = format!(
+        "#!/bin/sh\n\
+         printf 'progress 1 0 0.1 -\\n' >&2\n\
+         printf 'progress 80 100 0.5 0.1\\n' >&2\n\
+         printf 'progress 20 100 0.6 0.4\\n' >&2\n\
+         printf 'progress 200 100 0.9 0.0\\n' >&2\n\
+         i=0\n\
+         while [ ! -f \"{gate}\" ] && [ \"$i\" -lt 500 ]; do\n\
+           sleep 0.02\n\
+           i=$((i + 1))\n\
+         done\n\
+         printf 'fake-mp4' > \"$5\"\n",
+        gate = gate_file.display(),
+    );
+    let script_path = write_executable_script(tmp.path(), "fake-clamp-cli.sh", &script_body, 0o755);
+
+    let reg_bg = Arc::clone(&registry);
+    let exe = script_path.to_str().expect("utf8 path").to_owned();
+    let handle = std::thread::spawn(move || {
+        CapabilitiesJobRender::new().render_with_executable(&reg_bg, job_id, &exe, None)
+    });
+
+    let mut observed: Option<JobProgressVO> = None;
+    for _ in 0..250 {
+        if let Some(run) = registry.get(&job_id)
+            && run.status == JobStatusVO::Running
+            && let Some(prog) = run.progress
+            && prog.percent == 99
+        {
+            observed = Some(prog);
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    fs::write(&gate_file, b"go").expect("release gate");
+
+    let run = handle
+        .join()
+        .expect("render thread")
+        .expect("render should succeed");
+    let prog = observed.expect("expected clamped 99% progress before exit");
+    assert_eq!(prog.percent, 99);
+    assert_eq!(run.status, JobStatusVO::Completed);
 }
