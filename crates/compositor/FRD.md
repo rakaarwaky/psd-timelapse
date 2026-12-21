@@ -361,9 +361,51 @@
 | No address given | `connect(BridgeTcp, None, None)` | Immediate `McpStdio` fallback; no warning beyond "BridgeTcp requires addr". |
 | Invalid token (wrong HMAC) | `connect(BridgeTcp, "127.0.0.1:9877", wrong_token)` | Handshake returns `{"ok":false}`; session falls back to `McpStdio`; warning logs the handshake failure. |
 
+---
+
+### FR-COMPOSITOR-EC-010: Brush Mask Reveal
+
+**Description:** Creates a rounded-rectangle (capsule) shape layer for each brush-revealed PSD layer and attaches it as an alpha track matte (`layer.setTrackMatte`) so the target layer reveals progressively along the brush stroke instead of popping in on its `in` frame.
+
+#### Business Logic
+
+- Runs on both the `Subprocess` path (`ICompositorEffectcraftMaskRevealProtocol::apply_mask_reveal`) and the persistent `McpStdio`/`BridgeTcp`/`Fake` session path (`ICompositorEffectcraftMaskRevealProtocol::apply_mask_reveal_session`).
+- Transforms all coordinates from PSD canvas space into the 1080×1920 EffectCraft composition using `fit_transform` (`offset_x + x * fit_scale`, `offset_y + y * fit_scale`).
+- Derives `sweep_axis` (`Horizontal` or `Vertical`) and non-zero `cross_axis_size` from the layer's bounds in `scripting-manifest.json` (or `motion_keyframes` span fallback).
+- The capsule's sweep extent is always derived from `motion_keyframes` (running `[min .. max]` envelope along the sweep axis, so backtracking strokes never re-hide pixels). When `brush_keyframes` is present, `bk.size * fit_scale` (falling back to `cross_axis_size` when `<= 0.0`) modulates the cross-axis thickness per keyframe; when absent (the default upstream `brush-manifest.json` output), `cross_axis_size` is used unchanged.
+- Keyframes `contents/group/contents/rect/roundness`, `contents/group/contents/rect/size` (`[width, height]`), and `transform/position` (envelope midpoint) so the capsule grows from `start` to `current`.
+- Attaches the shape layer to the target layer via `layer.setTrackMatte` (`kind: "alpha"`).
+
+#### Edge Cases
+
+- Empty `motion_keyframes` returns a `CompositorDomainError::Validation`.
+- `RoundedRectRevealConfig::validate` rejects `roundedness > 100`, non-finite or `fps <= 0.0`, empty / whitespace `shape_name`, non-finite or `cross_axis_size <= 0.0`, and `fit_transform` with non-finite values or `scale <= 0.0` (each error names the offending value(s)).
+- A missing or non-numeric target `layer_id` returns a `CompositorDomainError::Validation`.
+- Every `effectcraft-cli` / session command error is propagated immediately (never swallowed); CLI failures report the failing subcommand, exit code, and stderr (stdout fallback).
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| Protocol | `ICompositorEffectcraftMaskRevealProtocol` |
+| Method | `apply_mask_reveal`, `apply_mask_reveal_session` |
+| Input | `.ecproj` path (or active session), target layer id, `motion_kfs`, `brush_kfs`, `RoundedRectRevealConfig` |
+| Output | Created shape layer id (`u32`) |
+| EffectCraft Commands | `layer.newShape`, `prop.toggleAnimation`, `prop.addKey`, `layer.setTrackMatte` |
+| Error | `CompositorDomainError` on validation or EffectCraft command failure |
+| Event | None |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|-----------------------|
+| `brush_keyframes` empty, `motion_keyframes` present | `build_mask_reveal_plan` / `apply_mask_reveal_session` runs | Plan succeeds; sweep grows along sweep axis with non-zero `cross_axis_size` and `fit_transform` applied. |
+| `Subprocess` or `Fake` persistent `prepare_scene` on `fixture-simple.psd` | `prepare_scene` runs | Mask reveal shapes and `alpha` track mattes are created for every brush-revealed layer. |
+| Empty `motion_keyframes` or `cross_axis_size <= 0` | `apply_mask_reveal` runs | `CompositorDomainError::Validation` returned. |
+
 ## Public Interface
 
-`psd-compositor` exposes `CompositorContainer`, `CompositorOrchestrator` (`CompositorAggregate`), `CompositorCapability` (`ICompositorProtocol`), `CapabilitiesCompositorEffectcraftSetup`, `CapabilitiesCompositorEffectcraftImporter`, `CapabilitiesCompositorEffectcraftTimeline`, `CapabilitiesCompositorEffectcraftKeyframe`, `CapabilitiesCompositorEffectcraftCamera`, `EffectcraftSession` (`ICompositorEffectcraftSessionProtocol`, including the test-only `Fake` transport behind `with_fake_transport()`), plus the reusable overlay assets `cursor.png` and `brush.png`.
+`psd-compositor` exposes `CompositorContainer`, `CompositorOrchestrator` (`CompositorAggregate`), `CompositorCapability` (`ICompositorProtocol`), `CapabilitiesCompositorEffectcraftSetup`, `CapabilitiesCompositorEffectcraftImporter`, `CapabilitiesCompositorEffectcraftTimeline`, `CapabilitiesCompositorEffectcraftKeyframe`, `CapabilitiesCompositorEffectcraftMaskReveal`, `CapabilitiesCompositorEffectcraftCamera`, `EffectcraftSession` (`ICompositorEffectcraftSessionProtocol`, including the test-only `Fake` transport behind `with_fake_transport()`), plus the reusable overlay assets `cursor.png` and `brush.png`.
 
 ## Reference
 

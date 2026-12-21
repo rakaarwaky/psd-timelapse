@@ -42,8 +42,19 @@ pub fn run_effectcraft(
         })?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let detail = if stderr.trim().is_empty() {
+            stdout.trim()
+        } else {
+            stderr.trim()
+        };
+        let cmd_label = args.iter().take(2).copied().collect::<Vec<_>>().join(" ");
+        let code = output
+            .status
+            .code()
+            .map_or_else(|| "signal".to_owned(), |c| c.to_string());
         return Err(CompositorDomainError::Validation(format!(
-            "effectcraft-cli failed: {stderr}"
+            "effectcraft-cli ({cmd_label}) failed (exit {code}): {detail}"
         )));
     }
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -319,4 +330,224 @@ pub fn session_apply_camera_manifest(
         }
     }
     Ok(())
+}
+
+/// Parse `brush-manifest.json` into typed layer entries.
+pub fn parse_brush_manifest(
+    path: &Path,
+) -> Result<Vec<crate::taxonomy_compositor_vo::BrushLayerManifest>, CompositorDomainError> {
+    use crate::taxonomy_compositor_vo::{BrushKeyframeVO, BrushLayerManifest, MotionKeyframeVO};
+
+    let content = std::fs::read_to_string(path).map_err(|e| {
+        CompositorDomainError::Validation(format!("Failed to read brush manifest: {e}"))
+    })?;
+    let value: Value = serde_json::from_str(&content).map_err(|e| {
+        CompositorDomainError::Validation(format!("Invalid brush manifest JSON: {e}"))
+    })?;
+
+    let layers = value
+        .get("brush_layers")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| {
+            CompositorDomainError::Validation("brush_layers array not found".to_owned())
+        })?
+        .iter()
+        .filter_map(|layer| {
+            let layer_id = layer
+                .get("layer_id")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_owned();
+            let motion_kfs = layer
+                .get("motion_keyframes")
+                .and_then(|v| v.as_array())?
+                .iter()
+                .filter_map(|kf| {
+                    Some(MotionKeyframeVO::new(
+                        kf.get("frame")?.as_i64()?,
+                        kf.get("x")?.as_f64()?,
+                        kf.get("y")?.as_f64()?,
+                        kf.get("opacity").and_then(|v| v.as_f64()).unwrap_or(1.0),
+                    ))
+                })
+                .collect();
+
+            let brush_kfs = layer
+                .get("brush_keyframes")
+                .and_then(|v| v.as_array())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|kf| {
+                            Some(BrushKeyframeVO::new(
+                                kf.get("frame")?.as_i64()?,
+                                kf.get("pressure").and_then(|v| v.as_f64()).unwrap_or(1.0),
+                                kf.get("size").and_then(|v| v.as_f64()).unwrap_or(100.0),
+                                kf.get("opacity").and_then(|v| v.as_f64()).unwrap_or(1.0),
+                            ))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+
+            Some(BrushLayerManifest {
+                layer_id,
+                motion_keyframes: motion_kfs,
+                brush_keyframes: brush_kfs,
+            })
+        })
+        .collect();
+
+    Ok(layers)
+}
+
+/// Parse `drag-manifest.json` and apply drag position keyframes on `session`.
+pub fn session_apply_drag_manifest(
+    session: &mut dyn crate::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol,
+    drag_manifest_path: &Path,
+    layer_mapping: &std::collections::HashMap<String, u32>,
+    fps_f64: f64,
+    fit_transform: (f64, f64, f64),
+) -> Result<(), CompositorDomainError> {
+    if !drag_manifest_path.is_file() {
+        return Ok(());
+    }
+    let (fit_scale, offset_x, offset_y) = fit_transform;
+    let content = std::fs::read_to_string(drag_manifest_path).map_err(|e| {
+        CompositorDomainError::Validation(format!("Failed to read drag manifest: {e}"))
+    })?;
+    let value: Value = serde_json::from_str(&content).map_err(|e| {
+        CompositorDomainError::Validation(format!("Invalid drag manifest JSON: {e}"))
+    })?;
+    let layers = value
+        .get("drag_layers")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| {
+            CompositorDomainError::Validation("drag_layers array not found".to_owned())
+        })?;
+    for layer in layers {
+        let layer_id = layer
+            .get("layer_id")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| {
+                CompositorDomainError::Validation("drag layer missing layer_id".to_owned())
+            })?;
+        let Some(ec_layer) = layer_mapping.get(layer_id) else {
+            return Err(CompositorDomainError::Validation(format!(
+                "drag manifest references unknown layer id: {layer_id}"
+            )));
+        };
+        let Some(kfs) = layer.get("drag_keyframes").and_then(|v| v.as_array()) else {
+            continue;
+        };
+        for kf in kfs {
+            let frame = kf.get("frame").and_then(|v| v.as_u64()).unwrap_or(0);
+            let x = offset_x + kf.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0) * fit_scale;
+            let y = offset_y + kf.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0) * fit_scale;
+            let time = frame as f64 / fps_f64;
+            session_apply_vec3_keyframe(
+                session,
+                *ec_layer,
+                "transform/position",
+                time,
+                [x, y, 0.0],
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// Derive a [`RoundedRectRevealConfig`] from `scripting-manifest.json` layer bounds
+/// (or `motion_kfs` span fallback) and the composition `fit_transform`.
+#[must_use]
+pub fn mask_reveal_config_for_layer(
+    layer_id: &str,
+    manifest_layers: &[Value],
+    motion_kfs: &[crate::taxonomy_compositor_vo::MotionKeyframeVO],
+    fps: f64,
+    fit_transform: (f64, f64, f64),
+) -> crate::taxonomy_compositor_vo::RoundedRectRevealConfig {
+    use crate::taxonomy_compositor_vo::{RoundedRectRevealConfig, SweepAxis};
+
+    let fit_scale = fit_transform.0;
+    let bounds = manifest_layers
+        .iter()
+        .find(|l| l.get("id").and_then(|v| v.as_str()) == Some(layer_id))
+        .and_then(|l| l.get("bounds"));
+    let (sweep_axis, cross_axis_size) = if let Some(b) = bounds {
+        let w = b.get("width").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let h = b.get("height").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        if w >= h {
+            (SweepAxis::Horizontal, (h * fit_scale * 1.2).max(20.0))
+        } else {
+            (SweepAxis::Vertical, (w * fit_scale * 1.2).max(20.0))
+        }
+    } else {
+        let sweep_axis = if let (Some(first), Some(last)) = (motion_kfs.first(), motion_kfs.last())
+        {
+            if (last.x - first.x).abs() >= (last.y - first.y).abs() {
+                SweepAxis::Horizontal
+            } else {
+                SweepAxis::Vertical
+            }
+        } else {
+            SweepAxis::Horizontal
+        };
+        (sweep_axis, (200.0 * fit_scale).max(20.0))
+    };
+    RoundedRectRevealConfig {
+        sweep_axis,
+        fps,
+        shape_name: format!("BrushReveal_{layer_id}"),
+        roundedness: 100,
+        fit_transform,
+        cross_axis_size,
+    }
+}
+
+/// Match an imported PSD layer (`raw_name` / `layer_name`) to its
+/// `manifest_layers` entry by name and record its canonical manifest `id`
+/// in `layer_mapping`.
+pub fn bind_manifest_layer_by_name(
+    layer_mapping: &mut std::collections::HashMap<String, u32>,
+    manifest_layers: &[serde_json::Value],
+    raw_name: &str,
+    layer_name: &str,
+    layer_id: u32,
+) {
+    for manifest_layer in manifest_layers {
+        let name_matches = manifest_layer
+            .get("name")
+            .and_then(|v| v.as_str())
+            .is_some_and(|n| n == layer_name || n == raw_name);
+        if name_matches
+            && let Some(mid) = manifest_layer
+                .get("id")
+                .and_then(|v| v.as_str())
+                .filter(|mid| !mid.is_empty())
+        {
+            layer_mapping.entry(mid.to_owned()).or_insert(layer_id);
+        }
+    }
+}
+
+/// Bind any unmapped `manifest_layers` IDs to the single synthetic layer
+/// created by the `Fake` transport's `file.import` stub.
+pub fn bind_fake_manifest_layer_fallback(
+    layer_mapping: &mut std::collections::HashMap<String, u32>,
+    manifest_layers: &[serde_json::Value],
+) {
+    let Some(&fallback_layer_id) = layer_mapping.values().next() else {
+        return;
+    };
+    for manifest_layer in manifest_layers {
+        if let Some(mid) = manifest_layer
+            .get("id")
+            .and_then(|v| v.as_str())
+            .filter(|mid| !mid.is_empty())
+        {
+            layer_mapping
+                .entry(mid.to_owned())
+                .or_insert(fallback_layer_id);
+        }
+    }
 }
