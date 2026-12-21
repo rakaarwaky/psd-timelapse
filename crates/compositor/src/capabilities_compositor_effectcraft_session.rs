@@ -457,11 +457,60 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
             layer_id.to_string(),
         ))
     }
+
+    fn import_cursor_overlay(
+        &mut self,
+    ) -> Result<crate::taxonomy_compositor_vo::LayerId, CompositorDomainError> {
+        let asset = crate::utility_effectcraft_runner::locate_cursor_asset()?;
+        self.import_overlay_asset(&asset, "cursor")
+    }
 }
 
 // ─── Block 3: Module Helpers ──────────────────────────────────────────────────
 
 impl EffectcraftSession {
+    fn import_overlay_asset(
+        &mut self,
+        asset: &std::path::Path,
+        label: &str,
+    ) -> Result<crate::taxonomy_compositor_vo::LayerId, CompositorDomainError> {
+        let res = self.exec(
+            "file.import",
+            json!({
+                "paths": [asset.display().to_string()],
+                "importAs": "footage",
+                "addToComp": false,
+            }),
+        )?;
+        let item_id = res
+            .get("items")
+            .and_then(|v| v.as_array())
+            .and_then(|a| a.first())
+            .and_then(|v| v.as_u64())
+            .ok_or_else(|| {
+                CompositorDomainError::Validation(format!(
+                    "EffectCraft {label} import returned no item id"
+                ))
+            })?;
+        let add_res = self.exec("layer.addItem", json!({"item": item_id}))?;
+        let layer_id = crate::utility_effectcraft_runner::parse_effectcraft_layer_id(&add_res)
+            .ok_or_else(|| {
+                CompositorDomainError::Validation(format!(
+                    "EffectCraft {label} layer.addItem returned no layer id"
+                ))
+            })?;
+        for switch in ["threeD", "motionBlur"] {
+            self.exec(
+                "layer.setSwitch",
+                json!({"layer": layer_id, "switch": switch, "value": true}),
+            )?;
+        }
+        let _ = self.exec("layer.rename", json!({"layer": layer_id, "name": label}));
+        Ok(crate::taxonomy_compositor_vo::LayerId::new(
+            layer_id.to_string(),
+        ))
+    }
+
     fn reopen_main_comp(&mut self, context: &str) -> Result<(), CompositorDomainError> {
         self.exec("comp.open", json!({"comp": 1})).map_err(|e| {
             CompositorDomainError::Validation(format!(

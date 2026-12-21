@@ -359,6 +359,17 @@ impl psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSession
             "1".to_owned(),
         ))
     }
+
+    fn import_cursor_overlay(
+        &mut self,
+    ) -> Result<
+        psd_compositor::taxonomy_compositor_vo::LayerId,
+        psd_compositor::taxonomy_compositor_error::CompositorDomainError,
+    > {
+        Ok(psd_compositor::taxonomy_compositor_vo::LayerId::new(
+            "2".to_owned(),
+        ))
+    }
 }
 
 #[test]
@@ -577,6 +588,7 @@ fn execute_preparation_subprocess_propagates_duration_out_sec_and_fit_transform(
         fn apply_drag_keyframes(
             &self,
             _ecproj_path: &Path,
+            _importer: &dyn ICompositorEffectcraftImporterProtocol,
             _layer_mapping: &HashMap<String, u32>,
             _manifest_path: &Path,
             _fps: f64,
@@ -1791,4 +1803,1014 @@ fn layer_target_and_payload_builders_preserve_numeric_names_and_escape_special_c
     let timing_str = session_timing_params(7, 0.25, 3.5, 10.0).to_string();
     let timing_reparsed: Value = serde_json::from_str(&timing_str).expect("valid timing JSON");
     assert_eq!(timing_reparsed["layers"], json!([7]));
+}
+
+#[test]
+fn apply_drag_keyframes_imports_cursor_and_animates_position_and_opacity() {
+    use psd_compositor::capabilities_compositor_drag_keyframe::CapabilitiesCompositorEffectcraftDragKeyframe;
+    use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftImporterProtocol;
+    use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
+    use serde_json::{Value, json};
+    use std::sync::{Arc, Mutex};
+
+    struct RecordingImporter {
+        imported: Arc<Mutex<Vec<(String, String, bool)>>>,
+    }
+    impl ICompositorEffectcraftImporterProtocol for RecordingImporter {
+        fn import_media(
+            &self,
+            _ecproj_path: &Path,
+            media_path: &Path,
+            import_as: &str,
+            add_to_comp: bool,
+        ) -> Result<u32, CompositorDomainError> {
+            self.imported.lock().unwrap().push((
+                media_path.display().to_string(),
+                import_as.to_owned(),
+                add_to_comp,
+            ));
+            Ok(42)
+        }
+        fn import_shared_assets(
+            &self,
+            _ecproj_path: &Path,
+            _assets_dir: &Path,
+        ) -> Result<HashMap<String, u32>, CompositorDomainError> {
+            Ok(HashMap::new())
+        }
+        fn import_psd_with_shared_assets(
+            &self,
+            _ecproj_path: &Path,
+            _psd_path: &Path,
+            _assets_dir: &Path,
+        ) -> Result<HashMap<String, u32>, CompositorDomainError> {
+            Ok(HashMap::new())
+        }
+        fn import_psd_layers(
+            &self,
+            _ecproj_path: &Path,
+            _psd_path: &Path,
+        ) -> Result<HashMap<String, u32>, CompositorDomainError> {
+            Ok(HashMap::new())
+        }
+    }
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let ecproj_path = dir.path().join("test.ecproj");
+    let manifest_path = dir.path().join("drag-manifest.json");
+    std::fs::write(
+        &manifest_path,
+        json!({
+            "drag_layers": [
+                {
+                    "layer_id": "layer_1",
+                    "name": "Layer 1",
+                    "source_direction": "left",
+                    "drag_keyframes": [
+                        { "frame": 10, "x": 100.0, "y": 200.0 },
+                        { "frame": 20, "x": 300.0, "y": 400.0 }
+                    ]
+                },
+                {
+                    "layer_id": "layer_2",
+                    "name": "Layer 2",
+                    "source_direction": "right",
+                    "drag_keyframes": [
+                        { "frame": 30, "x": 500.0, "y": 600.0 }
+                    ]
+                }
+            ]
+        })
+        .to_string(),
+    )
+    .expect("write drag manifest");
+
+    let mut layer_mapping = HashMap::new();
+    layer_mapping.insert("layer_1".to_owned(), 5);
+    layer_mapping.insert("layer_2".to_owned(), 6);
+
+    let imported = Arc::new(Mutex::new(Vec::new()));
+    let importer = RecordingImporter {
+        imported: Arc::clone(&imported),
+    };
+    let mut commands: Vec<(String, Value)> = Vec::new();
+    let cursor_map =
+        CapabilitiesCompositorEffectcraftDragKeyframe::apply_drag_keyframes_with_runner(
+            &ecproj_path,
+            &importer,
+            &layer_mapping,
+            &manifest_path,
+            30.0,
+            (0.5, 10.0, 20.0),
+            |_ecproj, args| {
+                let cmd = args.get(1).copied().unwrap_or_default().to_owned();
+                let params_str = args.get(3).copied().unwrap_or("{}");
+                let params: Value = serde_json::from_str(params_str).unwrap_or(Value::Null);
+                commands.push((cmd.clone(), params));
+                if cmd == "layer.addItem" {
+                    Ok(json!({"result": {"id": 99}}))
+                } else {
+                    Ok(json!({"ok": true}))
+                }
+            },
+        )
+        .expect("apply_drag_keyframes_with_runner");
+
+    assert_eq!(cursor_map.get("layer_1"), Some(&99));
+    assert_eq!(cursor_map.get("layer_2"), Some(&99));
+    let imported_guard = imported.lock().unwrap();
+    assert_eq!(imported_guard.len(), 1, "cursor.png imported once");
+    assert!(imported_guard[0].0.ends_with("cursor.png"));
+    assert_eq!(imported_guard[0].1, "footage");
+    assert!(!imported_guard[0].2);
+
+    assert!(commands.iter().any(|(cmd, p)| {
+        cmd == "layer.addItem" && p.get("item").and_then(Value::as_u64) == Some(42)
+    }));
+    assert!(commands.iter().any(|(cmd, p)| {
+        cmd == "layer.setSwitch"
+            && p.get("layer").and_then(Value::as_u64) == Some(99)
+            && p.get("switch").and_then(Value::as_str) == Some("threeD")
+            && p.get("value").and_then(Value::as_bool) == Some(true)
+    }));
+    assert!(commands.iter().any(|(cmd, p)| {
+        cmd == "layer.setSwitch"
+            && p.get("layer").and_then(Value::as_u64) == Some(99)
+            && p.get("switch").and_then(Value::as_str) == Some("motionBlur")
+            && p.get("value").and_then(Value::as_bool) == Some(true)
+    }));
+    assert!(commands.iter().any(|(cmd, p)| {
+        cmd == "layer.rename"
+            && p.get("layer").and_then(Value::as_u64) == Some(99)
+            && p.get("name").and_then(Value::as_str) == Some("cursor")
+    }));
+
+    // Target layers (5, 6) and cursor layer (99) receive fitted transform/position keyframes.
+    for (target, expected_count) in [(5_u64, 2_usize), (6_u64, 1_usize), (99_u64, 3_usize)] {
+        let pos_kfs: Vec<&Value> = commands
+            .iter()
+            .filter_map(|(cmd, p)| {
+                (cmd == "prop.addKey"
+                    && p.get("layer").and_then(Value::as_u64) == Some(target)
+                    && p.get("path").and_then(Value::as_str) == Some("transform/position"))
+                .then_some(p)
+            })
+            .collect();
+        assert_eq!(pos_kfs.len(), expected_count, "layer {target} position kfs");
+        if target == 5 || target == 99 {
+            assert!(
+                (pos_kfs[0].get("time").and_then(Value::as_f64).unwrap() - 10.0 / 30.0).abs()
+                    < 1e-9
+            );
+            assert_eq!(pos_kfs[0].get("value"), Some(&json!([60.0, 120.0, 0.0])));
+            assert!(
+                (pos_kfs[1].get("time").and_then(Value::as_f64).unwrap() - 20.0 / 30.0).abs()
+                    < 1e-9
+            );
+            assert_eq!(pos_kfs[1].get("value"), Some(&json!([160.0, 220.0, 0.0])));
+        }
+        if target == 6 {
+            assert!(
+                (pos_kfs[0].get("time").and_then(Value::as_f64).unwrap() - 30.0 / 30.0).abs()
+                    < 1e-9
+            );
+            assert_eq!(pos_kfs[0].get("value"), Some(&json!([260.0, 320.0, 0.0])));
+        }
+    }
+    // Cursor layer (99) receives opacity keyframes for window 1 [10..20] and window 2 [30..30].
+    let opacity_kfs: Vec<(f64, f64)> = commands
+        .iter()
+        .filter(|(cmd, p)| {
+            cmd == "prop.addKey"
+                && p.get("layer").and_then(Value::as_u64) == Some(99)
+                && p.get("path").and_then(Value::as_str) == Some("transform/opacity")
+        })
+        .map(|(_, p)| {
+            (
+                p.get("time").and_then(Value::as_f64).unwrap_or(-1.0),
+                p.get("value").and_then(Value::as_f64).unwrap_or(-1.0),
+            )
+        })
+        .collect();
+    assert_eq!(opacity_kfs.len(), 7);
+    assert!((opacity_kfs[0].0 - 9.0 / 30.0).abs() < 1e-9);
+    assert!((opacity_kfs[0].1 - 0.0).abs() < 1e-9);
+    assert!((opacity_kfs[1].0 - 10.0 / 30.0).abs() < 1e-9);
+    assert!((opacity_kfs[1].1 - 100.0).abs() < 1e-9);
+    assert!((opacity_kfs[2].0 - 20.0 / 30.0).abs() < 1e-9);
+    assert!((opacity_kfs[2].1 - 100.0).abs() < 1e-9);
+    assert!((opacity_kfs[3].0 - 21.0 / 30.0).abs() < 1e-9);
+    assert!((opacity_kfs[3].1 - 0.0).abs() < 1e-9);
+    assert!((opacity_kfs[4].0 - 29.0 / 30.0).abs() < 1e-9);
+    assert!((opacity_kfs[4].1 - 0.0).abs() < 1e-9);
+    assert!((opacity_kfs[5].0 - 30.0 / 30.0).abs() < 1e-9);
+    assert!((opacity_kfs[5].1 - 100.0).abs() < 1e-9);
+    assert!((opacity_kfs[6].0 - 31.0 / 30.0).abs() < 1e-9);
+    assert!((opacity_kfs[6].1 - 0.0).abs() < 1e-9);
+}
+
+#[test]
+fn apply_drag_keyframes_empty_manifest_skips_cursor_import() {
+    use psd_compositor::capabilities_compositor_drag_keyframe::CapabilitiesCompositorEffectcraftDragKeyframe;
+    use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftImporterProtocol;
+    use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
+    use serde_json::json;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct CountingImporter(AtomicUsize);
+    impl ICompositorEffectcraftImporterProtocol for CountingImporter {
+        fn import_media(
+            &self,
+            _: &Path,
+            _: &Path,
+            _: &str,
+            _: bool,
+        ) -> Result<u32, CompositorDomainError> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Ok(1)
+        }
+        fn import_shared_assets(
+            &self,
+            _: &Path,
+            _: &Path,
+        ) -> Result<HashMap<String, u32>, CompositorDomainError> {
+            Ok(HashMap::new())
+        }
+        fn import_psd_with_shared_assets(
+            &self,
+            _: &Path,
+            _: &Path,
+            _: &Path,
+        ) -> Result<HashMap<String, u32>, CompositorDomainError> {
+            Ok(HashMap::new())
+        }
+        fn import_psd_layers(
+            &self,
+            _: &Path,
+            _: &Path,
+        ) -> Result<HashMap<String, u32>, CompositorDomainError> {
+            Ok(HashMap::new())
+        }
+    }
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let ecproj = dir.path().join("test.ecproj");
+    let mut layer_mapping = HashMap::new();
+    layer_mapping.insert("layer_1".to_owned(), 5);
+
+    for payload in [
+        json!({ "drag_layers": [] }),
+        json!({ "drag_layers": [{ "layer_id": "layer_1", "drag_keyframes": [] }] }),
+    ] {
+        let manifest_path = dir.path().join("drag-manifest.json");
+        std::fs::write(&manifest_path, payload.to_string()).unwrap();
+        let importer = CountingImporter(AtomicUsize::new(0));
+        let mut runner_calls = 0_usize;
+        let map = CapabilitiesCompositorEffectcraftDragKeyframe::apply_drag_keyframes_with_runner(
+            &ecproj,
+            &importer,
+            &layer_mapping,
+            &manifest_path,
+            30.0,
+            (1.0, 0.0, 0.0),
+            |_, _| {
+                runner_calls += 1;
+                Ok(json!({}))
+            },
+        )
+        .expect("empty manifest succeeds");
+        assert!(map.is_empty());
+        assert_eq!(importer.0.load(Ordering::SeqCst), 0);
+        assert_eq!(runner_calls, 0);
+    }
+}
+
+#[test]
+fn apply_drag_keyframes_coalesces_adjacent_and_zero_start_windows() {
+    use psd_compositor::capabilities_compositor_drag_keyframe::CapabilitiesCompositorEffectcraftDragKeyframe;
+    use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftImporterProtocol;
+    use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
+    use serde_json::{Value, json};
+
+    struct OkImporter;
+    impl ICompositorEffectcraftImporterProtocol for OkImporter {
+        fn import_media(
+            &self,
+            _: &Path,
+            _: &Path,
+            _: &str,
+            _: bool,
+        ) -> Result<u32, CompositorDomainError> {
+            Ok(42)
+        }
+        fn import_shared_assets(
+            &self,
+            _: &Path,
+            _: &Path,
+        ) -> Result<HashMap<String, u32>, CompositorDomainError> {
+            Ok(HashMap::new())
+        }
+        fn import_psd_with_shared_assets(
+            &self,
+            _: &Path,
+            _: &Path,
+            _: &Path,
+        ) -> Result<HashMap<String, u32>, CompositorDomainError> {
+            Ok(HashMap::new())
+        }
+        fn import_psd_layers(
+            &self,
+            _: &Path,
+            _: &Path,
+        ) -> Result<HashMap<String, u32>, CompositorDomainError> {
+            Ok(HashMap::new())
+        }
+    }
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let ecproj = dir.path().join("test.ecproj");
+    let manifest_path = dir.path().join("drag-manifest.json");
+    // Adjacent windows [0..5] and [6..10] must coalesce into [0..10] with no frame-5 clobber.
+    std::fs::write(
+        &manifest_path,
+        json!({
+            "drag_layers": [
+                {
+                    "layer_id": "layer_1",
+                    "drag_keyframes": [
+                        { "frame": 0, "x": 10.0, "y": 10.0 },
+                        { "frame": 5, "x": 20.0, "y": 20.0 }
+                    ]
+                },
+                {
+                    "layer_id": "layer_2",
+                    "drag_keyframes": [
+                        { "frame": 6, "x": 30.0, "y": 30.0 },
+                        { "frame": 10, "x": 40.0, "y": 40.0 }
+                    ]
+                }
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
+
+    let mut layer_mapping = HashMap::new();
+    layer_mapping.insert("layer_1".to_owned(), 5);
+    layer_mapping.insert("layer_2".to_owned(), 6);
+
+    let mut commands: Vec<(String, Value)> = Vec::new();
+    CapabilitiesCompositorEffectcraftDragKeyframe::apply_drag_keyframes_with_runner(
+        &ecproj,
+        &OkImporter,
+        &layer_mapping,
+        &manifest_path,
+        30.0,
+        (1.0, 0.0, 0.0),
+        |_, args| {
+            let cmd = args.get(1).copied().unwrap_or_default().to_owned();
+            let params: Value =
+                serde_json::from_str(args.get(3).copied().unwrap_or("{}")).unwrap_or(Value::Null);
+            commands.push((cmd.clone(), params));
+            if cmd == "layer.addItem" {
+                Ok(json!({"result": {"id": 99}}))
+            } else {
+                Ok(json!({"ok": true}))
+            }
+        },
+    )
+    .expect("coalesced windows");
+
+    let opacity_kfs: Vec<(f64, f64)> = commands
+        .iter()
+        .filter(|(cmd, p)| {
+            cmd == "prop.addKey"
+                && p.get("layer").and_then(Value::as_u64) == Some(99)
+                && p.get("path").and_then(Value::as_str) == Some("transform/opacity")
+        })
+        .map(|(_, p)| {
+            (
+                p.get("time").and_then(Value::as_f64).unwrap_or(-1.0),
+                p.get("value").and_then(Value::as_f64).unwrap_or(-1.0),
+            )
+        })
+        .collect();
+    assert_eq!(opacity_kfs.len(), 3);
+    assert!((opacity_kfs[0].0 - 0.0).abs() < 1e-9);
+    assert!((opacity_kfs[0].1 - 100.0).abs() < 1e-9);
+    assert!((opacity_kfs[1].0 - 10.0 / 30.0).abs() < 1e-9);
+    assert!((opacity_kfs[1].1 - 100.0).abs() < 1e-9);
+    assert!((opacity_kfs[2].0 - 11.0 / 30.0).abs() < 1e-9);
+    assert!((opacity_kfs[2].1 - 0.0).abs() < 1e-9);
+}
+
+#[test]
+fn apply_drag_keyframes_validates_unknown_layer_and_propagates_errors() {
+    use psd_compositor::capabilities_compositor_drag_keyframe::CapabilitiesCompositorEffectcraftDragKeyframe;
+    use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftImporterProtocol;
+    use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
+    use serde_json::json;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct ConfigurableImporter {
+        calls: AtomicUsize,
+        fail: bool,
+    }
+    impl ICompositorEffectcraftImporterProtocol for ConfigurableImporter {
+        fn import_media(
+            &self,
+            _: &Path,
+            _: &Path,
+            _: &str,
+            _: bool,
+        ) -> Result<u32, CompositorDomainError> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            if self.fail {
+                Err(CompositorDomainError::Validation(
+                    "EffectCraft import returned no item ID".to_owned(),
+                ))
+            } else {
+                Ok(42)
+            }
+        }
+        fn import_shared_assets(
+            &self,
+            _: &Path,
+            _: &Path,
+        ) -> Result<HashMap<String, u32>, CompositorDomainError> {
+            Ok(HashMap::new())
+        }
+        fn import_psd_with_shared_assets(
+            &self,
+            _: &Path,
+            _: &Path,
+            _: &Path,
+        ) -> Result<HashMap<String, u32>, CompositorDomainError> {
+            Ok(HashMap::new())
+        }
+        fn import_psd_layers(
+            &self,
+            _: &Path,
+            _: &Path,
+        ) -> Result<HashMap<String, u32>, CompositorDomainError> {
+            Ok(HashMap::new())
+        }
+    }
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let ecproj = dir.path().join("test.ecproj");
+    let manifest_path = dir.path().join("drag-manifest.json");
+    let mut layer_mapping = HashMap::new();
+    layer_mapping.insert("layer_1".to_owned(), 5);
+
+    // 1. Unknown layer id fails up front before import_media is called.
+    std::fs::write(
+        &manifest_path,
+        json!({
+            "drag_layers": [
+                { "layer_id": "layer_1", "drag_keyframes": [{ "frame": 1, "x": 1.0, "y": 2.0 }] },
+                { "layer_id": "missing_layer", "drag_keyframes": [{ "frame": 2, "x": 3.0, "y": 4.0 }] }
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let importer = ConfigurableImporter {
+        calls: AtomicUsize::new(0),
+        fail: false,
+    };
+    let err = CapabilitiesCompositorEffectcraftDragKeyframe::apply_drag_keyframes_with_runner(
+        &ecproj,
+        &importer,
+        &layer_mapping,
+        &manifest_path,
+        30.0,
+        (1.0, 0.0, 0.0),
+        |_, _| Ok(json!({})),
+    )
+    .unwrap_err();
+    assert!(err.to_string().contains("unknown layer id: missing_layer"));
+    assert_eq!(importer.calls.load(Ordering::SeqCst), 0);
+
+    // 2. import_media error wraps with cursor.png context.
+    std::fs::write(
+        &manifest_path,
+        json!({
+            "drag_layers": [{ "layer_id": "layer_1", "drag_keyframes": [{ "frame": 1, "x": 1.0, "y": 2.0 }] }]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let failing_importer = ConfigurableImporter {
+        calls: AtomicUsize::new(0),
+        fail: true,
+    };
+    let err = CapabilitiesCompositorEffectcraftDragKeyframe::apply_drag_keyframes_with_runner(
+        &ecproj,
+        &failing_importer,
+        &layer_mapping,
+        &manifest_path,
+        30.0,
+        (1.0, 0.0, 0.0),
+        |_, _| Ok(json!({})),
+    )
+    .unwrap_err();
+    assert!(err.to_string().contains("cursor.png"));
+
+    // 3. layer.addItem missing id fails.
+    let ok_importer = ConfigurableImporter {
+        calls: AtomicUsize::new(0),
+        fail: false,
+    };
+    let err = CapabilitiesCompositorEffectcraftDragKeyframe::apply_drag_keyframes_with_runner(
+        &ecproj,
+        &ok_importer,
+        &layer_mapping,
+        &manifest_path,
+        30.0,
+        (1.0, 0.0, 0.0),
+        |_, _| Ok(json!({})),
+    )
+    .unwrap_err();
+    assert!(err.to_string().contains("returned no layer id"));
+
+    // 4. Invalid JSON fails.
+    std::fs::write(&manifest_path, "{not-json").unwrap();
+    let err = CapabilitiesCompositorEffectcraftDragKeyframe::apply_drag_keyframes_with_runner(
+        &ecproj,
+        &ok_importer,
+        &layer_mapping,
+        &manifest_path,
+        30.0,
+        (1.0, 0.0, 0.0),
+        |_, _| Ok(json!({})),
+    )
+    .unwrap_err();
+    assert!(err.to_string().contains("Invalid drag manifest JSON"));
+}
+
+#[test]
+fn session_apply_drag_manifest_imports_cursor_and_animates_position_and_opacity() {
+    use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
+    use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
+    use psd_compositor::taxonomy_compositor_vo::LayerId;
+    use psd_compositor::utility_effectcraft_runner::session_apply_drag_manifest;
+    use psd_shared::EffectcraftTransportConfig;
+    use serde_json::{Value, json};
+
+    #[derive(Default)]
+    struct RecordingDragSession {
+        cursor_imports: usize,
+        calls: Vec<(String, Value)>,
+    }
+    impl ICompositorEffectcraftSessionProtocol for RecordingDragSession {
+        fn connect(
+            &mut self,
+            _: EffectcraftTransportConfig,
+            _: Option<&str>,
+            _: Option<&str>,
+        ) -> Result<(), CompositorDomainError> {
+            Ok(())
+        }
+        fn exec(&mut self, command: &str, params: Value) -> Result<Value, CompositorDomainError> {
+            self.calls.push((command.to_owned(), params));
+            Ok(json!({"ok": true}))
+        }
+        fn batch(&mut self, _: Vec<(String, Value)>) -> Result<Vec<Value>, CompositorDomainError> {
+            Ok(vec![])
+        }
+        fn info(&mut self) -> Result<Value, CompositorDomainError> {
+            Ok(json!({}))
+        }
+        fn save(&mut self, _: &Path) -> Result<(), CompositorDomainError> {
+            Ok(())
+        }
+        fn close(&mut self) -> Result<(), CompositorDomainError> {
+            Ok(())
+        }
+        fn restore_layer_anchor(
+            &mut self,
+            _: u64,
+            _: usize,
+            _: u32,
+        ) -> Result<(), CompositorDomainError> {
+            Ok(())
+        }
+        fn import_brush_overlay(&mut self) -> Result<LayerId, CompositorDomainError> {
+            Ok(LayerId::new("1".to_owned()))
+        }
+        fn import_cursor_overlay(&mut self) -> Result<LayerId, CompositorDomainError> {
+            self.cursor_imports += 1;
+            Ok(LayerId::new("88".to_owned()))
+        }
+    }
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let manifest_path = dir.path().join("drag-manifest.json");
+    std::fs::write(
+        &manifest_path,
+        json!({
+            "drag_layers": [
+                {
+                    "layer_id": "layer_1",
+                    "drag_keyframes": [
+                        { "frame": 0, "x": 10.0, "y": 20.0 },
+                        { "frame": 5, "x": 50.0, "y": 60.0 }
+                    ]
+                },
+                {
+                    "layer_id": "layer_2",
+                    "drag_keyframes": [
+                        { "frame": 10, "x": 100.0, "y": 120.0 }
+                    ]
+                }
+            ]
+        })
+        .to_string(),
+    )
+    .expect("write drag manifest");
+
+    let mut layer_mapping = HashMap::new();
+    layer_mapping.insert("layer_1".to_owned(), 3);
+    layer_mapping.insert("layer_2".to_owned(), 4);
+
+    let mut session = RecordingDragSession::default();
+    session_apply_drag_manifest(
+        &mut session,
+        &layer_mapping,
+        &manifest_path,
+        30.0,
+        (0.5, 10.0, 20.0),
+    )
+    .expect("session_apply_drag_manifest");
+
+    assert_eq!(session.cursor_imports, 1, "cursor overlay imported once");
+
+    for (layer, expected_positions) in [
+        (
+            3_u64,
+            vec![
+                (0.0, json!([15.0, 30.0, 0.0])),
+                (5.0 / 30.0, json!([35.0, 50.0, 0.0])),
+            ],
+        ),
+        (4_u64, vec![(10.0 / 30.0, json!([60.0, 80.0, 0.0]))]),
+        (
+            88_u64,
+            vec![
+                (0.0, json!([15.0, 30.0, 0.0])),
+                (5.0 / 30.0, json!([35.0, 50.0, 0.0])),
+                (10.0 / 30.0, json!([60.0, 80.0, 0.0])),
+            ],
+        ),
+    ] {
+        let pos_kfs: Vec<(f64, &Value)> = session
+            .calls
+            .iter()
+            .filter(|(cmd, p)| {
+                cmd == "prop.addKey"
+                    && p.get("layer").and_then(Value::as_u64) == Some(layer)
+                    && p.get("path").and_then(Value::as_str) == Some("transform/position")
+            })
+            .map(|(_, p)| {
+                (
+                    p.get("time").and_then(Value::as_f64).unwrap_or(-1.0),
+                    p.get("value").unwrap(),
+                )
+            })
+            .collect();
+        assert_eq!(pos_kfs.len(), expected_positions.len(), "layer {layer}");
+        for ((actual_t, actual_v), (exp_t, exp_v)) in pos_kfs.iter().zip(&expected_positions) {
+            assert!((actual_t - exp_t).abs() < 1e-9);
+            assert_eq!(*actual_v, exp_v);
+        }
+    }
+
+    let cursor_opacity_kfs: Vec<(f64, f64)> = session
+        .calls
+        .iter()
+        .filter(|(cmd, p)| {
+            cmd == "prop.addKey"
+                && p.get("layer").and_then(Value::as_u64) == Some(88)
+                && p.get("path").and_then(Value::as_str) == Some("transform/opacity")
+        })
+        .map(|(_, p)| {
+            (
+                p.get("time").and_then(Value::as_f64).unwrap_or(-1.0),
+                p.get("value").and_then(Value::as_f64).unwrap_or(-1.0),
+            )
+        })
+        .collect();
+    // Window 1 [0..5]: 0->100, 5->100, 6->0 (no negative pre-frame since first_frame == 0).
+    // Window 2 [10..10]: 9->0, 10->100, 11->0.
+    assert_eq!(cursor_opacity_kfs.len(), 6);
+    assert!((cursor_opacity_kfs[0].0 - 0.0).abs() < 1e-9);
+    assert!((cursor_opacity_kfs[0].1 - 100.0).abs() < 1e-9);
+    assert!((cursor_opacity_kfs[1].0 - 5.0 / 30.0).abs() < 1e-9);
+    assert!((cursor_opacity_kfs[1].1 - 100.0).abs() < 1e-9);
+    assert!((cursor_opacity_kfs[2].0 - 6.0 / 30.0).abs() < 1e-9);
+    assert!((cursor_opacity_kfs[2].1 - 0.0).abs() < 1e-9);
+    assert!((cursor_opacity_kfs[3].0 - 9.0 / 30.0).abs() < 1e-9);
+    assert!((cursor_opacity_kfs[3].1 - 0.0).abs() < 1e-9);
+    assert!((cursor_opacity_kfs[4].0 - 10.0 / 30.0).abs() < 1e-9);
+    assert!((cursor_opacity_kfs[4].1 - 100.0).abs() < 1e-9);
+    assert!((cursor_opacity_kfs[5].0 - 11.0 / 30.0).abs() < 1e-9);
+    assert!((cursor_opacity_kfs[5].1 - 0.0).abs() < 1e-9);
+}
+
+#[test]
+fn session_apply_drag_manifest_handles_missing_empty_and_coalesced_windows() {
+    use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
+    use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
+    use psd_compositor::taxonomy_compositor_vo::LayerId;
+    use psd_compositor::utility_effectcraft_runner::session_apply_drag_manifest;
+    use psd_shared::EffectcraftTransportConfig;
+    use serde_json::{Value, json};
+
+    #[derive(Default)]
+    struct RecordingDragSession {
+        cursor_imports: usize,
+        calls: Vec<(String, Value)>,
+    }
+    impl ICompositorEffectcraftSessionProtocol for RecordingDragSession {
+        fn connect(
+            &mut self,
+            _: EffectcraftTransportConfig,
+            _: Option<&str>,
+            _: Option<&str>,
+        ) -> Result<(), CompositorDomainError> {
+            Ok(())
+        }
+        fn exec(&mut self, command: &str, params: Value) -> Result<Value, CompositorDomainError> {
+            self.calls.push((command.to_owned(), params));
+            Ok(json!({"ok": true}))
+        }
+        fn batch(&mut self, _: Vec<(String, Value)>) -> Result<Vec<Value>, CompositorDomainError> {
+            Ok(vec![])
+        }
+        fn info(&mut self) -> Result<Value, CompositorDomainError> {
+            Ok(json!({}))
+        }
+        fn save(&mut self, _: &Path) -> Result<(), CompositorDomainError> {
+            Ok(())
+        }
+        fn close(&mut self) -> Result<(), CompositorDomainError> {
+            Ok(())
+        }
+        fn restore_layer_anchor(
+            &mut self,
+            _: u64,
+            _: usize,
+            _: u32,
+        ) -> Result<(), CompositorDomainError> {
+            Ok(())
+        }
+        fn import_brush_overlay(&mut self) -> Result<LayerId, CompositorDomainError> {
+            Ok(LayerId::new("1".to_owned()))
+        }
+        fn import_cursor_overlay(&mut self) -> Result<LayerId, CompositorDomainError> {
+            self.cursor_imports += 1;
+            Ok(LayerId::new("88".to_owned()))
+        }
+    }
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let mut layer_mapping = HashMap::new();
+    layer_mapping.insert("layer_1".to_owned(), 3);
+    layer_mapping.insert("layer_2".to_owned(), 4);
+
+    // 1. Missing manifest file -> no-op.
+    let mut session = RecordingDragSession::default();
+    session_apply_drag_manifest(
+        &mut session,
+        &layer_mapping,
+        &dir.path().join("does-not-exist.json"),
+        30.0,
+        (1.0, 0.0, 0.0),
+    )
+    .expect("missing manifest succeeds");
+    assert_eq!(session.cursor_imports, 0);
+    assert!(session.calls.is_empty());
+
+    // 2. Empty drag_layers -> no-op.
+    let manifest_path = dir.path().join("drag-manifest.json");
+    std::fs::write(&manifest_path, json!({ "drag_layers": [] }).to_string()).unwrap();
+    session_apply_drag_manifest(
+        &mut session,
+        &layer_mapping,
+        &manifest_path,
+        30.0,
+        (1.0, 0.0, 0.0),
+    )
+    .expect("empty drag_layers succeeds");
+    assert_eq!(session.cursor_imports, 0);
+
+    // 3. Overlapping windows [2..6] and [4..9] coalesce into [2..9].
+    std::fs::write(
+        &manifest_path,
+        json!({
+            "drag_layers": [
+                {
+                    "layer_id": "layer_1",
+                    "drag_keyframes": [
+                        { "frame": 2, "x": 1.0, "y": 1.0 },
+                        { "frame": 6, "x": 2.0, "y": 2.0 }
+                    ]
+                },
+                {
+                    "layer_id": "layer_2",
+                    "drag_keyframes": [
+                        { "frame": 4, "x": 3.0, "y": 3.0 },
+                        { "frame": 9, "x": 4.0, "y": 4.0 }
+                    ]
+                }
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    session_apply_drag_manifest(
+        &mut session,
+        &layer_mapping,
+        &manifest_path,
+        30.0,
+        (1.0, 0.0, 0.0),
+    )
+    .expect("overlapping windows");
+    let opacity_kfs: Vec<(f64, f64)> = session
+        .calls
+        .iter()
+        .filter(|(cmd, p)| {
+            cmd == "prop.addKey"
+                && p.get("layer").and_then(Value::as_u64) == Some(88)
+                && p.get("path").and_then(Value::as_str) == Some("transform/opacity")
+        })
+        .map(|(_, p)| {
+            (
+                p.get("time").and_then(Value::as_f64).unwrap_or(-1.0),
+                p.get("value").and_then(Value::as_f64).unwrap_or(-1.0),
+            )
+        })
+        .collect();
+    assert_eq!(opacity_kfs.len(), 4);
+    assert!((opacity_kfs[0].0 - 1.0 / 30.0).abs() < 1e-9);
+    assert!((opacity_kfs[0].1 - 0.0).abs() < 1e-9);
+    assert!((opacity_kfs[1].0 - 2.0 / 30.0).abs() < 1e-9);
+    assert!((opacity_kfs[1].1 - 100.0).abs() < 1e-9);
+    assert!((opacity_kfs[2].0 - 9.0 / 30.0).abs() < 1e-9);
+    assert!((opacity_kfs[2].1 - 100.0).abs() < 1e-9);
+    assert!((opacity_kfs[3].0 - 10.0 / 30.0).abs() < 1e-9);
+    assert!((opacity_kfs[3].1 - 0.0).abs() < 1e-9);
+}
+
+#[test]
+fn session_apply_drag_manifest_validates_strictly_and_propagates_errors() {
+    use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
+    use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
+    use psd_compositor::taxonomy_compositor_vo::LayerId;
+    use psd_compositor::utility_effectcraft_runner::session_apply_drag_manifest;
+    use psd_shared::EffectcraftTransportConfig;
+    use serde_json::{Value, json};
+
+    struct ConfigurableSession {
+        cursor_imports: usize,
+        cursor_id: Result<String, String>,
+    }
+    impl ICompositorEffectcraftSessionProtocol for ConfigurableSession {
+        fn connect(
+            &mut self,
+            _: EffectcraftTransportConfig,
+            _: Option<&str>,
+            _: Option<&str>,
+        ) -> Result<(), CompositorDomainError> {
+            Ok(())
+        }
+        fn exec(&mut self, _: &str, _: Value) -> Result<Value, CompositorDomainError> {
+            Ok(json!({"ok": true}))
+        }
+        fn batch(&mut self, _: Vec<(String, Value)>) -> Result<Vec<Value>, CompositorDomainError> {
+            Ok(vec![])
+        }
+        fn info(&mut self) -> Result<Value, CompositorDomainError> {
+            Ok(json!({}))
+        }
+        fn save(&mut self, _: &Path) -> Result<(), CompositorDomainError> {
+            Ok(())
+        }
+        fn close(&mut self) -> Result<(), CompositorDomainError> {
+            Ok(())
+        }
+        fn restore_layer_anchor(
+            &mut self,
+            _: u64,
+            _: usize,
+            _: u32,
+        ) -> Result<(), CompositorDomainError> {
+            Ok(())
+        }
+        fn import_brush_overlay(&mut self) -> Result<LayerId, CompositorDomainError> {
+            Ok(LayerId::new("1".to_owned()))
+        }
+        fn import_cursor_overlay(&mut self) -> Result<LayerId, CompositorDomainError> {
+            self.cursor_imports += 1;
+            match &self.cursor_id {
+                Ok(id) => Ok(LayerId::new(id.clone())),
+                Err(msg) => Err(CompositorDomainError::Validation(msg.clone())),
+            }
+        }
+    }
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let manifest_path = dir.path().join("drag-manifest.json");
+    let mut layer_mapping = HashMap::new();
+    layer_mapping.insert("layer_1".to_owned(), 3);
+
+    // 1. Unknown layer_id on second entry fails before import_cursor_overlay is called.
+    std::fs::write(
+        &manifest_path,
+        json!({
+            "drag_layers": [
+                { "layer_id": "layer_1", "drag_keyframes": [{ "frame": 1, "x": 1.0, "y": 2.0 }] },
+                { "layer_id": "unknown", "drag_keyframes": [{ "frame": 2, "x": 3.0, "y": 4.0 }] }
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let mut session = ConfigurableSession {
+        cursor_imports: 0,
+        cursor_id: Ok("88".to_owned()),
+    };
+    let err = session_apply_drag_manifest(
+        &mut session,
+        &layer_mapping,
+        &manifest_path,
+        30.0,
+        (1.0, 0.0, 0.0),
+    )
+    .unwrap_err();
+    assert!(err.to_string().contains("unknown layer id: unknown"));
+    assert_eq!(session.cursor_imports, 0);
+
+    // 2. Non-numeric keyframe coordinate fails strictly instead of defaulting to 0.
+    std::fs::write(
+        &manifest_path,
+        json!({
+            "drag_layers": [
+                { "layer_id": "layer_1", "drag_keyframes": [{ "frame": 1, "x": "bad", "y": 2.0 }] }
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let err = session_apply_drag_manifest(
+        &mut session,
+        &layer_mapping,
+        &manifest_path,
+        30.0,
+        (1.0, 0.0, 0.0),
+    )
+    .unwrap_err();
+    assert!(err.to_string().contains("invalid drag keyframe x"));
+    assert_eq!(session.cursor_imports, 0);
+
+    // 3. import_cursor_overlay failure propagates.
+    std::fs::write(
+        &manifest_path,
+        json!({
+            "drag_layers": [
+                { "layer_id": "layer_1", "drag_keyframes": [{ "frame": 1, "x": 1.0, "y": 2.0 }] }
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let mut failing_session = ConfigurableSession {
+        cursor_imports: 0,
+        cursor_id: Err("cursor import failed".to_owned()),
+    };
+    let err = session_apply_drag_manifest(
+        &mut failing_session,
+        &layer_mapping,
+        &manifest_path,
+        30.0,
+        (1.0, 0.0, 0.0),
+    )
+    .unwrap_err();
+    assert!(err.to_string().contains("cursor import failed"));
+
+    // 4. Non-numeric LayerId fails to parse.
+    let mut bad_id_session = ConfigurableSession {
+        cursor_imports: 0,
+        cursor_id: Ok("not-a-u32".to_owned()),
+    };
+    let err = session_apply_drag_manifest(
+        &mut bad_id_session,
+        &layer_mapping,
+        &manifest_path,
+        30.0,
+        (1.0, 0.0, 0.0),
+    )
+    .unwrap_err();
+    assert!(err.to_string().contains("invalid cursor layer id"));
 }

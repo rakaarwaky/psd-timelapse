@@ -203,6 +203,7 @@ pub trait ICompositorEffectcraftDragKeyframeProtocol: Send + Sync {
     fn apply_drag_keyframes(
         &self,
         ecproj_path: &std::path::Path,
+        importer: &dyn ICompositorEffectcraftImporterProtocol,
         layer_mapping: &std::collections::HashMap<String, u32>,
         manifest_path: &std::path::Path,
         fps: f64,
@@ -321,6 +322,12 @@ pub trait ICompositorEffectcraftSessionProtocol: Send {
     /// Import the shared brush overlay asset and enable its 3D / motion-blur
     /// switches; returns the created layer id.
     fn import_brush_overlay(
+        &mut self,
+    ) -> Result<crate::taxonomy_compositor_vo::LayerId, CompositorDomainError>;
+
+    /// Import the shared cursor overlay asset (`cursor.png`) and enable its
+    /// 3D / motion-blur switches; returns the created layer id.
+    fn import_cursor_overlay(
         &mut self,
     ) -> Result<crate::taxonomy_compositor_vo::LayerId, CompositorDomainError>;
 }
