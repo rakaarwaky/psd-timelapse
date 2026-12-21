@@ -10,6 +10,7 @@ description = "PSD Timelapse job orchestration crate: run, list, status, and can
 psd-shared.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+signal-hook.workspace = true
 thiserror.workspace = true
 uuid.workspace = true
 

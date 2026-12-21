@@ -2,6 +2,35 @@
 
 This changelog shows the current release in full plus a summary of the previous release.
 Older releases are available as git tags.
+## [1.11.0] - 2026-12-21
+
+### Added
+
+- *(compositor)* Persistent EffectCraft integration (PRs 1–8) (#625)
+- *(job)* Add capabilities_job_render for EffectCraft MP4 output
+- *(job,cli)* Support mp4 + png-sequence formats and expose job render CLI
+
+### Fixed
+
+- *(compositor)* Fix DF-033–DF-038 dogfood issues (#631)
+
+### Other
+
+- Deduplicate CLI binary entrypoint into thin psd_cli dispatcher (#627)
+
+- Route `root_cli_main_entry.rs` directly to `psd_cli` surface handlers
+  instead of maintaining duplicated command logic in the binary entrypoint.
+- Align `surface_debug_command` stdout output (camera manifest and
+  `.ecproj` path) and path helpers with the consolidated handlers.
+- Return `0` from `run_job` on `--help`/`-h` instead of calling
+  `std::process::exit(0)` so handlers can be unit tested in-process.
+- Re-export `CliError` from `psd_cli` and add unit tests covering CLI
+  surface handlers and argument parsing.
+- Move compositor unit tests to integration test files and narrow visibility (#628)
+
+- Extract `#[cfg(test)]` modules from `src/taxonomy_*.rs` and `src/utility_*.rs` into new `tests/unit_compositor_taxonomy.rs` and `tests/unit_compositor_utility.rs`, which also verifies the public API surface used by the tests
+- Drop `pub` from crate-internal helpers no longer called across crates, including removing `locate_cursor_asset` and unused `PathBuf` imports
+- Update brush.png asset in shared crate
 ## [Unreleased]
 
 ### Added
@@ -21,12 +50,3 @@ Older releases are available as git tags.
 
 - Release tag extraction from the merged PR title now works (#615)
 
-## [1.9.0] - 2026-12-19
-
-### Added
-
-- Psd-animator merger-clean — SAFE+CAREFUL tier findings implementation (#607)
-
-### Other
-
-- Finalize Rust workspace migration (#599)

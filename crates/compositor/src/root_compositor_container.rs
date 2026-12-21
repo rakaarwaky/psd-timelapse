@@ -96,6 +96,7 @@ impl CompositorContainer {
                         ec_camera: Arc::clone(&self.effectcraft_camera),
                         ec_brush: Arc::clone(&self.effectcraft_brush_keyframe),
                         ec_drag: Arc::clone(&self.effectcraft_drag_keyframe),
+                        ec_mask_reveal: Arc::clone(&self.effectcraft_mask_reveal),
                     },
                 )
                 .with_session(session),

@@ -360,6 +360,19 @@ pub trait ICompositorEffectcraftMaskRevealProtocol: Send + Sync {
         layer_id: &str,
         motion_kfs: &[crate::taxonomy_compositor_vo::MotionKeyframeVO],
         brush_kfs: &[crate::taxonomy_compositor_vo::BrushKeyframeVO],
-        config: crate::taxonomy_compositor_vo::RoundedRectRevealConfig,
+        config: &crate::taxonomy_compositor_vo::RoundedRectRevealConfig,
+    ) -> Result<u32, CompositorDomainError>;
+
+    /// Apply rounded-rectangle mask reveal through a persistent EffectCraft session.
+    ///
+    /// # Errors
+    /// Returns [`CompositorDomainError`] when validation or any session command fails.
+    fn apply_mask_reveal_session(
+        &self,
+        session: &mut dyn ICompositorEffectcraftSessionProtocol,
+        layer_id: &str,
+        motion_kfs: &[crate::taxonomy_compositor_vo::MotionKeyframeVO],
+        brush_kfs: &[crate::taxonomy_compositor_vo::BrushKeyframeVO],
+        config: &crate::taxonomy_compositor_vo::RoundedRectRevealConfig,
     ) -> Result<u32, CompositorDomainError>;
 }
