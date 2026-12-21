@@ -44,7 +44,7 @@ use crate::taxonomy_compositor_vo::{
 };
 use crate::utility_effectcraft_runner::{
     compute_psd_fit_transform, layer_manifest_key, parse_effectcraft_layer_id,
-    session_apply_camera_manifest, session_apply_scalar_keyframe, session_apply_vec3_keyframe,
+    session_apply_brush_manifest, session_apply_camera_manifest, session_apply_vec3_keyframe,
     session_comp_new_params, session_timing_params,
 };
 
@@ -898,91 +898,12 @@ impl CompositorCapability {
                 }
             }
         }
-        if brush_manifest_path.is_file() {
-            let content = std::fs::read_to_string(brush_manifest_path).map_err(|e| {
-                CompositorDomainError::Validation(format!("Failed to read brush manifest: {e}"))
-            })?;
-            let value: Value = serde_json::from_str(&content).map_err(|e| {
-                CompositorDomainError::Validation(format!("Invalid brush manifest JSON: {e}"))
-            })?;
-            let layers = value
-                .get("brush_layers")
-                .and_then(|v| v.as_array())
-                .ok_or_else(|| {
-                    CompositorDomainError::Validation("brush_layers array not found".to_owned())
-                })?;
-            // Import the shared brush overlay once; every manifest entry
-            // keys its motion/size/opacity keyframes onto that single
-            // layer (mirrors the Subprocess path).
-            let brush_layer_vo = session.import_brush_overlay()?;
-            let brush_layer: u32 = brush_layer_vo.value.parse().map_err(|e| {
-                CompositorDomainError::Validation(format!(
-                    "invalid brush layer id '{}': {e}",
-                    brush_layer_vo.value
-                ))
-            })?;
-            for layer in layers {
-                let Some(motion_arr) = layer.get("motion_keyframes").and_then(|v| v.as_array())
-                else {
-                    continue;
-                };
-                let motion_kfs = motion_arr
-                    .iter()
-                    .filter_map(|kf| {
-                        Some((
-                            kf.get("frame")?.as_u64().unwrap_or(0),
-                            kf.get("x")?.as_f64().unwrap_or(0.0),
-                            kf.get("y")?.as_f64().unwrap_or(0.0),
-                        ))
-                    })
-                    .collect::<Vec<_>>();
-                let brush_kfs: Vec<(u64, f64, f64)> = layer
-                    .get("brush_keyframes")
-                    .and_then(|v| v.as_array())
-                    .map(|arr| {
-                        arr.iter()
-                            .filter_map(|kf| {
-                                Some((
-                                    kf.get("frame")?.as_u64().unwrap_or(0),
-                                    kf.get("size").and_then(|v| v.as_f64()).unwrap_or(100.0),
-                                    kf.get("opacity").and_then(|v| v.as_f64()).unwrap_or(1.0),
-                                ))
-                            })
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                if motion_kfs.is_empty() && brush_kfs.is_empty() {
-                    continue;
-                }
-                for (frame, x, y) in &motion_kfs {
-                    let time = *frame as f64 / fps_f64;
-                    session_apply_vec3_keyframe(
-                        session,
-                        brush_layer,
-                        "transform/position",
-                        time,
-                        [offset_x + *x * fit_scale, offset_y + *y * fit_scale, 0.0],
-                    )?;
-                }
-                for (frame, size, opacity) in &brush_kfs {
-                    let time = *frame as f64 / fps_f64;
-                    session_apply_vec3_keyframe(
-                        session,
-                        brush_layer,
-                        "transform/scale",
-                        time,
-                        [*size * fit_scale, *size * fit_scale, 100.0],
-                    )?;
-                    session_apply_scalar_keyframe(
-                        session,
-                        brush_layer,
-                        "transform/opacity",
-                        time,
-                        *opacity * 100.0,
-                    )?;
-                }
-            }
-        }
+        session_apply_brush_manifest(
+            session,
+            brush_manifest_path,
+            fps_f64,
+            (fit_scale, offset_x, offset_y),
+        )?;
 
         runner.ensure_not_cancelled()?;
 

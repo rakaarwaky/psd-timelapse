@@ -250,53 +250,100 @@ fn mcp_spawn_args_and_tool_payload_parsing() {
     ));
 }
 
+#[derive(Default)]
+struct RecordingSession {
+    calls: Vec<(String, serde_json::Value)>,
+    brush_layer_id: String,
+    import_brush_calls: usize,
+}
+
+impl RecordingSession {
+    fn with_brush_layer_id(id: &str) -> Self {
+        Self {
+            calls: Vec::new(),
+            brush_layer_id: id.to_owned(),
+            import_brush_calls: 0,
+        }
+    }
+}
+
+impl psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol
+    for RecordingSession
+{
+    fn connect(
+        &mut self,
+        _: psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig,
+        _: Option<&str>,
+        _: Option<&str>,
+    ) -> Result<(), psd_compositor::taxonomy_compositor_error::CompositorDomainError> {
+        Ok(())
+    }
+
+    fn exec(
+        &mut self,
+        command: &str,
+        params: serde_json::Value,
+    ) -> Result<serde_json::Value, psd_compositor::taxonomy_compositor_error::CompositorDomainError>
+    {
+        self.calls.push((command.to_owned(), params));
+        if command == "layer.newCamera" {
+            return Ok(serde_json::json!({"result": {"id": 7}}));
+        }
+        Ok(serde_json::json!({"ok": true}))
+    }
+
+    fn batch(
+        &mut self,
+        _: Vec<(String, serde_json::Value)>,
+    ) -> Result<
+        Vec<serde_json::Value>,
+        psd_compositor::taxonomy_compositor_error::CompositorDomainError,
+    > {
+        Ok(vec![])
+    }
+
+    fn info(
+        &mut self,
+    ) -> Result<serde_json::Value, psd_compositor::taxonomy_compositor_error::CompositorDomainError>
+    {
+        Ok(serde_json::json!({}))
+    }
+
+    fn save(
+        &mut self,
+        _: &std::path::Path,
+    ) -> Result<(), psd_compositor::taxonomy_compositor_error::CompositorDomainError> {
+        Ok(())
+    }
+
+    fn close(
+        &mut self,
+    ) -> Result<(), psd_compositor::taxonomy_compositor_error::CompositorDomainError> {
+        Ok(())
+    }
+
+    fn restore_layer_anchor(&mut self, _: u64, _: usize, _: u32) {}
+
+    fn import_brush_overlay(
+        &mut self,
+    ) -> Result<
+        psd_compositor::taxonomy_compositor_vo::LayerId,
+        psd_compositor::taxonomy_compositor_error::CompositorDomainError,
+    > {
+        self.import_brush_calls += 1;
+        let id = if self.brush_layer_id.is_empty() {
+            "1".to_owned()
+        } else {
+            self.brush_layer_id.clone()
+        };
+        Ok(psd_compositor::taxonomy_compositor_vo::LayerId::new(id))
+    }
+}
+
 #[test]
 fn session_apply_camera_manifest_maps_coordinates_and_skips_toggle_animation() {
-    use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
-    use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
-    use psd_compositor::taxonomy_compositor_vo::LayerId;
     use psd_compositor::utility_effectcraft_runner::session_apply_camera_manifest;
-    use psd_shared::EffectcraftTransportConfig;
     use serde_json::{Value, json};
-    use std::path::Path;
-
-    #[derive(Default)]
-    struct RecordingSession {
-        calls: Vec<(String, Value)>,
-    }
-    impl ICompositorEffectcraftSessionProtocol for RecordingSession {
-        fn connect(
-            &mut self,
-            _: EffectcraftTransportConfig,
-            _: Option<&str>,
-            _: Option<&str>,
-        ) -> Result<(), CompositorDomainError> {
-            Ok(())
-        }
-        fn exec(&mut self, command: &str, params: Value) -> Result<Value, CompositorDomainError> {
-            self.calls.push((command.to_owned(), params));
-            if command == "layer.newCamera" {
-                return Ok(json!({"result": {"id": 7}}));
-            }
-            Ok(json!({"ok": true}))
-        }
-        fn batch(&mut self, _: Vec<(String, Value)>) -> Result<Vec<Value>, CompositorDomainError> {
-            Ok(vec![])
-        }
-        fn info(&mut self) -> Result<Value, CompositorDomainError> {
-            Ok(json!({}))
-        }
-        fn save(&mut self, _: &Path) -> Result<(), CompositorDomainError> {
-            Ok(())
-        }
-        fn close(&mut self) -> Result<(), CompositorDomainError> {
-            Ok(())
-        }
-        fn restore_layer_anchor(&mut self, _: u64, _: usize, _: u32) {}
-        fn import_brush_overlay(&mut self) -> Result<LayerId, CompositorDomainError> {
-            Ok(LayerId::new("1".to_owned()))
-        }
-    }
 
     let dir = tempfile::tempdir().expect("tempdir");
     let manifest_path = dir.path().join("camera-manifest.json");
@@ -389,6 +436,483 @@ fn parse_brush_manifest_defaults_omitted_opacity_size_opacity() {
     assert!((layers[0].brush_keyframes[0].pressure - 1.0).abs() < 1e-9);
     assert!((layers[0].brush_keyframes[0].size - 100.0).abs() < 1e-9);
     assert!((layers[0].brush_keyframes[0].opacity - 1.0).abs() < 1e-9);
+}
+
+#[test]
+fn parse_brush_manifest_defaults_omitted_motion_opacity_without_dropping_layer() {
+    use psd_compositor::capabilities_compositor_brush_keyframe::CapabilitiesCompositorEffectcraftBrushKeyframe;
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let manifest_path = dir.path().join("brush-manifest.json");
+    std::fs::write(
+        &manifest_path,
+        serde_json::json!({
+            "brush_layers": [{
+                "layer_id": "layer_1",
+                "name": "Layer 1",
+                "motion_keyframes": [{ "frame": 12, "x": 100.0, "y": 200.0 }]
+            }]
+        })
+        .to_string(),
+    )
+    .expect("write manifest");
+
+    let layers = CapabilitiesCompositorEffectcraftBrushKeyframe::new()
+        .parse_brush_manifest(&manifest_path)
+        .expect("parse brush manifest");
+    assert_eq!(
+        layers.len(),
+        1,
+        "layer must not be dropped when opacity is omitted"
+    );
+    assert_eq!(layers[0].motion_keyframes.len(), 1);
+    assert!((layers[0].motion_keyframes[0].opacity - 1.0).abs() < 1e-9);
+    assert!(layers[0].brush_keyframes.is_empty());
+}
+
+#[test]
+fn brush_hide_opacity_frames_handles_gaps_adjacency_and_frame_zero() {
+    use psd_compositor::utility_effectcraft_runner::brush_hide_opacity_frames;
+
+    assert_eq!(brush_hide_opacity_frames(&[]), Vec::<i64>::new());
+    assert_eq!(brush_hide_opacity_frames(&[(10, 20)]), vec![0, 9, 21]);
+    assert_eq!(brush_hide_opacity_frames(&[(0, 15)]), vec![16]);
+    assert_eq!(brush_hide_opacity_frames(&[(1, 15)]), vec![0, 16]);
+    assert_eq!(brush_hide_opacity_frames(&[(0, 0)]), vec![1]);
+    assert_eq!(brush_hide_opacity_frames(&[(1, 1)]), vec![0, 2]);
+    assert_eq!(brush_hide_opacity_frames(&[(10, 10)]), vec![0, 9, 11]);
+    assert_eq!(
+        brush_hide_opacity_frames(&[(10, 20), (21, 30)]),
+        vec![0, 9, 31]
+    );
+    assert_eq!(
+        brush_hide_opacity_frames(&[(10, 20), (22, 30)]),
+        vec![0, 9, 21, 31]
+    );
+    assert_eq!(
+        brush_hide_opacity_frames(&[(10, 20), (25, 30)]),
+        vec![0, 9, 21, 24, 31]
+    );
+    // Unsorted, overlapping/nested, and reversed bounds
+    assert_eq!(
+        brush_hide_opacity_frames(&[(30, 25), (12, 18), (20, 10)]),
+        vec![0, 9, 21, 24, 31]
+    );
+    // Negative-frame windows are clamped/skipped without emitting negative indices
+    assert_eq!(brush_hide_opacity_frames(&[(-5, -2)]), Vec::<i64>::new());
+    assert_eq!(
+        brush_hide_opacity_frames(&[(-5, -2), (10, 20)]),
+        vec![0, 9, 21]
+    );
+    assert_eq!(brush_hide_opacity_frames(&[(-5, 3)]), vec![4]);
+}
+
+#[test]
+fn parse_brush_manifest_value_handles_null_non_default_empty_and_missing_fields() {
+    use psd_compositor::utility_effectcraft_runner::parse_brush_manifest_value;
+    use serde_json::json;
+
+    // Missing or non-array brush_layers returns Validation error
+    assert!(parse_brush_manifest_value(&json!({})).is_err());
+    assert!(parse_brush_manifest_value(&json!({"brush_layers": "bad"})).is_err());
+
+    let parsed = parse_brush_manifest_value(&json!({
+        "brush_layers": [
+            {
+                "motion_keyframes": [
+                    { "frame": 5, "x": 10.0, "y": 20.0, "opacity": null },
+                    { "frame": 6, "x": 12.0, "y": 22.0, "opacity": 0.4 },
+                    { "frame": 7, "x": 14.0, "y": 24.0, "opacity": 1.8 },
+                    { "frame": 8, "x": 16.0, "y": 26.0, "opacity": "bad" }
+                ],
+                "brush_keyframes": null
+            },
+            {
+                "motion_keyframes": [],
+                "brush_keyframes": []
+            },
+            {
+                "brush_keyframes": [
+                    { "frame": 12, "opacity": null, "size": 50.0 }
+                ]
+            }
+        ]
+    }))
+    .expect("parse_brush_manifest_value");
+    assert_eq!(parsed.len(), 3);
+    assert_eq!(parsed[0].motion_keyframes.len(), 4);
+    assert!((parsed[0].motion_keyframes[0].opacity - 1.0).abs() < 1e-9);
+    assert!((parsed[0].motion_keyframes[1].opacity - 0.4).abs() < 1e-9);
+    assert!((parsed[0].motion_keyframes[2].opacity - 1.0).abs() < 1e-9);
+    assert!((parsed[0].motion_keyframes[3].opacity - 1.0).abs() < 1e-9);
+    assert!(parsed[0].brush_keyframes.is_empty());
+
+    assert!(parsed[1].motion_keyframes.is_empty());
+    assert!(parsed[1].brush_keyframes.is_empty());
+
+    assert!(parsed[2].motion_keyframes.is_empty());
+    assert_eq!(parsed[2].brush_keyframes.len(), 1);
+    assert!((parsed[2].brush_keyframes[0].opacity - 1.0).abs() < 1e-9);
+    assert!((parsed[2].brush_keyframes[0].size - 50.0).abs() < 1e-9);
+}
+
+#[test]
+fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_absent() {
+    use psd_compositor::utility_effectcraft_runner::session_apply_brush_manifest;
+    use serde_json::{Value, json};
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let manifest_path = dir.path().join("brush-manifest.json");
+    std::fs::write(
+        &manifest_path,
+        json!({
+            "brush_layers": [{
+                "layer_id": "layer_1",
+                "name": "Layer 1",
+                "motion_keyframes": [
+                    { "frame": 10, "x": 100.0, "y": 200.0, "opacity": 0.8 },
+                    { "frame": 11, "x": 150.0, "y": 250.0 }
+                ]
+            }]
+        })
+        .to_string(),
+    )
+    .unwrap();
+
+    let mut session = RecordingSession::with_brush_layer_id("42");
+    session_apply_brush_manifest(&mut session, &manifest_path, 30.0, (0.72, 0.0, 420.0))
+        .expect("apply brush manifest");
+
+    assert!(
+        session
+            .calls
+            .iter()
+            .filter(|(cmd, _)| cmd == "prop.addKey")
+            .all(|(_, p)| p.get("layer").and_then(Value::as_u64) == Some(42)),
+        "all prop.addKey calls must target layer 42"
+    );
+
+    let scale_calls: Vec<&Value> = session
+        .calls
+        .iter()
+        .filter(|(cmd, p)| {
+            cmd == "prop.addKey" && p.get("path").and_then(Value::as_str) == Some("transform/scale")
+        })
+        .map(|(_, p)| p)
+        .collect();
+    assert_eq!(scale_calls.len(), 1);
+    assert_eq!(
+        scale_calls[0].get("time").and_then(Value::as_f64),
+        Some(0.0)
+    );
+    assert_eq!(
+        scale_calls[0].get("value"),
+        Some(&json!([72.0, 72.0, 100.0]))
+    );
+
+    let pos_calls: Vec<(f64, Value)> = session
+        .calls
+        .iter()
+        .filter(|(cmd, p)| {
+            cmd == "prop.addKey"
+                && p.get("path").and_then(Value::as_str) == Some("transform/position")
+        })
+        .map(|(_, p)| {
+            (
+                p.get("time").and_then(Value::as_f64).unwrap(),
+                p.get("value").cloned().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(pos_calls.len(), 2);
+    assert!((pos_calls[0].0 - 10.0 / 30.0).abs() < 1e-9);
+    assert_eq!(pos_calls[0].1, json!([72.0, 564.0, 0.0]));
+    assert!((pos_calls[1].0 - 11.0 / 30.0).abs() < 1e-9);
+    assert_eq!(pos_calls[1].1, json!([108.0, 600.0, 0.0]));
+
+    let opacity_calls: Vec<(f64, f64)> = session
+        .calls
+        .iter()
+        .filter(|(cmd, p)| {
+            cmd == "prop.addKey"
+                && p.get("path").and_then(Value::as_str) == Some("transform/opacity")
+        })
+        .map(|(_, p)| {
+            (
+                p.get("time").and_then(Value::as_f64).unwrap(),
+                p.get("value").and_then(Value::as_f64).unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(opacity_calls.len(), 5);
+    assert!((opacity_calls[0].0 - 0.0).abs() < 1e-9 && (opacity_calls[0].1 - 0.0).abs() < 1e-9);
+    assert!(
+        (opacity_calls[1].0 - 9.0 / 30.0).abs() < 1e-9 && (opacity_calls[1].1 - 0.0).abs() < 1e-9
+    );
+    assert!(
+        (opacity_calls[2].0 - 12.0 / 30.0).abs() < 1e-9 && (opacity_calls[2].1 - 0.0).abs() < 1e-9
+    );
+    assert!(
+        (opacity_calls[3].0 - 10.0 / 30.0).abs() < 1e-9 && (opacity_calls[3].1 - 80.0).abs() < 1e-9
+    );
+    assert!(
+        (opacity_calls[4].0 - 11.0 / 30.0).abs() < 1e-9
+            && (opacity_calls[4].1 - 100.0).abs() < 1e-9
+    );
+}
+
+#[test]
+fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() {
+    use psd_compositor::utility_effectcraft_runner::session_apply_brush_manifest;
+    use serde_json::{Value, json};
+
+    let dir = tempfile::tempdir().expect("tempdir");
+
+    // 1) Missing manifest file -> Ok(()) with no session calls
+    let mut session = RecordingSession::with_brush_layer_id("42");
+    session_apply_brush_manifest(
+        &mut session,
+        &dir.path().join("does-not-exist.json"),
+        30.0,
+        (1.0, 0.0, 0.0),
+    )
+    .expect("missing file is noop");
+    assert_eq!(session.import_brush_calls, 0);
+    assert!(session.calls.is_empty());
+
+    // 2) Empty brush_layers / empty keyframe arrays -> must NOT import brush.png
+    let empty_path = dir.path().join("empty.json");
+    std::fs::write(
+        &empty_path,
+        json!({ "brush_layers": [{ "motion_keyframes": [], "brush_keyframes": [] }] }).to_string(),
+    )
+    .unwrap();
+    session_apply_brush_manifest(&mut session, &empty_path, 30.0, (1.0, 0.0, 0.0))
+        .expect("empty layers ok");
+    assert_eq!(session.import_brush_calls, 0);
+    assert!(session.calls.is_empty());
+
+    // 3) brush_keyframes present: t=0.0 default scale and mk.opacity are NOT emitted; bk.size & bk.opacity ARE
+    let bk_path = dir.path().join("with_bk.json");
+    std::fs::write(
+        &bk_path,
+        json!({
+            "brush_layers": [{
+                "motion_keyframes": [{ "frame": 10, "x": 10.0, "y": 20.0, "opacity": 0.25 }],
+                "brush_keyframes": [{ "frame": 10, "size": 50.0, "opacity": 0.6 }]
+            }]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let mut bk_session = RecordingSession::with_brush_layer_id("9");
+    session_apply_brush_manifest(&mut bk_session, &bk_path, 30.0, (0.5, 10.0, 20.0))
+        .expect("with brush_keyframes");
+    assert_eq!(bk_session.import_brush_calls, 1);
+    let bk_scales: Vec<(f64, Value)> = bk_session
+        .calls
+        .iter()
+        .filter(|(_, p)| p.get("path").and_then(Value::as_str) == Some("transform/scale"))
+        .map(|(_, p)| {
+            (
+                p.get("time").and_then(Value::as_f64).unwrap(),
+                p.get("value").cloned().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(bk_scales.len(), 1);
+    assert!((bk_scales[0].0 - 10.0 / 30.0).abs() < 1e-9);
+    assert_eq!(bk_scales[0].1, json!([25.0, 25.0, 100.0]));
+    let bk_opacities: Vec<(f64, f64)> = bk_session
+        .calls
+        .iter()
+        .filter(|(_, p)| p.get("path").and_then(Value::as_str) == Some("transform/opacity"))
+        .map(|(_, p)| {
+            (
+                p.get("time").and_then(Value::as_f64).unwrap(),
+                p.get("value").and_then(Value::as_f64).unwrap(),
+            )
+        })
+        .collect();
+    // 0, 9, 11 (hide) + 10 (60.0 from bk.opacity; mk.opacity 25.0 is NOT emitted)
+    assert_eq!(bk_opacities.len(), 4);
+    assert!((bk_opacities[3].0 - 10.0 / 30.0).abs() < 1e-9);
+    assert!((bk_opacities[3].1 - 60.0).abs() < 1e-9);
+
+    // 4) Mixed layers: layer without brush_keyframes still gets default transform/scale at its start
+    let mixed_path = dir.path().join("mixed.json");
+    std::fs::write(
+        &mixed_path,
+        json!({
+            "brush_layers": [
+                {
+                    "motion_keyframes": [{ "frame": 5, "x": 1.0, "y": 2.0, "opacity": 0.5 }]
+                },
+                {
+                    "motion_keyframes": [{ "frame": 20, "x": 3.0, "y": 4.0 }],
+                    "brush_keyframes": [{ "frame": 20, "size": 40.0, "opacity": 0.9 }]
+                }
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let mut mixed_session = RecordingSession::with_brush_layer_id("11");
+    session_apply_brush_manifest(&mut mixed_session, &mixed_path, 30.0, (0.5, 0.0, 0.0))
+        .expect("mixed layers");
+    let mixed_scales: Vec<(f64, Value)> = mixed_session
+        .calls
+        .iter()
+        .filter(|(_, p)| p.get("path").and_then(Value::as_str) == Some("transform/scale"))
+        .map(|(_, p)| {
+            (
+                p.get("time").and_then(Value::as_f64).unwrap(),
+                p.get("value").cloned().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(mixed_scales.len(), 2);
+    assert!((mixed_scales[0].0 - 5.0 / 30.0).abs() < 1e-9);
+    assert_eq!(mixed_scales[0].1, json!([50.0, 50.0, 100.0]));
+    assert!((mixed_scales[1].0 - 20.0 / 30.0).abs() < 1e-9);
+    assert_eq!(mixed_scales[1].1, json!([20.0, 20.0, 100.0]));
+
+    // 5) Invalid JSON and non-numeric LayerId return Validation errors
+    let bad_json = dir.path().join("bad.json");
+    std::fs::write(&bad_json, "{not json").unwrap();
+    assert!(
+        session_apply_brush_manifest(&mut mixed_session, &bad_json, 30.0, (1.0, 0.0, 0.0)).is_err()
+    );
+
+    let mut bad_layer_session = RecordingSession::with_brush_layer_id("not-a-u32");
+    assert!(
+        session_apply_brush_manifest(&mut bad_layer_session, &bk_path, 30.0, (1.0, 0.0, 0.0))
+            .is_err()
+    );
+}
+
+#[test]
+fn subprocess_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
+    use psd_compositor::capabilities_compositor_brush_keyframe::CapabilitiesCompositorEffectcraftBrushKeyframe;
+    use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftImporterProtocol;
+    use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
+    use std::path::Path;
+
+    #[derive(Default)]
+    struct MockImporter {
+        calls: std::sync::atomic::AtomicUsize,
+    }
+    impl ICompositorEffectcraftImporterProtocol for MockImporter {
+        fn import_media(
+            &self,
+            _: &Path,
+            _: &Path,
+            _: &str,
+            _: bool,
+        ) -> Result<u32, CompositorDomainError> {
+            self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(99)
+        }
+        fn import_shared_assets(
+            &self,
+            _: &Path,
+            _: &Path,
+        ) -> Result<std::collections::HashMap<String, u32>, CompositorDomainError> {
+            Ok(std::collections::HashMap::new())
+        }
+        fn import_psd_with_shared_assets(
+            &self,
+            _: &Path,
+            _: &Path,
+            _: &Path,
+        ) -> Result<std::collections::HashMap<String, u32>, CompositorDomainError> {
+            Ok(std::collections::HashMap::new())
+        }
+        fn import_psd_layers(
+            &self,
+            _: &Path,
+            _: &Path,
+        ) -> Result<std::collections::HashMap<String, u32>, CompositorDomainError> {
+            Ok(std::collections::HashMap::new())
+        }
+    }
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let ecproj = dir.path().join("proj.ecproj");
+
+    // 1) Empty brush_layers -> returns Ok(0) without importing brush.png or invoking runner
+    let empty_manifest = dir.path().join("empty-brush.json");
+    std::fs::write(&empty_manifest, r#"{"brush_layers": []}"#).unwrap();
+    let importer = MockImporter::default();
+    let mut cmds: Vec<Vec<String>> = Vec::new();
+    let layer_id = CapabilitiesCompositorEffectcraftBrushKeyframe::new()
+        .apply_brush_keyframes_with_runner(
+            &ecproj,
+            &importer,
+            &empty_manifest,
+            30.0,
+            (0.72, 0.0, 420.0),
+            &mut |_, args| {
+                cmds.push(args.iter().map(|s| (*s).to_owned()).collect());
+                Ok(serde_json::json!({"result": {"id": 77}}))
+            },
+        )
+        .expect("empty manifest ok");
+    assert_eq!(layer_id, 0);
+    assert_eq!(importer.calls.load(std::sync::atomic::Ordering::SeqCst), 0);
+    assert!(cmds.is_empty());
+
+    // 2) Motion-only manifest -> imports brush.png, enables switches, keys scale/position/opacity
+    let manifest = dir.path().join("brush.json");
+    std::fs::write(
+        &manifest,
+        serde_json::json!({
+            "brush_layers": [{
+                "motion_keyframes": [
+                    { "frame": 10, "x": 100.0, "y": 200.0, "opacity": 0.8 },
+                    { "frame": 11, "x": 150.0, "y": 250.0 }
+                ]
+            }]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let layer_id = CapabilitiesCompositorEffectcraftBrushKeyframe::new()
+        .apply_brush_keyframes_with_runner(
+            &ecproj,
+            &importer,
+            &manifest,
+            30.0,
+            (0.72, 0.0, 420.0),
+            &mut |_, args| {
+                cmds.push(args.iter().map(|s| (*s).to_owned()).collect());
+                if args.get(1).copied() == Some("layer.addItem") {
+                    return Ok(serde_json::json!({"result": {"id": 77}}));
+                }
+                Ok(serde_json::json!({"ok": true}))
+            },
+        )
+        .expect("subprocess brush keyframes");
+    assert_eq!(layer_id, 77);
+    assert_eq!(importer.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+    assert!(cmds.iter().any(|c| {
+        c.get(1).map(String::as_str) == Some("prop.addKey")
+            && c.get(3).is_some_and(|p| {
+                p.contains("\"path\": \"transform/scale\"") && p.contains("[72,72,100]")
+            })
+    }));
+    assert!(cmds.iter().any(|c| {
+        c.get(1).map(String::as_str) == Some("prop.addKey")
+            && c.get(3).is_some_and(|p| {
+                p.contains("\"path\": \"transform/opacity\"") && p.contains("\"value\": 80")
+            })
+    }));
+    assert!(cmds.iter().any(|c| {
+        c.get(1).map(String::as_str) == Some("prop.addKey")
+            && c.get(3).is_some_and(|p| {
+                p.contains("\"path\": \"transform/opacity\"") && p.contains("\"value\": 0")
+            })
+    }));
 }
 
 #[test]

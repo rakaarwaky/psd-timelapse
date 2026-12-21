@@ -460,3 +460,35 @@ pub struct CompositorCapabilityParams {
         dyn crate::contract_compositor_protocol::ICompositorEffectcraftDragKeyframeProtocol,
     >,
 }
+
+/// Parsed entry from `brush-manifest.json`.
+#[derive(Debug)]
+pub struct BrushLayerManifest {
+    /// Motion keyframes (`frame`, `x`, `y`, `opacity`).
+    pub motion_keyframes: Vec<MotionKeyframeVO>,
+    /// Brush keyframes (`frame`, `pressure`, `size`, `opacity`).
+    pub brush_keyframes: Vec<BrushKeyframeVO>,
+}
+
+/// Planned EffectCraft keyframe operation for the shared brush overlay layer.
+#[derive(Debug, Clone, PartialEq)]
+pub enum BrushKeyframeOp {
+    /// Scalar property keyframe (`transform/opacity`).
+    Scalar {
+        /// Property path relative to the layer.
+        path: &'static str,
+        /// Keyframe time in seconds.
+        time_sec: f64,
+        /// Scalar value.
+        value: f64,
+    },
+    /// 3-component vector property keyframe (`transform/position`, `transform/scale`).
+    Vec3 {
+        /// Property path relative to the layer.
+        path: &'static str,
+        /// Keyframe time in seconds.
+        time_sec: f64,
+        /// Vector value `[x, y, z]`.
+        value: [f64; 3],
+    },
+}
