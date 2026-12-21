@@ -7,9 +7,14 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use crate::contract_compositor_protocol::ICompositorEffectcraftDragKeyframeProtocol;
+use crate::contract_compositor_protocol::{
+    ICompositorEffectcraftDragKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
+};
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use crate::utility_effectcraft_runner::run_effectcraft;
+use crate::utility_effectcraft_runner::{
+    coalesce_drag_windows, keyframe_scalar_params, keyframe_vec3_params, locate_cursor_asset,
+    parse_drag_manifest_layers, parse_effectcraft_layer_id, run_effectcraft,
+};
 use serde_json::Value;
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
@@ -18,47 +23,26 @@ use serde_json::Value;
 #[derive(Debug, Default)]
 pub struct CapabilitiesCompositorEffectcraftDragKeyframe;
 
-/// One drag layer entry parsed from the manifest.
-#[derive(Debug, Clone)]
-pub struct DragLayerEntry {
-    /// Source layer id from the manifest.
-    pub layer_id: String,
-    /// Display name.
-    pub name: String,
-    /// Direction the layer is dragged from.
-    pub source_direction: String,
-    /// Per-frame drag keyframes.
-    pub drag_keyframes: Vec<DragKeyframeEntry>,
-}
-
-/// One drag keyframe entry.
-#[derive(Debug, Clone, Copy)]
-pub struct DragKeyframeEntry {
-    /// Frame index.
-    pub frame: u64,
-    /// X offset.
-    pub x: f64,
-    /// Y offset.
-    pub y: f64,
-}
-
 // ─── Block 2: Module Contract ────────────────────────────────────────────────
 
 impl ICompositorEffectcraftDragKeyframeProtocol for CapabilitiesCompositorEffectcraftDragKeyframe {
     fn apply_drag_keyframes(
         &self,
         ecproj_path: &Path,
+        importer: &dyn ICompositorEffectcraftImporterProtocol,
         layer_mapping: &HashMap<String, u32>,
         manifest_path: &Path,
         fps: f64,
         fit_transform: (f64, f64, f64),
     ) -> Result<HashMap<String, u32>, CompositorDomainError> {
-        self.run_apply_drag_keyframes(
+        Self::apply_drag_keyframes_with_runner(
             ecproj_path,
+            importer,
             layer_mapping,
             manifest_path,
             fps,
             fit_transform,
+            run_effectcraft,
         )
     }
 }
@@ -72,152 +56,221 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
         Self
     }
 
-    /// Apply all drag keyframes from drag-manifest.json.
+    /// Apply all drag keyframes from `drag-manifest.json` using a caller-supplied
+    /// EffectCraft CLI runner.
     ///
-    /// # Arguments
-    /// * `ecproj_path` - EffectCraft project path
-    /// * `layer_mapping` - Map from PSD layer name to EffectCraft layer id
-    /// * `manifest_path` - Path to drag-manifest.json
-    /// * `fps` - Frame rate
+    /// Imports `crates/shared/assets/cursor.png` once when any drag layer has
+    /// keyframes, adds it to the active composition, enables 3D and motion-blur
+    /// switches, and keyframes both the dragged layer's `transform/position`
+    /// and the cursor overlay's `transform/position` + `transform/opacity`.
     ///
-    /// # Returns
-    /// Map from layer name to cursor overlay EffectCraft layer id
-    /// (one per drag layer, or `None` if no drag layers exist).
-    fn run_apply_drag_keyframes(
-        &self,
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the manifest is invalid, a layer
+    /// id is missing from `layer_mapping`, `cursor.png` cannot be located, or
+    /// any EffectCraft invocation fails.
+    pub fn apply_drag_keyframes_with_runner<F>(
         ecproj_path: &Path,
+        importer: &dyn ICompositorEffectcraftImporterProtocol,
         layer_mapping: &HashMap<String, u32>,
         manifest_path: &Path,
         fps: f64,
         fit_transform: (f64, f64, f64),
-    ) -> Result<HashMap<String, u32>, CompositorDomainError> {
+        mut run_ec: F,
+    ) -> Result<HashMap<String, u32>, CompositorDomainError>
+    where
+        F: FnMut(&Path, &[&str]) -> Result<Value, CompositorDomainError>,
+    {
         let (fit_scale, offset_x, offset_y) = fit_transform;
-        let drag_layers = self.parse_drag_manifest(manifest_path)?;
-        let cursor_layer_ids: HashMap<String, u32> = HashMap::new();
+        let drag_layers = parse_drag_manifest_layers(manifest_path)?;
 
-        for entry in &drag_layers {
+        // Validate every referenced layer up front before importing cursor.png.
+        let mut resolved_targets = Vec::with_capacity(drag_layers.len());
+        for entry in drag_layers {
             let target_ec_layer = layer_mapping.get(&entry.layer_id).ok_or_else(|| {
                 CompositorDomainError::Validation(format!(
                     "drag manifest references unknown layer id: {}",
                     entry.layer_id
                 ))
             })?;
+            resolved_targets.push((*target_ec_layer, entry));
+        }
+
+        let mut cursor_layer_ids: HashMap<String, u32> = HashMap::new();
+        let has_keyframes = resolved_targets
+            .iter()
+            .any(|(_, entry)| !entry.drag_keyframes.is_empty());
+        if !has_keyframes {
+            return Ok(cursor_layer_ids);
+        }
+
+        // Import cursor.png once as footage and add it above the PSD layers.
+        let cursor_asset = locate_cursor_asset()?;
+        let cursor_item_id = importer
+            .import_media(ecproj_path, &cursor_asset, "footage", false)
+            .map_err(|e| match e {
+                CompositorDomainError::Validation(msg) => {
+                    CompositorDomainError::Validation(format!("cursor.png: {msg}"))
+                }
+                other => other,
+            })?;
+        let add_params = format!("{{\"item\": {cursor_item_id}}}");
+        let add_res = run_ec(
+            ecproj_path,
+            &["exec", "layer.addItem", "--params", &add_params],
+        )?;
+        let cursor_layer_id = parse_effectcraft_layer_id(&add_res).ok_or_else(|| {
+            CompositorDomainError::Validation(
+                "EffectCraft cursor layer.addItem returned no layer id".to_owned(),
+            )
+        })?;
+        Self::enable_cursor_switches(ecproj_path, cursor_layer_id, &mut run_ec);
+
+        let mut raw_windows: Vec<(u64, u64)> = Vec::new();
+        for (target_ec_layer, entry) in resolved_targets {
+            if entry.drag_keyframes.is_empty() {
+                continue;
+            }
+            let mut min_frame = u64::MAX;
+            let mut max_frame = 0_u64;
 
             for kf in &entry.drag_keyframes {
                 let time = kf.frame as f64 / fps;
+                let pos = [
+                    offset_x + kf.x * fit_scale,
+                    offset_y + kf.y * fit_scale,
+                    0.0,
+                ];
                 // Animate the target layer position (full 2D vec3).
-                self.apply_keyframe(
+                Self::apply_keyframe_with(
                     ecproj_path,
-                    &target_ec_layer.to_string(),
+                    target_ec_layer,
                     "transform/position",
                     time,
-                    &[
-                        offset_x + kf.x * fit_scale,
-                        offset_y + kf.y * fit_scale,
-                        0.0,
-                    ],
+                    &pos,
+                    &mut run_ec,
                 )?;
+                // Animate the cursor overlay position along the same drag path.
+                Self::apply_keyframe_with(
+                    ecproj_path,
+                    cursor_layer_id,
+                    "transform/position",
+                    time,
+                    &pos,
+                    &mut run_ec,
+                )?;
+                min_frame = min_frame.min(kf.frame);
+                max_frame = max_frame.max(kf.frame);
             }
 
-            // Track the cursor overlay layer id if one exists for this layer.
-            if let Some(_cursor_id) = cursor_layer_ids.get(&entry.layer_id) {
-                // cursor overlay already keyed
-                continue;
+            raw_windows.push((min_frame, max_frame));
+            cursor_layer_ids.insert(entry.layer_id, cursor_layer_id);
+        }
+
+        for (first_frame, last_frame) in coalesce_drag_windows(&raw_windows) {
+            if first_frame > 0 {
+                Self::apply_scalar_keyframe_with(
+                    ecproj_path,
+                    cursor_layer_id,
+                    "transform/opacity",
+                    (first_frame - 1) as f64 / fps,
+                    0.0,
+                    &mut run_ec,
+                )?;
             }
+            Self::apply_scalar_keyframe_with(
+                ecproj_path,
+                cursor_layer_id,
+                "transform/opacity",
+                first_frame as f64 / fps,
+                100.0,
+                &mut run_ec,
+            )?;
+            if last_frame > first_frame {
+                Self::apply_scalar_keyframe_with(
+                    ecproj_path,
+                    cursor_layer_id,
+                    "transform/opacity",
+                    last_frame as f64 / fps,
+                    100.0,
+                    &mut run_ec,
+                )?;
+            }
+            Self::apply_scalar_keyframe_with(
+                ecproj_path,
+                cursor_layer_id,
+                "transform/opacity",
+                (last_frame + 1) as f64 / fps,
+                0.0,
+                &mut run_ec,
+            )?;
         }
 
         Ok(cursor_layer_ids)
     }
 
-    /// Parse drag-manifest.json into typed entries.
-    fn parse_drag_manifest(
-        &self,
-        path: &Path,
-    ) -> Result<Vec<DragLayerEntry>, CompositorDomainError> {
-        let content = std::fs::read_to_string(path).map_err(|e| {
-            CompositorDomainError::Validation(format!("Failed to read drag manifest: {e}"))
-        })?;
-        let value: Value = serde_json::from_str(&content).map_err(|e| {
-            CompositorDomainError::Validation(format!("Invalid drag manifest JSON: {e}"))
-        })?;
-
-        let layers = value
-            .get("drag_layers")
-            .and_then(|v| v.as_array())
-            .ok_or_else(|| {
-                CompositorDomainError::Validation("drag_layers array not found".to_owned())
-            })?
-            .iter()
-            .map(|layer| self.parse_drag_layer(layer))
-            .collect::<Result<Vec<_>, CompositorDomainError>>()?;
-
-        Ok(layers)
-    }
-
-    fn parse_drag_layer(&self, layer: &Value) -> Result<DragLayerEntry, CompositorDomainError> {
-        let layer_id = layer
-            .get("layer_id")
-            .and_then(|v| v.as_str())
-            .ok_or_else(|| {
-                CompositorDomainError::Validation("drag layer missing layer_id".to_owned())
-            })?
-            .to_owned();
-
-        let name = layer
-            .get("name")
-            .and_then(|v| v.as_str())
-            .unwrap_or_default()
-            .to_owned();
-
-        let source_direction = layer
-            .get("source_direction")
-            .and_then(|v| v.as_str())
-            .unwrap_or_default()
-            .to_owned();
-
-        let drag_keyframes = layer
-            .get("drag_keyframes")
-            .and_then(|v| v.as_array())
-            .ok_or_else(|| {
-                CompositorDomainError::Validation("drag_keyframes array not found".to_owned())
-            })?
-            .iter()
-            .map(|kf| {
-                Ok(DragKeyframeEntry {
-                    frame: kf.get("frame").and_then(|v| v.as_u64()).ok_or_else(|| {
-                        CompositorDomainError::Validation("invalid drag keyframe frame".to_owned())
-                    })?,
-                    x: kf.get("x").and_then(|v| v.as_f64()).ok_or_else(|| {
-                        CompositorDomainError::Validation("invalid drag keyframe x".to_owned())
-                    })?,
-                    y: kf.get("y").and_then(|v| v.as_f64()).ok_or_else(|| {
-                        CompositorDomainError::Validation("invalid drag keyframe y".to_owned())
-                    })?,
-                })
-            })
-            .collect::<Result<Vec<_>, CompositorDomainError>>()?;
-
-        Ok(DragLayerEntry {
-            layer_id,
-            name,
-            source_direction,
-            drag_keyframes,
-        })
-    }
-
-    fn apply_keyframe(
-        &self,
+    fn apply_keyframe_with<F>(
         ecproj_path: &Path,
-        layer_id: &str,
+        layer_id: u32,
         prop_path: &str,
         time_sec: f64,
         value: &[f64; 3],
-    ) -> Result<(), CompositorDomainError> {
-        let params = format!(
-            "{{\"layer\": {layer_id}, \"path\": \"{prop_path}\", \"time\": {time_sec}, \"value\": [{},{},{}]}}",
-            value[0], value[1], value[2]
-        );
-        let _ = run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
+        run_ec: &mut F,
+    ) -> Result<(), CompositorDomainError>
+    where
+        F: FnMut(&Path, &[&str]) -> Result<Value, CompositorDomainError>,
+    {
+        let params = keyframe_vec3_params(layer_id, prop_path, time_sec, *value).to_string();
+        let _ = run_ec(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
         Ok(())
+    }
+
+    fn apply_scalar_keyframe_with<F>(
+        ecproj_path: &Path,
+        layer_id: u32,
+        prop_path: &str,
+        time_sec: f64,
+        value: f64,
+        run_ec: &mut F,
+    ) -> Result<(), CompositorDomainError>
+    where
+        F: FnMut(&Path, &[&str]) -> Result<Value, CompositorDomainError>,
+    {
+        let params = keyframe_scalar_params(layer_id, prop_path, time_sec, value).to_string();
+        let _ = run_ec(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
+        Ok(())
+    }
+
+    fn enable_cursor_switches<F>(ecproj_path: &Path, layer_id: u32, run_ec: &mut F)
+    where
+        F: FnMut(&Path, &[&str]) -> Result<Value, CompositorDomainError>,
+    {
+        let _ = run_ec(
+            ecproj_path,
+            &[
+                "exec",
+                "layer.setSwitch",
+                "--params",
+                &format!("{{\"layer\": {layer_id}, \"switch\": \"threeD\", \"value\": true}}"),
+            ],
+        );
+        let _ = run_ec(
+            ecproj_path,
+            &[
+                "exec",
+                "layer.setSwitch",
+                "--params",
+                &format!("{{\"layer\": {layer_id}, \"switch\": \"motionBlur\", \"value\": true}}"),
+            ],
+        );
+        let _ = run_ec(
+            ecproj_path,
+            &[
+                "exec",
+                "layer.rename",
+                "--params",
+                &format!("{{\"layer\": {layer_id}, \"name\": \"cursor\"}}"),
+            ],
+        );
     }
 }
