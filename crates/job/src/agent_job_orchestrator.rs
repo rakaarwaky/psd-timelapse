@@ -42,7 +42,7 @@ impl IJobAggregate for JobOrchestrator {
                 let run = self
                     .runner
                     .run_job(&self.registry, &request, &self.config)?;
-                persistence::save_registry(&self.registry);
+                persistence::save_job_record(&self.registry, run.job_id);
                 Ok(JobResponseVO::RunCreated(run))
             }
             JobOperationVO::Render => {
@@ -54,7 +54,7 @@ impl IJobAggregate for JobOrchestrator {
                     job_id,
                     request.render_format.as_deref(),
                 );
-                persistence::save_registry(&self.registry);
+                persistence::save_job_record(&self.registry, job_id);
                 let run = result?;
                 Ok(JobResponseVO::Rendered(run))
             }
@@ -74,7 +74,7 @@ impl IJobAggregate for JobOrchestrator {
                     JobError::domain("cancel operation requires a job_id".to_owned())
                 })?;
                 let item = self.canceller.cancel_job(&self.registry, job_id)?;
-                persistence::save_registry(&self.registry);
+                persistence::save_job_record(&self.registry, job_id);
                 Ok(JobResponseVO::Cancelled(item))
             }
         }
