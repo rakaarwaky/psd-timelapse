@@ -509,7 +509,7 @@ impl CompositorCapability {
                 if let Some(ec_layer_id) = layer_mapping.get(layer_id) {
                     self.ec_timeline.apply_timeline(
                         &ecproj_path,
-                        &ec_layer_id.to_string(),
+                        crate::taxonomy_compositor_vo::LayerTarget::Id(u64::from(*ec_layer_id)),
                         start_frame as f64 / fps_f64,
                         duration_sec,
                         duration_sec,
@@ -829,20 +829,20 @@ impl CompositorCapability {
                     "EffectCraft layer.addItem returned no layer id for item {item_id}"
                 ))
             })?;
-            let _ = session.exec(
+            session.exec(
                 "layer.setSwitch",
                 json!({"layer": layer_id, "switch": "threeD", "value": true}),
-            );
-            let _ = session.exec(
+            )?;
+            session.exec(
                 "layer.setSwitch",
                 json!({"layer": layer_id, "switch": "motionBlur", "value": true}),
-            );
+            )?;
             let raw_name = &psd_layer_names[i];
             let layer_name = crate::utility_effectcraft_runner::clean_imported_layer_name(raw_name);
-            let _ = session.exec(
+            session.exec(
                 "layer.rename",
                 json!({"layer": layer_id, "name": layer_name}),
-            );
+            )?;
             layer_mapping.insert(raw_name.clone(), layer_id);
             layer_mapping.insert(layer_name.clone(), layer_id);
             let manifest_key = layer_manifest_key(raw_name);
@@ -858,8 +858,8 @@ impl CompositorCapability {
             );
             // Restore the PSD layer's anchor/position/scale from the imported
             // composition (mirrors `set_layer_anchor_from_imported` in the
-            // Subprocess importer; best-effort, unresolvable ids skipped).
-            session.restore_layer_anchor(comp_id, i, layer_id);
+            // Subprocess importer; unresolvable ids skipped, command errors propagate).
+            session.restore_layer_anchor(comp_id, i, layer_id)?;
         }
         if is_fake {
             crate::utility_effectcraft_runner::bind_fake_manifest_layer_fallback(
@@ -868,8 +868,12 @@ impl CompositorCapability {
             );
         }
         // Close the temporary imported PSD comp so openComps only holds main comp.
-        let _ = session.exec("comp.close", json!({"comp": comp_id}));
-        let _ = session.exec("comp.open", json!({"comp": 1}));
+        if let Err(e) = session.exec("comp.close", json!({"comp": comp_id})) {
+            tracing::warn!(
+                "failed to close temporary imported PSD comp {comp_id} (non-fatal, temporary composition may remain open in .ecproj): {e}"
+            );
+        }
+        session.exec("comp.open", json!({"comp": 1}))?;
 
         runner.ensure_not_cancelled()?;
 

@@ -517,3 +517,27 @@ pub struct CompositorCapabilityParams {
         dyn crate::contract_compositor_protocol::ICompositorEffectcraftMaskRevealProtocol,
     >,
 }
+
+/// Explicit EffectCraft layer target: numeric layer ID or literal layer name.
+///
+/// Separates numeric EffectCraft layer IDs from layer names at the API
+/// boundary so literal numeric layer names (such as `"007"` or `"2026"`) are
+/// never coerced into numeric JSON IDs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LayerTarget<'a> {
+    /// Numeric EffectCraft layer ID.
+    Id(u64),
+    /// Literal layer name.
+    Name(&'a str),
+}
+
+impl LayerTarget<'_> {
+    /// Convert this target to its JSON representation for EffectCraft `--params`.
+    #[must_use]
+    pub fn to_json_value(self) -> serde_json::Value {
+        match self {
+            Self::Id(id) => serde_json::Value::from(id),
+            Self::Name(name) => serde_json::Value::from(name),
+        }
+    }
+}

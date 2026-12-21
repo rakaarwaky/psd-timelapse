@@ -41,15 +41,18 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
     fn apply_camera_keyframe(
         &self,
         ecproj_path: &Path,
-        layer_id: &str,
+        layer: crate::taxonomy_compositor_vo::LayerTarget<'_>,
         prop_path: &str,
         time_sec: f64,
         value: [f64; 3],
     ) -> Result<(), CompositorDomainError> {
-        let params = format!(
-            "{{\"layer\": {layer_id}, \"path\": \"{prop_path}\", \"time\": {time_sec}, \"value\": [{}, {}, {}]}}",
-            value[0], value[1], value[2]
-        );
+        let params = serde_json::json!({
+            "layer": layer.to_json_value(),
+            "path": prop_path,
+            "time": time_sec,
+            "value": [value[0], value[1], value[2]],
+        })
+        .to_string();
         run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
         Ok(())
     }
@@ -61,6 +64,37 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
         manifest_path: &Path,
         fps: f64,
     ) -> Result<usize, CompositorDomainError> {
+        let layer_target = match camera_layer_id.value.parse::<u64>() {
+            Ok(id) => crate::taxonomy_compositor_vo::LayerTarget::Id(id),
+            Err(_) => crate::taxonomy_compositor_vo::LayerTarget::Name(&camera_layer_id.value),
+        };
+        Self::apply_camera_keyframes_with(layer_target, manifest_path, fps, |cmd, params| {
+            let params_str = params.to_string();
+            run_effectcraft(ecproj_path, &["exec", cmd, "--params", &params_str])
+        })
+    }
+}
+
+// ─── Block 3: Module Helpers ──────────────────────────────────────────────────
+
+impl CapabilitiesCompositorEffectcraftCamera {
+    /// Construct the capability.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self
+    }
+
+    /// Apply camera keyframes from `manifest_path` using an injectable
+    /// EffectCraft command executor.
+    pub fn apply_camera_keyframes_with<F>(
+        layer: crate::taxonomy_compositor_vo::LayerTarget<'_>,
+        manifest_path: &Path,
+        fps: f64,
+        mut exec_fn: F,
+    ) -> Result<usize, CompositorDomainError>
+    where
+        F: FnMut(&str, serde_json::Value) -> Result<serde_json::Value, CompositorDomainError>,
+    {
         let content = std::fs::read_to_string(manifest_path).map_err(|e| {
             CompositorDomainError::Validation(format!("Failed to read camera manifest: {e}"))
         })?;
@@ -77,7 +111,7 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
                 )
             })?;
 
-        let layer_id_str = camera_layer_id.value;
+        let layer_json = layer.to_json_value();
         let mut applied = 0usize;
 
         for entry in entries {
@@ -88,28 +122,31 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
                 let pos_val = 540.0 + pos.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0);
                 let pos_y = 960.0 + pos.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0);
                 let pos_z = -pos.get("z").and_then(|v| v.as_f64()).unwrap_or(0.0).abs();
-                self.apply_camera_keyframe(
-                    ecproj_path,
-                    &layer_id_str,
-                    "transform/position",
-                    time,
-                    [pos_val, pos_y, pos_z],
+                exec_fn(
+                    "prop.addKey",
+                    serde_json::json!({
+                        "layer": layer_json.clone(),
+                        "path": "transform/position",
+                        "time": time,
+                        "value": [pos_val, pos_y, pos_z],
+                    }),
                 )?;
             }
 
             if let Some(rot) = entry.get("rotation") {
-                let rot_x = rot.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0)
-                    * std::f64::consts::PI
-                    / 180.0;
-                let rot_y = rot.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0)
-                    * std::f64::consts::PI
-                    / 180.0;
-                self.apply_camera_keyframe(
-                    ecproj_path,
-                    &layer_id_str,
-                    "transform/orientation",
-                    time,
-                    [rot_x, rot_y, 0.0],
+                // EffectCraft `transform/orientation` is an Angle property and
+                // expects degrees, so the manifest's degree values are passed
+                // through verbatim (no radians conversion).
+                let rot_x = rot.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                let rot_y = rot.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0);
+                exec_fn(
+                    "prop.addKey",
+                    serde_json::json!({
+                        "layer": layer_json.clone(),
+                        "path": "transform/orientation",
+                        "time": time,
+                        "value": [rot_x, rot_y, 0.0],
+                    }),
                 )?;
             }
 
@@ -117,23 +154,27 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
                 let target_val = 540.0 + target.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0);
                 let target_y = 960.0 + target.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0);
                 let target_z = target.get("z").and_then(|v| v.as_f64()).unwrap_or(0.0);
-                self.apply_camera_keyframe(
-                    ecproj_path,
-                    &layer_id_str,
-                    "transform/poi",
-                    time,
-                    [target_val, target_y, target_z],
+                exec_fn(
+                    "prop.addKey",
+                    serde_json::json!({
+                        "layer": layer_json.clone(),
+                        "path": "transform/poi",
+                        "time": time,
+                        "value": [target_val, target_y, target_z],
+                    }),
                 )?;
             }
 
             if let Some(zoom) = entry.get("scale").and_then(|v| v.as_f64()) {
                 let zoom_val = 1500.0 * zoom;
-                let add_params = format!(
-                    "{{\"layer\": {layer_id_str}, \"path\": \"cameraOptions/zoom\", \"time\": {time}, \"value\": {zoom_val}}}"
-                );
-                run_effectcraft(
-                    ecproj_path,
-                    &["exec", "prop.addKey", "--params", &add_params],
+                exec_fn(
+                    "prop.addKey",
+                    serde_json::json!({
+                        "layer": layer_json.clone(),
+                        "path": "cameraOptions/zoom",
+                        "time": time,
+                        "value": zoom_val,
+                    }),
                 )?;
             }
 
@@ -141,15 +182,5 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
         }
 
         Ok(applied)
-    }
-}
-
-// ─── Block 3: Module Helpers ──────────────────────────────────────────────────
-
-impl CapabilitiesCompositorEffectcraftCamera {
-    /// Construct the capability.
-    #[must_use]
-    pub const fn new() -> Self {
-        Self
     }
 }
