@@ -44,9 +44,8 @@ use crate::taxonomy_compositor_vo::{
     ScreenSpaceTransform, SessionPreparationParams,
 };
 use crate::utility_effectcraft_runner::{
-    compute_psd_fit_transform, layer_manifest_key, mask_reveal_config_for_layer,
-    parse_brush_manifest, parse_effectcraft_layer_id, session_apply_camera_manifest,
-    session_apply_drag_manifest, session_apply_scalar_keyframe, session_apply_vec3_keyframe,
+    compute_psd_fit_transform, layer_manifest_key, parse_effectcraft_layer_id,
+    session_apply_brush_manifest, session_apply_camera_manifest, session_apply_vec3_keyframe,
     session_comp_new_params, session_timing_params,
 };
 
@@ -901,86 +900,57 @@ impl CompositorCapability {
 
         // Keyframes: drag and brush manifests (same shapes as the
         // Subprocess keyframe capabilities).
-        session_apply_drag_manifest(
-            session,
-            drag_manifest_path,
-            &layer_mapping,
-            fps_f64,
-            (fit_scale, offset_x, offset_y),
-        )?;
-        if brush_manifest_path.is_file() {
-            let brush_layers = parse_brush_manifest(brush_manifest_path)?;
-            // Import the shared brush overlay once; every manifest entry
-            // keys its motion/size/opacity keyframes onto that single
-            // layer (mirrors the Subprocess path).
-            let brush_layer_vo = session.import_brush_overlay()?;
-            let brush_layer_id: u32 = brush_layer_vo.value.parse().map_err(|e| {
-                CompositorDomainError::Validation(format!(
-                    "invalid brush layer id '{}': {e}",
-                    brush_layer_vo.value
-                ))
+        if drag_manifest_path.is_file() {
+            let content = std::fs::read_to_string(drag_manifest_path).map_err(|e| {
+                CompositorDomainError::Validation(format!("Failed to read drag manifest: {e}"))
             })?;
-            for brush_layer in &brush_layers {
-                if brush_layer.motion_keyframes.is_empty() && brush_layer.brush_keyframes.is_empty()
-                {
+            let value: Value = serde_json::from_str(&content).map_err(|e| {
+                CompositorDomainError::Validation(format!("Invalid drag manifest JSON: {e}"))
+            })?;
+            let layers = value
+                .get("drag_layers")
+                .and_then(|v| v.as_array())
+                .ok_or_else(|| {
+                    CompositorDomainError::Validation("drag_layers array not found".to_owned())
+                })?;
+            for layer in layers {
+                let layer_id = layer
+                    .get("layer_id")
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| {
+                        CompositorDomainError::Validation("drag layer missing layer_id".to_owned())
+                    })?;
+                let Some(ec_layer) = layer_mapping.get(layer_id) else {
+                    return Err(CompositorDomainError::Validation(format!(
+                        "drag manifest references unknown layer id: {layer_id}"
+                    )));
+                };
+                let Some(kfs) = layer.get("drag_keyframes").and_then(|v| v.as_array()) else {
                     continue;
-                }
-                for mk in &brush_layer.motion_keyframes {
-                    let time = mk.frame as f64 / fps_f64;
+                };
+                for kf in kfs {
+                    let frame = kf.get("frame").and_then(|v| v.as_u64()).unwrap_or(0);
+                    let x =
+                        offset_x + kf.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0) * fit_scale;
+                    let y =
+                        offset_y + kf.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0) * fit_scale;
+                    let time = frame as f64 / fps_f64;
                     session_apply_vec3_keyframe(
                         session,
-                        brush_layer_id,
+                        *ec_layer,
                         "transform/position",
                         time,
-                        [
-                            offset_x + mk.x * fit_scale,
-                            offset_y + mk.y * fit_scale,
-                            0.0,
-                        ],
-                    )?;
-                }
-                for bk in &brush_layer.brush_keyframes {
-                    let time = bk.frame as f64 / fps_f64;
-                    session_apply_vec3_keyframe(
-                        session,
-                        brush_layer_id,
-                        "transform/scale",
-                        time,
-                        [bk.size * fit_scale, bk.size * fit_scale, 100.0],
-                    )?;
-                    session_apply_scalar_keyframe(
-                        session,
-                        brush_layer_id,
-                        "transform/opacity",
-                        time,
-                        bk.opacity * 100.0,
-                    )?;
-                }
-                if !brush_layer.motion_keyframes.is_empty() {
-                    let Some(&ec_layer_id) = layer_mapping.get(&brush_layer.layer_id) else {
-                        tracing::warn!(
-                            "brush layer '{}' missing from layer_mapping; skipping mask reveal",
-                            brush_layer.layer_id
-                        );
-                        continue;
-                    };
-                    let reveal_config = mask_reveal_config_for_layer(
-                        &brush_layer.layer_id,
-                        manifest_layers,
-                        &brush_layer.motion_keyframes,
-                        fps_f64,
-                        (fit_scale, offset_x, offset_y),
-                    );
-                    runner.ec_mask_reveal.apply_mask_reveal_session(
-                        session,
-                        &ec_layer_id.to_string(),
-                        &brush_layer.motion_keyframes,
-                        &brush_layer.brush_keyframes,
-                        &reveal_config,
+                        [x, y, 0.0],
                     )?;
                 }
             }
         }
+        session_apply_brush_manifest(
+            session,
+            brush_manifest_path,
+            fps_f64,
+            (fit_scale, offset_x, offset_y),
+        )?;
 
         runner.ensure_not_cancelled()?;
 
