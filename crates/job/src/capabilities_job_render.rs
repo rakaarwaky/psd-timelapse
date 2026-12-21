@@ -4,8 +4,14 @@
 //! are supported: `mp4` (single H.264 file) and `png-sequence` (PNG frame
 //! sequence under `<work_dir>/frames/`).
 
+use std::io::BufReader;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+use signal_hook::SigId;
 
 use crate::contract_job_protocol::IJobRenderProtocol;
 use crate::taxonomy_job_error::JobError;
@@ -13,6 +19,7 @@ use crate::taxonomy_job_vo::{
     JobConfigVO, JobErrorDetailVO, JobId, JobProgressVO, JobRegistry, JobRunVO, JobStatusVO,
     OutputPathVO, RenderFormatVO,
 };
+use crate::utility_job_persistence as persistence;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -21,6 +28,7 @@ use crate::taxonomy_job_vo::{
 #[derive(Debug, Default, Clone)]
 pub struct CapabilitiesJobRender {
     video_format: Option<String>,
+    persist: bool,
 }
 
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
@@ -45,7 +53,10 @@ impl CapabilitiesJobRender {
     /// Construct the capability with default settings (`mp4`).
     #[must_use]
     pub const fn new() -> Self {
-        Self { video_format: None }
+        Self {
+            video_format: None,
+            persist: false,
+        }
     }
 
     /// Construct the capability from a [`JobConfigVO`].
@@ -53,7 +64,15 @@ impl CapabilitiesJobRender {
     pub fn with_config(config: &JobConfigVO) -> Self {
         Self {
             video_format: config.video_format.clone(),
+            persist: false,
         }
+    }
+
+    /// Enable or disable intermediate registry persistence during render.
+    #[must_use]
+    pub const fn with_persistence(mut self, persist: bool) -> Self {
+        self.persist = persist;
+        self
     }
 
     /// Render the queued job identified by `job_id` using the given CLI
@@ -95,7 +114,8 @@ impl CapabilitiesJobRender {
 
         if !ecproj_path.is_file() {
             return Err(JobError::invalid_operation(format!(
-                "input .ecproj not found: {} (run scene preparation first to generate psd-timelapse.ecproj)",
+                "input .ecproj not found: {} (run `psd-timelapse debug compositor <input.psd>` and copy <psd_dir>/.psd-timelapse-debug/psd-timelapse.ecproj to {})",
+                ecproj_path.display(),
                 ecproj_path.display()
             )));
         }
@@ -125,6 +145,9 @@ impl CapabilitiesJobRender {
                 ))),
             };
         }
+        if self.persist {
+            persistence::save_job_record(registry, job_id);
+        }
 
         // PNG sequences must be written under a dedicated frames directory;
         // create it before invoking the encoder (post-claim, so a failure
@@ -140,7 +163,14 @@ impl CapabilitiesJobRender {
             return Err(job_err);
         }
 
-        match self.invoke_effectcraft_render(&ecproj_path, &out_arg, render_format, executable) {
+        match self.invoke_effectcraft_render(
+            registry,
+            job_id,
+            &ecproj_path,
+            &out_arg,
+            render_format,
+            executable,
+        ) {
             Ok(()) => {
                 let completion_output = frames_dir
                     .as_ref()
@@ -152,6 +182,9 @@ impl CapabilitiesJobRender {
                     None,
                     completion_output,
                 );
+                if self.persist {
+                    persistence::save_job_record(registry, job_id);
+                }
                 registry
                     .get(&job_id)
                     .ok_or_else(|| JobError::new("job vanished during render".to_owned()))
@@ -173,16 +206,28 @@ impl CapabilitiesJobRender {
             Some(JobErrorDetailVO::new(err_msg)),
             None,
         );
+        if self.persist {
+            persistence::save_job_record(registry, job_id);
+        }
     }
 
     fn invoke_effectcraft_render(
         &self,
+        registry: &JobRegistry,
+        job_id: JobId,
         ecproj_path: &Path,
         out_arg: &Path,
         render_format: RenderFormatVO,
         executable: &str,
     ) -> Result<(), JobError> {
-        let output = Command::new(executable)
+        let interrupted = Arc::new(AtomicBool::new(false));
+        let _signal_guard = SignalGuard::register(Arc::clone(&interrupted));
+
+        if interrupted.load(Ordering::SeqCst) {
+            return Err(JobError::new("render interrupted by signal".to_owned()));
+        }
+
+        let mut child = Command::new(executable)
             .arg("--project")
             .arg(ecproj_path)
             .arg("render")
@@ -190,9 +235,11 @@ impl CapabilitiesJobRender {
             .arg(out_arg)
             .arg("--format")
             .arg(render_format.effectcraft_format())
-            .stdout(Stdio::piped())
+            .arg("--progress")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
             .stderr(Stdio::piped())
-            .output()
+            .spawn()
             .map_err(|err| {
                 if err.kind() == std::io::ErrorKind::NotFound {
                     JobError::new(format!(
@@ -203,19 +250,157 @@ impl CapabilitiesJobRender {
                 }
             })?;
 
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            let detail = stderr.trim();
+        let stderr = child.stderr.take();
+        let persist = self.persist;
+
+        let (status, stderr_lines) = std::thread::scope(|scope| {
+            let stderr_handle = scope.spawn(move || {
+                let mut lines = Vec::new();
+                let Some(err_stream) = stderr else {
+                    return lines;
+                };
+                let mut last_pct: u8 = 10;
+                let reader = BufReader::new(err_stream);
+                for line in std::io::BufRead::lines(reader).map_while(Result::ok) {
+                    if let Some((done, total)) = parse_progress_line(&line)
+                        && total > 0
+                    {
+                        let scaled = 10 + ((done.min(total) * 89) / total);
+                        let pct = (scaled as u8).clamp(10, 99);
+                        if pct > last_pct {
+                            last_pct = pct;
+                            eprintln!(
+                                "job {job_id}  stage=rendering  progress={pct}%  ({done}/{total} frames)"
+                            );
+                            registry.update_progress(
+                                &job_id,
+                                JobStatusVO::Running,
+                                JobProgressVO::new(
+                                    job_id,
+                                    "rendering",
+                                    pct,
+                                    format!(
+                                        "rendering {} ({done}/{total} frames)",
+                                        render_format.label()
+                                    ),
+                                ),
+                                None,
+                                None,
+                            );
+                            if persist {
+                                persistence::save_job_record(registry, job_id);
+                            }
+                        }
+                    } else if !line.trim().is_empty() {
+                        lines.push(line);
+                    }
+                }
+                lines
+            });
+
+            let wait_result = loop {
+                if interrupted.load(Ordering::SeqCst) {
+                    terminate_and_reap_child(&mut child);
+                    if out_arg.is_file() {
+                        let _ = std::fs::remove_file(out_arg);
+                    }
+                    break Err(JobError::new("render interrupted by signal".to_owned()));
+                }
+                match child.try_wait() {
+                    Ok(Some(status)) => break Ok(status),
+                    Ok(None) => std::thread::sleep(Duration::from_millis(25)),
+                    Err(err) => {
+                        terminate_and_reap_child(&mut child);
+                        break Err(JobError::new(format!(
+                            "failed while waiting for {executable}: {err}"
+                        )));
+                    }
+                }
+            };
+
+            let collected_stderr = stderr_handle.join().unwrap_or_default();
+            match wait_result {
+                Ok(status) => Ok((status, collected_stderr)),
+                Err(err) => Err(err),
+            }
+        })?;
+
+        if !status.success() {
+            let detail = stderr_lines.join("\n");
+            let detail = detail.trim();
             let msg = if detail.is_empty() {
-                format!("{executable} render exited with status {}", output.status)
+                format!("{executable} render exited with status {status}")
             } else {
-                format!("{executable} render failed ({}): {detail}", output.status)
+                format!("{executable} render failed ({status}): {detail}")
             };
             return Err(JobError::new(msg));
         }
 
         Ok(())
     }
+}
+
+/// Terminate `child` cleanly (`SIGTERM` with a brief grace period on Unix,
+/// falling back to `SIGKILL`) and reap it so no orphan/zombie remains.
+fn terminate_and_reap_child(child: &mut std::process::Child) {
+    #[cfg(unix)]
+    {
+        let pid = child.id().to_string();
+        let _ = Command::new("kill")
+            .args(["-TERM", &pid])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+        for _ in 0..20 {
+            if matches!(child.try_wait(), Ok(Some(_))) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+/// RAII guard that unregisters `SIGINT`/`SIGTERM` flag handlers on drop.
+struct SignalGuard {
+    ids: Vec<SigId>,
+}
+
+impl SignalGuard {
+    fn register(flag: Arc<AtomicBool>) -> Self {
+        let mut ids = Vec::new();
+        if let Ok(id) = signal_hook::flag::register(signal_hook::consts::SIGINT, Arc::clone(&flag))
+        {
+            ids.push(id);
+        }
+        #[cfg(unix)]
+        if let Ok(id) = signal_hook::flag::register(signal_hook::consts::SIGTERM, flag) {
+            ids.push(id);
+        }
+        Self { ids }
+    }
+}
+
+impl Drop for SignalGuard {
+    fn drop(&mut self) {
+        for id in self.ids.drain(..) {
+            signal_hook::low_level::unregister(id);
+        }
+    }
+}
+
+/// Parse an `effectcraft-cli render --progress` stderr line:
+/// `progress <frames_done> <total_frames> <elapsed_s> <eta_s|->`.
+#[must_use]
+pub fn parse_progress_line(line: &str) -> Option<(u64, u64)> {
+    let mut parts = line.split_whitespace();
+    if parts.next()? != "progress" {
+        return None;
+    }
+    let done: u64 = parts.next()?.parse().ok()?;
+    let total: u64 = parts.next()?.parse().ok()?;
+    Some((done, total))
 }
 
 /// File stem of the input path (falls back to `"untitled"`).

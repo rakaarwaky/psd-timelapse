@@ -4,7 +4,7 @@
 
 use crate::contract_job_protocol::IJobStatusProtocol;
 use crate::taxonomy_job_error::JobError;
-use crate::taxonomy_job_vo::{JobId, JobProgressVO, JobRegistry, JobStatusVO};
+use crate::taxonomy_job_vo::{JobId, JobProgressVO, JobRegistry, JobStageVO, JobStatusVO};
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -20,27 +20,38 @@ impl IJobStatusProtocol for CapabilitiesJobStatus {
             .get(&job_id)
             .ok_or_else(|| JobError::new(format!("no job found for id '{job_id}'")))?;
 
-        let stage = run.status.label();
-
-        // Use the stored progress snapshot if available; otherwise fall back to
-        // 0% (or 100% once terminal state is reached).
-        let percent = match &run.progress {
-            Some(progress) => progress.percent,
+        // Use the stored progress snapshot if available, keeping `stage` aligned
+        // with terminal/non-running statuses so `job status` never reports a
+        // stale stage (e.g. `queued` after `job cancel`).
+        let status_label = run.status.label();
+        let progress = match run.progress {
+            Some(mut progress) => {
+                if run.status != JobStatusVO::Running
+                    && !matches!(
+                        (run.status, progress.stage.0.as_str()),
+                        (JobStatusVO::Completed, "rendered" | "completed")
+                    )
+                {
+                    progress.stage = JobStageVO(status_label.to_owned());
+                }
+                progress
+            }
             None => {
-                if matches!(run.status, JobStatusVO::Completed) {
+                let percent = if matches!(run.status, JobStatusVO::Completed) {
                     100
                 } else {
                     0
-                }
+                };
+                JobProgressVO::new(
+                    job_id,
+                    status_label.to_owned(),
+                    percent,
+                    format!("status: {status_label}"),
+                )
             }
         };
 
-        Ok(JobProgressVO::new(
-            job_id,
-            stage.to_owned(),
-            percent,
-            format!("status: {}", run.status.label()),
-        ))
+        Ok(progress)
     }
 }
 

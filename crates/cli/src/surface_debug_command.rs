@@ -35,12 +35,25 @@ pub fn run_debug(args: &[String]) -> i32 {
     let as_str: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
     match parse_debug_args(&as_str) {
         Ok(verb) => match verb {
-            DebugVerb::Scripting { input_path } => debug_scripting(&input_path),
-            DebugVerb::Animator { input_path } => debug_animator(&input_path),
+            DebugVerb::Help(usage) => {
+                eprintln!("{usage}");
+                0
+            }
+            DebugVerb::Scripting { input_path } => {
+                let abs = resolve_absolute_path_str(&input_path);
+                debug_scripting(&abs)
+            }
+            DebugVerb::Animator { input_path } => {
+                let abs = resolve_absolute_path_str(&input_path);
+                debug_animator(&abs)
+            }
             DebugVerb::Compositor {
                 input_path,
                 transport,
-            } => debug_compositor(&input_path, transport),
+            } => {
+                let abs = resolve_absolute_path_str(&input_path);
+                debug_compositor(&abs, transport)
+            }
         },
         Err(msg) => {
             eprintln!("debug usage error: {msg}");
@@ -52,6 +65,8 @@ pub fn run_debug(args: &[String]) -> i32 {
 /// Parsed debug subcommand.
 #[derive(Debug, Clone)]
 enum DebugVerb {
+    /// Print usage text and exit 0.
+    Help(&'static str),
     /// Run scripting stage only.
     Scripting { input_path: String },
     /// Run scripting + animator sequentially.
@@ -70,11 +85,21 @@ fn parse_debug_args(args: &[&str]) -> Result<DebugVerb, String> {
         return Err("missing verb: expected scripting|animator|compositor".to_string());
     }
     let verb = match args[0] {
+        "--help" | "-h" | "help" => DebugVerb::Help(concat!(
+            "debug <scripting|animator|compositor> <input.psd> [--effectcraft-transport <value>]\n\n",
+            "Subcommands:\n",
+            "  scripting <input.psd>                                    Run scripting stage only\n",
+            "  animator <input.psd>                                     Run scripting + animator\n",
+            "  compositor <input.psd> [--effectcraft-transport <value>] Run scripting + animator + compositor",
+        )),
         "scripting" => {
             let path = args
                 .get(1)
                 .cloned()
                 .ok_or("missing input path: `debug scripting <input.psd>`".to_string())?;
+            if path == "--help" || path == "-h" {
+                return Ok(DebugVerb::Help("debug scripting <input.psd>"));
+            }
             DebugVerb::Scripting {
                 input_path: path.to_string(),
             }
@@ -84,11 +109,19 @@ fn parse_debug_args(args: &[&str]) -> Result<DebugVerb, String> {
                 .get(1)
                 .cloned()
                 .ok_or("missing input path: `debug animator <input.psd>`".to_string())?;
+            if path == "--help" || path == "-h" {
+                return Ok(DebugVerb::Help("debug animator <input.psd>"));
+            }
             DebugVerb::Animator {
                 input_path: path.to_string(),
             }
         }
         "compositor" => {
+            if args.iter().skip(1).any(|a| *a == "--help" || *a == "-h") {
+                return Ok(DebugVerb::Help(
+                    "debug compositor <input.psd> [--effectcraft-transport <subprocess|mcp-stdio|bridge-tcp|fake>]",
+                ));
+            }
             let (input_path, transport) = parse_compositor_args(&args[1..])?;
             DebugVerb::Compositor {
                 input_path,
@@ -171,13 +204,35 @@ fn manifest_path_for(input_path: &str) -> String {
         .into_owned()
 }
 
+/// Resolve an input path to an absolute `PathBuf` without requiring it to exist.
+#[must_use]
+fn resolve_absolute_path(input_path: &str) -> std::path::PathBuf {
+    let path = std::path::Path::new(input_path);
+    std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
+/// Resolve an input path to an absolute `String`.
+#[must_use]
+fn resolve_absolute_path_str(input_path: &str) -> String {
+    resolve_absolute_path(input_path)
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// Build `.psd-timelapse-debug` directory path next to the resolved input PSD.
+#[must_use]
+fn debug_work_dir_from_path(psd_path: &std::path::Path) -> std::path::PathBuf {
+    psd_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| std::path::Path::new("."))
+        .join(".psd-timelapse-debug")
+}
+
 /// Build `.psd-timelapse-debug` directory path next to the input PSD.
 #[must_use]
 fn debug_work_dir(input_path: &str) -> std::path::PathBuf {
-    std::path::Path::new(input_path)
-        .parent()
-        .unwrap_or_else(|| std::path::Path::new("."))
-        .join(".psd-timelapse-debug")
+    debug_work_dir_from_path(std::path::Path::new(input_path))
 }
 
 /// Stage 1: run the scripting aggregate and write `<stem>.manifest.json`
@@ -317,7 +372,7 @@ fn debug_compositor(input_path: &str, transport: Option<EffectcraftTransportConf
     match compositor_container.orchestrator() {
         Some(orchestrator) => {
             let psd_path = std::path::PathBuf::from(input_path);
-            let work_dir = debug_work_dir(input_path);
+            let work_dir = debug_work_dir_from_path(&psd_path);
             if let Err(err) = std::fs::create_dir_all(&work_dir) {
                 eprintln!(
                     "debug [compositor] error: cannot create {}: {err}",
