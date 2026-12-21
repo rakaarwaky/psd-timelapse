@@ -250,53 +250,121 @@ fn mcp_spawn_args_and_tool_payload_parsing() {
     ));
 }
 
+struct RecordingSession {
+    camera_id: Option<u64>,
+    fail_command: Option<&'static str>,
+    calls: Vec<(String, serde_json::Value)>,
+}
+
+impl RecordingSession {
+    fn with_camera_id(camera_id: u64) -> Self {
+        Self {
+            camera_id: Some(camera_id),
+            fail_command: None,
+            calls: Vec::new(),
+        }
+    }
+
+    fn without_camera_id() -> Self {
+        Self {
+            camera_id: None,
+            fail_command: None,
+            calls: Vec::new(),
+        }
+    }
+
+    fn failing_on(camera_id: u64, command: &'static str) -> Self {
+        Self {
+            camera_id: Some(camera_id),
+            fail_command: Some(command),
+            calls: Vec::new(),
+        }
+    }
+}
+
+impl psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol
+    for RecordingSession
+{
+    fn connect(
+        &mut self,
+        _: psd_shared::EffectcraftTransportConfig,
+        _: Option<&str>,
+        _: Option<&str>,
+    ) -> Result<(), psd_compositor::taxonomy_compositor_error::CompositorDomainError> {
+        Ok(())
+    }
+    fn exec(
+        &mut self,
+        command: &str,
+        params: serde_json::Value,
+    ) -> Result<serde_json::Value, psd_compositor::taxonomy_compositor_error::CompositorDomainError>
+    {
+        self.calls.push((command.to_owned(), params));
+        if self.fail_command == Some(command) {
+            return Err(
+                psd_compositor::taxonomy_compositor_error::CompositorDomainError::Validation(
+                    format!("injected failure for {command}"),
+                ),
+            );
+        }
+        if command == "layer.newCamera" {
+            return Ok(match self.camera_id {
+                Some(id) => serde_json::json!({"result": {"id": id}}),
+                None => serde_json::json!({"result": {}}),
+            });
+        }
+        Ok(serde_json::json!({"ok": true}))
+    }
+    fn batch(
+        &mut self,
+        _: Vec<(String, serde_json::Value)>,
+    ) -> Result<
+        Vec<serde_json::Value>,
+        psd_compositor::taxonomy_compositor_error::CompositorDomainError,
+    > {
+        Ok(vec![])
+    }
+    fn info(
+        &mut self,
+    ) -> Result<serde_json::Value, psd_compositor::taxonomy_compositor_error::CompositorDomainError>
+    {
+        Ok(serde_json::json!({}))
+    }
+    fn save(
+        &mut self,
+        _: &std::path::Path,
+    ) -> Result<(), psd_compositor::taxonomy_compositor_error::CompositorDomainError> {
+        Ok(())
+    }
+    fn close(
+        &mut self,
+    ) -> Result<(), psd_compositor::taxonomy_compositor_error::CompositorDomainError> {
+        Ok(())
+    }
+    fn restore_layer_anchor(
+        &mut self,
+        _: u64,
+        _: usize,
+        _: u32,
+    ) -> Result<(), psd_compositor::taxonomy_compositor_error::CompositorDomainError> {
+        Ok(())
+    }
+    fn import_brush_overlay(
+        &mut self,
+    ) -> Result<
+        psd_compositor::taxonomy_compositor_vo::LayerId,
+        psd_compositor::taxonomy_compositor_error::CompositorDomainError,
+    > {
+        Ok(psd_compositor::taxonomy_compositor_vo::LayerId::new(
+            "1".to_owned(),
+        ))
+    }
+}
+
 #[test]
 fn session_apply_camera_manifest_maps_coordinates_and_skips_toggle_animation() {
-    use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
-    use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
-    use psd_compositor::taxonomy_compositor_vo::LayerId;
     use psd_compositor::utility_effectcraft_runner::session_apply_camera_manifest;
-    use psd_shared::EffectcraftTransportConfig;
     use serde_json::{Value, json};
-    use std::path::Path;
-
-    #[derive(Default)]
-    struct RecordingSession {
-        calls: Vec<(String, Value)>,
-    }
-    impl ICompositorEffectcraftSessionProtocol for RecordingSession {
-        fn connect(
-            &mut self,
-            _: EffectcraftTransportConfig,
-            _: Option<&str>,
-            _: Option<&str>,
-        ) -> Result<(), CompositorDomainError> {
-            Ok(())
-        }
-        fn exec(&mut self, command: &str, params: Value) -> Result<Value, CompositorDomainError> {
-            self.calls.push((command.to_owned(), params));
-            if command == "layer.newCamera" {
-                return Ok(json!({"result": {"id": 7}}));
-            }
-            Ok(json!({"ok": true}))
-        }
-        fn batch(&mut self, _: Vec<(String, Value)>) -> Result<Vec<Value>, CompositorDomainError> {
-            Ok(vec![])
-        }
-        fn info(&mut self) -> Result<Value, CompositorDomainError> {
-            Ok(json!({}))
-        }
-        fn save(&mut self, _: &Path) -> Result<(), CompositorDomainError> {
-            Ok(())
-        }
-        fn close(&mut self) -> Result<(), CompositorDomainError> {
-            Ok(())
-        }
-        fn restore_layer_anchor(&mut self, _: u64, _: usize, _: u32) {}
-        fn import_brush_overlay(&mut self) -> Result<LayerId, CompositorDomainError> {
-            Ok(LayerId::new("1".to_owned()))
-        }
-    }
 
     let dir = tempfile::tempdir().expect("tempdir");
     let manifest_path = dir.path().join("camera-manifest.json");
@@ -316,7 +384,7 @@ fn session_apply_camera_manifest_maps_coordinates_and_skips_toggle_animation() {
     )
     .unwrap();
 
-    let mut session = RecordingSession::default();
+    let mut session = RecordingSession::with_camera_id(7);
     session_apply_camera_manifest(&mut session, &manifest_path, 30.0).expect("camera manifest");
 
     assert!(
@@ -484,17 +552,20 @@ fn execute_preparation_subprocess_propagates_duration_out_sec_and_fit_transform(
         fn apply_timeline(
             &self,
             _ecproj_path: &Path,
-            layer_id: &str,
+            layer: psd_compositor::taxonomy_compositor_vo::LayerTarget<'_>,
             start_sec: f64,
             end_sec: f64,
             total_duration: f64,
         ) -> Result<(), CompositorDomainError> {
-            self.0.lock().unwrap().timings.push((
-                layer_id.to_owned(),
-                start_sec,
-                end_sec,
-                total_duration,
-            ));
+            let label = match layer {
+                psd_compositor::taxonomy_compositor_vo::LayerTarget::Id(id) => id.to_string(),
+                psd_compositor::taxonomy_compositor_vo::LayerTarget::Name(name) => name.to_owned(),
+            };
+            self.0
+                .lock()
+                .unwrap()
+                .timings
+                .push((label, start_sec, end_sec, total_duration));
             Ok(())
         }
     }
@@ -537,7 +608,7 @@ fn execute_preparation_subprocess_propagates_duration_out_sec_and_fit_transform(
         fn apply_camera_keyframe(
             &self,
             _ecproj_path: &Path,
-            _layer_id: &str,
+            _layer: psd_compositor::taxonomy_compositor_vo::LayerTarget<'_>,
             _prop_path: &str,
             _time_sec: f64,
             _value: [f64; 3],
@@ -647,4 +718,335 @@ fn execute_preparation_subprocess_propagates_duration_out_sec_and_fit_transform(
             drag_fit.2
         );
     }
+}
+
+#[test]
+fn session_apply_camera_manifest_passes_orientation_in_degrees() {
+    use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
+    use psd_compositor::utility_effectcraft_runner::session_apply_camera_manifest;
+    use serde_json::{Value, json};
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let manifest_path = dir.path().join("camera-manifest.json");
+    std::fs::write(
+        &manifest_path,
+        serde_json::to_string(&json!({
+            "camera_keyframes": [
+                {
+                    "frame": 15,
+                    "rotation": {"x": 15.0, "y": -30.0}
+                },
+                {
+                    "frame": 30,
+                    "rotation": {"x": 45.0, "z": 90.0}
+                }
+            ]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+
+    let mut session = RecordingSession::with_camera_id(9);
+    session_apply_camera_manifest(&mut session, &manifest_path, 30.0).expect("camera manifest");
+
+    let orient_calls: Vec<_> = session
+        .calls
+        .iter()
+        .filter(|(cmd, p)| {
+            cmd == "prop.addKey"
+                && p.get("path").and_then(Value::as_str) == Some("transform/orientation")
+        })
+        .collect();
+    assert_eq!(orient_calls.len(), 2);
+    assert_eq!(orient_calls[0].1.get("layer"), Some(&json!(9)));
+    assert_eq!(orient_calls[0].1.get("time"), Some(&json!(0.5)));
+    assert_eq!(
+        orient_calls[0].1.get("value"),
+        Some(&json!([15.0, -30.0, 0.0])),
+        "orientation must be passed in degrees, not radians"
+    );
+    assert_eq!(orient_calls[1].1.get("time"), Some(&json!(1.0)));
+    assert_eq!(
+        orient_calls[1].1.get("value"),
+        Some(&json!([45.0, 0.0, 0.0])),
+        "omitted y defaults to 0.0 and z is forced to 0.0"
+    );
+
+    // Empty camera_keyframes succeeds without prop.addKey.
+    let empty_manifest = dir.path().join("empty-camera.json");
+    std::fs::write(&empty_manifest, r#"{"camera_keyframes": []}"#).unwrap();
+    let mut empty_session = RecordingSession::with_camera_id(9);
+    session_apply_camera_manifest(&mut empty_session, &empty_manifest, 30.0)
+        .expect("empty camera_keyframes");
+    assert!(!empty_session.calls.iter().any(|(c, _)| c == "prop.addKey"));
+
+    // Missing manifest is a no-op.
+    let mut missing_session = RecordingSession::with_camera_id(9);
+    session_apply_camera_manifest(&mut missing_session, &dir.path().join("missing.json"), 30.0)
+        .expect("missing manifest is skipped");
+    assert!(missing_session.calls.is_empty());
+
+    // layer.newCamera missing id returns Validation error.
+    let mut no_id_session = RecordingSession::without_camera_id();
+    let err = session_apply_camera_manifest(&mut no_id_session, &manifest_path, 30.0)
+        .expect_err("missing camera id must fail");
+    assert!(matches!(err, CompositorDomainError::Validation(_)));
+
+    // prop.addKey failure propagates.
+    let mut fail_key_session = RecordingSession::failing_on(9, "prop.addKey");
+    let err = session_apply_camera_manifest(&mut fail_key_session, &manifest_path, 30.0)
+        .expect_err("prop.addKey failure must propagate");
+    assert!(matches!(err, CompositorDomainError::Validation(msg) if msg.contains("prop.addKey")));
+}
+
+#[test]
+fn capabilities_camera_apply_keyframes_passes_orientation_in_degrees_and_propagates_errors() {
+    use psd_compositor::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera;
+    use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
+    use psd_compositor::taxonomy_compositor_vo::LayerTarget;
+    use serde_json::{Value, json};
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let manifest_path = dir.path().join("camera-manifest.json");
+    std::fs::write(
+        &manifest_path,
+        serde_json::to_string(&json!({
+            "camera_keyframes": [
+                {
+                    "frame": 15,
+                    "position": {"x": 10.0, "y": -20.0, "z": 500.0},
+                    "rotation": {"x": 15.0, "y": -30.0},
+                    "target": {"x": 1.0, "y": 2.0, "z": 3.0},
+                    "scale": 1.5
+                }
+            ]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+
+    let mut recorded: Vec<(String, Value)> = Vec::new();
+    let applied = CapabilitiesCompositorEffectcraftCamera::apply_camera_keyframes_with(
+        LayerTarget::Id(9),
+        &manifest_path,
+        30.0,
+        |cmd, params| {
+            recorded.push((cmd.to_owned(), params));
+            Ok(json!({"ok": true}))
+        },
+    )
+    .expect("apply_camera_keyframes_with");
+    assert_eq!(applied, 1);
+
+    let orient = recorded
+        .iter()
+        .find(|(_, p)| p.get("path").and_then(Value::as_str) == Some("transform/orientation"))
+        .expect("transform/orientation");
+    assert_eq!(orient.1.get("layer"), Some(&json!(9)));
+    assert_eq!(orient.1.get("time"), Some(&json!(0.5)));
+    assert_eq!(orient.1.get("value"), Some(&json!([15.0, -30.0, 0.0])));
+
+    let zoom = recorded
+        .iter()
+        .find(|(_, p)| p.get("path").and_then(Value::as_str) == Some("cameraOptions/zoom"))
+        .expect("cameraOptions/zoom");
+    assert_eq!(zoom.1.get("value"), Some(&json!(2250.0)));
+
+    // Named camera target preserves numeric string names instead of coercing to u64.
+    let mut named_recorded: Vec<(String, Value)> = Vec::new();
+    CapabilitiesCompositorEffectcraftCamera::apply_camera_keyframes_with(
+        LayerTarget::Name("007"),
+        &manifest_path,
+        30.0,
+        |cmd, params| {
+            named_recorded.push((cmd.to_owned(), params));
+            Ok(json!({"ok": true}))
+        },
+    )
+    .expect("named camera target");
+    assert_eq!(named_recorded[0].1.get("layer"), Some(&json!("007")));
+
+    // Error propagation from executor.
+    let err = CapabilitiesCompositorEffectcraftCamera::apply_camera_keyframes_with(
+        LayerTarget::Id(9),
+        &manifest_path,
+        30.0,
+        |_, _| {
+            Err(CompositorDomainError::Validation(
+                "camera key failed".to_owned(),
+            ))
+        },
+    )
+    .expect_err("error must propagate");
+    assert!(
+        matches!(err, CompositorDomainError::Validation(msg) if msg.contains("camera key failed"))
+    );
+}
+
+#[test]
+fn capabilities_importer_mask_reveal_and_brush_propagate_errors() {
+    use psd_compositor::capabilities_compositor_brush_keyframe::CapabilitiesCompositorEffectcraftBrushKeyframe;
+    use psd_compositor::capabilities_compositor_importer::CapabilitiesCompositorEffectcraftImporter;
+    use psd_compositor::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
+    use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
+    use psd_compositor::taxonomy_compositor_vo::{
+        BrushKeyframeVO, LayerTarget, MotionKeyframeVO, RoundedRectRevealConfig, SweepAxis,
+    };
+    use serde_json::json;
+
+    // 1. Importer enable_layer_switches_with stops on failure.
+    let mut switch_calls = Vec::new();
+    let err =
+        CapabilitiesCompositorEffectcraftImporter::enable_layer_switches_with(12, |cmd, params| {
+            switch_calls.push((cmd.to_owned(), params.clone()));
+            if params.get("switch").and_then(|v| v.as_str()) == Some("motionBlur") {
+                return Err(CompositorDomainError::Validation("mb failed".to_owned()));
+            }
+            Ok(json!({"ok": true}))
+        })
+        .expect_err("enable_layer_switches failure must propagate");
+    assert_eq!(switch_calls.len(), 2);
+    assert!(matches!(err, CompositorDomainError::Validation(msg) if msg.contains("mb failed")));
+
+    // 2. Importer set_layer_anchor_from_imported_with propagates layer.setTransform failure.
+    let err = CapabilitiesCompositorEffectcraftImporter::set_layer_anchor_from_imported_with(
+        2,
+        0,
+        15,
+        r#"Layer "A""#,
+        |args| {
+            let cmd = args.get(1).copied().unwrap_or("");
+            match args[0] {
+                "--json" => Ok(json!({
+                    "activeComp": {
+                        "width": 1080.0,
+                        "height": 1920.0,
+                        "layers": [{"id": 99}]
+                    }
+                })),
+                "exec" if cmd == "prop.get" => {
+                    Ok(json!({"result": {"value": [100.0, 200.0, 0.0]}}))
+                }
+                "exec" if cmd == "layer.setTransform" => Err(CompositorDomainError::Validation(
+                    "transform rejected".to_owned(),
+                )),
+                _ => Ok(json!({"ok": true})),
+            }
+        },
+    )
+    .expect_err("layer.setTransform failure must propagate");
+    assert!(
+        matches!(err, CompositorDomainError::Validation(msg) if msg.contains("transform rejected"))
+    );
+
+    // 3. Brush enable_brush_switches_with propagates layer.setSwitch failure.
+    let err =
+        CapabilitiesCompositorEffectcraftBrushKeyframe::enable_brush_switches_with(21, |_, _| {
+            Err(CompositorDomainError::Validation(
+                "brush switch err".to_owned(),
+            ))
+        })
+        .expect_err("brush switch failure must propagate");
+    assert!(
+        matches!(err, CompositorDomainError::Validation(msg) if msg.contains("brush switch err"))
+    );
+
+    // 4. MaskReveal: prop.toggleAnimation is warn-and-continue; prop.addKey and layer.setMatte propagate.
+    let motion = vec![MotionKeyframeVO {
+        frame: 0,
+        x: 10.0,
+        y: 20.0,
+        opacity: 1.0,
+    }];
+    let brush = vec![BrushKeyframeVO {
+        frame: 0,
+        size: 50.0,
+        opacity: 1.0,
+        pressure: 1.0,
+    }];
+    let cfg = RoundedRectRevealConfig {
+        shape_name: "Mask".to_owned(),
+        sweep_axis: SweepAxis::Horizontal,
+        roundedness: 100,
+        fps: 30.0,
+    };
+    let mut matte_layer_seen = None;
+    let shape_id = CapabilitiesCompositorEffectcraftMaskReveal::apply_mask_reveal_with(
+        LayerTarget::Name("007"),
+        &motion,
+        &brush,
+        cfg.clone(),
+        |cmd, params| match cmd {
+            "layer.newShape" => Ok(json!({"layer": 88})),
+            "prop.toggleAnimation" => Err(CompositorDomainError::Validation(
+                "already animated".to_owned(),
+            )),
+            "layer.setMatte" => {
+                matte_layer_seen = params.get("layer").cloned();
+                Ok(json!({"ok": true}))
+            }
+            _ => Ok(json!({"ok": true})),
+        },
+    )
+    .expect("toggleAnimation failure must be non-fatal");
+    assert_eq!(shape_id, 88);
+    assert_eq!(matte_layer_seen, Some(json!("007")));
+
+    let err = CapabilitiesCompositorEffectcraftMaskReveal::apply_mask_reveal_with(
+        LayerTarget::Id(5),
+        &motion,
+        &brush,
+        cfg,
+        |cmd, _| match cmd {
+            "layer.newShape" => Ok(json!({"layer": 88})),
+            "layer.setMatte" => Err(CompositorDomainError::Validation("matte failed".to_owned())),
+            _ => Ok(json!({"ok": true})),
+        },
+    )
+    .expect_err("layer.setMatte failure must propagate");
+    assert!(matches!(err, CompositorDomainError::Validation(msg) if msg.contains("matte failed")));
+}
+
+#[test]
+fn layer_target_and_payload_builders_preserve_numeric_names_and_escape_special_chars() {
+    use psd_compositor::taxonomy_compositor_vo::LayerTarget;
+    use psd_compositor::utility_effectcraft_runner::{
+        keyframe_scalar_params, keyframe_vec3_params, session_comp_new_params,
+        session_timing_params,
+    };
+    use serde_json::{Value, json};
+
+    assert_eq!(LayerTarget::Id(42).to_json_value(), json!(42));
+    assert_eq!(LayerTarget::Name("007").to_json_value(), json!("007"));
+    assert_eq!(LayerTarget::Name("2026").to_json_value(), json!("2026"));
+    assert_eq!(LayerTarget::Name("").to_json_value(), json!(""));
+
+    let tricky_name = "Layer \"Hero\"\\Scene\n\t1";
+    let tricky_path = "effects\\\"glow\"\n";
+    let target_json: Value = serde_json::from_str(
+        &json!({"layer": LayerTarget::Name(tricky_name).to_json_value()}).to_string(),
+    )
+    .expect("escaped target JSON");
+    assert_eq!(target_json["layer"], json!(tricky_name));
+
+    let comp_str =
+        session_comp_new_params(r#"PSD Timelapse C:\art\"test".psd"#, 30.0, 4.0).to_string();
+    let comp_reparsed: Value = serde_json::from_str(&comp_str).expect("valid escaped comp JSON");
+    assert_eq!(
+        comp_reparsed["name"],
+        json!(r#"PSD Timelapse C:\art\"test".psd"#)
+    );
+
+    let vec3_str = keyframe_vec3_params(7, tricky_path, 0.5, [1.0, 2.0, 3.0]).to_string();
+    let vec3_reparsed: Value = serde_json::from_str(&vec3_str).expect("valid escaped vec3 JSON");
+    assert_eq!(vec3_reparsed["path"], json!(tricky_path));
+
+    let scalar_str = keyframe_scalar_params(7, tricky_path, 0.5, 99.0).to_string();
+    let scalar_reparsed: Value =
+        serde_json::from_str(&scalar_str).expect("valid escaped scalar JSON");
+    assert_eq!(scalar_reparsed["path"], json!(tricky_path));
+
+    let timing_str = session_timing_params(7, 0.25, 3.5, 10.0).to_string();
+    let timing_reparsed: Value = serde_json::from_str(&timing_str).expect("valid timing JSON");
+    assert_eq!(timing_reparsed["layers"], json!([7]));
 }

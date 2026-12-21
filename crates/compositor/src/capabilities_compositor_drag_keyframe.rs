@@ -108,7 +108,7 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
                 // Animate the target layer position (full 2D vec3).
                 self.apply_keyframe(
                     ecproj_path,
-                    &target_ec_layer.to_string(),
+                    *target_ec_layer,
                     "transform/position",
                     time,
                     &[
@@ -208,16 +208,19 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
     fn apply_keyframe(
         &self,
         ecproj_path: &Path,
-        layer_id: &str,
+        layer_id: u32,
         prop_path: &str,
         time_sec: f64,
         value: &[f64; 3],
     ) -> Result<(), CompositorDomainError> {
-        let params = format!(
-            "{{\"layer\": {layer_id}, \"path\": \"{prop_path}\", \"time\": {time_sec}, \"value\": [{},{},{}]}}",
-            value[0], value[1], value[2]
-        );
-        let _ = run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
+        let params = serde_json::json!({
+            "layer": layer_id,
+            "path": prop_path,
+            "time": time_sec,
+            "value": [value[0], value[1], value[2]],
+        })
+        .to_string();
+        run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
         Ok(())
     }
 }

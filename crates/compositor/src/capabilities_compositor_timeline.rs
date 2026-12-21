@@ -22,15 +22,19 @@ impl ICompositorEffectcraftTimelineProtocol for CapabilitiesCompositorEffectcraf
     fn apply_timeline(
         &self,
         ecproj_path: &Path,
-        layer_id: &str,
+        layer: crate::taxonomy_compositor_vo::LayerTarget<'_>,
         start_sec: f64,
         end_sec: f64,
         total_duration: f64,
     ) -> Result<(), CompositorDomainError> {
         let out = end_sec.min(total_duration);
-        let params = format!(
-            "{{\"layers\": [{layer_id}], \"in\": {start_sec}, \"out\": {out}, \"start\": 0.0}}"
-        );
+        let params = serde_json::json!({
+            "layers": [layer.to_json_value()],
+            "in": start_sec,
+            "out": out,
+            "start": 0.0,
+        })
+        .to_string();
         run_effectcraft(ecproj_path, &["exec", "layer.timing", "--params", &params])?;
         Ok(())
     }

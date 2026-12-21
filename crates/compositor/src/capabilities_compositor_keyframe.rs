@@ -20,19 +20,33 @@ impl ICompositorEffectcraftKeyframeProtocol for CapabilitiesCompositorEffectcraf
     fn apply_keyframe(
         &self,
         ecproj_path: &Path,
-        layer_id: &str,
+        layer: crate::taxonomy_compositor_vo::LayerTarget<'_>,
         prop_path: &str,
         time_sec: f64,
         value: f64,
     ) -> Result<(), CompositorDomainError> {
-        let params = format!(
-            "{{\"layer\": {layer_id}, \"path\": \"{prop_path}\", \"time\": {time_sec}, \"value\": {value}}}"
-        );
-        let _ = run_effectcraft(
+        let params = serde_json::json!({
+            "layer": layer.to_json_value(),
+            "path": prop_path,
+            "time": time_sec,
+            "value": value,
+        })
+        .to_string();
+        if let Err(e) = run_effectcraft(
             ecproj_path,
             &["exec", "prop.toggleAnimation", "--params", &params],
-        );
-        let _ = run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
+        ) {
+            tracing::warn!(
+                "prop.toggleAnimation failed for layer {layer:?} {prop_path} (non-fatal, continuing with prop.addKey): {e}"
+            );
+        }
+        run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params]).map_err(
+            |e| {
+                CompositorDomainError::Validation(format!(
+                    "failed to add keyframe on layer {layer:?} {prop_path} at {time_sec}s: {e}"
+                ))
+            },
+        )?;
         Ok(())
     }
 }

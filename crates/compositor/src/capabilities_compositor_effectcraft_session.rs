@@ -306,13 +306,22 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
         imported_comp_id: u64,
         layer_index: usize,
         main_layer_id: u32,
-    ) {
-        let _ = self.exec("comp.open", json!({"comp": imported_comp_id}));
+    ) -> Result<(), CompositorDomainError> {
+        self.exec("comp.open", json!({"comp": imported_comp_id}))
+            .map_err(|e| {
+                CompositorDomainError::Validation(format!(
+                    "failed to open imported comp {imported_comp_id} for layer {main_layer_id}: {e}"
+                ))
+            })?;
         let info_res = match self.info() {
             Ok(v) => v,
-            Err(_) => {
-                let _ = self.exec("comp.open", json!({"comp": 1}));
-                return;
+            Err(e) => {
+                if let Err(open_err) = self.reopen_main_comp("after info failure") {
+                    tracing::warn!("{open_err}");
+                }
+                return Err(CompositorDomainError::Validation(format!(
+                    "failed to read info for imported comp {imported_comp_id} (layer {main_layer_id}): {e}"
+                )));
             }
         };
         let active_comp = info_res.get("activeComp");
@@ -335,23 +344,45 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
             .and_then(|v| v.as_u64())
             .unwrap_or(0);
         if imported_layer_id == 0 {
-            let _ = self.exec("comp.open", json!({"comp": 1}));
-            return;
+            self.reopen_main_comp(&format!("after unresolved layer {layer_index}"))?;
+            return Ok(());
         }
-        let mut get_value = |path: &str| -> Option<Value> {
-            self.exec(
-                "prop.get",
-                json!({"layer": imported_layer_id, "path": path}),
-            )
-            .ok()
-            .and_then(|res| res.get("result").unwrap_or(&res).get("value").cloned())
-            .filter(|v| !v.is_null())
+        let mut get_value = |path: &str| -> Result<Option<Value>, CompositorDomainError> {
+            let res = self
+                .exec("prop.get", json!({"layer": imported_layer_id, "path": path}))
+                .map_err(|e| {
+                    CompositorDomainError::Validation(format!(
+                        "failed to read {path} for imported layer {imported_layer_id} (main layer {main_layer_id}): {e}"
+                    ))
+                })?;
+            Ok(res
+                .get("result")
+                .unwrap_or(&res)
+                .get("value")
+                .cloned()
+                .filter(|v| !v.is_null()))
         };
-        let (pos_value, anc_value) = (
-            get_value("transform/position"),
-            get_value("transform/anchor"),
-        );
-        let _ = self.exec("comp.open", json!({"comp": 1}));
+        let pos_value = match get_value("transform/position") {
+            Ok(v) => v,
+            Err(e) => {
+                if let Err(open_err) = self.reopen_main_comp("after prop.get failure") {
+                    tracing::warn!("{open_err}");
+                }
+                return Err(e);
+            }
+        };
+        let anc_value = match get_value("transform/anchor") {
+            Ok(v) => v,
+            Err(e) => {
+                if let Err(open_err) = self.reopen_main_comp("after prop.get failure") {
+                    tracing::warn!("{open_err}");
+                }
+                return Err(e);
+            }
+        };
+        self.reopen_main_comp(&format!(
+            "before restoring transform on layer {main_layer_id}"
+        ))?;
         let fitted_pos = pos_value.map(|pos| {
             if let Some(arr) = pos.as_array()
                 && arr.len() >= 2
@@ -374,11 +405,17 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
             let Some(value) = value_opt.cloned() else {
                 continue;
             };
-            let _ = self.exec(
+            self.exec(
                 "layer.setTransform",
                 json!({"layers": [main_layer_id], "prop": prop, "value": value}),
-            );
+            )
+            .map_err(|e| {
+                CompositorDomainError::Validation(format!(
+                    "layer.setTransform {prop} failed for layer {main_layer_id}: {e}"
+                ))
+            })?;
         }
+        Ok(())
     }
 
     fn import_brush_overlay(
@@ -411,10 +448,10 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
                 )
             })?;
         for switch in ["threeD", "motionBlur"] {
-            let _ = self.exec(
+            self.exec(
                 "layer.setSwitch",
                 json!({"layer": layer_id, "switch": switch, "value": true}),
-            );
+            )?;
         }
         Ok(crate::taxonomy_compositor_vo::LayerId::new(
             layer_id.to_string(),
@@ -425,6 +462,15 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
 // ─── Block 3: Module Helpers ──────────────────────────────────────────────────
 
 impl EffectcraftSession {
+    fn reopen_main_comp(&mut self, context: &str) -> Result<(), CompositorDomainError> {
+        self.exec("comp.open", json!({"comp": 1})).map_err(|e| {
+            CompositorDomainError::Validation(format!(
+                "failed to reopen main comp 1 ({context}; active composition may no longer be main comp 1): {e}"
+            ))
+        })?;
+        Ok(())
+    }
+
     /// Resolve the runtime transport selection: `EFFECTCRAFT_TRANSPORT`
     /// env var (`subprocess` | `mcp-stdio` | `bridge-tcp` | `fake`);
     /// when unset or empty, defaults to `McpStdio`

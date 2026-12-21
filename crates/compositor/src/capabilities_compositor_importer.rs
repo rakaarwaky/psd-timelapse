@@ -26,12 +26,12 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
         import_as: &str,
         add_to_comp: bool,
     ) -> Result<u32, CompositorDomainError> {
-        let params = format!(
-            "{{\"paths\": [\"{}\"], \"importAs\": \"{}\", \"addToComp\": {}}}",
-            media_path.display(),
-            import_as,
-            add_to_comp
-        );
+        let params = serde_json::json!({
+            "paths": [media_path.display().to_string()],
+            "importAs": import_as,
+            "addToComp": add_to_comp,
+        })
+        .to_string();
         let result = run_effectcraft(ecproj_path, &["exec", "file.import", "--params", &params])?;
 
         let result_obj = result.get("result").unwrap_or(&result);
@@ -59,10 +59,12 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
         psd_path: &Path,
     ) -> Result<HashMap<String, u32>, CompositorDomainError> {
         // Import PSD as composition with layer sizes preserved, without adding to active comp.
-        let params = format!(
-            "{{\"paths\": [\"{}\"], \"importAs\": \"compositionLayerSizes\", \"addToComp\": false}}",
-            psd_path.display()
-        );
+        let params = serde_json::json!({
+            "paths": [psd_path.display().to_string()],
+            "importAs": "compositionLayerSizes",
+            "addToComp": false,
+        })
+        .to_string();
         let result = run_effectcraft(ecproj_path, &["exec", "file.import", "--params", &params])?;
 
         let result_obj = result.get("result").unwrap_or(&result);
@@ -85,13 +87,13 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
             .unwrap_or_default();
 
         // Open the imported PSD composition to read its layer names in order.
-        let _ = run_effectcraft(
+        run_effectcraft(
             ecproj_path,
             &[
                 "exec",
                 "comp.open",
                 "--params",
-                &format!("{{\"comp\": {comp_id}}}"),
+                &serde_json::json!({ "comp": comp_id }).to_string(),
             ],
         )?;
         let info = run_effectcraft(ecproj_path, &["--json", "info"])?;
@@ -161,7 +163,7 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
         }
 
         // Switch back to the main composition (id 1, created by setup).
-        let _ = run_effectcraft(
+        run_effectcraft(
             ecproj_path,
             &["exec", "comp.open", "--params", "{\"comp\": 1}"],
         )?;
@@ -181,7 +183,7 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
                     "exec",
                     "layer.addItem",
                     "--params",
-                    &format!("{{\"item\": {item_id}}}"),
+                    &serde_json::json!({ "item": item_id }).to_string(),
                 ],
             )?;
             let new_layer_id =
@@ -192,7 +194,12 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
                             "EffectCraft layer.addItem returned no layer id for item {item_id}"
                         ))
                     })? as u32;
-            let _ = self.enable_layer_switches(ecproj_path, new_layer_id);
+            self.enable_layer_switches(ecproj_path, new_layer_id)
+                .map_err(|e| {
+                    CompositorDomainError::Validation(format!(
+                        "failed to enable switches on imported layer {new_layer_id} (\"{name}\"): {e}"
+                    ))
+                })?;
             // Rename the layer to the PSD layer name for stable manifest mapping.
             let raw_name = name;
             let layer_name = crate::utility_effectcraft_runner::clean_imported_layer_name(raw_name);
@@ -201,20 +208,19 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
                 "name": layer_name,
             })
             .to_string();
-            let _ = run_effectcraft(
+            run_effectcraft(
                 ecproj_path,
                 &["exec", "layer.rename", "--params", &rename_params],
-            );
+            )
+            .map_err(|e| {
+                CompositorDomainError::Validation(format!(
+                    "failed to rename imported layer {new_layer_id} to \"{layer_name}\": {e}"
+                ))
+            })?;
             // Restore the PSD layer's anchor and position from the imported
             // composition so the layer sits where Photoshop placed it, not
             // at the comp center.
-            let _ = self.set_layer_anchor_from_imported(
-                ecproj_path,
-                comp_id,
-                i,
-                new_layer_id,
-                raw_name,
-            );
+            self.set_layer_anchor_from_imported(ecproj_path, comp_id, i, new_layer_id, raw_name)?;
             mapping.insert(raw_name.clone(), new_layer_id);
             mapping.insert(layer_name, new_layer_id);
             // Also key by the manifest's canonical layer id ("layer_3").
@@ -224,19 +230,23 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
                 mapping.insert(manifest_key, new_layer_id);
             }
         }
-        let _ = run_effectcraft(
+        if let Err(e) = run_effectcraft(
             ecproj_path,
             &[
                 "exec",
                 "comp.close",
                 "--params",
-                &format!("{{\"comp\": {comp_id}}}"),
+                &serde_json::json!({ "comp": comp_id }).to_string(),
             ],
-        );
-        let _ = run_effectcraft(
+        ) {
+            tracing::warn!(
+                "failed to close temporary imported PSD comp {comp_id} (non-fatal, temporary composition may remain open in .ecproj): {e}"
+            );
+        }
+        run_effectcraft(
             ecproj_path,
             &["exec", "comp.open", "--params", "{\"comp\": 1}"],
-        );
+        )?;
 
         Ok(mapping)
     }
@@ -301,7 +311,7 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
                     "exec",
                     "layer.addItem",
                     "--params",
-                    &format!("{{\"item\": {item_id}}}"),
+                    &serde_json::json!({ "item": item_id }).to_string(),
                 ],
             )?;
             let layer_id = crate::utility_effectcraft_runner::parse_effectcraft_layer_id(&add_res)
@@ -311,19 +321,16 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
                         "EffectCraft layer.addItem returned no layer id for asset {asset_name}"
                     ))
                 })? as u32;
-            let _ = self.enable_layer_switches(ecproj_path, layer_id);
-            let _ = run_effectcraft(
+            self.enable_layer_switches(ecproj_path, layer_id)?;
+            let rename_params = serde_json::json!({
+                "layer": layer_id,
+                "name": asset_name.replace(".png", ""),
+            })
+            .to_string();
+            run_effectcraft(
                 ecproj_path,
-                &[
-                    "exec",
-                    "layer.rename",
-                    "--params",
-                    &format!(
-                        "{{\"layer\": {layer_id}, \"name\": \"{}\"}}",
-                        asset_name.replace(".png", "")
-                    ),
-                ],
-            );
+                &["exec", "layer.rename", "--params", &rename_params],
+            )?;
             psd_mapping.insert(asset_name, layer_id);
         }
 
@@ -348,25 +355,30 @@ impl CapabilitiesCompositorEffectcraftImporter {
     /// is resolved from the active comp's layer array, then `prop.get` reads
     /// `transform/position` and `transform/anchor` (1-based stack index
     /// also works; we use the explicit layer id).
-    fn set_layer_anchor_from_imported(
-        &self,
-        ecproj_path: &Path,
+    /// Restore a PSD layer's anchor/position/scale from an imported
+    /// composition using an injectable EffectCraft command executor.
+    pub fn set_layer_anchor_from_imported_with<F>(
         imported_comp_id: u64,
         layer_index: usize,
         main_layer_id: u32,
         layer_name: &str,
-    ) -> Result<(), CompositorDomainError> {
+        mut exec_fn: F,
+    ) -> Result<(), CompositorDomainError>
+    where
+        F: FnMut(&[&str]) -> Result<serde_json::Value, CompositorDomainError>,
+    {
         // Open the imported comp and read its layer ids.
-        let _ = run_effectcraft(
-            ecproj_path,
-            &[
-                "exec",
-                "comp.open",
-                "--params",
-                &format!("{{\"comp\": {imported_comp_id}}}"),
-            ],
-        )?;
-        let info = run_effectcraft(ecproj_path, &["--json", "info"])?;
+        let open_params = serde_json::json!({ "comp": imported_comp_id }).to_string();
+        exec_fn(&["exec", "comp.open", "--params", &open_params]).map_err(|e| {
+            CompositorDomainError::Validation(format!(
+                "failed to open imported comp {imported_comp_id} for layer \"{layer_name}\" ({main_layer_id}): {e}"
+            ))
+        })?;
+        let info = exec_fn(&["--json", "info"]).map_err(|e| {
+            CompositorDomainError::Validation(format!(
+                "failed to read info for imported comp {imported_comp_id} (layer \"{layer_name}\"): {e}"
+            ))
+        })?;
         let active_comp = info.get("activeComp");
         let psd_w = active_comp
             .and_then(|v| v.get("width"))
@@ -388,25 +400,32 @@ impl CapabilitiesCompositorEffectcraftImporter {
             .unwrap_or(0);
         if imported_layer_id == 0 {
             // Could not resolve the layer; switch back and bail out.
-            let _ = run_effectcraft(
-                ecproj_path,
-                &["exec", "comp.open", "--params", "{\"comp\": 1}"],
-            );
+            exec_fn(&["exec", "comp.open", "--params", "{\"comp\": 1}"]).map_err(|e| {
+                CompositorDomainError::Validation(format!(
+                    "failed to reopen main comp 1 after unresolved layer {layer_index} (\"{layer_name}\"; active composition may no longer be main comp 1): {e}"
+                ))
+            })?;
             return Ok(());
         }
 
         // Read position and anchor via prop.get.
-        let pos_params =
-            format!("{{\"layer\": {imported_layer_id}, \"path\": \"transform/position\"}}");
-        let pos_res = run_effectcraft(ecproj_path, &["exec", "prop.get", "--params", &pos_params])?;
+        let pos_params = serde_json::json!({
+            "layer": imported_layer_id,
+            "path": "transform/position",
+        })
+        .to_string();
+        let pos_res = exec_fn(&["exec", "prop.get", "--params", &pos_params])?;
         let pos_value = pos_res
             .get("result")
             .unwrap_or(&pos_res)
             .get("value")
             .cloned();
-        let anc_params =
-            format!("{{\"layer\": {imported_layer_id}, \"path\": \"transform/anchor\"}}");
-        let anc_res = run_effectcraft(ecproj_path, &["exec", "prop.get", "--params", &anc_params])?;
+        let anc_params = serde_json::json!({
+            "layer": imported_layer_id,
+            "path": "transform/anchor",
+        })
+        .to_string();
+        let anc_res = exec_fn(&["exec", "prop.get", "--params", &anc_params])?;
         let anc_value = anc_res
             .get("result")
             .unwrap_or(&anc_res)
@@ -414,10 +433,11 @@ impl CapabilitiesCompositorEffectcraftImporter {
             .cloned();
 
         // Switch back to the main comp.
-        let _ = run_effectcraft(
-            ecproj_path,
-            &["exec", "comp.open", "--params", "{\"comp\": 1}"],
-        )?;
+        exec_fn(&["exec", "comp.open", "--params", "{\"comp\": 1}"]).map_err(|e| {
+            CompositorDomainError::Validation(format!(
+                "failed to reopen main comp 1 before restoring transform for layer \"{layer_name}\" ({main_layer_id}; active composition may no longer be main comp 1): {e}"
+            ))
+        })?;
 
         if let Some(pos) = pos_value {
             let fitted = if let Some(arr) = pos.as_array()
@@ -429,48 +449,89 @@ impl CapabilitiesCompositorEffectcraftImporter {
             } else {
                 pos
             };
-            let val = serde_json::to_string(&fitted).unwrap_or_default();
-            let _ = run_effectcraft(
-                ecproj_path,
-                &[
-                    "exec",
-                    "layer.setTransform",
-                    "--params",
-                    &format!(
-                        "{{\"layers\": [{main_layer_id}], \"prop\": \"position\", \"value\": {val}}}"
-                    ),
-                ],
-            );
+            let params = serde_json::json!({
+                "layers": [main_layer_id],
+                "prop": "position",
+                "value": fitted,
+            })
+            .to_string();
+            exec_fn(&["exec", "layer.setTransform", "--params", &params]).map_err(|e| {
+                CompositorDomainError::Validation(format!(
+                    "failed to set position transform on layer \"{layer_name}\" ({main_layer_id}): {e}"
+                ))
+            })?;
         }
         if let Some(anc) = anc_value {
-            let val = serde_json::to_string(&anc).unwrap_or_default();
-            let _ = run_effectcraft(
-                ecproj_path,
-                &[
-                    "exec",
-                    "layer.setTransform",
-                    "--params",
-                    &format!(
-                        "{{\"layers\": [{main_layer_id}], \"prop\": \"anchor\", \"value\": {val}}}"
-                    ),
-                ],
-            );
+            let params = serde_json::json!({
+                "layers": [main_layer_id],
+                "prop": "anchor",
+                "value": anc,
+            })
+            .to_string();
+            exec_fn(&["exec", "layer.setTransform", "--params", &params]).map_err(|e| {
+                CompositorDomainError::Validation(format!(
+                    "failed to set anchor transform on layer \"{layer_name}\" ({main_layer_id}): {e}"
+                ))
+            })?;
         }
         if (fit_scale - 1.0).abs() > 1e-6 {
             let scale_pct = fit_scale * 100.0;
-            let _ = run_effectcraft(
-                ecproj_path,
-                &[
-                    "exec",
-                    "layer.setTransform",
-                    "--params",
-                    &format!(
-                        "{{\"layers\": [{main_layer_id}], \"prop\": \"scale\", \"value\": [{scale_pct}, {scale_pct}, {scale_pct}]}}"
-                    ),
-                ],
-            );
+            let params = serde_json::json!({
+                "layers": [main_layer_id],
+                "prop": "scale",
+                "value": [scale_pct, scale_pct, scale_pct],
+            })
+            .to_string();
+            exec_fn(&["exec", "layer.setTransform", "--params", &params]).map_err(|e| {
+                CompositorDomainError::Validation(format!(
+                    "failed to set scale transform on layer \"{layer_name}\" ({main_layer_id}): {e}"
+                ))
+            })?;
         }
-        let _ = layer_name; // suppresses unused-var warning
+        Ok(())
+    }
+
+    fn set_layer_anchor_from_imported(
+        &self,
+        ecproj_path: &Path,
+        imported_comp_id: u64,
+        layer_index: usize,
+        main_layer_id: u32,
+        layer_name: &str,
+    ) -> Result<(), CompositorDomainError> {
+        Self::set_layer_anchor_from_imported_with(
+            imported_comp_id,
+            layer_index,
+            main_layer_id,
+            layer_name,
+            |args| run_effectcraft(ecproj_path, args),
+        )
+    }
+
+    /// Enable `threeD` and `motionBlur` switches on an imported layer using an
+    /// injectable EffectCraft command executor.
+    pub fn enable_layer_switches_with<F>(
+        layer_id: u32,
+        mut exec_fn: F,
+    ) -> Result<(), CompositorDomainError>
+    where
+        F: FnMut(&str, serde_json::Value) -> Result<serde_json::Value, CompositorDomainError>,
+    {
+        for switch in ["threeD", "motionBlur"] {
+            exec_fn(
+                "layer.setSwitch",
+                serde_json::json!({
+                    "layer": layer_id,
+                    "switch": switch,
+                    "value": true,
+                }),
+            )
+            .map_err(|e| {
+                CompositorDomainError::Validation(format!(
+                    "failed to enable {switch} switch on layer {layer_id}: {e}"
+                ))
+            })?;
+        }
         Ok(())
     }
 
@@ -479,24 +540,9 @@ impl CapabilitiesCompositorEffectcraftImporter {
         ecproj_path: &Path,
         layer_id: u32,
     ) -> Result<(), CompositorDomainError> {
-        let _ = run_effectcraft(
-            ecproj_path,
-            &[
-                "exec",
-                "layer.setSwitch",
-                "--params",
-                &format!("{{\"layer\": {layer_id}, \"switch\": \"threeD\", \"value\": true}}"),
-            ],
-        );
-        let _ = run_effectcraft(
-            ecproj_path,
-            &[
-                "exec",
-                "layer.setSwitch",
-                "--params",
-                &format!("{{\"layer\": {layer_id}, \"switch\": \"motionBlur\", \"value\": true}}"),
-            ],
-        );
-        Ok(())
+        Self::enable_layer_switches_with(layer_id, |cmd, params| {
+            let params_str = params.to_string();
+            run_effectcraft(ecproj_path, &["exec", cmd, "--params", &params_str])
+        })
     }
 }

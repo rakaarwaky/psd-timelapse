@@ -73,7 +73,7 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
 
         // 3) Import brush.png as footage and add to comp
         let brush_item_id = importer.import_media(ecproj_path, &brush_asset, "footage", false)?;
-        let add_params = format!("{{\"item\": {brush_item_id}}}");
+        let add_params = serde_json::json!({ "item": brush_item_id }).to_string();
         let add_res = run_effectcraft(
             ecproj_path,
             &["exec", "layer.addItem", "--params", &add_params],
@@ -97,7 +97,7 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
                 let time = mk.frame as f64 / fps;
                 self.apply_vec3_keyframe(
                     ecproj_path,
-                    &brush_layer_id.to_string(),
+                    brush_layer_id,
                     "transform/position",
                     time,
                     [
@@ -114,7 +114,7 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
                 // size -> transform.scale (vec3, uniform)
                 self.apply_vec3_keyframe(
                     ecproj_path,
-                    &brush_layer_id.to_string(),
+                    brush_layer_id,
                     "transform/scale",
                     time,
                     [bk.size * fit_scale, bk.size * fit_scale, 100.0],
@@ -122,7 +122,7 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
                 // opacity
                 self.apply_scalar_keyframe(
                     ecproj_path,
-                    &brush_layer_id.to_string(),
+                    brush_layer_id,
                     "transform/opacity",
                     time,
                     bk.opacity * 100.0,
@@ -136,30 +136,37 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
     fn apply_vec3_keyframe(
         &self,
         ecproj_path: &Path,
-        layer_id: &str,
+        layer_id: u32,
         prop_path: &str,
         time_sec: f64,
         value: [f64; 3],
     ) -> Result<(), CompositorDomainError> {
-        let params = format!(
-            "{{\"layer\": {layer_id}, \"path\": \"{prop_path}\", \"time\": {time_sec}, \"value\": [{},{},{}]}}",
-            value[0], value[1], value[2]
-        );
-        let _ = run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
+        let params = serde_json::json!({
+            "layer": layer_id,
+            "path": prop_path,
+            "time": time_sec,
+            "value": [value[0], value[1], value[2]],
+        })
+        .to_string();
+        run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
         Ok(())
     }
 
     fn apply_scalar_keyframe(
         &self,
         ecproj_path: &Path,
-        layer_id: &str,
+        layer_id: u32,
         prop_path: &str,
         time_sec: f64,
         value: f64,
     ) -> Result<(), CompositorDomainError> {
-        let params = format!(
-            "{{\"layer\": {layer_id}, \"path\": \"{prop_path}\", \"time\": {time_sec}, \"value\": {value}}}"
-        );
+        let params = serde_json::json!({
+            "layer": layer_id,
+            "path": prop_path,
+            "time": time_sec,
+            "value": value,
+        })
+        .to_string();
         run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
         Ok(())
     }
@@ -227,30 +234,42 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
         })
     }
 
+    /// Enable `threeD` and `motionBlur` switches for a brush overlay layer
+    /// using an injectable EffectCraft command executor.
+    pub fn enable_brush_switches_with<F>(
+        layer_id: u32,
+        mut exec_fn: F,
+    ) -> Result<(), CompositorDomainError>
+    where
+        F: FnMut(&str, serde_json::Value) -> Result<serde_json::Value, CompositorDomainError>,
+    {
+        for switch in ["threeD", "motionBlur"] {
+            exec_fn(
+                "layer.setSwitch",
+                serde_json::json!({
+                    "layer": layer_id,
+                    "switch": switch,
+                    "value": true,
+                }),
+            )
+            .map_err(|e| {
+                CompositorDomainError::Validation(format!(
+                    "failed to enable {switch} switch on brush layer {layer_id}: {e}"
+                ))
+            })?;
+        }
+        Ok(())
+    }
+
     fn enable_brush_switches(
         &self,
         ecproj_path: &Path,
         layer_id: u32,
     ) -> Result<(), CompositorDomainError> {
-        let _ = run_effectcraft(
-            ecproj_path,
-            &[
-                "exec",
-                "layer.setSwitch",
-                "--params",
-                &format!("{{\"layer\": {layer_id}, \"switch\": \"threeD\", \"value\": true}}"),
-            ],
-        );
-        let _ = run_effectcraft(
-            ecproj_path,
-            &[
-                "exec",
-                "layer.setSwitch",
-                "--params",
-                &format!("{{\"layer\": {layer_id}, \"switch\": \"motionBlur\", \"value\": true}}"),
-            ],
-        );
-        Ok(())
+        Self::enable_brush_switches_with(layer_id, |cmd, params| {
+            let params_str = params.to_string();
+            run_effectcraft(ecproj_path, &["exec", cmd, "--params", &params_str])
+        })
     }
 }
 

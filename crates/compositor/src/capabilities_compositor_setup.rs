@@ -45,18 +45,29 @@ impl ICompositorEffectcraftSetupProtocol for CapabilitiesCompositorEffectcraftSe
         }
 
         let ecproj = ecproj_path.display().to_string();
-        let duration = duration_sec.to_string();
-        let frame_rate = effective_fps.to_string();
-        let setup_params = format!(
-            "{{\"name\": \"{comp_name}\", \"width\": 1080, \"height\": 1920, \"duration\": {duration}, \"frameRate\": {frame_rate}, \"background\": [0,0,0]}}"
-        );
-        let settings_params = format!(
-            "{{\"comp\": \"{comp_name}\", \"motionBlurSamples\": 16, \"renderer\": \"advanced3D\"}}"
-        );
-        let comp_switch_params =
-            format!("{{\"comp\": \"{comp_name}\", \"switch\": \"motionBlur\", \"value\": true}}");
-        let open_params = format!("{{\"comp\": \"{comp_name}\"}}");
-        let save_params = format!("{{\"path\": \"{ecproj}\"}}");
+        let setup_params = serde_json::json!({
+            "name": comp_name,
+            "width": 1080,
+            "height": 1920,
+            "duration": duration_sec,
+            "frameRate": effective_fps,
+            "background": [0, 0, 0],
+        })
+        .to_string();
+        let settings_params = serde_json::json!({
+            "comp": comp_name,
+            "motionBlurSamples": 16,
+            "renderer": "advanced3D",
+        })
+        .to_string();
+        let comp_switch_params = serde_json::json!({
+            "comp": comp_name,
+            "switch": "motionBlur",
+            "value": true,
+        })
+        .to_string();
+        let open_params = serde_json::json!({ "comp": comp_name }).to_string();
+        let save_params = serde_json::json!({ "path": ecproj }).to_string();
 
         let status = Command::new("effectcraft-cli")
             .args([
@@ -106,7 +117,7 @@ impl ICompositorEffectcraftSetupProtocol for CapabilitiesCompositorEffectcraftSe
 
     fn save_project(&self, ecproj_path: &Path) -> Result<(), CompositorDomainError> {
         let ecproj = ecproj_path.display().to_string();
-        let save_params = format!("{{\"path\": \"{ecproj}\"}}");
+        let save_params = serde_json::json!({ "path": ecproj }).to_string();
 
         // The intermediate EffectCraft steps (`import_psd_layers`,
         // `apply_timeline`, …) already persist the `.ecproj` via

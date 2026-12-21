@@ -42,8 +42,9 @@ pub fn run_effectcraft(
         })?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
+        let cmd_label = args.iter().take(2).copied().collect::<Vec<_>>().join(" ");
         return Err(CompositorDomainError::Validation(format!(
-            "effectcraft-cli failed: {stderr}"
+            "effectcraft-cli ({cmd_label}) failed: {stderr}"
         )));
     }
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -280,7 +281,6 @@ pub fn session_apply_camera_manifest(
             "EffectCraft layer.newCamera returned no layer id".to_owned(),
         )
     })?;
-    let rad = std::f64::consts::PI / 180.0;
     for entry in entries {
         let frame = entry.get("frame").and_then(|v| v.as_u64()).unwrap_or(0);
         let time = frame as f64 / fps_f64;
@@ -293,9 +293,11 @@ pub fn session_apply_camera_manifest(
             session_apply_vec3_keyframe(session, camera_layer, "transform/position", time, val)?;
         }
         if let Some(rot) = entry.get("rotation") {
+            // EffectCraft `transform/orientation` is an Angle property and
+            // expects degrees, so manifest degree values are passed verbatim.
             let val = [
-                rot.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0) * rad,
-                rot.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0) * rad,
+                rot.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                rot.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0),
                 0.0,
             ];
             session_apply_vec3_keyframe(session, camera_layer, "transform/orientation", time, val)?;
