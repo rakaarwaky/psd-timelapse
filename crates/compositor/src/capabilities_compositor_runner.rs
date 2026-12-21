@@ -915,9 +915,6 @@ impl CompositorCapability {
         )?;
         if brush_manifest_path.is_file() {
             let brush_layers = parse_brush_manifest(brush_manifest_path)?;
-            // Import the shared brush overlay once; every manifest entry
-            // keys its motion/size/opacity keyframes onto that single
-            // layer (mirrors the Subprocess path).
             let brush_layer_vo = session.import_brush_overlay()?;
             let brush_layer_id: u32 = brush_layer_vo.value.parse().map_err(|e| {
                 CompositorDomainError::Validation(format!(

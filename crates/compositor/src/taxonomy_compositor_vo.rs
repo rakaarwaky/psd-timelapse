@@ -518,6 +518,29 @@ pub struct CompositorCapabilityParams {
     >,
 }
 
+/// Planned EffectCraft keyframe operation for the shared brush overlay layer.
+#[derive(Debug, Clone, PartialEq)]
+pub enum BrushKeyframeOp {
+    /// Scalar property keyframe (`transform/opacity`).
+    Scalar {
+        /// Property path relative to the layer.
+        path: &'static str,
+        /// Keyframe time in seconds.
+        time_sec: f64,
+        /// Scalar value.
+        value: f64,
+    },
+    /// 3-component vector property keyframe (`transform/position`, `transform/scale`).
+    Vec3 {
+        /// Property path relative to the layer.
+        path: &'static str,
+        /// Keyframe time in seconds.
+        time_sec: f64,
+        /// Vector value `[x, y, z]`.
+        value: [f64; 3],
+    },
+}
+
 /// Explicit EffectCraft layer target: numeric layer ID or literal layer name.
 ///
 /// Separates numeric EffectCraft layer IDs from layer names at the API
