@@ -5,7 +5,7 @@
 use crate::contract_job_protocol::IJobCancelProtocol;
 use crate::taxonomy_job_error::JobError;
 use crate::taxonomy_job_vo::JobId;
-use crate::taxonomy_job_vo::{JobListItemVO, JobRegistry, JobStatusVO};
+use crate::taxonomy_job_vo::{JobListItemVO, JobProgressVO, JobRegistry, JobStatusVO};
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -30,7 +30,13 @@ impl IJobCancelProtocol for CapabilitiesJobCancel {
             )));
         }
 
-        registry.update_status(&job_id, JobStatusVO::Cancelled);
+        registry.update_progress(
+            &job_id,
+            JobStatusVO::Cancelled,
+            JobProgressVO::new(job_id, "cancelled", 0, "job cancelled"),
+            None,
+            None,
+        );
         let updated = registry
             .get(&job_id)
             .ok_or_else(|| JobError::new("job vanished during cancel".to_owned()))?;

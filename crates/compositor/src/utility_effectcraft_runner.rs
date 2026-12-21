@@ -45,8 +45,19 @@ pub fn run_effectcraft(
         })?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let detail = if stderr.trim().is_empty() {
+            stdout.trim()
+        } else {
+            stderr.trim()
+        };
+        let cmd_label = args.iter().take(2).copied().collect::<Vec<_>>().join(" ");
+        let code = output
+            .status
+            .code()
+            .map_or_else(|| "signal".to_owned(), |c| c.to_string());
         return Err(CompositorDomainError::Validation(format!(
-            "effectcraft-cli failed: {stderr}"
+            "effectcraft-cli ({cmd_label}) failed (exit {code}): {detail}"
         )));
     }
     let stdout = String::from_utf8_lossy(&output.stdout);

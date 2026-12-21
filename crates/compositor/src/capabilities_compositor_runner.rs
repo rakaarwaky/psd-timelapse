@@ -30,8 +30,9 @@ use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage};
 use crate::contract_compositor_protocol::{
     ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftCameraProtocol,
     ICompositorEffectcraftDragKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
-    ICompositorEffectcraftSessionProtocol, ICompositorEffectcraftSetupProtocol,
-    ICompositorEffectcraftTimelineProtocol, ICompositorProtocol,
+    ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSessionProtocol,
+    ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
+    ICompositorProtocol,
 };
 use crate::taxonomy_compositor_error::{
     CompositorDomainError, CompositorError, RunReservationError,
@@ -83,6 +84,7 @@ pub struct CompositorCapability {
     ec_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
     ec_brush: Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol>,
     ec_drag: Arc<dyn ICompositorEffectcraftDragKeyframeProtocol>,
+    ec_mask_reveal: Arc<dyn ICompositorEffectcraftMaskRevealProtocol>,
     /// Per-run persistent EffectCraft session (plan `d77e51ff` PR5/PR8).
     ///
     /// `Default` (not connected) keeps `new()` backwards-compatible; the
@@ -179,6 +181,7 @@ impl CompositorCapability {
             ec_camera: params.ec_camera,
             ec_brush: params.ec_brush,
             ec_drag: params.ec_drag,
+            ec_mask_reveal: params.ec_mask_reveal,
             session: Mutex::new(crate::EffectcraftSession::default()),
             state: Mutex::new(CompositorRunState::default()),
         }
@@ -537,6 +540,35 @@ impl CompositorCapability {
                     fps_f64,
                     fit_transform,
                 )?;
+                let brush_layers = parse_brush_manifest(&brush_manifest_path)?;
+                for brush_layer in &brush_layers {
+                    if brush_layer.motion_keyframes.is_empty() {
+                        continue;
+                    }
+                    let Some(&ec_layer_id) = layer_mapping.get(&brush_layer.layer_id) else {
+                        tracing::warn!(
+                            "brush layer '{}' missing from layer_mapping; skipping mask reveal",
+                            brush_layer.layer_id
+                        );
+                        continue;
+                    };
+                    {
+                        let reveal_config = mask_reveal_config_for_layer(
+                            &brush_layer.layer_id,
+                            &manifest_layers,
+                            &brush_layer.motion_keyframes,
+                            fps_f64,
+                            fit_transform,
+                        );
+                        self.ec_mask_reveal.apply_mask_reveal(
+                            &ecproj_path,
+                            &ec_layer_id.to_string(),
+                            &brush_layer.motion_keyframes,
+                            &brush_layer.brush_keyframes,
+                            &reveal_config,
+                        )?;
+                    }
+                }
             }
 
             self.emit_progress(
@@ -640,10 +672,11 @@ impl CompositorCapability {
                 return Ok(false);
             }
         }
+        let is_fake = session.transport() == crate::EffectcraftTransport::Fake;
         // Best-effort `close()` on any mid-drive error so a failed run
         // never leaks the spawned MCP child; the success path's trailing
         // `close()` is idempotent (a second close is a no-op).
-        if let Err(err) = Self::drive_session_preparation(&mut *session, self, params) {
+        if let Err(err) = Self::drive_session_preparation(&mut *session, self, params, is_fake) {
             let _ = session.close();
             return Err(err);
         }
@@ -659,6 +692,7 @@ impl CompositorCapability {
         session: &mut dyn ICompositorEffectcraftSessionProtocol,
         runner: &Self,
         params: SessionPreparationParams<'_>,
+        is_fake: bool,
     ) -> Result<(), CompositorDomainError> {
         let ecproj_path = params.ecproj_path;
         let source_path = params.source_path;
@@ -814,10 +848,23 @@ impl CompositorCapability {
             if !manifest_key.is_empty() {
                 layer_mapping.insert(manifest_key, layer_id);
             }
+            crate::utility_effectcraft_runner::bind_manifest_layer_by_name(
+                &mut layer_mapping,
+                manifest_layers,
+                raw_name,
+                &layer_name,
+                layer_id,
+            );
             // Restore the PSD layer's anchor/position/scale from the imported
             // composition (mirrors `set_layer_anchor_from_imported` in the
             // Subprocess importer; best-effort, unresolvable ids skipped).
             session.restore_layer_anchor(comp_id, i, layer_id);
+        }
+        if is_fake {
+            crate::utility_effectcraft_runner::bind_fake_manifest_layer_fallback(
+                &mut layer_mapping,
+                manifest_layers,
+            );
         }
         // Close the temporary imported PSD comp so openComps only holds main comp.
         let _ = session.exec("comp.close", json!({"comp": comp_id}));

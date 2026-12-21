@@ -82,8 +82,18 @@ fn fake_exec_initialises_project_and_records_keyframes() {
         )
         .unwrap();
     // Unrecognised commands no-op to an empty object.
-    let unknown = session.exec("layer.newShape", json!({"w": 1})).unwrap();
+    let unknown = session
+        .exec("layer.unknownCommand", json!({"w": 1}))
+        .unwrap();
     assert_eq!(unknown, json!({}));
+
+    let shape = session
+        .exec(
+            "layer.newShape",
+            json!({"kind": "rounded", "size": [0.0, 120.0]}),
+        )
+        .unwrap();
+    assert_eq!(shape, json!({"layer": 100}));
 
     let info = session.info().unwrap();
     assert_eq!(
@@ -107,6 +117,78 @@ fn fake_exec_initialises_project_and_records_keyframes() {
         .expect("keyframes recorded");
     assert_eq!(keyframes.len(), 1);
     assert_eq!(keyframes[0].get("layer"), Some(&json!(1)));
+}
+
+#[test]
+fn fake_exec_records_mask_reveal_commands() {
+    let mut session = fake_session();
+
+    // The mask-reveal shape layer: `layer.newShape` returns the
+    // deterministic id and records name/size/position under `shapes`.
+    let shape = session
+        .exec(
+            "layer.newShape",
+            json!({
+                "kind": "rounded",
+                "name": "BrushReveal_layer_2",
+                "size": [0.0, 150.0],
+                "position": [72.0, 564.0]
+            }),
+        )
+        .unwrap();
+    assert_eq!(shape, json!({"layer": 100}));
+
+    // `prop.toggleAnimation` no-ops to ok (stopwatch on, no state recorded).
+    session
+        .exec(
+            "prop.toggleAnimation",
+            json!({"layer": 100, "path": "contents/group/contents/rect/size"}),
+        )
+        .unwrap();
+
+    // `prop.addKey` records `time` and `path` alongside the value.
+    session
+        .exec(
+            "prop.addKey",
+            json!({
+                "layer": 100,
+                "path": "contents/group/contents/rect/size",
+                "time": 0.5,
+                "value": [296.0, 150.0]
+            }),
+        )
+        .unwrap();
+
+    // `layer.setTrackMatte` records the full matte spec under `track_mattes`.
+    session
+        .exec(
+            "layer.setTrackMatte",
+            json!({"layer": 12, "matte": 100, "kind": "alpha"}),
+        )
+        .unwrap();
+
+    let info = session.info().unwrap();
+    let shapes = info["shapes"].as_array().expect("shapes recorded");
+    assert_eq!(shapes.len(), 1);
+    assert_eq!(shapes[0]["id"], 100);
+    assert_eq!(shapes[0]["name"], "BrushReveal_layer_2");
+    assert_eq!(shapes[0]["size"], json!([0.0, 150.0]));
+    assert_eq!(shapes[0]["position"], json!([72.0, 564.0]));
+
+    let kfs = info["keyframes"].as_array().expect("keyframes recorded");
+    assert_eq!(kfs.len(), 1);
+    assert_eq!(kfs[0]["layer"], 100);
+    assert_eq!(kfs[0]["path"], "contents/group/contents/rect/size");
+    assert_eq!(kfs[0]["time"], 0.5);
+    assert_eq!(kfs[0]["value"], json!([296.0, 150.0]));
+
+    let mattes = info["track_mattes"]
+        .as_array()
+        .expect("track_mattes recorded");
+    assert_eq!(mattes.len(), 1);
+    assert_eq!(mattes[0]["layer"], 12);
+    assert_eq!(mattes[0]["matte"], 100);
+    assert_eq!(mattes[0]["kind"], "alpha");
 }
 
 #[test]
