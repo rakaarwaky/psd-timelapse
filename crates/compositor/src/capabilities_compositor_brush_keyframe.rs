@@ -2,7 +2,7 @@
 //!
 //! Reads `brush-manifest.json` and animates the brush overlay image
 //! (from `crates/shared/assets/brush.png`) using the motion and brush keyframes.
-//! The brush overlay is imported as a layer and its position/opacity are keyframed.
+//! The brush overlay is imported as a layer and its position, scale, and opacity are keyframed.
 
 use std::path::Path;
 
@@ -10,7 +10,11 @@ use crate::contract_compositor_protocol::{
     ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
 };
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use crate::utility_effectcraft_runner::run_effectcraft;
+use crate::taxonomy_compositor_vo::BrushKeyframeOp;
+pub use crate::taxonomy_compositor_vo::BrushLayerManifest;
+use crate::utility_effectcraft_runner::{
+    parse_brush_manifest, plan_brush_keyframes, run_effectcraft,
+};
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -51,9 +55,10 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
     /// * `importer` - Importer capability to import brush.png
     /// * `manifest_path` - Path to brush-manifest.json
     /// * `fps` - Frame rate
+    /// * `fit_transform` - `(fit_scale, offset_x, offset_y)` mapping document coordinates to output comp
     ///
     /// # Returns
-    /// The created brush overlay layer id.
+    /// The created brush overlay layer id, or `0` if the manifest contains no keyframes.
     fn animate_brush_from_manifest(
         &self,
         ecproj_path: &Path,
@@ -62,17 +67,45 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
         fps: f64,
         fit_transform: (f64, f64, f64),
     ) -> Result<u32, CompositorDomainError> {
-        let (fit_scale, offset_x, offset_y) = fit_transform;
-        // 1) Parse brush-manifest.json
-        let brush_layers = crate::utility_effectcraft_runner::parse_brush_manifest(manifest_path)?;
+        self.apply_brush_keyframes_with_runner(
+            ecproj_path,
+            importer,
+            manifest_path,
+            fps,
+            fit_transform,
+            &mut run_effectcraft,
+        )
+    }
 
-        // 2) Locate brush.png in shared assets
+    /// Testable subprocess brush keyframing entry point accepting a command runner.
+    pub fn apply_brush_keyframes_with_runner<F>(
+        &self,
+        ecproj_path: &Path,
+        importer: &dyn ICompositorEffectcraftImporterProtocol,
+        manifest_path: &Path,
+        fps: f64,
+        fit_transform: (f64, f64, f64),
+        run_cmd: &mut F,
+    ) -> Result<u32, CompositorDomainError>
+    where
+        F: FnMut(&Path, &[&str]) -> Result<serde_json::Value, CompositorDomainError>,
+    {
+        let brush_layers = self.parse_brush_manifest(manifest_path)?;
+        let ops = plan_brush_keyframes(&brush_layers, fps, fit_transform);
+        if ops.is_empty() {
+            if !brush_layers.is_empty() {
+                tracing::warn!(
+                    "Brush manifest {} has no keyframes; skipping brush overlay import",
+                    manifest_path.display()
+                );
+            }
+            return Ok(0);
+        }
+
         let brush_asset = crate::utility_effectcraft_runner::locate_brush_asset()?;
-
-        // 3) Import brush.png as footage and add to comp
         let brush_item_id = importer.import_media(ecproj_path, &brush_asset, "footage", false)?;
         let add_params = serde_json::json!({ "item": brush_item_id }).to_string();
-        let add_res = run_effectcraft(
+        let add_res = run_cmd(
             ecproj_path,
             &["exec", "layer.addItem", "--params", &add_params],
         )?;
@@ -85,60 +118,52 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
             )
         })?;
 
-        // 4) Enable switches (3D, motion blur)
-        self.enable_brush_switches(ecproj_path, brush_layer_id)?;
+        self.enable_brush_switches_with_runner(ecproj_path, brush_layer_id, run_cmd)?;
 
-        // 5) Apply keyframes from manifest
-        for brush_layer in &brush_layers {
-            // Apply motion keyframes (full position vec3).
-            for mk in &brush_layer.motion_keyframes {
-                let time = mk.frame as f64 / fps;
-                self.apply_vec3_keyframe(
+        for op in ops {
+            match op {
+                BrushKeyframeOp::Scalar {
+                    path,
+                    time_sec,
+                    value,
+                } => self.apply_scalar_keyframe_with_runner(
                     ecproj_path,
                     brush_layer_id,
-                    "transform/position",
-                    time,
-                    [
-                        offset_x + mk.x * fit_scale,
-                        offset_y + mk.y * fit_scale,
-                        0.0,
-                    ],
-                )?;
-            }
-
-            // Apply brush keyframes (size and opacity).
-            for bk in &brush_layer.brush_keyframes {
-                let time = bk.frame as f64 / fps;
-                // size -> transform.scale (vec3, uniform)
-                self.apply_vec3_keyframe(
+                    path,
+                    time_sec,
+                    value,
+                    run_cmd,
+                )?,
+                BrushKeyframeOp::Vec3 {
+                    path,
+                    time_sec,
+                    value,
+                } => self.apply_vec3_keyframe_with_runner(
                     ecproj_path,
                     brush_layer_id,
-                    "transform/scale",
-                    time,
-                    [bk.size * fit_scale, bk.size * fit_scale, 100.0],
-                )?;
-                // opacity
-                self.apply_scalar_keyframe(
-                    ecproj_path,
-                    brush_layer_id,
-                    "transform/opacity",
-                    time,
-                    bk.opacity * 100.0,
-                )?;
+                    path,
+                    time_sec,
+                    value,
+                    run_cmd,
+                )?,
             }
         }
 
         Ok(brush_layer_id)
     }
 
-    fn apply_vec3_keyframe(
+    fn apply_vec3_keyframe_with_runner<F>(
         &self,
         ecproj_path: &Path,
         layer_id: u32,
         prop_path: &str,
         time_sec: f64,
         value: [f64; 3],
-    ) -> Result<(), CompositorDomainError> {
+        run_cmd: &mut F,
+    ) -> Result<(), CompositorDomainError>
+    where
+        F: FnMut(&Path, &[&str]) -> Result<serde_json::Value, CompositorDomainError>,
+    {
         let params = serde_json::json!({
             "layer": layer_id,
             "path": prop_path,
@@ -146,18 +171,22 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
             "value": [value[0], value[1], value[2]],
         })
         .to_string();
-        run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
+        run_cmd(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
         Ok(())
     }
 
-    fn apply_scalar_keyframe(
+    fn apply_scalar_keyframe_with_runner<F>(
         &self,
         ecproj_path: &Path,
         layer_id: u32,
         prop_path: &str,
         time_sec: f64,
         value: f64,
-    ) -> Result<(), CompositorDomainError> {
+        run_cmd: &mut F,
+    ) -> Result<(), CompositorDomainError>
+    where
+        F: FnMut(&Path, &[&str]) -> Result<serde_json::Value, CompositorDomainError>,
+    {
         let params = serde_json::json!({
             "layer": layer_id,
             "path": prop_path,
@@ -165,7 +194,45 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
             "value": value,
         })
         .to_string();
-        run_effectcraft(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
+        run_cmd(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
+        Ok(())
+    }
+
+    /// Parse `brush-manifest.json` into typed layer entries.
+    pub fn parse_brush_manifest(
+        &self,
+        path: &Path,
+    ) -> Result<Vec<BrushLayerManifest>, CompositorDomainError> {
+        parse_brush_manifest(path)
+    }
+
+    fn enable_brush_switches_with_runner<F>(
+        &self,
+        ecproj_path: &Path,
+        layer_id: u32,
+        run_cmd: &mut F,
+    ) -> Result<(), CompositorDomainError>
+    where
+        F: FnMut(&Path, &[&str]) -> Result<serde_json::Value, CompositorDomainError>,
+    {
+        let _ = run_cmd(
+            ecproj_path,
+            &[
+                "exec",
+                "layer.setSwitch",
+                "--params",
+                &format!("{{\"layer\": {layer_id}, \"switch\": \"threeD\", \"value\": true}}"),
+            ],
+        );
+        let _ = run_cmd(
+            ecproj_path,
+            &[
+                "exec",
+                "layer.setSwitch",
+                "--params",
+                &format!("{{\"layer\": {layer_id}, \"switch\": \"motionBlur\", \"value\": true}}"),
+            ],
+        );
         Ok(())
     }
 
@@ -194,16 +261,5 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
             })?;
         }
         Ok(())
-    }
-
-    fn enable_brush_switches(
-        &self,
-        ecproj_path: &Path,
-        layer_id: u32,
-    ) -> Result<(), CompositorDomainError> {
-        Self::enable_brush_switches_with(layer_id, |cmd, params| {
-            let params_str = params.to_string();
-            run_effectcraft(ecproj_path, &["exec", cmd, "--params", &params_str])
-        })
     }
 }

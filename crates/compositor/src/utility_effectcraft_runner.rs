@@ -4,6 +4,9 @@
 //! All capabilities use this to avoid duplicate `run_effectcraft` implementations.
 
 use crate::taxonomy_compositor_error::CompositorDomainError;
+use crate::taxonomy_compositor_vo::{
+    BrushKeyframeOp, BrushKeyframeVO, BrushLayerManifest, MotionKeyframeVO,
+};
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -340,6 +343,29 @@ pub fn session_apply_camera_manifest(
     Ok(())
 }
 
+/// Merge overlapping or adjacent inclusive non-negative frame windows `[start, end]`.
+fn merge_active_frame_windows(windows: &[(i64, i64)]) -> Vec<(i64, i64)> {
+    let mut sorted: Vec<(i64, i64)> = windows
+        .iter()
+        .copied()
+        .map(|(a, b)| if a <= b { (a, b) } else { (b, a) })
+        .filter(|&(_, end)| end >= 0)
+        .map(|(start, end)| (start.max(0), end))
+        .collect();
+    sorted.sort_unstable();
+    let mut merged: Vec<(i64, i64)> = Vec::with_capacity(sorted.len());
+    for (start, end) in sorted {
+        if let Some(last) = merged.last_mut()
+            && start <= last.1.saturating_add(1)
+        {
+            last.1 = last.1.max(end);
+            continue;
+        }
+        merged.push((start, end));
+    }
+    merged
+}
+
 /// Parse `drag-manifest.json` with strict field validation.
 pub(crate) fn parse_drag_manifest_layers(
     path: &Path,
@@ -536,68 +562,140 @@ pub fn session_apply_drag_manifest(
 pub fn parse_brush_manifest(
     path: &Path,
 ) -> Result<Vec<crate::taxonomy_compositor_vo::BrushLayerManifest>, CompositorDomainError> {
-    use crate::taxonomy_compositor_vo::{BrushKeyframeVO, BrushLayerManifest, MotionKeyframeVO};
-
     let content = std::fs::read_to_string(path).map_err(|e| {
         CompositorDomainError::Validation(format!("Failed to read brush manifest: {e}"))
     })?;
     let value: Value = serde_json::from_str(&content).map_err(|e| {
         CompositorDomainError::Validation(format!("Invalid brush manifest JSON: {e}"))
     })?;
+    parse_brush_manifest_value(&value)
+}
 
+/// Compute non-negative frame indices where `brush.png` must be hidden
+/// (`transform/opacity = 0.0`) outside active brush stroke windows.
+///
+/// Emits frame `0` (if the first window starts after frame `1`), `start - 1`
+/// before each window when `start > 0`, and `end + 1` after each window,
+/// deduplicating shared 1-frame gap boundaries.
+#[must_use]
+pub fn brush_hide_opacity_frames(windows: &[(i64, i64)]) -> Vec<i64> {
+    let merged = merge_active_frame_windows(windows);
+    let mut frames = Vec::new();
+    for (idx, &(start, end)) in merged.iter().enumerate() {
+        if idx == 0 && start > 1 {
+            frames.push(0);
+        }
+        if start > 0 {
+            let pre = start - 1;
+            if frames.last().copied() != Some(pre) {
+                frames.push(pre);
+            }
+        }
+        frames.push(end.saturating_add(1));
+    }
+    frames
+}
+
+fn parse_unit_opacity(kf: &Value, context: &str) -> f64 {
+    match kf.get("opacity") {
+        None | Some(Value::Null) => 1.0,
+        Some(v) => {
+            let Some(val) = v.as_f64() else {
+                tracing::warn!("Non-numeric opacity in {context}; defaulting to 1.0");
+                return 1.0;
+            };
+            if !(0.0..=1.0).contains(&val) {
+                tracing::warn!(
+                    "Out-of-range opacity {val} in {context} (expected 0.0..=1.0); clamping"
+                );
+                return val.clamp(0.0, 1.0);
+            }
+            val
+        }
+    }
+}
+
+/// Parse `brush-manifest.json` `Value` into typed layer entries.
+pub fn parse_brush_manifest_value(
+    value: &Value,
+) -> Result<Vec<BrushLayerManifest>, CompositorDomainError> {
     let layers = value
         .get("brush_layers")
         .and_then(|v| v.as_array())
         .ok_or_else(|| {
             CompositorDomainError::Validation("brush_layers array not found".to_owned())
-        })?
-        .iter()
-        .filter_map(|layer| {
-            let layer_id = layer
-                .get("layer_id")
-                .and_then(|v| v.as_str())
-                .unwrap_or_default()
-                .to_owned();
-            let motion_kfs = layer
-                .get("motion_keyframes")
-                .and_then(|v| v.as_array())?
-                .iter()
-                .filter_map(|kf| {
-                    Some(MotionKeyframeVO::new(
-                        kf.get("frame")?.as_i64()?,
-                        kf.get("x")?.as_f64()?,
-                        kf.get("y")?.as_f64()?,
-                        kf.get("opacity").and_then(|v| v.as_f64()).unwrap_or(1.0),
-                    ))
-                })
-                .collect();
-
-            let brush_kfs = layer
-                .get("brush_keyframes")
-                .and_then(|v| v.as_array())
-                .map(|arr| {
-                    arr.iter()
-                        .filter_map(|kf| {
-                            Some(BrushKeyframeVO::new(
-                                kf.get("frame")?.as_i64()?,
-                                kf.get("pressure").and_then(|v| v.as_f64()).unwrap_or(1.0),
-                                kf.get("size").and_then(|v| v.as_f64()).unwrap_or(100.0),
-                                kf.get("opacity").and_then(|v| v.as_f64()).unwrap_or(1.0),
-                            ))
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
-
-            Some(BrushLayerManifest {
-                layer_id,
-                motion_keyframes: motion_kfs,
-                brush_keyframes: brush_kfs,
+        })?;
+    let mut parsed = Vec::with_capacity(layers.len());
+    for layer in layers {
+        let layer_id = layer
+            .get("layer_id")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_owned();
+        let motion_arr = layer.get("motion_keyframes").and_then(|v| v.as_array());
+        let brush_arr = layer.get("brush_keyframes").and_then(|v| v.as_array());
+        if motion_arr.is_none() && brush_arr.is_none() {
+            tracing::warn!(
+                "Skipping brush_layers layer {layer_id}: neither motion_keyframes nor brush_keyframes is an array"
+            );
+            continue;
+        }
+        let motion_kfs = motion_arr
+            .map(|arr| {
+                arr.iter()
+                    .enumerate()
+                    .filter_map(|(kf_idx, kf)| {
+                        let (Some(frame), Some(x), Some(y)) = (
+                            kf.get("frame").and_then(|v| v.as_i64()),
+                            kf.get("x").and_then(|v| v.as_f64()),
+                            kf.get("y").and_then(|v| v.as_f64()),
+                        ) else {
+                            tracing::warn!(
+                                "Skipping layer {layer_id} motion_keyframes[{kf_idx}]: missing or invalid frame/x/y"
+                            );
+                            return None;
+                        };
+                        let opacity = parse_unit_opacity(
+                            kf,
+                            &format!("layer {layer_id} motion_keyframes[{kf_idx}]"),
+                        );
+                        Some(MotionKeyframeVO::new(frame, x, y, opacity))
+                    })
+                    .collect()
             })
-        })
-        .collect();
-
-    Ok(layers)
+            .unwrap_or_default();
+        let brush_kfs = brush_arr
+            .map(|arr| {
+                arr.iter()
+                    .enumerate()
+                    .filter_map(|(kf_idx, kf)| {
+                        let Some(frame) = kf.get("frame").and_then(|v| v.as_i64()) else {
+                            tracing::warn!(
+                                "Skipping layer {layer_id} brush_keyframes[{kf_idx}]: missing or invalid frame"
+                            );
+                            return None;
+                        };
+                        let opacity = parse_unit_opacity(
+                            kf,
+                            &format!("layer {layer_id} brush_keyframes[{kf_idx}]"),
+                        );
+                        Some(BrushKeyframeVO::new(
+                            frame,
+                            kf.get("pressure").and_then(|v| v.as_f64()).unwrap_or(1.0),
+                            kf.get("size").and_then(|v| v.as_f64()).unwrap_or(100.0),
+                            opacity,
+                        ))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        parsed.push(BrushLayerManifest {
+            layer_id,
+            motion_keyframes: motion_kfs,
+            brush_keyframes: brush_kfs,
+        });
+    }
+    Ok(parsed)
 }
 
 /// Derive a [`RoundedRectRevealConfig`] from `scripting-manifest.json` layer bounds
@@ -694,4 +792,147 @@ pub fn bind_fake_manifest_layer_fallback(
                 .or_insert(fallback_layer_id);
         }
     }
+}
+
+/// Plan EffectCraft keyframe operations for the shared brush overlay layer.
+///
+/// Returns an empty vector when `layers` contains no motion or brush keyframes,
+/// allowing callers to skip importing `brush.png`.
+#[must_use]
+pub fn plan_brush_keyframes(
+    layers: &[BrushLayerManifest],
+    fps: f64,
+    fit_transform: (f64, f64, f64),
+) -> Vec<BrushKeyframeOp> {
+    let windows: Vec<(i64, i64)> = layers
+        .iter()
+        .filter_map(|layer| {
+            let frames = layer
+                .motion_keyframes
+                .iter()
+                .map(|mk| mk.frame)
+                .chain(layer.brush_keyframes.iter().map(|bk| bk.frame));
+            let min_f = frames.clone().min()?;
+            let max_f = frames.max()?;
+            Some((min_f, max_f))
+        })
+        .collect();
+    if windows.is_empty() {
+        return Vec::new();
+    }
+
+    let (fit_scale, offset_x, offset_y) = fit_transform;
+    let default_scale = [100.0 * fit_scale, 100.0 * fit_scale, 100.0];
+    let mut ops = Vec::new();
+
+    for frame in brush_hide_opacity_frames(&windows) {
+        ops.push(BrushKeyframeOp::Scalar {
+            path: "transform/opacity",
+            time_sec: frame as f64 / fps,
+            value: 0.0,
+        });
+    }
+
+    let all_lack_brush_keyframes = layers.iter().all(|layer| layer.brush_keyframes.is_empty());
+    if all_lack_brush_keyframes {
+        ops.push(BrushKeyframeOp::Vec3 {
+            path: "transform/scale",
+            time_sec: 0.0,
+            value: default_scale,
+        });
+    }
+
+    for layer in layers {
+        if layer.brush_keyframes.is_empty()
+            && !all_lack_brush_keyframes
+            && let Some(first_mk) = layer.motion_keyframes.first()
+        {
+            ops.push(BrushKeyframeOp::Vec3 {
+                path: "transform/scale",
+                time_sec: first_mk.frame as f64 / fps,
+                value: default_scale,
+            });
+        }
+
+        for mk in &layer.motion_keyframes {
+            let time_sec = mk.frame as f64 / fps;
+            ops.push(BrushKeyframeOp::Vec3 {
+                path: "transform/position",
+                time_sec,
+                value: [
+                    offset_x + mk.x * fit_scale,
+                    offset_y + mk.y * fit_scale,
+                    0.0,
+                ],
+            });
+            if layer.brush_keyframes.is_empty() {
+                ops.push(BrushKeyframeOp::Scalar {
+                    path: "transform/opacity",
+                    time_sec,
+                    value: mk.opacity.clamp(0.0, 1.0) * 100.0,
+                });
+            }
+        }
+
+        for bk in &layer.brush_keyframes {
+            let time_sec = bk.frame as f64 / fps;
+            ops.push(BrushKeyframeOp::Vec3 {
+                path: "transform/scale",
+                time_sec,
+                value: [bk.size * fit_scale, bk.size * fit_scale, 100.0],
+            });
+            ops.push(BrushKeyframeOp::Scalar {
+                path: "transform/opacity",
+                time_sec,
+                value: bk.opacity.clamp(0.0, 1.0) * 100.0,
+            });
+        }
+    }
+
+    ops
+}
+
+/// Apply `brush-manifest.json` keyframes to a persistent EffectCraft session.
+pub fn session_apply_brush_manifest(
+    session: &mut dyn crate::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol,
+    brush_manifest_path: &Path,
+    fps_f64: f64,
+    fit_transform: (f64, f64, f64),
+) -> Result<(), CompositorDomainError> {
+    if !brush_manifest_path.is_file() {
+        return Ok(());
+    }
+    let parsed_layers = parse_brush_manifest(brush_manifest_path)?;
+    let ops = plan_brush_keyframes(&parsed_layers, fps_f64, fit_transform);
+    if ops.is_empty() {
+        if !parsed_layers.is_empty() {
+            tracing::warn!(
+                "Brush manifest {} has no keyframes; skipping brush overlay import",
+                brush_manifest_path.display()
+            );
+        }
+        return Ok(());
+    }
+    let brush_layer_vo = session.import_brush_overlay()?;
+    let brush_layer: u32 = brush_layer_vo.value.parse().map_err(|e| {
+        CompositorDomainError::Validation(format!(
+            "invalid brush layer id '{}': {e}",
+            brush_layer_vo.value
+        ))
+    })?;
+    for op in ops {
+        match op {
+            BrushKeyframeOp::Scalar {
+                path,
+                time_sec,
+                value,
+            } => session_apply_scalar_keyframe(session, brush_layer, path, time_sec, value)?,
+            BrushKeyframeOp::Vec3 {
+                path,
+                time_sec,
+                value,
+            } => session_apply_vec3_keyframe(session, brush_layer, path, time_sec, value)?,
+        }
+    }
+    Ok(())
 }
