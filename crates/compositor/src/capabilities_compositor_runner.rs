@@ -44,9 +44,10 @@ use crate::taxonomy_compositor_vo::{
     ScreenSpaceTransform, SessionPreparationParams,
 };
 use crate::utility_effectcraft_runner::{
-    compute_psd_fit_transform, layer_manifest_key, parse_effectcraft_layer_id,
-    session_apply_camera_manifest, session_apply_drag_manifest, session_apply_scalar_keyframe,
-    session_apply_vec3_keyframe, session_comp_new_params, session_timing_params,
+    compute_psd_fit_transform, layer_manifest_key, mask_reveal_config_for_layer,
+    parse_brush_manifest, parse_effectcraft_layer_id, session_apply_camera_manifest,
+    session_apply_drag_manifest, session_apply_scalar_keyframe, session_apply_vec3_keyframe,
+    session_comp_new_params, session_timing_params,
 };
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
