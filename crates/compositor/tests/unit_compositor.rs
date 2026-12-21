@@ -361,8 +361,6 @@ fn session_apply_camera_manifest_maps_coordinates_and_skips_toggle_animation() {
 
 #[test]
 fn parse_brush_manifest_defaults_omitted_opacity_size_opacity() {
-    use psd_compositor::capabilities_compositor_brush_keyframe::CapabilitiesCompositorEffectcraftBrushKeyframe;
-
     let dir = tempfile::tempdir().expect("tempdir");
     let manifest_path = dir.path().join("brush-manifest.json");
     std::fs::write(
@@ -371,7 +369,7 @@ fn parse_brush_manifest_defaults_omitted_opacity_size_opacity() {
             "brush_layers": [{
                 "layer_id": "layer_1",
                 "name": "Layer 1",
-                "motion_keyframes": [{ "frame": 12, "x": 100.0, "y": 200.0, "opacity": 1.0 }],
+                "motion_keyframes": [{ "frame": 12, "x": 100.0, "y": 200.0 }],
                 "brush_keyframes": [{ "frame": 12 }]
             }]
         })
@@ -379,10 +377,10 @@ fn parse_brush_manifest_defaults_omitted_opacity_size_opacity() {
     )
     .expect("write manifest");
 
-    let layers = CapabilitiesCompositorEffectcraftBrushKeyframe::new()
-        .parse_brush_manifest(&manifest_path)
+    let layers = psd_compositor::utility_effectcraft_runner::parse_brush_manifest(&manifest_path)
         .expect("parse brush manifest");
     assert_eq!(layers.len(), 1);
+    assert_eq!(layers[0].layer_id, "layer_1");
     assert_eq!(layers[0].motion_keyframes.len(), 1);
     assert!((layers[0].motion_keyframes[0].opacity - 1.0).abs() < 1e-9);
     assert_eq!(layers[0].brush_keyframes.len(), 1);
@@ -402,11 +400,14 @@ fn execute_preparation_subprocess_propagates_duration_out_sec_and_fit_transform(
     use psd_compositor::contract_compositor_protocol::{
         ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftCameraProtocol,
         ICompositorEffectcraftDragKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
-        ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
-        ICompositorProtocol,
+        ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSetupProtocol,
+        ICompositorEffectcraftTimelineProtocol, ICompositorProtocol,
     };
     use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
-    use psd_compositor::taxonomy_compositor_vo::{CompositorCapabilityParams, LayerId};
+    use psd_compositor::taxonomy_compositor_vo::{
+        BrushKeyframeVO, CompositorCapabilityParams, LayerId, MotionKeyframeVO,
+        RoundedRectRevealConfig,
+    };
     use psd_scripting::{
         CapabilitiesLayerClassifier, CapabilitiesManifestWriter, CapabilitiesPsdAdapter,
         CapabilitiesTimelineCalculator, build_scripting_orchestrator,
@@ -418,6 +419,7 @@ fn execute_preparation_subprocess_propagates_duration_out_sec_and_fit_transform(
         timings: Vec<(String, f64, f64, f64)>,
         drag_fit: Option<(f64, f64, f64)>,
         brush_fit: Option<(f64, f64, f64)>,
+        mask_reveals: Vec<(String, RoundedRectRevealConfig)>,
         setup_duration: Option<f64>,
         saved: bool,
     }
@@ -555,6 +557,43 @@ fn execute_preparation_subprocess_propagates_duration_out_sec_and_fit_transform(
         }
     }
 
+    struct MockMaskReveal(Arc<Mutex<Recorded>>);
+    impl ICompositorEffectcraftMaskRevealProtocol for MockMaskReveal {
+        fn apply_mask_reveal(
+            &self,
+            _ecproj_path: &Path,
+            layer_id: &str,
+            motion_kfs: &[MotionKeyframeVO],
+            _brush_kfs: &[BrushKeyframeVO],
+            config: &RoundedRectRevealConfig,
+        ) -> Result<u32, CompositorDomainError> {
+            assert!(!motion_kfs.is_empty(), "mask reveal requires motion_kfs");
+            self.0
+                .lock()
+                .unwrap()
+                .mask_reveals
+                .push((layer_id.to_owned(), config.clone()));
+            Ok(88)
+        }
+
+        fn apply_mask_reveal_session(
+            &self,
+            _session: &mut dyn psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol,
+            layer_id: &str,
+            motion_kfs: &[MotionKeyframeVO],
+            _brush_kfs: &[BrushKeyframeVO],
+            config: &RoundedRectRevealConfig,
+        ) -> Result<u32, CompositorDomainError> {
+            assert!(!motion_kfs.is_empty(), "mask reveal requires motion_kfs");
+            self.0
+                .lock()
+                .unwrap()
+                .mask_reveals
+                .push((layer_id.to_owned(), config.clone()));
+            Ok(88)
+        }
+    }
+
     let recorded = Arc::new(Mutex::new(Recorded::default()));
     let cap = CompositorCapability::new(CompositorCapabilityParams {
         scripting: Arc::new(build_scripting_orchestrator(
@@ -570,6 +609,7 @@ fn execute_preparation_subprocess_propagates_duration_out_sec_and_fit_transform(
         ec_camera: Arc::new(MockCamera),
         ec_brush: Arc::new(MockBrush(Arc::clone(&recorded))),
         ec_drag: Arc::new(MockDrag(Arc::clone(&recorded))),
+        ec_mask_reveal: Arc::new(MockMaskReveal(Arc::clone(&recorded))),
     });
 
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/fixture-simple.psd");
@@ -647,4 +687,697 @@ fn execute_preparation_subprocess_propagates_duration_out_sec_and_fit_transform(
             drag_fit.2
         );
     }
+    assert!(
+        !rec.mask_reveals.is_empty(),
+        "Subprocess path must invoke apply_mask_reveal for brush-revealed layers"
+    );
+    for (layer_id, cfg) in &rec.mask_reveals {
+        assert!(!layer_id.is_empty());
+        assert!(
+            cfg.cross_axis_size > 0.0,
+            "cross_axis_size must be positive for layer {layer_id}"
+        );
+        assert!((cfg.fit_transform.0 - expected_fit.0).abs() < 1e-6);
+        assert!((cfg.fit_transform.1 - expected_fit.1).abs() < 1e-6);
+        assert!((cfg.fit_transform.2 - expected_fit.2).abs() < 1e-6);
+    }
+}
+
+#[test]
+fn mask_reveal_plan_derives_sweep_from_motion_keyframes_when_brush_kfs_empty() {
+    use psd_compositor::capabilities_compositor_mask_reveal::build_mask_reveal_plan;
+    use psd_compositor::taxonomy_compositor_vo::{
+        MotionKeyframeVO, RoundedRectRevealConfig, SweepAxis,
+    };
+
+    let motion_kfs = vec![
+        MotionKeyframeVO::new(10, 100.0, 200.0, 1.0),
+        MotionKeyframeVO::new(20, 300.0, 200.0, 1.0),
+        MotionKeyframeVO::new(30, 500.0, 200.0, 1.0),
+    ];
+    let config = RoundedRectRevealConfig {
+        sweep_axis: SweepAxis::Horizontal,
+        fps: 30.0,
+        shape_name: "BrushReveal_layer_2".to_owned(),
+        roundedness: 100,
+        fit_transform: (0.5, 40.0, 60.0),
+        cross_axis_size: 120.0,
+    };
+
+    let plan = build_mask_reveal_plan(&motion_kfs, &[], &config)
+        .expect("motion_keyframes-only plan must succeed without brush_keyframes");
+
+    // Initial position is fit-transformed start: (40 + 100*0.5, 60 + 200*0.5) = (90, 160).
+    assert!((plan.initial_pos[0] - 90.0).abs() < 1e-6);
+    assert!((plan.initial_pos[1] - 160.0).abs() < 1e-6);
+    // Initial size has 0 sweep and non-zero cross-axis thickness (120.0).
+    assert!((plan.initial_size[0] - 0.0).abs() < 1e-6);
+    assert!((plan.initial_size[1] - 120.0).abs() < 1e-6);
+
+    assert_eq!(plan.size_keys.len(), 3);
+    // At frame 30: x = 40 + 500*0.5 = 290, sweep = 290 - 90 = 200; cross = 120.
+    assert!((plan.size_keys[2].1[0] - 200.0).abs() < 1e-6);
+    assert!((plan.size_keys[2].1[1] - 120.0).abs() < 1e-6);
+    // Midpoint position at frame 30: ((90 + 290)/2, 160, 0) = (190, 160, 0).
+    assert!((plan.pos_keys[2].1[0] - 190.0).abs() < 1e-6);
+    assert!((plan.pos_keys[2].1[1] - 160.0).abs() < 1e-6);
+}
+
+#[test]
+fn mask_reveal_plan_brush_keyframes_modulate_cross_axis_size() {
+    use psd_compositor::capabilities_compositor_mask_reveal::build_mask_reveal_plan;
+    use psd_compositor::taxonomy_compositor_vo::{
+        BrushKeyframeVO, MotionKeyframeVO, RoundedRectRevealConfig, SweepAxis,
+    };
+
+    let motion_kfs = vec![
+        MotionKeyframeVO::new(0, 100.0, 200.0, 1.0),
+        MotionKeyframeVO::new(30, 300.0, 200.0, 1.0),
+    ];
+    // Per-keyframe brush sizes (100.0 default) modulate the cross-axis at
+    // `bk.size * fit_scale`; non-positive sizes fall back to the config's
+    // `cross_axis_size` so the capsule keeps a non-zero cross-axis.
+    let brush_kfs = vec![
+        BrushKeyframeVO::new(0, 1.0, 200.0, 1.0),
+        BrushKeyframeVO::new(30, 1.0, -5.0, 1.0),
+    ];
+    let config = RoundedRectRevealConfig {
+        sweep_axis: SweepAxis::Horizontal,
+        fps: 30.0,
+        shape_name: "BrushReveal_b".to_owned(),
+        roundedness: 100,
+        fit_transform: (1.0, 0.0, 0.0),
+        cross_axis_size: 120.0,
+    };
+
+    let plan = build_mask_reveal_plan(&motion_kfs, &brush_kfs, &config).expect("brush kf plan");
+    // t=0: cross = 200.0 * 1.0 = 200.0; t=30: negative size falls back to
+    // `cross_axis_size` (120.0) instead of clamping to 0.0.
+    assert!((plan.size_keys[0].1[1] - 200.0).abs() < 1e-6);
+    assert!((plan.size_keys[1].1[1] - 120.0).abs() < 1e-6);
+    // Sweep extent still comes from motion_kfs (|300 - 100| = 200).
+    assert!((plan.size_keys[1].1[0] - 200.0).abs() < 1e-6);
+}
+
+#[test]
+fn mask_reveal_plan_reverse_sweeps_grow_the_running_envelope() {
+    use psd_compositor::capabilities_compositor_mask_reveal::build_mask_reveal_plan;
+    use psd_compositor::taxonomy_compositor_vo::{
+        MotionKeyframeVO, RoundedRectRevealConfig, SweepAxis,
+    };
+
+    let config = RoundedRectRevealConfig {
+        sweep_axis: SweepAxis::Horizontal,
+        fps: 30.0,
+        shape_name: "BrushReveal_rev".to_owned(),
+        roundedness: 100,
+        fit_transform: (1.0, 0.0, 0.0),
+        cross_axis_size: 100.0,
+    };
+    // Stroke backtracks: 0 -> 200 -> 100. The envelope stays [0, 200] so the
+    // capsule never re-hides already-revealed pixels.
+    let motion_kfs = vec![
+        MotionKeyframeVO::new(0, 0.0, 0.0, 1.0),
+        MotionKeyframeVO::new(10, 200.0, 0.0, 1.0),
+        MotionKeyframeVO::new(20, 100.0, 0.0, 1.0),
+    ];
+    let plan = build_mask_reveal_plan(&motion_kfs, &[], &config).expect("reverse plan");
+    assert!((plan.size_keys[1].1[0] - 200.0).abs() < 1e-6);
+    assert!((plan.size_keys[2].1[0] - 200.0).abs() < 1e-6);
+    // Midpoint stays at the envelope centre: ((0 + 200)/2, 0, 0).
+    assert!((plan.pos_keys[2].1[0] - 100.0).abs() < 1e-6);
+    assert!((plan.pos_keys[2].1[1] - 0.0).abs() < 1e-6);
+
+    // Vertical reverse sweep: 0 -> 300 -> 150 keeps the envelope [0, 300].
+    let vertical = RoundedRectRevealConfig {
+        sweep_axis: SweepAxis::Vertical,
+        ..config
+    };
+    let motion_kfs = vec![
+        MotionKeyframeVO::new(0, 0.0, 0.0, 1.0),
+        MotionKeyframeVO::new(10, 0.0, 300.0, 1.0),
+        MotionKeyframeVO::new(20, 0.0, 150.0, 1.0),
+    ];
+    let plan = build_mask_reveal_plan(&motion_kfs, &[], &vertical).expect("vertical reverse");
+    assert!((plan.size_keys[1].1[1] - 300.0).abs() < 1e-6);
+    assert!((plan.size_keys[2].1[1] - 300.0).abs() < 1e-6);
+}
+
+#[test]
+fn mask_reveal_config_for_layer_picks_sweep_axis_from_bounds() {
+    use psd_compositor::taxonomy_compositor_vo::{MotionKeyframeVO, SweepAxis};
+    use psd_compositor::utility_effectcraft_runner::mask_reveal_config_for_layer;
+    use serde_json::json;
+
+    let motion_kfs = vec![
+        MotionKeyframeVO::new(0, 0.0, 0.0, 1.0),
+        MotionKeyframeVO::new(30, 100.0, 0.0, 1.0),
+    ];
+    let layers = vec![json!({"id": "layer_7", "bounds": {"width": 800.0, "height": 200.0}})];
+
+    // Wide bounds (w >= h): horizontal sweep, cross = h * scale * 1.2.
+    let cfg =
+        mask_reveal_config_for_layer("layer_7", &layers, &motion_kfs, 30.0, (0.5, 10.0, 20.0));
+    assert_eq!(cfg.sweep_axis, SweepAxis::Horizontal);
+    assert!((cfg.cross_axis_size - 200.0 * 0.5 * 1.2).abs() < 1e-9);
+    assert_eq!(cfg.shape_name, "BrushReveal_layer_7");
+    assert_eq!(cfg.fps, 30.0);
+    assert_eq!(cfg.fit_transform, (0.5, 10.0, 20.0));
+
+    // Tall bounds (w < h): vertical sweep, cross = w * scale * 1.2.
+    let layers = vec![json!({"id": "layer_7", "bounds": {"width": 200.0, "height": 800.0}})];
+    let cfg =
+        mask_reveal_config_for_layer("layer_7", &layers, &motion_kfs, 30.0, (0.5, 10.0, 20.0));
+    assert_eq!(cfg.sweep_axis, SweepAxis::Vertical);
+    assert!((cfg.cross_axis_size - 200.0 * 0.5 * 1.2).abs() < 1e-9);
+
+    // Tiny bounds clamp to the 20.0 minimum.
+    let layers = vec![json!({"id": "layer_7", "bounds": {"width": 1.0, "height": 2.0}})];
+    let cfg =
+        mask_reveal_config_for_layer("layer_7", &layers, &motion_kfs, 30.0, (0.5, 10.0, 20.0));
+    assert!((cfg.cross_axis_size - 20.0).abs() < 1e-9);
+}
+
+#[test]
+fn mask_reveal_config_for_layer_falls_back_to_motion_kfs_when_bounds_missing() {
+    use psd_compositor::taxonomy_compositor_vo::MotionKeyframeVO;
+    use psd_compositor::taxonomy_compositor_vo::SweepAxis;
+    use psd_compositor::utility_effectcraft_runner::mask_reveal_config_for_layer;
+
+    // No matching manifest layer / no bounds: axis from first/last delta,
+    // cross from the 200.0 * fit_scale fallback.
+    let motion_kfs = vec![
+        MotionKeyframeVO::new(0, 0.0, 0.0, 1.0),
+        MotionKeyframeVO::new(30, 50.0, 500.0, 1.0),
+    ];
+    let cfg = mask_reveal_config_for_layer("layer_9", &[], &motion_kfs, 30.0, (2.0, 0.0, 0.0));
+    assert_eq!(
+        cfg.sweep_axis,
+        SweepAxis::Vertical,
+        "dy > dx must pick Vertical"
+    );
+    assert!((cfg.cross_axis_size - 200.0 * 2.0).abs() < 1e-9);
+
+    // Horizontal delta dominates -> Horizontal axis.
+    let motion_kfs = vec![
+        MotionKeyframeVO::new(0, 0.0, 0.0, 1.0),
+        MotionKeyframeVO::new(30, 500.0, 50.0, 1.0),
+    ];
+    let cfg = mask_reveal_config_for_layer("layer_9", &[], &motion_kfs, 30.0, (0.5, 0.0, 0.0));
+    assert_eq!(cfg.sweep_axis, SweepAxis::Horizontal);
+    assert!((cfg.cross_axis_size - 200.0 * 0.5).abs() < 1e-9);
+
+    // Tiny fit_scale clamps the fallback to the 20.0 minimum.
+    let motion_kfs = vec![MotionKeyframeVO::new(0, 0.0, 0.0, 1.0)];
+    let cfg = mask_reveal_config_for_layer("layer_9", &[], &motion_kfs, 30.0, (0.01, 0.0, 0.0));
+    assert!((cfg.cross_axis_size - 20.0).abs() < 1e-9);
+
+    // Empty motion_kfs -> falls back to Horizontal without panicking.
+    let cfg = mask_reveal_config_for_layer("layer_9", &[], &[], 30.0, (1.0, 0.0, 0.0));
+    assert_eq!(cfg.sweep_axis, SweepAxis::Horizontal);
+    assert!((cfg.cross_axis_size - 200.0).abs() < 1e-9);
+}
+
+#[test]
+fn mask_reveal_plan_vertical_axis_preserves_nonzero_width() {
+    use psd_compositor::capabilities_compositor_mask_reveal::build_mask_reveal_plan;
+    use psd_compositor::taxonomy_compositor_vo::{
+        MotionKeyframeVO, RoundedRectRevealConfig, SweepAxis,
+    };
+
+    let motion_kfs = vec![
+        MotionKeyframeVO::new(0, 200.0, 100.0, 1.0),
+        MotionKeyframeVO::new(15, 200.0, 500.0, 1.0),
+    ];
+    let config = RoundedRectRevealConfig {
+        sweep_axis: SweepAxis::Vertical,
+        fps: 30.0,
+        shape_name: "BrushReveal_v".to_owned(),
+        roundedness: 100,
+        fit_transform: (1.0, 0.0, 0.0),
+        cross_axis_size: 80.0,
+    };
+
+    let plan = build_mask_reveal_plan(&motion_kfs, &[], &config).expect("vertical plan");
+    assert!((plan.initial_size[0] - 80.0).abs() < 1e-6);
+    assert!((plan.initial_size[1] - 0.0).abs() < 1e-6);
+    assert!((plan.size_keys[1].1[0] - 80.0).abs() < 1e-6);
+    assert!((plan.size_keys[1].1[1] - 400.0).abs() < 1e-6);
+}
+
+#[test]
+fn mask_reveal_rejects_invalid_config_and_propagates_subprocess_error() {
+    use psd_compositor::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
+    use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftMaskRevealProtocol;
+    use psd_compositor::taxonomy_compositor_vo::{MotionKeyframeVO, RoundedRectRevealConfig};
+
+    let cap = CapabilitiesCompositorEffectcraftMaskReveal::new();
+    let motion_kfs = vec![MotionKeyframeVO::new(0, 10.0, 20.0, 1.0)];
+
+    // Empty motion_kfs -> Validation error.
+    let err = cap
+        .apply_mask_reveal(
+            std::path::Path::new("/nonexistent.ecproj"),
+            "2",
+            &[],
+            &[],
+            &RoundedRectRevealConfig::default(),
+        )
+        .unwrap_err();
+    assert!(err.to_string().contains("motion keyframes"));
+
+    // Zero cross_axis_size -> Validation error.
+    let bad_cfg = RoundedRectRevealConfig {
+        cross_axis_size: 0.0,
+        ..RoundedRectRevealConfig::default()
+    };
+    let err = cap
+        .apply_mask_reveal(
+            std::path::Path::new("/nonexistent.ecproj"),
+            "2",
+            &motion_kfs,
+            &[],
+            &bad_cfg,
+        )
+        .unwrap_err();
+    assert!(err.to_string().contains("cross_axis_size"));
+
+    // Nonexistent .ecproj -> CLI failure is propagated (not swallowed).
+    let err = cap
+        .apply_mask_reveal(
+            std::path::Path::new("/tmp/definitely-missing-issue-634.ecproj"),
+            "2",
+            &motion_kfs,
+            &[],
+            &RoundedRectRevealConfig::default(),
+        )
+        .unwrap_err();
+    assert!(!err.to_string().is_empty());
+}
+
+#[test]
+fn rounded_rect_reveal_config_validate_rejects_all_invalid_branches() {
+    use psd_compositor::taxonomy_compositor_vo::RoundedRectRevealConfig;
+
+    let cases: &[(&str, RoundedRectRevealConfig, &str)] = &[
+        (
+            "roundedness > 100",
+            RoundedRectRevealConfig {
+                roundedness: 101,
+                ..RoundedRectRevealConfig::default()
+            },
+            "Roundedness",
+        ),
+        (
+            "fps == 0.0",
+            RoundedRectRevealConfig {
+                fps: 0.0,
+                ..RoundedRectRevealConfig::default()
+            },
+            "fps",
+        ),
+        (
+            "fps < 0.0",
+            RoundedRectRevealConfig {
+                fps: -30.0,
+                ..RoundedRectRevealConfig::default()
+            },
+            "fps",
+        ),
+        (
+            "fps is NaN",
+            RoundedRectRevealConfig {
+                fps: f64::NAN,
+                ..RoundedRectRevealConfig::default()
+            },
+            "fps",
+        ),
+        (
+            "fps is INFINITY",
+            RoundedRectRevealConfig {
+                fps: f64::INFINITY,
+                ..RoundedRectRevealConfig::default()
+            },
+            "fps",
+        ),
+        (
+            "empty shape_name",
+            RoundedRectRevealConfig {
+                shape_name: String::new(),
+                ..RoundedRectRevealConfig::default()
+            },
+            "shape layer name",
+        ),
+        (
+            "whitespace shape_name",
+            RoundedRectRevealConfig {
+                shape_name: "   \t ".to_owned(),
+                ..RoundedRectRevealConfig::default()
+            },
+            "shape layer name",
+        ),
+        (
+            "cross_axis_size == 0.0",
+            RoundedRectRevealConfig {
+                cross_axis_size: 0.0,
+                ..RoundedRectRevealConfig::default()
+            },
+            "cross_axis_size",
+        ),
+        (
+            "cross_axis_size < 0.0",
+            RoundedRectRevealConfig {
+                cross_axis_size: -5.0,
+                ..RoundedRectRevealConfig::default()
+            },
+            "cross_axis_size",
+        ),
+        (
+            "cross_axis_size is NaN",
+            RoundedRectRevealConfig {
+                cross_axis_size: f64::NAN,
+                ..RoundedRectRevealConfig::default()
+            },
+            "cross_axis_size",
+        ),
+        (
+            "cross_axis_size is INFINITY",
+            RoundedRectRevealConfig {
+                cross_axis_size: f64::INFINITY,
+                ..RoundedRectRevealConfig::default()
+            },
+            "cross_axis_size",
+        ),
+        (
+            "fit_transform scale == 0.0",
+            RoundedRectRevealConfig {
+                fit_transform: (0.0, 0.0, 0.0),
+                ..RoundedRectRevealConfig::default()
+            },
+            "fit_transform",
+        ),
+        (
+            "fit_transform scale < 0.0",
+            RoundedRectRevealConfig {
+                fit_transform: (-1.0, 0.0, 0.0),
+                ..RoundedRectRevealConfig::default()
+            },
+            "fit_transform",
+        ),
+        (
+            "fit_transform scale is NaN",
+            RoundedRectRevealConfig {
+                fit_transform: (f64::NAN, 0.0, 0.0),
+                ..RoundedRectRevealConfig::default()
+            },
+            "fit_transform",
+        ),
+        (
+            "fit_transform scale is INFINITY",
+            RoundedRectRevealConfig {
+                fit_transform: (f64::INFINITY, 0.0, 0.0),
+                ..RoundedRectRevealConfig::default()
+            },
+            "fit_transform",
+        ),
+        (
+            "fit_transform offset_x is NaN",
+            RoundedRectRevealConfig {
+                fit_transform: (1.0, f64::NAN, 0.0),
+                ..RoundedRectRevealConfig::default()
+            },
+            "fit_transform",
+        ),
+        (
+            "fit_transform offset_y is INFINITY",
+            RoundedRectRevealConfig {
+                fit_transform: (1.0, 0.0, f64::INFINITY),
+                ..RoundedRectRevealConfig::default()
+            },
+            "fit_transform",
+        ),
+    ];
+
+    for (label, cfg, expected_substr) in cases {
+        let err = cfg
+            .validate()
+            .expect_err(&format!("case '{label}' must fail validation"));
+        assert!(
+            err.contains(expected_substr),
+            "case '{label}' error '{err}' did not contain '{expected_substr}'"
+        );
+    }
+}
+
+#[test]
+fn mask_reveal_session_applies_shape_keyframes_and_track_matte_on_fake_transport() {
+    use psd_compositor::capabilities_compositor_effectcraft_session::EffectcraftSession;
+    use psd_compositor::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
+    use psd_compositor::contract_compositor_protocol::{
+        ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSessionProtocol,
+    };
+    use psd_compositor::taxonomy_compositor_vo::{
+        MotionKeyframeVO, RoundedRectRevealConfig, SweepAxis,
+    };
+
+    let mut session = EffectcraftSession::with_fake_transport();
+    let motion_kfs = vec![
+        MotionKeyframeVO::new(0, 100.0, 200.0, 1.0),
+        MotionKeyframeVO::new(15, 400.0, 200.0, 1.0),
+    ];
+    let config = RoundedRectRevealConfig {
+        sweep_axis: SweepAxis::Horizontal,
+        fps: 30.0,
+        shape_name: "BrushReveal_layer_2".to_owned(),
+        roundedness: 100,
+        fit_transform: (0.72, 0.0, 420.0),
+        cross_axis_size: 150.0,
+    };
+
+    let cap = CapabilitiesCompositorEffectcraftMaskReveal::new();
+    let shape_id = cap
+        .apply_mask_reveal_session(&mut session, "12", &motion_kfs, &[], &config)
+        .expect("apply_mask_reveal_session");
+    assert_eq!(shape_id, 100);
+
+    let info = session.info().expect("info");
+    let shapes = info["shapes"].as_array().expect("shapes recorded");
+    assert_eq!(shapes.len(), 1);
+    assert_eq!(shapes[0]["name"], "BrushReveal_layer_2");
+    assert_eq!(shapes[0]["size"], serde_json::json!([0.0, 150.0]));
+    // initial_pos = (0 + 100*0.72, 420 + 200*0.72) = [72.0, 564.0].
+    assert_eq!(shapes[0]["position"], serde_json::json!([72.0, 564.0]));
+
+    let mattes = info["track_mattes"]
+        .as_array()
+        .expect("track_mattes recorded");
+    assert_eq!(mattes.len(), 1);
+    assert_eq!(mattes[0]["layer"], 12);
+    assert_eq!(mattes[0]["matte"], 100);
+    assert_eq!(mattes[0]["kind"], "alpha");
+
+    let kfs = info["keyframes"].as_array().expect("keyframes recorded");
+    // 1 roundness + 2 size + 2 position = 5 keyframes.
+    assert_eq!(kfs.len(), 5);
+    assert!(
+        kfs.iter()
+            .any(|k| k["path"] == "contents/group/contents/rect/size"
+                && k["value"][1].as_f64() == Some(150.0))
+    );
+    // roundness keyframe at t=0 with value 100.0.
+    let roundness = kfs
+        .iter()
+        .find(|k| k["path"] == "contents/group/contents/rect/roundness")
+        .expect("roundness keyframe");
+    assert_eq!(roundness["time"], 0.0);
+    assert_eq!(roundness["value"], 100.0);
+    // Final size sweep at t=0.5 (frame 15/30): x = 0 + 400*0.72 = 288;
+    // size [288-72, 150] = [216, 150].
+    let size_at_half = kfs
+        .iter()
+        .find(|k| k["path"] == "contents/group/contents/rect/size" && k["time"] == 0.5)
+        .expect("size keyframe at t=0.5");
+    let size_val = size_at_half["value"].as_array().expect("size value");
+    assert_eq!(size_val[0].as_f64(), Some(216.0));
+    assert_eq!(size_val[1].as_f64(), Some(150.0));
+    // Midpoint position at t=0.5: ((72 + 288)/2, (564 + 564)/2, 0) = [180.0, 564.0, 0.0].
+    let pos_at_half = kfs
+        .iter()
+        .find(|k| k["path"] == "transform/position" && k["time"] == 0.5)
+        .expect("position keyframe at t=0.5");
+    assert_eq!(pos_at_half["value"], serde_json::json!([180.0, 564.0, 0.0]));
+
+    // Error propagation: an unconnected (Subprocess) session fails with
+    // NotConnected instead of panicking.
+    let mut unconnected = EffectcraftSession::default();
+    let err = cap
+        .apply_mask_reveal_session(&mut unconnected, "12", &motion_kfs, &[], &config)
+        .expect_err("unconnected session must propagate the exec error");
+    assert!(err.to_string().contains("not connected"), "{err}");
+
+    // Empty layer_id -> Validation error from parse_target_layer_value.
+    let mut empty_session = EffectcraftSession::with_fake_transport();
+    let err = cap
+        .apply_mask_reveal_session(&mut empty_session, "   ", &motion_kfs, &[], &config)
+        .expect_err("empty layer_id must fail validation");
+    assert!(err.to_string().contains("numeric u32"), "{err}");
+}
+
+#[test]
+fn persistent_fake_transport_prepare_scene_applies_mask_reveal_for_brush_layers() {
+    use psd_animator::build_animator_orchestrator;
+    use psd_compositor::root_compositor_container::CompositorContainer;
+    use psd_compositor::taxonomy_compositor_vo::CompositorRequestVO;
+    use psd_scripting::{
+        CapabilitiesLayerClassifier, CapabilitiesManifestWriter, CapabilitiesPsdAdapter,
+        CapabilitiesTimelineCalculator, build_scripting_orchestrator,
+    };
+    use psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig;
+
+    let scripting = std::sync::Arc::new(build_scripting_orchestrator(
+        std::sync::Arc::new(CapabilitiesPsdAdapter::new()),
+        std::sync::Arc::new(CapabilitiesLayerClassifier::new()),
+        std::sync::Arc::new(CapabilitiesTimelineCalculator::new()),
+        std::sync::Arc::new(CapabilitiesManifestWriter::new()),
+    ));
+    let animator = std::sync::Arc::new(build_animator_orchestrator(None, None, None));
+    let container = CompositorContainer::new()
+        .with_fake_transport()
+        .with_aggregates(scripting, animator);
+    let orch = container.orchestrator().expect("orchestrator wired");
+
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/fixture-simple.psd");
+    let dir = tempfile::tempdir().expect("tempdir");
+    let req = CompositorRequestVO::prepare_scene(fixture, dir.path().to_path_buf())
+        .with_effectcraft_transport(EffectcraftTransportConfig::Fake);
+
+    let resp = orch.execute(req).expect("prepare_scene over Fake");
+    let scene = resp.scene.expect("scene in response");
+    assert!(
+        scene.ecproj_path.is_file(),
+        "Fake persistent path must save .ecproj"
+    );
+    let saved_raw = std::fs::read_to_string(&scene.ecproj_path).expect("read saved ecproj");
+    let saved: serde_json::Value = serde_json::from_str(&saved_raw).expect("parse saved ecproj");
+    let shapes = saved["shapes"].as_array().expect("shapes recorded");
+    assert!(
+        !shapes.is_empty(),
+        "Fake persistent path must record mask-reveal shape layers"
+    );
+    for shape in shapes {
+        assert!(
+            shape["name"]
+                .as_str()
+                .is_some_and(|n| n.starts_with("BrushReveal_")),
+            "every recorded shape must be a mask-reveal capsule: {:?}",
+            shape
+        );
+        // Non-zero cross-axis on the recorded initial size.
+        let size = shape["size"].as_array().expect("shape size recorded");
+        let (w, h) = (
+            size[0].as_f64().unwrap_or(0.0),
+            size[1].as_f64().unwrap_or(0.0),
+        );
+        assert!(
+            w > 0.0 || h > 0.0,
+            "size {size:?} must have a positive axis"
+        );
+    }
+    let mattes = saved["track_mattes"]
+        .as_array()
+        .expect("track_mattes recorded");
+    assert!(
+        !mattes.is_empty(),
+        "Fake persistent path must record alpha track mattes"
+    );
+    assert!(
+        mattes.iter().all(|m| m["kind"] == "alpha"),
+        "every track matte must be an alpha matte"
+    );
+    let kfs = saved["keyframes"].as_array().expect("keyframes recorded");
+    assert!(
+        !kfs.is_empty(),
+        "Fake persistent path must record brush keyframes"
+    );
+    let mask_reveal_paths = [
+        "contents/group/contents/rect/roundness",
+        "contents/group/contents/rect/size",
+    ];
+    for path in mask_reveal_paths {
+        let entries = kfs.iter().filter(|k| k["path"] == path).collect::<Vec<_>>();
+        assert!(!entries.is_empty(), "no keyframes recorded for {path}");
+    }
+    for entry in kfs
+        .iter()
+        .filter(|k| k["path"] == "contents/group/contents/rect/size")
+    {
+        let value = entry["value"].as_array().expect("size keyframe value");
+        let (w, h) = (
+            value[0].as_f64().unwrap_or(0.0),
+            value[1].as_f64().unwrap_or(0.0),
+        );
+        assert!(
+            w > 0.0 || h > 0.0,
+            "size keyframe {entry:?} must keep the cross-axis positive"
+        );
+    }
+}
+
+#[test]
+fn bind_manifest_layer_by_name_matches_layer_or_raw_name_and_preserves_existing() {
+    use psd_compositor::utility_effectcraft_runner::bind_manifest_layer_by_name;
+
+    let manifest_layers = vec![
+        serde_json::json!({ "id": "bg", "name": "Background" }),
+        serde_json::json!({ "id": "ink", "name": "Ink_01" }),
+        serde_json::json!({ "id": "", "name": "EmptyId" }),
+        serde_json::json!({ "id": "unmatched", "name": "Other" }),
+    ];
+    let mut mapping = HashMap::new();
+    mapping.insert("ink".to_owned(), 99);
+
+    // Matches `layer_name` ("Background") for a non-numbered layer.
+    bind_manifest_layer_by_name(
+        &mut mapping,
+        &manifest_layers,
+        "01 Background",
+        "Background",
+        1,
+    );
+    assert_eq!(mapping.get("bg"), Some(&1));
+
+    // Matches `raw_name` ("Ink_01"), but must NOT overwrite existing mapping for "ink".
+    bind_manifest_layer_by_name(&mut mapping, &manifest_layers, "Ink_01", "Ink", 2);
+    assert_eq!(mapping.get("ink"), Some(&99));
+
+    // Empty `id` is ignored even when name matches.
+    bind_manifest_layer_by_name(&mut mapping, &manifest_layers, "EmptyId", "EmptyId", 3);
+    assert!(!mapping.contains_key(""));
+    assert!(!mapping.contains_key("unmatched"));
+    assert_eq!(mapping.len(), 2);
+}
+
+#[test]
+fn bind_fake_manifest_layer_fallback_handles_empty_preserves_existing_and_binds_unmapped() {
+    use psd_compositor::utility_effectcraft_runner::bind_fake_manifest_layer_fallback;
+
+    let manifest_layers = vec![
+        serde_json::json!({ "id": "bg", "name": "Background" }),
+        serde_json::json!({ "id": "ink", "name": "Ink" }),
+        serde_json::json!({ "id": "", "name": "EmptyId" }),
+    ];
+
+    // No-op when `layer_mapping` is empty.
+    let mut empty_mapping = HashMap::new();
+    bind_fake_manifest_layer_fallback(&mut empty_mapping, &manifest_layers);
+    assert!(empty_mapping.is_empty());
+
+    // Preserves existing mapping and binds unmapped non-empty IDs to the existing layer id.
+    let mut mapping = HashMap::new();
+    mapping.insert("bg".to_owned(), 7);
+    bind_fake_manifest_layer_fallback(&mut mapping, &manifest_layers);
+    assert_eq!(mapping.get("bg"), Some(&7));
+    assert_eq!(mapping.get("ink"), Some(&7));
+    assert!(!mapping.contains_key(""));
+    assert_eq!(mapping.len(), 2);
 }
