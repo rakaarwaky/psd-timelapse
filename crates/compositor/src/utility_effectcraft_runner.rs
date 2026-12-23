@@ -3,6 +3,7 @@
 //! Stateless helper function for invoking `effectcraft-cli` from compositor capabilities.
 //! All capabilities use this to avoid duplicate `run_effectcraft` implementations.
 
+use crate::taxonomy_compositor_constant::BRUSH_OVERLAY_NORMALIZE;
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{
     BrushKeyframeOp, BrushKeyframeVO, BrushLayerManifest, MotionKeyframeVO,
@@ -822,7 +823,16 @@ pub fn plan_brush_keyframes(
     }
 
     let (fit_scale, offset_x, offset_y) = fit_transform;
-    let default_scale = [100.0 * fit_scale, 100.0 * fit_scale, 100.0];
+    // The imported brush.png is a 2000×2000 master asset; every scale
+    // keyframe is a percentage of it, so normalize against the master size
+    // (BRUSH_OVERLAY_NORMALIZE) to keep the overlay proportional to the
+    // swept footage instead of filling most of the composition.
+    let overlay_scale = BRUSH_OVERLAY_NORMALIZE;
+    let default_scale = [
+        100.0 * fit_scale * overlay_scale,
+        100.0 * fit_scale * overlay_scale,
+        100.0,
+    ];
     let mut ops = Vec::new();
 
     for frame in brush_hide_opacity_frames(&windows) {
@@ -879,7 +889,11 @@ pub fn plan_brush_keyframes(
             ops.push(BrushKeyframeOp::Vec3 {
                 path: "transform/scale",
                 time_sec,
-                value: [bk.size * fit_scale, bk.size * fit_scale, 100.0],
+                value: [
+                    bk.size * fit_scale * overlay_scale,
+                    bk.size * fit_scale * overlay_scale,
+                    100.0,
+                ],
             });
             ops.push(BrushKeyframeOp::Scalar {
                 path: "transform/opacity",

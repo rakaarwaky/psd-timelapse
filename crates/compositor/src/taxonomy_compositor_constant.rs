@@ -68,6 +68,17 @@ pub const TILE_SIZE: usize = 32;
 pub const SAFE_GRID_DIVISIONS: usize = 4;
 /// Brush object radius scale relative to the target.
 pub const BRUSH_OBJECT_RADIUS_SCALE: f32 = 0.28;
+/// Normalization factor applied to every brush-overlay scale keyframe
+/// (`transform/scale` percentages of the imported `brush.png` footage item).
+///
+/// `brush.png` is a 2000×2000 px master asset; the animator reports brush
+/// sizes in PSD-native document pixels (lead-in 10, mid-stroke ≈ 22) and the
+/// keyframe fallback uses 100%. Multiplied straight by the document fit
+/// scale these produce a 300–1440 px overlay that dwarfs the swept footage.
+/// Multiplying every scale by this factor normalizes the overlay to roughly
+/// 1.3× the swept layer's cross-axis in composition space (1440→115 px at the
+/// 0.72 fit, 22-unit sizes → ≈ 126 px), a sensible ring around the footage.
+pub const BRUSH_OVERLAY_NORMALIZE: f64 = 0.08;
 /// Minimum brush radius (px).
 pub const BRUSH_MIN_RADIUS: f32 = 8.0;
 /// Mouse pointer sprite size (px).

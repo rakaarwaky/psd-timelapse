@@ -34,6 +34,7 @@ use crate::contract_compositor_protocol::{
     ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
     ICompositorProtocol,
 };
+use crate::taxonomy_compositor_constant::BRUSH_OVERLAY_NORMALIZE;
 use crate::taxonomy_compositor_error::{
     CompositorDomainError, CompositorError, RunReservationError,
 };
@@ -442,7 +443,16 @@ impl CompositorCapability {
             .and_then(|c| c.get("height"))
             .and_then(|v| v.as_f64())
             .unwrap_or(1920.0);
-        let fit_transform = compute_psd_fit_transform(psd_w, psd_h, 1080.0, 1920.0);
+        // Fallback fit. The authoritative fit — the one the importer
+        // actually used to place the footage layers in the 1080×1920
+        // composition — is re-derived from the imported composition's real
+        // size in the subprocess branch below, because the PSD document
+        // (e.g. 1500×1500) generally differs from the manifest's canvas
+        // (or the 1080×1920 default when the manifest carries none). Using
+        // this fallback for the matte/brush/drag keyframes while the footage
+        // is placed with the imported-comp fit is exactly the miss-location
+        // bug this branch corrects.
+        let mut fit_transform = compute_psd_fit_transform(psd_w, psd_h, 1080.0, 1920.0);
 
         self.emit_progress(
             PipelineStage::Compositing,
@@ -489,6 +499,16 @@ impl CompositorCapability {
                 .ec_importer
                 .import_psd_layers(&ecproj_path, &source_path)?;
             self.ensure_not_cancelled()?;
+
+            // Re-derive the fit transform from the imported composition's real
+            // size so the matte/brush/drag keyframes land in the same comp
+            // space the importer used to place the footage layers. The
+            // manifest-canvas fit computed above is a fallback (identity when
+            // the manifest carries no canvas) and is not what actually placed
+            // the footage.
+            if let Ok((imp_w, imp_h)) = self.ec_importer.imported_comp_size(&ecproj_path) {
+                fit_transform = compute_psd_fit_transform(imp_w, imp_h, 1080.0, 1920.0);
+            }
 
             self.emit_progress(
                 PipelineStage::Compositing,
@@ -948,7 +968,11 @@ impl CompositorCapability {
                         brush_layer_id,
                         "transform/scale",
                         time,
-                        [bk.size * fit_scale, bk.size * fit_scale, 100.0],
+                        [
+                            bk.size * fit_scale * BRUSH_OVERLAY_NORMALIZE,
+                            bk.size * fit_scale * BRUSH_OVERLAY_NORMALIZE,
+                            100.0,
+                        ],
                     )?;
                     session_apply_scalar_keyframe(
                         session,

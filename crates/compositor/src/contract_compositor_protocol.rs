@@ -156,6 +156,23 @@ pub trait ICompositorEffectcraftImporterProtocol: Send + Sync {
         ecproj_path: &std::path::Path,
         psd_path: &std::path::Path,
     ) -> Result<std::collections::HashMap<String, u32>, CompositorDomainError>;
+
+    /// Read the imported PSD composition's width/height (the size EffectCraft
+    /// created when the PSD was imported as `compositionLayerSizes`).
+    ///
+    /// The importer places footage layers into the 1080×1920 main comp using
+    /// `compute_psd_fit_transform(imported_w, imported_h, 1080, 1920)` — that
+    /// same fit is what every other placed element (brush stroke, drag path,
+    /// mask-reveal capsule) must use to land in the same comp space.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when `effectcraft-cli info` cannot be
+    /// run or the project carries no non-main composition.
+    fn imported_comp_size(
+        &self,
+        ecproj_path: &std::path::Path,
+    ) -> Result<(f64, f64), CompositorDomainError>;
 }
 
 /// EffectCraft timeline: set layer in/out points.
