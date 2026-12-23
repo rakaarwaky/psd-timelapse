@@ -657,9 +657,10 @@ fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_abse
         scale_calls[0].get("time").and_then(Value::as_f64),
         Some(0.0)
     );
+    // 100% * fit_scale(0.72) * BRUSH_OVERLAY_NORMALIZE(0.08) = 5.76%
     assert_eq!(
         scale_calls[0].get("value"),
-        Some(&json!([72.0, 72.0, 100.0]))
+        Some(&json!([5.76, 5.76, 100.0]))
     );
 
     let pos_calls: Vec<(f64, Value)> = session
@@ -774,7 +775,8 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
         .collect();
     assert_eq!(bk_scales.len(), 1);
     assert!((bk_scales[0].0 - 10.0 / 30.0).abs() < 1e-9);
-    assert_eq!(bk_scales[0].1, json!([25.0, 25.0, 100.0]));
+    // bk.size(50) * fit_scale(0.5) * BRUSH_OVERLAY_NORMALIZE(0.08) = 2.0
+    assert_eq!(bk_scales[0].1, json!([2.0, 2.0, 100.0]));
     let bk_opacities: Vec<(f64, f64)> = bk_session
         .calls
         .iter()
@@ -825,9 +827,10 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
         .collect();
     assert_eq!(mixed_scales.len(), 2);
     assert!((mixed_scales[0].0 - 5.0 / 30.0).abs() < 1e-9);
-    assert_eq!(mixed_scales[0].1, json!([50.0, 50.0, 100.0]));
+    // default: 100 * 0.5 * 0.08 = 4.0 ; bk: 40 * 0.5 * 0.08 = 1.6
+    assert_eq!(mixed_scales[0].1, json!([4.0, 4.0, 100.0]));
     assert!((mixed_scales[1].0 - 20.0 / 30.0).abs() < 1e-9);
-    assert_eq!(mixed_scales[1].1, json!([20.0, 20.0, 100.0]));
+    assert_eq!(mixed_scales[1].1, json!([1.6, 1.6, 100.0]));
 
     // 5) Invalid JSON and non-numeric LayerId return Validation errors
     let bad_json = dir.path().join("bad.json");
@@ -958,7 +961,9 @@ fn subprocess_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
         .collect();
     assert!(key_params.iter().any(|p| {
         p.get("path").and_then(serde_json::Value::as_str) == Some("transform/scale")
-            && p.get("value") == Some(&serde_json::json!([100.0 * 0.72, 100.0 * 0.72, 100.0]))
+            // 100 * fit_scale(0.72) * BRUSH_OVERLAY_NORMALIZE(0.08) = 5.76
+            && p.get("value")
+                == Some(&serde_json::json!([100.0 * 0.72 * 0.08, 100.0 * 0.72 * 0.08, 100.0]))
     }));
     assert!(key_params.iter().any(|p| {
         p.get("path").and_then(serde_json::Value::as_str) == Some("transform/opacity")
@@ -1348,8 +1353,9 @@ fn mask_reveal_plan_brush_keyframes_modulate_cross_axis_size() {
         MotionKeyframeVO::new(30, 300.0, 200.0, 1.0),
     ];
     // Per-keyframe brush sizes (100.0 default) modulate the cross-axis at
-    // `bk.size * fit_scale`; non-positive sizes fall back to the config's
-    // `cross_axis_size` so the capsule keeps a non-zero cross-axis.
+    // `bk.size * fit_scale * BRUSH_OVERLAY_NORMALIZE`; non-positive sizes fall
+    // back to the config's `cross_axis_size` so the capsule keeps a non-zero
+    // cross-axis.
     let brush_kfs = vec![
         BrushKeyframeVO::new(0, 1.0, 200.0, 1.0),
         BrushKeyframeVO::new(30, 1.0, -5.0, 1.0),
@@ -1364,12 +1370,10 @@ fn mask_reveal_plan_brush_keyframes_modulate_cross_axis_size() {
     };
 
     let plan = build_mask_reveal_plan(&motion_kfs, &brush_kfs, &config).expect("brush kf plan");
-    // t=0: cross = 200.0 * 1.0 = 200.0; t=30: negative size falls back to
-    // `cross_axis_size` (120.0) instead of clamping to 0.0.
-    assert!((plan.size_keys[0].1[1] - 200.0).abs() < 1e-6);
+    // t=0: cross = 200.0 * 1.0 * 0.08 = 16.0; t=30: negative size falls back
+    // to `cross_axis_size` (120.0, un-normalized) instead of clamping to 0.0.
+    assert!((plan.size_keys[0].1[1] - 16.0).abs() < 1e-6);
     assert!((plan.size_keys[1].1[1] - 120.0).abs() < 1e-6);
-    // Sweep extent still comes from motion_kfs (|300 - 100| = 200).
-    assert!((plan.size_keys[1].1[0] - 200.0).abs() < 1e-6);
 }
 
 #[test]

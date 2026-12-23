@@ -34,6 +34,7 @@ use crate::contract_compositor_protocol::{
     ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
     ICompositorProtocol,
 };
+use crate::taxonomy_compositor_constant::BRUSH_OVERLAY_NORMALIZE;
 use crate::taxonomy_compositor_error::{
     CompositorDomainError, CompositorError, RunReservationError,
 };
@@ -967,7 +968,11 @@ impl CompositorCapability {
                         brush_layer_id,
                         "transform/scale",
                         time,
-                        [bk.size * fit_scale, bk.size * fit_scale, 100.0],
+                        [
+                            bk.size * fit_scale * BRUSH_OVERLAY_NORMALIZE,
+                            bk.size * fit_scale * BRUSH_OVERLAY_NORMALIZE,
+                            100.0,
+                        ],
                     )?;
                     session_apply_scalar_keyframe(
                         session,

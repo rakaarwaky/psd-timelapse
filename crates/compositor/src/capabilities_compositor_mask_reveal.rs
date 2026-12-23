@@ -245,13 +245,17 @@ pub fn build_mask_reveal_plan(
         min_y = min_y.min(ty);
         max_y = max_y.max(ty);
 
-        let cross = brush_kfs
-            .get(idx)
-            .and_then(|bk| {
-                let raw = bk.size * fit_scale;
-                (raw > 0.0).then_some(raw)
-            })
-            .unwrap_or(cross_default);
+        let cross = match brush_kfs.get(idx) {
+            Some(bk) if bk.size * fit_scale > 0.0 => {
+                // Normalize brush-driven cross thickness against the 2000px
+                // brush master asset (same factor as the overlay's
+                // transform/scale keys) so the capsule matches the on-screen
+                // brush ring. The `cross_default` fallback below is
+                // already composition-space and is left untouched.
+                bk.size * fit_scale * crate::taxonomy_compositor_constant::BRUSH_OVERLAY_NORMALIZE
+            }
+            _ => cross_default,
+        };
 
         let (size, pos) = match config.sweep_axis {
             SweepAxis::Horizontal => (
