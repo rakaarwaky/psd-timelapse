@@ -887,6 +887,10 @@ fn subprocess_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
         ) -> Result<std::collections::HashMap<String, u32>, CompositorDomainError> {
             Ok(std::collections::HashMap::new())
         }
+
+        fn imported_comp_size(&self, _: &Path) -> Result<(f64, f64), CompositorDomainError> {
+            Ok((1080.0, 1920.0))
+        }
     }
 
     let dir = tempfile::tempdir().expect("tempdir");
@@ -1055,6 +1059,10 @@ fn execute_preparation_subprocess_propagates_duration_out_sec_and_fit_transform(
                 ("layer_2".to_owned(), 12),
                 ("layer_3".to_owned(), 13),
             ]))
+        }
+
+        fn imported_comp_size(&self, _: &Path) -> Result<(f64, f64), CompositorDomainError> {
+            Ok((1080.0, 1920.0))
         }
     }
 
@@ -2351,6 +2359,10 @@ fn apply_drag_keyframes_imports_cursor_and_animates_position_and_opacity() {
         ) -> Result<HashMap<String, u32>, CompositorDomainError> {
             Ok(HashMap::new())
         }
+
+        fn imported_comp_size(&self, _: &Path) -> Result<(f64, f64), CompositorDomainError> {
+            Ok((1080.0, 1920.0))
+        }
     }
 
     let dir = tempfile::tempdir().expect("tempdir");
@@ -2549,6 +2561,10 @@ fn apply_drag_keyframes_empty_manifest_skips_cursor_import() {
         ) -> Result<HashMap<String, u32>, CompositorDomainError> {
             Ok(HashMap::new())
         }
+
+        fn imported_comp_size(&self, _: &Path) -> Result<(f64, f64), CompositorDomainError> {
+            Ok((1080.0, 1920.0))
+        }
     }
 
     let dir = tempfile::tempdir().expect("tempdir");
@@ -2622,6 +2638,10 @@ fn apply_drag_keyframes_coalesces_adjacent_and_zero_start_windows() {
             _: &Path,
         ) -> Result<HashMap<String, u32>, CompositorDomainError> {
             Ok(HashMap::new())
+        }
+
+        fn imported_comp_size(&self, _: &Path) -> Result<(f64, f64), CompositorDomainError> {
+            Ok((1080.0, 1920.0))
         }
     }
 
@@ -2752,6 +2772,10 @@ fn apply_drag_keyframes_validates_unknown_layer_and_propagates_errors() {
             _: &Path,
         ) -> Result<HashMap<String, u32>, CompositorDomainError> {
             Ok(HashMap::new())
+        }
+
+        fn imported_comp_size(&self, _: &Path) -> Result<(f64, f64), CompositorDomainError> {
+            Ok((1080.0, 1920.0))
         }
     }
 
