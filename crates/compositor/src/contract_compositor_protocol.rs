@@ -244,6 +244,7 @@ pub trait ICompositorEffectcraftBrushKeyframeProtocol: Send + Sync {
         manifest_path: &std::path::Path,
         fps: f64,
         fit_transform: (f64, f64, f64),
+        cross_axes: &std::collections::HashMap<String, f64>,
     ) -> Result<u32, CompositorDomainError>;
 }
 

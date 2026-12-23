@@ -3,7 +3,7 @@
 //! Stateless helper function for invoking `effectcraft-cli` from compositor capabilities.
 //! All capabilities use this to avoid duplicate `run_effectcraft` implementations.
 
-use crate::taxonomy_compositor_constant::BRUSH_OVERLAY_NORMALIZE;
+use crate::taxonomy_compositor_constant::BRUSH_ASSET_SIZE_PX;
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{
     BrushKeyframeOp, BrushKeyframeVO, BrushLayerManifest, MotionKeyframeVO,
@@ -699,6 +699,27 @@ pub fn parse_brush_manifest_value(
     Ok(parsed)
 }
 
+/// Derive a per-layer cross-axis map (comp px) from manifest layer bounds and
+/// the composition fit transform. Used by `plan_brush_keyframes` to make the
+/// brush ring scale proportional to each design's size.
+pub fn brush_cross_axes(
+    manifest_layers: &[Value],
+    fit_transform: (f64, f64, f64),
+) -> std::collections::HashMap<String, f64> {
+    let fit_scale = fit_transform.0;
+    manifest_layers
+        .iter()
+        .filter_map(|l| {
+            let id = l.get("id")?.as_str()?.to_owned();
+            let b = l.get("bounds")?;
+            let w = b.get("width")?.as_f64()?;
+            let h = b.get("height")?.as_f64()?;
+            let cross = (if w >= h { h } else { w }) * fit_scale * 1.2;
+            Some((id, cross.max(20.0)))
+        })
+        .collect()
+}
+
 /// Derive a [`RoundedRectRevealConfig`] from `scripting-manifest.json` layer bounds
 /// (or `motion_kfs` span fallback) and the composition `fit_transform`.
 #[must_use]
@@ -799,11 +820,17 @@ pub fn bind_fake_manifest_layer_fallback(
 ///
 /// Returns an empty vector when `layers` contains no motion or brush keyframes,
 /// allowing callers to skip importing `brush.png`.
+///
+/// `cross_axes` maps each manifest layer id to its cross-axis size in
+/// composition pixels (the design's perpendicular dimension × fit × 1.2).
+/// The brush ring scale is `cross_axis / BRUSH_ASSET_SIZE_PX * 100`, so the
+/// brush grows with the design instead of being fixed.
 #[must_use]
 pub fn plan_brush_keyframes(
     layers: &[BrushLayerManifest],
     fps: f64,
     fit_transform: (f64, f64, f64),
+    cross_axes: &std::collections::HashMap<String, f64>,
 ) -> Vec<BrushKeyframeOp> {
     let windows: Vec<(i64, i64)> = layers
         .iter()
@@ -823,16 +850,10 @@ pub fn plan_brush_keyframes(
     }
 
     let (fit_scale, offset_x, offset_y) = fit_transform;
-    // The imported brush.png is a 2000×2000 master asset; every scale
-    // keyframe is a percentage of it, so normalize against the master size
-    // (BRUSH_OVERLAY_NORMALIZE) to keep the overlay proportional to the
-    // swept footage instead of filling most of the composition.
-    let overlay_scale = BRUSH_OVERLAY_NORMALIZE;
-    let default_scale = [
-        100.0 * fit_scale * overlay_scale,
-        100.0 * fit_scale * overlay_scale,
-        100.0,
-    ];
+    // Per-layer cross-axis in comp px; default to fit_scale so the brush
+    // still shows something sensible when the manifest has no bounds.
+    let default_cross = 200.0 * fit_scale;
+    let scale_for_cross = |cross: f64| cross / BRUSH_ASSET_SIZE_PX * 100.0;
     let mut ops = Vec::new();
 
     for frame in brush_hide_opacity_frames(&windows) {
@@ -845,14 +866,37 @@ pub fn plan_brush_keyframes(
 
     let all_lack_brush_keyframes = layers.iter().all(|layer| layer.brush_keyframes.is_empty());
     if all_lack_brush_keyframes {
+        // One shared default scale for all layers (no per-layer brush kfs).
+        // Use the largest cross-axis so the ring covers the biggest design.
+        let max_cross = layers
+            .iter()
+            .filter_map(|l| cross_axes.get(&l.layer_id).copied())
+            .max_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal))
+            .unwrap_or(default_cross);
+        let shared_scale = [
+            scale_for_cross(max_cross),
+            scale_for_cross(max_cross),
+            100.0,
+        ];
         ops.push(BrushKeyframeOp::Vec3 {
             path: "transform/scale",
             time_sec: 0.0,
-            value: default_scale,
+            value: shared_scale,
         });
     }
 
     for layer in layers {
+        // Per-layer cross-axis: prefer the design bounds, fall back to default.
+        let layer_cross = cross_axes
+            .get(&layer.layer_id)
+            .copied()
+            .unwrap_or(default_cross);
+        let layer_scale = [
+            scale_for_cross(layer_cross),
+            scale_for_cross(layer_cross),
+            100.0,
+        ];
+
         if layer.brush_keyframes.is_empty()
             && !all_lack_brush_keyframes
             && let Some(first_mk) = layer.motion_keyframes.first()
@@ -860,7 +904,7 @@ pub fn plan_brush_keyframes(
             ops.push(BrushKeyframeOp::Vec3 {
                 path: "transform/scale",
                 time_sec: first_mk.frame as f64 / fps,
-                value: default_scale,
+                value: layer_scale,
             });
         }
 
@@ -886,12 +930,17 @@ pub fn plan_brush_keyframes(
 
         for bk in &layer.brush_keyframes {
             let time_sec = bk.frame as f64 / fps;
+            // bk.size is a PSD-native stroke size (≈ 10–22); express it
+            // relative to the design cross-axis: size 10 = full cross-axis,
+            // larger values stretch the ring proportionally.
+            let size_ratio = bk.size / 10.0;
+            let scaled_cross = layer_cross * size_ratio;
             ops.push(BrushKeyframeOp::Vec3 {
                 path: "transform/scale",
                 time_sec,
                 value: [
-                    bk.size * fit_scale * overlay_scale,
-                    bk.size * fit_scale * overlay_scale,
+                    scale_for_cross(scaled_cross),
+                    scale_for_cross(scaled_cross),
                     100.0,
                 ],
             });
@@ -912,12 +961,13 @@ pub fn session_apply_brush_manifest(
     brush_manifest_path: &Path,
     fps_f64: f64,
     fit_transform: (f64, f64, f64),
+    cross_axes: &std::collections::HashMap<String, f64>,
 ) -> Result<(), CompositorDomainError> {
     if !brush_manifest_path.is_file() {
         return Ok(());
     }
     let parsed_layers = parse_brush_manifest(brush_manifest_path)?;
-    let ops = plan_brush_keyframes(&parsed_layers, fps_f64, fit_transform);
+    let ops = plan_brush_keyframes(&parsed_layers, fps_f64, fit_transform, cross_axes);
     if ops.is_empty() {
         if !parsed_layers.is_empty() {
             tracing::warn!(

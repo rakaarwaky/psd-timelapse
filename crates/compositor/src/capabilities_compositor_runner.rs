@@ -34,7 +34,7 @@ use crate::contract_compositor_protocol::{
     ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
     ICompositorProtocol,
 };
-use crate::taxonomy_compositor_constant::BRUSH_OVERLAY_NORMALIZE;
+use crate::taxonomy_compositor_constant::BRUSH_ASSET_SIZE_PX;
 use crate::taxonomy_compositor_error::{
     CompositorDomainError, CompositorError, RunReservationError,
 };
@@ -45,7 +45,7 @@ use crate::taxonomy_compositor_vo::{
     ScreenSpaceTransform, SessionPreparationParams,
 };
 use crate::utility_effectcraft_runner::{
-    compute_psd_fit_transform, layer_manifest_key, mask_reveal_config_for_layer,
+    brush_cross_axes, compute_psd_fit_transform, layer_manifest_key, mask_reveal_config_for_layer,
     parse_brush_manifest, parse_effectcraft_layer_id, session_apply_camera_manifest,
     session_apply_drag_manifest, session_apply_scalar_keyframe, session_apply_vec3_keyframe,
     session_comp_new_params, session_timing_params,
@@ -555,12 +555,14 @@ impl CompositorCapability {
                 )?;
             }
             if brush_manifest_path.is_file() {
+                let cross_axes = brush_cross_axes(&manifest_layers, fit_transform);
                 self.ec_brush.apply_brush_keyframes(
                     &ecproj_path,
                     &*self.ec_importer,
                     &brush_manifest_path,
                     fps_f64,
                     fit_transform,
+                    &cross_axes,
                 )?;
                 let brush_layers = parse_brush_manifest(&brush_manifest_path)?;
                 for brush_layer in &brush_layers {
@@ -961,18 +963,50 @@ impl CompositorCapability {
                         ],
                     )?;
                 }
+                if brush_layer.brush_keyframes.is_empty()
+                    && !brush_layer.motion_keyframes.is_empty()
+                {
+                    // Set a design-sized default ring scale at t=0.
+                    let layer_cross = mask_reveal_config_for_layer(
+                        &brush_layer.layer_id,
+                        manifest_layers,
+                        &brush_layer.motion_keyframes,
+                        fps_f64,
+                        (fit_scale, offset_x, offset_y),
+                    )
+                    .cross_axis_size;
+                    let scale = layer_cross / BRUSH_ASSET_SIZE_PX * 100.0;
+                    session_apply_vec3_keyframe(
+                        session,
+                        brush_layer_id,
+                        "transform/scale",
+                        0.0,
+                        [scale, scale, 100.0],
+                    )?;
+                }
                 for bk in &brush_layer.brush_keyframes {
                     let time = bk.frame as f64 / fps_f64;
+                    // Design-scalable ring: the layer's cross-axis (perpendicular
+                    // dimension in comp px) sets the base ring width; bk.size
+                    // (PSD stroke size, ≈ 10–22) modulates it as a ratio around
+                    // the base-10 value, so a larger design → larger brush.
+                    let layer_cross = mask_reveal_config_for_layer(
+                        &brush_layer.layer_id,
+                        manifest_layers,
+                        &brush_layer.motion_keyframes,
+                        fps_f64,
+                        (fit_scale, offset_x, offset_y),
+                    )
+                    .cross_axis_size;
+                    let size_ratio = bk.size / 10.0;
+                    let cross = layer_cross * size_ratio;
+                    let scale = cross / BRUSH_ASSET_SIZE_PX * 100.0;
                     session_apply_vec3_keyframe(
                         session,
                         brush_layer_id,
                         "transform/scale",
                         time,
-                        [
-                            bk.size * fit_scale * BRUSH_OVERLAY_NORMALIZE,
-                            bk.size * fit_scale * BRUSH_OVERLAY_NORMALIZE,
-                            100.0,
-                        ],
+                        [scale, scale, 100.0],
                     )?;
                     session_apply_scalar_keyframe(
                         session,

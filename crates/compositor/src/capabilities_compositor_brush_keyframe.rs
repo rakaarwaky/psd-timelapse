@@ -35,8 +35,16 @@ impl ICompositorEffectcraftBrushKeyframeProtocol for CapabilitiesCompositorEffec
         manifest_path: &Path,
         fps: f64,
         fit_transform: (f64, f64, f64),
+        cross_axes: &std::collections::HashMap<String, f64>,
     ) -> Result<u32, CompositorDomainError> {
-        self.animate_brush_from_manifest(ecproj_path, importer, manifest_path, fps, fit_transform)
+        self.animate_brush_from_manifest(
+            ecproj_path,
+            importer,
+            manifest_path,
+            fps,
+            fit_transform,
+            cross_axes,
+        )
     }
 }
 
@@ -56,6 +64,7 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
     /// * `manifest_path` - Path to brush-manifest.json
     /// * `fps` - Frame rate
     /// * `fit_transform` - `(fit_scale, offset_x, offset_y)` mapping document coordinates to output comp
+    /// * `cross_axes` - Per-layer cross-axis sizes (comp px) for design-scalable brush ring
     ///
     /// # Returns
     /// The created brush overlay layer id, or `0` if the manifest contains no keyframes.
@@ -66,6 +75,7 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
         manifest_path: &Path,
         fps: f64,
         fit_transform: (f64, f64, f64),
+        cross_axes: &std::collections::HashMap<String, f64>,
     ) -> Result<u32, CompositorDomainError> {
         self.apply_brush_keyframes_with_runner(
             ecproj_path,
@@ -73,11 +83,13 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
             manifest_path,
             fps,
             fit_transform,
+            cross_axes,
             &mut run_effectcraft,
         )
     }
 
     /// Testable subprocess brush keyframing entry point accepting a command runner.
+    #[allow(clippy::too_many_arguments)]
     pub fn apply_brush_keyframes_with_runner<F>(
         &self,
         ecproj_path: &Path,
@@ -85,13 +97,14 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
         manifest_path: &Path,
         fps: f64,
         fit_transform: (f64, f64, f64),
+        cross_axes: &std::collections::HashMap<String, f64>,
         run_cmd: &mut F,
     ) -> Result<u32, CompositorDomainError>
     where
         F: FnMut(&Path, &[&str]) -> Result<serde_json::Value, CompositorDomainError>,
     {
         let brush_layers = self.parse_brush_manifest(manifest_path)?;
-        let ops = plan_brush_keyframes(&brush_layers, fps, fit_transform);
+        let ops = plan_brush_keyframes(&brush_layers, fps, fit_transform, cross_axes);
         if ops.is_empty() {
             if !brush_layers.is_empty() {
                 tracing::warn!(

@@ -632,8 +632,14 @@ fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_abse
     .unwrap();
 
     let mut session = RecordingSession::with_brush_layer_id("42");
-    session_apply_brush_manifest(&mut session, &manifest_path, 30.0, (0.72, 0.0, 420.0))
-        .expect("apply brush manifest");
+    session_apply_brush_manifest(
+        &mut session,
+        &manifest_path,
+        30.0,
+        (0.72, 0.0, 420.0),
+        &std::collections::HashMap::new(),
+    )
+    .expect("apply brush manifest");
 
     assert!(
         session
@@ -657,11 +663,12 @@ fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_abse
         scale_calls[0].get("time").and_then(Value::as_f64),
         Some(0.0)
     );
-    // 100% * fit_scale(0.72) * BRUSH_OVERLAY_NORMALIZE(0.08) = 5.76%
-    assert_eq!(
-        scale_calls[0].get("value"),
-        Some(&json!([5.76, 5.76, 100.0]))
-    );
+    // default cross = 200 * fit_scale(0.72) = 144; scale = 144 / 2000 * 100 ≈ 7.2
+    let v = scale_calls[0].get("value").unwrap();
+    let arr = v.as_array().unwrap();
+    assert!((arr[0].as_f64().unwrap() - 144.0 / 2000.0 * 100.0).abs() < 1e-9);
+    assert!((arr[1].as_f64().unwrap() - 144.0 / 2000.0 * 100.0).abs() < 1e-9);
+    assert_eq!(arr[2].as_f64(), Some(100.0));
 
     let pos_calls: Vec<(f64, Value)> = session
         .calls
@@ -728,6 +735,7 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
         &dir.path().join("does-not-exist.json"),
         30.0,
         (1.0, 0.0, 0.0),
+        &std::collections::HashMap::new(),
     )
     .expect("missing file is noop");
     assert_eq!(session.import_brush_calls, 0);
@@ -740,8 +748,14 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
         json!({ "brush_layers": [{ "motion_keyframes": [], "brush_keyframes": [] }] }).to_string(),
     )
     .unwrap();
-    session_apply_brush_manifest(&mut session, &empty_path, 30.0, (1.0, 0.0, 0.0))
-        .expect("empty layers ok");
+    session_apply_brush_manifest(
+        &mut session,
+        &empty_path,
+        30.0,
+        (1.0, 0.0, 0.0),
+        &std::collections::HashMap::new(),
+    )
+    .expect("empty layers ok");
     assert_eq!(session.import_brush_calls, 0);
     assert!(session.calls.is_empty());
 
@@ -759,8 +773,14 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
     )
     .unwrap();
     let mut bk_session = RecordingSession::with_brush_layer_id("9");
-    session_apply_brush_manifest(&mut bk_session, &bk_path, 30.0, (0.5, 10.0, 20.0))
-        .expect("with brush_keyframes");
+    session_apply_brush_manifest(
+        &mut bk_session,
+        &bk_path,
+        30.0,
+        (0.5, 10.0, 20.0),
+        &std::collections::HashMap::new(),
+    )
+    .expect("with brush_keyframes");
     assert_eq!(bk_session.import_brush_calls, 1);
     let bk_scales: Vec<(f64, Value)> = bk_session
         .calls
@@ -775,8 +795,9 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
         .collect();
     assert_eq!(bk_scales.len(), 1);
     assert!((bk_scales[0].0 - 10.0 / 30.0).abs() < 1e-9);
-    // bk.size(50) * fit_scale(0.5) * BRUSH_OVERLAY_NORMALIZE(0.08) = 2.0
-    assert_eq!(bk_scales[0].1, json!([2.0, 2.0, 100.0]));
+    // default cross = 200 * fit_scale(0.5) = 100; size_ratio = 50/10 = 5
+    // scale = 100 * 5 / 2000 * 100 = 25.0
+    assert_eq!(bk_scales[0].1, json!([25.0, 25.0, 100.0]));
     let bk_opacities: Vec<(f64, f64)> = bk_session
         .calls
         .iter()
@@ -812,8 +833,14 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
     )
     .unwrap();
     let mut mixed_session = RecordingSession::with_brush_layer_id("11");
-    session_apply_brush_manifest(&mut mixed_session, &mixed_path, 30.0, (0.5, 0.0, 0.0))
-        .expect("mixed layers");
+    session_apply_brush_manifest(
+        &mut mixed_session,
+        &mixed_path,
+        30.0,
+        (0.5, 0.0, 0.0),
+        &std::collections::HashMap::new(),
+    )
+    .expect("mixed layers");
     let mixed_scales: Vec<(f64, Value)> = mixed_session
         .calls
         .iter()
@@ -827,22 +854,36 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
         .collect();
     assert_eq!(mixed_scales.len(), 2);
     assert!((mixed_scales[0].0 - 5.0 / 30.0).abs() < 1e-9);
-    // default: 100 * 0.5 * 0.08 = 4.0 ; bk: 40 * 0.5 * 0.08 = 1.6
-    assert_eq!(mixed_scales[0].1, json!([4.0, 4.0, 100.0]));
+    // default cross = 200 * 0.5 = 100 -> scale = 100/20 = 5.0
+    // bk.size(40) -> ratio 4 -> 100*4/20 = 20.0
+    assert_eq!(mixed_scales[0].1, json!([5.0, 5.0, 100.0]));
     assert!((mixed_scales[1].0 - 20.0 / 30.0).abs() < 1e-9);
-    assert_eq!(mixed_scales[1].1, json!([1.6, 1.6, 100.0]));
+    assert_eq!(mixed_scales[1].1, json!([20.0, 20.0, 100.0]));
 
     // 5) Invalid JSON and non-numeric LayerId return Validation errors
     let bad_json = dir.path().join("bad.json");
     std::fs::write(&bad_json, "{not json").unwrap();
     assert!(
-        session_apply_brush_manifest(&mut mixed_session, &bad_json, 30.0, (1.0, 0.0, 0.0)).is_err()
+        session_apply_brush_manifest(
+            &mut mixed_session,
+            &bad_json,
+            30.0,
+            (1.0, 0.0, 0.0),
+            &std::collections::HashMap::new(),
+        )
+        .is_err()
     );
 
     let mut bad_layer_session = RecordingSession::with_brush_layer_id("not-a-u32");
     assert!(
-        session_apply_brush_manifest(&mut bad_layer_session, &bk_path, 30.0, (1.0, 0.0, 0.0))
-            .is_err()
+        session_apply_brush_manifest(
+            &mut bad_layer_session,
+            &bk_path,
+            30.0,
+            (1.0, 0.0, 0.0),
+            &std::collections::HashMap::new(),
+        )
+        .is_err()
     );
 }
 
@@ -911,6 +952,7 @@ fn subprocess_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
             &empty_manifest,
             30.0,
             (0.72, 0.0, 420.0),
+            &std::collections::HashMap::new(),
             &mut |_, args| {
                 cmds.push(args.iter().map(|s| (*s).to_owned()).collect());
                 Ok(serde_json::json!({"result": {"id": 77}}))
@@ -943,6 +985,7 @@ fn subprocess_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
             &manifest,
             30.0,
             (0.72, 0.0, 420.0),
+            &std::collections::HashMap::new(),
             &mut |_, args| {
                 cmds.push(args.iter().map(|s| (*s).to_owned()).collect());
                 if args.get(1).copied() == Some("layer.addItem") {
@@ -961,9 +1004,9 @@ fn subprocess_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
         .collect();
     assert!(key_params.iter().any(|p| {
         p.get("path").and_then(serde_json::Value::as_str) == Some("transform/scale")
-            // 100 * fit_scale(0.72) * BRUSH_OVERLAY_NORMALIZE(0.08) = 5.76
+            // default cross = 200 * 0.72 = 144; scale = 144 / 2000 * 100 = 7.2
             && p.get("value")
-                == Some(&serde_json::json!([100.0 * 0.72 * 0.08, 100.0 * 0.72 * 0.08, 100.0]))
+                == Some(&serde_json::json!([144.0 / 2000.0 * 100.0, 144.0 / 2000.0 * 100.0, 100.0]))
     }));
     assert!(key_params.iter().any(|p| {
         p.get("path").and_then(serde_json::Value::as_str) == Some("transform/opacity")
@@ -1119,6 +1162,7 @@ fn execute_preparation_subprocess_propagates_duration_out_sec_and_fit_transform(
             _manifest_path: &Path,
             _fps: f64,
             fit_transform: (f64, f64, f64),
+            _cross_axes: &std::collections::HashMap<String, f64>,
         ) -> Result<u32, CompositorDomainError> {
             self.0.lock().unwrap().brush_fit = Some(fit_transform);
             Ok(77)
@@ -1370,9 +1414,9 @@ fn mask_reveal_plan_brush_keyframes_modulate_cross_axis_size() {
     };
 
     let plan = build_mask_reveal_plan(&motion_kfs, &brush_kfs, &config).expect("brush kf plan");
-    // t=0: cross = 200.0 * 1.0 * 0.08 = 16.0; t=30: negative size falls back
+    // t=0: cross = 120 * (200.0/10) = 2400; t=30: negative size falls back
     // to `cross_axis_size` (120.0, un-normalized) instead of clamping to 0.0.
-    assert!((plan.size_keys[0].1[1] - 16.0).abs() < 1e-6);
+    assert!((plan.size_keys[0].1[1] - 2400.0).abs() < 1e-6);
     assert!((plan.size_keys[1].1[1] - 120.0).abs() < 1e-6);
 }
 
