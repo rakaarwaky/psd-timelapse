@@ -14,6 +14,7 @@ use crate::taxonomy_compositor_vo::BrushKeyframeOp;
 pub use crate::taxonomy_compositor_vo::BrushLayerManifest;
 use crate::utility_effectcraft_runner::{
     parse_brush_manifest, plan_brush_keyframes, run_effectcraft,
+    locate_brush_asset, parse_effectcraft_layer_id,
 };
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
@@ -21,6 +22,18 @@ use crate::utility_effectcraft_runner::{
 /// Capability that animates brush overlay from brush-manifest.json.
 #[derive(Debug, Default)]
 pub struct CapabilitiesCompositorEffectcraftBrushKeyframe;
+
+// ── Brush keyframe config: groups the parameters that were previously
+//     passed individually (avoids clippy::too_many_arguments bypass).
+#[derive(Debug, Clone)]
+pub struct BrushKeyframesConfig<'a> {
+    pub ecproj_path: &'a Path,
+    pub importer: &'a dyn ICompositorEffectcraftImporterProtocol,
+    pub manifest_path: &'a Path,
+    pub fps: f64,
+    pub fit_transform: (f64, f64, f64),
+    pub cross_axes: &'a std::collections::HashMap<String, f64>,
+}
 
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
 
