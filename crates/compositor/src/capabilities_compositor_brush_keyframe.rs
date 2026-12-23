@@ -14,7 +14,6 @@ use crate::taxonomy_compositor_vo::BrushKeyframeOp;
 pub use crate::taxonomy_compositor_vo::BrushLayerManifest;
 use crate::utility_effectcraft_runner::{
     parse_brush_manifest, plan_brush_keyframes, run_effectcraft,
-    locate_brush_asset, parse_effectcraft_layer_id,
 };
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
@@ -25,7 +24,6 @@ pub struct CapabilitiesCompositorEffectcraftBrushKeyframe;
 
 // ── Brush keyframe config: groups the parameters that were previously
 //     passed individually (avoids clippy::too_many_arguments bypass).
-#[derive(Debug, Clone)]
 pub struct BrushKeyframesConfig<'a> {
     pub ecproj_path: &'a Path,
     pub importer: &'a dyn ICompositorEffectcraftImporterProtocol,
@@ -90,34 +88,36 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
         fit_transform: (f64, f64, f64),
         cross_axes: &std::collections::HashMap<String, f64>,
     ) -> Result<u32, CompositorDomainError> {
-        self.apply_brush_keyframes_with_runner(
+        let config = BrushKeyframesConfig {
             ecproj_path,
             importer,
             manifest_path,
             fps,
             fit_transform,
             cross_axes,
-            &mut run_effectcraft,
-        )
+        };
+        self.apply_brush_keyframes_with_runner(&config, &mut run_effectcraft)
     }
 
     /// Testable subprocess brush keyframing entry point accepting a command runner.
-    #[allow(clippy::too_many_arguments)]
     pub fn apply_brush_keyframes_with_runner<F>(
         &self,
-        ecproj_path: &Path,
-        importer: &dyn ICompositorEffectcraftImporterProtocol,
-        manifest_path: &Path,
-        fps: f64,
-        fit_transform: (f64, f64, f64),
-        cross_axes: &std::collections::HashMap<String, f64>,
+        config: &BrushKeyframesConfig<'_>,
         run_cmd: &mut F,
     ) -> Result<u32, CompositorDomainError>
     where
         F: FnMut(&Path, &[&str]) -> Result<serde_json::Value, CompositorDomainError>,
     {
+        let BrushKeyframesConfig {
+            ecproj_path,
+            importer,
+            manifest_path,
+            fps,
+            fit_transform,
+            cross_axes,
+        } = config;
         let brush_layers = self.parse_brush_manifest(manifest_path)?;
-        let ops = plan_brush_keyframes(&brush_layers, fps, fit_transform, cross_axes);
+        let ops = plan_brush_keyframes(&brush_layers, *fps, *fit_transform, cross_axes);
         if ops.is_empty() {
             if !brush_layers.is_empty() {
                 tracing::warn!(

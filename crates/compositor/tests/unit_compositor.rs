@@ -889,7 +889,9 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
 
 #[test]
 fn subprocess_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
-    use psd_compositor::capabilities_compositor_brush_keyframe::CapabilitiesCompositorEffectcraftBrushKeyframe;
+    use psd_compositor::capabilities_compositor_brush_keyframe::{
+        BrushKeyframesConfig, CapabilitiesCompositorEffectcraftBrushKeyframe,
+    };
     use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftImporterProtocol;
     use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
     use std::path::Path;
@@ -947,12 +949,14 @@ fn subprocess_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
     let mut cmds: Vec<Vec<String>> = Vec::new();
     let layer_id = CapabilitiesCompositorEffectcraftBrushKeyframe::new()
         .apply_brush_keyframes_with_runner(
-            &ecproj,
-            &importer,
-            &empty_manifest,
-            30.0,
-            (0.72, 0.0, 420.0),
-            &std::collections::HashMap::new(),
+            &BrushKeyframesConfig {
+                ecproj_path: &ecproj,
+                importer: &importer,
+                manifest_path: &empty_manifest,
+                fps: 30.0,
+                fit_transform: (0.72, 0.0, 420.0),
+                cross_axes: &std::collections::HashMap::new(),
+            },
             &mut |_, args| {
                 cmds.push(args.iter().map(|s| (*s).to_owned()).collect());
                 Ok(serde_json::json!({"result": {"id": 77}}))
@@ -980,12 +984,14 @@ fn subprocess_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
     .unwrap();
     let layer_id = CapabilitiesCompositorEffectcraftBrushKeyframe::new()
         .apply_brush_keyframes_with_runner(
-            &ecproj,
-            &importer,
-            &manifest,
-            30.0,
-            (0.72, 0.0, 420.0),
-            &std::collections::HashMap::new(),
+            &BrushKeyframesConfig {
+                ecproj_path: &ecproj,
+                importer: &importer,
+                manifest_path: &manifest,
+                fps: 30.0,
+                fit_transform: (0.72, 0.0, 420.0),
+                cross_axes: &std::collections::HashMap::new(),
+            },
             &mut |_, args| {
                 cmds.push(args.iter().map(|s| (*s).to_owned()).collect());
                 if args.get(1).copied() == Some("layer.addItem") {
