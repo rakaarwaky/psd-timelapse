@@ -28,11 +28,11 @@ pub mod taxonomy_compositor_error;
 pub mod taxonomy_compositor_preparation_vo;
 pub mod taxonomy_compositor_scene_vo;
 pub mod taxonomy_compositor_vo;
-pub mod taxonomy_compositor_warp_vo;
 pub mod taxonomy_design_mockup_vo;
 pub mod utility_brush_keyframes;
 pub mod utility_brush_reveal;
 pub mod utility_camera_framing;
+pub mod utility_compositor_warp;
 pub mod utility_effectcraft_runner;
 pub mod utility_effectcraft_transport;
 pub mod utility_manifest_ui;
@@ -77,15 +77,16 @@ pub use taxonomy_compositor_scene_vo::{
 };
 pub use taxonomy_compositor_vo::{
     CameraMotion, CameraTimeline, CanvasMapping, CanvasRect, CompositedSceneVO,
-    InteractionFrameContext, InteractionSpriteVO, LayerName, RootLayerRecord, ScreenSpaceTransform,
-};
-pub use taxonomy_compositor_warp_vo::{
-    find_perspective_coeffs, layer_bounding_box, layer_model_matrix, look_at, project_layer_corners,
+    InteractionFrameContext, InteractionSpriteVO, LayerName, Mat4, RootLayerRecord,
+    ScreenSpaceTransform,
 };
 pub use utility_brush_reveal::{
     apply_brush_reveal, clip_brush_to_silhouette, manifest_brush_progress, manifest_clip_progress,
 };
 pub use utility_camera_framing::{world_anchor_for_output_point, world_to_output_point};
+pub use utility_compositor_warp::{
+    find_perspective_coeffs, layer_bounding_box, layer_model_matrix, look_at, project_layer_corners,
+};
 pub use utility_psd_loader::{load_psd_root_layers, write_fx_clip_sidecar};
 pub use utility_software_rasterizer::render_scene_software;
 pub use utility_texture_registry::{

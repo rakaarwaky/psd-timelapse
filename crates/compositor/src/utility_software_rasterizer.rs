@@ -2,10 +2,10 @@
 //!
 //! Mirrors `modules/compositor/src/utility_software_rasterizer.py` **after the
 //! §5 cycle break**: this utility imports **only** `compositor` taxonomy
-//! (`taxonomy_compositor_scene_vo`, `taxonomy_compositor_warp_vo`,
+//! (`taxonomy_compositor_scene_vo`, `utility_compositor_warp`,
 //! `taxonomy_compositor_blend_vo`) — the warp-matrix math and the model
 //! matrix / `look_at` / `perspective` helpers live in
-//! [`crate::taxonomy_compositor_warp_vo`], never in `render`. Zero `render`
+//! [`crate::utility_compositor_warp`], never in `render`. Zero `render`
 //! imports anywhere in this file.
 
 use image::{DynamicImage, ImageBuffer, Rgba};
@@ -13,9 +13,10 @@ use image::{DynamicImage, ImageBuffer, Rgba};
 use crate::taxonomy_compositor_blend_vo::blend_nonnormal;
 use crate::taxonomy_compositor_scene_vo::{SceneFrame, SurfaceImageResolver};
 use crate::taxonomy_compositor_vo::InteractionSpriteVO;
-use crate::taxonomy_compositor_warp_vo::{
-    cached_perspective_coeffs, layer_model_matrix, look_at, mat4_mul, perspective,
-    project_layer_corners,
+use crate::taxonomy_compositor_vo::Mat4;
+use crate::utility_compositor_warp::{
+    layer_model_matrix, look_at, mat4_mul, perspective, project_layer_corners,
+    solve_perspective_coeffs,
 };
 
 /// Perspective-warp `image` into its bounding box `(min_x, min_y, max_x, max_y)`.
@@ -40,7 +41,7 @@ fn warp_to_bbox(
         .iter()
         .map(|(x, y)| (x - min_x as f32, y - min_y as f32))
         .collect();
-    let coeffs = cached_perspective_coeffs(
+    let coeffs = solve_perspective_coeffs(
         src_points,
         [
             dst_points_box[0],
@@ -284,8 +285,8 @@ pub fn apply_mask_and_opacity(
 fn rasterize_visible_layer(
     canvas: &mut ImageBuffer<Rgba<u8>, Vec<u8>>,
     layer: &crate::taxonomy_compositor_scene_vo::SceneLayer,
-    view: &crate::taxonomy_compositor_warp_vo::Mat4,
-    projection: &crate::taxonomy_compositor_warp_vo::Mat4,
+    view: &Mat4,
+    projection: &Mat4,
     width: usize,
     height: usize,
     surface_manager: Option<&dyn SurfaceImageResolver>,

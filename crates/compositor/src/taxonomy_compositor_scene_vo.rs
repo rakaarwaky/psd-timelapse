@@ -18,6 +18,10 @@ pub const DEFAULT_PLANE_CENTER: Vector3 = Vector3 {
     z: 0.0,
 };
 
+/// A 4×4 matrix used by the view/projection construction. Re-exported from the
+/// consolidated VO so scene consumers do not need a second crate path.
+pub use crate::taxonomy_compositor_vo::Mat4 as ViewMatrix;
+
 /// Independent scale for a scene object.
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct Scale3 {
@@ -299,7 +303,3 @@ impl SceneFrame {
         })
     }
 }
-
-/// A 4×4 matrix used by the view/projection construction. Re-exported from the
-/// warp taxonomy so scene consumers do not need a second crate path.
-pub use crate::taxonomy_compositor_warp_vo::Mat4 as ViewMatrix;

@@ -1,9 +1,10 @@
-//! Session-driving methods for `CompositorCapability`.
+//! State-free pipeline drive for the compositor runner capability.
 //!
-//! Extracted from `capabilities_compositor_runner/mod.rs` to keep that file
-//! under the AES301 FILE_TOO_LARGE gate.
-
-//! and MP4 output configuration have not yet been implemented.
+//! Holds the session-driving methods of `CompositorCapability`
+//! (`execute_preparation`, `try_drive_persistent_session`,
+//! `drive_session_preparation`). Extracted from
+//! `capabilities_compositor_runner` to keep that capability under the
+//! AES301 file-size gate.
 
 use std::path::Path;
 
@@ -19,9 +20,9 @@ use crate::taxonomy_compositor_vo::{
 use crate::utility_brush_keyframes::brush_cross_axes;
 use crate::utility_effectcraft_runner::{
     compute_psd_fit_transform, layer_manifest_key, mask_reveal_config_for_layer,
-    parse_brush_manifest, parse_effectcraft_layer_id, session_apply_camera_manifest,
-    session_apply_drag_manifest, session_apply_scalar_keyframe, session_apply_vec3_keyframe,
-    session_comp_new_params, session_timing_params,
+    parse_brush_manifest, parse_effectcraft_layer_id, parse_scripting_manifest_json,
+    session_apply_camera_manifest, session_apply_drag_manifest, session_apply_scalar_keyframe,
+    session_apply_vec3_keyframe, session_comp_new_params, session_timing_params,
 };
 
 impl crate::capabilities_compositor_runner::CompositorCapability {
@@ -55,37 +56,10 @@ impl crate::capabilities_compositor_runner::CompositorCapability {
                 scripting_manifest_path.display()
             ))
         })?;
-        let scripting_json: serde_json::Value =
-            serde_json::from_str(&scripting_raw).map_err(|e| {
-                CompositorDomainError::Validation(format!("invalid scripting manifest JSON: {e}"))
-            })?;
-
-        let fps_f64 = scripting_json
-            .get("fps")
-            .and_then(|v| v.as_f64())
-            .filter(|f| *f > 0.0)
-            .unwrap_or(30.0);
-        let total_frames_u64 = scripting_json
-            .get("total_frames")
-            .and_then(|v| v.as_u64())
-            .filter(|n| *n > 0)
-            .unwrap_or(1);
-        let duration_sec = total_frames_u64 as f64 / fps_f64;
-        let manifest_layers = scripting_json
-            .get("layers")
-            .and_then(|v| v.as_array())
-            .cloned()
-            .unwrap_or_default();
-        let psd_w = scripting_json
-            .get("canvas")
-            .and_then(|c| c.get("width"))
-            .and_then(|v| v.as_f64())
-            .unwrap_or(1080.0);
-        let psd_h = scripting_json
-            .get("canvas")
-            .and_then(|c| c.get("height"))
-            .and_then(|v| v.as_f64())
-            .unwrap_or(1920.0);
+        let manifest_data = parse_scripting_manifest_json(&scripting_raw)?;
+        let manifest_layers = &manifest_data.manifest_layers[..];
+        let psd_w = manifest_data.psd_w;
+        let psd_h = manifest_data.psd_h;
         // Fallback fit. The authoritative fit — the one the importer
         // actually used to place the footage layers in the 1080×1920
         // composition — is re-derived from the imported composition's real
@@ -100,7 +74,7 @@ impl crate::capabilities_compositor_runner::CompositorCapability {
         self.emit_progress(
             PipelineStage::Compositing,
             0,
-            total_frames_u64,
+            manifest_data.total_frames_u64,
             "Creating EffectCraft project",
         );
 
@@ -110,10 +84,10 @@ impl crate::capabilities_compositor_runner::CompositorCapability {
             SessionPreparationParams {
                 ecproj_path: &ecproj_path,
                 source_path: &source_path,
-                fps_f64,
-                duration_sec,
-                total_frames: total_frames_u64,
-                manifest_layers: &manifest_layers,
+                fps_f64: manifest_data.fps_f64,
+                duration_sec: manifest_data.duration_sec,
+                total_frames: manifest_data.total_frames_u64,
+                manifest_layers,
                 camera_manifest_path: &camera_manifest_path,
                 brush_manifest_path: &brush_manifest_path,
                 drag_manifest_path: &drag_manifest_path,
@@ -126,8 +100,8 @@ impl crate::capabilities_compositor_runner::CompositorCapability {
             // invocation, one `effectcraft-cli` process per call.
             self.ec_setup.create_effectcraft_comp(
                 &ecproj_path,
-                fps_f64 as u32,
-                duration_sec,
+                manifest_data.fps_f64 as u32,
+                manifest_data.duration_sec,
                 &source_path,
             )?;
             self.ensure_not_cancelled()?;
@@ -135,7 +109,7 @@ impl crate::capabilities_compositor_runner::CompositorCapability {
             self.emit_progress(
                 PipelineStage::Compositing,
                 1,
-                total_frames_u64,
+                manifest_data.total_frames_u64,
                 "Importing PSD layers",
             );
             let layer_mapping = self
@@ -156,10 +130,10 @@ impl crate::capabilities_compositor_runner::CompositorCapability {
             self.emit_progress(
                 PipelineStage::Compositing,
                 2,
-                total_frames_u64,
+                manifest_data.total_frames_u64,
                 "Applying layer timing",
             );
-            for layer_value in &manifest_layers {
+            for layer_value in manifest_layers {
                 let layer_id = layer_value
                     .get("id")
                     .and_then(|v| v.as_str())
@@ -173,9 +147,9 @@ impl crate::capabilities_compositor_runner::CompositorCapability {
                     self.ec_timeline.apply_timeline(
                         &ecproj_path,
                         crate::taxonomy_compositor_vo::LayerTarget::Id(u64::from(*ec_layer_id)),
-                        start_frame as f64 / fps_f64,
-                        duration_sec,
-                        duration_sec,
+                        start_frame as f64 / manifest_data.fps_f64,
+                        manifest_data.duration_sec,
+                        manifest_data.duration_sec,
                     )?;
                 }
             }
@@ -184,7 +158,7 @@ impl crate::capabilities_compositor_runner::CompositorCapability {
             self.emit_progress(
                 PipelineStage::Compositing,
                 3,
-                total_frames_u64,
+                manifest_data.total_frames_u64,
                 "Applying keyframes",
             );
             if drag_manifest_path.is_file() {
@@ -193,17 +167,17 @@ impl crate::capabilities_compositor_runner::CompositorCapability {
                     &*self.ec_importer,
                     &layer_mapping,
                     &drag_manifest_path,
-                    fps_f64,
+                    manifest_data.fps_f64,
                     fit_transform,
                 )?;
             }
             if brush_manifest_path.is_file() {
-                let cross_axes = brush_cross_axes(&manifest_layers, fit_transform);
+                let cross_axes = brush_cross_axes(manifest_layers, fit_transform);
                 self.ec_brush.apply_brush_keyframes(
                     &ecproj_path,
                     &*self.ec_importer,
                     &brush_manifest_path,
-                    fps_f64,
+                    manifest_data.fps_f64,
                     fit_transform,
                     &cross_axes,
                 )?;
@@ -222,9 +196,9 @@ impl crate::capabilities_compositor_runner::CompositorCapability {
                     {
                         let reveal_config = mask_reveal_config_for_layer(
                             &brush_layer.layer_id,
-                            &manifest_layers,
+                            manifest_layers,
                             &brush_layer.motion_keyframes,
-                            fps_f64,
+                            manifest_data.fps_f64,
                             fit_transform,
                         );
                         self.ec_mask_reveal.apply_mask_reveal(
@@ -241,7 +215,7 @@ impl crate::capabilities_compositor_runner::CompositorCapability {
             self.emit_progress(
                 PipelineStage::Compositing,
                 4,
-                total_frames_u64,
+                manifest_data.total_frames_u64,
                 "Applying camera",
             );
             if camera_manifest_path.is_file() {
@@ -250,14 +224,14 @@ impl crate::capabilities_compositor_runner::CompositorCapability {
                     &ecproj_path,
                     camera_id,
                     &camera_manifest_path,
-                    fps_f64,
+                    manifest_data.fps_f64,
                 )?;
             }
 
             self.emit_progress(
                 PipelineStage::Compositing,
                 5,
-                total_frames_u64,
+                manifest_data.total_frames_u64,
                 "Saving EffectCraft composition",
             );
             self.ec_setup.save_project(&ecproj_path)?;
@@ -267,12 +241,12 @@ impl crate::capabilities_compositor_runner::CompositorCapability {
         let scene = Self::build_scene_vo(BuildSceneVoParams {
             source_path,
             work_dir: work_dir.to_path_buf(),
-            ecproj_path: ecproj_path.clone(),
+            ecproj_path,
             scripting_manifest_path,
-            total_frames: total_frames_u64 as u32,
-            fps: fps_f64 as f32,
+            total_frames: manifest_data.total_frames_u64 as u32,
+            fps: manifest_data.fps_f64 as f32,
             scene_tex_dir: manifest_dir,
-            manifest_layers,
+            manifest_layers: manifest_data.manifest_layers,
         });
         scene
             .validate()

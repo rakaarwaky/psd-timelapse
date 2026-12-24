@@ -1,33 +1,10 @@
-//! Stateless perspective-warp math shared by both raster backends (§5 step 1).
-//!
-//! Moved here from the renderer's `taxonomy_renderer_warp_vo` so `compositor`
-//! carries zero `render` imports: the CPU software rasterizer imports **only**
-//! this taxonomy plus `taxonomy_compositor_scene_vo` / `taxonomy_compositor_blend_vo`.
-//! The GPU rasterizer re-homes these via its own dependency on `compositor`
-//! (the legal bottom-up direction).
-//!
-//! `find_perspective_coeffs` solves the eight coefficients that map a source
-//! point pair onto a destination quad; `cached_perspective_coeffs` memoizes it
-//! (bounded by [`PERSPECTIVE_COEFF_CACHE_LIMIT`]); `layer_bounding_box` clips
-//! projected corners to the canvas; and `project_layer_corners` projects a
-//! layer's unit-quad corners through an MVP matrix into screen points plus
-//! their on-canvas bounding box.
-//!
-//! The formula bodies are the single source of truth — the GPU rasterizer's
-//! CPU-composite fallback calls the same functions.
+//! Stateless perspective-warp matrix math shared by both raster backends.
 
-use std::collections::HashMap;
-use std::sync::Mutex;
-
-use psd_shared::taxonomy_common_vo::Rect2D;
-
-use crate::taxonomy_compositor_constant::{PERSPECTIVE_COEFF_CACHE_LIMIT, SENSOR_HEIGHT_MM};
+use crate::taxonomy_compositor_constant::SENSOR_HEIGHT_MM;
 use crate::taxonomy_compositor_scene_vo::{CameraState, SceneLayer, Vector3};
-
-/// A row-major 4×4 matrix in column-major-compatible convention: element
-/// `[r][c]`. Matches the Python `numpy` 4×4 layout (row-major, indexed
-/// `matrix[row][col]`).
-pub type Mat4 = [[f32; 4]; 4];
+use crate::taxonomy_compositor_vo::IDENTITY;
+use crate::taxonomy_compositor_vo::Mat4;
+use psd_shared::taxonomy_common_vo::Rect2D;
 
 /// Compute the eight perspective coefficients mapping one point pair.
 #[must_use]
@@ -38,7 +15,18 @@ pub fn find_perspective_coeffs(
     solve_perspective_coeffs(src_points, dst_points).unwrap_or([0.0f32; 8])
 }
 
-fn solve_perspective_coeffs(
+/// Solve perspective coefficients, returning `None` on a degenerate (singular)
+/// quad. Stateless pure variant of [`find_perspective_coeffs`] that preserves
+/// the `Option` so callers can guard the degenerate case.
+#[must_use]
+pub fn solve_perspective_coeffs(
+    src_points: [(f32, f32); 4],
+    dst_points: [(f32, f32); 4],
+) -> Option<[f32; 8]> {
+    solve_perspective_coeffs_inner(src_points, dst_points)
+}
+
+fn solve_perspective_coeffs_inner(
     src_points: [(f32, f32); 4],
     dst_points: [(f32, f32); 4],
 ) -> Option<[f32; 8]> {
@@ -107,49 +95,6 @@ fn solve_perspective_coeffs(
     }
     Some(result)
 }
-
-/// Memoized perspective coefficients (mirrors `functools.lru_cache(maxsize=...)`).
-pub fn cached_perspective_coeffs(
-    src_points: [(f32, f32); 4],
-    dst_points: [(f32, f32); 4],
-) -> Option<[f32; 8]> {
-    let key: [u32; 16] = [
-        src_points[0].0.to_bits(),
-        src_points[0].1.to_bits(),
-        src_points[1].0.to_bits(),
-        src_points[1].1.to_bits(),
-        src_points[2].0.to_bits(),
-        src_points[2].1.to_bits(),
-        src_points[3].0.to_bits(),
-        src_points[3].1.to_bits(),
-        dst_points[0].0.to_bits(),
-        dst_points[0].1.to_bits(),
-        dst_points[1].0.to_bits(),
-        dst_points[1].1.to_bits(),
-        dst_points[2].0.to_bits(),
-        dst_points[2].1.to_bits(),
-        dst_points[3].0.to_bits(),
-        dst_points[3].1.to_bits(),
-    ];
-    let mut table = COEFF_CACHE.lock().ok()?;
-    if table.len() >= PERSPECTIVE_COEFF_CACHE_LIMIT {
-        // Simple FIFO eviction of the oldest key (lru crate would be ideal but
-        // this keeps the warp taxonomy free of a concrete LRU concrete type
-        // and mirrors the bounded cache semantics).
-        if let Some(oldest) = table.keys().next().copied() {
-            table.remove(&oldest);
-        }
-    }
-    if let Some(cached) = table.get(&key) {
-        return Some(*cached);
-    }
-    let coeffs = solve_perspective_coeffs(src_points, dst_points)?;
-    table.insert(key, coeffs);
-    Some(coeffs)
-}
-
-static COEFF_CACHE: std::sync::LazyLock<Mutex<HashMap<[u32; 16], [f32; 8]>>> =
-    std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Clip projected corners to the canvas, or `None` when fully outside.
 #[must_use]
@@ -317,14 +262,6 @@ pub fn mat4_from_rows(row0: &[f32; 4], row1: &[f32; 4], row2: &[f32; 4], row3: &
     [*row0, *row1, *row2, *row3]
 }
 
-/// Identity matrix.
-pub const IDENTITY: Mat4 = [
-    [1.0, 0.0, 0.0, 0.0],
-    [0.0, 1.0, 0.0, 0.0],
-    [0.0, 0.0, 1.0, 0.0],
-    [0.0, 0.0, 0.0, 1.0],
-];
-
 /// Build the translation @ rotation @ scale model matrix for one layer.
 ///
 /// Mirrors the Python `layer_model_matrix`: scale uses the rasterized pixel
@@ -409,7 +346,7 @@ pub fn lerp_model_matrix(a: &Mat4, b: &Mat4, t: f32) -> Mat4 {
     out
 }
 
-pub(crate) fn normalize3(v: [f32; 3]) -> [f32; 3] {
+fn normalize3(v: [f32; 3]) -> [f32; 3] {
     let length = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
     if length <= 1e-9 {
         return [0.0, 0.0, 0.0];
@@ -417,11 +354,11 @@ pub(crate) fn normalize3(v: [f32; 3]) -> [f32; 3] {
     [v[0] / length, v[1] / length, v[2] / length]
 }
 
-pub(crate) fn sub3(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+fn sub3(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 
-pub(crate) fn cross3(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+fn cross3(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     [
         a[1] * b[2] - a[2] * b[1],
         a[2] * b[0] - a[0] * b[2],

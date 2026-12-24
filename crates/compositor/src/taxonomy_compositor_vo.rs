@@ -18,6 +18,18 @@ use crate::taxonomy_compositor_scene_vo::{CameraState, SceneLayer};
 /// An RGBA colour fixture (`tuple[int, int, int, int]`).
 pub type ColorTuple = [u8; 4];
 
+/// A row-major 4×4 matrix (row-major, indexed `matrix[row][col]`).
+/// Matches the Python `numpy` 4×4 layout.
+pub type Mat4 = [[f32; 4]; 4];
+
+/// Identity 4×4 matrix.
+pub const IDENTITY: Mat4 = [
+    [1.0, 0.0, 0.0, 0.0],
+    [0.0, 1.0, 0.0, 0.0],
+    [0.0, 0.0, 1.0, 0.0],
+    [0.0, 0.0, 0.0, 1.0],
+];
+
 /// Strip null-suffixed PSD layer names to their display form.
 pub fn clean_layer_name(raw: &str) -> String {
     LayerName::clean(raw)
