@@ -18,6 +18,18 @@ use crate::taxonomy_compositor_scene_vo::{CameraState, SceneLayer};
 /// An RGBA colour fixture (`tuple[int, int, int, int]`).
 pub type ColorTuple = [u8; 4];
 
+/// A row-major 4×4 matrix (row-major, indexed `matrix[row][col]`).
+/// Matches the Python `numpy` 4×4 layout.
+pub type Mat4 = [[f32; 4]; 4];
+
+/// Identity 4×4 matrix.
+pub const IDENTITY: Mat4 = [
+    [1.0, 0.0, 0.0, 0.0],
+    [0.0, 1.0, 0.0, 0.0],
+    [0.0, 0.0, 1.0, 0.0],
+    [0.0, 0.0, 0.0, 1.0],
+];
+
 /// Strip null-suffixed PSD layer names to their display form.
 pub fn clean_layer_name(raw: &str) -> String {
     LayerName::clean(raw)
@@ -588,4 +600,22 @@ pub struct ParsedDragLayer {
     pub layer_id: String,
     /// Ordered drag keyframes for the layer.
     pub drag_keyframes: Vec<ParsedDragKeyframe>,
+}
+
+/// Values derived from the raw scripting manifest JSON that drive the
+/// preparation pipeline (timing, frame count, layer list, canvas size).
+#[derive(Debug, Default, Clone)]
+pub struct ScriptingManifestData {
+    /// Frames per second (`fps`; defaults to 30 when absent or not > 0).
+    pub fps_f64: f64,
+    /// Total composition duration in seconds (`total_frames / fps`).
+    pub duration_sec: f64,
+    /// Total frame count (`total_frames`; defaults to 1 when absent or 0).
+    pub total_frames_u64: u64,
+    /// The manifest's `layers` array (cloned).
+    pub manifest_layers: Vec<Value>,
+    /// Manifest canvas width (defaults to 1080).
+    pub psd_w: f64,
+    /// Manifest canvas height (defaults to 1920).
+    pub psd_h: f64,
 }
