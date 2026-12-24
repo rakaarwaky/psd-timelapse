@@ -368,6 +368,11 @@ pub struct ManifestContextVO {
     pub blend_modes: Option<HashMap<String, String>>,
     /// Optional layer-id -> sidecar mask filename map.
     pub mask_paths: Option<HashMap<String, String>>,
+    /// PSD document canvas size (width, height) in pixels, if known.
+    /// Written into the manifest's `canvas` field so downstream consumers
+    /// (the compositor's fit-transform fallback) can compute the same
+    /// PSD-to-comp scaling the importer actually used.
+    pub psd_canvas: Option<(f64, f64)>,
 }
 
 impl ManifestContextVO {
@@ -407,6 +412,7 @@ impl ManifestContextVO {
             layer_bounds,
             blend_modes: Some(blend_modes),
             mask_paths: Some(mask_paths),
+            psd_canvas: None,
         }
     }
 }
@@ -469,9 +475,28 @@ pub struct LayerManifest {
     pub mask_texture_path: Option<String>,
 }
 
+/// PSD document canvas dimensions in pixels.
+///
+/// Written into the manifest's `canvas` field by the manifest writer when the
+/// orchestrator resolves the PSD header, so the compositor's fit-transform
+/// fallback (the manifest-canvas `compute_psd_fit_transform(psd_w, psd_h, 1080,
+/// 1920)`) scales identically to the imported-comp fit the importer actually
+/// used to place the footage layers.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct CanvasVO {
+    /// Canvas width in pixels.
+    pub width: f64,
+    /// Canvas height in pixels.
+    pub height: f64,
+}
+
 /// Sequential layer timeline manifest produced by the Scripting crate.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ScriptingManifest {
+    /// Optional PSD document canvas size; used by the compositor's
+    /// fit-transform fallback when the imported-comp size is unavailable.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub canvas: Option<CanvasVO>,
     /// Source PSD path string, if known.
     pub psd_path: Option<String>,
     /// Total frame count for the timeline.
@@ -487,6 +512,7 @@ pub struct ScriptingManifest {
 impl Default for ScriptingManifest {
     fn default() -> Self {
         Self {
+            canvas: None,
             psd_path: None,
             total_frames: 0,
             fps: DEFAULT_FPS,
