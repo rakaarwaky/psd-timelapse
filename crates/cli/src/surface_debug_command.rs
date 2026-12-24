@@ -274,19 +274,19 @@ fn debug_scripting(input_path: &str) -> i32 {
 }
 
 /// Stages 1 + 2: run scripting, then the animator orchestrate verb which
-/// writes `animator-manifest.json`, `camera-manifest.json`, `brush-manifest.json`,
+/// writes `animator-manifest.json`, `camera-manifest.json`, `brush-manifest.json`
 /// and `drag-manifest.json` into a debug directory next to the input PSD.
 fn debug_animator(input_path: &str) -> i32 {
     let code = run_animator_stage(input_path);
     if code != 0 {
         return code;
     }
-    let camera_file = debug_work_dir(input_path).join("camera-manifest.json");
-    if camera_file.is_file()
-        && let Ok(content) = std::fs::read_to_string(&camera_file)
-    {
-        println!("{content}");
-    }
+    // Emit a concise status line to stdout; the manifest files are already
+    // written to `.psd-timelapse-debug` and can be inspected separately.
+    println!(
+        "debug [animator]: manifests written to {}",
+        debug_work_dir(input_path).display()
+    );
     0
 }
 
