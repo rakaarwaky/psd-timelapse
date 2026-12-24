@@ -92,15 +92,38 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
     {
         let plan = build_mask_reveal_plan(motion_kfs, brush_kfs, config)?;
 
-        // 1) Create the capsule shape layer at the transformed start position
-        //    with non-zero cross-axis thickness.
+        // 1) Create the capsule shape layer at the design's corner start point
+        //    (static position) with its full static size. The reveal is driven
+        //    entirely by keyframed transform/scale, so the shape never moves
+        //    and the already-revealed pixels are never re-hidden.
+        //
+        // EffectCraft `layer.newShape` places the rounded-rect's *centre* at
+        // `position` (the rect is centred on [0,0] and scaled about its own
+        // anchor [0,0]), so the top-left corner of a [w, h] capsule sits at
+        // `[px - w/2, py - h/2]`. Shift the centre so the capsule's corner
+        // lands exactly on `plan.static_pos`. The transform anchor is pinned
+        // to `static_pos` (the corner) via `transform/anchor` =
+        // `[corner - center]`, so `transform/scale` grows the capsule *outward
+        // from that corner* instead of from its centre: a horizontal sweep
+        // grows rightward from the bottom-left corner and a vertical sweep
+        // grows downward from the top-left corner. Without the anchor shift
+        // the centre-pinned scale would leave a dead band on the layer's
+        // top/left side of the sweep.
+        let center_pos = [
+            plan.static_pos[0] + plan.static_size[0] / 2.0,
+            plan.static_pos[1] + plan.static_size[1] / 2.0,
+        ];
+        let anchor_pos = [
+            plan.static_pos[0] - center_pos[0],
+            plan.static_pos[1] - center_pos[1],
+        ];
         let result = exec(
             "layer.newShape",
             json!({
                 "kind": "rounded",
                 "name": config.shape_name,
-                "size": plan.initial_size,
-                "position": plan.initial_pos,
+                "size": plan.static_size,
+                "position": center_pos,
                 "fill": [255, 255, 255],
                 "fillType": "solid",
                 "stroke": false,
@@ -111,6 +134,14 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
                 "EffectCraft layer.newShape returned no layer id".to_owned(),
             )
         })?;
+        exec(
+            "layer.setTransform",
+            json!({
+                "layer": shape_id,
+                "prop": "anchor",
+                "value": [anchor_pos[0], anchor_pos[1], 0.0],
+            }),
+        )?;
 
         // 2) Set the rounded rectangle corner radius (capsule / stadium).
         let roundness_path = "contents/group/contents/rect/roundness";
@@ -125,38 +156,25 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
             }),
         )?;
 
-        // 3) Keyframe size [width, height] with non-zero cross-axis thickness.
-        let size_path = "contents/group/contents/rect/size";
-        Self::toggle_animation(shape_id, size_path, &mut exec);
-        for (time, size) in &plan.size_keys {
+        // 3) Keyframe transform/scale: the sweep axis grows 0 -> 100 across the
+        //    motion envelope; the cross axis stays 100 (full thickness). No
+        //    position or rect-size keyframes are emitted, so the capsule grows
+        //    outward from its corner and never re-hides revealed pixels.
+        let scale_path = "transform/scale";
+        Self::toggle_animation(shape_id, scale_path, &mut exec);
+        for (time, scale) in &plan.scale_keys {
             exec(
                 "prop.addKey",
                 json!({
                     "layer": shape_id,
-                    "path": size_path,
+                    "path": scale_path,
                     "time": *time,
-                    "value": [size[0], size[1]],
+                    "value": [scale[0], scale[1], scale[2]],
                 }),
             )?;
         }
 
-        // 4) Keyframe transform/position at the midpoint of the running sweep
-        //    envelope so the capsule spans [min .. max] without re-hiding pixels.
-        let pos_path = "transform/position";
-        Self::toggle_animation(shape_id, pos_path, &mut exec);
-        for (time, pos) in &plan.pos_keys {
-            exec(
-                "prop.addKey",
-                json!({
-                    "layer": shape_id,
-                    "path": pos_path,
-                    "time": *time,
-                    "value": [pos[0], pos[1], pos[2]],
-                }),
-            )?;
-        }
-
-        // 5) Assign the shape layer as an Alpha Track Matte on the target layer.
+        // 4) Assign the shape layer as an Alpha Track Matte on the target layer.
         exec(
             "layer.setTrackMatte",
             json!({
@@ -216,68 +234,81 @@ pub fn build_mask_reveal_plan(
     }
 
     let (fit_scale, offset_x, offset_y) = config.fit_transform;
-    let start = motion_kfs[0];
-    let start_x = offset_x + start.x * fit_scale;
-    let start_y = offset_y + start.y * fit_scale;
     let cross_default = config.cross_axis_size;
 
-    let initial_size = match config.sweep_axis {
-        SweepAxis::Horizontal => [0.0, cross_default],
-        SweepAxis::Vertical => [cross_default, 0.0],
-    };
-    let initial_pos = match config.sweep_axis {
-        SweepAxis::Horizontal => [start_x, config.position_y_anchor],
-        SweepAxis::Vertical => [start_x, start_y],
-    };
-
-    let mut min_x = start_x;
-    let mut max_x = start_x;
-    let mut min_y = start_y;
-    let mut max_y = start_y;
-
-    let mut size_keys = Vec::with_capacity(motion_kfs.len());
-    let mut pos_keys = Vec::with_capacity(motion_kfs.len());
-
-    for (idx, mk) in motion_kfs.iter().enumerate() {
-        let time = mk.frame as f64 / config.fps;
+    // Global sweep envelope along the sweep axis, in composition space.
+    let mut min_x = f64::INFINITY;
+    let mut max_x = f64::NEG_INFINITY;
+    let mut min_y = f64::INFINITY;
+    let mut max_y = f64::NEG_INFINITY;
+    for mk in motion_kfs {
         let tx = offset_x + mk.x * fit_scale;
         let ty = offset_y + mk.y * fit_scale;
-
         min_x = min_x.min(tx);
         max_x = max_x.max(tx);
         min_y = min_y.min(ty);
         max_y = max_y.max(ty);
-
-        let cross = match brush_kfs.get(idx) {
-            Some(bk) if bk.size * fit_scale > 0.0 => {
-                // Brush-driven cross thickness: bk.size (PSD stroke, ≈ 10–22)
-                // expressed in comp-space px, proportional to design size.
-                // The ring's on-screen width ≈ bk.size/10 * cross_default, so
-                // the capsule matches the on-screen brush ring.
-                cross_default * (bk.size / 10.0)
-            }
-            _ => cross_default,
-        };
-
-        let (size, pos) = match config.sweep_axis {
-            SweepAxis::Horizontal => (
-                [max_x - min_x, cross],
-                [(min_x + max_x) * 0.5, config.position_y_anchor, 0.0],
-            ),
-            SweepAxis::Vertical => (
-                [cross, max_y - min_y],
-                [(start_x + tx) * 0.5, (min_y + max_y) * 0.5, 0.0],
-            ),
-        };
-        size_keys.push((time, size));
-        pos_keys.push((time, pos));
     }
 
+    // Corner start point: the design's corner in composition space from which
+    // the reveal grows. For a horizontal sweep the capsule's bottom-left corner
+    // sits at [min_x, position_y_anchor] where position_y_anchor is the layer's
+    // comp-space bottom edge; the capsule's cross-axis (height) extends
+    // *upward* from that corner. For a vertical sweep the capsule's top-left
+    // corner sits at [position_x_anchor, min_y] (layer's comp-space left/top)
+    // and its cross-axis (width) extends *rightward* from that corner.
+    let static_pos = match config.sweep_axis {
+        SweepAxis::Horizontal => [min_x, config.position_y_anchor],
+        SweepAxis::Vertical => [config.position_x_anchor, min_y],
+    };
+    let static_size = match config.sweep_axis {
+        SweepAxis::Horizontal => [max_x - min_x, cross_default],
+        SweepAxis::Vertical => [cross_default, max_y - min_y],
+    };
+
+    // Per-keyframe running envelope -> sweep-axis scale percentage (0..=100).
+    // The cross-axis scale is a constant 100 (the capsule keeps its full
+    // thickness); only the sweep axis is keyframed.
+    let mut scale_keys = Vec::with_capacity(motion_kfs.len());
+    let mut env_max_x = min_x;
+    let mut env_max_y = min_y;
+
+    for mk in motion_kfs {
+        let time = mk.frame as f64 / config.fps;
+        let tx = offset_x + mk.x * fit_scale;
+        let ty = offset_y + mk.y * fit_scale;
+
+        env_max_x = env_max_x.max(tx);
+        env_max_y = env_max_y.max(ty);
+
+        let scale = match config.sweep_axis {
+            SweepAxis::Horizontal => {
+                let extent = max_x - min_x;
+                let progress = if extent > 0.0 {
+                    ((env_max_x - min_x) / extent).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                [progress * 100.0, 100.0, 100.0]
+            }
+            SweepAxis::Vertical => {
+                let extent = max_y - min_y;
+                let progress = if extent > 0.0 {
+                    ((env_max_y - min_y) / extent).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                [100.0, progress * 100.0, 100.0]
+            }
+        };
+        scale_keys.push((time, scale));
+    }
+
+    let _ = (brush_kfs, cross_default);
     Ok(MaskRevealPlan {
-        initial_size,
-        initial_pos,
-        size_keys,
-        pos_keys,
+        static_pos,
+        static_size,
+        scale_keys,
     })
 }
 

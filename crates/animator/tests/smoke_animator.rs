@@ -13,6 +13,7 @@ fn smoke_container_boots_and_animates_fixture() {
     // Build a minimal scripting manifest and run the full pipeline.
     let dir = tempfile::tempdir().expect("tempdir");
     let manifest = psd_scripting::ScriptingManifest {
+        canvas: None,
         psd_path: Some("sycan-front-shirt.psd".to_owned()),
         total_frames: 6,
         fps: 30.0,
