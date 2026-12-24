@@ -18,12 +18,19 @@ use crate::taxonomy_compositor_vo::{
     BuildSceneVoParams, CompositedSceneVO, SessionPreparationParams,
 };
 use crate::utility_brush_keyframes::brush_cross_axes;
+use crate::utility_effectcraft_brush::mask_reveal_config_for_layer;
+use crate::utility_effectcraft_brush::parse_brush_manifest;
+use crate::utility_effectcraft_camera_manifest::session_apply_camera_manifest;
+use crate::utility_effectcraft_canvas::compute_psd_fit_transform;
+use crate::utility_effectcraft_canvas::layer_manifest_key;
+use crate::utility_effectcraft_drag::session_apply_drag_manifest;
+use crate::utility_effectcraft_keyframes::session_apply_scalar_keyframe;
+use crate::utility_effectcraft_keyframes::session_apply_vec3_keyframe;
 use crate::utility_effectcraft_runner::{
-    compute_psd_fit_transform, layer_manifest_key, mask_reveal_config_for_layer,
-    parse_brush_manifest, parse_effectcraft_layer_id, parse_scripting_manifest_json,
-    session_apply_camera_manifest, session_apply_drag_manifest, session_apply_scalar_keyframe,
-    session_apply_vec3_keyframe, session_comp_new_params, session_timing_params,
+    parse_effectcraft_layer_id, parse_scripting_manifest_json,
 };
+use crate::utility_effectcraft_session_params::session_comp_new_params;
+use crate::utility_effectcraft_session_params::session_timing_params;
 
 impl crate::capabilities_compositor_runner::CompositorCapability {
     pub(super) fn execute_preparation(
@@ -478,7 +485,7 @@ impl crate::capabilities_compositor_runner::CompositorCapability {
                 json!({"layer": layer_id, "switch": "motionBlur", "value": true}),
             )?;
             let raw_name = &psd_layer_names[i];
-            let layer_name = crate::utility_effectcraft_runner::clean_imported_layer_name(raw_name);
+            let layer_name = crate::utility_effectcraft_canvas::clean_imported_layer_name(raw_name);
             session.exec(
                 "layer.rename",
                 json!({"layer": layer_id, "name": layer_name}),
@@ -489,7 +496,7 @@ impl crate::capabilities_compositor_runner::CompositorCapability {
             if !manifest_key.is_empty() {
                 layer_mapping.insert(manifest_key, layer_id);
             }
-            crate::utility_effectcraft_runner::bind_manifest_layer_by_name(
+            crate::utility_effectcraft_layer_binding::bind_manifest_layer_by_name(
                 &mut layer_mapping,
                 manifest_layers,
                 raw_name,
@@ -502,7 +509,7 @@ impl crate::capabilities_compositor_runner::CompositorCapability {
             session.restore_layer_anchor(comp_id, i, layer_id)?;
         }
         if is_fake {
-            crate::utility_effectcraft_runner::bind_fake_manifest_layer_fallback(
+            crate::utility_effectcraft_layer_binding::bind_fake_manifest_layer_fallback(
                 &mut layer_mapping,
                 manifest_layers,
             );

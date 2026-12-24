@@ -601,3 +601,21 @@ pub struct ParsedDragLayer {
     /// Ordered drag keyframes for the layer.
     pub drag_keyframes: Vec<ParsedDragKeyframe>,
 }
+
+/// Values derived from the raw scripting manifest JSON that drive the
+/// preparation pipeline (timing, frame count, layer list, canvas size).
+#[derive(Debug, Default, Clone)]
+pub struct ScriptingManifestData {
+    /// Frames per second (`fps`; defaults to 30 when absent or not > 0).
+    pub fps_f64: f64,
+    /// Total composition duration in seconds (`total_frames / fps`).
+    pub duration_sec: f64,
+    /// Total frame count (`total_frames`; defaults to 1 when absent or 0).
+    pub total_frames_u64: u64,
+    /// The manifest's `layers` array (cloned).
+    pub manifest_layers: Vec<Value>,
+    /// Manifest canvas width (defaults to 1080).
+    pub psd_w: f64,
+    /// Manifest canvas height (defaults to 1920).
+    pub psd_h: f64,
+}
