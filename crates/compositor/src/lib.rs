@@ -41,9 +41,9 @@ pub use contract_compositor_aggregate::{CompositorAggregate, CompositorDependenc
 pub use contract_compositor_protocol::{
     ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftCameraProtocol,
     ICompositorEffectcraftDragKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
-    ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSessionProtocol,
-    ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
-    ICompositorProtocol,
+    ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSessionDriveProtocol,
+    ICompositorEffectcraftSessionProtocol, ICompositorEffectcraftSetupProtocol,
+    ICompositorEffectcraftTimelineProtocol, ICompositorProtocol,
 };
 pub use utility_effectcraft_transport::build_mcp_request_line;
 

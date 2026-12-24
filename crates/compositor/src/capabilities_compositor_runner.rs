@@ -28,10 +28,7 @@ use psd_shared::taxonomy_pipeline_state_error::PipelineCancelledError;
 use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage};
 
 use crate::contract_compositor_protocol::{
-    ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftCameraProtocol,
-    ICompositorEffectcraftDragKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
     ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSessionProtocol,
-    ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
     ICompositorProtocol,
 };
 use crate::taxonomy_compositor_error::{
@@ -73,12 +70,6 @@ impl Drop for RunReservationGuard<'_> {
 pub struct CompositorCapability {
     scripting: Arc<dyn ScriptingAggregate>,
     animator: Arc<dyn AnimatorAggregate>,
-    ec_setup: Arc<dyn ICompositorEffectcraftSetupProtocol>,
-    ec_importer: Arc<dyn ICompositorEffectcraftImporterProtocol>,
-    ec_timeline: Arc<dyn ICompositorEffectcraftTimelineProtocol>,
-    ec_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
-    ec_brush: Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol>,
-    ec_drag: Arc<dyn ICompositorEffectcraftDragKeyframeProtocol>,
     ec_mask_reveal: Arc<dyn ICompositorEffectcraftMaskRevealProtocol>,
     /// Per-run persistent EffectCraft session (plan `d77e51ff` PR5/PR8).
     ///
@@ -171,12 +162,6 @@ impl CompositorCapability {
         Self {
             scripting: params.scripting,
             animator: params.animator,
-            ec_setup: params.ec_setup,
-            ec_importer: params.ec_importer,
-            ec_timeline: params.ec_timeline,
-            ec_camera: params.ec_camera,
-            ec_brush: params.ec_brush,
-            ec_drag: params.ec_drag,
             ec_mask_reveal: params.ec_mask_reveal,
             session: Mutex::new(crate::EffectcraftSession::default()),
             state: Mutex::new(CompositorRunState::default()),
@@ -503,10 +488,13 @@ impl CompositorCapability {
                 }
             }
         };
+        let drive = crate::capabilities_compositor_session_drive::CapabilitiesCompositorEffectcraftSessionDrive::new();
+        let cancel_check = || self.ensure_not_cancelled();
         if let Err(err) =
-            crate::capabilities_compositor_session_drive::SessionPreparationDriver::drive(
+            crate::contract_compositor_protocol::ICompositorEffectcraftSessionDriveProtocol::drive_session_preparation(
+                &drive,
                 &mut *session,
-                || self.ensure_not_cancelled(),
+                &cancel_check,
                 &*self.ec_mask_reveal,
                 params,
                 is_fake,

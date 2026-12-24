@@ -183,6 +183,10 @@ fn from_mapping_other_variants_land_in_validation_variant() {
     let json_err = serde_json::from_str::<serde_json::Value>("not json").expect_err("bad json");
     let json_display = json_err.to_string();
     assert_eq!(
+        CompositorDomainError::from(EffectcraftError::Json(json_err)),
+        CompositorDomainError::Validation(format!("JSON parse: {json_display}"))
+    );
+    assert_eq!(
         CompositorDomainError::from(EffectcraftError::Mcp("no mcp".to_string())),
         CompositorDomainError::Validation("MCP error: no mcp".to_string())
     );

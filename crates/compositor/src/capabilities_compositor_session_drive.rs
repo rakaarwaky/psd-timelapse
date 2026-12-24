@@ -9,7 +9,8 @@
 use serde_json::{Value, json};
 
 use crate::contract_compositor_protocol::{
-    ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSessionProtocol,
+    ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSessionDriveProtocol,
+    ICompositorEffectcraftSessionProtocol,
 };
 use crate::taxonomy_compositor_constant::BRUSH_ASSET_SIZE_PX;
 use crate::taxonomy_compositor_error::CompositorDomainError;
@@ -22,21 +23,20 @@ use crate::utility_effectcraft_runner::{
     session_comp_new_params, session_timing_params,
 };
 
+// ─── Block 1: Module Declaration ─────────────────────────────────────────────
+
 /// Drives an already-connected EffectCraft session through the full
 /// preparation pipeline.
-pub struct SessionPreparationDriver;
+#[derive(Debug, Default)]
+pub struct CapabilitiesCompositorEffectcraftSessionDrive;
 
-impl SessionPreparationDriver {
-    /// Run project creation, PSD import, per-layer timing, drag/brush
-    /// keyframes, mask reveal, camera, then one save and close.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`CompositorDomainError`] when any session command fails, a
-    /// manifest is invalid, or `cancel_check` signals cancellation.
-    pub fn drive(
+// ─── Block 2: Module Contract ────────────────────────────────────────────────
+
+impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffectcraftSessionDrive {
+    fn drive_session_preparation(
+        &self,
         session: &mut dyn ICompositorEffectcraftSessionProtocol,
-        cancel_check: impl Fn() -> Result<(), CompositorDomainError>,
+        cancel_check: &dyn Fn() -> Result<(), CompositorDomainError>,
         mask_reveal: &dyn ICompositorEffectcraftMaskRevealProtocol,
         params: SessionPreparationParams<'_>,
         is_fake: bool,
@@ -376,5 +376,15 @@ impl SessionPreparationDriver {
         // Persist once at the end (plan d77e51ff: one save, not 39).
         session.save(ecproj_path)?;
         session.close()
+    }
+}
+
+// ─── Block 3: Module Helpers ─────────────────────────────────────────────────
+
+impl CapabilitiesCompositorEffectcraftSessionDrive {
+    /// Construct the capability.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self
     }
 }

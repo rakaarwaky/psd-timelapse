@@ -13,7 +13,7 @@
 //! a fresh process.
 
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use crate::taxonomy_compositor_vo::LayerId;
+use crate::taxonomy_compositor_vo::{LayerId, SessionPreparationParams};
 use psd_shared::{EffectcraftTransportConfig, taxonomy_pipeline_state_vo::PipelineStage};
 
 use crate::taxonomy_compositor_scene_vo::SceneFrame;
@@ -325,6 +325,26 @@ pub trait ICompositorEffectcraftSessionProtocol: Send {
     fn import_cursor_overlay(
         &mut self,
     ) -> Result<crate::taxonomy_compositor_vo::LayerId, CompositorDomainError>;
+}
+
+/// EffectCraft session drive: run the full preparation pipeline over an
+/// already-connected persistent session.
+pub trait ICompositorEffectcraftSessionDriveProtocol: Send + Sync {
+    /// Drive project setup, PSD import, per-layer timing, drag/brush
+    /// keyframes, mask reveal, camera, save, and close over `session`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when any session command fails, a
+    /// manifest is invalid, or `cancel_check` signals cancellation.
+    fn drive_session_preparation(
+        &self,
+        session: &mut dyn ICompositorEffectcraftSessionProtocol,
+        cancel_check: &dyn Fn() -> Result<(), CompositorDomainError>,
+        mask_reveal: &dyn ICompositorEffectcraftMaskRevealProtocol,
+        params: SessionPreparationParams<'_>,
+        is_fake: bool,
+    ) -> Result<(), CompositorDomainError>;
 }
 
 /// EffectCraft mask reveal: rounded-rectangle (capsule) brush reveal.
