@@ -82,10 +82,11 @@ pub struct CompositorCapability {
     /// Per-run persistent EffectCraft session (plan `d77e51ff` PR5/PR8).
     ///
     /// `Default` (not connected) keeps `new()` backwards-compatible; the
-    /// composition root injects a live session via `with_session`. Default
-    /// transport is `McpStdio` (persistent); `Subprocess` (per-capability
-    /// protocols) is used on explicit selection or automatic fallback when
-    /// persistent `connect()` fails.
+    /// composition root injects a live session via `with_session`. The
+    /// production transport is `McpStdio` (persistent headless JSON-RPC
+    /// over stdio, requires `effectcraft-cli` on PATH); `Fake` is the
+    /// in-memory test transport selected explicitly via
+    /// `EffectcraftSession::with_fake_transport()`.
     /// Deviates from plan d77e51ff "No mutex" — protocol method is &self;
     /// remove only when the signature can become &mut (post-PR8).
     session: Mutex<crate::EffectcraftSession>,
@@ -383,7 +384,7 @@ impl CompositorCapability {
             psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig,
         >,
     ) -> Result<CompositedSceneVO, CompositorDomainError> {
-        // Delegate to the persistent session or per-call subprocess path
+        // Delegate to the persistent session
         self._execute_preparation_impl(psd_path, work_dir, effectcraft_transport)
     }
 

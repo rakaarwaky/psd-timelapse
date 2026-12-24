@@ -277,8 +277,6 @@ impl psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSession
     fn connect(
         &mut self,
         _: psd_shared::EffectcraftTransportConfig,
-        _: Option<&str>,
-        _: Option<&str>,
     ) -> Result<(), psd_compositor::taxonomy_compositor_error::CompositorDomainError> {
         Ok(())
     }
@@ -859,7 +857,7 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
 }
 
 #[test]
-fn subprocess_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
+fn mcp_stdio_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
     use psd_compositor::capabilities_compositor_brush_keyframe::{
         BrushKeyframesConfig, CapabilitiesCompositorEffectcraftBrushKeyframe,
     };
@@ -998,7 +996,7 @@ fn subprocess_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
 }
 
 #[test]
-fn execute_preparation_subprocess_propagates_duration_out_sec_and_fit_transform() {
+fn execute_preparation_mcp_stdio_propagates_duration_out_sec_and_fit_transform() {
     use std::collections::HashMap;
     use std::path::Path;
     use std::sync::{Arc, Mutex};
@@ -1242,9 +1240,9 @@ fn execute_preparation_subprocess_propagates_duration_out_sec_and_fit_transform(
             &fixture,
             dir.path(),
             None,
-            Some(EffectcraftTransportConfig::Subprocess),
+            Some(EffectcraftTransportConfig::McpStdio),
         )
-        .expect("prepare_scene subprocess with recording mocks");
+        .expect("prepare_scene mcp-stdio with recording mocks");
 
     let expected_duration = f64::from(scene.total_frames) / f64::from(scene.fps);
     let rec = recorded.lock().unwrap();
@@ -1312,7 +1310,7 @@ fn execute_preparation_subprocess_propagates_duration_out_sec_and_fit_transform(
     }
     assert!(
         !rec.mask_reveals.is_empty(),
-        "Subprocess path must invoke apply_mask_reveal for brush-revealed layers"
+        "McpStdio path must invoke apply_mask_reveal for brush-revealed layers"
     );
     for (layer_id, cfg) in &rec.mask_reveals {
         assert!(!layer_id.is_empty());
@@ -2047,7 +2045,7 @@ fn mask_reveal_session_applies_shape_keyframes_and_track_matte_on_fake_transport
         serde_json::json!([100.0, 100.0, 100.0])
     );
 
-    // Error propagation: an unconnected (Subprocess) session fails with
+    // Error propagation: an unconnected (McpStdio) session fails with
     // NotConnected instead of panicking.
     let mut unconnected = EffectcraftSession::default();
     let err = cap
@@ -3150,8 +3148,6 @@ fn session_apply_drag_manifest_imports_cursor_and_animates_position_and_opacity(
         fn connect(
             &mut self,
             _: EffectcraftTransportConfig,
-            _: Option<&str>,
-            _: Option<&str>,
         ) -> Result<(), CompositorDomainError> {
             Ok(())
         }
@@ -3319,8 +3315,6 @@ fn session_apply_drag_manifest_handles_missing_empty_and_coalesced_windows() {
         fn connect(
             &mut self,
             _: EffectcraftTransportConfig,
-            _: Option<&str>,
-            _: Option<&str>,
         ) -> Result<(), CompositorDomainError> {
             Ok(())
         }
@@ -3463,8 +3457,6 @@ fn session_apply_drag_manifest_validates_strictly_and_propagates_errors() {
         fn connect(
             &mut self,
             _: EffectcraftTransportConfig,
-            _: Option<&str>,
-            _: Option<&str>,
         ) -> Result<(), CompositorDomainError> {
             Ok(())
         }

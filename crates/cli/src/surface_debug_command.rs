@@ -119,7 +119,7 @@ fn parse_debug_args(args: &[&str]) -> Result<DebugVerb, String> {
         "compositor" => {
             if args.iter().skip(1).any(|a| *a == "--help" || *a == "-h") {
                 return Ok(DebugVerb::Help(
-                    "debug compositor <input.psd> [--effectcraft-transport <subprocess|mcp-stdio|bridge-tcp|fake>]",
+                    "debug compositor <input.psd> [--effectcraft-transport <mcp-stdio|fake>]",
                 ));
             }
             let (input_path, transport) = parse_compositor_args(&args[1..])?;
@@ -147,7 +147,7 @@ fn parse_debug_args(args: &[&str]) -> Result<DebugVerb, String> {
 pub fn parse_compositor_args(
     args: &[&str],
 ) -> Result<(String, Option<EffectcraftTransportConfig>), String> {
-    const VALID_VALUES: &str = "subprocess|mcp-stdio|bridge-tcp|fake";
+    const VALID_VALUES: &str = "mcp-stdio|fake";
     let mut input_path: Option<&str> = None;
     let mut transport: Option<EffectcraftTransportConfig> = None;
     let mut i = 0;
