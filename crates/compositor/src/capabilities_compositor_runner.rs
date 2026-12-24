@@ -14,7 +14,6 @@
 //! intended to be performed by the EffectCraft render queue; integration
 //! and MP4 output configuration have not yet been implemented.
 
-
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -379,7 +378,6 @@ impl CompositorCapability {
             ui_scale: 1.0,
         }
     }
-impl CompositorCapability {
     pub(super) fn execute_preparation(
         &self,
         psd_path: &Path,
@@ -598,7 +596,7 @@ impl CompositorCapability {
     /// Returns `Ok(true)` if the persistent path (Fake, McpStdio, or
     /// BridgeTcp) ran, or `Ok(false)` if `Subprocess` should run (either
     /// explicitly selected or via fallback when persistent `connect()` fails).
-    fn try_drive_persistent_session(
+    pub(super) fn try_drive_persistent_session(
         &self,
         transport: EffectcraftTransportConfig,
         params: SessionPreparationParams<'_>,
@@ -615,6 +613,7 @@ impl CompositorCapability {
                 transport,
                 EffectcraftTransportConfig::McpStdio | EffectcraftTransportConfig::BridgeTcp
             ) {
+                // Explicit `Subprocess` selection: per-capability path.
                 return Ok(false);
             }
             let bridge_addr = (transport == EffectcraftTransportConfig::BridgeTcp)
@@ -632,7 +631,12 @@ impl CompositorCapability {
                 .flatten()
                 .find(|t| !t.is_empty());
             if let Err(err) =
-                session.connect(transport, bridge_addr.as_deref(), bridge_token.as_deref())
+                crate::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol::connect(
+                    &mut *session,
+                    transport,
+                    bridge_addr.as_deref(),
+                    bridge_token.as_deref(),
+                )
             {
                 if matches!(
                     err,
@@ -649,18 +653,16 @@ impl CompositorCapability {
         let is_fake = session.transport() == crate::EffectcraftTransport::Fake;
         let ec_mask_reveal: &dyn ICompositorEffectcraftMaskRevealProtocol = &*self.ec_mask_reveal;
         if let Err(err) =
-            drive_session_preparation(
-                &mut *session,
-                is_fake,
-                params,
-                ec_mask_reveal,
-                &mut || self.ensure_not_cancelled(),
-            )
+            drive_session_preparation(&mut *session, is_fake, params, ec_mask_reveal, &mut || {
+                self.ensure_not_cancelled()
+            })
         {
-            let _ = session.close();
+            let _ =
+                crate::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol::close(
+                    &mut *session,
+                );
             return Err(err);
         }
         Ok(true)
     }
-}
 }

@@ -13,20 +13,22 @@ use crate::contract_compositor_protocol::{
     ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSessionProtocol,
 };
 use crate::taxonomy_compositor_constant::BRUSH_ASSET_SIZE_PX;
-use crate::taxonomy_compositor_error::{CompositorDomainError, CompositorError};
+use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::SessionPreparationParams;
 use crate::utility_effectcraft_brush::{mask_reveal_config_for_layer, parse_brush_manifest};
 use crate::utility_effectcraft_camera_manifest::session_apply_camera_manifest;
-use crate::utility_effectcraft_canvas::{clean_imported_layer_name, compute_psd_fit_transform, layer_manifest_key};
+use crate::utility_effectcraft_canvas::{
+    clean_imported_layer_name, compute_psd_fit_transform, layer_manifest_key,
+};
 use crate::utility_effectcraft_drag::session_apply_drag_manifest;
-use crate::utility_effectcraft_keyframes::{session_apply_scalar_keyframe, session_apply_vec3_keyframe};
+use crate::utility_effectcraft_keyframes::{
+    session_apply_scalar_keyframe, session_apply_vec3_keyframe,
+};
 use crate::utility_effectcraft_layer_binding::{
     bind_fake_manifest_layer_fallback, bind_manifest_layer_by_name,
 };
 use crate::utility_effectcraft_runner::parse_effectcraft_layer_id;
-use crate::utility_effectcraft_session_params::{
-    session_comp_new_params, session_timing_params,
-};
+use crate::utility_effectcraft_session_params::{session_comp_new_params, session_timing_params};
 
 /// Drive the EffectCraft pipeline over the persistent session
 /// (McpStdio / BridgeTcp): setup, import, per-layer timing, keyframes,
@@ -48,8 +50,6 @@ pub(crate) fn drive_session_preparation(
     let camera_manifest_path = params.camera_manifest_path;
     let brush_manifest_path = params.brush_manifest_path;
     let drag_manifest_path = params.drag_manifest_path;
-
-
 
     // Setup: fresh project + 1080×1920 vertical comp, mirroring the
     // Subprocess `create_effectcraft_comp` step (setup.rs).
@@ -96,9 +96,7 @@ pub(crate) fn drive_session_preparation(
         .and_then(|a| a.first())
         .and_then(|v| v.as_u64())
         .ok_or_else(|| {
-            CompositorDomainError::Validation(
-                "PSD import returned no composition ID".to_owned(),
-            )
+            CompositorDomainError::Validation("PSD import returned no composition ID".to_owned())
         })?;
     session.exec("comp.open", json!({"comp": comp_id}))?;
     let info = session.info()?;
@@ -111,8 +109,7 @@ pub(crate) fn drive_session_preparation(
         .and_then(|v| v.get("height"))
         .and_then(|v| v.as_f64())
         .unwrap_or(1920.0);
-    let (fit_scale, offset_x, offset_y) =
-        compute_psd_fit_transform(psd_w, psd_h, 1080.0, 1920.0);
+    let (fit_scale, offset_x, offset_y) = compute_psd_fit_transform(psd_w, psd_h, 1080.0, 1920.0);
     let psd_layer_names: Vec<String> = imported_comp
         .and_then(|v| v.get("layers"))
         .and_then(|v| v.as_array())
@@ -233,7 +230,7 @@ pub(crate) fn drive_session_preparation(
                 session_timing_params(
                     *ec_layer_id,
                     start_frame as f64 / fps_f64,
-                    0.0,
+                    duration_sec,
                     duration_sec,
                 ),
             )?;
@@ -261,8 +258,7 @@ pub(crate) fn drive_session_preparation(
             ))
         })?;
         for brush_layer in &brush_layers {
-            if brush_layer.motion_keyframes.is_empty() && brush_layer.brush_keyframes.is_empty()
-            {
+            if brush_layer.motion_keyframes.is_empty() && brush_layer.brush_keyframes.is_empty() {
                 continue;
             }
             for mk in &brush_layer.motion_keyframes {
@@ -279,9 +275,7 @@ pub(crate) fn drive_session_preparation(
                     ],
                 )?;
             }
-            if brush_layer.brush_keyframes.is_empty()
-                && !brush_layer.motion_keyframes.is_empty()
-            {
+            if brush_layer.brush_keyframes.is_empty() && !brush_layer.motion_keyframes.is_empty() {
                 // Set a design-sized default ring scale at t=0.
                 let layer_cross = mask_reveal_config_for_layer(
                     &brush_layer.layer_id,
