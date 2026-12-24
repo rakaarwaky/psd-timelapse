@@ -78,10 +78,8 @@ impl ICameraProjectionProtocol for CapabilitiesCameraProjection {
             position: state.position,
             target: state.target,
             up: state.up,
-            // Pan fields track the camera position offset; the look-at
-            // target is fixed at the scene origin after DF-043 fix.
-            pan_x: state.position.x,
-            pan_y: state.position.y,
+            pan_x: state.target.x,
+            pan_y: state.target.y,
             tilt_x_degrees: 0.0,
             tilt_y_degrees: 0.0,
             zoom: zoom.clamp(1e-6, f32::MAX),
@@ -104,9 +102,7 @@ impl ICameraProjectionProtocol for CapabilitiesCameraProjection {
             ))
         })?;
         let pose = motion.sample(frame_index);
-        // Pan fields carry the camera position offset; the look-at target
-        // stays fixed at the scene origin so the view rotates (parallax).
-        let target = Vector3::new(0.0, 0.0, 0.0);
+        let target = Vector3::new(pose.pan_x, pose.pan_y, 0.0);
         let distance = self.default_distance / pose.zoom;
         let pitch = pose
             .tilt_x_degrees
@@ -119,13 +115,7 @@ impl ICameraProjectionProtocol for CapabilitiesCameraProjection {
             distance * pitch.sin(),
             horizontal_distance * yaw.cos(),
         );
-        // The pan x/y offset is part of the camera position: the camera
-        // sits at the pan point and looks back at the fixed origin.
-        let position = Vector3::new(
-            target.x + pose.pan_x + offset.x,
-            target.y + pose.pan_y + offset.y,
-            target.z + offset.z,
-        );
+        let position = target.add(&offset);
         Ok(CameraTransformKeyframe {
             frame_index,
             position,
