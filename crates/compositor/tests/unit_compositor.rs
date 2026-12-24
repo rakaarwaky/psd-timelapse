@@ -1307,14 +1307,16 @@ fn mask_reveal_plan_derives_sweep_from_motion_keyframes_when_brush_kfs_empty() {
         roundedness: 100,
         fit_transform: (0.5, 40.0, 60.0),
         cross_axis_size: 120.0,
+        position_y_anchor: 0.0,
     };
 
     let plan = build_mask_reveal_plan(&motion_kfs, &[], &config)
         .expect("motion_keyframes-only plan must succeed without brush_keyframes");
 
-    // Initial position is fit-transformed start: (40 + 100*0.5, 60 + 200*0.5) = (90, 160).
+    // Initial position x is fit-transformed start x: 40 + 100*0.5 = 90.
+    // Initial position y is position_y_anchor (0.0 in this test config).
     assert!((plan.initial_pos[0] - 90.0).abs() < 1e-6);
-    assert!((plan.initial_pos[1] - 160.0).abs() < 1e-6);
+    assert!((plan.initial_pos[1] - 0.0).abs() < 1e-6);
     // Initial size has 0 sweep and non-zero cross-axis thickness (120.0).
     assert!((plan.initial_size[0] - 0.0).abs() < 1e-6);
     assert!((plan.initial_size[1] - 120.0).abs() < 1e-6);
@@ -1323,9 +1325,9 @@ fn mask_reveal_plan_derives_sweep_from_motion_keyframes_when_brush_kfs_empty() {
     // At frame 30: x = 40 + 500*0.5 = 290, sweep = 290 - 90 = 200; cross = 120.
     assert!((plan.size_keys[2].1[0] - 200.0).abs() < 1e-6);
     assert!((plan.size_keys[2].1[1] - 120.0).abs() < 1e-6);
-    // Midpoint position at frame 30: ((90 + 290)/2, 160, 0) = (190, 160, 0).
+    // Midpoint position at frame 30: ((90 + 290)/2, 0.0, 0) = (190, 0.0, 0).
     assert!((plan.pos_keys[2].1[0] - 190.0).abs() < 1e-6);
-    assert!((plan.pos_keys[2].1[1] - 160.0).abs() < 1e-6);
+    assert!((plan.pos_keys[2].1[1] - 0.0).abs() < 1e-6);
 }
 
 #[test]
@@ -1353,6 +1355,7 @@ fn mask_reveal_plan_brush_keyframes_modulate_cross_axis_size() {
         roundedness: 100,
         fit_transform: (1.0, 0.0, 0.0),
         cross_axis_size: 120.0,
+        position_y_anchor: 0.0,
     };
 
     let plan = build_mask_reveal_plan(&motion_kfs, &brush_kfs, &config).expect("brush kf plan");
@@ -1378,6 +1381,7 @@ fn mask_reveal_plan_reverse_sweeps_grow_the_running_envelope() {
         roundedness: 100,
         fit_transform: (1.0, 0.0, 0.0),
         cross_axis_size: 100.0,
+        position_y_anchor: 0.0,
     };
     // Stroke backtracks: 0 -> 200 -> 100. The envelope stays [0, 200] so the
     // capsule never re-hides already-revealed pixels.
@@ -1501,6 +1505,7 @@ fn mask_reveal_plan_vertical_axis_preserves_nonzero_width() {
         roundedness: 100,
         fit_transform: (1.0, 0.0, 0.0),
         cross_axis_size: 80.0,
+        position_y_anchor: 0.0,
     };
 
     let plan = build_mask_reveal_plan(&motion_kfs, &[], &config).expect("vertical plan");
@@ -1739,6 +1744,7 @@ fn mask_reveal_session_applies_shape_keyframes_and_track_matte_on_fake_transport
         roundedness: 100,
         fit_transform: (0.72, 0.0, 420.0),
         cross_axis_size: 150.0,
+        position_y_anchor: 0.0,
     };
 
     let cap = CapabilitiesCompositorEffectcraftMaskReveal::new();
@@ -1752,8 +1758,8 @@ fn mask_reveal_session_applies_shape_keyframes_and_track_matte_on_fake_transport
     assert_eq!(shapes.len(), 1);
     assert_eq!(shapes[0]["name"], "BrushReveal_layer_2");
     assert_eq!(shapes[0]["size"], serde_json::json!([0.0, 150.0]));
-    // initial_pos = (0 + 100*0.72, 420 + 200*0.72) = [72.0, 564.0].
-    assert_eq!(shapes[0]["position"], serde_json::json!([72.0, 564.0]));
+    // initial_pos = (0 + 100*0.72, position_y_anchor = 0.0 for this test config).
+    assert_eq!(shapes[0]["position"], serde_json::json!([72.0, 0.0]));
 
     let mattes = info["track_mattes"]
         .as_array()
@@ -1787,12 +1793,12 @@ fn mask_reveal_session_applies_shape_keyframes_and_track_matte_on_fake_transport
     let size_val = size_at_half["value"].as_array().expect("size value");
     assert_eq!(size_val[0].as_f64(), Some(216.0));
     assert_eq!(size_val[1].as_f64(), Some(150.0));
-    // Midpoint position at t=0.5: ((72 + 288)/2, (564 + 564)/2, 0) = [180.0, 564.0, 0.0].
+    // Midpoint position at t=0.5: ((72 + 288)/2, 0.0, 0) = [180.0, 0.0, 0.0].
     let pos_at_half = kfs
         .iter()
         .find(|k| k["path"] == "transform/position" && k["time"] == 0.5)
         .expect("position keyframe at t=0.5");
-    assert_eq!(pos_at_half["value"], serde_json::json!([180.0, 564.0, 0.0]));
+    assert_eq!(pos_at_half["value"], serde_json::json!([180.0, 0.0, 0.0]));
 
     // Error propagation: an unconnected (Subprocess) session fails with
     // NotConnected instead of panicking.

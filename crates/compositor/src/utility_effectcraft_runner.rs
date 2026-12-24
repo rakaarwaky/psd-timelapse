@@ -711,6 +711,7 @@ pub fn mask_reveal_config_for_layer(
     use crate::taxonomy_compositor_vo::{RoundedRectRevealConfig, SweepAxis};
 
     let fit_scale = fit_transform.0;
+    let offset_y = fit_transform.2;
     let bounds = manifest_layers
         .iter()
         .find(|l| l.get("id").and_then(|v| v.as_str()) == Some(layer_id))
@@ -736,6 +737,19 @@ pub fn mask_reveal_config_for_layer(
         };
         (sweep_axis, (200.0 * fit_scale).max(20.0))
     };
+    let position_y_anchor = if let Some(b) = bounds {
+        let y = b.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let h = b.get("height").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        if sweep_axis == SweepAxis::Horizontal {
+            // For Horizontal sweep, anchor at layer bottom so capsule extends upward
+            (y + h) * fit_scale + offset_y
+        } else {
+            // For Vertical sweep, anchor at layer top so capsule extends downward
+            y * fit_scale + offset_y
+        }
+    } else {
+        0.0
+    };
     RoundedRectRevealConfig {
         sweep_axis,
         fps,
@@ -743,6 +757,7 @@ pub fn mask_reveal_config_for_layer(
         roundedness: 100,
         fit_transform,
         cross_axis_size,
+        position_y_anchor,
     }
 }
 

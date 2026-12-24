@@ -225,7 +225,10 @@ pub fn build_mask_reveal_plan(
         SweepAxis::Horizontal => [0.0, cross_default],
         SweepAxis::Vertical => [cross_default, 0.0],
     };
-    let initial_pos = [start_x, start_y];
+    let initial_pos = match config.sweep_axis {
+        SweepAxis::Horizontal => [start_x, config.position_y_anchor],
+        SweepAxis::Vertical => [start_x, start_y],
+    };
 
     let mut min_x = start_x;
     let mut max_x = start_x;
@@ -256,7 +259,7 @@ pub fn build_mask_reveal_plan(
         let (size, pos) = match config.sweep_axis {
             SweepAxis::Horizontal => (
                 [max_x - min_x, cross],
-                [(min_x + max_x) * 0.5, (start_y + ty) * 0.5, 0.0],
+                [(min_x + max_x) * 0.5, config.position_y_anchor, 0.0],
             ),
             SweepAxis::Vertical => (
                 [cross, max_y - min_y],

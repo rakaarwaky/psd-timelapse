@@ -71,6 +71,10 @@ pub struct RoundedRectRevealConfig {
     /// Non-zero thickness (in composition pixels) along the axis
     /// perpendicular to `sweep_axis`.
     pub cross_axis_size: f64,
+    /// Vertical anchor position for the capsule (in composition coordinates).
+    /// For Horizontal sweep, this should be the bottom of the layer to cover
+    /// full height; for Vertical sweep, this should be the top of the layer.
+    pub position_y_anchor: f64,
 }
 
 impl Default for RoundedRectRevealConfig {
@@ -82,6 +86,7 @@ impl Default for RoundedRectRevealConfig {
             roundedness: 100,
             fit_transform: (1.0, 0.0, 0.0),
             cross_axis_size: 200.0,
+            position_y_anchor: 0.0,
         }
     }
 }
