@@ -56,6 +56,7 @@ fn acceptance_fixture_simple_matches_python_manifest_parity() {
         .map(String::as_str)
         .collect();
     let expected_top: BTreeSet<&str> = [
+        "canvas",
         "duration_seconds",
         "fps",
         "layers",

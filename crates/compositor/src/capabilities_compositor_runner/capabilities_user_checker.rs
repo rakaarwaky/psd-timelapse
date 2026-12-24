@@ -96,6 +96,19 @@ impl crate::capabilities_compositor_runner::CompositorCapability {
         // is placed with the imported-comp fit is exactly the miss-location
         // bug this branch corrects.
         let mut fit_transform = compute_psd_fit_transform(psd_w, psd_h, 1080.0, 1920.0);
+        // Canvas fallback for the persistent (fake-transport) path: when the
+        // imported comp exposes no width/height, the drive loop uses the
+        // manifest's canvas instead of assuming an identity fit, so the
+        // matte/brush/mask positions land in the same comp space the
+        // importer used.
+        let manifest_canvas: Option<(f64, f64)> = scripting_json
+            .get("canvas")
+            .and_then(|c| {
+                let w = c.get("width").and_then(|v| v.as_f64())?;
+                let h = c.get("height").and_then(|v| v.as_f64())?;
+                Some((w, h))
+            })
+            .filter(|(w, h)| w.is_finite() && h.is_finite() && *w > 0.0 && *h > 0.0);
 
         self.emit_progress(
             PipelineStage::Compositing,
@@ -114,6 +127,7 @@ impl crate::capabilities_compositor_runner::CompositorCapability {
                 duration_sec,
                 total_frames: total_frames_u64,
                 manifest_layers: &manifest_layers,
+                manifest_canvas,
                 camera_manifest_path: &camera_manifest_path,
                 brush_manifest_path: &brush_manifest_path,
                 drag_manifest_path: &drag_manifest_path,
@@ -423,16 +437,24 @@ impl crate::capabilities_compositor_runner::CompositorCapability {
         session.exec("comp.open", json!({"comp": comp_id}))?;
         let info = session.info()?;
         let imported_comp = info.get("activeComp");
-        let psd_w = imported_comp
+        // The imported comp's width/height are authoritative when present
+        // (real EffectCraft sessions surface them). When absent — the Fake
+        // transport synthesizes an activeComp with no dimensions — fall back
+        // to the scripting manifest's canvas (the PSD document size), so the
+        // matte/brush/mask keyframes land in the same comp space the
+        // importer used instead of an identity fit.
+        let imported_w = imported_comp
             .and_then(|v| v.get("width"))
-            .and_then(|v| v.as_f64())
-            .unwrap_or(1080.0);
-        let psd_h = imported_comp
+            .and_then(|v| v.as_f64());
+        let imported_h = imported_comp
             .and_then(|v| v.get("height"))
-            .and_then(|v| v.as_f64())
-            .unwrap_or(1920.0);
+            .and_then(|v| v.as_f64());
+        let (canvas_w, canvas_h) = match (imported_w, imported_h) {
+            (Some(w), Some(h)) if w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0 => (w, h),
+            _ => params.manifest_canvas.unwrap_or((1080.0, 1920.0)),
+        };
         let (fit_scale, offset_x, offset_y) =
-            compute_psd_fit_transform(psd_w, psd_h, 1080.0, 1920.0);
+            compute_psd_fit_transform(canvas_w, canvas_h, 1080.0, 1920.0);
         let psd_layer_names: Vec<String> = imported_comp
             .and_then(|v| v.get("layers"))
             .and_then(|v| v.as_array())

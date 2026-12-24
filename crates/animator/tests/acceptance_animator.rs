@@ -19,6 +19,7 @@ fn write_scripting_manifest(dir: &Path, manifest: &ScriptingManifest) -> FilePat
 
 fn make_scripting_manifest() -> ScriptingManifest {
     ScriptingManifest {
+        canvas: None,
         psd_path: Some("fx-hoodie.psd".to_owned()),
         total_frames: 6,
         fps: 30.0,

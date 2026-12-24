@@ -94,15 +94,36 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
 
         // 1) Create the capsule shape layer at the design's corner start point
         //    (static position) with its full static size. The reveal is driven
-        //    entirely by keyframed transform/scale, so the shape never moves and
-        //    the already-revealed pixels are never re-hidden.
+        //    entirely by keyframed transform/scale, so the shape never moves
+        //    and the already-revealed pixels are never re-hidden.
+        //
+        // EffectCraft `layer.newShape` places the rounded-rect's *centre* at
+        // `position` (the rect is centred on [0,0] and scaled about its own
+        // anchor [0,0]), so the top-left corner of a [w, h] capsule sits at
+        // `[px - w/2, py - h/2]`. Shift the centre so the capsule's corner
+        // lands exactly on `plan.static_pos`. The transform anchor is pinned
+        // to `static_pos` (the corner) via `transform/anchor` =
+        // `[corner - center]`, so `transform/scale` grows the capsule *outward
+        // from that corner* instead of from its centre: a horizontal sweep
+        // grows rightward from the bottom-left corner and a vertical sweep
+        // grows downward from the top-left corner. Without the anchor shift
+        // the centre-pinned scale would leave a dead band on the layer's
+        // top/left side of the sweep.
+        let center_pos = [
+            plan.static_pos[0] + plan.static_size[0] / 2.0,
+            plan.static_pos[1] + plan.static_size[1] / 2.0,
+        ];
+        let anchor_pos = [
+            plan.static_pos[0] - center_pos[0],
+            plan.static_pos[1] - center_pos[1],
+        ];
         let result = exec(
             "layer.newShape",
             json!({
                 "kind": "rounded",
                 "name": config.shape_name,
                 "size": plan.static_size,
-                "position": plan.static_pos,
+                "position": center_pos,
                 "fill": [255, 255, 255],
                 "fillType": "solid",
                 "stroke": false,
@@ -113,6 +134,14 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
                 "EffectCraft layer.newShape returned no layer id".to_owned(),
             )
         })?;
+        exec(
+            "layer.setTransform",
+            json!({
+                "layer": shape_id,
+                "prop": "anchor",
+                "value": [anchor_pos[0], anchor_pos[1], 0.0],
+            }),
+        )?;
 
         // 2) Set the rounded rectangle corner radius (capsule / stadium).
         let roundness_path = "contents/group/contents/rect/roundness";
@@ -221,11 +250,13 @@ pub fn build_mask_reveal_plan(
         max_y = max_y.max(ty);
     }
 
-    // Corner start point: the top-left corner of the design's swept region in
-    // composition space. For a horizontal sweep the capsule's left edge sits at
-    // min_x and its top edge at `position_y_anchor` (the layer's comp-space top);
-    // for a vertical sweep the capsule's top edge sits at min_y and its left edge
-    // at `position_x_anchor` (the layer's comp-space left).
+    // Corner start point: the design's corner in composition space from which
+    // the reveal grows. For a horizontal sweep the capsule's bottom-left corner
+    // sits at [min_x, position_y_anchor] where position_y_anchor is the layer's
+    // comp-space bottom edge; the capsule's cross-axis (height) extends
+    // *upward* from that corner. For a vertical sweep the capsule's top-left
+    // corner sits at [position_x_anchor, min_y] (layer's comp-space left/top)
+    // and its cross-axis (width) extends *rightward* from that corner.
     let static_pos = match config.sweep_axis {
         SweepAxis::Horizontal => [min_x, config.position_y_anchor],
         SweepAxis::Vertical => [config.position_x_anchor, min_y],

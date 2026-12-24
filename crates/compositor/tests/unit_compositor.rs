@@ -935,7 +935,9 @@ fn subprocess_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
         }
 
         fn imported_comp_size(&self, _: &Path) -> Result<(f64, f64), CompositorDomainError> {
-            Ok((1080.0, 1920.0))
+            // Simulate the imported PSD composition's real size (the fixture
+            // PSD is 1500×1500, not the 1080×1920 target comp).
+            Ok((1500.0, 1500.0))
         }
     }
 
@@ -1116,7 +1118,9 @@ fn execute_preparation_subprocess_propagates_duration_out_sec_and_fit_transform(
         }
 
         fn imported_comp_size(&self, _: &Path) -> Result<(f64, f64), CompositorDomainError> {
-            Ok((1080.0, 1920.0))
+            // Simulate the imported PSD composition's real size (the fixture
+            // PSD is 1500×1500, not the 1080×1920 target comp).
+            Ok((1500.0, 1500.0))
         }
     }
 
@@ -1714,20 +1718,21 @@ fn mask_reveal_config_covers_full_layer_height_for_horizontal_sweep() {
 
     let layer_y0 = 243.0 * 0.72 + 420.0;
     let layer_y1 = (243.0 + 124.0) * 0.72 + 420.0;
-    // The capsule's top edge is anchored at the layer's comp-space top, so the
-    // cross-axis (height) spans exactly the layer's comp-space y-range with a
-    // 1.2x safety margin; no band of the design is ever left un-revealed.
+    let layer_h_comp = layer_y1 - layer_y0;
+    // Horizontal sweep: the capsule's top edge is anchored at the layer's
+    // comp-space *bottom* edge, so it covers [bottom - 1.2h, bottom] in
+    // composition space and therefore spans the layer's full y-range
+    // [top, bottom] (with a 1.2x safety margin on top).
     assert!(
-        (cfg.position_y_anchor - layer_y0).abs() < 1e-6,
-        "position_y_anchor {} must equal layer comp-space top {}",
+        (cfg.position_y_anchor - layer_y1).abs() < 1e-6,
+        "position_y_anchor {} must equal layer comp-space bottom {}",
         cfg.position_y_anchor,
-        layer_y0
+        layer_y1
     );
     let cross = cfg.cross_axis_size;
     assert!(
-        cross >= layer_y1 - layer_y0 - 1e-6,
-        "cross_axis_size {cross} must cover the layer comp-space height {layer_y1:.2}-{layer_y0:.2} = {}",
-        layer_y1 - layer_y0
+        cross >= layer_h_comp,
+        "cross_axis_size {cross} must cover the layer comp-space height {layer_h_comp}"
     );
 }
 
@@ -2021,10 +2026,12 @@ fn mask_reveal_session_applies_shape_keyframes_and_track_matte_on_fake_transport
     let shapes = info["shapes"].as_array().expect("shapes recorded");
     assert_eq!(shapes.len(), 1);
     assert_eq!(shapes[0]["name"], "BrushReveal_layer_2");
-    // Static shape: full sweep width (288 - 72 = 216) × cross-axis 150, anchored
-    // at the corner start point (left = min swept x = 72.0, top = position_y_anchor).
+    // Static shape: full sweep width (288 - 72 = 216) × cross-axis 150.
+    // EffectCraft centres the rounded rect on `position`, so the centre must
+    // be shifted +[w/2, h/2] from the corner start point (left = 72.0,
+    // top = position_y_anchor): centre = (72 + 108, 0 + 75) = (180, 75).
     assert_eq!(shapes[0]["size"], serde_json::json!([216.0, 150.0]));
-    assert_eq!(shapes[0]["position"], serde_json::json!([72.0, 0.0]));
+    assert_eq!(shapes[0]["position"], serde_json::json!([180.0, 75.0]));
 
     let mattes = info["track_mattes"]
         .as_array()

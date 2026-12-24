@@ -493,6 +493,13 @@ pub struct SessionPreparationParams<'a> {
     pub total_frames: u64,
     /// Scripting manifest layer entries.
     pub manifest_layers: &'a [serde_json::Value],
+    /// PSD document canvas size in pixels, if the scripting manifest
+    /// carries one. Used as the fit-transform fallback when the imported
+    /// composition exposes no width/height (the Fake transport, or a
+    /// real comp whose metadata is not surfaced by `info`): the drive
+    /// loop then fits the *document* canvas into 1080×1920 instead of
+    /// assuming identity.
+    pub manifest_canvas: Option<(f64, f64)>,
     /// Camera manifest path.
     pub camera_manifest_path: &'a Path,
     /// Brush manifest path.
