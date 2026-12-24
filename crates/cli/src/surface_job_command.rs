@@ -82,17 +82,12 @@ fn render_response(response: JobResponseVO) {
             }
         }
         JobResponseVO::JobStatus(progress) => {
-            if progress.message.is_empty() {
-                eprintln!(
-                    "job {}  stage={}  progress={}%",
-                    progress.job_id, progress.stage.0, progress.percent
-                );
-            } else {
-                eprintln!(
-                    "job {}  stage={}  progress={}%  ({})",
-                    progress.job_id, progress.stage.0, progress.percent, progress.message
-                );
-            }
+            // Per DS-CLI-005: job status must emit only `job <id>  stage=<stage>  progress=<N>%`
+            // — no trailing annotation/message. Always omit the optional message field.
+            eprintln!(
+                "job {}  stage={}  progress={}%",
+                progress.job_id, progress.stage.0, progress.percent
+            );
         }
         JobResponseVO::Cancelled(item) => {
             eprintln!(
