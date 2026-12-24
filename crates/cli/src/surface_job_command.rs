@@ -1,7 +1,8 @@
 //! `psd-cli` — Job command surface for the CLI.
 //!
 //! AES406 Smart surface: maps CLI args to `JobRequestVO`, delegates to
-//! the job aggregate, renders results to stderr. No business logic.
+//! the job aggregate, renders structured results to stdout and errors to
+//! stderr. No business logic.
 
 use psd_job::{
     JobContainer, taxonomy_job_request::JobRequestVO, taxonomy_job_response::JobResponseVO,
@@ -12,7 +13,10 @@ use uuid::Uuid;
 
 use crate::taxonomy_cli_error::CliError;
 
-/// Run the `job` subcommand tree and render results to stderr.
+/// Run the `job` subcommand tree and render structured results to stdout.
+///
+/// Errors go to stderr; structured output (job created / list / status /
+/// cancel / rendered) goes to stdout (DS-CLI-002, DS-CLI-005).
 ///
 /// Returns 0 on success, 1 on failure.
 #[must_use]
@@ -50,11 +54,11 @@ pub fn run_job(args: &[String]) -> i32 {
     }
 }
 
-/// Render a `JobResponseVO` to stderr (human-readable, no parsing).
+/// Render a `JobResponseVO` to stdout (human-readable, no parsing).
 fn render_response(response: JobResponseVO) {
     match response {
         JobResponseVO::RunCreated(run) => {
-            eprintln!(
+            println!(
                 concat!(
                     "job {} queued\n",
                     "  input:  {}\n",
@@ -65,14 +69,14 @@ fn render_response(response: JobResponseVO) {
             );
         }
         JobResponseVO::Rendered(run) => {
-            eprintln!("job {} rendered -> {}", run.job_id, run.output_path.0);
+            println!("job {} rendered -> {}", run.job_id, run.output_path.0);
         }
         JobResponseVO::JobList(items) => {
             if items.is_empty() {
-                eprintln!("(no jobs)");
+                println!("(no jobs)");
             } else {
                 for item in &items {
-                    eprintln!(
+                    println!(
                         "{}  {:<10}  {}",
                         item.job_id,
                         item.status.label(),
@@ -83,19 +87,19 @@ fn render_response(response: JobResponseVO) {
         }
         JobResponseVO::JobStatus(progress) => {
             if progress.message.is_empty() {
-                eprintln!(
+                println!(
                     "job {}  stage={}  progress={}%",
                     progress.job_id, progress.stage.0, progress.percent
                 );
             } else {
-                eprintln!(
+                println!(
                     "job {}  stage={}  progress={}%  ({})",
                     progress.job_id, progress.stage.0, progress.percent, progress.message
                 );
             }
         }
         JobResponseVO::Cancelled(item) => {
-            eprintln!(
+            println!(
                 "job {} cancelled (status: {})",
                 item.job_id,
                 item.status.label()
