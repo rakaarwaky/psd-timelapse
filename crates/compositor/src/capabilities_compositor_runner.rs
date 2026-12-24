@@ -30,8 +30,9 @@ use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage};
 use crate::contract_compositor_protocol::{
     ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftCameraProtocol,
     ICompositorEffectcraftDragKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
-    ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSetupProtocol,
-    ICompositorEffectcraftTimelineProtocol, ICompositorProtocol,
+    ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSessionProtocol,
+    ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
+    ICompositorProtocol,
 };
 use crate::taxonomy_compositor_error::{
     CompositorDomainError, CompositorError, RunReservationError,
@@ -502,13 +503,15 @@ impl CompositorCapability {
                 }
             }
         };
-        if let Err(err) = crate::utility_effectcraft_session_drive::drive_session_preparation(
-            &mut *session,
-            || self.ensure_not_cancelled(),
-            &*self.ec_mask_reveal,
-            params,
-            is_fake,
-        ) {
+        if let Err(err) =
+            crate::capabilities_compositor_session_drive::SessionPreparationDriver::drive(
+                &mut *session,
+                || self.ensure_not_cancelled(),
+                &*self.ec_mask_reveal,
+                params,
+                is_fake,
+            )
+        {
             let _ = session.close();
             return Err(err);
         }

@@ -15,6 +15,7 @@ pub mod capabilities_compositor_effectcraft_session;
 pub mod capabilities_compositor_importer;
 pub mod capabilities_compositor_mask_reveal;
 pub mod capabilities_compositor_runner;
+pub mod capabilities_compositor_session_drive;
 pub mod capabilities_compositor_setup;
 pub mod capabilities_compositor_timeline;
 pub mod contract_compositor_aggregate;
@@ -31,7 +32,6 @@ pub mod taxonomy_compositor_warp_vo;
 pub mod taxonomy_design_mockup_vo;
 pub mod taxonomy_effectcraft_keyframes_vo;
 pub mod utility_effectcraft_runner;
-pub mod utility_effectcraft_session_drive;
 pub mod utility_effectcraft_transport;
 
 pub use agent_compositor_orchestrator::CompositorOrchestrator;

@@ -496,51 +496,80 @@ fn parse_brush_manifest_defaults_omitted_motion_opacity_without_dropping_layer()
 
 #[test]
 fn brush_hide_opacity_frames_handles_gaps_adjacency_and_frame_zero() {
-    use psd_compositor::utility_effectcraft_runner::EffectcraftKeyframes::brush_hide_opacity_frames;
+    use psd_compositor::utility_effectcraft_runner::EffectcraftKeyframes;
 
-    assert_eq!(brush_hide_opacity_frames(&[]), Vec::<i64>::new());
-    assert_eq!(brush_hide_opacity_frames(&[(10, 20)]), vec![0, 9, 21]);
-    assert_eq!(brush_hide_opacity_frames(&[(0, 15)]), vec![16]);
-    assert_eq!(brush_hide_opacity_frames(&[(1, 15)]), vec![0, 16]);
-    assert_eq!(brush_hide_opacity_frames(&[(0, 0)]), vec![1]);
-    assert_eq!(brush_hide_opacity_frames(&[(1, 1)]), vec![0, 2]);
-    assert_eq!(brush_hide_opacity_frames(&[(10, 10)]), vec![0, 9, 11]);
     assert_eq!(
-        brush_hide_opacity_frames(&[(10, 20), (21, 30)]),
+        EffectcraftKeyframes::brush_hide_opacity_frames(&[]),
+        Vec::<i64>::new()
+    );
+    assert_eq!(
+        EffectcraftKeyframes::brush_hide_opacity_frames(&[(10, 20)]),
+        vec![0, 9, 21]
+    );
+    assert_eq!(
+        EffectcraftKeyframes::brush_hide_opacity_frames(&[(0, 15)]),
+        vec![16]
+    );
+    assert_eq!(
+        EffectcraftKeyframes::brush_hide_opacity_frames(&[(1, 15)]),
+        vec![0, 16]
+    );
+    assert_eq!(
+        EffectcraftKeyframes::brush_hide_opacity_frames(&[(0, 0)]),
+        vec![1]
+    );
+    assert_eq!(
+        EffectcraftKeyframes::brush_hide_opacity_frames(&[(1, 1)]),
+        vec![0, 2]
+    );
+    assert_eq!(
+        EffectcraftKeyframes::brush_hide_opacity_frames(&[(10, 10)]),
+        vec![0, 9, 11]
+    );
+    assert_eq!(
+        EffectcraftKeyframes::brush_hide_opacity_frames(&[(10, 20), (21, 30)]),
         vec![0, 9, 31]
     );
     assert_eq!(
-        brush_hide_opacity_frames(&[(10, 20), (22, 30)]),
+        EffectcraftKeyframes::brush_hide_opacity_frames(&[(10, 20), (22, 30)]),
         vec![0, 9, 21, 31]
     );
     assert_eq!(
-        brush_hide_opacity_frames(&[(10, 20), (25, 30)]),
+        EffectcraftKeyframes::brush_hide_opacity_frames(&[(10, 20), (25, 30)]),
         vec![0, 9, 21, 24, 31]
     );
     // Unsorted, overlapping/nested, and reversed bounds
     assert_eq!(
-        brush_hide_opacity_frames(&[(30, 25), (12, 18), (20, 10)]),
+        EffectcraftKeyframes::brush_hide_opacity_frames(&[(30, 25), (12, 18), (20, 10)]),
         vec![0, 9, 21, 24, 31]
     );
     // Negative-frame windows are clamped/skipped without emitting negative indices
-    assert_eq!(brush_hide_opacity_frames(&[(-5, -2)]), Vec::<i64>::new());
     assert_eq!(
-        brush_hide_opacity_frames(&[(-5, -2), (10, 20)]),
+        EffectcraftKeyframes::brush_hide_opacity_frames(&[(-5, -2)]),
+        Vec::<i64>::new()
+    );
+    assert_eq!(
+        EffectcraftKeyframes::brush_hide_opacity_frames(&[(-5, -2), (10, 20)]),
         vec![0, 9, 21]
     );
-    assert_eq!(brush_hide_opacity_frames(&[(-5, 3)]), vec![4]);
+    assert_eq!(
+        EffectcraftKeyframes::brush_hide_opacity_frames(&[(-5, 3)]),
+        vec![4]
+    );
 }
 
 #[test]
 fn parse_brush_manifest_value_handles_null_non_default_empty_and_missing_fields() {
-    use psd_compositor::utility_effectcraft_runner::EffectcraftKeyframes::parse_brush_manifest_value;
+    use psd_compositor::utility_effectcraft_runner::EffectcraftKeyframes;
     use serde_json::json;
 
     // Missing or non-array brush_layers returns Validation error
-    assert!(parse_brush_manifest_value(&json!({})).is_err());
-    assert!(parse_brush_manifest_value(&json!({"brush_layers": "bad"})).is_err());
+    assert!(EffectcraftKeyframes::parse_brush_manifest_value(&json!({})).is_err());
+    assert!(
+        EffectcraftKeyframes::parse_brush_manifest_value(&json!({"brush_layers": "bad"})).is_err()
+    );
 
-    let parsed = parse_brush_manifest_value(&json!({
+    let parsed = EffectcraftKeyframes::parse_brush_manifest_value(&json!({
         "brush_layers": [
             {
                 "motion_keyframes": [
