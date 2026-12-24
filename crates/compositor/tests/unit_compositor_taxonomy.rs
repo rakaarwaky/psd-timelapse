@@ -104,7 +104,7 @@ mod compositor_cache_vo {
 mod compositor_warp_utility {
     use psd_compositor::taxonomy_compositor_scene_vo::{CameraState, Vector3};
     use psd_compositor::taxonomy_compositor_vo::IDENTITY;
-    use psd_compositor::utility_software_rasterizer::{
+    use psd_compositor::utility_compositor_warp::{
         look_at, perspective, project_layer_corners, scale, translation, view_projection,
     };
 
