@@ -9,15 +9,9 @@ use crate::taxonomy_compositor_vo::{BrushKeyframeOp, BrushLayerManifest};
 use serde_json::{Value, json};
 use std::path::Path;
 
-// Re-export shared keyframe helpers that moved to the taxonomy layer
-// (AES301 split).  `pub use` preserves the original public paths.
-// `pub(crate) use` keeps the original pub(crate) visibility.
-pub use crate::taxonomy_effectcraft_keyframes_vo::{
-    brush_hide_opacity_frames, parse_brush_manifest, parse_brush_manifest_value,
-};
-pub(crate) use crate::taxonomy_effectcraft_keyframes_vo::{
-    coalesce_drag_windows, parse_drag_manifest_layers,
-};
+// Re-export the shared keyframe helper type that moved to the taxonomy
+// layer (AES301 split); `pub use` preserves the original public paths.
+pub use crate::taxonomy_effectcraft_keyframes_vo::EffectcraftKeyframes;
 
 /// Execute effectcraft-cli with given arguments and return parsed JSON result.
 ///
@@ -214,7 +208,7 @@ pub fn locate_cursor_asset() -> Result<std::path::PathBuf, CompositorDomainError
 }
 
 /// Parse a layer id from an EffectCraft `layer.addItem`/`layer.newCamera`
-/// result. Supported shapes: `{"result": {"id": N}}` (subprocess), `{"id": N}`
+/// result. Supported shapes: `{"result": {"id": N}}` (MCP), `{"id": N}`
 /// (MCP), `{"result": N}`, `{"layer": N}`, `{"result": {"layer": N}}`, and a
 /// bare number. Returns `None` when no shape matches.
 pub fn parse_effectcraft_layer_id(v: &Value) -> Option<u32> {
@@ -367,7 +361,7 @@ pub fn session_apply_drag_manifest(
         return Ok(());
     }
     let (fit_scale, offset_x, offset_y) = fit_transform;
-    let drag_layers = parse_drag_manifest_layers(drag_manifest_path)?;
+    let drag_layers = EffectcraftKeyframes::parse_drag_manifest_layers(drag_manifest_path)?;
 
     let mut resolved_targets = Vec::with_capacity(drag_layers.len());
     for entry in drag_layers {
@@ -429,7 +423,7 @@ pub fn session_apply_drag_manifest(
         raw_windows.push((min_frame, max_frame));
     }
 
-    for (first_frame, last_frame) in coalesce_drag_windows(&raw_windows) {
+    for (first_frame, last_frame) in EffectcraftKeyframes::coalesce_drag_windows(&raw_windows) {
         if first_frame > 0 {
             session_apply_scalar_keyframe(
                 session,
@@ -635,7 +629,7 @@ pub fn plan_brush_keyframes(
     let scale_for_cross = |cross: f64| cross / BRUSH_ASSET_SIZE_PX * 100.0;
     let mut ops = Vec::new();
 
-    for frame in brush_hide_opacity_frames(&windows) {
+    for frame in EffectcraftKeyframes::brush_hide_opacity_frames(&windows) {
         ops.push(BrushKeyframeOp::Scalar {
             path: "transform/opacity",
             time_sec: frame as f64 / fps,
@@ -745,7 +739,7 @@ pub fn session_apply_brush_manifest(
     if !brush_manifest_path.is_file() {
         return Ok(());
     }
-    let parsed_layers = parse_brush_manifest(brush_manifest_path)?;
+    let parsed_layers = EffectcraftKeyframes::parse_brush_manifest(brush_manifest_path)?;
     let ops = plan_brush_keyframes(&parsed_layers, fps_f64, fit_transform, cross_axes);
     if ops.is_empty() {
         if !parsed_layers.is_empty() {

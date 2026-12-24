@@ -109,10 +109,7 @@ impl From<EffectcraftError> for CompositorDomainError {
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
 
 impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
-    fn connect(
-        &mut self,
-        config: EffectcraftTransportConfig,
-    ) -> Result<(), CompositorDomainError> {
+    fn connect(&mut self, config: EffectcraftTransportConfig) -> Result<(), CompositorDomainError> {
         let _ = self.close();
         match config {
             EffectcraftTransportConfig::McpStdio => {
@@ -126,29 +123,26 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
     }
 
     fn exec(&mut self, command: &str, params: Value) -> Result<Value, CompositorDomainError> {
-        if self.transport == EffectcraftTransport::Fake {
-            return Ok(self.fake_exec(command, params));
-        }
         match self.transport {
+            EffectcraftTransport::Fake => Ok(self.fake_exec(command, params)),
             EffectcraftTransport::McpStdio => {
                 // 1:1 mapping: the engine command id and params feed
                 // the MCP `command_run` tool.
                 let args = json!({ "id": command, "params": params });
                 mcp_tool_result(self, "command_run", args)
             }
-            EffectcraftTransport::Fake => unreachable!("checked above"),
         }
     }
 
     fn batch(&mut self, steps: Vec<(String, Value)>) -> Result<Vec<Value>, CompositorDomainError> {
-        if self.transport == EffectcraftTransport::Fake {
-            let results = steps
+        match self.transport {
+            EffectcraftTransport::Fake => steps
                 .into_iter()
                 .map(|(command, params)| self.fake_exec(&command, params))
-                .collect();
-            return Ok(results);
-        }
-        match self.transport {
+                .collect::<Vec<_>>()
+                .into_iter()
+                .map(Ok)
+                .collect(),
             EffectcraftTransport::McpStdio => {
                 // One MCP request carries every step; the server runs it
                 // as a single engine.batch undo step.
@@ -168,15 +162,14 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
                         ))
                     })
             }
-            EffectcraftTransport::Fake => unreachable!("checked above"),
         }
     }
 
     fn info(&mut self) -> Result<Value, CompositorDomainError> {
-        if self.transport == EffectcraftTransport::Fake {
-            return Ok(Value::Object(self.state.clone().into_iter().collect()));
-        }
         match self.transport {
+            EffectcraftTransport::Fake => {
+                Ok(Value::Object(self.state.clone().into_iter().collect()))
+            }
             EffectcraftTransport::McpStdio => {
                 let project = mcp_tool_result(self, "get_project", json!({}))?;
                 let active_comp = match project.get("activeComp") {
@@ -194,28 +187,26 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
                     "project": project,
                 }))
             }
-            EffectcraftTransport::Fake => unreachable!("checked above"),
         }
     }
 
     fn save(&mut self, ecproj_path: &Path) -> Result<(), CompositorDomainError> {
-        if self.transport == EffectcraftTransport::Fake {
-            let json = serde_json::to_string_pretty(&Value::Object(
-                self.state.clone().into_iter().collect(),
-            ))
-            .map_err(EffectcraftError::Json)?;
-            let mut file = std::fs::File::create(ecproj_path).map_err(EffectcraftError::Io)?;
-            file.write_all(json.as_bytes())
-                .map_err(EffectcraftError::Io)?;
-            return Ok(());
-        }
         match self.transport {
+            EffectcraftTransport::Fake => {
+                let json = serde_json::to_string_pretty(&Value::Object(
+                    self.state.clone().into_iter().collect(),
+                ))
+                .map_err(EffectcraftError::Json)?;
+                let mut file = std::fs::File::create(ecproj_path).map_err(EffectcraftError::Io)?;
+                file.write_all(json.as_bytes())
+                    .map_err(EffectcraftError::Io)?;
+                Ok(())
+            }
             EffectcraftTransport::McpStdio => {
                 let args = json!({ "path": ecproj_path.display().to_string() });
                 mcp_tool_result(self, "save_project", args)?;
                 Ok(())
             }
-            EffectcraftTransport::Fake => unreachable!("checked above"),
         }
     }
 
@@ -452,7 +443,7 @@ impl EffectcraftSession {
     }
 
     /// Resolve the runtime transport selection: `EFFECTCRAFT_TRANSPORT`
-    /// env var (`subprocess` | `mcp-stdio` | `bridge-tcp` | `fake`);
+    /// env var (`mcp-stdio` | `fake`);
     /// when unset or empty, defaults to `McpStdio`
     /// (`EffectcraftTransportConfig::default()`). JSON-quoted forms are
     /// tolerated; unrecognized non-empty values warn and fall back to

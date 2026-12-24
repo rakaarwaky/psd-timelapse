@@ -107,7 +107,6 @@ fn dogfood_wired_container_stage_query() {
     assert_eq!(res.stage, PipelineStage::Idle);
 }
 
-
 /// PR6: wiring `CompositorContainer::with_fake_transport()` routes the
 /// persistent preparation path through
 /// `EffectcraftSession::with_fake_transport()` instead of spawning

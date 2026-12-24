@@ -12,8 +12,8 @@ use crate::contract_compositor_protocol::{
 };
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::utility_effectcraft_runner::{
-    coalesce_drag_windows, keyframe_scalar_params, keyframe_vec3_params, locate_cursor_asset,
-    parse_drag_manifest_layers, parse_effectcraft_layer_id, run_effectcraft,
+    EffectcraftKeyframes, keyframe_scalar_params, keyframe_vec3_params, locate_cursor_asset,
+    parse_effectcraft_layer_id, run_effectcraft,
 };
 use serde_json::Value;
 
@@ -82,7 +82,7 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
         F: FnMut(&Path, &[&str]) -> Result<Value, CompositorDomainError>,
     {
         let (fit_scale, offset_x, offset_y) = fit_transform;
-        let drag_layers = parse_drag_manifest_layers(manifest_path)?;
+        let drag_layers = EffectcraftKeyframes::parse_drag_manifest_layers(manifest_path)?;
 
         // Validate every referenced layer up front before importing cursor.png.
         let mut resolved_targets = Vec::with_capacity(drag_layers.len());
@@ -167,7 +167,7 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
             cursor_layer_ids.insert(entry.layer_id, cursor_layer_id);
         }
 
-        for (first_frame, last_frame) in coalesce_drag_windows(&raw_windows) {
+        for (first_frame, last_frame) in EffectcraftKeyframes::coalesce_drag_windows(&raw_windows) {
             if first_frame > 0 {
                 Self::apply_scalar_keyframe_with(
                     ecproj_path,

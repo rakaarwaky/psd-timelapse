@@ -338,8 +338,7 @@ fn resolve_transport_bare_value_from_env() {
             assert!(
                 matches!(
                     EffectcraftSession::resolve_transport(),
-                    EffectcraftTransportConfig::McpStdio
-                        | EffectcraftTransportConfig::Fake
+                    EffectcraftTransportConfig::McpStdio | EffectcraftTransportConfig::Fake
                 ),
                 "any documented EFFECTCRAFT_TRANSPORT value must resolve to a known variant"
             );
@@ -362,13 +361,9 @@ fn close_after_close_is_noop() {
 #[test]
 fn connect_after_close_rearms_transport() {
     let mut session = EffectcraftSession::with_fake_transport();
-    session
-        .connect(EffectcraftTransportConfig::Fake)
-        .unwrap();
+    session.connect(EffectcraftTransportConfig::Fake).unwrap();
     session.close().unwrap();
-    session
-        .connect(EffectcraftTransportConfig::Fake)
-        .unwrap();
+    session.connect(EffectcraftTransportConfig::Fake).unwrap();
     assert_eq!(session.transport(), EffectcraftTransport::Fake);
 }
 

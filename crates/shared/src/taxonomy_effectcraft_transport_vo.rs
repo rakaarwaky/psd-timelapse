@@ -124,13 +124,19 @@ mod tests {
         ] {
             let cli = config.as_cli_value();
             assert_eq!(cli, expected);
-            assert_eq!(EffectcraftTransportConfig::parse_cli_value(cli, false), Ok(config));
+            assert_eq!(
+                EffectcraftTransportConfig::parse_cli_value(cli, false),
+                Ok(config)
+            );
         }
     }
 
     #[test]
     fn serde_round_trips_use_kebab_case() {
-        for config in [EffectcraftTransportConfig::McpStdio, EffectcraftTransportConfig::Fake] {
+        for config in [
+            EffectcraftTransportConfig::McpStdio,
+            EffectcraftTransportConfig::Fake,
+        ] {
             let json = serde_json::to_string(&config).expect("serialize");
             match config {
                 EffectcraftTransportConfig::McpStdio => {

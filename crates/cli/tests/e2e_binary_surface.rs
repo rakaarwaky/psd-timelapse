@@ -243,9 +243,7 @@ fn help_advertises_debug_compositor_effectcraft_transport() {
     assert!(output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains(
-            "debug compositor <input.psd> [--effectcraft-transport <mcp-stdio|fake>]",
-        ),
+        stderr.contains("debug compositor <input.psd> [--effectcraft-transport <mcp-stdio|fake>]",),
         "help must advertise --effectcraft-transport: {stderr}"
     );
     assert!(
@@ -268,8 +266,7 @@ fn debug_compositor_missing_transport_value_exits_1() {
         assert!(!output.status.success());
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
-            stderr.contains("missing value")
-                && stderr.contains("mcp-stdio|fake"),
+            stderr.contains("missing value") && stderr.contains("mcp-stdio|fake"),
             "missing value error must mention valid options: {stderr}"
         );
     }

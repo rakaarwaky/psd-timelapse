@@ -192,23 +192,6 @@ pub trait ICompositorEffectcraftTimelineProtocol: Send + Sync {
     ) -> Result<(), CompositorDomainError>;
 }
 
-/// EffectCraft keyframe: apply scalar keyframes to layer properties.
-pub trait ICompositorEffectcraftKeyframeProtocol: Send + Sync {
-    /// Apply one property keyframe at a time.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
-    fn apply_keyframe(
-        &self,
-        ecproj_path: &std::path::Path,
-        layer: crate::taxonomy_compositor_vo::LayerTarget<'_>,
-        prop_path: &str,
-        time_sec: f64,
-        value: f64,
-    ) -> Result<(), CompositorDomainError>;
-}
-
 /// EffectCraft drag keyframe: apply drag-manifest.json keyframes to layers.
 pub trait ICompositorEffectcraftDragKeyframeProtocol: Send + Sync {
     /// Apply all drag keyframes from drag-manifest.json.
@@ -296,10 +279,7 @@ pub trait ICompositorEffectcraftSessionProtocol: Send {
     ///
     /// For `McpStdio`, spawns the persistent `effectcraft-cli mcp` child.
     /// For `Fake`, activates the in-memory test transport.
-    fn connect(
-        &mut self,
-        config: EffectcraftTransportConfig,
-    ) -> Result<(), CompositorDomainError>;
+    fn connect(&mut self, config: EffectcraftTransportConfig) -> Result<(), CompositorDomainError>;
 
     /// Execute one engine command and return its result value.
     fn exec(

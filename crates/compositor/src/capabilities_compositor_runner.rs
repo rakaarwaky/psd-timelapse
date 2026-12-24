@@ -40,7 +40,7 @@ use crate::taxonomy_compositor_preparation_vo::ProgressCallback;
 use crate::taxonomy_compositor_scene_vo::{SceneFrame, SceneLayer};
 use crate::taxonomy_compositor_vo::{
     BuildSceneVoParams, CanvasRect, CompositedSceneVO, CompositorCapabilityParams,
-    ScreenSpaceTransform,
+    ScreenSpaceTransform, SessionPreparationParams,
 };
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
@@ -374,29 +374,144 @@ impl CompositorCapability {
             ui_scale: 1.0,
         }
     }
-    /// Drive the full EffectCraft pipeline: create project, import, apply timing,
-    /// keyframes, and save. Returns the composed scene descriptor.
+    /// Drive the full EffectCraft pipeline over the persistent session:
+    /// create project, import, apply timing, keyframes, and camera, then
+    /// save. Returns the composed scene descriptor.
     pub(crate) fn execute_preparation(
         &self,
         psd_path: &Path,
         work_dir: &Path,
-        effectcraft_transport: Option<
-            psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig,
-        >,
+        cli_transport: Option<EffectcraftTransportConfig>,
     ) -> Result<CompositedSceneVO, CompositorDomainError> {
-        // Delegate to the persistent session
-        self._execute_preparation_impl(psd_path, work_dir, effectcraft_transport)
+        let source_path = Self::validate_psd_source(psd_path)?;
+
+        let manifest_dir = work_dir.join("manifest");
+        let ecproj_path = work_dir.join("psd-timelapse.ecproj");
+        std::fs::create_dir_all(&manifest_dir).map_err(|e| {
+            CompositorDomainError::Io(format!(
+                "failed to create manifest directory '{}': {e}",
+                manifest_dir.display()
+            ))
+        })?;
+
+        let (
+            scripting_manifest_path,
+            camera_manifest_path,
+            brush_manifest_path,
+            drag_manifest_path,
+        ) = self.generate_manifests(&source_path, &manifest_dir)?;
+
+        let scripting_raw = std::fs::read_to_string(&scripting_manifest_path).map_err(|e| {
+            CompositorDomainError::Io(format!(
+                "failed to read scripting manifest '{}': {e}",
+                scripting_manifest_path.display()
+            ))
+        })?;
+        let scripting_json: serde_json::Value =
+            serde_json::from_str(&scripting_raw).map_err(|e| {
+                CompositorDomainError::Validation(format!("invalid scripting manifest JSON: {e}"))
+            })?;
+
+        let fps_f64 = scripting_json
+            .get("fps")
+            .and_then(|v| v.as_f64())
+            .filter(|f| *f > 0.0)
+            .unwrap_or(30.0);
+        let total_frames_u64 = scripting_json
+            .get("total_frames")
+            .and_then(|v| v.as_u64())
+            .filter(|n| *n > 0)
+            .unwrap_or(1);
+        let duration_sec = total_frames_u64 as f64 / fps_f64;
+        let manifest_layers = scripting_json
+            .get("layers")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        let manifest_canvas = scripting_json.get("canvas").and_then(|canvas| {
+            let width = canvas.get("width").and_then(|v| v.as_f64())?;
+            let height = canvas.get("height").and_then(|v| v.as_f64())?;
+            Some((width, height))
+        });
+
+        self.emit_progress(
+            PipelineStage::Compositing,
+            0,
+            total_frames_u64,
+            "Creating EffectCraft project",
+        );
+
+        let transport = crate::EffectcraftSession::resolve_transport_override(cli_transport);
+        self.drive_persistent_session(
+            transport,
+            SessionPreparationParams {
+                ecproj_path: &ecproj_path,
+                source_path: &source_path,
+                fps_f64,
+                duration_sec,
+                total_frames: total_frames_u64,
+                manifest_layers: &manifest_layers,
+                manifest_canvas,
+                camera_manifest_path: &camera_manifest_path,
+                brush_manifest_path: &brush_manifest_path,
+                drag_manifest_path: &drag_manifest_path,
+            },
+        )?;
+        self.ensure_not_cancelled()?;
+
+        let scene = Self::build_scene_vo(BuildSceneVoParams {
+            source_path,
+            work_dir: work_dir.to_path_buf(),
+            ecproj_path,
+            scripting_manifest_path,
+            total_frames: total_frames_u64 as u32,
+            fps: fps_f64 as f32,
+            scene_tex_dir: manifest_dir,
+            manifest_layers,
+        });
+        scene
+            .validate()
+            .map_err(CompositorDomainError::Validation)?;
+        Ok(scene)
     }
 
-    /// Full preparation implementation (kept as private helper).
-    fn _execute_preparation_impl(
+    /// Connect the per-run EffectCraft session and drive the preparation
+    /// loop. Best-effort `close()` on any mid-drive error so a failed run
+    /// never leaks the spawned MCP child.
+    fn drive_persistent_session(
         &self,
-        psd_path: &Path,
-        work_dir: &Path,
-        effectcraft_transport: Option<
-            psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig,
-        >,
-    ) -> Result<CompositedSceneVO, CompositorDomainError> {
-        unimplemented!("execute_preparation must be wired before use")
+        transport: EffectcraftTransportConfig,
+        params: SessionPreparationParams<'_>,
+    ) -> Result<(), CompositorDomainError> {
+        let mut session = self.session.lock().map_err(|_| {
+            CompositorDomainError::Compositor(CompositorError::new(
+                "EffectCraft session lock poisoned",
+            ))
+        })?;
+        let is_fake = match transport {
+            EffectcraftTransportConfig::Fake => {
+                *session = crate::EffectcraftSession::with_fake_transport();
+                true
+            }
+            EffectcraftTransportConfig::McpStdio => {
+                if session.transport() == crate::EffectcraftTransport::Fake {
+                    true
+                } else {
+                    session.connect(transport)?;
+                    false
+                }
+            }
+        };
+        if let Err(err) = crate::utility_effectcraft_session_drive::drive_session_preparation(
+            &mut *session,
+            || self.ensure_not_cancelled(),
+            &*self.ec_mask_reveal,
+            params,
+            is_fake,
+        ) {
+            let _ = session.close();
+            return Err(err);
+        }
+        Ok(())
     }
 }
