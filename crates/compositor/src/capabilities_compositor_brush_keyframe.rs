@@ -22,6 +22,17 @@ use crate::utility_effectcraft_runner::{
 #[derive(Debug, Default)]
 pub struct CapabilitiesCompositorEffectcraftBrushKeyframe;
 
+// ── Brush keyframe config: groups the parameters that were previously
+//     passed individually (avoids clippy::too_many_arguments bypass).
+pub struct BrushKeyframesConfig<'a> {
+    pub ecproj_path: &'a Path,
+    pub importer: &'a dyn ICompositorEffectcraftImporterProtocol,
+    pub manifest_path: &'a Path,
+    pub fps: f64,
+    pub fit_transform: (f64, f64, f64),
+    pub cross_axes: &'a std::collections::HashMap<String, f64>,
+}
+
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
 
 // One line at 101 cols: the AES403 block-order scan matches the
@@ -35,8 +46,16 @@ impl ICompositorEffectcraftBrushKeyframeProtocol for CapabilitiesCompositorEffec
         manifest_path: &Path,
         fps: f64,
         fit_transform: (f64, f64, f64),
+        cross_axes: &std::collections::HashMap<String, f64>,
     ) -> Result<u32, CompositorDomainError> {
-        self.animate_brush_from_manifest(ecproj_path, importer, manifest_path, fps, fit_transform)
+        self.animate_brush_from_manifest(
+            ecproj_path,
+            importer,
+            manifest_path,
+            fps,
+            fit_transform,
+            cross_axes,
+        )
     }
 }
 
@@ -56,6 +75,7 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
     /// * `manifest_path` - Path to brush-manifest.json
     /// * `fps` - Frame rate
     /// * `fit_transform` - `(fit_scale, offset_x, offset_y)` mapping document coordinates to output comp
+    /// * `cross_axes` - Per-layer cross-axis sizes (comp px) for design-scalable brush ring
     ///
     /// # Returns
     /// The created brush overlay layer id, or `0` if the manifest contains no keyframes.
@@ -66,32 +86,38 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
         manifest_path: &Path,
         fps: f64,
         fit_transform: (f64, f64, f64),
+        cross_axes: &std::collections::HashMap<String, f64>,
     ) -> Result<u32, CompositorDomainError> {
-        self.apply_brush_keyframes_with_runner(
+        let config = BrushKeyframesConfig {
             ecproj_path,
             importer,
             manifest_path,
             fps,
             fit_transform,
-            &mut run_effectcraft,
-        )
+            cross_axes,
+        };
+        self.apply_brush_keyframes_with_runner(&config, &mut run_effectcraft)
     }
 
     /// Testable subprocess brush keyframing entry point accepting a command runner.
     pub fn apply_brush_keyframes_with_runner<F>(
         &self,
-        ecproj_path: &Path,
-        importer: &dyn ICompositorEffectcraftImporterProtocol,
-        manifest_path: &Path,
-        fps: f64,
-        fit_transform: (f64, f64, f64),
+        config: &BrushKeyframesConfig<'_>,
         run_cmd: &mut F,
     ) -> Result<u32, CompositorDomainError>
     where
         F: FnMut(&Path, &[&str]) -> Result<serde_json::Value, CompositorDomainError>,
     {
+        let BrushKeyframesConfig {
+            ecproj_path,
+            importer,
+            manifest_path,
+            fps,
+            fit_transform,
+            cross_axes,
+        } = config;
         let brush_layers = self.parse_brush_manifest(manifest_path)?;
-        let ops = plan_brush_keyframes(&brush_layers, fps, fit_transform);
+        let ops = plan_brush_keyframes(&brush_layers, *fps, *fit_transform, cross_axes);
         if ops.is_empty() {
             if !brush_layers.is_empty() {
                 tracing::warn!(

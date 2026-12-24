@@ -1,7 +1,7 @@
 //! Seam-delegation and orchestrator-verb tests (AES704): verifies the three
 //! injected capability protocols and the `execute()` dispatch paths.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use psd_animator::{
     AnimatorAggregate, AnimatorCapability, AnimatorDomainError, AnimatorManifestVO,
@@ -194,10 +194,11 @@ fn seam_delegation_orchestrate_falls_back_to_manifest_psd_path() {
 
 /// Shared sink for progress callbacks, which are plain `fn` pointers.
 ///
-/// Invariant: every callback test must consume via `take_progress_calls()`
-/// before any assert. When a future third user appears, serialize with a
-/// `#[serial]`-style guard.
+/// Invariant: every callback test must run `execute` + `take_progress_calls`
+/// under `PROGRESS_LOCK` so concurrent tests in this binary cannot consume
+/// each other's callbacks.
 static PROGRESS_CALLS: Mutex<Vec<(i64, i64, String)>> = Mutex::new(Vec::new());
+static PROGRESS_LOCK: Mutex<()> = Mutex::new(());
 
 fn record_progress(done: i64, total: i64, layer_id: &str) {
     PROGRESS_CALLS
@@ -213,9 +214,18 @@ fn take_progress_calls() -> Vec<(i64, i64, String)> {
     out
 }
 
+/// Serialize a test's `execute` + `take_progress_calls` so the shared sink
+/// is drained atomically with respect to the other callback tests. The
+/// guard must be held across both calls, not just the drain, otherwise
+/// another test's `execute` can land in the gap.
+fn progress_guard() -> MutexGuard<'static, ()> {
+    PROGRESS_LOCK.lock().expect("lock")
+}
+
 /// B1: `execute(CalculateTimeline)` forwards `request.progress_callback`.
 #[test]
 fn execute_calculate_timeline_forwards_progress_callback() {
+    let _guard = progress_guard();
     let container = psd_animator::AnimatorContainer::new();
     let manifest = none_layer_manifest(3, "none");
     let req = AnimatorRequestVO::new(AnimatorOperationVO::CalculateTimeline)
@@ -240,6 +250,7 @@ fn execute_calculate_timeline_forwards_progress_callback() {
 /// B1: `execute(Orchestrate)` forwards `request.progress_callback`.
 #[test]
 fn execute_orchestrate_forwards_progress_callback() {
+    let _guard = progress_guard();
     let container = psd_animator::AnimatorContainer::new();
     let manifest = none_layer_manifest(2, "none");
     let dir = tempfile::tempdir().expect("tempdir");
