@@ -30,7 +30,6 @@ pub mod taxonomy_compositor_scene_vo;
 pub mod taxonomy_compositor_vo;
 pub mod taxonomy_compositor_warp_vo;
 pub mod taxonomy_design_mockup_vo;
-pub mod taxonomy_effectcraft_keyframes_vo;
 pub mod utility_brush_keyframes;
 pub mod utility_brush_reveal;
 pub mod utility_camera_framing;
