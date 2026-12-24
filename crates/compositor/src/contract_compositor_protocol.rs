@@ -292,16 +292,13 @@ pub trait ICompositorEffectcraftCameraProtocol: Send + Sync {
 /// `CompositorDomainError`, `serde_json::Value`, `std::path::Path`) —
 /// no capabilities imports, keeping AES201 row 6 clean.
 pub trait ICompositorEffectcraftSessionProtocol: Send {
-    /// Connect a session, resolving the transport from `config` and
-    /// recording the bridge `addr`/`token` when applicable.
+    /// Connect a session, resolving the transport from `config`.
     ///
-    /// For `BridgeTcp`, pass the bridge host/port and token; for
-    /// `Subprocess` and `McpStdio`, pass `None` (values are ignored).
+    /// For `McpStdio`, spawns the persistent `effectcraft-cli mcp` child.
+    /// For `Fake`, activates the in-memory test transport.
     fn connect(
         &mut self,
         config: EffectcraftTransportConfig,
-        addr: Option<&str>,
-        token: Option<&str>,
     ) -> Result<(), CompositorDomainError>;
 
     /// Execute one engine command and return its result value.

@@ -9,56 +9,46 @@ use serde::{Deserialize, Serialize};
 
 /// Transport backend selection for EffectCraft operations.
 ///
-/// The default transport is `McpStdio` (plan `d77e51ff` PR8); `Subprocess`
-/// is used on explicit selection (`--effectcraft-transport subprocess` or
-/// `EFFECTCRAFT_TRANSPORT=subprocess`) or automatic fallback when
-/// persistent connect/spawn fails.
+/// Production uses `McpStdio` (persistent headless JSON-RPC 2.0 over
+/// stdio, the default). `Fake` is an in-memory transport reserved for
+/// tests; it is selected explicitly via `EffectcraftSession::
+/// with_fake_transport()`.
 ///
-/// Serde/CLI wire form (kebab-case): `subprocess`, `mcp-stdio`,
-/// `bridge-tcp`, `fake` (mirrored in `DATA.md`).
+/// Serde/CLI wire form (kebab-case): `mcp-stdio`, `fake` (mirrored in
+/// `DATA.md`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum EffectcraftTransportConfig {
-    /// Fresh `effectcraft-cli` process per command (explicit selection or fallback).
-    Subprocess,
     /// Persistent stdio-based JSON-RPC 2.0 (headless, default).
     #[default]
     McpStdio,
-    /// Persistent TCP bridge to `effectcraft --control` GUI (desktop).
-    BridgeTcp,
-    /// In-memory transport for tests and `--effectcraft-transport fake`.
+    /// In-memory transport for tests; no process, no network.
     Fake,
 }
 
 impl EffectcraftTransportConfig {
     /// Return the kebab-case CLI/env wire form of this config.
     ///
-    /// `Subprocess` → `"subprocess"`, `McpStdio` → `"mcp-stdio"`,
-    /// `BridgeTcp` → `"bridge-tcp"`, `Fake` → `"fake"`.
+    /// `McpStdio` → `"mcp-stdio"`, `Fake` → `"fake"`.
     pub fn as_cli_value(&self) -> &'static str {
         match self {
-            EffectcraftTransportConfig::Subprocess => "subprocess",
             EffectcraftTransportConfig::McpStdio => "mcp-stdio",
-            EffectcraftTransportConfig::BridgeTcp => "bridge-tcp",
             EffectcraftTransportConfig::Fake => "fake",
         }
     }
 
     /// Parse a kebab-case CLI/env token into a transport config.
     ///
-    /// Accepts `subprocess`, `mcp-stdio`, `bridge-tcp`, and `fake`.
-    /// When `strip_json` is `true`, JSON-quoted forms (`"mcp-stdio"`)
-    /// are unwrapped before matching. Unrecognized or empty values
-    /// yield `Err(value)`.
+    /// Accepts `mcp-stdio` and `fake`. When `strip_json` is `true`,
+    /// JSON-quoted forms (`"mcp-stdio"`) are unwrapped before
+    /// matching. Unrecognized or empty values yield `Err(value)`.
     pub fn parse_cli_value(
         raw: &str,
         strip_json: bool,
     ) -> Result<EffectcraftTransportConfig, String> {
         let value = Self::cli_value(raw, strip_json);
         Ok(match value.as_str() {
-            "subprocess" => EffectcraftTransportConfig::Subprocess,
             "mcp-stdio" => EffectcraftTransportConfig::McpStdio,
-            "bridge-tcp" => EffectcraftTransportConfig::BridgeTcp,
             "fake" => EffectcraftTransportConfig::Fake,
             _ => return Err(value),
         })
@@ -92,9 +82,7 @@ mod tests {
     #[test]
     fn parse_cli_value_accepts_kebab_variants() {
         for (raw, expected) in [
-            ("subprocess", EffectcraftTransportConfig::Subprocess),
             ("mcp-stdio", EffectcraftTransportConfig::McpStdio),
-            ("bridge-tcp", EffectcraftTransportConfig::BridgeTcp),
             ("fake", EffectcraftTransportConfig::Fake),
         ] {
             assert_eq!(
@@ -131,38 +119,22 @@ mod tests {
     #[test]
     fn as_cli_value_round_trips_with_parse_cli_value() {
         for (config, expected) in [
-            (EffectcraftTransportConfig::Subprocess, "subprocess"),
             (EffectcraftTransportConfig::McpStdio, "mcp-stdio"),
-            (EffectcraftTransportConfig::BridgeTcp, "bridge-tcp"),
             (EffectcraftTransportConfig::Fake, "fake"),
         ] {
             let cli = config.as_cli_value();
             assert_eq!(cli, expected);
-            assert_eq!(
-                EffectcraftTransportConfig::parse_cli_value(cli, false),
-                Ok(config)
-            );
+            assert_eq!(EffectcraftTransportConfig::parse_cli_value(cli, false), Ok(config));
         }
     }
 
     #[test]
     fn serde_round_trips_use_kebab_case() {
-        for config in [
-            EffectcraftTransportConfig::Subprocess,
-            EffectcraftTransportConfig::McpStdio,
-            EffectcraftTransportConfig::BridgeTcp,
-            EffectcraftTransportConfig::Fake,
-        ] {
+        for config in [EffectcraftTransportConfig::McpStdio, EffectcraftTransportConfig::Fake] {
             let json = serde_json::to_string(&config).expect("serialize");
             match config {
-                EffectcraftTransportConfig::Subprocess => {
-                    assert_eq!(json, "\"subprocess\"");
-                }
                 EffectcraftTransportConfig::McpStdio => {
                     assert_eq!(json, "\"mcp-stdio\"");
-                }
-                EffectcraftTransportConfig::BridgeTcp => {
-                    assert_eq!(json, "\"bridge-tcp\"");
                 }
                 EffectcraftTransportConfig::Fake => {
                     assert_eq!(json, "\"fake\"");
