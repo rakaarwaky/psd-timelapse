@@ -2,9 +2,8 @@
 //!
 //! Mirrors `modules/compositor/src/taxonomy_compositor_blend_vo.py`. The formula
 //! bodies are the single source of truth for the four non-normal blend modes
-//! (multiply, screen, overlay, color_burn). Both the CPU software rasterizer
-//! (`utility_software_rasterizer`) and the GPU rasterizer's CPU-composite
-//! fallback call this so their per-channel results stay numerically identical.
+//! (multiply, screen, overlay, color_burn). The GPU rasterizer's CPU-composite
+//! fallback call this so its per-channel results stay numerically identical.
 //!
 //! The home is taxonomy, not utility, for the same AES201 reason as the other
 //! stateless GL helpers: a utility may not import a sibling utility, so a

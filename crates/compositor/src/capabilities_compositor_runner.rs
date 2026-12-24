@@ -379,7 +379,9 @@ impl CompositorCapability {
         &self,
         psd_path: &Path,
         work_dir: &Path,
-        effectcraft_transport: Option<psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig>,
+        effectcraft_transport: Option<
+            psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig,
+        >,
     ) -> Result<CompositedSceneVO, CompositorDomainError> {
         // Delegate to the persistent session or per-call subprocess path
         self._execute_preparation_impl(psd_path, work_dir, effectcraft_transport)
@@ -390,7 +392,9 @@ impl CompositorCapability {
         &self,
         psd_path: &Path,
         work_dir: &Path,
-        effectcraft_transport: Option<psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig>,
+        effectcraft_transport: Option<
+            psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig,
+        >,
     ) -> Result<CompositedSceneVO, CompositorDomainError> {
         unimplemented!("execute_preparation must be wired before use")
     }

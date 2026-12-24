@@ -31,21 +31,8 @@ pub mod taxonomy_compositor_vo;
 pub mod taxonomy_compositor_warp_vo;
 pub mod taxonomy_design_mockup_vo;
 pub mod taxonomy_effectcraft_keyframes_vo;
-pub mod utility_brush_keyframes;
-pub mod utility_brush_reveal;
-pub mod utility_camera_framing;
 pub mod utility_effectcraft_runner;
-pub mod utility_effectcraft_session_drive;
 pub mod utility_effectcraft_transport;
-pub mod utility_manifest_ui;
-pub mod utility_photoshop_chrome;
-pub mod utility_photoshop_geometry;
-pub mod utility_photoshop_layers;
-pub mod utility_psd_loader;
-pub mod utility_scene_geometry;
-pub mod utility_scene_planes;
-pub mod utility_software_rasterizer;
-pub mod utility_texture_registry;
 
 pub use agent_compositor_orchestrator::CompositorOrchestrator;
 pub use capabilities_compositor_effectcraft_session::{EffectcraftSession, EffectcraftTransport};
@@ -83,13 +70,4 @@ pub use taxonomy_compositor_vo::{
 };
 pub use taxonomy_compositor_warp_vo::{
     find_perspective_coeffs, layer_bounding_box, layer_model_matrix, look_at, project_layer_corners,
-};
-pub use utility_brush_reveal::{
-    apply_brush_reveal, clip_brush_to_silhouette, manifest_brush_progress, manifest_clip_progress,
-};
-pub use utility_camera_framing::{world_anchor_for_output_point, world_to_output_point};
-pub use utility_psd_loader::{load_psd_root_layers, write_fx_clip_sidecar};
-pub use utility_software_rasterizer::render_scene_software;
-pub use utility_texture_registry::{
-    new_texture_store, peek_texture, store_texture, with_inline_pixels,
 };

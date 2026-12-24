@@ -4,27 +4,9 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use image::{Rgba, RgbaImage};
-use psd_compositor::taxonomy_compositor_scene_vo::{
-    CameraState, SceneFrame, SceneLayer, SceneLayerKind,
-};
-use psd_compositor::utility_camera_framing::{
-    world_anchor_for_output_point, world_to_output_point,
-};
-use psd_compositor::utility_software_rasterizer::render_scene_software;
 use psd_compositor::{
     CompositorManifestsVO, CompositorRunPathsVO, CompositorTimingVO, blend_nonnormal,
 };
-
-#[test]
-fn world_anchor_and_world_to_output_roundtrip() {
-    let camera = CameraState::canonical_with(1800.0, 52.0, 10_000.0);
-    let world = world_anchor_for_output_point((1080, 1920), (540.0, 960.0), &camera, 0.0);
-    assert!(world.x.abs() < 1e-3);
-    assert!(world.y.abs() < 1e-3);
-    let output = world_to_output_point((1080, 1920), &camera, (world.x, world.y, world.z));
-    assert!((output.0 - 540.0).abs() < 1e-2);
-    assert!((output.1 - 960.0).abs() < 1e-2);
-}
 
 #[test]
 fn blend_nonnormal_supports_all_four_modes() {
@@ -35,17 +17,6 @@ fn blend_nonnormal_supports_all_four_modes() {
         assert_eq!(blended.dimensions(), (4, 4));
     }
     assert!(blend_nonnormal(&base, &ovl, "invalid_mode").is_err());
-}
-
-#[test]
-fn render_scene_software_rasterizes_layer_inline_pixels() {
-    let mut layer = SceneLayer::new("bg", "Background", SceneLayerKind::Canvas, String::new())
-        .expect("valid layer");
-    layer.image_data = Some(RgbaImage::from_pixel(32, 32, Rgba([10, 20, 30, 255])));
-    let frame =
-        SceneFrame::new(vec![layer], CameraState::canonical(), (32, 32), 0).expect("valid frame");
-    let img = render_scene_software(&frame, None);
-    assert_eq!(img.dimensions(), (32, 32));
 }
 
 #[test]

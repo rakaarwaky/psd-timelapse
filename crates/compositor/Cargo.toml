@@ -32,7 +32,3 @@ tempfile.workspace = true
 
 [lints]
 workspace = true
-
-[[bench]]
-name = "bench_compositor_frame"
-harness = false
