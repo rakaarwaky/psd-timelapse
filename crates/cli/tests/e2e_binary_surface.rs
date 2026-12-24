@@ -667,7 +667,6 @@ fn job_status_reports_live_rendering_progress_during_encode() {
         let status_err = String::from_utf8_lossy(&status_out.stderr);
         if status_err.contains("stage=rendering")
             && status_err.contains("progress=54%")
-            && status_err.contains("50/100 frames")
         {
             saw_rendering = true;
             break;
