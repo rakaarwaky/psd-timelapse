@@ -66,13 +66,36 @@ pub fn camera_target_for_layer(
         .and_then(Value::as_str)
         .unwrap_or(clean_name)
         .to_owned();
-    let Some((bounds, _)) = layer_images.get(&layer_id) else {
+    // Prefer the pixel-map bounds; fall back to the JSON `bounds` object so the
+    // camera still resolves layer geometry (and thus zoom/pan) when the animator
+    // runs without pixel data (its `LayerImageMap` is empty by design).
+    let json_bounds: Option<(f32, f32, f32, f32)> = (|| {
+        let b = manifest_layer.get("bounds")?;
+        let get = |k: &str| -> Option<f32> { b.get(k).and_then(Value::as_f64).map(|v| v as f32) };
+        let x = get("x")?;
+        let y = get("y")?;
+        let w = get("width")?;
+        let h = get("height")?;
+        Some((x, y, x + w, y + h))
+    })();
+    let bounds4: Option<(f32, f32, f32, f32)> = layer_images
+        .get(&layer_id)
+        .map(|(bounds, _)| {
+            (
+                bounds.0 as f32,
+                bounds.1 as f32,
+                bounds.2 as f32,
+                bounds.3 as f32,
+            )
+        })
+        .or(json_bounds);
+    let Some((bl, bt, br, bb)) = bounds4 else {
         return (scene_size.0 as f32 / 2.0, scene_size.1 as f32 / 2.0, 1.0);
     };
-    let mut center_x = (bounds.0 as f32 + bounds.2 as f32) / 2.0;
-    let mut center_y = (bounds.1 as f32 + bounds.3 as f32) / 2.0;
-    let layer_w = (bounds.2 - bounds.0) as f32;
-    let layer_h = (bounds.3 - bounds.1) as f32;
+    let mut center_x = (bl + br) / 2.0;
+    let mut center_y = (bt + bb) / 2.0;
+    let layer_w = br - bl;
+    let layer_h = bb - bt;
     let anim_type = manifest_layer
         .get("animation_type")
         .and_then(Value::as_str)
