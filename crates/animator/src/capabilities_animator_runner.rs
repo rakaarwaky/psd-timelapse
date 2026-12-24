@@ -333,20 +333,18 @@ fn keyframe_from_camera_state(
 ) -> CameraKeyframe {
     let zoom = framing.camera_distance / camera_state.position.z.max(1e-6);
     let clamped_zoom = zoom.clamp(1e-6, f32::MAX);
-    // The pan fields carry the camera position's x/y offset (where the
-    // camera moved), not the look-at target which is now fixed at origin.
     CameraKeyframe::new(
         frame_index,
-        camera_state.position.x,
-        camera_state.position.y,
+        camera_state.target.x,
+        camera_state.target.y,
         0.0,
         0.0,
         clamped_zoom,
     )
     .unwrap_or(CameraKeyframe {
         frame_index,
-        pan_x: camera_state.position.x,
-        pan_y: camera_state.position.y,
+        pan_x: camera_state.target.x,
+        pan_y: camera_state.target.y,
         tilt_x_degrees: 0.0,
         tilt_y_degrees: 0.0,
         zoom: 1.0,
@@ -367,10 +365,8 @@ fn transform_keyframe_from_camera_state(
         position: camera_state.position,
         target: camera_state.target,
         up: camera_state.up,
-        // Pan fields reflect the camera position offset (the look-at target
-        // is now fixed at the scene origin, so target.x/y would be 0).
-        pan_x: camera_state.position.x,
-        pan_y: camera_state.position.y,
+        pan_x: camera_state.target.x,
+        pan_y: camera_state.target.y,
         tilt_x_degrees: 0.0,
         tilt_y_degrees: 0.0,
         zoom: zoom.clamp(1e-6, f32::MAX),

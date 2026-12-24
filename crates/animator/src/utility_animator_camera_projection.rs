@@ -293,10 +293,7 @@ pub fn compute_frame_camera_state(
         let cur_z = camera_distance * (1.0 - blend) + target_cam.position.z * blend;
         return CameraState {
             position: Vector3::new(cur_x, cur_y, cur_z),
-            // Look-at stays at the scene origin during the intro zoom; the
-            // camera position (cur_x, cur_y, cur_z) tracks the layer while
-            // the target remains fixed, so the view rotates correctly.
-            target: Vector3::new(0.0, 0.0, 0.0),
+            target: Vector3::new(cur_x, cur_y, 0.0),
             ..CameraState::canonical()
         };
     }
@@ -364,11 +361,7 @@ pub fn compute_frame_camera_state(
 
     CameraState {
         position: Vector3::new(pan_x, pan_y, cz),
-        // The look-at target stays at the scene origin so the camera rotates
-        // toward the content as it pans — producing true parallax.
-        // Setting it to (pan_x, pan_y, 0) made the POI track the camera
-        // position in lockstep, so auto_orient never rotated the view.
-        target: Vector3::new(0.0, 0.0, 0.0),
+        target: Vector3::new(pan_x, pan_y, 0.0),
         focal_length,
         ..CameraState::canonical()
     }
