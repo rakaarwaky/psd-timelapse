@@ -359,7 +359,11 @@ pub fn compute_frame_camera_state(
     let focal_px = (focal_length / SENSOR_HEIGHT_MM) * output_size.1 as f32;
 
     let dx = total_focus_x - scene_origin.0 as f32 - scene_size.0 as f32 / 2.0;
-    let dy = scene_size.1 as f32 / 2.0 - (total_focus_y - scene_origin.1 as f32);
+    // The layer's y axis points down in scene/PSD coordinates, but the
+    // camera's y axis points up in world space. Inverting dy makes the
+    // camera pan in the same direction as the brush/drag motion on screen:
+    // a reveal sweeping downward moves the camera downward with it.
+    let dy = total_focus_y - scene_origin.1 as f32 - scene_size.1 as f32 / 2.0;
 
     let anchor_y = (output_size.1 as f32 / 2.0 - target_center.1) / focal_px * camera_distance;
     let anchor_x = (target_center.0 - output_size.0 as f32 / 2.0) / focal_px * camera_distance;
