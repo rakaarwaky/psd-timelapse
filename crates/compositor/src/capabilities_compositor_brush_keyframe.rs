@@ -12,9 +12,9 @@ use crate::contract_compositor_protocol::{
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::BrushKeyframeOp;
 pub use crate::taxonomy_compositor_vo::BrushLayerManifest;
-use crate::utility_effectcraft_brush::parse_brush_manifest;
-use crate::utility_effectcraft_brush::plan_brush_keyframes;
-use crate::utility_effectcraft_runner::run_effectcraft;
+use crate::utility_effectcraft_runner::{
+    parse_brush_manifest, plan_brush_keyframes, run_effectcraft,
+};
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 

@@ -64,9 +64,5 @@ pub const OUTRO_CAMERA_SETTLE_FRAMES: usize = 54;
 pub const OUTRO_CAMERA_RESIDUAL_ZOOM: f32 = 0.035;
 /// Outro camera residual drift cap.
 pub const OUTRO_CAMERA_DRIFT_MAX: f32 = 24.0;
-/// Maximum zoom allowed while tracking a layer: the layer's diagonal must fit
-/// the visible frame with this margin so the camera never crops the tracked
-/// layer out of view (the brush reveal / drag stroke stays highlighted).
-pub const CAMERA_TRACK_ZOOM_FIT_MARGIN: f32 = 1.35;
 /// Camera follow-through lag in frames.
 pub const CAMERA_FOLLOW_THROUGH_FRAMES: usize = 3;

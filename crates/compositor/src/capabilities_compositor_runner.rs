@@ -14,7 +14,7 @@
 //! intended to be performed by the EffectCraft render queue; integration
 //! and MP4 output configuration have not yet been implemented.
 
-mod capabilities_user_checker;
+mod capabilities_compositor_user_checker;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};

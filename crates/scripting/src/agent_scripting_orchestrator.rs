@@ -127,9 +127,18 @@ impl ScriptingOrchestrator {
         let timeline = request.timeline.ok_or_else(|| {
             ScriptingError::invalid_request("generate_manifest requires timeline")
         })?;
-        let context = request.manifest_context.ok_or_else(|| {
+        let mut context = request.manifest_context.ok_or_else(|| {
             ScriptingError::invalid_request("generate_manifest requires manifest_context")
         })?;
+        // Resolve the PSD canvas when the context does not carry one but a
+        // PSD path is available, so both the manual and orchestrated
+        // generate_manifest paths emit the same `canvas` field.
+        if context.psd_canvas.is_none()
+            && let Some(psd) = &request.psd_path
+        {
+            let info = self.psd_input.get_psd_info(psd)?;
+            context.psd_canvas = Some((info.width as f64, info.height as f64));
+        }
         let fps = Some(FrameRate::new(timeline.frame_rate()));
         let psd_path_str = request.psd_path.as_ref().map(|p| p.value.as_str());
         let manifest =
@@ -159,6 +168,7 @@ impl ScriptingOrchestrator {
         };
         emit("parse");
         self.psd_input.validate_psd(&psd_path)?;
+        let psd_info = self.psd_input.get_psd_info(&psd_path)?;
         let layers = self.psd_input.load_psd_for_input(&psd_path)?;
         emit("classify");
         let classifications = self.layer_classifier.classify_layers(&layers)?;
@@ -167,7 +177,10 @@ impl ScriptingOrchestrator {
             self.timeline_calculator
                 .build_timeline(&layers, &classifications, request.config)?;
         emit("manifest");
-        let context = ManifestContextVO::from_layers(&layers);
+        let context = ManifestContextVO {
+            psd_canvas: Some((psd_info.width as f64, psd_info.height as f64)),
+            ..ManifestContextVO::from_layers(&layers)
+        };
         let resolved_psd_path = psd_path.value.as_str();
         let manifest = self.manifest_writer.generate_manifest(
             &timeline,

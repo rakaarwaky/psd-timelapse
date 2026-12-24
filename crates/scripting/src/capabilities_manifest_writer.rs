@@ -13,7 +13,7 @@ use crate::taxonomy_scripting_constant::DEFAULT_FPS;
 use crate::taxonomy_scripting_entity::TimelineEntity;
 use crate::taxonomy_scripting_error::ScriptingError;
 use crate::taxonomy_scripting_vo::{
-    LayerManifest, ManifestContextVO, RevealStyleVO, ScriptingManifest, TimelineAction,
+    CanvasVO, LayerManifest, ManifestContextVO, RevealStyleVO, ScriptingManifest, TimelineAction,
 };
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
@@ -53,6 +53,10 @@ impl IManifestWriterProtocol for CapabilitiesManifestWriter {
         }
 
         Ok(ScriptingManifest {
+            canvas: context.psd_canvas.map(|(w, h)| CanvasVO {
+                width: w,
+                height: h,
+            }),
             psd_path: effective_psd_path.map(str::to_owned),
             total_frames,
             fps: fps_val,

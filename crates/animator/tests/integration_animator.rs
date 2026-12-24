@@ -18,6 +18,7 @@ fn write_scripting_manifest(dir: &std::path::Path, manifest: &ScriptingManifest)
 
 fn make_brush_manifest() -> ScriptingManifest {
     ScriptingManifest {
+        canvas: None,
         psd_path: Some("sycan-front-shirt.psd".to_owned()),
         total_frames: 6,
         fps: 30.0,
@@ -47,6 +48,7 @@ fn make_brush_manifest() -> ScriptingManifest {
 
 fn make_drag_manifest() -> ScriptingManifest {
     ScriptingManifest {
+        canvas: None,
         psd_path: Some("sycan-pants.psd".to_owned()),
         total_frames: 6,
         fps: 30.0,

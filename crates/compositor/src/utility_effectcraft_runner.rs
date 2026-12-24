@@ -1,65 +1,34 @@
 //! EffectCraft runner utility for compositor capabilities.
 //!
-//! Stateless helpers for invoking `effectcraft-cli` from compositor
-//! capabilities: running the CLI, locating shared overlay assets, and
-//! parsing EffectCraft JSON result payloads.
+//! Stateless helper function for invoking `effectcraft-cli` from compositor
+//! capabilities. All capabilities use this to avoid duplicate
+//! `run_effectcraft` implementations.
+//!
+//! Keyframe planning / session appliers live in
+//! `utility_effectcraft_keyframes` and shared manifest parsing / window
+//! coalescing live in `taxonomy_effectcraft_keyframes_vo` (AES301 size
+//! split). The public items below are re-exported (`pub use`) so
+//! existing imports keep working.
 
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use crate::taxonomy_compositor_vo::ScriptingManifestData;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::path::Path;
 
-/// Parse the raw scripting manifest JSON into [`ScriptingManifestData`].
-///
-/// # Errors
-///
-/// Returns [`CompositorDomainError::Validation`] when the manifest is not
-/// valid JSON.
-pub fn parse_scripting_manifest_json(
-    raw: &str,
-) -> Result<ScriptingManifestData, CompositorDomainError> {
-    let v: Value = serde_json::from_str(raw).map_err(|e| {
-        CompositorDomainError::Validation(format!("invalid scripting manifest JSON: {e}"))
-    })?;
-    Ok(derive_scripting_manifest_data(&v))
-}
-
-/// Derive the manifest values from a parsed scripting manifest JSON value.
-pub fn derive_scripting_manifest_data(v: &Value) -> ScriptingManifestData {
-    let fps_f64 = v
-        .get("fps")
-        .and_then(|x| x.as_f64())
-        .filter(|f| *f > 0.0)
-        .unwrap_or(30.0);
-    let total_frames_u64 = v
-        .get("total_frames")
-        .and_then(|x| x.as_u64())
-        .filter(|n| *n > 0)
-        .unwrap_or(1);
-    let duration_sec = total_frames_u64 as f64 / fps_f64;
-    let manifest_layers = v
-        .get("layers")
-        .and_then(|x| x.as_array())
-        .cloned()
-        .unwrap_or_default();
-    let canvas = v.get("canvas");
-    let psd_w = canvas
-        .and_then(|c| c.get("width"))
-        .and_then(|x| x.as_f64())
-        .unwrap_or(1080.0);
-    let psd_h = canvas
-        .and_then(|c| c.get("height"))
-        .and_then(|x| x.as_f64())
-        .unwrap_or(1920.0);
-    ScriptingManifestData {
-        fps_f64,
-        duration_sec,
-        total_frames_u64,
-        manifest_layers,
-        psd_w,
-        psd_h,
-    }
-}
+// AES301 size split: keyframe planning / session appliers moved to
+// `utility_effectcraft_keyframes` (still utility layer; contract refs
+// stay fully-qualified there). Shared pure parsing / window helpers
+// moved to `taxonomy_effectcraft_keyframes_vo` so no utility→utility
+// imports remain. Re-exported below.
+pub use crate::taxonomy_effectcraft_keyframes_vo::{
+    coalesce_drag_windows, merge_active_frame_windows, parse_brush_manifest,
+    parse_brush_manifest_value, parse_drag_manifest_layers,
+};
+pub use crate::utility_effectcraft_keyframes::{
+    bind_fake_manifest_layer_fallback, bind_manifest_layer_by_name, keyframe_scalar_params,
+    keyframe_vec3_params, mask_reveal_config_for_layer, plan_brush_keyframes,
+    session_apply_brush_manifest, session_apply_camera_manifest, session_apply_drag_manifest,
+    session_apply_scalar_keyframe, session_apply_vec3_keyframe,
+};
 
 /// Execute effectcraft-cli with given arguments and return parsed JSON result.
 ///
@@ -110,6 +79,93 @@ pub fn run_effectcraft(
         CompositorDomainError::Validation(format!(
             "Failed to parse effectcraft-cli JSON output: {e}; stdout: {trimmed}"
         ))
+    })
+}
+
+/// Compute uniform scale and center offset to fit a PSD canvas `(psd_w, psd_h)`
+/// inside the target EffectCraft composition `(comp_w, comp_h)`.
+///
+/// Returns `(fit_scale, offset_x, offset_y)`. When any dimension is non-finite
+/// or `<= 0.0`, returns `(1.0, 0.0, 0.0)`.
+#[must_use]
+pub fn compute_psd_fit_transform(
+    psd_w: f64,
+    psd_h: f64,
+    comp_w: f64,
+    comp_h: f64,
+) -> (f64, f64, f64) {
+    if !psd_w.is_finite()
+        || !psd_h.is_finite()
+        || !comp_w.is_finite()
+        || !comp_h.is_finite()
+        || psd_w <= 0.0
+        || psd_h <= 0.0
+        || comp_w <= 0.0
+        || comp_h <= 0.0
+    {
+        return (1.0, 0.0, 0.0);
+    }
+    let scale = (comp_w / psd_w).min(comp_h / psd_h);
+    let offset_x = (comp_w - psd_w * scale) * 0.5;
+    let offset_y = (comp_h - psd_h * scale) * 0.5;
+    (scale, offset_x, offset_y)
+}
+
+/// Strip a trailing `/<file>.psd` or `\<file>.psd` (or `.psb`) suffix from an
+/// imported EffectCraft layer name while preserving legitimate `/` in layer
+/// names like `"BG / Sky"`.
+#[must_use]
+pub fn clean_imported_layer_name(name: &str) -> String {
+    let trimmed = name.trim();
+    if let Some((prefix, suffix)) = trimmed.rsplit_once(['/', '\\']) {
+        let lower = suffix.trim().to_ascii_lowercase();
+        if lower.ends_with(".psd") || lower.ends_with(".psb") {
+            let cleaned = prefix.trim();
+            if !cleaned.is_empty() {
+                return cleaned.to_owned();
+            }
+        }
+    }
+    trimmed.to_owned()
+}
+
+/// Convert a PSD layer name to the manifest's canonical layer id.
+pub fn layer_manifest_key(name: &str) -> String {
+    let base = clean_imported_layer_name(name);
+    let Some(num) = base
+        .rsplit_once(' ')
+        .and_then(|(_, rest)| rest.parse::<usize>().ok())
+    else {
+        return String::new();
+    };
+    format!("layer_{num}")
+}
+
+/// Build the `comp.new` params JSON for a PSD timelapse composition.
+pub fn session_comp_new_params(name: &str, fps: f64, duration_sec: f64) -> Value {
+    let effective_fps = if fps > 0.0 { (fps as u32).max(1) } else { 30 };
+    json!({
+        "name": name,
+        "width": 1080,
+        "height": 1920,
+        "duration": duration_sec,
+        "frameRate": effective_fps,
+        "background": [0, 0, 0],
+    })
+}
+
+/// Build a `layer.timing` params JSON.
+pub fn session_timing_params(
+    layer_id: u32,
+    start_sec: f64,
+    end_sec: f64,
+    duration_sec: f64,
+) -> Value {
+    json!({
+        "layers": [layer_id],
+        "in": start_sec,
+        "out": end_sec.min(duration_sec),
+        "start": 0.0,
     })
 }
 
@@ -186,4 +242,29 @@ pub fn parse_effectcraft_layer_id(v: &Value) -> Option<u32> {
         })
         .or_else(|| v.as_u64())
         .map(|n| n as u32)
+}
+
+/// Compute non-negative frame indices where `brush.png` must be hidden
+/// (`transform/opacity = 0.0`) outside active brush stroke windows.
+///
+/// Emits frame `0` (if the first window starts after frame `1`), `start - 1`
+/// before each window when `start > 0`, and `end + 1` after each window,
+/// deduplicating shared 1-frame gap boundaries.
+#[must_use]
+pub fn brush_hide_opacity_frames(windows: &[(i64, i64)]) -> Vec<i64> {
+    let merged = crate::taxonomy_effectcraft_keyframes_vo::merge_active_frame_windows(windows);
+    let mut frames = Vec::new();
+    for (idx, &(start, end)) in merged.iter().enumerate() {
+        if idx == 0 && start > 1 {
+            frames.push(0);
+        }
+        if start > 0 {
+            let pre = start - 1;
+            if frames.last().copied() != Some(pre) {
+                frames.push(pre);
+            }
+        }
+        frames.push(end.saturating_add(1));
+    }
+    frames
 }

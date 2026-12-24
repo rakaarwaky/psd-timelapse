@@ -334,7 +334,7 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
             .and_then(|v| v.as_f64())
             .unwrap_or(1920.0);
         let (fit_scale, offset_x, offset_y) =
-            crate::utility_effectcraft_canvas::compute_psd_fit_transform(
+            crate::utility_effectcraft_runner::compute_psd_fit_transform(
                 psd_w, psd_h, 1080.0, 1920.0,
             );
         let imported_layer_id = active_comp
@@ -707,6 +707,23 @@ impl EffectcraftSession {
                     }),
                 );
                 json!({"layer": shape_id})
+            }
+            // Anchor pinning for mask-reveal capsules: the shape layer's
+            // transform/anchor is set so its scale keyframes grow the capsule
+            // from its corner instead of its centre.
+            "layer.setTransform" => {
+                if let Some(prop) = params.get("prop").and_then(|v| v.as_str())
+                    && prop == "anchor"
+                {
+                    self.push_list_entry(
+                        "anchors",
+                        json!({
+                            "layer": params.get("layer").cloned().unwrap_or(Value::Null),
+                            "value": params.get("value").cloned().unwrap_or(Value::Null),
+                        }),
+                    );
+                }
+                json!({"ok": true})
             }
             "layer.setTrackMatte" => {
                 self.push_list_entry("track_mattes", params);
