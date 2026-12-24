@@ -58,7 +58,6 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
         ecproj_path: &Path,
         psd_path: &Path,
     ) -> Result<HashMap<String, u32>, CompositorDomainError> {
-        // Import PSD as composition with layer sizes preserved, without adding to active comp.
         let params = serde_json::json!({
             "paths": [psd_path.display().to_string()],
             "importAs": "compositionLayerSizes",
@@ -336,11 +335,64 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
 
         Ok(psd_mapping)
     }
+
+    fn imported_comp_size(&self, ecproj_path: &Path) -> Result<(f64, f64), CompositorDomainError> {
+        Self::imported_comp_size_inner(ecproj_path)
+    }
 }
 
 // ─── Block 3: Module Helpers ──────────────────────────────────────────────────
 
 impl CapabilitiesCompositorEffectcraftImporter {
+    /// Read the imported PSD composition's width/height (the size EffectCraft
+    /// created when the PSD was imported as `compositionLayerSizes`).
+    ///
+    /// The importer places footage layers into the 1080×1920 main comp using
+    /// `compute_psd_fit_transform(imported_w, imported_h, 1080, 1920)` — that
+    /// same fit is what every other placed element (brush stroke, drag path,
+    /// mask-reveal capsule) must use to land in the same comp space. This
+    /// helper re-derives it so callers that do not have the import result at
+    /// hand can agree with the importer.
+    ///
+    /// # Errors
+    /// Returns [`CompositorDomainError`] when `effectcraft-cli info` cannot be
+    /// run or the project carries no non-main composition.
+    fn imported_comp_size_inner(ecproj_path: &Path) -> Result<(f64, f64), CompositorDomainError> {
+        let info = run_effectcraft(ecproj_path, &["--json", "info"])?;
+        let items = info
+            .pointer("/project/items")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        // The main comp is the 1080×1920 target; the imported PSD comp is the
+        // composition item whose size differs from it.
+        let imported = items.iter().find(|it| {
+            it.get("type").and_then(|v| v.as_str()) == Some("Composition")
+                && match it.get("size").and_then(|v| v.as_array()) {
+                    Some(s) if s.len() >= 2 => {
+                        let w = s[0].as_f64().unwrap_or(1080.0);
+                        let h = s[1].as_f64().unwrap_or(1920.0);
+                        w != 1080.0 || h != 1920.0
+                    }
+                    _ => false,
+                }
+        });
+        let imported = imported.ok_or_else(|| {
+            CompositorDomainError::Validation(
+                "no imported (non-main) composition found in EffectCraft project".to_owned(),
+            )
+        })?;
+        let size = imported.get("size").and_then(|v| v.as_array()).cloned();
+        let (w, h) = match size {
+            Some(s) if s.len() >= 2 => (
+                s[0].as_f64().unwrap_or(1080.0),
+                s[1].as_f64().unwrap_or(1920.0),
+            ),
+            _ => (1080.0, 1920.0),
+        };
+        Ok((w, h))
+    }
+
     /// Construct the capability.
     #[must_use]
     pub const fn new() -> Self {

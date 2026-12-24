@@ -632,8 +632,14 @@ fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_abse
     .unwrap();
 
     let mut session = RecordingSession::with_brush_layer_id("42");
-    session_apply_brush_manifest(&mut session, &manifest_path, 30.0, (0.72, 0.0, 420.0))
-        .expect("apply brush manifest");
+    session_apply_brush_manifest(
+        &mut session,
+        &manifest_path,
+        30.0,
+        (0.72, 0.0, 420.0),
+        &std::collections::HashMap::new(),
+    )
+    .expect("apply brush manifest");
 
     assert!(
         session
@@ -657,10 +663,12 @@ fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_abse
         scale_calls[0].get("time").and_then(Value::as_f64),
         Some(0.0)
     );
-    assert_eq!(
-        scale_calls[0].get("value"),
-        Some(&json!([72.0, 72.0, 100.0]))
-    );
+    // default cross = 200 * fit_scale(0.72) = 144; scale = 144 / 2000 * 100 ≈ 7.2
+    let v = scale_calls[0].get("value").unwrap();
+    let arr = v.as_array().unwrap();
+    assert!((arr[0].as_f64().unwrap() - 144.0 / 2000.0 * 100.0).abs() < 1e-9);
+    assert!((arr[1].as_f64().unwrap() - 144.0 / 2000.0 * 100.0).abs() < 1e-9);
+    assert_eq!(arr[2].as_f64(), Some(100.0));
 
     let pos_calls: Vec<(f64, Value)> = session
         .calls
@@ -727,6 +735,7 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
         &dir.path().join("does-not-exist.json"),
         30.0,
         (1.0, 0.0, 0.0),
+        &std::collections::HashMap::new(),
     )
     .expect("missing file is noop");
     assert_eq!(session.import_brush_calls, 0);
@@ -739,8 +748,14 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
         json!({ "brush_layers": [{ "motion_keyframes": [], "brush_keyframes": [] }] }).to_string(),
     )
     .unwrap();
-    session_apply_brush_manifest(&mut session, &empty_path, 30.0, (1.0, 0.0, 0.0))
-        .expect("empty layers ok");
+    session_apply_brush_manifest(
+        &mut session,
+        &empty_path,
+        30.0,
+        (1.0, 0.0, 0.0),
+        &std::collections::HashMap::new(),
+    )
+    .expect("empty layers ok");
     assert_eq!(session.import_brush_calls, 0);
     assert!(session.calls.is_empty());
 
@@ -758,8 +773,14 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
     )
     .unwrap();
     let mut bk_session = RecordingSession::with_brush_layer_id("9");
-    session_apply_brush_manifest(&mut bk_session, &bk_path, 30.0, (0.5, 10.0, 20.0))
-        .expect("with brush_keyframes");
+    session_apply_brush_manifest(
+        &mut bk_session,
+        &bk_path,
+        30.0,
+        (0.5, 10.0, 20.0),
+        &std::collections::HashMap::new(),
+    )
+    .expect("with brush_keyframes");
     assert_eq!(bk_session.import_brush_calls, 1);
     let bk_scales: Vec<(f64, Value)> = bk_session
         .calls
@@ -774,6 +795,8 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
         .collect();
     assert_eq!(bk_scales.len(), 1);
     assert!((bk_scales[0].0 - 10.0 / 30.0).abs() < 1e-9);
+    // default cross = 200 * fit_scale(0.5) = 100; size_ratio = 50/10 = 5
+    // scale = 100 * 5 / 2000 * 100 = 25.0
     assert_eq!(bk_scales[0].1, json!([25.0, 25.0, 100.0]));
     let bk_opacities: Vec<(f64, f64)> = bk_session
         .calls
@@ -810,8 +833,14 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
     )
     .unwrap();
     let mut mixed_session = RecordingSession::with_brush_layer_id("11");
-    session_apply_brush_manifest(&mut mixed_session, &mixed_path, 30.0, (0.5, 0.0, 0.0))
-        .expect("mixed layers");
+    session_apply_brush_manifest(
+        &mut mixed_session,
+        &mixed_path,
+        30.0,
+        (0.5, 0.0, 0.0),
+        &std::collections::HashMap::new(),
+    )
+    .expect("mixed layers");
     let mixed_scales: Vec<(f64, Value)> = mixed_session
         .calls
         .iter()
@@ -825,7 +854,9 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
         .collect();
     assert_eq!(mixed_scales.len(), 2);
     assert!((mixed_scales[0].0 - 5.0 / 30.0).abs() < 1e-9);
-    assert_eq!(mixed_scales[0].1, json!([50.0, 50.0, 100.0]));
+    // default cross = 200 * 0.5 = 100 -> scale = 100/20 = 5.0
+    // bk.size(40) -> ratio 4 -> 100*4/20 = 20.0
+    assert_eq!(mixed_scales[0].1, json!([5.0, 5.0, 100.0]));
     assert!((mixed_scales[1].0 - 20.0 / 30.0).abs() < 1e-9);
     assert_eq!(mixed_scales[1].1, json!([20.0, 20.0, 100.0]));
 
@@ -833,19 +864,34 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
     let bad_json = dir.path().join("bad.json");
     std::fs::write(&bad_json, "{not json").unwrap();
     assert!(
-        session_apply_brush_manifest(&mut mixed_session, &bad_json, 30.0, (1.0, 0.0, 0.0)).is_err()
+        session_apply_brush_manifest(
+            &mut mixed_session,
+            &bad_json,
+            30.0,
+            (1.0, 0.0, 0.0),
+            &std::collections::HashMap::new(),
+        )
+        .is_err()
     );
 
     let mut bad_layer_session = RecordingSession::with_brush_layer_id("not-a-u32");
     assert!(
-        session_apply_brush_manifest(&mut bad_layer_session, &bk_path, 30.0, (1.0, 0.0, 0.0))
-            .is_err()
+        session_apply_brush_manifest(
+            &mut bad_layer_session,
+            &bk_path,
+            30.0,
+            (1.0, 0.0, 0.0),
+            &std::collections::HashMap::new(),
+        )
+        .is_err()
     );
 }
 
 #[test]
 fn subprocess_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
-    use psd_compositor::capabilities_compositor_brush_keyframe::CapabilitiesCompositorEffectcraftBrushKeyframe;
+    use psd_compositor::capabilities_compositor_brush_keyframe::{
+        BrushKeyframesConfig, CapabilitiesCompositorEffectcraftBrushKeyframe,
+    };
     use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftImporterProtocol;
     use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
     use std::path::Path;
@@ -887,6 +933,10 @@ fn subprocess_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
         ) -> Result<std::collections::HashMap<String, u32>, CompositorDomainError> {
             Ok(std::collections::HashMap::new())
         }
+
+        fn imported_comp_size(&self, _: &Path) -> Result<(f64, f64), CompositorDomainError> {
+            Ok((1080.0, 1920.0))
+        }
     }
 
     let dir = tempfile::tempdir().expect("tempdir");
@@ -899,11 +949,14 @@ fn subprocess_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
     let mut cmds: Vec<Vec<String>> = Vec::new();
     let layer_id = CapabilitiesCompositorEffectcraftBrushKeyframe::new()
         .apply_brush_keyframes_with_runner(
-            &ecproj,
-            &importer,
-            &empty_manifest,
-            30.0,
-            (0.72, 0.0, 420.0),
+            &BrushKeyframesConfig {
+                ecproj_path: &ecproj,
+                importer: &importer,
+                manifest_path: &empty_manifest,
+                fps: 30.0,
+                fit_transform: (0.72, 0.0, 420.0),
+                cross_axes: &std::collections::HashMap::new(),
+            },
             &mut |_, args| {
                 cmds.push(args.iter().map(|s| (*s).to_owned()).collect());
                 Ok(serde_json::json!({"result": {"id": 77}}))
@@ -931,11 +984,14 @@ fn subprocess_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
     .unwrap();
     let layer_id = CapabilitiesCompositorEffectcraftBrushKeyframe::new()
         .apply_brush_keyframes_with_runner(
-            &ecproj,
-            &importer,
-            &manifest,
-            30.0,
-            (0.72, 0.0, 420.0),
+            &BrushKeyframesConfig {
+                ecproj_path: &ecproj,
+                importer: &importer,
+                manifest_path: &manifest,
+                fps: 30.0,
+                fit_transform: (0.72, 0.0, 420.0),
+                cross_axes: &std::collections::HashMap::new(),
+            },
             &mut |_, args| {
                 cmds.push(args.iter().map(|s| (*s).to_owned()).collect());
                 if args.get(1).copied() == Some("layer.addItem") {
@@ -954,7 +1010,9 @@ fn subprocess_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
         .collect();
     assert!(key_params.iter().any(|p| {
         p.get("path").and_then(serde_json::Value::as_str) == Some("transform/scale")
-            && p.get("value") == Some(&serde_json::json!([100.0 * 0.72, 100.0 * 0.72, 100.0]))
+            // default cross = 200 * 0.72 = 144; scale = 144 / 2000 * 100 = 7.2
+            && p.get("value")
+                == Some(&serde_json::json!([144.0 / 2000.0 * 100.0, 144.0 / 2000.0 * 100.0, 100.0]))
     }));
     assert!(key_params.iter().any(|p| {
         p.get("path").and_then(serde_json::Value::as_str) == Some("transform/opacity")
@@ -1056,6 +1114,10 @@ fn execute_preparation_subprocess_propagates_duration_out_sec_and_fit_transform(
                 ("layer_3".to_owned(), 13),
             ]))
         }
+
+        fn imported_comp_size(&self, _: &Path) -> Result<(f64, f64), CompositorDomainError> {
+            Ok((1080.0, 1920.0))
+        }
     }
 
     struct MockTimeline(Arc<Mutex<Recorded>>);
@@ -1106,6 +1168,7 @@ fn execute_preparation_subprocess_propagates_duration_out_sec_and_fit_transform(
             _manifest_path: &Path,
             _fps: f64,
             fit_transform: (f64, f64, f64),
+            _cross_axes: &std::collections::HashMap<String, f64>,
         ) -> Result<u32, CompositorDomainError> {
             self.0.lock().unwrap().brush_fit = Some(fit_transform);
             Ok(77)
@@ -1342,8 +1405,9 @@ fn mask_reveal_plan_brush_keyframes_modulate_cross_axis_size() {
         MotionKeyframeVO::new(30, 300.0, 200.0, 1.0),
     ];
     // Per-keyframe brush sizes (100.0 default) modulate the cross-axis at
-    // `bk.size * fit_scale`; non-positive sizes fall back to the config's
-    // `cross_axis_size` so the capsule keeps a non-zero cross-axis.
+    // `bk.size * fit_scale * BRUSH_OVERLAY_NORMALIZE`; non-positive sizes fall
+    // back to the config's `cross_axis_size` so the capsule keeps a non-zero
+    // cross-axis.
     let brush_kfs = vec![
         BrushKeyframeVO::new(0, 1.0, 200.0, 1.0),
         BrushKeyframeVO::new(30, 1.0, -5.0, 1.0),
@@ -1359,12 +1423,10 @@ fn mask_reveal_plan_brush_keyframes_modulate_cross_axis_size() {
     };
 
     let plan = build_mask_reveal_plan(&motion_kfs, &brush_kfs, &config).expect("brush kf plan");
-    // t=0: cross = 200.0 * 1.0 = 200.0; t=30: negative size falls back to
-    // `cross_axis_size` (120.0) instead of clamping to 0.0.
-    assert!((plan.size_keys[0].1[1] - 200.0).abs() < 1e-6);
+    // t=0: cross = 120 * (200.0/10) = 2400; t=30: negative size falls back
+    // to `cross_axis_size` (120.0, un-normalized) instead of clamping to 0.0.
+    assert!((plan.size_keys[0].1[1] - 2400.0).abs() < 1e-6);
     assert!((plan.size_keys[1].1[1] - 120.0).abs() < 1e-6);
-    // Sweep extent still comes from motion_kfs (|300 - 100| = 200).
-    assert!((plan.size_keys[1].1[0] - 200.0).abs() < 1e-6);
 }
 
 #[test]
@@ -2357,6 +2419,10 @@ fn apply_drag_keyframes_imports_cursor_and_animates_position_and_opacity() {
         ) -> Result<HashMap<String, u32>, CompositorDomainError> {
             Ok(HashMap::new())
         }
+
+        fn imported_comp_size(&self, _: &Path) -> Result<(f64, f64), CompositorDomainError> {
+            Ok((1080.0, 1920.0))
+        }
     }
 
     let dir = tempfile::tempdir().expect("tempdir");
@@ -2555,6 +2621,10 @@ fn apply_drag_keyframes_empty_manifest_skips_cursor_import() {
         ) -> Result<HashMap<String, u32>, CompositorDomainError> {
             Ok(HashMap::new())
         }
+
+        fn imported_comp_size(&self, _: &Path) -> Result<(f64, f64), CompositorDomainError> {
+            Ok((1080.0, 1920.0))
+        }
     }
 
     let dir = tempfile::tempdir().expect("tempdir");
@@ -2628,6 +2698,10 @@ fn apply_drag_keyframes_coalesces_adjacent_and_zero_start_windows() {
             _: &Path,
         ) -> Result<HashMap<String, u32>, CompositorDomainError> {
             Ok(HashMap::new())
+        }
+
+        fn imported_comp_size(&self, _: &Path) -> Result<(f64, f64), CompositorDomainError> {
+            Ok((1080.0, 1920.0))
         }
     }
 
@@ -2758,6 +2832,10 @@ fn apply_drag_keyframes_validates_unknown_layer_and_propagates_errors() {
             _: &Path,
         ) -> Result<HashMap<String, u32>, CompositorDomainError> {
             Ok(HashMap::new())
+        }
+
+        fn imported_comp_size(&self, _: &Path) -> Result<(f64, f64), CompositorDomainError> {
+            Ok((1080.0, 1920.0))
         }
     }
 

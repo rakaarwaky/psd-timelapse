@@ -68,6 +68,15 @@ pub const TILE_SIZE: usize = 32;
 pub const SAFE_GRID_DIVISIONS: usize = 4;
 /// Brush object radius scale relative to the target.
 pub const BRUSH_OBJECT_RADIUS_SCALE: f32 = 0.28;
+/// Normalization factor applied to every brush-overlay scale keyframe
+/// (`transform/scale` percentages of the imported `brush.png` footage item).
+///
+/// Master asset size of `brush.png` in pixels. The ring's visible content is
+/// ≈ 88 % of this (content bbox 1760×1760 inside a 2000×2000 canvas), so a
+/// scale of `cross_axis / 20` percent produces a ring that is roughly the
+/// same width as the swept layer's cross-axis — the brush tracks design size
+/// instead of being fixed.
+pub const BRUSH_ASSET_SIZE_PX: f64 = 2000.0;
 /// Minimum brush radius (px).
 pub const BRUSH_MIN_RADIUS: f32 = 8.0;
 /// Mouse pointer sprite size (px).
