@@ -112,6 +112,23 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
             )
         })?;
 
+        // 1b) Enable 3D + motion-blur switches on the capsule shape layer so
+        //     it lives in 3D space and follows the composition's 3D camera,
+        //     exactly like the imported footage layers. Without this the
+        //     reveal capsule is a flat 2D layer pinned to the composition
+        //     plane and ignores the camera pan/zoom — the brush reveal
+        //     would stay put while the camera moves.
+        for switch in ["threeD", "motionBlur"] {
+            exec(
+                "layer.setSwitch",
+                json!({
+                    "layer": shape_id,
+                    "switch": switch,
+                    "value": true,
+                }),
+            )?;
+        }
+
         // 2) Set the rounded rectangle corner radius (capsule / stadium).
         let roundness_path = "contents/group/contents/rect/roundness";
         Self::toggle_animation(shape_id, roundness_path, &mut exec);

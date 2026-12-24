@@ -334,7 +334,7 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
             .and_then(|v| v.as_f64())
             .unwrap_or(1920.0);
         let (fit_scale, offset_x, offset_y) =
-            crate::utility_effectcraft_runner::compute_psd_fit_transform(
+            crate::utility_effectcraft_canvas::compute_psd_fit_transform(
                 psd_w, psd_h, 1080.0, 1920.0,
             );
         let imported_layer_id = active_comp

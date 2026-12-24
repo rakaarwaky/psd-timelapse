@@ -88,7 +88,7 @@ fn compositor_timing_rejects_zero_frames() {
 
 #[test]
 fn psd_fit_transform_scales_and_centers_1500x1500_in_1080x1920() {
-    use psd_compositor::utility_effectcraft_runner::compute_psd_fit_transform;
+    use psd_compositor::utility_effectcraft_canvas::compute_psd_fit_transform;
 
     let (scale, off_x, off_y) = compute_psd_fit_transform(1500.0, 1500.0, 1080.0, 1920.0);
     assert!((scale - 0.72).abs() < 1e-6);
@@ -132,7 +132,7 @@ fn psd_fit_transform_scales_and_centers_1500x1500_in_1080x1920() {
 
 #[test]
 fn clean_imported_layer_name_strips_psd_suffix_and_preserves_slashes() {
-    use psd_compositor::utility_effectcraft_runner::clean_imported_layer_name;
+    use psd_compositor::utility_effectcraft_canvas::clean_imported_layer_name;
 
     assert_eq!(
         clean_imported_layer_name("Layer 1/fixture-simple.psd"),
@@ -177,9 +177,8 @@ fn parse_effectcraft_layer_id_handles_flat_and_wrapped_shapes() {
 
 #[test]
 fn session_comp_new_and_timing_params_match_306_frames_at_30fps() {
-    use psd_compositor::utility_effectcraft_runner::{
-        session_comp_new_params, session_timing_params,
-    };
+    use psd_compositor::utility_effectcraft_session_params::session_comp_new_params;
+    use psd_compositor::utility_effectcraft_session_params::session_timing_params;
 
     let duration_sec = 306_f64 / 30.0;
     let comp = session_comp_new_params("PSD Timelapse", 30.0, duration_sec);
@@ -396,7 +395,7 @@ impl psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSession
 
 #[test]
 fn session_apply_camera_manifest_maps_coordinates_and_skips_toggle_animation() {
-    use psd_compositor::utility_effectcraft_runner::session_apply_camera_manifest;
+    use psd_compositor::utility_effectcraft_camera_manifest::session_apply_camera_manifest;
     use serde_json::{Value, json};
 
     let dir = tempfile::tempdir().expect("tempdir");
@@ -478,7 +477,7 @@ fn parse_brush_manifest_defaults_omitted_opacity_size_opacity() {
     )
     .expect("write manifest");
 
-    let layers = psd_compositor::utility_effectcraft_runner::parse_brush_manifest(&manifest_path)
+    let layers = psd_compositor::utility_effectcraft_brush::parse_brush_manifest(&manifest_path)
         .expect("parse brush manifest");
     assert_eq!(layers.len(), 1);
     assert_eq!(layers[0].layer_id, "layer_1");
@@ -524,7 +523,7 @@ fn parse_brush_manifest_defaults_omitted_motion_opacity_without_dropping_layer()
 
 #[test]
 fn brush_hide_opacity_frames_handles_gaps_adjacency_and_frame_zero() {
-    use psd_compositor::utility_effectcraft_runner::brush_hide_opacity_frames;
+    use psd_compositor::utility_effectcraft_brush::brush_hide_opacity_frames;
 
     assert_eq!(brush_hide_opacity_frames(&[]), Vec::<i64>::new());
     assert_eq!(brush_hide_opacity_frames(&[(10, 20)]), vec![0, 9, 21]);
@@ -561,7 +560,7 @@ fn brush_hide_opacity_frames_handles_gaps_adjacency_and_frame_zero() {
 
 #[test]
 fn parse_brush_manifest_value_handles_null_non_default_empty_and_missing_fields() {
-    use psd_compositor::utility_effectcraft_runner::parse_brush_manifest_value;
+    use psd_compositor::utility_effectcraft_brush::parse_brush_manifest_value;
     use serde_json::json;
 
     // Missing or non-array brush_layers returns Validation error
@@ -610,7 +609,7 @@ fn parse_brush_manifest_value_handles_null_non_default_empty_and_missing_fields(
 
 #[test]
 fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_absent() {
-    use psd_compositor::utility_effectcraft_runner::session_apply_brush_manifest;
+    use psd_compositor::utility_effectcraft_brush::session_apply_brush_manifest;
     use serde_json::{Value, json};
 
     let dir = tempfile::tempdir().expect("tempdir");
@@ -723,7 +722,7 @@ fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_abse
 
 #[test]
 fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() {
-    use psd_compositor::utility_effectcraft_runner::session_apply_brush_manifest;
+    use psd_compositor::utility_effectcraft_brush::session_apply_brush_manifest;
     use serde_json::{Value, json};
 
     let dir = tempfile::tempdir().expect("tempdir");
@@ -1295,7 +1294,7 @@ fn execute_preparation_subprocess_propagates_duration_out_sec_and_fit_transform(
         serde_json::from_str(&manifest_raw).expect("parse scripting_manifest.json");
     let psd_w = manifest_json["canvas"]["width"].as_f64().unwrap_or(1080.0);
     let psd_h = manifest_json["canvas"]["height"].as_f64().unwrap_or(1920.0);
-    let expected_fit = psd_compositor::utility_effectcraft_runner::compute_psd_fit_transform(
+    let expected_fit = psd_compositor::utility_effectcraft_canvas::compute_psd_fit_transform(
         psd_w, psd_h, 1080.0, 1920.0,
     );
 
@@ -1477,7 +1476,7 @@ fn mask_reveal_plan_reverse_sweeps_grow_the_running_envelope() {
 #[test]
 fn mask_reveal_config_for_layer_picks_sweep_axis_from_bounds() {
     use psd_compositor::taxonomy_compositor_vo::{MotionKeyframeVO, SweepAxis};
-    use psd_compositor::utility_effectcraft_runner::mask_reveal_config_for_layer;
+    use psd_compositor::utility_effectcraft_brush::mask_reveal_config_for_layer;
     use serde_json::json;
 
     let motion_kfs = vec![
@@ -1513,7 +1512,7 @@ fn mask_reveal_config_for_layer_picks_sweep_axis_from_bounds() {
 fn mask_reveal_config_for_layer_falls_back_to_motion_kfs_when_bounds_missing() {
     use psd_compositor::taxonomy_compositor_vo::MotionKeyframeVO;
     use psd_compositor::taxonomy_compositor_vo::SweepAxis;
-    use psd_compositor::utility_effectcraft_runner::mask_reveal_config_for_layer;
+    use psd_compositor::utility_effectcraft_brush::mask_reveal_config_for_layer;
 
     // No matching manifest layer / no bounds: axis from first/last delta,
     // cross from the 200.0 * fit_scale fallback.
@@ -1980,7 +1979,7 @@ fn persistent_fake_transport_prepare_scene_applies_mask_reveal_for_brush_layers(
 
 #[test]
 fn bind_manifest_layer_by_name_matches_layer_or_raw_name_and_preserves_existing() {
-    use psd_compositor::utility_effectcraft_runner::bind_manifest_layer_by_name;
+    use psd_compositor::utility_effectcraft_layer_binding::bind_manifest_layer_by_name;
 
     let manifest_layers = vec![
         serde_json::json!({ "id": "bg", "name": "Background" }),
@@ -2014,7 +2013,7 @@ fn bind_manifest_layer_by_name_matches_layer_or_raw_name_and_preserves_existing(
 
 #[test]
 fn bind_fake_manifest_layer_fallback_handles_empty_preserves_existing_and_binds_unmapped() {
-    use psd_compositor::utility_effectcraft_runner::bind_fake_manifest_layer_fallback;
+    use psd_compositor::utility_effectcraft_layer_binding::bind_fake_manifest_layer_fallback;
 
     let manifest_layers = vec![
         serde_json::json!({ "id": "bg", "name": "Background" }),
@@ -2040,7 +2039,7 @@ fn bind_fake_manifest_layer_fallback_handles_empty_preserves_existing_and_binds_
 #[test]
 fn session_apply_camera_manifest_passes_orientation_in_degrees() {
     use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
-    use psd_compositor::utility_effectcraft_runner::session_apply_camera_manifest;
+    use psd_compositor::utility_effectcraft_camera_manifest::session_apply_camera_manifest;
     use serde_json::{Value, json};
 
     let dir = tempfile::tempdir().expect("tempdir");
@@ -2330,10 +2329,10 @@ fn capabilities_importer_mask_reveal_and_brush_propagate_errors() {
 #[test]
 fn layer_target_and_payload_builders_preserve_numeric_names_and_escape_special_chars() {
     use psd_compositor::taxonomy_compositor_vo::LayerTarget;
-    use psd_compositor::utility_effectcraft_runner::{
-        keyframe_scalar_params, keyframe_vec3_params, session_comp_new_params,
-        session_timing_params,
-    };
+    use psd_compositor::utility_effectcraft_keyframes::keyframe_scalar_params;
+    use psd_compositor::utility_effectcraft_keyframes::keyframe_vec3_params;
+    use psd_compositor::utility_effectcraft_session_params::session_comp_new_params;
+    use psd_compositor::utility_effectcraft_session_params::session_timing_params;
     use serde_json::{Value, json};
 
     assert_eq!(LayerTarget::Id(42).to_json_value(), json!(42));
@@ -2936,7 +2935,7 @@ fn session_apply_drag_manifest_imports_cursor_and_animates_position_and_opacity(
     use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
     use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
     use psd_compositor::taxonomy_compositor_vo::LayerId;
-    use psd_compositor::utility_effectcraft_runner::session_apply_drag_manifest;
+    use psd_compositor::utility_effectcraft_drag::session_apply_drag_manifest;
     use psd_shared::EffectcraftTransportConfig;
     use serde_json::{Value, json};
 
@@ -3105,7 +3104,7 @@ fn session_apply_drag_manifest_handles_missing_empty_and_coalesced_windows() {
     use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
     use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
     use psd_compositor::taxonomy_compositor_vo::LayerId;
-    use psd_compositor::utility_effectcraft_runner::session_apply_drag_manifest;
+    use psd_compositor::utility_effectcraft_drag::session_apply_drag_manifest;
     use psd_shared::EffectcraftTransportConfig;
     use serde_json::{Value, json};
 
@@ -3250,7 +3249,7 @@ fn session_apply_drag_manifest_validates_strictly_and_propagates_errors() {
     use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
     use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
     use psd_compositor::taxonomy_compositor_vo::LayerId;
-    use psd_compositor::utility_effectcraft_runner::session_apply_drag_manifest;
+    use psd_compositor::utility_effectcraft_drag::session_apply_drag_manifest;
     use psd_shared::EffectcraftTransportConfig;
     use serde_json::{Value, json};
 
