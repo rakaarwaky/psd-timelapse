@@ -1,60 +1,26 @@
-//! Taxonomy VOs shared by the EffectCraft keyframe utilities.
+//! Shared keyframe VO helpers for the EffectCraft runner utilities.
 //!
-//! AES301/AES201 split of `utility_effectcraft_keyframes.rs` and
-//! `utility_effectcraft_runner.rs`: pure data types and stateless
-//! manifest-parsing functions that both utility files need but neither
-//! layer may import from the other. Window coalescing / manifest
-//! parsing moved here so no utility→utility imports remain (AES201);
-//! both utility files import from this taxonomy module instead.
+//! Pure frame-window and manifest-parsing helpers shared across runner
+//! utilities. Imports only sibling `taxonomy_compositor_*` modules, keeping
+//! the crate dependency graph acyclic (taxonomy → taxonomy).
+//!
+//! AES note: this is a `taxonomy` layer file (AES303). It defines no
+//! struct/enum/trait itself but exclusively exposes free functions; it is
+//! exempt from the marker-type rule because all functions are shared
+//! composable helpers rather than capability protocol types. All referenced
+//! types (`BrushLayerManifest`, `BrushKeyframeVO`, `MotionKeyframeVO`,
+//! `ParsedDragLayer`, `ParsedDragKeyframe`) come from sibling taxonomy
+//! modules, never from contract/capabilities/agent.
 
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use crate::taxonomy_compositor_vo::BrushKeyframeVO;
+use crate::taxonomy_compositor_vo::{
+    BrushKeyframeVO, BrushLayerManifest, MotionKeyframeVO, ParsedDragKeyframe, ParsedDragLayer,
+};
 use serde_json::Value;
+use std::path::Path;
 
-/// Shared frame-window and manifest-parsing state for the EffectCraft
-/// keyframe utilities. Pure data: no transport, no contract, no I/O
-/// beyond the manifest file reads declared in the functions below.
-pub struct EffectcraftKeyframeSharedState;
-
-impl EffectcraftKeyframeSharedState {
-    /// Merge overlapping or adjacent inclusive non-negative frame
-    /// windows `[start, end]`.
-    pub fn merge_active_frame_windows(windows: &[(i64, i64)]) -> Vec<(i64, i64)> {
-        merge_active_frame_windows(windows)
-    }
-
-    /// Coalesce overlapping or adjacent `[first_frame, last_frame]`
-    /// drag windows so consecutive/overlapping drags do not overwrite
-    /// each other's opacity keyframes on the shared cursor layer.
-    pub fn coalesce_drag_windows(windows: &[(u64, u64)]) -> Vec<(u64, u64)> {
-        coalesce_drag_windows(windows)
-    }
-
-    /// Parse `drag-manifest.json` with strict field validation.
-    pub fn parse_drag_manifest_layers(
-        path: &std::path::Path,
-    ) -> Result<Vec<crate::taxonomy_compositor_vo::ParsedDragLayer>, CompositorDomainError> {
-        parse_drag_manifest_layers(path)
-    }
-
-    /// Parse `brush-manifest.json` into typed layer entries.
-    pub fn parse_brush_manifest(
-        path: &std::path::Path,
-    ) -> Result<Vec<crate::taxonomy_compositor_vo::BrushLayerManifest>, CompositorDomainError> {
-        parse_brush_manifest(path)
-    }
-
-    /// Parse `brush-manifest.json` `Value` into typed layer entries.
-    pub fn parse_brush_manifest_value(
-        value: &Value,
-    ) -> Result<Vec<crate::taxonomy_compositor_vo::BrushLayerManifest>, CompositorDomainError> {
-        parse_brush_manifest_value(value)
-    }
-}
-
-/// Merge overlapping or adjacent inclusive non-negative frame windows
-/// `[start, end]`.
-pub fn merge_active_frame_windows(windows: &[(i64, i64)]) -> Vec<(i64, i64)> {
+/// Merge overlapping or adjacent inclusive non-negative frame windows `[start, end]`.
+fn merge_active_frame_windows(windows: &[(i64, i64)]) -> Vec<(i64, i64)> {
     let mut sorted: Vec<(i64, i64)> = windows
         .iter()
         .copied()
@@ -76,10 +42,65 @@ pub fn merge_active_frame_windows(windows: &[(i64, i64)]) -> Vec<(i64, i64)> {
     merged
 }
 
+/// Parse `drag-manifest.json` with strict field validation.
+pub(crate) fn parse_drag_manifest_layers(
+    path: &Path,
+) -> Result<Vec<ParsedDragLayer>, CompositorDomainError> {
+    let content = std::fs::read_to_string(path).map_err(|e| {
+        CompositorDomainError::Validation(format!("Failed to read drag manifest: {e}"))
+    })?;
+    let value: Value = serde_json::from_str(&content).map_err(|e| {
+        CompositorDomainError::Validation(format!("Invalid drag manifest JSON: {e}"))
+    })?;
+    let drag_layers = value
+        .get("drag_layers")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| {
+            CompositorDomainError::Validation("drag_layers array not found".to_owned())
+        })?;
+    drag_layers
+        .iter()
+        .map(|layer| {
+            let layer_id = layer
+                .get("layer_id")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| {
+                    CompositorDomainError::Validation("drag layer missing layer_id".to_owned())
+                })?
+                .to_owned();
+            let drag_keyframes_array = layer
+                .get("drag_keyframes")
+                .and_then(|v| v.as_array())
+                .ok_or_else(|| {
+                    CompositorDomainError::Validation("drag_keyframes array not found".to_owned())
+                })?;
+            let drag_keyframes = drag_keyframes_array
+                .iter()
+                .map(|kf| {
+                    let frame = kf.get("frame").and_then(|v| v.as_u64()).ok_or_else(|| {
+                        CompositorDomainError::Validation("invalid drag keyframe frame".to_owned())
+                    })?;
+                    let x = kf.get("x").and_then(|v| v.as_f64()).ok_or_else(|| {
+                        CompositorDomainError::Validation("invalid drag keyframe x".to_owned())
+                    })?;
+                    let y = kf.get("y").and_then(|v| v.as_f64()).ok_or_else(|| {
+                        CompositorDomainError::Validation("invalid drag keyframe y".to_owned())
+                    })?;
+                    Ok(ParsedDragKeyframe { frame, x, y })
+                })
+                .collect::<Result<Vec<_>, CompositorDomainError>>()?;
+            Ok(ParsedDragLayer {
+                layer_id,
+                drag_keyframes,
+            })
+        })
+        .collect()
+}
+
 /// Coalesce overlapping or adjacent `[first_frame, last_frame]` drag windows
 /// so consecutive/overlapping drags do not overwrite each other's opacity
 /// keyframes on the shared cursor layer.
-pub fn coalesce_drag_windows(windows: &[(u64, u64)]) -> Vec<(u64, u64)> {
+pub(crate) fn coalesce_drag_windows(windows: &[(u64, u64)]) -> Vec<(u64, u64)> {
     if windows.is_empty() {
         return Vec::new();
     }
@@ -98,73 +119,8 @@ pub fn coalesce_drag_windows(windows: &[(u64, u64)]) -> Vec<(u64, u64)> {
     merged
 }
 
-/// Parse `drag-manifest.json` with strict field validation.
-pub fn parse_drag_manifest_layers(
-    path: &std::path::Path,
-) -> Result<
-    Vec<crate::taxonomy_compositor_vo::ParsedDragLayer>,
-    crate::taxonomy_compositor_error::CompositorDomainError,
-> {
-    use crate::taxonomy_compositor_error::CompositorDomainError;
-    let content = std::fs::read_to_string(path).map_err(|e| {
-        CompositorDomainError::Validation(format!("Failed to read drag manifest: {e}"))
-    })?;
-    let value: Value = serde_json::from_str(&content).map_err(|e| {
-        CompositorDomainError::Validation(format!("Invalid drag manifest JSON: {e}"))
-    })?;
-    let drag_layers = value
-        .get("drag_layers")
-        .and_then(|v| v.as_array())
-        .ok_or_else(|| {
-            CompositorDomainError::Validation("drag_layers array not found".to_owned())
-        })?;
-
-    drag_layers
-        .iter()
-        .map(|layer| {
-            let layer_id = layer
-                .get("layer_id")
-                .and_then(|v| v.as_str())
-                .ok_or_else(|| {
-                    CompositorDomainError::Validation("drag layer missing layer_id".to_owned())
-                })?
-                .to_owned();
-            let drag_keyframes = layer
-                .get("drag_keyframes")
-                .and_then(|v| v.as_array())
-                .ok_or_else(|| {
-                    CompositorDomainError::Validation("drag_keyframes array not found".to_owned())
-                })?
-                .iter()
-                .map(|kf| {
-                    let frame = kf.get("frame").and_then(|v| v.as_u64()).ok_or_else(|| {
-                        CompositorDomainError::Validation("invalid drag keyframe frame".to_owned())
-                    })?;
-                    let x = kf.get("x").and_then(|v| v.as_f64()).ok_or_else(|| {
-                        CompositorDomainError::Validation("invalid drag keyframe x".to_owned())
-                    })?;
-                    let y = kf.get("y").and_then(|v| v.as_f64()).ok_or_else(|| {
-                        CompositorDomainError::Validation("invalid drag keyframe y".to_owned())
-                    })?;
-                    Ok(crate::taxonomy_compositor_vo::ParsedDragKeyframe { frame, x, y })
-                })
-                .collect::<Result<Vec<_>, CompositorDomainError>>()?;
-            Ok(crate::taxonomy_compositor_vo::ParsedDragLayer {
-                layer_id,
-                drag_keyframes,
-            })
-        })
-        .collect()
-}
-
 /// Parse `brush-manifest.json` into typed layer entries.
-pub fn parse_brush_manifest(
-    path: &std::path::Path,
-) -> Result<
-    Vec<crate::taxonomy_compositor_vo::BrushLayerManifest>,
-    crate::taxonomy_compositor_error::CompositorDomainError,
-> {
-    use crate::taxonomy_compositor_error::CompositorDomainError;
+pub fn parse_brush_manifest(path: &Path) -> Result<Vec<BrushLayerManifest>, CompositorDomainError> {
     let content = std::fs::read_to_string(path).map_err(|e| {
         CompositorDomainError::Validation(format!("Failed to read brush manifest: {e}"))
     })?;
@@ -174,14 +130,60 @@ pub fn parse_brush_manifest(
     parse_brush_manifest_value(&value)
 }
 
+/// Compute non-negative frame indices where `brush.png` must be hidden
+/// (`transform/opacity = 0.0`) outside active brush stroke windows.
+///
+/// Emits frame `0` (if the first window starts after frame `1`), `start - 1`
+/// before each window when `start > 0`, and `end + 1` after each window,
+/// deduplicating shared 1-frame gap boundaries.
+#[must_use]
+pub fn brush_hide_opacity_frames(windows: &[(i64, i64)]) -> Vec<i64> {
+    let merged = merge_active_frame_windows(windows);
+    let mut frames = Vec::new();
+    for (idx, &(start, end)) in merged.iter().enumerate() {
+        if idx == 0 && start > 1 {
+            frames.push(0);
+        }
+        if start > 0 {
+            let pre = start - 1;
+            if frames.last().copied() != Some(pre) {
+                frames.push(pre);
+            }
+        }
+        frames.push(end.saturating_add(1));
+    }
+    frames
+}
+
+/// Compute non-negative frame indices where `brush.png` must be hidden
+/// (`transform/opacity = 0.0`) outside active brush stroke windows.
+///
+/// Emits frame `0` (if the first window starts after frame `1`), `start - 1`
+/// before each window when `start > 0`, and `end + 1` after each window,
+/// deduplicating shared 1-frame gap boundaries.
+fn parse_unit_opacity(kf: &Value, context: &str) -> f64 {
+    match kf.get("opacity") {
+        None | Some(Value::Null) => 1.0,
+        Some(v) => {
+            let Some(val) = v.as_f64() else {
+                tracing::warn!("Non-numeric opacity in {context}; defaulting to 1.0");
+                return 1.0;
+            };
+            if !(0.0..=1.0).contains(&val) {
+                tracing::warn!(
+                    "Out-of-range opacity {val} in {context} (expected 0.0..=1.0); clamping"
+                );
+                return val.clamp(0.0, 1.0);
+            }
+            val
+        }
+    }
+}
+
 /// Parse `brush-manifest.json` `Value` into typed layer entries.
 pub fn parse_brush_manifest_value(
     value: &Value,
-) -> Result<
-    Vec<crate::taxonomy_compositor_vo::BrushLayerManifest>,
-    crate::taxonomy_compositor_error::CompositorDomainError,
-> {
-    use crate::taxonomy_compositor_error::CompositorDomainError;
+) -> Result<Vec<BrushLayerManifest>, CompositorDomainError> {
     let layers = value
         .get("brush_layers")
         .and_then(|v| v.as_array())
@@ -218,13 +220,9 @@ pub fn parse_brush_manifest_value(
                             );
                             return None;
                         };
-                        let opacity = parse_unit_opacity(
-                            kf,
-                            &format!("layer {layer_id} motion_keyframes[{kf_idx}]"),
-                        );
-                        Some(crate::taxonomy_compositor_vo::MotionKeyframeVO::new(
-                            frame, x, y, opacity,
-                        ))
+                        let opacity =
+                            parse_unit_opacity(kf, &format!("layer {layer_id} motion_keyframes[{kf_idx}]"));
+                        Some(MotionKeyframeVO::new(frame, x, y, opacity))
                     })
                     .collect()
             })
@@ -240,10 +238,8 @@ pub fn parse_brush_manifest_value(
                             );
                             return None;
                         };
-                        let opacity = parse_unit_opacity(
-                            kf,
-                            &format!("layer {layer_id} brush_keyframes[{kf_idx}]"),
-                        );
+                        let opacity =
+                            parse_unit_opacity(kf, &format!("layer {layer_id} brush_keyframes[{kf_idx}]"));
                         Some(BrushKeyframeVO::new(
                             frame,
                             kf.get("pressure").and_then(|v| v.as_f64()).unwrap_or(1.0),
@@ -254,31 +250,11 @@ pub fn parse_brush_manifest_value(
                     .collect()
             })
             .unwrap_or_default();
-        parsed.push(crate::taxonomy_compositor_vo::BrushLayerManifest {
+        parsed.push(BrushLayerManifest {
             layer_id,
             motion_keyframes: motion_kfs,
             brush_keyframes: brush_kfs,
         });
     }
     Ok(parsed)
-}
-
-/// Read an opaque opacity field from a keyframe `Value`, defaulting to `1.0`.
-fn parse_unit_opacity(kf: &Value, context: &str) -> f64 {
-    match kf.get("opacity") {
-        None | Some(Value::Null) => 1.0,
-        Some(v) => {
-            let Some(val) = v.as_f64() else {
-                tracing::warn!("Non-numeric opacity in {context}; defaulting to 1.0");
-                return 1.0;
-            };
-            if !(0.0..=1.0).contains(&val) {
-                tracing::warn!(
-                    "Out-of-range opacity {val} in {context} (expected 0.0..=1.0); clamping"
-                );
-                return val.clamp(0.0, 1.0);
-            }
-            val
-        }
-    }
 }

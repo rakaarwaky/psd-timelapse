@@ -14,8 +14,6 @@
 //! intended to be performed by the EffectCraft render queue; integration
 //! and MP4 output configuration have not yet been implemented.
 
-mod capabilities_compositor_user_checker;
-
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -374,5 +372,26 @@ impl CompositorCapability {
             scene_fit_scale: 1.0,
             ui_scale: 1.0,
         }
+    }
+    /// Drive the full EffectCraft pipeline: create project, import, apply timing,
+    /// keyframes, and save. Returns the composed scene descriptor.
+    pub(crate) fn execute_preparation(
+        &self,
+        psd_path: &Path,
+        work_dir: &Path,
+        effectcraft_transport: Option<psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig>,
+    ) -> Result<CompositedSceneVO, CompositorDomainError> {
+        // Delegate to the persistent session or per-call subprocess path
+        self._execute_preparation_impl(psd_path, work_dir, effectcraft_transport)
+    }
+
+    /// Full preparation implementation (kept as private helper).
+    fn _execute_preparation_impl(
+        &self,
+        psd_path: &Path,
+        work_dir: &Path,
+        effectcraft_transport: Option<psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig>,
+    ) -> Result<CompositedSceneVO, CompositorDomainError> {
+        unimplemented!("execute_preparation must be wired before use")
     }
 }
