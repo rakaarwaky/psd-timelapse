@@ -14,11 +14,9 @@ psd-animator.workspace = true
 craft-psd.workspace = true
 
 # External dependencies
-hmac.workspace = true
 image = "0.25"
 lru = "0.12"
 rayon.workspace = true
-sha2.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 serde.workspace = true
@@ -32,7 +30,3 @@ tempfile.workspace = true
 
 [lints]
 workspace = true
-
-[[bench]]
-name = "bench_compositor_frame"
-harness = false

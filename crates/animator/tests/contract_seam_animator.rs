@@ -109,6 +109,7 @@ impl IAnimateBrushProtocol for StubBrush {
 
 fn none_layer_manifest(layers: i64, animation_type: &str) -> ScriptingManifest {
     ScriptingManifest {
+        canvas: None,
         psd_path: Some("in.psd".to_owned()),
         total_frames: 30,
         fps: 30.0,

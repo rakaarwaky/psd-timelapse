@@ -14,8 +14,6 @@
 //! intended to be performed by the EffectCraft render queue; integration
 //! and MP4 output configuration have not yet been implemented.
 
-mod capabilities_user_checker;
-
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -30,10 +28,8 @@ use psd_shared::taxonomy_pipeline_state_error::PipelineCancelledError;
 use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage};
 
 use crate::contract_compositor_protocol::{
-    ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftCameraProtocol,
-    ICompositorEffectcraftDragKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
-    ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSetupProtocol,
-    ICompositorEffectcraftTimelineProtocol, ICompositorProtocol,
+    ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSessionProtocol,
+    ICompositorProtocol,
 };
 use crate::taxonomy_compositor_error::{
     CompositorDomainError, CompositorError, RunReservationError,
@@ -42,7 +38,7 @@ use crate::taxonomy_compositor_preparation_vo::ProgressCallback;
 use crate::taxonomy_compositor_scene_vo::{SceneFrame, SceneLayer};
 use crate::taxonomy_compositor_vo::{
     BuildSceneVoParams, CanvasRect, CompositedSceneVO, CompositorCapabilityParams,
-    ScreenSpaceTransform,
+    ScreenSpaceTransform, SessionPreparationParams,
 };
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
@@ -74,20 +70,15 @@ impl Drop for RunReservationGuard<'_> {
 pub struct CompositorCapability {
     scripting: Arc<dyn ScriptingAggregate>,
     animator: Arc<dyn AnimatorAggregate>,
-    ec_setup: Arc<dyn ICompositorEffectcraftSetupProtocol>,
-    ec_importer: Arc<dyn ICompositorEffectcraftImporterProtocol>,
-    ec_timeline: Arc<dyn ICompositorEffectcraftTimelineProtocol>,
-    ec_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
-    ec_brush: Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol>,
-    ec_drag: Arc<dyn ICompositorEffectcraftDragKeyframeProtocol>,
     ec_mask_reveal: Arc<dyn ICompositorEffectcraftMaskRevealProtocol>,
     /// Per-run persistent EffectCraft session (plan `d77e51ff` PR5/PR8).
     ///
     /// `Default` (not connected) keeps `new()` backwards-compatible; the
-    /// composition root injects a live session via `with_session`. Default
-    /// transport is `McpStdio` (persistent); `Subprocess` (per-capability
-    /// protocols) is used on explicit selection or automatic fallback when
-    /// persistent `connect()` fails.
+    /// composition root injects a live session via `with_session`. The
+    /// production transport is `McpStdio` (persistent headless JSON-RPC
+    /// over stdio, requires `effectcraft-cli` on PATH); `Fake` is the
+    /// in-memory test transport selected explicitly via
+    /// `EffectcraftSession::with_fake_transport()`.
     /// Deviates from plan d77e51ff "No mutex" — protocol method is &self;
     /// remove only when the signature can become &mut (post-PR8).
     session: Mutex<crate::EffectcraftSession>,
@@ -171,12 +162,6 @@ impl CompositorCapability {
         Self {
             scripting: params.scripting,
             animator: params.animator,
-            ec_setup: params.ec_setup,
-            ec_importer: params.ec_importer,
-            ec_timeline: params.ec_timeline,
-            ec_camera: params.ec_camera,
-            ec_brush: params.ec_brush,
-            ec_drag: params.ec_drag,
             ec_mask_reveal: params.ec_mask_reveal,
             session: Mutex::new(crate::EffectcraftSession::default()),
             state: Mutex::new(CompositorRunState::default()),
@@ -374,5 +359,150 @@ impl CompositorCapability {
             scene_fit_scale: 1.0,
             ui_scale: 1.0,
         }
+    }
+    /// Drive the full EffectCraft pipeline over the persistent session:
+    /// create project, import, apply timing, keyframes, and camera, then
+    /// save. Returns the composed scene descriptor.
+    pub(crate) fn execute_preparation(
+        &self,
+        psd_path: &Path,
+        work_dir: &Path,
+        cli_transport: Option<EffectcraftTransportConfig>,
+    ) -> Result<CompositedSceneVO, CompositorDomainError> {
+        let source_path = Self::validate_psd_source(psd_path)?;
+
+        let manifest_dir = work_dir.join("manifest");
+        let ecproj_path = work_dir.join("psd-timelapse.ecproj");
+        std::fs::create_dir_all(&manifest_dir).map_err(|e| {
+            CompositorDomainError::Io(format!(
+                "failed to create manifest directory '{}': {e}",
+                manifest_dir.display()
+            ))
+        })?;
+
+        let (
+            scripting_manifest_path,
+            camera_manifest_path,
+            brush_manifest_path,
+            drag_manifest_path,
+        ) = self.generate_manifests(&source_path, &manifest_dir)?;
+
+        let scripting_raw = std::fs::read_to_string(&scripting_manifest_path).map_err(|e| {
+            CompositorDomainError::Io(format!(
+                "failed to read scripting manifest '{}': {e}",
+                scripting_manifest_path.display()
+            ))
+        })?;
+        let scripting_json: serde_json::Value =
+            serde_json::from_str(&scripting_raw).map_err(|e| {
+                CompositorDomainError::Validation(format!("invalid scripting manifest JSON: {e}"))
+            })?;
+
+        let fps_f64 = scripting_json
+            .get("fps")
+            .and_then(|v| v.as_f64())
+            .filter(|f| *f > 0.0)
+            .unwrap_or(30.0);
+        let total_frames_u64 = scripting_json
+            .get("total_frames")
+            .and_then(|v| v.as_u64())
+            .filter(|n| *n > 0)
+            .unwrap_or(1);
+        let duration_sec = total_frames_u64 as f64 / fps_f64;
+        let manifest_layers = scripting_json
+            .get("layers")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        let manifest_canvas = scripting_json.get("canvas").and_then(|canvas| {
+            let width = canvas.get("width").and_then(|v| v.as_f64())?;
+            let height = canvas.get("height").and_then(|v| v.as_f64())?;
+            Some((width, height))
+        });
+
+        self.emit_progress(
+            PipelineStage::Compositing,
+            0,
+            total_frames_u64,
+            "Creating EffectCraft project",
+        );
+
+        let transport = crate::EffectcraftSession::resolve_transport_override(cli_transport);
+        self.drive_persistent_session(
+            transport,
+            SessionPreparationParams {
+                ecproj_path: &ecproj_path,
+                source_path: &source_path,
+                fps_f64,
+                duration_sec,
+                total_frames: total_frames_u64,
+                manifest_layers: &manifest_layers,
+                manifest_canvas,
+                camera_manifest_path: &camera_manifest_path,
+                brush_manifest_path: &brush_manifest_path,
+                drag_manifest_path: &drag_manifest_path,
+            },
+        )?;
+        self.ensure_not_cancelled()?;
+
+        let scene = Self::build_scene_vo(BuildSceneVoParams {
+            source_path,
+            work_dir: work_dir.to_path_buf(),
+            ecproj_path,
+            scripting_manifest_path,
+            total_frames: total_frames_u64 as u32,
+            fps: fps_f64 as f32,
+            scene_tex_dir: manifest_dir,
+            manifest_layers,
+        });
+        scene
+            .validate()
+            .map_err(CompositorDomainError::Validation)?;
+        Ok(scene)
+    }
+
+    /// Connect the per-run EffectCraft session and drive the preparation
+    /// loop. Best-effort `close()` on any mid-drive error so a failed run
+    /// never leaks the spawned MCP child.
+    fn drive_persistent_session(
+        &self,
+        transport: EffectcraftTransportConfig,
+        params: SessionPreparationParams<'_>,
+    ) -> Result<(), CompositorDomainError> {
+        let mut session = self.session.lock().map_err(|_| {
+            CompositorDomainError::Compositor(CompositorError::new(
+                "EffectCraft session lock poisoned",
+            ))
+        })?;
+        let is_fake = match transport {
+            EffectcraftTransportConfig::Fake => {
+                *session = crate::EffectcraftSession::with_fake_transport();
+                true
+            }
+            EffectcraftTransportConfig::McpStdio => {
+                if session.transport() == crate::EffectcraftTransport::Fake {
+                    true
+                } else {
+                    session.connect(transport)?;
+                    false
+                }
+            }
+        };
+        let drive = crate::capabilities_compositor_session_drive::CapabilitiesCompositorEffectcraftSessionDrive::new();
+        let cancel_check = || self.ensure_not_cancelled();
+        if let Err(err) =
+            crate::contract_compositor_protocol::ICompositorEffectcraftSessionDriveProtocol::drive_session_preparation(
+                &drive,
+                &mut *session,
+                &cancel_check,
+                &*self.ec_mask_reveal,
+                params,
+                is_fake,
+            )
+        {
+            let _ = session.close();
+            return Err(err);
+        }
+        Ok(())
     }
 }

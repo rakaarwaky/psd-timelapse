@@ -243,9 +243,7 @@ fn help_advertises_debug_compositor_effectcraft_transport() {
     assert!(output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains(
-            "debug compositor <input.psd> [--effectcraft-transport <subprocess|mcp-stdio|bridge-tcp|fake>]"
-        ),
+        stderr.contains("debug compositor <input.psd> [--effectcraft-transport <mcp-stdio|fake>]",),
         "help must advertise --effectcraft-transport: {stderr}"
     );
     assert!(
@@ -268,8 +266,7 @@ fn debug_compositor_missing_transport_value_exits_1() {
         assert!(!output.status.success());
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
-            stderr.contains("missing value")
-                && stderr.contains("subprocess|mcp-stdio|bridge-tcp|fake"),
+            stderr.contains("missing value") && stderr.contains("mcp-stdio|fake"),
             "missing value error must mention valid options: {stderr}"
         );
     }
@@ -293,7 +290,7 @@ fn debug_compositor_invalid_transport_fails_before_scripting() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
         stderr.contains("unrecognized --effectcraft-transport value \"bogus\"")
-            && stderr.contains("subprocess|mcp-stdio|bridge-tcp|fake"),
+            && stderr.contains("mcp-stdio|fake"),
         "invalid value error must mention valid options: {stderr}"
     );
     assert!(
@@ -376,7 +373,7 @@ fn debug_compositor_cli_overrides_env_precedence() {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    // 2. Env=subprocess with CLI=fake -> CLI wins, uses Fake and succeeds.
+    // 2. Env=mcp-stdio with CLI=fake -> CLI wins, uses Fake and succeeds.
     {
         let (dir, psd) = temp_fixture_copy("cli-fake-over-env-sub");
         let psd_str = psd.to_string_lossy().into_owned();
@@ -388,11 +385,11 @@ fn debug_compositor_cli_overrides_env_precedence() {
                 "--effectcraft-transport",
                 "fake",
             ],
-            Some("subprocess"),
+            Some("mcp-stdio"),
         );
         assert!(
             output.status.success(),
-            "CLI fake must override EFFECTCRAFT_TRANSPORT=subprocess: {}",
+            "CLI fake must override EFFECTCRAFT_TRANSPORT=mcp-stdio: {}",
             String::from_utf8_lossy(&output.stderr)
         );
         let _ = std::fs::remove_dir_all(&dir);

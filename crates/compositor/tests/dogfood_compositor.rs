@@ -4,7 +4,7 @@
 //! `with_fake_transport()` builder so `PrepareScene` runs in-memory
 //! without `effectcraft-cli` on PATH. The persistent drive path (PR5)
 //! drives `comp.new` → `file.import` → `layer.addItem` → … over the
-//! Fake session; the Subprocess arm is not exercised.
+//! Fake session; the McpStdio arm is not exercised.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};

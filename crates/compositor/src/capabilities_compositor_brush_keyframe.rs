@@ -12,9 +12,9 @@ use crate::contract_compositor_protocol::{
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::BrushKeyframeOp;
 pub use crate::taxonomy_compositor_vo::BrushLayerManifest;
-use crate::utility_effectcraft_brush::parse_brush_manifest;
-use crate::utility_effectcraft_brush::plan_brush_keyframes;
-use crate::utility_effectcraft_runner::run_effectcraft;
+use crate::utility_effectcraft_runner::{
+    EffectcraftKeyframes, plan_brush_keyframes, run_effectcraft,
+};
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -99,7 +99,7 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
         self.apply_brush_keyframes_with_runner(&config, &mut run_effectcraft)
     }
 
-    /// Testable subprocess brush keyframing entry point accepting a command runner.
+    /// Testable brush keyframing entry point accepting a command runner.
     pub fn apply_brush_keyframes_with_runner<F>(
         &self,
         config: &BrushKeyframesConfig<'_>,
@@ -229,7 +229,7 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
         &self,
         path: &Path,
     ) -> Result<Vec<BrushLayerManifest>, CompositorDomainError> {
-        parse_brush_manifest(path)
+        EffectcraftKeyframes::parse_brush_manifest(path)
     }
 
     fn enable_brush_switches_with_runner<F>(

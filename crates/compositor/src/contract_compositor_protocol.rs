@@ -13,7 +13,7 @@
 //! a fresh process.
 
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use crate::taxonomy_compositor_vo::LayerId;
+use crate::taxonomy_compositor_vo::{LayerId, SessionPreparationParams};
 use psd_shared::{EffectcraftTransportConfig, taxonomy_pipeline_state_vo::PipelineStage};
 
 use crate::taxonomy_compositor_scene_vo::SceneFrame;
@@ -192,23 +192,6 @@ pub trait ICompositorEffectcraftTimelineProtocol: Send + Sync {
     ) -> Result<(), CompositorDomainError>;
 }
 
-/// EffectCraft keyframe: apply scalar keyframes to layer properties.
-pub trait ICompositorEffectcraftKeyframeProtocol: Send + Sync {
-    /// Apply one property keyframe at a time.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
-    fn apply_keyframe(
-        &self,
-        ecproj_path: &std::path::Path,
-        layer: crate::taxonomy_compositor_vo::LayerTarget<'_>,
-        prop_path: &str,
-        time_sec: f64,
-        value: f64,
-    ) -> Result<(), CompositorDomainError>;
-}
-
 /// EffectCraft drag keyframe: apply drag-manifest.json keyframes to layers.
 pub trait ICompositorEffectcraftDragKeyframeProtocol: Send + Sync {
     /// Apply all drag keyframes from drag-manifest.json.
@@ -292,17 +275,11 @@ pub trait ICompositorEffectcraftCameraProtocol: Send + Sync {
 /// `CompositorDomainError`, `serde_json::Value`, `std::path::Path`) —
 /// no capabilities imports, keeping AES201 row 6 clean.
 pub trait ICompositorEffectcraftSessionProtocol: Send {
-    /// Connect a session, resolving the transport from `config` and
-    /// recording the bridge `addr`/`token` when applicable.
+    /// Connect a session, resolving the transport from `config`.
     ///
-    /// For `BridgeTcp`, pass the bridge host/port and token; for
-    /// `Subprocess` and `McpStdio`, pass `None` (values are ignored).
-    fn connect(
-        &mut self,
-        config: EffectcraftTransportConfig,
-        addr: Option<&str>,
-        token: Option<&str>,
-    ) -> Result<(), CompositorDomainError>;
+    /// For `McpStdio`, spawns the persistent `effectcraft-cli mcp` child.
+    /// For `Fake`, activates the in-memory test transport.
+    fn connect(&mut self, config: EffectcraftTransportConfig) -> Result<(), CompositorDomainError>;
 
     /// Execute one engine command and return its result value.
     fn exec(
@@ -348,6 +325,26 @@ pub trait ICompositorEffectcraftSessionProtocol: Send {
     fn import_cursor_overlay(
         &mut self,
     ) -> Result<crate::taxonomy_compositor_vo::LayerId, CompositorDomainError>;
+}
+
+/// EffectCraft session drive: run the full preparation pipeline over an
+/// already-connected persistent session.
+pub trait ICompositorEffectcraftSessionDriveProtocol: Send + Sync {
+    /// Drive project setup, PSD import, per-layer timing, drag/brush
+    /// keyframes, mask reveal, camera, save, and close over `session`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when any session command fails, a
+    /// manifest is invalid, or `cancel_check` signals cancellation.
+    fn drive_session_preparation(
+        &self,
+        session: &mut dyn ICompositorEffectcraftSessionProtocol,
+        cancel_check: &dyn Fn() -> Result<(), CompositorDomainError>,
+        mask_reveal: &dyn ICompositorEffectcraftMaskRevealProtocol,
+        params: SessionPreparationParams<'_>,
+        is_fake: bool,
+    ) -> Result<(), CompositorDomainError>;
 }
 
 /// EffectCraft mask reveal: rounded-rectangle (capsule) brush reveal.

@@ -18,15 +18,6 @@ use serde_json::Value;
 use std::path::Path;
 use std::sync::Arc;
 
-#[test]
-fn connect_resolves_subprocess_transport() {
-    let mut session = EffectcraftSession::default();
-    session
-        .connect(EffectcraftTransportConfig::Subprocess, None, None)
-        .unwrap();
-    assert_eq!(session.transport(), EffectcraftTransport::Subprocess);
-}
-
 // PR2: McpStdio connect now spawns `effectcraft-cli mcp`. Gate on PATH so
 // the CI gate passes without the binary; the spawn path is exercised by
 // the `#[ignore]`-gated test below when the CLI is available.
@@ -42,7 +33,7 @@ fn connect_resolves_mcp_stdio_transport() {
     if !effectcraft_cli_on_path() {
         // effectcraft-cli not on PATH: McpStdio spawn must fail cleanly
         // with a Spawn error mapped to Io, not panic or hang.
-        let result = session.connect(EffectcraftTransportConfig::McpStdio, None, None);
+        let result = session.connect(EffectcraftTransportConfig::McpStdio);
         assert!(
             matches!(result, Err(CompositorDomainError::Io(_))),
             "McpStdio connect without CLI must be an Io error: {result:?}"
@@ -50,39 +41,16 @@ fn connect_resolves_mcp_stdio_transport() {
         return;
     }
     session
-        .connect(EffectcraftTransportConfig::McpStdio, None, None)
+        .connect(EffectcraftTransportConfig::McpStdio)
         .unwrap();
     assert_eq!(session.transport(), EffectcraftTransport::McpStdio);
     session.close().unwrap();
 }
 
 #[test]
-fn connect_resolves_bridge_tcp_transport() {
-    // BridgeTcp connect falls back to McpStdio when no TCP server is
-    // reachable (port 54200 is not listening in CI); McpStdio succeeds when
-    // effectcraft-cli is on PATH or returns Io spawn error when absent.
-    let mut session = EffectcraftSession::default();
-    let res = session.connect(
-        EffectcraftTransportConfig::BridgeTcp,
-        Some("127.0.0.1:54200"),
-        Some("tok"),
-    );
-    if effectcraft_cli_on_path() {
-        res.expect("BridgeTcp fallback to McpStdio must succeed with CLI on PATH");
-        assert_eq!(session.transport(), EffectcraftTransport::McpStdio);
-        session.close().unwrap();
-    } else {
-        assert!(
-            matches!(res, Err(CompositorDomainError::Io(_))),
-            "BridgeTcp fallback without CLI must return Io spawn error: {res:?}"
-        );
-    }
-}
-
-#[test]
 fn container_wires_effectcraft_session_default_state() {
     // The container stores a fresh `EffectcraftSession::default()`; pin that
-    // the wiring mirrors `new()` exactly (transport is `Subprocess`, the
+    // the wiring mirrors `new()` exactly (transport is `McpStdio`, the
     // not-connected default) so a silent change to the container's
     // construction is caught. This is a state pin: the getter hands out
     // `&EffectcraftSession`, so `exec` (which takes `&mut self`) cannot be
@@ -91,16 +59,13 @@ fn container_wires_effectcraft_session_default_state() {
     let container = CompositorContainer::new();
     assert_eq!(
         container.effectcraft_session().transport(),
-        EffectcraftTransport::Subprocess
+        EffectcraftTransport::McpStdio
     );
 }
 
 #[test]
 fn exec_reports_not_connected_skeleton() {
     let mut session = EffectcraftSession::default();
-    session
-        .connect(EffectcraftTransportConfig::Subprocess, None, None)
-        .unwrap();
     let err = session.exec("comp.new", Value::Null).unwrap_err();
     assert_eq!(
         err,
@@ -222,10 +187,6 @@ fn from_mapping_other_variants_land_in_validation_variant() {
         CompositorDomainError::Validation(format!("JSON parse: {json_display}"))
     );
     assert_eq!(
-        CompositorDomainError::from(EffectcraftError::Bridge("no bridge".to_string())),
-        CompositorDomainError::Validation("bridge error: no bridge".to_string())
-    );
-    assert_eq!(
         CompositorDomainError::from(EffectcraftError::Mcp("no mcp".to_string())),
         CompositorDomainError::Validation("MCP error: no mcp".to_string())
     );
@@ -260,14 +221,6 @@ fn resolve_transport_cli_precedence() {
                 EffectcraftTransportConfig::McpStdio,
                 "CLI flag must resolve to McpStdio"
             );
-            assert_eq!(
-                EffectcraftSession::resolve_transport_cli(Some("bridge-tcp")),
-                EffectcraftTransportConfig::BridgeTcp,
-            );
-            assert_eq!(
-                EffectcraftSession::resolve_transport_cli(Some("subprocess")),
-                EffectcraftTransportConfig::Subprocess,
-            );
             // Unrecognized CLI value falls back to the default (McpStdio).
             assert_eq!(
                 EffectcraftSession::resolve_transport_cli(Some("bogus")),
@@ -281,18 +234,10 @@ fn resolve_transport_cli_precedence() {
             );
         }
         Some(env_value) => {
-            // With the env set, the CLI value still wins over env.
-            assert_eq!(
-                EffectcraftSession::resolve_transport_cli(Some("bridge-tcp")),
-                EffectcraftTransportConfig::BridgeTcp,
-                "CLI flag must override the env value"
-            );
             // No CLI value: env value wins.
             let env_resolved = EffectcraftSession::resolve_transport_cli(None);
             match env_value {
                 "mcp-stdio" => assert_eq!(env_resolved, EffectcraftTransportConfig::McpStdio),
-                "bridge-tcp" => assert_eq!(env_resolved, EffectcraftTransportConfig::BridgeTcp),
-                "subprocess" => assert_eq!(env_resolved, EffectcraftTransportConfig::Subprocess),
                 "fake" => assert_eq!(env_resolved, EffectcraftTransportConfig::Fake),
                 _ => {
                     assert_eq!(env_resolved, default)
@@ -305,9 +250,7 @@ fn resolve_transport_cli_precedence() {
 #[test]
 fn resolve_transport_override_precedence() {
     for config in [
-        EffectcraftTransportConfig::Subprocess,
         EffectcraftTransportConfig::McpStdio,
-        EffectcraftTransportConfig::BridgeTcp,
         EffectcraftTransportConfig::Fake,
     ] {
         assert_eq!(
@@ -341,25 +284,11 @@ fn resolve_transport_env_matrix() {
                 "unset EFFECTCRAFT_TRANSPORT must not select the Fake transport"
             );
         }
-        Some(value) if value.trim().eq_ignore_ascii_case("subprocess") => {
-            assert_eq!(
-                EffectcraftSession::resolve_transport(),
-                EffectcraftTransportConfig::Subprocess,
-                "EFFECTCRAFT_TRANSPORT={value:?} must resolve to Subprocess"
-            );
-        }
         Some(value) if value == "mcp-stdio" || value == r#""mcp-stdio""# => {
             assert_eq!(
                 EffectcraftSession::resolve_transport(),
                 EffectcraftTransportConfig::McpStdio,
                 "EFFECTCRAFT_TRANSPORT={value:?} must resolve to McpStdio"
-            );
-        }
-        Some(value) if value == "bridge-tcp" || value == r#""bridge-tcp""# => {
-            assert_eq!(
-                EffectcraftSession::resolve_transport(),
-                EffectcraftTransportConfig::BridgeTcp,
-                "EFFECTCRAFT_TRANSPORT={value:?} must resolve to BridgeTcp"
             );
         }
         Some(value) if value == "fake" || value == r#""fake""# => {
@@ -395,14 +324,6 @@ fn resolve_transport_bare_value_from_env() {
     };
     let bare = raw.trim().trim_matches('"');
     match bare {
-        "subprocess" => {
-            assert_eq!(
-                EffectcraftSession::resolve_transport(),
-                EffectcraftTransportConfig::Subprocess,
-                "EFFECTCRAFT_TRANSPORT={raw:?} must resolve to Subprocess"
-            );
-            assert!(!EffectcraftSession::fake_transport_selected());
-        }
         "fake" => {
             assert_eq!(
                 EffectcraftSession::resolve_transport(),
@@ -417,19 +338,11 @@ fn resolve_transport_bare_value_from_env() {
                 EffectcraftTransportConfig::McpStdio
             );
         }
-        "bridge-tcp" => {
-            assert_eq!(
-                EffectcraftSession::resolve_transport(),
-                EffectcraftTransportConfig::BridgeTcp
-            );
-        }
         _ => {
             assert!(
                 matches!(
                     EffectcraftSession::resolve_transport(),
-                    EffectcraftTransportConfig::Subprocess
-                        | EffectcraftTransportConfig::McpStdio
-                        | EffectcraftTransportConfig::BridgeTcp
+                    EffectcraftTransportConfig::McpStdio | EffectcraftTransportConfig::Fake
                 ),
                 "any documented EFFECTCRAFT_TRANSPORT value must resolve to a known variant"
             );
@@ -442,10 +355,7 @@ fn resolve_transport_bare_value_from_env() {
 // calls `close()`, so a second call must be a documented no-op.
 #[test]
 fn close_after_close_is_noop() {
-    let mut session = EffectcraftSession::default();
-    session
-        .connect(EffectcraftTransportConfig::Subprocess, None, None)
-        .unwrap();
+    let mut session = EffectcraftSession::with_fake_transport();
     assert!(session.close().is_ok());
     assert!(session.close().is_ok(), "second close must be a no-op");
 }
@@ -454,15 +364,11 @@ fn close_after_close_is_noop() {
 // (the runner's close-on-error path must not leave the session unusable).
 #[test]
 fn connect_after_close_rearms_transport() {
-    let mut session = EffectcraftSession::default();
-    session
-        .connect(EffectcraftTransportConfig::Subprocess, None, None)
-        .unwrap();
+    let mut session = EffectcraftSession::with_fake_transport();
+    session.connect(EffectcraftTransportConfig::Fake).unwrap();
     session.close().unwrap();
-    session
-        .connect(EffectcraftTransportConfig::Subprocess, None, None)
-        .unwrap();
-    assert_eq!(session.transport(), EffectcraftTransport::Subprocess);
+    session.connect(EffectcraftTransportConfig::Fake).unwrap();
+    assert_eq!(session.transport(), EffectcraftTransport::Fake);
 }
 
 // `#[ignore]`: spawns a real `effectcraft-cli mcp` child; run explicitly
@@ -476,7 +382,7 @@ fn mcp_stdio_exec_batch_info_round_trip() {
     }
     let mut session = EffectcraftSession::default();
     session
-        .connect(EffectcraftTransportConfig::McpStdio, None, None)
+        .connect(EffectcraftTransportConfig::McpStdio)
         .expect("McpStdio spawn");
     assert_eq!(session.transport(), EffectcraftTransport::McpStdio);
 
@@ -537,7 +443,7 @@ fn mcp_stdio_spawn_path_exercised() {
     let mut session = EffectcraftSession::default();
     assert!(
         session
-            .connect(EffectcraftTransportConfig::McpStdio, None, None)
+            .connect(EffectcraftTransportConfig::McpStdio)
             .is_ok()
     );
     assert!(session.info().is_ok());
@@ -614,67 +520,6 @@ fn mcp_timeout_maps_to_validation() {
     );
 }
 
-// `#[ignore]`: the explicit Subprocess arm of `execute_preparation` spawns
-// a real `effectcraft-cli` per step (plan `d77e51ff` PR6/PR8). Run
-// explicitly with `cargo test -- --ignored` where the CLI is installed;
-// self-skips (like `mcp_stdio_spawn_path_exercised`) when it is not on
-// PATH. Exercises the per-capability `ec_setup`/`ec_importer`/
-// `ec_timeline`/`ec_camera`/`save_project` path on a container built
-// WITHOUT `with_fake_transport()` using explicit `Subprocess` selection.
-#[test]
-#[ignore]
-fn subprocess_prepare_scene_explicit_selection_exercised() {
-    if !effectcraft_cli_on_path() {
-        eprintln!("effectcraft-cli not on PATH; skipping Subprocess path");
-        return;
-    }
-    let fixture = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join("fixtures")
-        .join("fixture-simple.psd");
-    let dir = tempfile::tempdir().expect("tempdir");
-
-    // Default container: no `with_fake_transport()`, explicit `Subprocess`
-    // selection drives per-capability protocols.
-    let container = CompositorContainer::new().with_aggregates(
-        Arc::new(build_scripting_orchestrator(
-            Arc::new(CapabilitiesPsdAdapter::new()),
-            Arc::new(CapabilitiesLayerClassifier::new()),
-            Arc::new(CapabilitiesTimelineCalculator::new()),
-            Arc::new(CapabilitiesManifestWriter::new()),
-        )),
-        Arc::new(build_animator_orchestrator(None, None, None)),
-    );
-    let agg = Arc::clone(container.orchestrator().expect("orchestrator wired"));
-    let result = agg.execute(
-        CompositorRequestVO::prepare_scene(fixture, dir.path().to_path_buf())
-            .with_effectcraft_transport(EffectcraftTransportConfig::Subprocess),
-    );
-    let response = match result {
-        Ok(resp) => resp,
-        Err(err) => {
-            // Without a working CLI the per-capability `run_effectcraft`
-            // arm must fail with a spawn error, not panic.
-            assert!(
-                matches!(
-                    err,
-                    CompositorDomainError::Validation(msg)
-                        if msg.contains("effectcraft-cli")
-                            || msg.contains("spawn")
-                ),
-                "Subprocess path without CLI must surface a spawn error"
-            );
-            return;
-        }
-    };
-    let scene = response.scene.expect("scene in response");
-    assert!(
-        scene.ecproj_path.is_file(),
-        "Subprocess path must persist the .ecproj: {:?}",
-        scene.ecproj_path
-    );
-}
-
 /// Verify that `McpStdio` short-circuits with an actionable `Io` error when
 /// `effectcraft-cli` cannot be spawned. When `effectcraft-cli` is installed on
 /// `PATH`, re-invokes this exact test in a child process with `PATH=""` so the
@@ -723,56 +568,7 @@ fn prepare_scene_mcp_stdio_errors_when_cli_absent() {
             err,
             CompositorDomainError::Io(ref msg) if msg.contains("not found on PATH")
         ),
-        "missing effectcraft-cli must surface an actionable Io error, not fall back to Subprocess: {err:?}"
-    );
-}
-
-/// Verify that `BridgeTcp` falls back to `McpStdio` when the bridge is
-/// unreachable and short-circuits with an actionable `Io` error when
-/// `effectcraft-cli` cannot be spawned.
-#[test]
-fn prepare_scene_bridge_tcp_errors_when_cli_absent() {
-    if effectcraft_cli_on_path() {
-        let exe = std::env::current_exe().expect("current_exe");
-        let status = std::process::Command::new(exe)
-            .env("PATH", "")
-            .args(["--exact", "prepare_scene_bridge_tcp_errors_when_cli_absent"])
-            .status()
-            .expect("spawn child test with empty PATH");
-        assert!(
-            status.success(),
-            "child test with empty PATH must pass: {status}"
-        );
-        return;
-    }
-    let fixture = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join("fixtures")
-        .join("fixture-simple.psd");
-    let dir = tempfile::tempdir().expect("tempdir");
-
-    let container = CompositorContainer::new().with_aggregates(
-        Arc::new(build_scripting_orchestrator(
-            Arc::new(CapabilitiesPsdAdapter::new()),
-            Arc::new(CapabilitiesLayerClassifier::new()),
-            Arc::new(CapabilitiesTimelineCalculator::new()),
-            Arc::new(CapabilitiesManifestWriter::new()),
-        )),
-        Arc::new(build_animator_orchestrator(None, None, None)),
-    );
-    let agg = Arc::clone(container.orchestrator().expect("orchestrator wired"));
-    let err = agg
-        .execute(
-            CompositorRequestVO::prepare_scene(fixture, dir.path().to_path_buf())
-                .with_effectcraft_transport(EffectcraftTransportConfig::BridgeTcp),
-        )
-        .expect_err("with unreachable bridge and absent CLI, missing CLI must fail with an actionable Io error");
-    assert!(
-        matches!(
-            err,
-            CompositorDomainError::Io(ref msg) if msg.contains("not found on PATH")
-        ),
-        "missing effectcraft-cli must surface an actionable Io error, not fall back to Subprocess: {err:?}"
+        "missing effectcraft-cli must surface an actionable Io error: {err:?}"
     );
 }
 

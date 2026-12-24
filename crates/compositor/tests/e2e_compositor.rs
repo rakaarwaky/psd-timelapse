@@ -1,48 +1,39 @@
-//! End-to-end tests for `psd-compositor` CPU rasterization over real PSD layers.
+//! End-to-end tests for `psd-compositor` with real PSD layers.
 
-use std::path::PathBuf;
+use std::sync::Arc;
 
-use psd_compositor::load_psd_root_layers;
-use psd_compositor::taxonomy_compositor_scene_vo::{
-    CameraState, Scale3, SceneFrame, SceneLayer, SceneLayerKind, SceneTransform, Vector3,
+use psd_animator::build_animator_orchestrator;
+use psd_compositor::{CompositorContainer, CompositorOperationVO, CompositorRequestVO};
+use psd_scripting::build_scripting_orchestrator;
+use psd_scripting::{
+    CapabilitiesLayerClassifier, CapabilitiesManifestWriter, CapabilitiesPsdAdapter,
+    CapabilitiesTimelineCalculator,
 };
-use psd_compositor::utility_software_rasterizer::render_scene_software;
+
+fn wired_container() -> CompositorContainer {
+    CompositorContainer::new().with_aggregates(
+        Arc::new(build_scripting_orchestrator(
+            Arc::new(CapabilitiesPsdAdapter::new()),
+            Arc::new(CapabilitiesLayerClassifier::new()),
+            Arc::new(CapabilitiesTimelineCalculator::new()),
+            Arc::new(CapabilitiesManifestWriter::new()),
+        )),
+        Arc::new(build_animator_orchestrator(None, None, None)),
+    )
+}
 
 #[test]
-fn e2e_rasterize_fixture_simple_layers_produces_non_empty_pixels() {
-    let psd = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join("fixtures")
-        .join("fixture-simple.psd");
-    let records = load_psd_root_layers(&psd, None).expect("load fixture-simple.psd");
-    assert!(!records.is_empty());
-
-    let mut layers = Vec::new();
-    for (idx, (id, (_bbox, record))) in records.iter().enumerate() {
-        let mut layer = SceneLayer::new(
-            id.clone(),
-            record.display_name.clone(),
-            SceneLayerKind::Design,
-            String::new(),
-        )
-        .expect("valid layer");
-        layer.transform = SceneTransform::new(
-            Vector3::new(0.0, 0.0, -(idx as f32)),
-            Default::default(),
-            Scale3::new(1.0, 1.0, 1.0),
-        );
-        layer.image_data = Some(record.image.clone());
-        layer.visible = record.is_visible;
-        layers.push(layer);
-    }
-
-    let frame = SceneFrame::new(layers, CameraState::canonical(), (256, 256), 0)
-        .expect("valid scene frame");
-    let rgba = render_scene_software(&frame, None);
-    assert_eq!(rgba.dimensions(), (256, 256));
-    let non_transparent = rgba.pixels().filter(|p| p[3] > 0).count();
-    assert!(
-        non_transparent > 100,
-        "expected substantial non-transparent pixel coverage, got {non_transparent}"
+fn e2e_container_wires_subsystems_cleanly() {
+    let container = wired_container();
+    let agg = container.orchestrator().expect("orchestrator wired");
+    let response = agg
+        .execute(CompositorRequestVO {
+            operation: CompositorOperationVO::GetStage,
+            ..Default::default()
+        })
+        .expect("get_stage");
+    assert_eq!(
+        response.stage,
+        psd_shared::taxonomy_pipeline_state_vo::PipelineStage::Idle
     );
 }

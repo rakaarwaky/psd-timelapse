@@ -201,7 +201,7 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
                 })?;
             // Rename the layer to the PSD layer name for stable manifest mapping.
             let raw_name = name;
-            let layer_name = crate::utility_effectcraft_canvas::clean_imported_layer_name(raw_name);
+            let layer_name = crate::utility_effectcraft_runner::clean_imported_layer_name(raw_name);
             let rename_params = serde_json::json!({
                 "layer": new_layer_id,
                 "name": layer_name,
@@ -224,7 +224,7 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
             mapping.insert(layer_name, new_layer_id);
             // Also key by the manifest's canonical layer id ("layer_3").
             // "Layer 3" → "layer_3"; "Layer 3/fixture-simple.psd" → "layer_3".
-            let manifest_key = crate::utility_effectcraft_canvas::layer_manifest_key(raw_name);
+            let manifest_key = crate::utility_effectcraft_runner::layer_manifest_key(raw_name);
             if !manifest_key.is_empty() {
                 mapping.insert(manifest_key, new_layer_id);
             }
@@ -441,7 +441,7 @@ impl CapabilitiesCompositorEffectcraftImporter {
             .and_then(|v| v.as_f64())
             .unwrap_or(1920.0);
         let (fit_scale, offset_x, offset_y) =
-            crate::utility_effectcraft_canvas::compute_psd_fit_transform(
+            crate::utility_effectcraft_runner::compute_psd_fit_transform(
                 psd_w, psd_h, 1080.0, 1920.0,
             );
         let imported_layer_id: u64 = active_comp

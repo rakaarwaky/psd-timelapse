@@ -14,9 +14,9 @@ use serde_json::Value;
 use crate::taxonomy_animator_camera_vo::{CameraState, CameraTimeline};
 use crate::taxonomy_animator_canvas_vo::CameraFramingConfig;
 use crate::taxonomy_animator_constant::{
-    CAMERA_FOLLOW_THROUGH_FRAMES, CAMERA_TRACK_ZOOM_FIT_MARGIN, CAMERA_ZOOM_MAX, CAMERA_ZOOM_MIN,
-    OUTRO_CAMERA_DRIFT_MAX, OUTRO_CAMERA_LEAD_FRAMES, OUTRO_CAMERA_RESIDUAL_ZOOM,
-    OUTRO_CAMERA_SETTLE_FRAMES, SENSOR_HEIGHT_MM,
+    CAMERA_FOLLOW_THROUGH_FRAMES, CAMERA_ZOOM_MAX, CAMERA_ZOOM_MIN, OUTRO_CAMERA_DRIFT_MAX,
+    OUTRO_CAMERA_LEAD_FRAMES, OUTRO_CAMERA_RESIDUAL_ZOOM, OUTRO_CAMERA_SETTLE_FRAMES,
+    SENSOR_HEIGHT_MM,
 };
 use crate::taxonomy_animator_vo::LayerImageMap;
 
@@ -66,36 +66,13 @@ pub fn camera_target_for_layer(
         .and_then(Value::as_str)
         .unwrap_or(clean_name)
         .to_owned();
-    // Prefer the pixel-map bounds; fall back to the JSON `bounds` object so the
-    // camera still resolves layer geometry (and thus zoom/pan) when the animator
-    // runs without pixel data (its `LayerImageMap` is empty by design).
-    let json_bounds: Option<(f32, f32, f32, f32)> = (|| {
-        let b = manifest_layer.get("bounds")?;
-        let get = |k: &str| -> Option<f32> { b.get(k).and_then(Value::as_f64).map(|v| v as f32) };
-        let x = get("x")?;
-        let y = get("y")?;
-        let w = get("width")?;
-        let h = get("height")?;
-        Some((x, y, x + w, y + h))
-    })();
-    let bounds4: Option<(f32, f32, f32, f32)> = layer_images
-        .get(&layer_id)
-        .map(|(bounds, _)| {
-            (
-                bounds.0 as f32,
-                bounds.1 as f32,
-                bounds.2 as f32,
-                bounds.3 as f32,
-            )
-        })
-        .or(json_bounds);
-    let Some((bl, bt, br, bb)) = bounds4 else {
+    let Some((bounds, _)) = layer_images.get(&layer_id) else {
         return (scene_size.0 as f32 / 2.0, scene_size.1 as f32 / 2.0, 1.0);
     };
-    let mut center_x = (bl + br) / 2.0;
-    let mut center_y = (bt + bb) / 2.0;
-    let layer_w = br - bl;
-    let layer_h = bb - bt;
+    let mut center_x = (bounds.0 as f32 + bounds.2 as f32) / 2.0;
+    let mut center_y = (bounds.1 as f32 + bounds.3 as f32) / 2.0;
+    let layer_w = (bounds.2 - bounds.0) as f32;
+    let layer_h = (bounds.3 - bounds.1) as f32;
     let anim_type = manifest_layer
         .get("animation_type")
         .and_then(Value::as_str)
@@ -324,46 +301,11 @@ pub fn compute_frame_camera_state(
     }
 
     let limited_zoom = total_zoom.clamp(CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX);
-
-    // Cap the tracking zoom so the active layer's diagonal (with margin) still
-    // fits the visible frame — otherwise the camera crops the tracked layer
-    // (brush reveal / drag stroke) out of view. The compositor maps zoom to
-    // focal_px = (focal_mm / sensor_mm) * output_h * zoom, and the camera sits
-    // at cz = camera_distance / zoom in front of the z=0 scene plane, so
-    // visible_width = output_w * camera_distance / (focal_px_at_zoom * zoom)
-    // = output_w * camera_distance * sensor_mm / (focal_mm * output_h * zoom²).
-    let focal_px_base = (focal_length / SENSOR_HEIGHT_MM) * output_size.1 as f32;
-    let visible_w_base = output_size.0 as f32 * camera_distance / focal_px_base.max(1e-6);
-    // Per-layer diagonal (scene units), weighted by the same transition weights.
-    let mut total_diag = 0.0f32;
-    for (idx, weight) in &weights {
-        let b = manifest_layers[*idx]
-            .get("bounds")
-            .map(|b| {
-                let w = b.get("width").and_then(Value::as_f64).unwrap_or(0.0) as f32;
-                let h = b.get("height").and_then(Value::as_f64).unwrap_or(0.0) as f32;
-                w.hypot(h)
-            })
-            .unwrap_or(0.0);
-        total_diag += b * *weight;
-    }
-    let fit_zoom = if total_diag > 1.0 {
-        let margin = CAMERA_TRACK_ZOOM_FIT_MARGIN;
-        let z2 = (visible_w_base / (total_diag * margin)).max(1e-6);
-        (z2.sqrt()).min(CAMERA_ZOOM_MAX)
-    } else {
-        f32::MAX
-    };
-    let limited_zoom = limited_zoom.min(fit_zoom).max(CAMERA_ZOOM_MIN);
     let cz = camera_distance / limited_zoom;
     let focal_px = (focal_length / SENSOR_HEIGHT_MM) * output_size.1 as f32;
 
     let dx = total_focus_x - scene_origin.0 as f32 - scene_size.0 as f32 / 2.0;
-    // The layer's y axis points down in scene/PSD coordinates, but the
-    // camera's y axis points up in world space. Inverting dy makes the
-    // camera pan in the same direction as the brush/drag motion on screen:
-    // a reveal sweeping downward moves the camera downward with it.
-    let dy = total_focus_y - scene_origin.1 as f32 - scene_size.1 as f32 / 2.0;
+    let dy = scene_size.1 as f32 / 2.0 - (total_focus_y - scene_origin.1 as f32);
 
     let anchor_y = (output_size.1 as f32 / 2.0 - target_center.1) / focal_px * camera_distance;
     let anchor_x = (target_center.0 - output_size.0 as f32 / 2.0) / focal_px * camera_distance;

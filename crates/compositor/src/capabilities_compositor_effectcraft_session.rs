@@ -1,10 +1,9 @@
 //! EffectCraft session capability.
 //!
-//! Four transports: `Subprocess` (fresh `effectcraft-cli` per call),
-//! `McpStdio` (headless JSON-RPC 2.0 over child stdio, 65 s read
-//! deadline), `BridgeTcp` (persistent TCP with HMAC-SHA256 challenge
-//! handshake, `McpStdio` fallback), and `Fake` (in-memory test
-//! session via `with_fake_transport()`).
+//! Two transports: `McpStdio` (persistent `effectcraft-cli mcp` over
+//! headless JSON-RPC 2.0 over stdio, 65 s read deadline, the only
+//! production transport) and `Fake` (in-memory test session, no process,
+//! no network; selected via `EffectcraftSession::with_fake_transport()`).
 //!
 //! The 65 s deadline is enforced with a reader thread + channel: each
 //! blocking `read_line` happens on a spawned thread that owns the
@@ -19,14 +18,12 @@
 use crate::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::utility_effectcraft_transport::{
-    build_mcp_request_line, mcp_spawn_args, parse_mcp_tool_payload, resolve_bridge_token,
-    run_bridge_handshake,
+    build_mcp_request_line, mcp_spawn_args, parse_mcp_tool_payload,
 };
 use psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::io::{BufReader, Write};
-use std::net::{Shutdown, TcpStream};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -38,13 +35,9 @@ use std::time::{Duration, Instant};
 /// `Fake` is test-only; tests select it via `with_fake_transport()`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum EffectcraftTransport {
-    /// Spawn a fresh `effectcraft-cli` per call (current behaviour).
-    #[default]
-    Subprocess,
     /// Persistent `effectcraft-cli mcp` over stdio (headless).
+    #[default]
     McpStdio,
-    /// Persistent TCP bridge to `effectcraft --control` GUI.
-    BridgeTcp,
     /// In-memory transport for tests; no process, no network.
     Fake,
 }
@@ -69,18 +62,16 @@ pub struct EffectcraftSession {
     reader: Option<BufReader<std::process::ChildStdout>>,
     /// Next JSON-RPC correlation id (monotonic per session).
     next_id: u64,
-    /// Bridge connection handle (used when transport == `BridgeTcp`).
-    bridge_conn: Option<TcpStream>,
     /// In-memory project state, active when `transport == Fake`.
     state: HashMap<String, Value>,
 }
 
-/// Effect type unifying subprocess, MCP, and bridge failures.
+/// Effect type unifying McpStdio and test-transport failures.
 ///
 /// Carries infrastructure payloads (`io::Error`, `serde_json::Error`,
 /// `String`). Mapped to `CompositorDomainError` at the protocol
 /// boundary. `Spawn`/`Io` from McpStdio pipes; `Mcp`/`Timeout` from
-/// the JSON-RPC loop; `Bridge` from the handshake; `NotConnected`
+/// the JSON-RPC loop; `NotConnected`
 /// when a command runs before `connect`.
 #[derive(Debug, thiserror::Error)]
 pub enum EffectcraftError {
@@ -90,8 +81,6 @@ pub enum EffectcraftError {
     NotConnected,
     #[error("MCP error: {0}")]
     Mcp(String),
-    #[error("bridge error: {0}")]
-    Bridge(String),
     #[error("JSON parse: {0}")]
     Json(serde_json::Error),
     #[error("IO: {0}")]
@@ -120,24 +109,11 @@ impl From<EffectcraftError> for CompositorDomainError {
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
 
 impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
-    fn connect(
-        &mut self,
-        config: EffectcraftTransportConfig,
-        addr: Option<&str>,
-        token: Option<&str>,
-    ) -> Result<(), CompositorDomainError> {
+    fn connect(&mut self, config: EffectcraftTransportConfig) -> Result<(), CompositorDomainError> {
         let _ = self.close();
         match config {
-            EffectcraftTransportConfig::Subprocess => {
-                self.transport = EffectcraftTransport::Subprocess;
-            }
             EffectcraftTransportConfig::McpStdio => {
                 self.connect_mcp_stdio()?;
-            }
-            EffectcraftTransportConfig::BridgeTcp => {
-                // `connect_bridge` sets `self.transport` on success OR
-                // fallback; read it back to avoid overwriting the fallback.
-                self.connect_bridge(addr, token)?;
             }
             EffectcraftTransportConfig::Fake => {
                 self.transport = EffectcraftTransport::Fake;
@@ -147,38 +123,26 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
     }
 
     fn exec(&mut self, command: &str, params: Value) -> Result<Value, CompositorDomainError> {
-        if self.transport == EffectcraftTransport::Fake {
-            return Ok(self.fake_exec(command, params));
-        }
         match self.transport {
+            EffectcraftTransport::Fake => Ok(self.fake_exec(command, params)),
             EffectcraftTransport::McpStdio => {
                 // 1:1 mapping: the engine command id and params feed
                 // the MCP `command_run` tool.
                 let args = json!({ "id": command, "params": params });
                 mcp_tool_result(self, "command_run", args)
             }
-            EffectcraftTransport::BridgeTcp => {
-                self.send_request(&json!({ "id": command, "params": params }))
-            }
-            _ => {
-                // Subprocess maps to `run_effectcraft` via
-                // `session_apply_*` helpers; until then the session
-                // tracks no ecproj path and reports not-connected.
-                let _ = (command, params);
-                Err(EffectcraftError::NotConnected.into())
-            }
         }
     }
 
     fn batch(&mut self, steps: Vec<(String, Value)>) -> Result<Vec<Value>, CompositorDomainError> {
-        if self.transport == EffectcraftTransport::Fake {
-            let results = steps
+        match self.transport {
+            EffectcraftTransport::Fake => steps
                 .into_iter()
                 .map(|(command, params)| self.fake_exec(&command, params))
-                .collect();
-            return Ok(results);
-        }
-        match self.transport {
+                .collect::<Vec<_>>()
+                .into_iter()
+                .map(Ok)
+                .collect(),
             EffectcraftTransport::McpStdio => {
                 // One MCP request carries every step; the server runs it
                 // as a single engine.batch undo step.
@@ -198,29 +162,14 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
                         ))
                     })
             }
-            EffectcraftTransport::BridgeTcp => {
-                let items: Vec<Value> = steps
-                    .into_iter()
-                    .map(|(id, params)| json!({ "id": id, "params": params }))
-                    .collect();
-                let response = self.send_request(&json!({ "steps": items }))?;
-                match response {
-                    Value::Array(results) => Ok(results),
-                    _ => Ok(vec![response]),
-                }
-            }
-            _ => {
-                let _ = (steps,);
-                Err(EffectcraftError::NotConnected.into())
-            }
         }
     }
 
     fn info(&mut self) -> Result<Value, CompositorDomainError> {
-        if self.transport == EffectcraftTransport::Fake {
-            return Ok(Value::Object(self.state.clone().into_iter().collect()));
-        }
         match self.transport {
+            EffectcraftTransport::Fake => {
+                Ok(Value::Object(self.state.clone().into_iter().collect()))
+            }
             EffectcraftTransport::McpStdio => {
                 let project = mcp_tool_result(self, "get_project", json!({}))?;
                 let active_comp = match project.get("activeComp") {
@@ -238,48 +187,25 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
                     "project": project,
                 }))
             }
-            EffectcraftTransport::BridgeTcp => self.send_request(&json!({ "command": "info" })),
-            _ => {
-                // Subprocess maps to `run_effectcraft(ecproj,
-                // ["--json", "info"])`; the session tracks no ecproj
-                // path yet, so report not-connected.
-                Err(EffectcraftError::NotConnected.into())
-            }
         }
     }
 
     fn save(&mut self, ecproj_path: &Path) -> Result<(), CompositorDomainError> {
-        if self.transport == EffectcraftTransport::Fake {
-            let json = serde_json::to_string_pretty(&Value::Object(
-                self.state.clone().into_iter().collect(),
-            ))
-            .map_err(EffectcraftError::Json)?;
-            let mut file = std::fs::File::create(ecproj_path).map_err(EffectcraftError::Io)?;
-            file.write_all(json.as_bytes())
-                .map_err(EffectcraftError::Io)?;
-            return Ok(());
-        }
         match self.transport {
+            EffectcraftTransport::Fake => {
+                let json = serde_json::to_string_pretty(&Value::Object(
+                    self.state.clone().into_iter().collect(),
+                ))
+                .map_err(EffectcraftError::Json)?;
+                let mut file = std::fs::File::create(ecproj_path).map_err(EffectcraftError::Io)?;
+                file.write_all(json.as_bytes())
+                    .map_err(EffectcraftError::Io)?;
+                Ok(())
+            }
             EffectcraftTransport::McpStdio => {
                 let args = json!({ "path": ecproj_path.display().to_string() });
                 mcp_tool_result(self, "save_project", args)?;
                 Ok(())
-            }
-            EffectcraftTransport::BridgeTcp => {
-                let response = self.send_request(&json!({
-                    "command": "file.save",
-                    "params": { "path": ecproj_path.to_string_lossy() }
-                }))?;
-                match response {
-                    Value::Bool(ok) if !ok => {
-                        Err(EffectcraftError::Bridge("save rejected by server".to_string()).into())
-                    }
-                    _ => Ok(()),
-                }
-            }
-            _ => {
-                let _ = (ecproj_path,);
-                Err(EffectcraftError::NotConnected.into())
             }
         }
     }
@@ -291,12 +217,8 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
         }
         self.stdin = None;
         self.reader = None;
-        if let Some(conn) = self.bridge_conn.as_mut() {
-            let _ = conn.shutdown(Shutdown::Both);
-        }
-        self.bridge_conn = None;
         if self.transport != EffectcraftTransport::Fake {
-            self.transport = EffectcraftTransport::Subprocess;
+            self.transport = EffectcraftTransport::McpStdio;
         }
         Ok(())
     }
@@ -334,7 +256,7 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
             .and_then(|v| v.as_f64())
             .unwrap_or(1920.0);
         let (fit_scale, offset_x, offset_y) =
-            crate::utility_effectcraft_canvas::compute_psd_fit_transform(
+            crate::utility_effectcraft_runner::compute_psd_fit_transform(
                 psd_w, psd_h, 1080.0, 1920.0,
             );
         let imported_layer_id = active_comp
@@ -521,7 +443,7 @@ impl EffectcraftSession {
     }
 
     /// Resolve the runtime transport selection: `EFFECTCRAFT_TRANSPORT`
-    /// env var (`subprocess` | `mcp-stdio` | `bridge-tcp` | `fake`);
+    /// env var (`mcp-stdio` | `fake`);
     /// when unset or empty, defaults to `McpStdio`
     /// (`EffectcraftTransportConfig::default()`). JSON-quoted forms are
     /// tolerated; unrecognized non-empty values warn and fall back to
@@ -708,6 +630,23 @@ impl EffectcraftSession {
                 );
                 json!({"layer": shape_id})
             }
+            // Anchor pinning for mask-reveal capsules: the shape layer's
+            // transform/anchor is set so its scale keyframes grow the capsule
+            // from its corner instead of its centre.
+            "layer.setTransform" => {
+                if let Some(prop) = params.get("prop").and_then(|v| v.as_str())
+                    && prop == "anchor"
+                {
+                    self.push_list_entry(
+                        "anchors",
+                        json!({
+                            "layer": params.get("layer").cloned().unwrap_or(Value::Null),
+                            "value": params.get("value").cloned().unwrap_or(Value::Null),
+                        }),
+                    );
+                }
+                json!({"ok": true})
+            }
             "layer.setTrackMatte" => {
                 self.push_list_entry("track_mattes", params);
                 json!({"ok": true})
@@ -885,100 +824,4 @@ fn mcp_tool_result(
 
     let result = &response_value;
     parse_mcp_tool_payload(result)
-}
-
-impl EffectcraftSession {
-    /// Connect to the bridge TCP endpoint and run the HMAC challenge handshake.
-    ///
-    /// Resolves the auth token from the caller-supplied value, the
-    /// `EFFECTCRAFT_CONTROL_TOKEN` env var, or the token file at
-    /// `~/.config/effectcraft/control/<port>.token` (caller first, env fallback).
-    /// On any failure the session falls back to `connect_mcp_stdio()` with a
-    /// warning (returning its `Result` so callers fall back to `Subprocess` if
-    /// `effectcraft-cli` cannot be spawned).
-    fn connect_bridge(
-        &mut self,
-        addr: Option<&str>,
-        token: Option<&str>,
-    ) -> Result<(), CompositorDomainError> {
-        let Some(addr) = addr else {
-            // Missing addr: fall back to a connected McpStdio session rather
-            // than erroring, or surface the spawn error if CLI is absent.
-            eprintln!(
-                "warning: EffectCraft bridge-tcp requires EFFECTCRAFT_BRIDGE_ADDR; falling back to MCP stdio"
-            );
-            tracing::warn!("BridgeTcp requires addr; falling back to MCP stdio");
-            return self.connect_mcp_stdio().map_err(Into::into);
-        };
-
-        let resolved_token = match resolve_bridge_token(addr, token) {
-            Some(t) => t,
-            None => {
-                eprintln!(
-                    "warning: EffectCraft bridge-tcp found no auth token for {addr}; falling back to MCP stdio"
-                );
-                tracing::warn!("no bridge auth token available; falling back to MCP stdio");
-                return self.connect_mcp_stdio().map_err(Into::into);
-            }
-        };
-
-        let conn_result: Result<TcpStream, CompositorDomainError> = TcpStream::connect(addr)
-            .map_err(|e| EffectcraftError::Bridge(format!("TCP connect failed: {e}")).into())
-            .and_then(|conn| run_bridge_handshake(conn, &resolved_token));
-        match conn_result {
-            Ok(conn) => {
-                self.bridge_conn = Some(conn);
-                self.transport = EffectcraftTransport::BridgeTcp;
-                Ok(())
-            }
-            Err(e) => {
-                eprintln!(
-                    "warning: EffectCraft bridge-tcp connect to {addr} failed ({e}); falling back to MCP stdio"
-                );
-                tracing::warn!("Bridge connect failed: {e}; falling back to MCP stdio");
-                self.connect_mcp_stdio().map_err(Into::into)
-            }
-        }
-    }
-
-    /// Send one JSON-lines request over the bridge connection and read the reply.
-    ///
-    /// Returns `EffectcraftError::Bridge("connection lost")` if the TCP
-    /// stream has been dropped (read 0 bytes or write error).
-    fn send_request(&mut self, request: &Value) -> Result<Value, CompositorDomainError> {
-        let conn = self
-            .bridge_conn
-            .as_mut()
-            .ok_or(EffectcraftError::NotConnected)?;
-
-        let mut payload = serde_json::to_string(request).map_err(EffectcraftError::Json)?;
-        payload.push('\n');
-        conn.write_all(payload.as_bytes())
-            .map_err(|e| EffectcraftError::Bridge(format!("connection lost: {e}")))?;
-
-        let read_conn = conn.try_clone().map_err(EffectcraftError::Io)?;
-        // Bridge applies the same 65s read timeout as the McpStdio path.
-        read_conn
-            .set_read_timeout(Some(std::time::Duration::from_secs(65)))
-            .map_err(EffectcraftError::Io)?;
-        let mut reader = BufReader::new(read_conn);
-        let mut line = String::new();
-        let bytes = std::io::BufRead::read_line(&mut reader, &mut line)
-            .map_err(|e| EffectcraftError::Bridge(format!("bridge read failed: {e}")))?;
-        if bytes == 0 {
-            return Err(EffectcraftError::Bridge("connection lost".to_string()).into());
-        }
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
-            return Err(EffectcraftError::Bridge("connection lost".to_string()).into());
-        }
-        let value: Value = serde_json::from_str(trimmed).map_err(EffectcraftError::Json)?;
-        match value.get("error") {
-            Some(Value::String(msg)) if !msg.is_empty() => {
-                return Err(EffectcraftError::Bridge(format!("bridge error: {msg}")).into());
-            }
-            _ => {}
-        }
-        Ok(value)
-    }
 }

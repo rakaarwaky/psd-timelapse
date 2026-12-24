@@ -30,8 +30,8 @@ fn fake_session_reports_fake_transport() {
 // which moves the session into the wired `CompositorCapability`. Pin
 // the pre-wiring container state observably: the accessor's session is
 // the Fake transport after `with_fake_transport()` and the default
-// Subprocess otherwise. A silent reversion (`with_aggregates().with_fake_transport()`)
-// would leave the accessor at Subprocess and fail this assertion.
+// McpStdio otherwise. A silent reversion (`with_aggregates().with_fake_transport()`)
+// would leave the accessor at McpStdio and fail this assertion.
 #[test]
 fn fake_builder_orders_before_aggregates_pin_container_state() {
     assert_eq!(
@@ -44,8 +44,8 @@ fn fake_builder_orders_before_aggregates_pin_container_state() {
     );
     assert_eq!(
         CompositorContainer::new().effectcraft_session().transport(),
-        EffectcraftTransport::Subprocess,
-        "the default container session is Subprocess (not connected)"
+        EffectcraftTransport::McpStdio,
+        "the default container session is McpStdio (not connected)"
     );
 }
 

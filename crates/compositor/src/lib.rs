@@ -13,9 +13,9 @@ pub mod capabilities_compositor_camera;
 pub mod capabilities_compositor_drag_keyframe;
 pub mod capabilities_compositor_effectcraft_session;
 pub mod capabilities_compositor_importer;
-pub mod capabilities_compositor_keyframe;
 pub mod capabilities_compositor_mask_reveal;
 pub mod capabilities_compositor_runner;
+pub mod capabilities_compositor_session_drive;
 pub mod capabilities_compositor_setup;
 pub mod capabilities_compositor_timeline;
 pub mod contract_compositor_aggregate;
@@ -28,28 +28,11 @@ pub mod taxonomy_compositor_error;
 pub mod taxonomy_compositor_preparation_vo;
 pub mod taxonomy_compositor_scene_vo;
 pub mod taxonomy_compositor_vo;
+pub mod taxonomy_compositor_warp_vo;
 pub mod taxonomy_design_mockup_vo;
-pub mod utility_brush_keyframes;
-pub mod utility_brush_reveal;
-pub mod utility_camera_framing;
-pub mod utility_effectcraft_brush;
-pub mod utility_effectcraft_camera_manifest;
-pub mod utility_effectcraft_canvas;
-pub mod utility_effectcraft_drag;
-pub mod utility_effectcraft_keyframes;
-pub mod utility_effectcraft_layer_binding;
+pub mod taxonomy_effectcraft_keyframes_vo;
 pub mod utility_effectcraft_runner;
-pub mod utility_effectcraft_session_params;
 pub mod utility_effectcraft_transport;
-pub mod utility_manifest_ui;
-pub mod utility_photoshop_chrome;
-pub mod utility_photoshop_geometry;
-pub mod utility_photoshop_layers;
-pub mod utility_psd_loader;
-pub mod utility_scene_geometry;
-pub mod utility_scene_planes;
-pub mod utility_software_rasterizer;
-pub mod utility_texture_registry;
 
 pub use agent_compositor_orchestrator::CompositorOrchestrator;
 pub use capabilities_compositor_effectcraft_session::{EffectcraftSession, EffectcraftTransport};
@@ -58,9 +41,9 @@ pub use contract_compositor_aggregate::{CompositorAggregate, CompositorDependenc
 pub use contract_compositor_protocol::{
     ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftCameraProtocol,
     ICompositorEffectcraftDragKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
-    ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSessionProtocol,
-    ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
-    ICompositorProtocol,
+    ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSessionDriveProtocol,
+    ICompositorEffectcraftSessionProtocol, ICompositorEffectcraftSetupProtocol,
+    ICompositorEffectcraftTimelineProtocol, ICompositorProtocol,
 };
 pub use utility_effectcraft_transport::build_mcp_request_line;
 
@@ -83,18 +66,8 @@ pub use taxonomy_compositor_scene_vo::{
 };
 pub use taxonomy_compositor_vo::{
     CameraMotion, CameraTimeline, CanvasMapping, CanvasRect, CompositedSceneVO,
-    InteractionFrameContext, InteractionSpriteVO, LayerName, Mat4, RootLayerRecord,
-    ScreenSpaceTransform,
+    InteractionFrameContext, InteractionSpriteVO, LayerName, RootLayerRecord, ScreenSpaceTransform,
 };
-pub use utility_brush_reveal::{
-    apply_brush_reveal, clip_brush_to_silhouette, manifest_brush_progress, manifest_clip_progress,
-};
-pub use utility_camera_framing::{world_anchor_for_output_point, world_to_output_point};
-pub use utility_psd_loader::{load_psd_root_layers, write_fx_clip_sidecar};
-pub use utility_software_rasterizer::render_scene_software;
-pub use utility_software_rasterizer::{
+pub use taxonomy_compositor_warp_vo::{
     find_perspective_coeffs, layer_bounding_box, layer_model_matrix, look_at, project_layer_corners,
-};
-pub use utility_texture_registry::{
-    new_texture_store, peek_texture, store_texture, with_inline_pixels,
 };

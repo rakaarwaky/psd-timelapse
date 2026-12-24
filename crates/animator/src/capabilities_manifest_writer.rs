@@ -95,7 +95,31 @@ impl IManifestWriterProtocol for ManifestWriter {
                 )))
             })?);
         }
+        let canvas = match obj.get("canvas") {
+            None => None,
+            Some(serde_json::Value::Null) => None,
+            Some(c) => {
+                let width = c
+                    .get("width")
+                    .and_then(|v| v.as_f64())
+                    .ok_or_else(|| {
+                        AnimatorDomainError::from(AnimatorManifestError::new(format!(
+                            "Scripting manifest schema mismatch in {path_value}: missing or malformed field canvas.width"
+                        )))
+                    })?;
+                let height = c
+                    .get("height")
+                    .and_then(|v| v.as_f64())
+                    .ok_or_else(|| {
+                        AnimatorDomainError::from(AnimatorManifestError::new(format!(
+                            "Scripting manifest schema mismatch in {path_value}: missing or malformed field canvas.height"
+                        )))
+                    })?;
+                Some(psd_scripting::CanvasVO { width, height })
+            }
+        };
         Ok(ScriptingManifest {
+            canvas,
             psd_path,
             total_frames,
             fps,
