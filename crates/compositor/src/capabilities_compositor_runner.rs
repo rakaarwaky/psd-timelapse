@@ -14,7 +14,6 @@
 //! intended to be performed by the EffectCraft render queue; integration
 //! and MP4 output configuration have not yet been implemented.
 
-mod capabilities_user_checker;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -42,8 +41,13 @@ use crate::taxonomy_compositor_preparation_vo::ProgressCallback;
 use crate::taxonomy_compositor_scene_vo::{SceneFrame, SceneLayer};
 use crate::taxonomy_compositor_vo::{
     BuildSceneVoParams, CanvasRect, CompositedSceneVO, CompositorCapabilityParams,
-    ScreenSpaceTransform,
+    ScreenSpaceTransform, SessionPreparationParams,
 };
+use crate::utility_brush_keyframes::brush_cross_axes;
+use crate::utility_effectcraft_brush::{mask_reveal_config_for_layer, parse_brush_manifest};
+use crate::utility_effectcraft_canvas::compute_psd_fit_transform;
+use crate::utility_effectcraft_runner::parse_scripting_manifest_json;
+use crate::utility_effectcraft_session_drive::drive_session_preparation;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -375,4 +379,288 @@ impl CompositorCapability {
             ui_scale: 1.0,
         }
     }
+impl CompositorCapability {
+    pub(super) fn execute_preparation(
+        &self,
+        psd_path: &Path,
+        work_dir: &Path,
+        cli_transport: Option<EffectcraftTransportConfig>,
+    ) -> Result<CompositedSceneVO, CompositorDomainError> {
+        let source_path = Self::validate_psd_source(psd_path)?;
+
+        let manifest_dir = work_dir.join("manifest");
+        let ecproj_path = work_dir.join("psd-timelapse.ecproj");
+        std::fs::create_dir_all(&manifest_dir).map_err(|e| {
+            CompositorDomainError::Io(format!(
+                "failed to create manifest directory '{}': {e}",
+                manifest_dir.display()
+            ))
+        })?;
+
+        let (
+            scripting_manifest_path,
+            camera_manifest_path,
+            brush_manifest_path,
+            drag_manifest_path,
+        ) = self.generate_manifests(&source_path, &manifest_dir)?;
+
+        let scripting_raw = std::fs::read_to_string(&scripting_manifest_path).map_err(|e| {
+            CompositorDomainError::Io(format!(
+                "failed to read scripting manifest '{}': {e}",
+                scripting_manifest_path.display()
+            ))
+        })?;
+        let manifest_data = parse_scripting_manifest_json(&scripting_raw)?;
+        let manifest_layers = &manifest_data.manifest_layers[..];
+        let psd_w = manifest_data.psd_w;
+        let psd_h = manifest_data.psd_h;
+        let mut fit_transform = compute_psd_fit_transform(psd_w, psd_h, 1080.0, 1920.0);
+
+        self.emit_progress(
+            PipelineStage::Compositing,
+            0,
+            manifest_data.total_frames_u64,
+            "Creating EffectCraft project",
+        );
+
+        let transport = crate::EffectcraftSession::resolve_transport_override(cli_transport);
+        let use_persistent = self.try_drive_persistent_session(
+            transport,
+            SessionPreparationParams {
+                ecproj_path: &ecproj_path,
+                source_path: &source_path,
+                fps_f64: manifest_data.fps_f64,
+                duration_sec: manifest_data.duration_sec,
+                total_frames: manifest_data.total_frames_u64,
+                manifest_layers,
+                camera_manifest_path: &camera_manifest_path,
+                brush_manifest_path: &brush_manifest_path,
+                drag_manifest_path: &drag_manifest_path,
+            },
+        )?;
+
+        if !use_persistent {
+            // Subprocess (explicit selection or automatic fallback when
+            // persistent connect fails): unchanged per-capability protocol
+            // invocation, one `effectcraft-cli` process per call.
+            self.ec_setup.create_effectcraft_comp(
+                &ecproj_path,
+                manifest_data.fps_f64 as u32,
+                manifest_data.duration_sec,
+                &source_path,
+            )?;
+            self.ensure_not_cancelled()?;
+
+            self.emit_progress(
+                PipelineStage::Compositing,
+                1,
+                manifest_data.total_frames_u64,
+                "Importing PSD layers",
+            );
+            let layer_mapping = self
+                .ec_importer
+                .import_psd_layers(&ecproj_path, &source_path)?;
+            self.ensure_not_cancelled()?;
+
+            if let Ok((imp_w, imp_h)) = self.ec_importer.imported_comp_size(&ecproj_path) {
+                fit_transform = compute_psd_fit_transform(imp_w, imp_h, 1080.0, 1920.0);
+            }
+
+            self.emit_progress(
+                PipelineStage::Compositing,
+                2,
+                manifest_data.total_frames_u64,
+                "Applying layer timing",
+            );
+            for layer_value in manifest_layers {
+                let layer_id = layer_value
+                    .get("id")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default();
+                let visible_range = layer_value.get("visible_range").and_then(|v| v.as_array());
+                let start_frame = visible_range
+                    .and_then(|r| r.first())
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0);
+                if let Some(ec_layer_id) = layer_mapping.get(layer_id) {
+                    self.ec_timeline.apply_timeline(
+                        &ecproj_path,
+                        crate::taxonomy_compositor_vo::LayerTarget::Id(u64::from(*ec_layer_id)),
+                        start_frame as f64 / manifest_data.fps_f64,
+                        manifest_data.duration_sec,
+                        manifest_data.duration_sec,
+                    )?;
+                }
+            }
+            self.ensure_not_cancelled()?;
+
+            self.emit_progress(
+                PipelineStage::Compositing,
+                3,
+                manifest_data.total_frames_u64,
+                "Applying keyframes",
+            );
+            if drag_manifest_path.is_file() {
+                self.ec_drag.apply_drag_keyframes(
+                    &ecproj_path,
+                    &*self.ec_importer,
+                    &layer_mapping,
+                    &drag_manifest_path,
+                    manifest_data.fps_f64,
+                    fit_transform,
+                )?;
+            }
+            if brush_manifest_path.is_file() {
+                let cross_axes = brush_cross_axes(manifest_layers, fit_transform);
+                self.ec_brush.apply_brush_keyframes(
+                    &ecproj_path,
+                    &*self.ec_importer,
+                    &brush_manifest_path,
+                    manifest_data.fps_f64,
+                    fit_transform,
+                    &cross_axes,
+                )?;
+                let brush_layers = parse_brush_manifest(&brush_manifest_path)?;
+                for brush_layer in &brush_layers {
+                    if brush_layer.motion_keyframes.is_empty() {
+                        continue;
+                    }
+                    let Some(&ec_layer_id) = layer_mapping.get(&brush_layer.layer_id) else {
+                        tracing::warn!(
+                            "brush layer '{}' missing from layer_mapping; skipping mask reveal",
+                            brush_layer.layer_id
+                        );
+                        continue;
+                    };
+                    {
+                        let reveal_config = mask_reveal_config_for_layer(
+                            &brush_layer.layer_id,
+                            manifest_layers,
+                            &brush_layer.motion_keyframes,
+                            manifest_data.fps_f64,
+                            fit_transform,
+                        );
+                        self.ec_mask_reveal.apply_mask_reveal(
+                            &ecproj_path,
+                            crate::taxonomy_compositor_vo::LayerTarget::Id(u64::from(ec_layer_id)),
+                            &brush_layer.motion_keyframes,
+                            &brush_layer.brush_keyframes,
+                            &reveal_config,
+                        )?;
+                    }
+                }
+            }
+
+            self.emit_progress(
+                PipelineStage::Compositing,
+                4,
+                manifest_data.total_frames_u64,
+                "Applying camera",
+            );
+            if camera_manifest_path.is_file() {
+                let camera_id = self.ec_camera.add_camera(&ecproj_path)?;
+                self.ec_camera.apply_camera_keyframes_from_manifest(
+                    &ecproj_path,
+                    camera_id,
+                    &camera_manifest_path,
+                    manifest_data.fps_f64,
+                )?;
+            }
+
+            self.emit_progress(
+                PipelineStage::Compositing,
+                5,
+                manifest_data.total_frames_u64,
+                "Saving EffectCraft composition",
+            );
+            self.ec_setup.save_project(&ecproj_path)?;
+        }
+        self.ensure_not_cancelled()?;
+
+        let scene = Self::build_scene_vo(BuildSceneVoParams {
+            source_path,
+            work_dir: work_dir.to_path_buf(),
+            ecproj_path,
+            scripting_manifest_path,
+            total_frames: manifest_data.total_frames_u64 as u32,
+            fps: manifest_data.fps_f64 as f32,
+            scene_tex_dir: manifest_dir,
+            manifest_layers: manifest_data.manifest_layers,
+        });
+        scene
+            .validate()
+            .map_err(CompositorDomainError::Validation)?;
+        Ok(scene)
+    }
+
+    /// Attempt to connect and drive the persistent EffectCraft session.
+    ///
+    /// Returns `Ok(true)` if the persistent path (Fake, McpStdio, or
+    /// BridgeTcp) ran, or `Ok(false)` if `Subprocess` should run (either
+    /// explicitly selected or via fallback when persistent `connect()` fails).
+    fn try_drive_persistent_session(
+        &self,
+        transport: EffectcraftTransportConfig,
+        params: SessionPreparationParams<'_>,
+    ) -> Result<bool, CompositorDomainError> {
+        let mut session = self.session.lock().map_err(|_| {
+            CompositorDomainError::Compositor(CompositorError::new(
+                "EffectCraft session lock poisoned",
+            ))
+        })?;
+        if transport == EffectcraftTransportConfig::Fake {
+            *session = crate::EffectcraftSession::with_fake_transport();
+        } else if session.transport() != crate::EffectcraftTransport::Fake {
+            if !matches!(
+                transport,
+                EffectcraftTransportConfig::McpStdio | EffectcraftTransportConfig::BridgeTcp
+            ) {
+                return Ok(false);
+            }
+            let bridge_addr = (transport == EffectcraftTransportConfig::BridgeTcp)
+                .then(|| {
+                    std::env::var_os("EFFECTCRAFT_BRIDGE_ADDR")
+                        .map(|a| a.into_string())
+                        .into_iter()
+                        .flatten()
+                        .find(|a| !a.is_empty())
+                })
+                .flatten();
+            let bridge_token = std::env::var_os("EFFECTCRAFT_CONTROL_TOKEN")
+                .map(|t| t.into_string())
+                .into_iter()
+                .flatten()
+                .find(|t| !t.is_empty());
+            if let Err(err) =
+                session.connect(transport, bridge_addr.as_deref(), bridge_token.as_deref())
+            {
+                if matches!(
+                    err,
+                    CompositorDomainError::Io(ref msg) if msg.contains("not found on PATH")
+                ) {
+                    return Err(err);
+                }
+                tracing::warn!(
+                    "EffectCraft {transport:?} connect failed ({err}); falling back to Subprocess"
+                );
+                return Ok(false);
+            }
+        }
+        let is_fake = session.transport() == crate::EffectcraftTransport::Fake;
+        let ec_mask_reveal: &dyn ICompositorEffectcraftMaskRevealProtocol = &*self.ec_mask_reveal;
+        if let Err(err) =
+            drive_session_preparation(
+                &mut *session,
+                is_fake,
+                params,
+                ec_mask_reveal,
+                &mut || self.ensure_not_cancelled(),
+            )
+        {
+            let _ = session.close();
+            return Err(err);
+        }
+        Ok(true)
+    }
+}
 }
