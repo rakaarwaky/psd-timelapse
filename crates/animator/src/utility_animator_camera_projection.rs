@@ -14,9 +14,9 @@ use serde_json::Value;
 use crate::taxonomy_animator_camera_vo::{CameraState, CameraTimeline};
 use crate::taxonomy_animator_canvas_vo::CameraFramingConfig;
 use crate::taxonomy_animator_constant::{
-    CAMERA_FOLLOW_THROUGH_FRAMES, CAMERA_ZOOM_MAX, CAMERA_ZOOM_MIN, OUTRO_CAMERA_DRIFT_MAX,
-    OUTRO_CAMERA_LEAD_FRAMES, OUTRO_CAMERA_RESIDUAL_ZOOM, OUTRO_CAMERA_SETTLE_FRAMES,
-    SENSOR_HEIGHT_MM,
+    CAMERA_FOLLOW_THROUGH_FRAMES, CAMERA_TRACK_ZOOM_FIT_MARGIN, CAMERA_ZOOM_MAX, CAMERA_ZOOM_MIN,
+    OUTRO_CAMERA_DRIFT_MAX, OUTRO_CAMERA_LEAD_FRAMES, OUTRO_CAMERA_RESIDUAL_ZOOM,
+    OUTRO_CAMERA_SETTLE_FRAMES, SENSOR_HEIGHT_MM,
 };
 use crate::taxonomy_animator_vo::LayerImageMap;
 
@@ -324,6 +324,37 @@ pub fn compute_frame_camera_state(
     }
 
     let limited_zoom = total_zoom.clamp(CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX);
+
+    // Cap the tracking zoom so the active layer's diagonal (with margin) still
+    // fits the visible frame — otherwise the camera crops the tracked layer
+    // (brush reveal / drag stroke) out of view. The compositor maps zoom to
+    // focal_px = (focal_mm / sensor_mm) * output_h * zoom, and the camera sits
+    // at cz = camera_distance / zoom in front of the z=0 scene plane, so
+    // visible_width = output_w * camera_distance / (focal_px_at_zoom * zoom)
+    // = output_w * camera_distance * sensor_mm / (focal_mm * output_h * zoom²).
+    let focal_px_base = (focal_length / SENSOR_HEIGHT_MM) * output_size.1 as f32;
+    let visible_w_base = output_size.0 as f32 * camera_distance / focal_px_base.max(1e-6);
+    // Per-layer diagonal (scene units), weighted by the same transition weights.
+    let mut total_diag = 0.0f32;
+    for (idx, weight) in &weights {
+        let b = manifest_layers[*idx]
+            .get("bounds")
+            .map(|b| {
+                let w = b.get("width").and_then(Value::as_f64).unwrap_or(0.0) as f32;
+                let h = b.get("height").and_then(Value::as_f64).unwrap_or(0.0) as f32;
+                w.hypot(h)
+            })
+            .unwrap_or(0.0);
+        total_diag += b * *weight;
+    }
+    let fit_zoom = if total_diag > 1.0 {
+        let margin = CAMERA_TRACK_ZOOM_FIT_MARGIN;
+        let z2 = (visible_w_base / (total_diag * margin)).max(1e-6);
+        (z2.sqrt()).min(CAMERA_ZOOM_MAX)
+    } else {
+        f32::MAX
+    };
+    let limited_zoom = limited_zoom.min(fit_zoom).max(CAMERA_ZOOM_MIN);
     let cz = camera_distance / limited_zoom;
     let focal_px = (focal_length / SENSOR_HEIGHT_MM) * output_size.1 as f32;
 
