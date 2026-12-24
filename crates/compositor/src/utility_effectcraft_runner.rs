@@ -717,6 +717,7 @@ pub fn mask_reveal_config_for_layer(
         .iter()
         .find(|l| l.get("id").and_then(|v| v.as_str()) == Some(layer_id))
         .and_then(|l| l.get("bounds"));
+    let offset_x = fit_transform.1;
     let (sweep_axis, cross_axis_size) = if let Some(b) = bounds {
         let w = b.get("width").and_then(|v| v.as_f64()).unwrap_or(0.0);
         let h = b.get("height").and_then(|v| v.as_f64()).unwrap_or(0.0);
@@ -738,16 +739,27 @@ pub fn mask_reveal_config_for_layer(
         };
         (sweep_axis, (200.0 * fit_scale).max(20.0))
     };
+    // Corner start point: the capsule's top-left corner in composition space.
+    // For a Horizontal sweep the top edge is the layer's comp-space top (y) and
+    // the left edge is derived from the sweep envelope; for a Vertical sweep the
+    // top edge is the envelope's min_y and the left edge is the layer's
+    // comp-space left (x).
     let position_y_anchor = if let Some(b) = bounds {
         let y = b.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0);
-        let h = b.get("height").and_then(|v| v.as_f64()).unwrap_or(0.0);
         if sweep_axis == SweepAxis::Horizontal {
-            // For Horizontal sweep, anchor at layer bottom so capsule extends upward
-            (y + h) * fit_scale + offset_y
+            // Horizontal: capsule top = layer top edge.
+            y * fit_scale + offset_y
         } else {
-            // For Vertical sweep, anchor at layer top so capsule extends downward
+            // Vertical: the envelope's min_y (computed in build_mask_reveal_plan);
+            // anchor defaults to layer top as a fallback.
             y * fit_scale + offset_y
         }
+    } else {
+        0.0
+    };
+    let position_x_anchor = if let Some(b) = bounds {
+        let x = b.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        x * fit_scale + offset_x
     } else {
         0.0
     };
@@ -759,6 +771,7 @@ pub fn mask_reveal_config_for_layer(
         fit_transform,
         cross_axis_size,
         position_y_anchor,
+        position_x_anchor,
     }
 }
 

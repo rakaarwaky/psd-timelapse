@@ -72,9 +72,15 @@ pub struct RoundedRectRevealConfig {
     /// perpendicular to `sweep_axis`.
     pub cross_axis_size: f64,
     /// Vertical anchor position for the capsule (in composition coordinates).
-    /// For Horizontal sweep, this should be the bottom of the layer to cover
-    /// full height; for Vertical sweep, this should be the top of the layer.
+    /// For Horizontal sweep, this is the layer's comp-space top edge so the
+    /// capsule's top-left corner sits at the design's top-left; for a Vertical
+    /// sweep it is unused (the capsule's top edge is at the swept region's min_y).
     pub position_y_anchor: f64,
+    /// Horizontal anchor position for the capsule (in composition coordinates).
+    /// For Vertical sweep, this is the layer's comp-space left edge so the
+    /// capsule's top-left corner sits at the design's top-left; for a Horizontal
+    /// sweep it is unused (the capsule's left edge is at the swept region's min_x).
+    pub position_x_anchor: f64,
 }
 
 impl Default for RoundedRectRevealConfig {
@@ -87,6 +93,7 @@ impl Default for RoundedRectRevealConfig {
             fit_transform: (1.0, 0.0, 0.0),
             cross_axis_size: 200.0,
             position_y_anchor: 0.0,
+            position_x_anchor: 0.0,
         }
     }
 }
@@ -129,16 +136,24 @@ impl RoundedRectRevealConfig {
 }
 
 /// Precomputed keyframe plan for a rounded-rectangle capsule mask reveal.
+///
+/// The capsule is a **static** shape (no position or rect-size keyframes): it is
+/// placed once at the design's corner start point (`static_pos`) at its full
+/// `static_size`, and the reveal is driven entirely by keyframed
+/// `transform/scale` (`scale_keys`). For a horizontal sweep `scale.x` grows
+/// 0 → 100 while `scale.y` stays 100; for a vertical sweep the axes are
+/// transposed.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MaskRevealPlan {
-    /// Initial center position `[x, y]` of the shape layer in composition space.
-    pub initial_pos: [f64; 2],
-    /// Initial `[width, height]` of the capsule (zero sweep, non-zero cross-axis).
-    pub initial_size: [f64; 2],
-    /// Timed `contents/group/contents/rect/size` keyframes `(time_sec, [w, h])`.
-    pub size_keys: Vec<(f64, [f64; 2])>,
-    /// Timed `transform/position` midpoint keyframes `(time_sec, [x, y, 0.0])`.
-    pub pos_keys: Vec<(f64, [f64; 3])>,
+    /// Static position `[x, y]` of the shape layer's top-left corner in composition
+    /// space (the design's corner start point). Not keyframed.
+    pub static_pos: [f64; 2],
+    /// Static `[width, height]` of the full capsule at 100% scale (the total
+    /// sweep extent × cross-axis thickness). Not keyframed.
+    pub static_size: [f64; 2],
+    /// Timed `transform/scale` keyframes `(time_sec, [scale_x, scale_y, 100.0])`.
+    /// The sweep axis grows 0 → 100; the cross axis stays 100.
+    pub scale_keys: Vec<(f64, [f64; 3])>,
 }
 
 // ── CanvasMapping ────────────────────────────────────────────────────────────
