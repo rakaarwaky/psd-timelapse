@@ -22,7 +22,7 @@ use std::sync::Arc;
 fn connect_resolves_subprocess_transport() {
     let mut session = EffectcraftSession::default();
     session
-        .connect(EffectcraftTransportConfig::Subprocess, None, None)
+        .connect(EffectcraftTransportConfig::McpStdio)
         .unwrap();
     assert_eq!(session.transport(), EffectcraftTransport::Subprocess);
 }
@@ -42,7 +42,7 @@ fn connect_resolves_mcp_stdio_transport() {
     if !effectcraft_cli_on_path() {
         // effectcraft-cli not on PATH: McpStdio spawn must fail cleanly
         // with a Spawn error mapped to Io, not panic or hang.
-        let result = session.connect(EffectcraftTransportConfig::McpStdio, None, None);
+        let result = session.connect(EffectcraftTransportConfig::McpStdio);
         assert!(
             matches!(result, Err(CompositorDomainError::Io(_))),
             "McpStdio connect without CLI must be an Io error: {result:?}"
@@ -50,39 +50,16 @@ fn connect_resolves_mcp_stdio_transport() {
         return;
     }
     session
-        .connect(EffectcraftTransportConfig::McpStdio, None, None)
+        .connect(EffectcraftTransportConfig::McpStdio)
         .unwrap();
     assert_eq!(session.transport(), EffectcraftTransport::McpStdio);
     session.close().unwrap();
 }
 
 #[test]
-fn connect_resolves_bridge_tcp_transport() {
-    // BridgeTcp connect falls back to McpStdio when no TCP server is
-    // reachable (port 54200 is not listening in CI); McpStdio succeeds when
-    // effectcraft-cli is on PATH or returns Io spawn error when absent.
-    let mut session = EffectcraftSession::default();
-    let res = session.connect(
-        EffectcraftTransportConfig::BridgeTcp,
-        Some("127.0.0.1:54200"),
-        Some("tok"),
-    );
-    if effectcraft_cli_on_path() {
-        res.expect("BridgeTcp fallback to McpStdio must succeed with CLI on PATH");
-        assert_eq!(session.transport(), EffectcraftTransport::McpStdio);
-        session.close().unwrap();
-    } else {
-        assert!(
-            matches!(res, Err(CompositorDomainError::Io(_))),
-            "BridgeTcp fallback without CLI must return Io spawn error: {res:?}"
-        );
-    }
-}
-
-#[test]
 fn container_wires_effectcraft_session_default_state() {
     // The container stores a fresh `EffectcraftSession::default()`; pin that
-    // the wiring mirrors `new()` exactly (transport is `Subprocess`, the
+    // the wiring mirrors `new()` exactly (transport is `McpStdio`, the
     // not-connected default) so a silent change to the container's
     // construction is caught. This is a state pin: the getter hands out
     // `&EffectcraftSession`, so `exec` (which takes `&mut self`) cannot be
@@ -91,16 +68,13 @@ fn container_wires_effectcraft_session_default_state() {
     let container = CompositorContainer::new();
     assert_eq!(
         container.effectcraft_session().transport(),
-        EffectcraftTransport::Subprocess
+        EffectcraftTransport::McpStdio
     );
 }
 
 #[test]
 fn exec_reports_not_connected_skeleton() {
     let mut session = EffectcraftSession::default();
-    session
-        .connect(EffectcraftTransportConfig::Subprocess, None, None)
-        .unwrap();
     let err = session.exec("comp.new", Value::Null).unwrap_err();
     assert_eq!(
         err,
@@ -444,7 +418,7 @@ fn resolve_transport_bare_value_from_env() {
 fn close_after_close_is_noop() {
     let mut session = EffectcraftSession::default();
     session
-        .connect(EffectcraftTransportConfig::Subprocess, None, None)
+        .connect(EffectcraftTransportConfig::McpStdio)
         .unwrap();
     assert!(session.close().is_ok());
     assert!(session.close().is_ok(), "second close must be a no-op");
@@ -456,11 +430,11 @@ fn close_after_close_is_noop() {
 fn connect_after_close_rearms_transport() {
     let mut session = EffectcraftSession::default();
     session
-        .connect(EffectcraftTransportConfig::Subprocess, None, None)
+        .connect(EffectcraftTransportConfig::McpStdio)
         .unwrap();
     session.close().unwrap();
     session
-        .connect(EffectcraftTransportConfig::Subprocess, None, None)
+        .connect(EffectcraftTransportConfig::McpStdio)
         .unwrap();
     assert_eq!(session.transport(), EffectcraftTransport::Subprocess);
 }
@@ -476,7 +450,7 @@ fn mcp_stdio_exec_batch_info_round_trip() {
     }
     let mut session = EffectcraftSession::default();
     session
-        .connect(EffectcraftTransportConfig::McpStdio, None, None)
+        .connect(EffectcraftTransportConfig::McpStdio)
         .expect("McpStdio spawn");
     assert_eq!(session.transport(), EffectcraftTransport::McpStdio);
 
@@ -537,7 +511,7 @@ fn mcp_stdio_spawn_path_exercised() {
     let mut session = EffectcraftSession::default();
     assert!(
         session
-            .connect(EffectcraftTransportConfig::McpStdio, None, None)
+            .connect(EffectcraftTransportConfig::McpStdio)
             .is_ok()
     );
     assert!(session.info().is_ok());
