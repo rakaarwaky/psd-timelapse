@@ -8,56 +8,18 @@
 pub const DEFAULT_MEMORY_LIMIT_MB: usize = 2048;
 /// Maximum decoded-byte budget for one PSD extraction.
 pub const PSD_EXTRACTION_MAX_BYTES: usize = DEFAULT_MEMORY_LIMIT_MB * 1024 * 1024;
-/// Default output width (px).
-pub const DEFAULT_WIDTH: usize = 1080;
-/// Default output height (px).
-pub const DEFAULT_HEIGHT: usize = 1920;
-/// Canonical animator width (px).
-pub const CANONICAL_ANIMATOR_WIDTH: f32 = 1920.0;
-/// Canonical animator height (px).
-pub const CANONICAL_ANIMATOR_HEIGHT: f32 = 1080.0;
-/// Canvas centre x (shared constant re-export).
-pub const CANVAS_CENTER_X: f32 = 540.0;
-/// Canvas centre y (shared constant re-export).
-pub const CANVAS_CENTER_Y: f32 = 960.0;
 /// Default frames per second.
 pub const DEFAULT_FPS: f32 = 30.0;
-/// Safe-zone fit factor (0.92).
-pub const SAFE_ZONE_FIT_FACTOR: f32 = 0.92;
 /// Safe-zone margin in pixels.
 pub const SAFE_ZONE_MARGIN_PX: usize = 24;
 /// Safe-zone margin ratio (0.04).
 pub const SAFE_ZONE_MARGIN_RATIO: f32 = 0.04;
-/// Document-safe inset in pixels.
-pub const DOCUMENT_SAFE_INSET_PX: usize = 12;
-/// Default camera distance (world units).
-pub const DEFAULT_CAMERA_DISTANCE: f32 = 1800.0;
-/// Scene depth step between planes.
-pub const SCENE_DEPTH_STEP: f32 = 1.0;
 /// Document canvas plane depth.
 pub const DOCUMENT_CANVAS_PLANE_Z: f32 = -100.0;
-/// Sensor height in millimetres (full-frame 36 mm).
-pub const SENSOR_HEIGHT_MM: f32 = 36.0;
 /// Interaction plane depth.
 pub const INTERACTION_PLANE_Z: f32 = 100.0;
-/// Default focal length (mm).
-pub const DEFAULT_FOCAL_LENGTH: f32 = 52.0;
 /// Camera pan bound.
 pub const CAMERA_PAN_BOUND: f32 = 600.0;
-/// Camera zoom minimum.
-pub const CAMERA_ZOOM_MIN: f32 = 1.0;
-/// Camera zoom maximum.
-pub const CAMERA_ZOOM_MAX: f32 = 3.2;
-/// Outro camera lead frames — begin pull-back before the final action ends.
-pub const OUTRO_CAMERA_LEAD_FRAMES: usize = 18;
-/// Outro camera settle frames.
-pub const OUTRO_CAMERA_SETTLE_FRAMES: usize = 54;
-/// Outro camera residual zoom retained at the overview.
-pub const OUTRO_CAMERA_RESIDUAL_ZOOM: f32 = 0.035;
-/// Outro camera residual drift cap.
-pub const OUTRO_CAMERA_DRIFT_MAX: f32 = 24.0;
-/// Camera follow-through lag in frames.
-pub const CAMERA_FOLLOW_THROUGH_FRAMES: usize = 3;
 /// Cursor follow-through lag in frames.
 pub const CURSOR_FOLLOW_THROUGH_FRAMES: usize = 2;
 /// Cursor follow-through strength (lag fraction retained).
@@ -125,8 +87,6 @@ pub const DEBUG_SAFE_AREA_LINE: [u8; 4] = [40, 220, 120, 255];
 pub const DEBUG_SAFE_AREA_GRID: [u8; 4] = [40, 150, 220, 220];
 /// Debug centre-cross colour (RGBA).
 pub const DEBUG_CENTER_CROSS: [u8; 4] = [235, 35, 45, 255];
-/// Message emitted when an output size is not positive.
-pub const OUTPUT_SIZE_ERROR: &str = "Output size must be positive";
 /// Frame-interval between progress reports while streaming.
 /// Re-homed from `render` per §5 step 4 (`PROGRESS_REPORT_INTERVAL = 10`).
 pub const PROGRESS_REPORT_INTERVAL: usize = 10;
@@ -134,8 +94,6 @@ pub const PROGRESS_REPORT_INTERVAL: usize = 10;
 /// `PERSPECTIVE_COEFF_CACHE_LIMIT = 256`).
 pub const PERSPECTIVE_COEFF_CACHE_LIMIT: usize = 256;
 
-/// Default plane center `(x, y, z)` for full-frame plane scale calculation.
-pub const DEFAULT_PLANE_CENTER: (f32, f32, f32) = (0.0, 0.0, 0.0);
 /// Outer brush cursor ring ink (RGBA).
 pub const BRUSH_INK: [u8; 4] = [255, 255, 255, 255];
 /// Inner brush cursor ring ink (RGBA).
@@ -150,5 +108,3 @@ pub const BACKGROUND_COLOR_GRAY: [u8; 4] = [38, 38, 38, 255];
 pub const DOCUMENT_VIEWPORT_OUTLINE_COLOR: [u8; 4] = [250, 190, 20, 255];
 /// Debug region outline width for `document_viewport` (px).
 pub const DOCUMENT_VIEWPORT_OUTLINE_WIDTH: usize = 6;
-/// The animation-type keys that texture-animate (brush, drag).
-pub const ANIMATED_TEXTURE_TYPES: [&str; 2] = ["brush", "drag"];

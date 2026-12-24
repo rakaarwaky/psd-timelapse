@@ -47,58 +47,6 @@ impl SceneAssemblyError {
     }
 }
 
-/// Raised when camera 3D projection, raycasting, or view frustum fails.
-#[derive(Debug, Clone, PartialEq, Eq, Error)]
-#[error("Camera projection error: {0}")]
-pub struct CameraProjectionError(pub ErrorMessage);
-
-impl CameraProjectionError {
-    /// Construct a new error with `message`.
-    #[must_use]
-    pub fn new(message: impl Into<ErrorMessage>) -> Self {
-        Self(message.into())
-    }
-}
-
-/// Raised when mockup base layers, safe-areas, or displacements fail.
-#[derive(Debug, Clone, PartialEq, Eq, Error)]
-#[error("Mockup layer error: {0}")]
-pub struct MockupLayerError(pub ErrorMessage);
-
-impl MockupLayerError {
-    /// Construct a new error with `message`.
-    #[must_use]
-    pub fn new(message: impl Into<ErrorMessage>) -> Self {
-        Self(message.into())
-    }
-}
-
-/// Raised when alpha compositing, PIL rendering, or layer blending fails.
-#[derive(Debug, Clone, PartialEq, Eq, Error)]
-#[error("Frame composition error: {0}")]
-pub struct FrameCompositionError(pub ErrorMessage);
-
-impl FrameCompositionError {
-    /// Construct a new error with `message`.
-    #[must_use]
-    pub fn new(message: impl Into<ErrorMessage>) -> Self {
-        Self(message.into())
-    }
-}
-
-/// Raised when decoded PSD root layers would exceed the scene byte budget.
-#[derive(Debug, Clone, PartialEq, Eq, Error)]
-#[error("Psd extraction budget error: {0}")]
-pub struct PsdExtractionBudgetError(pub ErrorMessage);
-
-impl PsdExtractionBudgetError {
-    /// Construct a new error with `message`.
-    #[must_use]
-    pub fn new(message: impl Into<ErrorMessage>) -> Self {
-        Self(message.into())
-    }
-}
-
 /// Unified error enum for Compositor crate operations.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum CompositorDomainError {
@@ -111,18 +59,6 @@ pub enum CompositorDomainError {
     /// Scene assembly error.
     #[error(transparent)]
     SceneAssembly(#[from] SceneAssemblyError),
-    /// Camera projection error.
-    #[error(transparent)]
-    CameraProjection(#[from] CameraProjectionError),
-    /// Mockup layer error.
-    #[error(transparent)]
-    MockupLayer(#[from] MockupLayerError),
-    /// Frame composition error.
-    #[error(transparent)]
-    FrameComposition(#[from] FrameCompositionError),
-    /// PSD extraction budget error.
-    #[error(transparent)]
-    PsdExtractionBudget(#[from] PsdExtractionBudgetError),
     /// Pipeline cancellation error.
     #[error("Pipeline cancelled: {0}")]
     PipelineCancelled(#[from] psd_shared::taxonomy_pipeline_state_error::PipelineCancelledError),

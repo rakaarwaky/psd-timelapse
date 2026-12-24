@@ -1,36 +1,69 @@
 //! Stateless Photoshop blend-mode math shared by both raster backends.
 //!
-//! Mirrors `modules/compositor/src/taxonomy_compositor_blend_vo.py`. The formula
-//! bodies are the single source of truth for the four non-normal blend modes
-//! (multiply, screen, overlay, color_burn). The GPU rasterizer's CPU-composite
-//! fallback call this so its per-channel results stay numerically identical.
+//! Mirrors `modules/compositor/src/taxonomy_compositor_blend_vo.py`. The
+//! formula bodies are the single source of truth for the four non-normal
+//! blend modes (multiply, screen, overlay, color_burn). The GPU rasterizer's
+//! CPU-composite fallback calls these so its per-channel results stay
+//! numerically identical.
 //!
-//! The home is taxonomy, not utility, for the same AES201 reason as the other
-//! stateless GL helpers: a utility may not import a sibling utility, so a
-//! shared stateless helper both backends call has no legal utility home. The
-//! formula bodies (per-channel math) live here; the GPU/GL state machinery
-//! (`glBlendFunc` factors, FBO readback, texture re-upload) stays in the
-//! renderer utility.
+//! The home is taxonomy, not utility, for the same AES201 reason as the
+//! other stateless GL helpers: a utility may not import a sibling utility,
+//! so a shared stateless helper both backends call has no legal utility
+//! home. The formula bodies (per-channel math) live here; the GPU/GL state
+//! machinery (`glBlendFunc` factors, FBO readback, texture re-upload) stays
+//! in the renderer utility.
 //!
 //! The four blend keys the compositor emits are exactly `multiply`, `screen`,
-//! `overlay`, `color_burn`. Any other string raises `ValueError`.
+//! `overlay`, `color_burn`.
 
 use image::{ImageBuffer, Rgba};
 
-/// Primary marker type grouping the compositor blend-mode helpers.
-#[derive(Debug, Default, Clone, Copy)]
-pub struct CompositorBlender;
+/// The four blend modes the compositor emits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BlendMode {
+    Multiply,
+    Screen,
+    Overlay,
+    ColorBurn,
+}
 
-/// The four blend keys the compositor emits. Any other string raises
-/// `ValueError` at dispatch — a typo like "Overlay" or "colour_burn" would
-/// silently produce color_burn with a fallback branch, which defeats the
-/// single-source-of-truth goal of this module.
-const VALID_MODES: &[&str] = &["multiply", "screen", "overlay", "color_burn"];
+impl BlendMode {
+    /// Parse a blend-mode key. Returns `Err` for any string that is not one
+    /// of the four supported modes.
+    pub fn parse(key: &str) -> Result<Self, String> {
+        match key {
+            "multiply" => Ok(Self::Multiply),
+            "screen" => Ok(Self::Screen),
+            "overlay" => Ok(Self::Overlay),
+            "color_burn" => Ok(Self::ColorBurn),
+            _ => Err(format!(
+                "Unknown blend mode {key:?}; expected one of: multiply, screen, overlay, color_burn"
+            )),
+        }
+    }
+}
+
+fn channel_overlay(base: f32, ovl: f32) -> f32 {
+    if base < 0.5 {
+        2.0 * base * ovl
+    } else {
+        1.0 - 2.0 * (1.0 - base) * (1.0 - ovl)
+    }
+}
+
+fn channel_color_burn(base: f32, ovl: f32, eps: f32) -> f32 {
+    if ovl >= 1.0 - eps {
+        base
+    } else {
+        let ratio = (1.0 - base) / (ovl + eps);
+        (1.0 - ratio).clamp(0.0, 1.0)
+    }
+}
 
 /// Blend `overlay_img` over `base_img` with a non-normal Photoshop mode.
 ///
 /// Both images must be RGBA and the same size. Enforced at runtime; a size
-/// mismatch raises `ValueError`.
+/// mismatch returns `Err`.
 ///
 /// Blend formulas (Photoshop standard, per channel, 0-1 range):
 /// - multiply:    b * s
@@ -58,13 +91,6 @@ const VALID_MODES: &[&str] = &["multiply", "screen", "overlay", "color_burn"];
 ///       out_rgb = 0
 /// ```
 ///
-/// The `Bb` formulation is used here because it is numerically stable at the
-/// `base_a == 0` boundary: `base_rgb' * base_a` collapses to
-/// `base_rgb / base_a * base_a → base_rgb * 0 = 0` with no NaN or inf, so no
-/// special-casing of the transparent-base corner is needed. The algebraically
-/// identical `s + base_a*(Bb - s)` form is the one in the W3C spec; this is
-/// the same expression with `Bb` expanded.
-///
 /// When base is fully opaque (`base_a == 1`) this reduces exactly to the
 /// simpler `out_rgb = base_rgb * (1 - src_a) + Bb * src_a`.
 /// Rounding: Rust `f32` rounding uses round-to-even; the hardware `glBlendFunc`
@@ -75,17 +101,12 @@ pub fn blend_nonnormal(
     overlay_img: &ImageBuffer<Rgba<u8>, Vec<u8>>,
     mode: &str,
 ) -> Result<ImageBuffer<Rgba<u8>, Vec<u8>>, String> {
+    let mode = BlendMode::parse(mode)?;
     if base_img.dimensions() != overlay_img.dimensions() {
         return Err(format!(
             "base_img {:?} != overlay_img {:?}",
             base_img.dimensions(),
             overlay_img.dimensions()
-        ));
-    }
-    if !VALID_MODES.contains(&mode) {
-        return Err(format!(
-            "Unknown blend mode {mode:?}; expected one of: {:?}",
-            VALID_MODES
         ));
     }
 
@@ -109,87 +130,32 @@ pub fn blend_nonnormal(
                 ovl[2] as f32 / 255.0,
             ];
 
-            let blended_rgb = match mode {
-                "multiply" => [
+            let blended_rgb: [f32; 3] = match mode {
+                BlendMode::Multiply => [
                     base_rgb[0] * ovl_rgb[0],
                     base_rgb[1] * ovl_rgb[1],
                     base_rgb[2] * ovl_rgb[2],
                 ],
-                "screen" => [
+                BlendMode::Screen => [
                     1.0 - (1.0 - base_rgb[0]) * (1.0 - ovl_rgb[0]),
                     1.0 - (1.0 - base_rgb[1]) * (1.0 - ovl_rgb[1]),
                     1.0 - (1.0 - base_rgb[2]) * (1.0 - ovl_rgb[2]),
                 ],
-                "overlay" => [
-                    if base_rgb[0] < 0.5 {
-                        2.0 * base_rgb[0] * ovl_rgb[0]
-                    } else {
-                        1.0 - 2.0 * (1.0 - base_rgb[0]) * (1.0 - ovl_rgb[0])
-                    },
-                    if base_rgb[1] < 0.5 {
-                        2.0 * base_rgb[1] * ovl_rgb[1]
-                    } else {
-                        1.0 - 2.0 * (1.0 - base_rgb[1]) * (1.0 - ovl_rgb[1])
-                    },
-                    if base_rgb[2] < 0.5 {
-                        2.0 * base_rgb[2] * ovl_rgb[2]
-                    } else {
-                        1.0 - 2.0 * (1.0 - base_rgb[2]) * (1.0 - ovl_rgb[2])
-                    },
+                BlendMode::Overlay => [
+                    channel_overlay(base_rgb[0], ovl_rgb[0]),
+                    channel_overlay(base_rgb[1], ovl_rgb[1]),
+                    channel_overlay(base_rgb[2], ovl_rgb[2]),
                 ],
-                "color_burn" => {
-                    let eps = 1e-5;
-                    [
-                        if ovl_rgb[0] >= 1.0 - eps {
-                            base_rgb[0]
-                        } else {
-                            let ratio: f32 = (1.0 - base_rgb[0]) / (ovl_rgb[0] + eps);
-                            let safe_ratio = if ratio.is_nan() { 0.0 } else { ratio };
-                            (1.0 - safe_ratio).clamp(0.0, 1.0)
-                        },
-                        if ovl_rgb[1] >= 1.0 - eps {
-                            base_rgb[1]
-                        } else {
-                            let ratio: f32 = (1.0 - base_rgb[1]) / (ovl_rgb[1] + eps);
-                            let safe_ratio = if ratio.is_nan() { 0.0 } else { ratio };
-                            (1.0 - safe_ratio).clamp(0.0, 1.0)
-                        },
-                        if ovl_rgb[2] >= 1.0 - eps {
-                            base_rgb[2]
-                        } else {
-                            let ratio: f32 = (1.0 - base_rgb[2]) / (ovl_rgb[2] + eps);
-                            let safe_ratio = if ratio.is_nan() { 0.0 } else { ratio };
-                            (1.0 - safe_ratio).clamp(0.0, 1.0)
-                        },
-                    ]
-                }
-                _ => return Err(format!("Unknown blend mode {mode:?}")),
+                BlendMode::ColorBurn => [
+                    channel_color_burn(base_rgb[0], ovl_rgb[0], 1e-5),
+                    channel_color_burn(base_rgb[1], ovl_rgb[1], 1e-5),
+                    channel_color_burn(base_rgb[2], ovl_rgb[2], 1e-5),
+                ],
             };
 
             // W3C compositing model for non-normal blends where base may be
             // partially transparent. Straight-alpha inputs; the result is
             // straight-alpha output.
-            //
-            //   t = 1 - src_a
-            //   out_a = base_a + src_a * (1 - base_a)
-            //   delta = blended - ovl_rgb
-            //   blend_eff = ovl_rgb + base_a * delta
-            //   premul = base_a * t * base_rgb + src_a * blend_eff
-            //   out_rgb = premul / out_a   (0 when out_a == 0)
-            //
-            // When base_a == 1 (opaque base):
-            //   out_a = 1 + src_a*(0) = 1
-            //   delta = blended - ovl_rgb
-            //   blend_eff = ovl_rgb + 1*(blended - ovl_rgb) = blended
-            //   premul = 1*t*base_rgb + src_a*blended = base_rgb*(1-src_a) + src_a*blended
-            //   out_rgb = premul / 1 = base_rgb*(1-src_a) + src_a*blended  ✓
-            //
-            // When base_a == 0 (fully transparent base):
-            //   out_a = 0 + src_a = src_a
-            //   delta = blended - ovl_rgb
-            //   blend_eff = ovl_rgb + 0*(...) = ovl_rgb
-            //   premul = 0*t*base_rgb + src_a*ovl_rgb = src_a*ovl_rgb
-            //   out_rgb = src_a*ovl_rgb / src_a = ovl_rgb  ✓
             let t = 1.0 - src_a;
             let out_a = base_a + src_a * (1.0 - base_a);
             let out_rgb = if out_a > 0.0 {

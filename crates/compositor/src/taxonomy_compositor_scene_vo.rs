@@ -5,18 +5,9 @@
 //! `object` slot) — here the typed `image::RgbaImage`; the `texture_path`
 //! branch stays the canonical external reference for the GPU path.
 
-use std::sync::Arc;
-
 use serde::{Deserialize, Serialize};
 
 pub use psd_shared::Vector3;
-
-/// Default plane center for full-frame camera projection (origin in scene space).
-pub const DEFAULT_PLANE_CENTER: Vector3 = Vector3 {
-    x: 0.0,
-    y: 0.0,
-    z: 0.0,
-};
 
 /// Independent scale for a scene object.
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Serialize, Deserialize)]
@@ -40,20 +31,10 @@ impl Default for Scale3 {
 }
 
 impl Scale3 {
-    /// Construct a `Scale3`.
+    /// Construct an independent scale.
     #[must_use]
-    pub const fn new(x: f32, y: f32, z: f32) -> Self {
-        Self { x, y, z }
-    }
-
-    /// Convert to a `Vector3` for matrix construction.
-    #[must_use]
-    pub const fn to_vector3(&self) -> Vector3 {
-        Vector3 {
-            x: self.x,
-            y: self.y,
-            z: self.z,
-        }
+    pub const fn new(x: f32, y: f32, z: f32) -> Scale3 {
+        Scale3 { x, y, z }
     }
 }
 
@@ -68,24 +49,6 @@ pub struct Rotation3 {
     pub z: f32,
 }
 
-impl Rotation3 {
-    /// Construct a `Rotation3`.
-    #[must_use]
-    pub const fn new(x: f32, y: f32, z: f32) -> Self {
-        Self { x, y, z }
-    }
-
-    /// Convert to a `Vector3` for matrix construction.
-    #[must_use]
-    pub const fn to_vector3(&self) -> Vector3 {
-        Vector3 {
-            x: self.x,
-            y: self.y,
-            z: self.z,
-        }
-    }
-}
-
 /// World transform applied to a scene layer before camera projection.
 #[derive(Debug, Clone, Copy, Default, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct SceneTransform {
@@ -97,68 +60,14 @@ pub struct SceneTransform {
     pub scale: Scale3,
 }
 
-impl SceneTransform {
-    /// Identity transform (origin, no rotation, unit scale).
-    #[must_use]
-    pub const fn identity() -> Self {
-        Self {
-            position: Vector3 {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0,
-            },
-            rotation: Rotation3 {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0,
-            },
-            scale: Scale3 {
-                x: 1.0,
-                y: 1.0,
-                z: 1.0,
-            },
-        }
-    }
-
-    /// Construct with the given components.
-    #[must_use]
-    pub const fn new(position: Vector3, rotation: Rotation3, scale: Scale3) -> Self {
-        Self {
-            position,
-            rotation,
-            scale,
-        }
-    }
-}
-
 /// Semantic layer categories used by the scene builder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SceneLayerKind {
     /// The document canvas plane.
     Canvas,
-    /// The photographic mockup plane.
-    Mockup,
     /// An extracted design layer plane.
     Design,
-    /// An interaction-UI plane.
-    Ui,
-    /// A cursor plane.
-    Cursor,
-}
-
-impl SceneLayerKind {
-    /// Return the canonical lowercase identifier.
-    #[must_use]
-    pub const fn as_str(&self) -> &'static str {
-        match self {
-            Self::Canvas => "canvas",
-            Self::Mockup => "mockup",
-            Self::Design => "design",
-            Self::Ui => "ui",
-            Self::Cursor => "cursor",
-        }
-    }
 }
 
 /// Independent textured plane in the compositing scene.
@@ -185,8 +94,6 @@ pub struct SceneLayer {
     /// Inline decoded pixels (the Python `image_data` slot). `Some` wins over
     /// the texture path at resolve time.
     pub image_data: Option<image::RgbaImage>,
-    /// Shared zero-copy reference to decoded pixels; checked before `image_data`.
-    pub shared_image_data: Option<Arc<image::RgbaImage>>,
 }
 
 /// Structural view of the one surface-manager method the rasterizers use.
@@ -212,19 +119,11 @@ impl Default for SceneLayer {
             mask_texture_path: None,
             visible: true,
             image_data: None,
-            shared_image_data: None,
         }
     }
 }
 
 impl SceneLayer {
-    /// Return a borrowed reference to inline or shared pixel data, if present.
-    #[must_use]
-    pub fn pixels_ref(&self) -> Option<&image::RgbaImage> {
-        self.shared_image_data
-            .as_deref()
-            .or(self.image_data.as_ref())
-    }
     /// Construct a scene layer, validating the Python invariants.
     pub fn new(
         layer_id: impl Into<String>,
@@ -249,14 +148,24 @@ impl SceneLayer {
             name,
             kind,
             texture_path: texture_path.into(),
-            transform: SceneTransform::identity(),
+            transform: SceneTransform::default(),
             opacity: 1.0,
             blend_mode: "normal".to_owned(),
             mask_texture_path: None,
             visible: true,
             image_data: None,
-            shared_image_data: None,
         })
+    }
+}
+
+impl SceneTransform {
+    /// Construct with the given components.
+    pub const fn new(position: Vector3, rotation: Rotation3, scale: Scale3) -> Self {
+        Self {
+            position,
+            rotation,
+            scale,
+        }
     }
 }
 
@@ -286,9 +195,12 @@ impl SceneFrame {
         output_size: (u32, u32),
         frame_index: u32,
     ) -> Result<Self, crate::taxonomy_compositor_error::SceneAssemblyError> {
-        if output_size.0 == 0 || output_size.1 == 0 {
+        if let Err(msg) = psd_shared::taxonomy_common_vo::validate_positive_size(
+            (output_size.0 as f32, output_size.1 as f32),
+            "Scene frame output size must be positive",
+        ) {
             return Err(crate::taxonomy_compositor_error::SceneAssemblyError::new(
-                "Scene frame output size must be positive",
+                msg,
             ));
         }
         Ok(Self {
@@ -299,7 +211,3 @@ impl SceneFrame {
         })
     }
 }
-
-/// A 4×4 matrix used by the view/projection construction. Re-exported from the
-/// warp taxonomy so scene consumers do not need a second crate path.
-pub use crate::taxonomy_compositor_warp_vo::Mat4 as ViewMatrix;
