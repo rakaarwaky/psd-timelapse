@@ -441,9 +441,7 @@ impl CapabilitiesCompositorEffectcraftImporter {
             .and_then(|v| v.as_f64())
             .unwrap_or(1920.0);
         let (fit_scale, offset_x, offset_y) =
-            crate::utility_effectcraft_runner::compute_psd_fit_transform(
-                psd_w, psd_h, 1080.0, 1920.0,
-            );
+            crate::utility_fit_transform::compute_psd_fit_transform(psd_w, psd_h, 1080.0, 1920.0);
         let imported_layer_id: u64 = active_comp
             .and_then(|v| v.get("layers"))
             .and_then(|v| v.get(layer_index))

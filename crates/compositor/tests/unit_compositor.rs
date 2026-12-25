@@ -59,7 +59,7 @@ fn compositor_timing_rejects_zero_frames() {
 
 #[test]
 fn psd_fit_transform_scales_and_centers_1500x1500_in_1080x1920() {
-    use psd_compositor::utility_effectcraft_runner::compute_psd_fit_transform;
+    use psd_compositor::utility_fit_transform::compute_psd_fit_transform;
 
     let (scale, off_x, off_y) = compute_psd_fit_transform(1500.0, 1500.0, 1080.0, 1920.0);
     assert!((scale - 0.72).abs() < 1e-6);
