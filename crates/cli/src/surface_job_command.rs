@@ -3,9 +3,14 @@
 //! AES406 Smart surface: maps CLI args to `JobRequestVO`, delegates to
 //! the job aggregate, renders results to stderr. No business logic.
 
+use std::path::PathBuf;
+
+use psd_animator::AnimatorContainer;
 use psd_job::{
-    JobContainer, taxonomy_job_request::JobRequestVO, taxonomy_job_response::JobResponseVO,
-    taxonomy_job_vo::JobId,
+    JobContainer,
+    taxonomy_job_request::JobRequestVO,
+    taxonomy_job_response::JobResponseVO,
+    taxonomy_job_vo::{JobId, JobOperationVO},
 };
 use psd_scripting::{ScriptingAggregate, ScriptingContainer, ScriptingRequestVO};
 use psd_shared::taxonomy_common_vo::{ErrorMessage, Uuid as SharedUuid};
@@ -36,6 +41,109 @@ pub fn run_job(args: &[String]) -> i32 {
             }
             let container = JobContainer::new();
             let aggregate = container.orchestrator();
+
+            // Handle `render` specially: auto-generate the `.ecproj` when
+            // missing, then delegate to the normal render verb.
+            if request.operation == JobOperationVO::Render {
+                let job_id = match request.job_id {
+                    Some(id) => id,
+                    None => {
+                        eprintln!("job error: Render request requires job_id");
+                        return 1;
+                    }
+                };
+                let format = request.render_format.clone();
+
+                // Look up job details via list request.
+                let list_request = JobRequestVO::list();
+                let list_response = match aggregate.execute(list_request) {
+                    Ok(resp) => resp,
+                    Err(err) => {
+                        eprintln!("job error: {err}");
+                        return 1;
+                    }
+                };
+                let items = if let JobResponseVO::JobList(items) = list_response {
+                    items
+                } else {
+                    eprintln!("job error: unexpected response when listing jobs");
+                    return 1;
+                };
+
+                let item = match items.iter().find(|it| it.job_id == job_id) {
+                    Some(it) => it,
+                    None => {
+                        eprintln!("job error: job {} not found", job_id);
+                        return 1;
+                    }
+                };
+
+                let input_path = PathBuf::from(&item.input_path.0);
+                let output_path = PathBuf::from(&item.output_path.0);
+
+                let work_dir = match output_path.parent() {
+                    Some(p) => p.to_path_buf(),
+                    None => {
+                        eprintln!("job error: output path has no parent directory");
+                        return 1;
+                    }
+                };
+                let ecproj_path = work_dir.join("psd-timelapse.ecproj");
+
+                if !ecproj_path.is_file() {
+                    // Generate .ecproj via compositor's prepare_scene pipeline.
+                    let scripting_container = ScriptingContainer::new();
+                    let animator_container = AnimatorContainer::new();
+
+                    let compositor_container = psd_compositor::CompositorContainer::new()
+                        .with_aggregates(
+                        std::sync::Arc::new(scripting_container.into_orchestrator())
+                            as std::sync::Arc<
+                                dyn psd_scripting::contract_scripting_aggregate::ScriptingAggregate,
+                            >,
+                        std::sync::Arc::new(animator_container.into_orchestrator())
+                            as std::sync::Arc<
+                                dyn psd_animator::contract_animator_aggregate::AnimatorAggregate,
+                            >,
+                    );
+
+                    let orchestrator = match compositor_container.orchestrator() {
+                        Some(o) => o,
+                        None => {
+                            eprintln!("job error: compositor orchestrator not available");
+                            return 1;
+                        }
+                    };
+
+                    let prepare_request =
+                        psd_compositor::taxonomy_compositor_preparation_vo::CompositorRequestVO::prepare_scene(
+                            input_path.clone(),
+                            work_dir.clone(),
+                        );
+
+                    match orchestrator.execute(prepare_request) {
+                        Ok(_) => {}
+                        Err(err) => {
+                            eprintln!("job error: compositor prepare_scene failed: {err}");
+                            return 1;
+                        }
+                    }
+                }
+
+                // Proceed with the original render request.
+                let render_request = JobRequestVO::render(job_id, format);
+                match aggregate.execute(render_request) {
+                    Ok(response) => {
+                        render_response(response);
+                        return 0;
+                    }
+                    Err(err) => {
+                        eprintln!("job error: {err}");
+                        return 1;
+                    }
+                }
+            }
+
             match aggregate.execute(request) {
                 Ok(response) => {
                     render_response(response);
