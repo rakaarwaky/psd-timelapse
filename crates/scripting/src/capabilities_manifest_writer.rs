@@ -264,6 +264,7 @@ impl CapabilitiesManifestWriter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::SourceDirection;
 
     #[test]
     fn build_layer_manifest_error_messages() {
@@ -279,22 +280,34 @@ mod tests {
             10.0,
         )
         .unwrap_err();
-        assert!(err
-            .to_string()
-            .contains("appears in the input layers slice but has no timeline actions"));
+        assert!(
+            err.to_string()
+                .contains("appears in the input layers slice but has no timeline actions")
+        );
 
         let empty: HashMap<&str, &LayerVO> = HashMap::new();
+        let action = TimelineAction {
+            layer_id: "l1".to_owned(),
+            start_time: 1.0,
+            duration: 1.0,
+            reveal_style: RevealStyleVO::None,
+            motion: None,
+            source_direction: SourceDirection::Center,
+            clip_duration: 0.0,
+        };
         let err = CapabilitiesManifestWriter::build_layer_manifest(
             "l1",
-            &[],
+            &[&action],
             &empty,
             30.0,
             1,
             10.0,
         )
         .unwrap_err();
-        assert!(err
-            .to_string()
-            .contains("missing from the input layers slice"));
+        assert!(err.to_string().contains("timeline references layer"));
+        assert!(
+            err.to_string()
+                .contains("missing from the input layers slice")
+        );
     }
 }

@@ -291,9 +291,6 @@ fn integration_generate_timeline_sorts_out_of_order_zlayers_and_clamps_negative_
 #[test]
 fn integration_manifest_writer_edge_cases_and_manifest_io_helpers() {
     let writer = CapabilitiesManifestWriter::new();
-
-    // A hand-built 2-action group for `l1` (min_start=1.0, reveal_end=4.0,
-    // clip=0.5 -> window 30..135) exercises the `actions_by_layer` fold.
     let timeline = TimelineEntity::new(
         Some(FrameRate::new(30.0)),
         Some(Duration::from_seconds(5.0)),
@@ -324,10 +321,9 @@ fn integration_manifest_writer_edge_cases_and_manifest_io_helpers() {
         .unwrap_err();
     assert!(matches!(err, ScriptingError::ScriptingManifest { .. }));
     assert!(err.to_string().contains("timeline references layer"));
-    assert!(err.to_string().contains("missing from the input layers slice"));
     assert!(
-        err.to_string().contains("layer 'l1' appears in the input layers slice but has no timeline actions"),
-        "unexpected error message: {err}"
+        err.to_string()
+            .contains("missing from the input layers slice")
     );
 
     // The layer is supplied via `&[LayerVO]` with visibility, blend mode, and mask path set
@@ -347,7 +343,6 @@ fn integration_manifest_writer_edge_cases_and_manifest_io_helpers() {
         .expect("grouped manifest");
     assert_eq!(manifest.psd_path.as_deref(), Some("fallback/doc.psd"));
     assert_eq!(manifest.layers.len(), 1);
-    // min_start=1.0 (frame 30), reveal_end=4.0, clip=0.5 -> window_end=4.5 (frame 135), dur=3.0
     assert_eq!(manifest.layers[0].visible_range, (30, 135));
     assert_eq!(manifest.layers[0].duration, 3.0);
     assert_eq!(manifest.layers[0].clip_duration, 0.5);
@@ -359,7 +354,6 @@ fn integration_manifest_writer_edge_cases_and_manifest_io_helpers() {
         Some("layer_1-mask.png".to_owned())
     );
 
-    // Canvas None omission -> canvas is None
     assert!(manifest.canvas.is_none());
 
     // Canvas Some -> CanvasVO (uses l1 so timeline actions can resolve it)
@@ -393,7 +387,6 @@ fn integration_manifest_writer_edge_cases_and_manifest_io_helpers() {
         ScriptingError::ScriptingManifest { .. }
     ));
 
-    // ScriptingManifest::from_json / from_file error handling.
     assert!(matches!(
         ScriptingManifest::from_json("{not json"),
         Err(ScriptingError::ScriptingManifest { .. })
@@ -410,7 +403,8 @@ fn integration_timeline_calculator_rejects_layer_classification_count_mismatch()
     let l1 = make_layer("L1", "l1", ZLayer::Middle);
     let err = calc.build_timeline(&[l1], &[], None).unwrap_err();
     assert!(matches!(err, ScriptingError::TimelineCalculation(_)));
-    assert!(err
-        .to_string()
-        .contains("layers (1) and classifications (0) must have the same length"));
+    assert!(
+        err.to_string()
+            .contains("layers (1) and classifications (0) must have the same length")
+    );
 }
