@@ -162,7 +162,7 @@ impl IAnimatorProtocol for AnimatorCapability {
         // Build per-frame camera keyframes by sampling `compute_frame_camera_state`
         // at every frame of the timeline. The layer image map is empty here
         // (animator does not hold pixel data); the projection utility falls back
-        // to the layer bounds centre when no pixel map is available.
+        // to each layer's manifest bounds so the camera can track animated layers.
         let manifest_layers_json = manifest_to_json_layers(manifest);
         let empty_images: LayerImageMap = HashMap::new();
         let mut animator_layers_json: HashMap<String, Value> = HashMap::new();

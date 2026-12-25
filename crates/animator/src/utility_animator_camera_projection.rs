@@ -66,9 +66,24 @@ pub fn camera_target_for_layer(
         .and_then(Value::as_str)
         .unwrap_or(clean_name)
         .to_owned();
-    let Some((bounds, _)) = layer_images.get(&layer_id) else {
-        return (scene_size.0 as f32 / 2.0, scene_size.1 as f32 / 2.0, 1.0);
-    };
+    // Prefer pixel-map bounds when present; otherwise fall back to this
+    // layer's own manifest geometry so the camera can track each animated
+    // layer even when no pixel map is available.
+    let bounds: (u32, u32, u32, u32) =
+        layer_images
+            .get(&layer_id)
+            .map(|(b, _)| *b)
+            .unwrap_or_else(|| {
+                let b = manifest_layer
+                    .get("bounds")
+                    .cloned()
+                    .unwrap_or_else(|| serde_json::json!({}));
+                let x = b.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0) as u32;
+                let y = b.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0) as u32;
+                let w = b.get("width").and_then(|v| v.as_f64()).unwrap_or(0.0) as u32;
+                let h = b.get("height").and_then(|v| v.as_f64()).unwrap_or(0.0) as u32;
+                (x, y, x + w, y + h)
+            });
     let mut center_x = (bounds.0 as f32 + bounds.2 as f32) / 2.0;
     let mut center_y = (bounds.1 as f32 + bounds.3 as f32) / 2.0;
     let layer_w = (bounds.2 - bounds.0) as f32;
@@ -331,7 +346,7 @@ pub fn compute_frame_camera_state(
     }
     let pan_scale = match outro_progress {
         Some(progress) => 1.0 - progress,
-        None => ((limited_zoom - 1.0) / 0.5).clamp(0.0, 1.0),
+        None => 1.0,
     };
     let pan_x = target_cx * pan_scale;
     let pan_y = target_cy * pan_scale;

@@ -558,31 +558,21 @@ impl CapabilitiesCompositorEffectcraftImporter {
         )
     }
 
-    /// Enable `threeD` and `motionBlur` switches on an imported layer using an
-    /// injectable EffectCraft command executor.
+    /// Enable the 3D-camera switches on an imported layer. Delegates to the
+    /// single shared `utility_effectcraft_three_d_camera` and
+    /// `utility_effectcraft_motion_blur` modules.
     pub fn enable_layer_switches_with<F>(
         layer_id: u32,
-        mut exec_fn: F,
+        exec_fn: &mut F,
     ) -> Result<(), CompositorDomainError>
     where
         F: FnMut(&str, serde_json::Value) -> Result<serde_json::Value, CompositorDomainError>,
     {
-        for switch in ["threeD", "motionBlur"] {
-            exec_fn(
-                "layer.setSwitch",
-                serde_json::json!({
-                    "layer": layer_id,
-                    "switch": switch,
-                    "value": true,
-                }),
-            )
-            .map_err(|e| {
-                CompositorDomainError::Validation(format!(
-                    "failed to enable {switch} switch on layer {layer_id}: {e}"
-                ))
-            })?;
-        }
-        Ok(())
+        crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches(
+            layer_id,
+            &mut *exec_fn,
+        )?;
+        crate::utility_effectcraft_motion_blur::enable_motion_blur_switches(layer_id, &mut *exec_fn)
     }
 
     fn enable_layer_switches(
@@ -590,7 +580,7 @@ impl CapabilitiesCompositorEffectcraftImporter {
         ecproj_path: &Path,
         layer_id: u32,
     ) -> Result<(), CompositorDomainError> {
-        Self::enable_layer_switches_with(layer_id, |cmd, params| {
+        Self::enable_layer_switches_with(layer_id, &mut |cmd, params| {
             let params_str = params.to_string();
             run_effectcraft(ecproj_path, &["exec", cmd, "--params", &params_str])
         })

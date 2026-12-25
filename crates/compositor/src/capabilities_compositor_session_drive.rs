@@ -181,13 +181,14 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
                     "EffectCraft layer.addItem returned no layer id for item {item_id}"
                 ))
             })?;
-            session.exec(
-                "layer.setSwitch",
-                json!({"layer": layer_id, "switch": "threeD", "value": true}),
+            // Enable threeD and motionBlur via the single shared modules.
+            crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches(
+                layer_id,
+                |cmd, params| session.exec(cmd, params),
             )?;
-            session.exec(
-                "layer.setSwitch",
-                json!({"layer": layer_id, "switch": "motionBlur", "value": true}),
+            crate::utility_effectcraft_motion_blur::enable_motion_blur_switches(
+                layer_id,
+                |cmd, params| session.exec(cmd, params),
             )?;
             let raw_name = &psd_layer_names[i];
             let layer_name = clean_imported_layer_name(raw_name);
@@ -307,6 +308,27 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
         // Camera: 3D camera + manifest keyframes.
         session_apply_camera_manifest(session, camera_manifest_path, fps_f64)?;
 
+        // Enforce the animator's authoritative three_d_layers list from the
+        // camera manifest. Every name in the list gets threeD + motionBlur.
+        // This covers PSD layers, brush-reveal capsule shapes, and any other
+        // layer the animator deems 3D-participating. The switch lists and exec
+        // logic live in the single shared `utility_effectcraft_three_d_camera`
+        // and `utility_effectcraft_motion_blur` modules — no other file sets
+        // these switches.
+        if let Some(three_d_names) = read_camera_manifest_three_d_layers(camera_manifest_path) {
+            for name in &three_d_names {
+                if let Some(&ec_id) = layer_mapping.get(name) {
+                    crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches(
+                        ec_id,
+                        |cmd, params| session.exec(cmd, params),
+                    )?;
+                    crate::utility_effectcraft_motion_blur::enable_motion_blur_switches(
+                        ec_id,
+                        |cmd, params| session.exec(cmd, params),
+                    )?;
+                }
+            }
+        }
         // Persist once at the end (plan d77e51ff: one save, not 39).
         session.save(ecproj_path)?;
         session.close()
@@ -314,6 +336,24 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
 }
 
 // ─── Block 3: Module Helpers ─────────────────────────────────────────────────
+
+/// Read the `three_d_layers` array from a camera-manifest file.
+///
+/// Returns `None` if the file is missing, unreadable, or malformed;
+/// returns `Some(vec)` with the layer names otherwise.
+fn read_camera_manifest_three_d_layers(path: &std::path::Path) -> Option<Vec<String>> {
+    if !path.is_file() {
+        return None;
+    }
+    let content = std::fs::read_to_string(path).ok()?;
+    let v: Value = serde_json::from_str(&content).ok()?;
+    let arr = v.get("three_d_layers")?.as_array()?;
+    Some(
+        arr.iter()
+            .filter_map(|v| v.as_str().map(String::from))
+            .collect(),
+    )
+}
 
 impl CapabilitiesCompositorEffectcraftSessionDrive {
     /// Construct the capability.
