@@ -76,7 +76,10 @@ impl IAnimatorProtocol for AnimatorCapability {
                 FrameRangeVO::new(FrameNumber::new(reveal_start), FrameNumber::new(reveal_end));
             let source_direction =
                 SourceDirectionVO::validated(&layer.source_direction).map_err(|message| {
-                    AnimatorDomainError::from(TrajectoryGenerationError::new(message))
+                    AnimatorDomainError::from(TrajectoryGenerationError::new(format!(
+                        "Invalid source direction for layer {}: {message}",
+                        layer.id
+                    )))
                 })?;
             let mut motion_keyframes: Vec<MotionKeyframeVO> = Vec::new();
             let mut brush_keyframes: Vec<BrushKeyframeVO> = Vec::new();

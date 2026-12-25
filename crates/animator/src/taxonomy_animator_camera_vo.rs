@@ -178,67 +178,6 @@ pub struct CameraTransformKeyframe {
     pub zoom: f32,
 }
 
-/// Nested `{x, y}` rotation object emitted for camera sidecar manifests.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-pub(crate) struct CameraRotationJson {
-    /// Pitch (tilt) in degrees.
-    x: f32,
-    /// Yaw in degrees.
-    y: f32,
-}
-
-/// Nested `{x, y}` pan object emitted for camera sidecar manifests.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-pub(crate) struct CameraPanJson {
-    /// Horizontal pan in scene units.
-    x: f32,
-    /// Vertical pan in scene units.
-    y: f32,
-}
-
-/// Wire form of [`CameraTransformKeyframe`] used by camera sidecar manifests.
-///
-/// The nested `rotation`/`pan` objects are derived from the struct's flat
-/// tilt/pan fields so the on-disk key names stay stable; the struct's public
-/// fields are untouched.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-pub(crate) struct CameraTransformKeyframeJson {
-    /// Frame index this pose applies to.
-    frame: usize,
-    /// World position of the camera.
-    position: Vector3,
-    /// Look-at target point.
-    target: Vector3,
-    /// Local up direction.
-    up: Vector3,
-    /// Pitch/yaw rotation in degrees.
-    rotation: CameraRotationJson,
-    /// Horizontal/vertical pan in scene units.
-    pan: CameraPanJson,
-    /// Zoom factor (distance divisor).
-    scale: f32,
-}
-
-impl From<&CameraTransformKeyframe> for CameraTransformKeyframeJson {
-    fn from(keyframe: &CameraTransformKeyframe) -> Self {
-        Self {
-            frame: keyframe.frame_index,
-            position: keyframe.position,
-            target: keyframe.target,
-            up: keyframe.up,
-            rotation: CameraRotationJson {
-                x: keyframe.tilt_x_degrees,
-                y: keyframe.tilt_y_degrees,
-            },
-            pan: CameraPanJson {
-                x: keyframe.pan_x,
-                y: keyframe.pan_y,
-            },
-            scale: keyframe.zoom,
-        }
-    }
-}
-
 impl CameraTransformKeyframe {
     /// Construct a keyframe, validating invariants.
     pub fn new(

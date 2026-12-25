@@ -353,6 +353,9 @@ pub fn world_anchor_for_output_point(
     plane_z: f32,
 ) -> Vector3 {
     let (width, height) = (output_size.0 as f32, output_size.1 as f32);
+    // `Vector3::normalize` returns the zero vector for near-zero inputs, so
+    // the length guards below detect a degenerate basis (coincident
+    // position/target or forward parallel to up).
     let forward = camera.target.sub(&camera.position).normalize();
     if forward.length() <= 1e-9 {
         return Vector3::new(camera.position.x, camera.position.y, plane_z);
@@ -375,8 +378,7 @@ pub fn world_anchor_for_output_point(
         forward.y + right.y * hx + up.y * vy,
         forward.z + right.z * hx + up.z * vy,
     );
-    let dl = ray.length();
-    if dl <= 0.0 || ray.z.abs() <= 1e-6 {
+    if ray.z.abs() <= 1e-6 {
         return Vector3::new(camera.position.x, camera.position.y, plane_z);
     }
     let ray = ray.normalize();

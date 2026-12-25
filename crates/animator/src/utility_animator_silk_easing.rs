@@ -11,8 +11,10 @@
 //!
 //! The canonical curve is built directly with
 //! `craft_ease::Easing::cubic_bezier` using control points (0.45, 0.05,
-//! 0.15, 1.0); `silk_ease` uses it with no fallback (the crate's contract is
-//! to reject non-finite inputs, and the input is clamped to 0..=1 first).
+//! 0.15, 1.0); `silk_ease` clamps its input to 0..=1 first, so the only
+//! degenerate cases are a bezier that cannot be constructed or that returns
+//! a non-finite value, and those fall back to the clamped identity
+//! `progress` (continuous, matching the clamped-identity contract).
 
 /// Tuning constants for the shared silk-ease curve. Owned here so the shared
 /// utility layer stays dependency-free on any feature crate.
@@ -42,10 +44,10 @@ pub fn silk_ease(progress: f64) -> f64 {
         return 1.0;
     }
     let Some(ease) = silk_bezier() else {
-        return 0.0;
+        return clamped;
     };
     let value = ease.apply(clamped);
-    if value.is_finite() { value } else { 0.0 }
+    if value.is_finite() { value } else { clamped }
 }
 
 /// Adapt the shared `f64` silk-ease curve to `f32` math (camera framing).

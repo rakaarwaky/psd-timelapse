@@ -51,25 +51,27 @@ impl IManifestWriterProtocol for ManifestWriter {
                 "Scripting manifest schema mismatch in {path_value}: {error}"
             )))
         })?;
-        let object = value.as_object().cloned().ok_or_else(|| {
-            AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                "Scripting manifest schema mismatch in {path_value}: root is not an object"
-            )))
-        })?;
-        let schema_error = probe_root_field(&value)
-            .or_else(|| {
-                object
-                    .get("layers")
-                    .and_then(serde_json::Value::as_array)
-                    .and_then(|layers| layers.iter().find_map(probe_layer_entry))
-            })
-            .map(|field| {
-                AnimatorDomainError::from(AnimatorManifestError::new(format!(
+        if !value.is_object() {
+            return Err(AnimatorDomainError::from(AnimatorManifestError::new(
+                format!(
+                    "Scripting manifest schema mismatch in {path_value}: root is not an object"
+                ),
+            )));
+        }
+        if let Some(field) = probe_root_field(&value) {
+            return Err(AnimatorDomainError::from(AnimatorManifestError::new(
+                format!(
                     "Scripting manifest schema mismatch in {path_value}: missing or malformed field '{field}'"
-                )))
-            });
-        if let Some(error) = schema_error {
-            return Err(error);
+                ),
+            )));
+        }
+        let layers = value.get("layers").and_then(serde_json::Value::as_array);
+        if let Some(field) = layers.and_then(|layers| layers.iter().find_map(probe_layer_entry)) {
+            return Err(AnimatorDomainError::from(AnimatorManifestError::new(
+                format!(
+                    "Scripting manifest schema mismatch in {path_value}: missing or malformed field '{field}'"
+                ),
+            )));
         }
         let manifest: ScriptingManifest = serde_json::from_value(value).map_err(|error| {
             AnimatorDomainError::from(AnimatorManifestError::new(format!(
@@ -159,8 +161,11 @@ fn probe_root_field(value: &serde_json::Value) -> Option<&'static str> {
     if is_missing_or_malformed("total_frames", serde_json::Value::is_u64) {
         return Some("total_frames");
     }
+    // `as_f64` also accepts integer JSON numbers, matching the baseline
+    // `require_f64` behavior for fields like `fps: 30`.
+    let is_number = |v: &serde_json::Value| v.as_f64().is_some();
     for field in ["fps", "duration_seconds"] {
-        if is_missing_or_malformed(field, serde_json::Value::is_f64) {
+        if is_missing_or_malformed(field, is_number) {
             return Some(field);
         }
     }
@@ -188,19 +193,25 @@ fn probe_layer_entry(layer: &serde_json::Value) -> Option<&'static str> {
     if !get("name").is_some_and(serde_json::Value::is_string) {
         return Some("name");
     }
+    if !get("bounds").is_some_and(serde_json::Value::is_object) {
+        return Some("bounds");
+    }
     if let Some(bounds) = get("bounds") {
         for key in ["x", "y", "width", "height"] {
             if !bounds.get(key).is_some_and(serde_json::Value::is_number) {
-                return Some("width");
+                return Some(key);
             }
         }
     }
-    if get("visible_range")
+    let visible_range_ok = get("visible_range")
         .and_then(serde_json::Value::as_array)
         .is_some_and(|visible_range| {
-            visible_range.len() != 2 || !visible_range.iter().all(serde_json::Value::is_i64)
-        })
-    {
+            visible_range.len() == 2
+                && visible_range
+                    .iter()
+                    .all(|value| value.is_i64() || value.is_u64())
+        });
+    if !visible_range_ok {
         return Some("visible_range");
     }
     for key in [
@@ -215,7 +226,7 @@ fn probe_layer_entry(layer: &serde_json::Value) -> Option<&'static str> {
     }
     for key in ["duration", "clip_duration"] {
         if !get(key).is_some_and(serde_json::Value::is_number) {
-            return Some("duration");
+            return Some(key);
         }
     }
     // `mask_texture_path` is optional; only an *invalid* present value is
@@ -223,8 +234,10 @@ fn probe_layer_entry(layer: &serde_json::Value) -> Option<&'static str> {
     if get("mask_texture_path").is_some_and(|v| !v.is_null() && !v.is_string()) {
         return Some("mask_texture_path");
     }
-    // A missing `blend_mode` is fine — serde supplies the field's default.
-    if get("blend_mode").is_some_and(|v| !v.is_string()) {
+    // A missing `blend_mode` is fine — `LayerManifest.blend_mode` carries a
+    // `#[serde(default)]` ("normal") plus a null-coercing deserializer, so
+    // only a non-null, non-string value is malformed.
+    if get("blend_mode").is_some_and(|v| !v.is_null() && !v.is_string()) {
         return Some("blend_mode");
     }
     None

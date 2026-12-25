@@ -10,7 +10,7 @@ use psd_shared::taxonomy_common_vo::FilePath;
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 use psd_shared::taxonomy_xdg_paths_vo::XDGPaths;
 
-use crate::taxonomy_animator_camera_vo::{CameraTransformKeyframe, CameraTransformKeyframeJson};
+use crate::taxonomy_animator_camera_vo::CameraTransformKeyframe;
 use crate::taxonomy_animator_error::{AnimatorDomainError, AnimatorManifestError};
 use crate::taxonomy_animator_vo::AnimatorManifestVO;
 use serde_json::{Map, Value, json, to_value};
@@ -21,13 +21,18 @@ pub fn camera_manifest_json(
 ) -> Result<String, AnimatorDomainError> {
     let entries: Vec<Value> = transforms
         .iter()
-        .map(|keyframe| to_value(CameraTransformKeyframeJson::from(keyframe)))
-        .collect::<Result<_, _>>()
-        .map_err(|error| {
-            AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                "failed to serialize camera manifest: {error}"
-            )))
-        })?;
+        .map(|k| {
+            json!({
+                "frame": k.frame_index,
+                "position": { "x": k.position.x, "y": k.position.y, "z": k.position.z },
+                "target": { "x": k.target.x, "y": k.target.y, "z": k.target.z },
+                "up": { "x": k.up.x, "y": k.up.y, "z": k.up.z },
+                "rotation": { "x": k.tilt_x_degrees, "y": k.tilt_y_degrees },
+                "pan": { "x": k.pan_x, "y": k.pan_y },
+                "scale": k.zoom,
+            })
+        })
+        .collect();
     let value = Value::Object(Map::from_iter([(
         "camera_keyframes".to_owned(),
         Value::Array(entries),

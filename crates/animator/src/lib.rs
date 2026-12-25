@@ -74,7 +74,7 @@ pub use taxonomy_animator_request::{AnimatorOperationVO, AnimatorRequestVO};
 pub use taxonomy_animator_response::AnimatorResponseVO;
 pub use taxonomy_animator_vo::{
     AnimatorLayerManifestVO, AnimatorManifestVO, BrushKeyframeVO, DragKeyframeVO, FrameNumber,
-    FrameRangeVO, MotionKeyframeVO, SourceDirectionVO, SourceDirectionVariant,
+    FrameRangeVO, MotionKeyframeVO, SourceDirectionVO,
 };
 pub use utility_animator_camera_projection::{
     camera_target_for_layer, compute_frame_camera_state, manifest_motion_keyframe,
