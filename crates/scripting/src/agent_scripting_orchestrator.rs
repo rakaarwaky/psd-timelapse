@@ -18,7 +18,6 @@ use crate::contract_scripting_protocol::{
 use crate::taxonomy_scripting_error::ScriptingError;
 use crate::taxonomy_scripting_request::{ScriptingOperationVO, ScriptingRequestVO};
 use crate::taxonomy_scripting_response::ScriptingResponseVO;
-use crate::taxonomy_scripting_vo::ManifestContextVO;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -124,26 +123,30 @@ impl ScriptingOrchestrator {
         &self,
         request: ScriptingRequestVO,
     ) -> Result<ScriptingResponseVO, ScriptingError> {
-        let timeline = request.timeline.ok_or_else(|| {
-            ScriptingError::invalid_request("generate_manifest requires timeline")
-        })?;
-        let mut context = request.manifest_context.ok_or_else(|| {
-            ScriptingError::invalid_request("generate_manifest requires manifest_context")
-        })?;
-        // Resolve the PSD canvas when the context does not carry one but a
-        // PSD path is available, so both the manual and orchestrated
-        // generate_manifest paths emit the same `canvas` field.
-        if context.psd_canvas.is_none()
-            && let Some(psd) = &request.psd_path
-        {
+        let layers = request
+            .layers
+            .ok_or_else(|| ScriptingError::invalid_request("generate_manifest requires layers"))?;
+        let classifications = self.layer_classifier.classify_layers(&layers)?;
+        let timeline =
+            self.timeline_calculator
+                .build_timeline(&layers, &classifications, request.config)?;
+        // Resolve the PSD canvas from the PSD path when one is supplied, so the
+        // manual and orchestrated generate_manifest paths emit the same
+        // `canvas` field.
+        let mut canvas: Option<(f64, f64)> = None;
+        if let Some(psd) = &request.psd_path {
             let info = self.psd_input.get_psd_info(psd)?;
-            context.psd_canvas = Some((info.width as f64, info.height as f64));
+            canvas = Some((info.width as f64, info.height as f64));
         }
         let fps = Some(FrameRate::new(timeline.frame_rate()));
         let psd_path_str = request.psd_path.as_ref().map(|p| p.value.as_str());
-        let manifest =
-            self.manifest_writer
-                .generate_manifest(&timeline, &context, fps, psd_path_str)?;
+        let manifest = self.manifest_writer.generate_manifest(
+            &timeline,
+            &layers,
+            canvas,
+            psd_path_str,
+            fps,
+        )?;
         let written = self.manifest_writer.create_scripting_manifest(
             &manifest,
             request.output_path.as_ref(),
@@ -177,16 +180,13 @@ impl ScriptingOrchestrator {
             self.timeline_calculator
                 .build_timeline(&layers, &classifications, request.config)?;
         emit("manifest");
-        let context = ManifestContextVO {
-            psd_canvas: Some((psd_info.width as f64, psd_info.height as f64)),
-            ..ManifestContextVO::from_layers(&layers)
-        };
         let resolved_psd_path = psd_path.value.as_str();
         let manifest = self.manifest_writer.generate_manifest(
             &timeline,
-            &context,
-            Some(FrameRate::new(timeline.frame_rate())),
+            &layers,
+            Some((psd_info.width as f64, psd_info.height as f64)),
             Some(resolved_psd_path),
+            Some(FrameRate::new(timeline.frame_rate())),
         )?;
         let written = self.manifest_writer.create_scripting_manifest(
             &manifest,

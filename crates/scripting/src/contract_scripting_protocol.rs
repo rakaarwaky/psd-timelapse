@@ -10,8 +10,8 @@ use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 use crate::taxonomy_scripting_entity::TimelineEntity;
 use crate::taxonomy_scripting_error::ScriptingError;
 use crate::taxonomy_scripting_vo::{
-    LayerClassificationVO, LayerVO, ManifestContextVO, MotionAxis, PsdInfoVO, RevealStyleVO,
-    ScriptingManifest, SourceDirection, TimelineConfigVO,
+    LayerClassificationVO, LayerVO, MotionAxis, PsdInfoVO, RevealStyleVO, ScriptingManifest,
+    SourceDirection, TimelineConfigVO,
 };
 
 /// Contract for extracting and classifying PSD layers (FR-SCRIPTING-002).
@@ -50,13 +50,14 @@ pub trait IPsdInputProtocol: Send + Sync {
 
 /// Protocol for building and writing scripting manifest artifacts (FR-SCRIPTING-004).
 pub trait IManifestWriterProtocol: Send + Sync {
-    /// Build a scripting manifest from a timeline.
+    /// Build a scripting manifest from a timeline and the layer data it animates.
     fn generate_manifest(
         &self,
         timeline: &TimelineEntity,
-        context: &ManifestContextVO,
-        fps: Option<FrameRate>,
+        layers: &[LayerVO],
+        canvas: Option<(f64, f64)>,
         psd_path: Option<&str>,
+        fps: Option<FrameRate>,
     ) -> Result<ScriptingManifest, ScriptingError>;
 
     /// Write the scripting manifest file to disk and return its written path.

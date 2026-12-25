@@ -7,12 +7,12 @@ use std::sync::{Arc, Mutex};
 use psd_scripting::{
     CapabilitiesLayerClassifier, CapabilitiesManifestWriter, CapabilitiesTimelineCalculator,
     ILayerClassifierProtocol, IManifestWriterProtocol, ITimelineCalculatorProtocol,
-    LayerClassificationVO, LayerId, LayerVO, ManifestContextVO, MotionAxis, RevealStyleVO,
-    ScriptingAggregate, ScriptingContainer, ScriptingError, ScriptingManifest,
-    ScriptingOperationVO, ScriptingRequestVO, SourceDirection, StageProgressCallback,
-    TimelineAction, TimelineConfigVO, TimelineEntity, ZLayer,
+    LayerClassificationVO, LayerId, LayerVO, MotionAxis, RevealStyleVO, ScriptingAggregate,
+    ScriptingContainer, ScriptingError, ScriptingManifest, ScriptingOperationVO,
+    ScriptingRequestVO, SourceDirection, StageProgressCallback, TimelineAction, TimelineConfigVO,
+    TimelineEntity, ZLayer,
 };
-use psd_shared::taxonomy_common_vo::{BlendMode, Bounds, Duration, FrameRate, Opacity, Rect2D};
+use psd_shared::taxonomy_common_vo::{BlendMode, Bounds, Duration, FrameRate, Opacity};
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 
 fn fixture_vo(name: &str) -> PsdFilePathVO {
@@ -81,28 +81,21 @@ fn integration_aggregate_executes_all_six_operations() {
     let timeline = timeline_resp.timeline.expect("timeline");
     assert_eq!(timeline.actions().len(), 3);
 
-    // 5. GenerateManifest with full ManifestContextVO (preserving names, visibility, blend modes, masks)
+    // 5. GenerateManifest from mutated layer data (preserving names, visibility,
+    //    blend modes, masks) — pass the mutated `&[LayerVO]` directly.
     let dir = tempfile::tempdir().expect("tempdir");
     let out_file = dir.path().join("manual-manifest.json");
-    let mut ctx = ManifestContextVO::from_layers(&layers);
-    if let Some(vis) = ctx.visibility.as_mut() {
-        vis.insert(layers[0].layer_id.value.clone(), false);
-    }
-    if let Some(blends) = ctx.blend_modes.as_mut() {
-        blends.insert(layers[0].layer_id.value.clone(), "multiply".to_owned());
-    }
-    if let Some(masks) = ctx.mask_paths.as_mut() {
-        masks.insert(
-            layers[0].layer_id.value.clone(),
-            "layer_1-mask.png".to_owned(),
-        );
-    }
+    let mut mutated_layers = layers.clone();
+    mutated_layers[0].is_visible = false;
+    mutated_layers[0].blend_mode = BlendMode::Multiply;
+    mutated_layers[0].mask_texture_path = Some("layer_1-mask.png".to_owned());
     let manifest_resp = orchestrator
-        .execute(
-            ScriptingRequestVO::generate_manifest(timeline, ctx)
-                .with_output_path(ManifestPathVO::new(out_file.to_string_lossy().into_owned()))
-                .with_psd_path(psd.clone()),
-        )
+        .execute(ScriptingRequestVO::generate_manifest(
+            mutated_layers,
+            Some(TimelineConfigVO::default()),
+            Some(ManifestPathVO::new(out_file.to_string_lossy().into_owned())),
+            Some(psd.clone()),
+        ))
         .expect("manifest");
     let manual_path = manifest_resp.manifest_path.expect("path");
     let manual_manifest = ScriptingManifest::from_file(&manual_path.value).expect("read manifest");
@@ -384,7 +377,8 @@ fn integration_generate_timeline_sorts_out_of_order_zlayers_and_clamps_negative_
 fn integration_manifest_writer_edge_cases_and_manifest_io_helpers() {
     let writer = CapabilitiesManifestWriter::new();
 
-    // Missing layer_bounds returns ScriptingError::ScriptingManifest.
+    // A hand-built 2-action group for `l1` (min_start=1.0, reveal_end=4.0,
+    // clip=0.5 -> window 30..135) exercises the `actions_by_layer` fold.
     let timeline = TimelineEntity::new(
         Some(FrameRate::new(30.0)),
         Some(Duration::from_seconds(5.0)),
@@ -409,29 +403,23 @@ fn integration_manifest_writer_edge_cases_and_manifest_io_helpers() {
             },
         ],
     );
+
+    // Missing layer entry returns ScriptingError::ScriptingManifest.
     let err = writer
-        .generate_manifest(&timeline, &ManifestContextVO::default(), None, None)
+        .generate_manifest(&timeline, &[], None, None, None)
         .unwrap_err();
     assert!(matches!(err, ScriptingError::ScriptingManifest { .. }));
 
-    // Multi-action grouping per layer_id + context.psd_path fallback when psd_path arg is None.
-    let mut bounds = HashMap::new();
-    bounds.insert(
-        "l1".to_owned(),
-        Rect2D {
-            x: 0.0,
-            y: 0.0,
-            width: 50.0,
-            height: 50.0,
-        },
-    );
-    let ctx = ManifestContextVO {
-        psd_path: Some("fallback/doc.psd".to_owned()),
-        layer_bounds: bounds,
-        ..ManifestContextVO::default()
-    };
+    // The matching layer supplied via `&[LayerVO]` + `psd_path` argument.
+    let l1 = make_layer("L1", "l1", ZLayer::Middle);
     let manifest = writer
-        .generate_manifest(&timeline, &ctx, Some(FrameRate::new(30.0)), None)
+        .generate_manifest(
+            &timeline,
+            std::slice::from_ref(&l1),
+            None,
+            Some("fallback/doc.psd"),
+            Some(FrameRate::new(30.0)),
+        )
         .expect("grouped manifest");
     assert_eq!(manifest.psd_path.as_deref(), Some("fallback/doc.psd"));
     assert_eq!(manifest.layers.len(), 1);

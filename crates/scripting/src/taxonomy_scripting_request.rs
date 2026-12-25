@@ -7,9 +7,7 @@ use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 use serde::{Deserialize, Serialize};
 
 use crate::taxonomy_scripting_entity::TimelineEntity;
-use crate::taxonomy_scripting_vo::{
-    LayerVO, ManifestContextVO, StageProgressCallback, TimelineConfigVO,
-};
+use crate::taxonomy_scripting_vo::{LayerVO, StageProgressCallback, TimelineConfigVO};
 /// Request verbs the Scripting aggregate dispatches on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -42,8 +40,6 @@ pub struct ScriptingRequestVO {
     pub config: Option<TimelineConfigVO>,
     /// Optional timeline entity.
     pub timeline: Option<TimelineEntity>,
-    /// Optional full manifest context (names, visibility, bounds, blend modes, mask paths).
-    pub manifest_context: Option<ManifestContextVO>,
     /// Optional output manifest path.
     pub output_path: Option<ManifestPathVO>,
     /// Optional stage progress callback.
@@ -100,16 +96,21 @@ impl ScriptingRequestVO {
         }
     }
 
-    /// Build a `GenerateManifest` request for `timeline` and `manifest_context`.
+    /// Build a `GenerateManifest` request from hand-supplied `layers` (run through
+    /// classify -> timeline internally), optional `config`, `output_path`, and `psd_path`.
     #[must_use]
     pub fn generate_manifest(
-        timeline: TimelineEntity,
-        manifest_context: ManifestContextVO,
+        layers: Vec<LayerVO>,
+        config: Option<TimelineConfigVO>,
+        output_path: Option<ManifestPathVO>,
+        psd_path: Option<PsdFilePathVO>,
     ) -> Self {
         Self {
             operation: ScriptingOperationVO::GenerateManifest,
-            timeline: Some(timeline),
-            manifest_context: Some(manifest_context),
+            layers: Some(layers),
+            config,
+            output_path,
+            psd_path,
             ..Self::default()
         }
     }

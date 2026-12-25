@@ -3,8 +3,8 @@
 use std::path::PathBuf;
 
 use psd_scripting::{
-    ManifestContextVO, RevealStyleVO, ScriptingAggregate, ScriptingContainer, ScriptingError,
-    ScriptingManifest, ScriptingRequestVO,
+    RevealStyleVO, ScriptingAggregate, ScriptingContainer, ScriptingError, ScriptingManifest,
+    ScriptingRequestVO,
 };
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 
@@ -54,15 +54,15 @@ fn e2e_scripting_full_request_lifecycle() {
 
     let dir = tempfile::tempdir().expect("tempdir");
     let manual_out = dir.path().join("e2e-manual.json");
-    let ctx = ManifestContextVO::from_layers(&layers);
     let manual_path = orchestrator
-        .execute(
-            ScriptingRequestVO::generate_manifest(timeline, ctx)
-                .with_output_path(ManifestPathVO::new(
-                    manual_out.to_string_lossy().into_owned(),
-                ))
-                .with_psd_path(psd.clone()),
-        )
+        .execute(ScriptingRequestVO::generate_manifest(
+            layers,
+            None,
+            Some(ManifestPathVO::new(
+                manual_out.to_string_lossy().into_owned(),
+            )),
+            Some(psd.clone()),
+        ))
         .expect("generate_manifest")
         .manifest_path
         .expect("manifest_path");

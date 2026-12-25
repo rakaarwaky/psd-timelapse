@@ -1,6 +1,5 @@
 //! Combined Scripting Taxonomy Value Objects.
 
-use std::collections::HashMap;
 use std::fmt;
 use std::fs;
 use std::path::Path;
@@ -286,75 +285,6 @@ pub struct TimelineAction {
     pub source_direction: SourceDirection,
     /// Post-reveal silhouette clip phase in seconds.
     pub clip_duration: f64,
-}
-
-/// Resolved timing and naming context for building one scripting manifest.
-///
-/// Note: `fps`, `total_frames`, and `total_duration` were previously written into
-/// this struct by the manifest writer from the timeline/target FrameRate; they are
-/// now removed — callers only need to populate `layer_bounds` and the optional layer
-/// metadata maps (or build one via [`ManifestContextVO::from_layers`]).
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct ManifestContextVO {
-    /// Optional source PSD path string (used as fallback if `psd_path` arg is `None`).
-    pub psd_path: Option<String>,
-    /// Optional layer-id -> display-name map.
-    pub names: Option<HashMap<String, String>>,
-    /// Optional layer-id -> visibility map.
-    pub visibility: Option<HashMap<String, bool>>,
-    /// Layer-id -> content bounds map.
-    pub layer_bounds: HashMap<String, Rect2D>,
-    /// Optional layer-id -> blend mode string map.
-    pub blend_modes: Option<HashMap<String, String>>,
-    /// Optional layer-id -> sidecar mask filename map.
-    pub mask_paths: Option<HashMap<String, String>>,
-    /// PSD document canvas size (width, height) in pixels, if known.
-    /// Written into the manifest's `canvas` field so downstream consumers
-    /// (the compositor's fit-transform fallback) can compute the same
-    /// PSD-to-comp scaling the importer actually used.
-    pub psd_canvas: Option<(f64, f64)>,
-}
-
-impl ManifestContextVO {
-    /// Build a `ManifestContextVO` populated with names, bounds, visibility,
-    /// blend modes, and mask paths from parsed `layers`.
-    #[must_use]
-    pub fn from_layers(layers: &[LayerVO]) -> Self {
-        let mut names = HashMap::with_capacity(layers.len());
-        let mut layer_bounds = HashMap::with_capacity(layers.len());
-        let mut visibility = HashMap::with_capacity(layers.len());
-        let mut blend_modes = HashMap::with_capacity(layers.len());
-        let mut mask_paths = HashMap::new();
-
-        for layer in layers {
-            let id = layer.layer_id.value.clone();
-            names.insert(id.clone(), layer.display_name().to_owned());
-            layer_bounds.insert(
-                id.clone(),
-                Rect2D {
-                    x: layer.bounds.x,
-                    y: layer.bounds.y,
-                    width: layer.bounds.width,
-                    height: layer.bounds.height,
-                },
-            );
-            visibility.insert(id.clone(), layer.is_visible);
-            blend_modes.insert(id.clone(), layer.blend_mode.as_str().to_owned());
-            if let Some(mask_path) = &layer.mask_texture_path {
-                mask_paths.insert(id, mask_path.clone());
-            }
-        }
-
-        Self {
-            psd_path: None,
-            names: Some(names),
-            visibility: Some(visibility),
-            layer_bounds,
-            blend_modes: Some(blend_modes),
-            mask_paths: Some(mask_paths),
-            psd_canvas: None,
-        }
-    }
 }
 
 /// Stage progress callback wrapper for `ScriptingRequestVO`.
