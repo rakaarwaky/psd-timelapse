@@ -45,8 +45,210 @@ pub trait ICompositorProtocol: Send + Sync {
     ) -> Result<CompositedSceneVO, CompositorDomainError>;
 }
 
-/// EffectCraft session: run the full preparation pipeline over an
-/// already-connected persistent session.
+// ─── EffectCraft capability protocols (Phase 2) ───────────────────────────────
+//
+// The EffectCraft execution contract lives in the compositor crate: the
+// orchestrator dispatches per-stage verbs to these seams, and the compositor
+// implementation shells out to `effectcraft-cli` (v0.26.0). Each call loads
+// and persists the same `.ecproj` because every `effectcraft-cli exec` runs as
+// a fresh process.
+
+/// EffectCraft composition setup: create `.ecproj` and a vertical comp.
+pub trait ICompositorEffectcraftSetupProtocol: Send + Sync {
+    /// Create a new EffectCraft project and a 1080×1920 composition.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails or the
+    /// manifest values are invalid.
+    fn create_effectcraft_comp(
+        &self,
+        ecproj_path: &std::path::Path,
+        fps: u32,
+        duration_sec: f64,
+        psd_path: &std::path::Path,
+    ) -> Result<(), CompositorDomainError>;
+
+    /// Persist the active EffectCraft composition to disk.
+    ///
+    /// Invokes `file.save` on `effectcraft-cli`, writing the current
+    /// in-memory project state back to `ecproj_path` so that the
+    /// composition is fully saved before the runner hands off to the
+    /// renderer.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
+    fn save_project(&self, ecproj_path: &std::path::Path) -> Result<(), CompositorDomainError>;
+}
+
+/// EffectCraft media importer: import PSD layers and reusable overlay assets.
+pub trait ICompositorEffectcraftImporterProtocol: Send + Sync {
+    /// Import a media file into the active composition and return its item id.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the import fails.
+    fn import_media(
+        &self,
+        ecproj_path: &std::path::Path,
+        media_path: &std::path::Path,
+        import_as: &str,
+        add_to_comp: bool,
+    ) -> Result<u32, CompositorDomainError>;
+
+    /// Import shared overlay assets (brush.png, cursor.png) by name.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when any import fails.
+    fn import_shared_assets(
+        &self,
+        ecproj_path: &std::path::Path,
+        assets_dir: &std::path::Path,
+    ) -> Result<std::collections::HashMap<String, u32>, CompositorDomainError>;
+
+    /// Import PSD layers plus shared overlay assets in one call.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when any import fails.
+    fn import_psd_with_shared_assets(
+        &self,
+        ecproj_path: &std::path::Path,
+        psd_path: &std::path::Path,
+        assets_dir: &std::path::Path,
+    ) -> Result<std::collections::HashMap<String, u32>, CompositorDomainError>;
+
+    /// Import a PSD as individual layer-sized items, add them to the active
+    /// composition, and return a mapping from layer name to EffectCraft item id.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the import or layer inspection fails.
+    fn import_psd_layers(
+        &self,
+        ecproj_path: &std::path::Path,
+        psd_path: &std::path::Path,
+    ) -> Result<std::collections::HashMap<String, u32>, CompositorDomainError>;
+
+    /// Read the imported PSD composition's width/height (the size EffectCraft
+    /// created when the PSD was imported as `compositionLayerSizes`).
+    ///
+    /// The importer places footage layers into the 1080×1920 main comp using
+    /// `compute_psd_fit_transform(imported_w, imported_h, 1080, 1920)` — that
+    /// same fit is what every other placed element (brush stroke, drag path,
+    /// mask-reveal capsule) must use to land in the same comp space.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when `effectcraft-cli info` cannot be
+    /// run or the project carries no non-main composition.
+    fn imported_comp_size(
+        &self,
+        ecproj_path: &std::path::Path,
+    ) -> Result<(f64, f64), CompositorDomainError>;
+}
+
+/// EffectCraft timeline: set layer in/out points.
+pub trait ICompositorEffectcraftTimelineProtocol: Send + Sync {
+    /// Apply layer timeline (in/out points) for one layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
+    fn apply_timeline(
+        &self,
+        ecproj_path: &std::path::Path,
+        layer: crate::taxonomy_compositor_vo::LayerTarget<'_>,
+        start_sec: f64,
+        end_sec: f64,
+        total_duration: f64,
+    ) -> Result<(), CompositorDomainError>;
+}
+
+/// EffectCraft drag keyframe: apply drag-manifest.json keyframes to layers.
+pub trait ICompositorEffectcraftDragKeyframeProtocol: Send + Sync {
+    /// Apply all drag keyframes from drag-manifest.json.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the manifest is invalid or
+    /// a CLI invocation fails.
+    fn apply_drag_keyframes(
+        &self,
+        ecproj_path: &std::path::Path,
+        importer: &dyn ICompositorEffectcraftImporterProtocol,
+        layer_mapping: &std::collections::HashMap<String, u32>,
+        manifest_path: &std::path::Path,
+        fps: f64,
+        fit_transform: (f64, f64, f64),
+    ) -> Result<std::collections::HashMap<String, u32>, CompositorDomainError>;
+}
+
+/// EffectCraft brush keyframe: apply brush-manifest.json keyframes to the
+/// brush overlay layer.
+pub trait ICompositorEffectcraftBrushKeyframeProtocol: Send + Sync {
+    /// Apply brush keyframes from brush-manifest.json to the brush overlay layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the manifest is invalid or a
+    /// CLI invocation fails.
+    fn apply_brush_keyframes(
+        &self,
+        ecproj_path: &std::path::Path,
+        importer: &dyn ICompositorEffectcraftImporterProtocol,
+        manifest_path: &std::path::Path,
+        fps: f64,
+        fit_transform: (f64, f64, f64),
+        cross_axes: &std::collections::HashMap<String, f64>,
+    ) -> Result<u32, CompositorDomainError>;
+}
+
+/// EffectCraft camera: create a 3D camera and apply camera keyframes.
+pub trait ICompositorEffectcraftCameraProtocol: Send + Sync {
+    /// Create a 3D camera in the active composition and return its layer id.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
+    fn add_camera(&self, ecproj_path: &std::path::Path) -> Result<LayerId, CompositorDomainError>;
+
+    /// Apply one camera keyframe (position/orientation/zoom).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
+    fn apply_camera_keyframe(
+        &self,
+        ecproj_path: &std::path::Path,
+        layer: crate::taxonomy_compositor_vo::LayerTarget<'_>,
+        prop_path: &str,
+        time_sec: f64,
+        value: [f64; 3],
+    ) -> Result<(), CompositorDomainError>;
+
+    /// Apply every keyframe entry in `camera-manifest.json` to a camera layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the manifest is invalid or a CLI
+    /// invocation fails.
+    fn apply_camera_keyframes_from_manifest(
+        &self,
+        ecproj_path: &std::path::Path,
+        camera_layer_id: LayerId,
+        manifest_path: &std::path::Path,
+        fps: f64,
+    ) -> Result<usize, CompositorDomainError>;
+}
+
+/// Persistent EffectCraft session seam.
+///
+/// Signature types are taxonomy-only (`EffectcraftTransportConfig` VO,
+/// `CompositorDomainError`, `serde_json::Value`, `std::path::Path`) —
+/// no capabilities imports, keeping AES201 row 6 clean.
 pub trait ICompositorEffectcraftSessionProtocol: Send {
     /// Connect a session, resolving the transport from `config`.
     ///
@@ -89,11 +291,15 @@ pub trait ICompositorEffectcraftSessionProtocol: Send {
 
     /// Import the shared brush overlay asset and enable its 3D / motion-blur
     /// switches; returns the created layer id.
-    fn import_brush_overlay(&mut self) -> Result<crate::taxonomy_compositor_vo::LayerId, CompositorDomainError>;
+    fn import_brush_overlay(
+        &mut self,
+    ) -> Result<crate::taxonomy_compositor_vo::LayerId, CompositorDomainError>;
 
     /// Import the shared cursor overlay asset (`cursor.png`) and enable its
     /// 3D / motion-blur switches; returns the created layer id.
-    fn import_cursor_overlay(&mut self) -> Result<crate::taxonomy_compositor_vo::LayerId, CompositorDomainError>;
+    fn import_cursor_overlay(
+        &mut self,
+    ) -> Result<crate::taxonomy_compositor_vo::LayerId, CompositorDomainError>;
 }
 
 /// EffectCraft session drive: run the full preparation pipeline over an
@@ -112,6 +318,7 @@ pub trait ICompositorEffectcraftSessionDriveProtocol: Send + Sync {
         cancel_check: &dyn Fn() -> Result<(), CompositorDomainError>,
         mask_reveal: &dyn ICompositorEffectcraftMaskRevealProtocol,
         params: SessionPreparationParams<'_>,
+        is_fake: bool,
     ) -> Result<(), CompositorDomainError>;
 }
 
