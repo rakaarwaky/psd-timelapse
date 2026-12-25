@@ -444,6 +444,24 @@ impl fmt::Debug for StageProgressCallback {
     }
 }
 
+const fn default_layer_visible() -> bool {
+    true
+}
+
+fn default_layer_blend_mode() -> String {
+    "normal".to_owned()
+}
+
+fn deserialize_blend_mode<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value: Option<String> = Option::deserialize(deserializer)?;
+    Ok(value
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(default_layer_blend_mode))
+}
+
 /// Individual layer manifest entry within a [`ScriptingManifest`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LayerManifest {
@@ -454,6 +472,7 @@ pub struct LayerManifest {
     /// Tight content bounds in document coordinates.
     pub bounds: Rect2D,
     /// PSD visibility eye-toggle state.
+    #[serde(default = "default_layer_visible")]
     pub visible: bool,
     /// Filesystem-safe relative sequence folder (e.g. `"layer_1/"`).
     pub sequence_folder: String,
@@ -461,7 +480,7 @@ pub struct LayerManifest {
     pub animation_type: String,
     /// Motion axis (`""`, `"horizontal"`, `"vertical"`, `"diagonal"`).
     pub motion: String,
-    /// Semantic source direction (`"center"`, `"top"`, `"bottom"`, `"left"`, `"right"`, etc.).
+    /// Semantic source direction (`"top"`, `"bottom"`, `"left"`, `"right"`, `"center"`, `"top-left"`, `"top-right"`, `"bottom-left"`, `"bottom-right"`).
     pub source_direction: String,
     /// Inclusive-start / exclusive-end frame range `[start_frame, end_frame]`.
     pub visible_range: (u64, u64),
@@ -470,6 +489,10 @@ pub struct LayerManifest {
     /// Post-reveal silhouette clip duration in seconds (rounded to 3 decimal places).
     pub clip_duration: f64,
     /// Canonical snake_case blend mode string.
+    #[serde(
+        default = "default_layer_blend_mode",
+        deserialize_with = "deserialize_blend_mode"
+    )]
     pub blend_mode: String,
     /// Optional sidecar mask filename for FX layers with real masks.
     pub mask_texture_path: Option<String>,

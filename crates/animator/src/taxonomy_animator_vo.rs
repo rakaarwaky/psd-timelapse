@@ -111,58 +111,30 @@ impl DragKeyframeVO {
     }
 }
 
-/// Validated source edge for deterministic layer entrance.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct SourceDirectionVO {
-    pub value: String,
+/// One of the 9 known source directions for deterministic layer entrance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SourceDirectionVariant {
+    /// Enter from the top edge.
+    Top,
+    /// Enter from the bottom edge.
+    Bottom,
+    /// Enter from the left edge.
+    Left,
+    /// Enter from the right edge.
+    Right,
+    /// Start at the center (no travel).
+    Center,
+    /// Enter from the top-left corner.
+    TopLeft,
+    /// Enter from the top-right corner.
+    TopRight,
+    /// Enter from the bottom-left corner.
+    BottomLeft,
+    /// Enter from the bottom-right corner.
+    BottomRight,
 }
 
-impl SourceDirectionVO {
-    #[must_use]
-    pub fn new(value: impl Into<String>) -> Self {
-        Self {
-            value: value.into(),
-        }
-    }
-
-    /// Construct after validating against `VALID_DIRECTIONS`.
-    ///
-    /// Raises `ValueError`-equivalent (the Python source raises
-    /// `ValueError` in `__post_init__`) via `Err` for unknown edges so
-    /// downstream geometry can fall back to a sanitized linear path instead
-    /// of silently treating every invalid direction as `center` (review S1).
-    pub fn try_new(value: impl Into<String>) -> Result<Self, String> {
-        let instance = Self::new(value);
-        instance.validate()?;
-        Ok(instance)
-    }
-
-    /// Expose the known entrance edges for parameterized tests (review S5).
-    #[must_use]
-    pub fn valid_directions() -> &'static [&'static str] {
-        VALID_DIRECTIONS
-    }
-}
-
-impl fmt::Display for SourceDirectionVO {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.value)
-    }
-}
-
-impl From<&str> for SourceDirectionVO {
-    fn from(value: &str) -> Self {
-        Self::new(value)
-    }
-}
-
-impl From<String> for SourceDirectionVO {
-    fn from(value: String) -> Self {
-        Self::new(value)
-    }
-}
-
-const VALID_DIRECTIONS: &[&str] = &[
+const VALID_DIRECTIONS: [&str; 9] = [
     "top",
     "bottom",
     "left",
@@ -174,13 +146,101 @@ const VALID_DIRECTIONS: &[&str] = &[
     "bottom-right",
 ];
 
-impl SourceDirectionVO {
-    pub fn validate(&self) -> Result<(), String> {
-        if VALID_DIRECTIONS.contains(&self.value.as_str()) {
-            Ok(())
-        } else {
-            Err(format!("Invalid source direction: {}", self.value))
+impl SourceDirectionVariant {
+    /// The kebab-case wire label for this variant, matching the historical
+    /// `SourceDirectionVO` string vocabulary.
+    #[must_use]
+    pub const fn to_kebab_str(self) -> &'static str {
+        match self {
+            Self::Top => VALID_DIRECTIONS[0],
+            Self::Bottom => VALID_DIRECTIONS[1],
+            Self::Left => VALID_DIRECTIONS[2],
+            Self::Right => VALID_DIRECTIONS[3],
+            Self::Center => VALID_DIRECTIONS[4],
+            Self::TopLeft => VALID_DIRECTIONS[5],
+            Self::TopRight => VALID_DIRECTIONS[6],
+            Self::BottomLeft => VALID_DIRECTIONS[7],
+            Self::BottomRight => VALID_DIRECTIONS[8],
         }
+    }
+}
+
+fn match_direction_label(label: &str) -> Option<SourceDirectionVariant> {
+    match label {
+        "top" => Some(SourceDirectionVariant::Top),
+        "bottom" => Some(SourceDirectionVariant::Bottom),
+        "left" => Some(SourceDirectionVariant::Left),
+        "right" => Some(SourceDirectionVariant::Right),
+        "center" => Some(SourceDirectionVariant::Center),
+        "top-left" => Some(SourceDirectionVariant::TopLeft),
+        "top-right" => Some(SourceDirectionVariant::TopRight),
+        "bottom-left" => Some(SourceDirectionVariant::BottomLeft),
+        "bottom-right" => Some(SourceDirectionVariant::BottomRight),
+        _ => None,
+    }
+}
+
+/// Parse a raw direction string into the validated 9-variant enum.
+///
+/// # Errors
+///
+/// Returns `Err(message)` when the trimmed, case-folded input is not one of
+/// the 9 known source direction labels.
+pub fn parse_source_direction(value: &str) -> Result<SourceDirectionVariant, String> {
+    let trimmed = value.trim();
+    if let Some(variant) = match_direction_label(trimmed) {
+        return Ok(variant);
+    }
+    if trimmed.bytes().any(|b| b.is_ascii_uppercase()) {
+        let lower = trimmed.to_ascii_lowercase();
+        if let Some(variant) = match_direction_label(&lower) {
+            return Ok(variant);
+        }
+    }
+    Err(format!(
+        "Invalid source direction: {value} (expected one of {})",
+        VALID_DIRECTIONS.join(", ")
+    ))
+}
+
+/// Validated source edge for deterministic layer entrance.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct SourceDirectionVO {
+    pub value: String,
+}
+
+impl SourceDirectionVO {
+    /// Construct without validating or normalizing the input string.
+    ///
+    /// Prefer [`Self::validated`] for untrusted manifest inputs so unknown
+    /// directions fail early instead of falling back to `"center"`.
+    #[must_use]
+    pub fn new(value: impl Into<String>) -> Self {
+        Self {
+            value: value.into(),
+        }
+    }
+
+    /// Construct after validating and trim+lowercase normalizing against the
+    /// 9 known source directions.
+    ///
+    /// Unknown labels produce `Err` instead of silently falling back to
+    /// `"center"`.
+    pub fn validated(value: &str) -> Result<Self, String> {
+        let variant = parse_source_direction(value)?;
+        Ok(Self::new(variant.to_kebab_str()))
+    }
+
+    /// Expose the known entrance edges for parameterized tests (review S5).
+    #[must_use]
+    pub fn valid_directions() -> &'static [&'static str] {
+        &VALID_DIRECTIONS
+    }
+}
+
+impl fmt::Display for SourceDirectionVO {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.value)
     }
 }
 
