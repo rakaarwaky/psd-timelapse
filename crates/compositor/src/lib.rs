@@ -25,8 +25,11 @@ pub mod taxonomy_compositor_blend_vo;
 pub mod taxonomy_compositor_cache_vo;
 pub mod taxonomy_compositor_constant;
 pub mod taxonomy_compositor_error;
+pub mod taxonomy_compositor_preparation_vo;
 pub mod taxonomy_compositor_scene_vo;
 pub mod taxonomy_compositor_vo;
+pub mod taxonomy_compositor_warp_vo;
+pub mod taxonomy_design_mockup_vo;
 pub mod taxonomy_effectcraft_keyframes_vo;
 pub mod utility_effectcraft_runner;
 pub mod utility_effectcraft_transport;
@@ -49,13 +52,22 @@ pub use taxonomy_compositor_blend_vo::blend_nonnormal;
 pub use taxonomy_compositor_cache_vo::ByteBoundedLru;
 pub use taxonomy_compositor_constant::PROGRESS_REPORT_INTERVAL;
 pub use taxonomy_compositor_error::{
-    CompositorDomainError, CompositorError, RunReservationError, SceneAssemblyError,
+    CameraProjectionError, CompositorDomainError, CompositorError, FrameCompositionError,
+    MockupLayerError, PsdExtractionBudgetError, RunReservationError, SceneAssemblyError,
+};
+pub use taxonomy_compositor_preparation_vo::ProgressCallback;
+pub use taxonomy_compositor_preparation_vo::{
+    CompositorManifestsVO, CompositorOperationVO, CompositorRequestVO, CompositorResponseVO,
+    CompositorRunPathsVO, CompositorTimingVO, SceneLayoutVO,
 };
 pub use taxonomy_compositor_scene_vo::{
     CameraState, Scale3, SceneFrame, SceneLayer, SceneLayerKind, SceneTransform,
     SurfaceImageResolver, Vector3,
 };
 pub use taxonomy_compositor_vo::{
-    CanvasRect, CompositedSceneVO, CompositorOperationVO, CompositorRequestVO,
-    CompositorResponseVO, ProgressCallback, ScreenSpaceTransform,
+    CameraMotion, CameraTimeline, CanvasMapping, CanvasRect, CompositedSceneVO,
+    InteractionFrameContext, InteractionSpriteVO, LayerName, RootLayerRecord, ScreenSpaceTransform,
+};
+pub use taxonomy_compositor_warp_vo::{
+    find_perspective_coeffs, layer_bounding_box, layer_model_matrix, look_at, project_layer_corners,
 };

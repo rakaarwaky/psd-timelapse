@@ -9,7 +9,7 @@ Last Updated: 2026-12-13
 
 Ported `modules/compositor` into `crates/compositor` (`psd-compositor`, L2 composition root) with the §5 `compositor ↔ renderer` cycle break applied:
 
-- **Zero `render` imports**: `PROGRESS_REPORT_INTERVAL` lives in `compositor` taxonomy; `IRasterizerProtocol` and `ISurfaceDigestProtocol` live in `contract_compositor_protocol.rs`; `CapabilitiesSoftwareRasterizer` wraps `utility_software_rasterizer::render_scene_software`.
+- **Zero `render` imports**: `taxonomy_compositor_warp_vo.rs`, `InteractionSpriteVO`, and `PROGRESS_REPORT_INTERVAL` live in `compositor` taxonomy; `IRasterizerProtocol` and `ISurfaceDigestProtocol` live in `contract_compositor_protocol.rs`; `CapabilitiesSoftwareRasterizer` wraps `utility_software_rasterizer::render_scene_software`.
 - **`root_compositor_container.rs`**: wires `ScriptingAggregate`, `AnimatorAggregate`, all Compositor capabilities, `CapabilitiesSoftwareRasterizer`, `NoopSurfaceDigestProtocol`, and `CompositorOrchestrator`.
 - **Known AES404 gap (documented)**: ten `utility_*` files remain in-crate under `crates/compositor/src/` (`utility_brush_reveal.rs`, `utility_camera_framing.rs`, `utility_manifest_ui.rs`, `utility_photoshop_chrome.rs`, `utility_photoshop_geometry.rs`, `utility_photoshop_layers.rs`, `utility_psd_loader.rs`, `utility_scene_planes.rs`, `utility_software_rasterizer.rs`, `utility_texture_registry.rs`), matching the Python tree's feature-local `utility_*` files. Moving feature-local utilities into `crates/shared` is deferred and tracked workspace-wide. `utility_psd_loader.rs` exposes `pub` functions (`load_psd_root_layers`, `write_fx_clip_sidecar`) for `debug` per AES201 #8.
 

@@ -55,10 +55,10 @@ All six CLI surface design requirements (DS-CLI-001..006) are implemented in `cr
 | Aspect       | Detail |
 |--------------|--------|
 | State        | Done |
-| Done         | Job run/list/status/cancel and debug manifest path outputs match the DS-CLI-005 table; all rendered via `eprintln!` (stderr) except the debug animator camera manifest and compositor `.ecproj` path (stdout). |
+| Done         | Job run/list/status/cancel and debug manifest path outputs match the DS-CLI-005 table; structured job and debug results are rendered via `println!` (stdout) and errors via `eprintln!` (stderr) per DS-CLI-002 (DF-006). |
 | In Progress  | None |
 | Risk         | None |
-| Updated      | 2026-12-18 |
+| Updated      | 2026-12-25 |
 
 ### DS-CLI-006: Help text
 

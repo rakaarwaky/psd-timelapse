@@ -50,11 +50,13 @@ pub fn run_job(args: &[String]) -> i32 {
     }
 }
 
-/// Render a `JobResponseVO` to stderr (human-readable, no parsing).
+/// Render a `JobResponseVO` to stdout (human-readable, no parsing).
+///
+/// Structured output goes to stdout (DS-CLI-002, DS-CLI-005); errors go to stderr.
 fn render_response(response: JobResponseVO) {
     match response {
         JobResponseVO::RunCreated(run) => {
-            eprintln!(
+            println!(
                 concat!(
                     "job {} queued\n",
                     "  input:  {}\n",
@@ -65,14 +67,14 @@ fn render_response(response: JobResponseVO) {
             );
         }
         JobResponseVO::Rendered(run) => {
-            eprintln!("job {} rendered -> {}", run.job_id, run.output_path.0);
+            println!("job {} rendered -> {}", run.job_id, run.output_path.0);
         }
         JobResponseVO::JobList(items) => {
             if items.is_empty() {
-                eprintln!("(no jobs)");
+                println!("(no jobs)");
             } else {
                 for item in &items {
-                    eprintln!(
+                    println!(
                         "{}  {:<10}  {}",
                         item.job_id,
                         item.status.label(),
@@ -82,20 +84,15 @@ fn render_response(response: JobResponseVO) {
             }
         }
         JobResponseVO::JobStatus(progress) => {
-            if progress.message.is_empty() {
-                eprintln!(
-                    "job {}  stage={}  progress={}%",
-                    progress.job_id, progress.stage.0, progress.percent
-                );
-            } else {
-                eprintln!(
-                    "job {}  stage={}  progress={}%  ({})",
-                    progress.job_id, progress.stage.0, progress.percent, progress.message
-                );
-            }
+            // Per DS-CLI-005: job status must emit only `job <id>  stage=<stage>  progress=<N>%`
+            // — no trailing annotation/message. Always omit the optional message field.
+            println!(
+                "job {}  stage={}  progress={}%",
+                progress.job_id, progress.stage.0, progress.percent
+            );
         }
         JobResponseVO::Cancelled(item) => {
-            eprintln!(
+            println!(
                 "job {} cancelled (status: {})",
                 item.job_id,
                 item.status.label()

@@ -2,7 +2,7 @@
 //!
 //! Mirrors `modules/compositor/src/taxonomy_compositor_vo.py` — canvas/camera
 //! mapping VOs, the scene-scoped camera timeline, the run-static scene
-//! description, the AES402 request/response envelopes, and related scene VOs.
+//! description, the AES402 request/response envelopes, and `InteractionSpriteVO`
 //! (re-homed here from the renderer's taxonomy per §5 step 4 so `compositor`
 //! carries zero `render` imports; `render` re-homes the same type into its own
 //! taxonomy for its surface layer).
@@ -10,22 +10,26 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use psd_shared::{
-    taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig,
-    taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage},
-};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::taxonomy_compositor_scene_vo::{SceneFrame, SceneLayer};
+use crate::taxonomy_compositor_scene_vo::{CameraState, SceneLayer};
 
-/// Layer-image lookup shape: layer id → (bbox, shared pixel data).
-///
-/// The bbox is `(left, top, right, bottom)` in the extracted document space;
-/// the payload is an `Arc` to the raster image to avoid cloning per frame.
-pub type LayerImageMap = HashMap<String, ((u32, u32, u32, u32), std::sync::Arc<image::RgbaImage>)>;
+/// An RGBA colour fixture (`tuple[int, int, int, int]`).
+pub type ColorTuple = [u8; 4];
 
-pub use psd_animator::{BrushKeyframeVO, MotionKeyframeVO, ScreenSpaceTransform};
+/// Strip null-suffixed PSD layer names to their display form.
+pub fn clean_layer_name(raw: &str) -> String {
+    LayerName::clean(raw)
+}
+
+/// Re-export `Rect2D` for callers that need the shared VO shape.
+pub use psd_shared::taxonomy_common_vo::Rect2D as _Rect2DReexport;
+
+pub use psd_animator::{
+    BrushKeyframeVO, CameraFramingConfig, CameraKeyframe, CameraMotion, CameraTimeline,
+    MotionKeyframeVO, ScreenSpaceTransform,
+};
 
 // ── Mask reveal (rounded-rectangle capsule brush) VOs ───────────────────────
 
@@ -152,6 +156,48 @@ pub struct MaskRevealPlan {
     pub scale_keys: Vec<(f64, [f64; 3])>,
 }
 
+// ── CanvasMapping ────────────────────────────────────────────────────────────
+
+/// Canvas coordinate mapping from source scene bounds to output canvas.
+///
+/// Mirrors `modules/compositor/src/taxonomy_compositor_vo.py` `CanvasMapping`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CanvasMapping {
+    /// Output frame size in pixels.
+    pub output_size: (u32, u32),
+    /// Scene size in pixels.
+    pub scene_size: (u32, u32),
+    /// Scene origin in canvas coordinates.
+    pub scene_origin: (u32, u32),
+    /// Document canvas rectangle.
+    pub document_rect: Option<(u32, u32, u32, u32)>,
+    /// Scene-to-output scale factor.
+    pub scene_fit_scale: f32,
+}
+
+impl CanvasMapping {
+    /// Construct a mapping from source and target dimensions.
+    pub fn from_scene_bounds(
+        output_size: (u32, u32),
+        scene_size: (u32, u32),
+        scene_origin: (u32, u32),
+        document_rect: Option<(u32, u32, u32, u32)>,
+    ) -> Self {
+        let scene_fit_scale = if output_size.0 > 0 && scene_size.0 > 0 {
+            output_size.0 as f32 / scene_size.0 as f32
+        } else {
+            1.0
+        };
+        Self {
+            output_size,
+            scene_size,
+            scene_origin,
+            document_rect,
+            scene_fit_scale,
+        }
+    }
+}
+
 /// Axis-aligned rectangle in canvas coordinates.
 #[derive(Debug, Clone, Copy, Default, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct CanvasRect {
@@ -176,6 +222,37 @@ impl CanvasRect {
             bottom,
         }
     }
+
+    /// Width (`right - left`).
+    #[must_use]
+    pub fn width(&self) -> f32 {
+        self.right - self.left
+    }
+
+    /// Height (`bottom - top`).
+    #[must_use]
+    pub fn height(&self) -> f32 {
+        self.bottom - self.top
+    }
+}
+
+/// One extracted root layer: stable id, pixels, visibility, and display name.
+///
+/// The extraction map values a raw image alongside its stable `layer_id` and
+/// visibility flag so consumers can resolve by the Scripting manifest id and
+/// skip hidden layers instead of failing.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RootLayerRecord {
+    /// Stable Scripting manifest id.
+    pub layer_id: String,
+    /// Bounding box `(left, top, right, bottom)`.
+    pub bbox: (u32, u32, u32, u32),
+    /// Decoded RGBA pixels.
+    pub image: image::RgbaImage,
+    /// Whether the source layer is visible.
+    pub is_visible: bool,
+    /// Display name.
+    pub display_name: String,
 }
 
 /// EffectCraft layer or camera id value object.
@@ -193,7 +270,110 @@ impl LayerId {
     }
 }
 
+/// Human-readable layer name value object.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+pub struct LayerName {
+    /// Raw layer name.
+    pub value: String,
+}
+
+impl LayerName {
+    /// Construct a layer name (empty / whitespace names become `"Unnamed"`).
+    #[must_use]
+    pub fn new(value: impl Into<String>) -> Self {
+        let value: String = value.into();
+        if value.trim().is_empty() {
+            Self {
+                value: "Unnamed".to_owned(),
+            }
+        } else {
+            Self { value }
+        }
+    }
+
+    /// Strip null-suffixed PSD layer names to their display form.
+    #[must_use]
+    pub fn clean(raw: &str) -> String {
+        raw.split('\0').next().unwrap_or_default().to_owned()
+    }
+
+    /// The name whitespace-trimmed; the row owns the display cut.
+    #[must_use]
+    pub fn display_name(&self) -> String {
+        self.value.trim().to_owned()
+    }
+}
+
 // ── Visual & UI VOs ─────────────────────────────────────────────────────────
+
+/// Run-static context for rendering cursor/brush interaction overlays.
+#[derive(Debug, Clone)]
+pub struct InteractionFrameContext {
+    /// Output frame size in pixels.
+    pub output_size: (u32, u32),
+    /// Scene native size in pixels.
+    pub scene_size: (u32, u32),
+    /// Scene origin in canvas coordinates.
+    pub scene_origin: (u32, u32),
+    /// Document rectangle `(left, top, right, bottom)`.
+    pub document_rect: (u32, u32, u32, u32),
+    /// Directory holding the generated textures.
+    pub texture_dir: PathBuf,
+    /// Extracted layer pixels keyed by manifest id.
+    pub layer_images: crate::taxonomy_design_mockup_vo::LayerImageMap,
+    /// Scripting manifest layers.
+    pub manifest_layers: Vec<Value>,
+    /// Animator layers keyed by id.
+    pub animator_layers: HashMap<String, Value>,
+    /// Native-scene to output transform, when resolved.
+    pub screen_transform: Option<ScreenSpaceTransform>,
+    /// Camera state, when the live per-frame planes are available.
+    pub camera_state: Option<CameraState>,
+    /// Live per-frame design planes by layer id; required together with
+    /// `camera_state` so cursor/brush anchors project through the same camera.
+    pub frame_planes: Option<HashMap<String, SceneLayer>>,
+}
+
+/// Two small interaction sprites: cursor arrow + brush ring (§5 step 4).
+///
+/// Re-homed here from `modules/renderer/src/taxonomy_renderer_vo.py:240` so
+/// `compositor` carries zero `render` imports. Each sprite is a small opaque
+/// image positioned in output-frame pixel coordinates. The GPU rasterizer draws
+/// them as two small quads at the projected position; the CPU software
+/// rasterizer composites them onto the canvas in memory.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct InteractionSpriteVO {
+    /// Cursor arrow sprite (96×96), when a cursor is visible.
+    pub cursor_image: Option<image::RgbaImage>,
+    /// Cursor sprite centre in output pixels.
+    pub cursor_position: (f32, f32),
+    /// Brush ring sprite, when a brush is active.
+    pub brush_image: Option<image::RgbaImage>,
+    /// Brush ring centre in output pixels.
+    pub brush_position: (f32, f32),
+    /// Brush ring radius in pixels.
+    pub brush_radius: f32,
+}
+
+impl InteractionSpriteVO {
+    /// Empty sprite set (no cursor, no brush).
+    #[must_use]
+    pub const fn empty() -> Self {
+        Self {
+            cursor_image: None,
+            cursor_position: (0.0, 0.0),
+            brush_image: None,
+            brush_position: (0.0, 0.0),
+            brush_radius: 0.0,
+        }
+    }
+
+    /// Whether either sprite is present.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.cursor_image.is_none() && self.brush_image.is_none()
+    }
+}
 
 /// Immutable run-static scene description produced by `prepare_scene`.
 #[derive(Debug, Clone, PartialEq)]
@@ -219,7 +399,7 @@ pub struct CompositedSceneVO {
     /// Animator layers keyed by id.
     pub animator_layers: HashMap<String, Value>,
     /// Extracted layer pixels keyed by manifest id.
-    pub layer_images: LayerImageMap,
+    pub layer_images: crate::taxonomy_design_mockup_vo::LayerImageMap,
     /// Document canvas size in pixels.
     pub canvas_size: (u32, u32),
     /// Scene origin in canvas coordinates.
@@ -247,256 +427,36 @@ pub struct CompositedSceneVO {
 impl CompositedSceneVO {
     /// Validate timeline and output invariants for one composited scene.
     pub fn validate(&self) -> Result<(), String> {
+        if self.output_size.0 == 0 || self.output_size.1 == 0 {
+            return Err("Composited scene output size must be positive".to_owned());
+        }
         if self.total_frames == 0 {
             return Err("Composited scene requires a positive frame count".to_owned());
         }
         if self.fps <= 0.0 {
             return Err("Composited scene requires a positive frame rate".to_owned());
         }
-        psd_shared::taxonomy_common_vo::validate_positive_size(
-            (self.output_size.0 as f32, self.output_size.1 as f32),
-            "Composited scene output size must be positive",
-        )
+        Ok(())
     }
 }
 
-// ── AES402 single-entry-point envelopes ────────────────────────────────────
+pub use crate::taxonomy_compositor_preparation_vo::{
+    CompositorOperationVO, CompositorRequestVO, CompositorResponseVO, ProgressCallback,
+};
 
-/// Request verbs the Compositor aggregate dispatches on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum CompositorOperationVO {
-    /// Plan manifests and resolve the run-static scene description.
-    PrepareScene,
-    /// Stream per-frame scene descriptors.
-    IterFrames,
-    /// Build a single frame descriptor on demand for lazy streaming.
-    BuildFrame,
-    /// Register a progress callback.
-    SetProgressCallback,
-    /// Request cancellation at the next safe boundary.
-    Cancel,
-    /// Query whether a video is actively processing.
-    GetActive,
-    /// Query the current pipeline stage.
-    GetStage,
+/// Path-string helper used by the planner VO (avoids `str(Path)` in the agent).
+pub fn path_to_string(path: &Path) -> String {
+    path.to_string_lossy().into_owned()
 }
 
-/// Progress callback: `(progress)` → caller.
-pub type ProgressCallback = std::sync::Arc<dyn Fn(&PipelineProgress) + Send + Sync>;
+/// Extracted root layer bounding box and record pair.
+pub type RootLayerEntry = ((u32, u32, u32, u32), RootLayerRecord);
 
-/// One requested Compositor verb and its operands.
-#[derive(Clone)]
-pub struct CompositorRequestVO {
-    /// Verb being requested.
-    pub operation: CompositorOperationVO,
-    /// PSD source path for `PrepareScene`.
-    pub psd_path: Option<PathBuf>,
-    /// Run work directory for `PrepareScene`.
-    pub work_dir: Option<PathBuf>,
-    /// Prepared scene for `IterFrames`.
-    pub scene: Option<CompositedSceneVO>,
-    /// Shared prepared scene for `BuildFrame` (avoids cloning per frame).
-    pub shared_scene: Option<std::sync::Arc<CompositedSceneVO>>,
-    /// Frame index for `BuildFrame`.
-    pub frame_index: Option<usize>,
-    /// Optional background name overriding the config for this run.
-    pub background: Option<String>,
-    /// EffectCraft transport selection override from the CLI
-    /// `--effectcraft-transport` flag (plan `d77e51ff` PR7). When set,
-    /// overrides `EFFECTCRAFT_TRANSPORT` env var and the feature-gated
-    /// compile-time default; when absent, falls back to
-    /// `EFFECTCRAFT_TRANSPORT` then the feature-gated default.
-    pub effectcraft_transport: Option<EffectcraftTransportConfig>,
-    /// Progress callback for `SetProgressCallback`.
-    pub progress_callback: Option<ProgressCallback>,
-}
+/// Extracted root layer records keyed by manifest id.
+pub type RootLayerRecordMap = HashMap<String, RootLayerEntry>;
 
-impl std::fmt::Debug for CompositorRequestVO {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CompositorRequestVO")
-            .field("operation", &self.operation)
-            .field("psd_path", &self.psd_path)
-            .field("work_dir", &self.work_dir)
-            .field("scene", &self.scene)
-            .field("shared_scene", &self.shared_scene)
-            .field("frame_index", &self.frame_index)
-            .field("background", &self.background)
-            .field("effectcraft_transport", &self.effectcraft_transport)
-            .field(
-                "progress_callback",
-                &self.progress_callback.as_ref().map(|_| "<callback>"),
-            )
-            .finish()
-    }
-}
-
-impl Default for CompositorRequestVO {
-    fn default() -> Self {
-        Self {
-            operation: CompositorOperationVO::PrepareScene,
-            psd_path: None,
-            work_dir: None,
-            scene: None,
-            shared_scene: None,
-            frame_index: None,
-            background: None,
-            effectcraft_transport: None,
-            progress_callback: None,
-        }
-    }
-}
-
-impl CompositorRequestVO {
-    /// Build a `PrepareScene` request.
-    #[must_use]
-    pub fn prepare_scene(psd_path: PathBuf, work_dir: PathBuf) -> Self {
-        Self {
-            operation: CompositorOperationVO::PrepareScene,
-            psd_path: Some(psd_path),
-            work_dir: Some(work_dir),
-            ..Self::default()
-        }
-    }
-
-    /// Attach an optional background override to a request.
-    #[must_use]
-    pub fn with_background(mut self, background: impl Into<String>) -> Self {
-        self.background = Some(background.into());
-        self
-    }
-
-    /// Attach an EffectCraft transport selection override to a request.
-    #[must_use]
-    pub fn with_effectcraft_transport(mut self, config: EffectcraftTransportConfig) -> Self {
-        self.effectcraft_transport = Some(config);
-        self
-    }
-
-    /// Build an `IterFrames` request.
-    #[must_use]
-    pub fn iter_frames(scene: CompositedSceneVO) -> Self {
-        Self {
-            operation: CompositorOperationVO::IterFrames,
-            scene: Some(scene),
-            ..Self::default()
-        }
-    }
-
-    /// Build a `BuildFrame` request for lazy frame streaming.
-    #[must_use]
-    pub fn build_frame(scene: std::sync::Arc<CompositedSceneVO>, frame_index: usize) -> Self {
-        Self {
-            operation: CompositorOperationVO::BuildFrame,
-            shared_scene: Some(scene),
-            frame_index: Some(frame_index),
-            ..Self::default()
-        }
-    }
-
-    /// Build a `SetProgressCallback` request.
-    #[must_use]
-    pub fn set_progress_callback(callback: ProgressCallback) -> Self {
-        Self {
-            operation: CompositorOperationVO::SetProgressCallback,
-            progress_callback: Some(callback),
-            ..Self::default()
-        }
-    }
-
-    /// Build a `Cancel` request.
-    #[must_use]
-    pub fn cancel() -> Self {
-        Self {
-            operation: CompositorOperationVO::Cancel,
-            ..Self::default()
-        }
-    }
-
-    /// Build a `GetActive` request.
-    #[must_use]
-    pub fn get_active() -> Self {
-        Self {
-            operation: CompositorOperationVO::GetActive,
-            ..Self::default()
-        }
-    }
-
-    /// Build a `GetStage` request.
-    #[must_use]
-    pub fn get_stage() -> Self {
-        Self {
-            operation: CompositorOperationVO::GetStage,
-            ..Self::default()
-        }
-    }
-}
-
-/// Envelope wrapping the concrete value each Compositor verb returns.
-#[derive(Debug, Clone)]
-pub struct CompositorResponseVO {
-    /// Verb that produced this response.
-    pub operation: CompositorOperationVO,
-    /// Prepared scene for `PrepareScene`.
-    pub scene: Option<CompositedSceneVO>,
-    /// Generated scene frames for `IterFrames`.
-    pub frames: Option<Vec<SceneFrame>>,
-    /// Single generated scene frame for `BuildFrame`.
-    pub frame: Option<SceneFrame>,
-    /// Whether a video is actively processing (`GetActive`).
-    pub active: bool,
-    /// Current pipeline stage.
-    pub stage: PipelineStage,
-}
-
-impl CompositorResponseVO {
-    /// Construct a response for `operation`.
-    #[must_use]
-    pub fn new(operation: CompositorOperationVO) -> Self {
-        Self {
-            operation,
-            scene: None,
-            frames: None,
-            frame: None,
-            active: false,
-            stage: PipelineStage::Idle,
-        }
-    }
-
-    /// Attach the prepared scene.
-    #[must_use]
-    pub fn with_scene(mut self, scene: CompositedSceneVO) -> Self {
-        self.scene = Some(scene);
-        self
-    }
-
-    /// Attach the generated scene frames.
-    #[must_use]
-    pub fn with_frames(mut self, frames: Vec<SceneFrame>) -> Self {
-        self.frames = Some(frames);
-        self
-    }
-
-    /// Attach the single generated scene frame.
-    #[must_use]
-    pub fn with_frame(mut self, frame: SceneFrame) -> Self {
-        self.frame = Some(frame);
-        self
-    }
-
-    /// Attach the pipeline stage.
-    #[must_use]
-    pub fn with_stage(mut self, stage: PipelineStage) -> Self {
-        self.stage = stage;
-        self
-    }
-
-    /// Attach the active flag.
-    #[must_use]
-    pub fn with_active(mut self, active: bool) -> Self {
-        self.active = active;
-        self
-    }
-}
+/// Borrowed silhouette bounding box and image slice.
+pub type SilhouetteLayerRef<'a> = ((u32, u32, u32, u32), &'a image::RgbaImage);
 
 /// Parameters for building the composited scene VO.
 pub struct BuildSceneVoParams {

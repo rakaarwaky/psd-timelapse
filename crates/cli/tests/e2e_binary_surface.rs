@@ -445,8 +445,20 @@ fn debug_animator_emits_camera_manifest_to_stdout() {
     );
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
-        stdout.contains("camera_keyframes"),
-        "debug animator stdout must carry camera-manifest.json, got: {stdout}"
+        stdout.contains("debug [animator]: manifests written to"),
+        "debug animator stdout must emit concise status line, got: {stdout}"
+    );
+    assert!(
+        stdout.contains(dir.join(".psd-timelapse-debug").to_string_lossy().as_ref()),
+        "debug animator stdout must reference the debug dir, got: {stdout}"
+    );
+    assert!(
+        !stdout.contains("camera_keyframes"),
+        "debug animator stdout must not dump camera-manifest.json, got: {stdout}"
+    );
+    assert!(
+        !stdout.contains("brush_layers"),
+        "debug animator stdout must not dump brush-manifest.json, got: {stdout}"
     );
     assert!(
         dir.join(".psd-timelapse-debug")
@@ -602,15 +614,15 @@ fn job_status_reports_live_rendering_progress_during_encode() {
         .output()
         .expect("run job");
     assert!(run_out.status.success());
-    let run_stderr = String::from_utf8_lossy(&run_out.stderr);
-    let job_id = run_stderr
+    let run_stdout = String::from_utf8_lossy(&run_out.stdout);
+    let job_id = run_stdout
         .lines()
         .next()
         .and_then(|l| l.strip_prefix("job "))
         .and_then(|l| l.strip_suffix(" queued"))
         .expect("extract job id")
         .to_owned();
-    let output_line = run_stderr
+    let output_line = run_stdout
         .lines()
         .find(|l| l.trim_start().starts_with("output:"))
         .expect("output line");
@@ -664,11 +676,8 @@ fn job_status_reports_live_rendering_progress_during_encode() {
             .args(["job", "status", &job_id])
             .output()
             .expect("poll status");
-        let status_err = String::from_utf8_lossy(&status_out.stderr);
-        if status_err.contains("stage=rendering")
-            && status_err.contains("progress=54%")
-            && status_err.contains("50/100 frames")
-        {
+        let status_stdout = String::from_utf8_lossy(&status_out.stdout);
+        if status_stdout.contains("stage=rendering") && status_stdout.contains("progress=54%") {
             saw_rendering = true;
             break;
         }
@@ -711,15 +720,15 @@ fn assert_signal_terminates_and_reaps_child(sig: &str) {
         .output()
         .expect("run job");
     assert!(run_out.status.success());
-    let run_stderr = String::from_utf8_lossy(&run_out.stderr);
-    let job_id = run_stderr
+    let run_stdout = String::from_utf8_lossy(&run_out.stdout);
+    let job_id = run_stdout
         .lines()
         .next()
         .and_then(|l| l.strip_prefix("job "))
         .and_then(|l| l.strip_suffix(" queued"))
         .expect("extract job id")
         .to_owned();
-    let output_line = run_stderr
+    let output_line = run_stdout
         .lines()
         .find(|l| l.trim_start().starts_with("output:"))
         .expect("output line");
@@ -805,10 +814,10 @@ fn assert_signal_terminates_and_reaps_child(sig: &str) {
         .args(["job", "status", &job_id])
         .output()
         .expect("poll status after signal");
-    let status_err = String::from_utf8_lossy(&status_out.stderr);
+    let status_stdout = String::from_utf8_lossy(&status_out.stdout);
     assert!(
-        status_err.contains("stage=failed"),
-        "expected `job status` to report stage=failed after {sig}, got: {status_err}"
+        status_stdout.contains("stage=failed"),
+        "expected `job status` to report stage=failed after {sig}, got: {status_stdout}"
     );
 }
 
@@ -844,15 +853,15 @@ fn job_render_sigkill_fallback_and_partial_output_cleanup_on_signal() {
         .output()
         .expect("run job");
     assert!(run_out.status.success());
-    let run_stderr = String::from_utf8_lossy(&run_out.stderr);
-    let job_id = run_stderr
+    let run_stdout = String::from_utf8_lossy(&run_out.stdout);
+    let job_id = run_stdout
         .lines()
         .next()
         .and_then(|l| l.strip_prefix("job "))
         .and_then(|l| l.strip_suffix(" queued"))
         .expect("extract job id")
         .to_owned();
-    let output_line = run_stderr
+    let output_line = run_stdout
         .lines()
         .find(|l| l.trim_start().starts_with("output:"))
         .expect("output line");
