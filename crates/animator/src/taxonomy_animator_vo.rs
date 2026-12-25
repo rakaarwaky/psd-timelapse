@@ -111,6 +111,78 @@ impl DragKeyframeVO {
     }
 }
 
+/// One of the 9 known source directions for deterministic layer entrance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SourceDirectionVariant {
+    /// Enter from the top edge.
+    Top,
+    /// Enter from the bottom edge.
+    Bottom,
+    /// Enter from the left edge.
+    Left,
+    /// Enter from the right edge.
+    Right,
+    /// Start at the center (no travel).
+    Center,
+    /// Enter from the top-left corner.
+    TopLeft,
+    /// Enter from the top-right corner.
+    TopRight,
+    /// Enter from the bottom-left corner.
+    BottomLeft,
+    /// Enter from the bottom-right corner.
+    BottomRight,
+}
+
+impl SourceDirectionVariant {
+    /// The kebab-case wire label for this variant, matching the historical
+    /// `SourceDirectionVO` string vocabulary.
+    #[must_use]
+    pub fn to_kebab_str(self) -> &'static str {
+        match self {
+            Self::Top => "top",
+            Self::Bottom => "bottom",
+            Self::Left => "left",
+            Self::Right => "right",
+            Self::Center => "center",
+            Self::TopLeft => "top-left",
+            Self::TopRight => "top-right",
+            Self::BottomLeft => "bottom-left",
+            Self::BottomRight => "bottom-right",
+        }
+    }
+}
+
+/// Parse a raw direction string into the validated 9-variant enum.
+///
+/// # Errors
+///
+/// Returns `Err(message)` when the trimmed, lower-cased input is not one of
+/// the 9 known source direction labels.
+pub fn parse_source_direction(value: &str) -> Result<SourceDirectionVariant, String> {
+    let label = value.trim().to_ascii_lowercase();
+    let variant = match label.as_str() {
+        "top" => SourceDirectionVariant::Top,
+        "bottom" => SourceDirectionVariant::Bottom,
+        "left" => SourceDirectionVariant::Left,
+        "right" => SourceDirectionVariant::Right,
+        "center" => SourceDirectionVariant::Center,
+        "top-left" => SourceDirectionVariant::TopLeft,
+        "top-right" => SourceDirectionVariant::TopRight,
+        "bottom-left" => SourceDirectionVariant::BottomLeft,
+        "bottom-right" => SourceDirectionVariant::BottomRight,
+        _ => {
+            return Err(format!(
+                "Invalid source direction: {label} (expected one of \
+                 top, bottom, left, right, center, top-left, top-right, \
+                 bottom-left, bottom-right)"
+            ));
+        }
+    };
+    Ok(variant)
+}
+
 /// Validated source edge for deterministic layer entrance.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct SourceDirectionVO {
@@ -125,62 +197,36 @@ impl SourceDirectionVO {
         }
     }
 
-    /// Construct after validating against `VALID_DIRECTIONS`.
+    /// Construct after validating against the 9 known source directions.
     ///
-    /// Raises `ValueError`-equivalent (the Python source raises
-    /// `ValueError` in `__post_init__`) via `Err` for unknown edges so
-    /// downstream geometry can fall back to a sanitized linear path instead
-    /// of silently treating every invalid direction as `center` (review S1).
-    pub fn try_new(value: impl Into<String>) -> Result<Self, String> {
-        let instance = Self::new(value);
-        instance.validate()?;
-        Ok(instance)
+    /// The resulting `value` is the variant's canonical kebab-case label;
+    /// unknown labels produce `Err` instead of silently falling back to
+    /// `center` (Task 6 behavior flip, plan P4).
+    pub fn validated(value: &str) -> Result<Self, String> {
+        let variant = parse_source_direction(value)?;
+        Ok(Self::new(variant.to_kebab_str()))
     }
 
     /// Expose the known entrance edges for parameterized tests (review S5).
     #[must_use]
     pub fn valid_directions() -> &'static [&'static str] {
-        VALID_DIRECTIONS
+        &[
+            "top",
+            "bottom",
+            "left",
+            "right",
+            "center",
+            "top-left",
+            "top-right",
+            "bottom-left",
+            "bottom-right",
+        ]
     }
 }
 
 impl fmt::Display for SourceDirectionVO {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.value)
-    }
-}
-
-impl From<&str> for SourceDirectionVO {
-    fn from(value: &str) -> Self {
-        Self::new(value)
-    }
-}
-
-impl From<String> for SourceDirectionVO {
-    fn from(value: String) -> Self {
-        Self::new(value)
-    }
-}
-
-const VALID_DIRECTIONS: &[&str] = &[
-    "top",
-    "bottom",
-    "left",
-    "right",
-    "center",
-    "top-left",
-    "top-right",
-    "bottom-left",
-    "bottom-right",
-];
-
-impl SourceDirectionVO {
-    pub fn validate(&self) -> Result<(), String> {
-        if VALID_DIRECTIONS.contains(&self.value.as_str()) {
-            Ok(())
-        } else {
-            Err(format!("Invalid source direction: {}", self.value))
-        }
     }
 }
 

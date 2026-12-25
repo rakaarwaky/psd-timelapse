@@ -74,7 +74,10 @@ impl IAnimatorProtocol for AnimatorCapability {
                 FrameRangeVO::new(FrameNumber::new(full_start), FrameNumber::new(full_end));
             let reveal_frame_range =
                 FrameRangeVO::new(FrameNumber::new(reveal_start), FrameNumber::new(reveal_end));
-            let source_direction = SourceDirectionVO::new(&layer.source_direction);
+            let source_direction =
+                SourceDirectionVO::validated(&layer.source_direction).map_err(|message| {
+                    AnimatorDomainError::from(TrajectoryGenerationError::new(message))
+                })?;
             let mut motion_keyframes: Vec<MotionKeyframeVO> = Vec::new();
             let mut brush_keyframes: Vec<BrushKeyframeVO> = Vec::new();
             let mut drag_keyframes: Vec<DragKeyframeVO> = Vec::new();
