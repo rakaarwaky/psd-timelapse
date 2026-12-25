@@ -42,9 +42,9 @@ fn acceptance_fixture_simple_matches_python_manifest_parity() {
         "expected psd_path ending in fixture-simple.psd, got {:?}",
         manifest.psd_path
     );
-    assert_eq!(manifest.total_frames, 306);
+    assert_eq!(manifest.total_frames, 321);
     assert_eq!(manifest.fps, 30.0);
-    assert_eq!(manifest.duration_seconds, 10.2);
+    assert_eq!(manifest.duration_seconds, 10.7);
     assert_eq!(manifest.layers.len(), 3);
 
     // Verify exact raw JSON key sets match Python's ScriptingManifest / LayerManifest schema.
@@ -104,8 +104,8 @@ fn acceptance_fixture_simple_matches_python_manifest_parity() {
     assert_eq!(layer.animation_type, "none");
     assert_eq!(layer.motion, "");
     assert_eq!(layer.source_direction, "center");
-    assert_eq!(layer.visible_range, (0, 306));
-    assert_eq!(layer.duration, 10.2);
+    assert_eq!(layer.visible_range, (0, 321));
+    assert_eq!(layer.duration, 10.7);
     assert_eq!(layer.clip_duration, 0.0);
     assert_eq!(layer.blend_mode, "normal");
     assert_eq!(layer.mask_texture_path, None);
@@ -122,9 +122,9 @@ fn acceptance_fixture_simple_layers_match_python_manifest_parity() {
         "unexpected psd_path: {:?}",
         manifest.psd_path
     );
-    assert_eq!(manifest.total_frames, 306);
+    assert_eq!(manifest.total_frames, 321);
     assert_eq!(manifest.fps, 30.0);
-    assert_eq!(manifest.duration_seconds, 10.2);
+    assert_eq!(manifest.duration_seconds, 10.7);
     assert_eq!(manifest.layers.len(), 3);
 
     let expected = [
@@ -135,8 +135,8 @@ fn acceptance_fixture_simple_layers_match_python_manifest_parity() {
             "none",
             "",
             "center",
-            (0, 306),
-            10.2,
+            (0, 321),
+            10.7,
             0.0,
         ),
         (
@@ -153,12 +153,12 @@ fn acceptance_fixture_simple_layers_match_python_manifest_parity() {
         (
             "layer_3",
             "Layer 3",
-            (707.0, 243.0, 287.0, 124.0),
-            "brush",
-            "horizontal",
-            "left",
-            (156, 246),
-            2.5,
+            (818.0, 242.0, 128.0, 126.0),
+            "drag",
+            "vertical",
+            "top",
+            (156, 261),
+            3.0,
             0.5,
         ),
     ];

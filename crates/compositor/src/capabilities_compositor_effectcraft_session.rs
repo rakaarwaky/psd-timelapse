@@ -367,12 +367,14 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
                     "EffectCraft brush layer.addItem returned no layer id".to_owned(),
                 )
             })?;
-        for switch in ["threeD", "motionBlur"] {
-            self.exec(
-                "layer.setSwitch",
-                json!({"layer": layer_id, "switch": switch, "value": true}),
-            )?;
-        }
+        crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches(
+            layer_id,
+            |cmd, params| self.exec(cmd, params),
+        )?;
+        crate::utility_effectcraft_motion_blur::enable_motion_blur_switches(
+            layer_id,
+            |cmd, params| self.exec(cmd, params),
+        )?;
         Ok(crate::taxonomy_compositor_vo::LayerId::new(
             layer_id.to_string(),
         ))
@@ -419,12 +421,10 @@ impl EffectcraftSession {
                     "EffectCraft {label} layer.addItem returned no layer id"
                 ))
             })?;
-        for switch in ["threeD", "motionBlur"] {
-            self.exec(
-                "layer.setSwitch",
-                json!({"layer": layer_id, "switch": switch, "value": true}),
-            )?;
-        }
+        crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches(
+            layer_id,
+            |cmd, params| self.exec(cmd, params),
+        )?;
         let _ = self.exec("layer.rename", json!({"layer": layer_id, "name": label}));
         Ok(crate::taxonomy_compositor_vo::LayerId::new(
             layer_id.to_string(),

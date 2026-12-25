@@ -15,8 +15,14 @@ use crate::taxonomy_animator_error::{AnimatorDomainError, AnimatorManifestError}
 use crate::taxonomy_animator_vo::AnimatorManifestVO;
 
 /// Serialize the camera keyframes into a pretty-printed JSON document.
+///
+/// Also emits a `three_d_layers` list — the authoritative set of layer
+/// names that MUST have `threeD` + `motionBlur` enabled so the 3D camera
+/// frames/spotlights the design. This centralizes the "which layers are 3D"
+/// decision in the animator crate (see `three_d_layer_names`).
 pub fn camera_manifest_json(
     transforms: &[CameraTransformKeyframe],
+    three_d_layers: &[String],
 ) -> Result<String, AnimatorDomainError> {
     let entries: Vec<serde_json::Value> = transforms
         .iter()
@@ -32,10 +38,20 @@ pub fn camera_manifest_json(
             })
         })
         .collect();
-    let value = serde_json::Value::Object(serde_json::Map::from_iter([(
-        "camera_keyframes".to_owned(),
-        serde_json::Value::Array(entries),
-    )]));
+    let three_d_array: Vec<serde_json::Value> = three_d_layers
+        .iter()
+        .map(|s| serde_json::Value::String(s.clone()))
+        .collect();
+    let value = serde_json::Value::Object(serde_json::Map::from_iter([
+        (
+            "camera_keyframes".to_owned(),
+            serde_json::Value::Array(entries),
+        ),
+        (
+            "three_d_layers".to_owned(),
+            serde_json::Value::Array(three_d_array),
+        ),
+    ]));
     serde_json::to_string_pretty(&value).map_err(|error| {
         AnimatorDomainError::from(AnimatorManifestError::new(format!(
             "failed to serialize camera manifest: {error}"

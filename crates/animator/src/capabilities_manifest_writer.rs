@@ -143,10 +143,34 @@ impl IManifestWriterProtocol for ManifestWriter {
                     "animator manifest carries no camera transform keyframes",
                 ))
             })?;
+        // Compute the authoritative 3D-layer set (PSD layers + BrushReveal
+        // capsule mattes) so the compositor knows every layer that must
+        // follow the 3D camera. This lives in the camera projection
+        // capability (see `three_d_layer_names`), not in scattered
+        // compositor callsites.
+        let three_d_layers = manifest
+            .layers
+            .values()
+            .map(|l| {
+                serde_json::json!({
+                    "id": l.layer_id,
+                    "name": l.name,
+                    "animation_type": l.animation_type,
+                    "motion_keyframes": l.motion_keyframes,
+                })
+            })
+            .collect::<Vec<_>>();
+        let three_d_layers =
+            crate::capabilities_animator_camera_projection::CapabilitiesCameraProjection::three_d_layer_names(
+                &three_d_layers,
+            );
         let psd_value: Option<String> = psd_path.map(|p| p.value.clone());
         let file_path =
             resolve_camera_output_file(output_path, psd_value.as_deref(), run_timestamp);
-        let json = crate::utility_manifest_writer_shared::camera_manifest_json(transforms)?;
+        let json = crate::utility_manifest_writer_shared::camera_manifest_json(
+            transforms,
+            &three_d_layers,
+        )?;
         write_sub_manifest(&file_path, &json, "camera")
     }
 
