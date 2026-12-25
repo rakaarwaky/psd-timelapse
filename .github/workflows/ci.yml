@@ -101,5 +101,9 @@ jobs:
       - name: Run Rust tests
         env:
           PSD_RASTER_BACKEND: cpu
+          # No effectcraft-cli binary on the runner: the in-process pipeline
+          # tests (job run) must drive the in-memory fake transport instead
+          # of shelling out to the real EffectCraft MCP stdio process.
+          EFFECTCRAFT_TRANSPORT: fake
         run: |
           cargo test --workspace --verbose

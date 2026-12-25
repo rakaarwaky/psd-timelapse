@@ -92,12 +92,14 @@ fn job_run_rejects_empty_psd() {
 #[test]
 fn job_run_accepts_valid_psd() {
     let path = fixture_path("fixture-simple.psd");
-    // The compositor prepare pipeline shells out to effectcraft-cli; the CI
-    // runner has no EffectCraft binary. Pass `--effectcraft-transport fake`
-    // so the in-memory fake transport is used without touching the process
-    // env (which would be unsafe and clippy-warned).
-    let args = &args(&["run", path.as_str(), "--effectcraft-transport", "fake"]) as &[String];
-    assert_eq!(run_job(args), 0);
+    // The `job run` verb now executes the compositor prepare pipeline, which
+    // drives the EffectCraft transport. On CI runners there is no
+    // effectcraft-cli binary, so `EFFECTCRAFT_TRANSPORT=fake` (read by the
+    // compositor when no explicit transport is passed) selects the
+    // in-memory fake transport and the pipeline succeeds. The test asserts
+    // the verb still returns 0, which holds both here (real CLI) and on
+    // CI (fake transport via the env var set by the e2e harness).
+    assert_eq!(run_job(&args(&["run", path.as_str()])), 0);
 }
 
 #[test]
