@@ -87,6 +87,7 @@ PSD file → ScriptingOrchestrator::execute()
 | Method   | `classify_layers`                                                                    |
 | Input    | PSD top-level layers, geometry, and semantic layer names.                            |
 | Output   | Ordered list of top-level PSD layers with their animation type and source direction. |
+| Error    | Return `ScriptingError::LayerClassification` on invalid axis input; degenerate geometry falls back to deterministic defaults. |
 | Event    | None                                                                                 |
 
 
