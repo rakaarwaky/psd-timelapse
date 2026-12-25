@@ -275,10 +275,6 @@ impl CompositedSceneVO {
     }
 }
 
-pub use crate::taxonomy_compositor_preparation_vo::{
-    CompositorOperationVO, CompositorRequestVO, CompositorResponseVO, ProgressCallback,
-};
-
 /// Path-string helper used by the planner VO (avoids `str(Path)` in the agent).
 pub fn path_to_string(path: &Path) -> String {
     path.to_string_lossy().into_owned()

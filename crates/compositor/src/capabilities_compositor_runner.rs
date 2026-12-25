@@ -33,7 +33,7 @@ use crate::contract_compositor_protocol::{
 use crate::taxonomy_compositor_error::{
     CompositorDomainError, CompositorError, RunReservationError,
 };
-use crate::taxonomy_compositor_preparation_vo::ProgressCallback;
+use crate::taxonomy_compositor_request::ProgressCallback;
 use crate::taxonomy_compositor_vo::{
     BuildSceneVoParams, CanvasRect, CompositedSceneVO, CompositorCapabilityParams,
     ScreenSpaceTransform, SessionPreparationParams,

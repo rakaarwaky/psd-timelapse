@@ -3,11 +3,43 @@
 //! `CompositorResponseVO` wraps the concrete value each Compositor verb
 //! returns; it carries the prepared scene (for `PrepareScene`), the active
 //! flag (for `GetActive`), and the pipeline stage (for `GetStage`).
+//!
+//! `CompositorManifestsVO` and `CompositorTimingVO` carry the run-static
+//! manifest layers and declared timeline read from the scripting manifest.
+
+use std::collections::HashMap;
 
 use psd_shared::taxonomy_pipeline_state_vo::PipelineStage;
+use serde_json::Value;
 
 use crate::taxonomy_compositor_request::CompositorOperationVO;
 use crate::taxonomy_compositor_vo::CompositedSceneVO;
+
+/// Layer payloads of both generated manifests and the declared timeline.
+///
+/// `declared_total_frames` and `declared_fps` are the animator manifest's own
+/// numbers, coerced while reading so the timing check has primitives to judge
+/// rather than an unvalidated JSON member.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompositorManifestsVO {
+    /// Scripting manifest layers.
+    pub scripting_layers: Vec<Value>,
+    /// Animator layer payloads keyed by layer id.
+    pub animator_layers: HashMap<String, Value>,
+    /// Declared total frames from the scripting manifest.
+    pub declared_total_frames: u32,
+    /// Declared FPS from the scripting manifest.
+    pub declared_fps: f32,
+}
+
+/// Validated timeline of one run, read from the scripting manifest.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CompositorTimingVO {
+    /// Total frames in the run.
+    pub total_frames: u32,
+    /// Frames per second.
+    pub fps: f32,
+}
 
 /// Envelope wrapping the concrete value each Compositor verb returns.
 #[derive(Debug, Clone)]
@@ -54,42 +86,28 @@ impl CompositorResponseVO {
         self.active = active;
         self
     }
-}
 
-/// Extract the prepared scene from a `PrepareScene` response.
-/// Returns an empty scene if a different verb was served.
-#[must_use]
-pub fn into_scene(response: &CompositorResponseVO) -> CompositedSceneVO {
-    match &response.scene {
-        Some(scene) => scene.clone(),
-        None => CompositedSceneVO {
-            source_path: std::path::PathBuf::new(),
-            work_dir: std::path::PathBuf::new(),
-            ecproj_path: std::path::PathBuf::new(),
-            scripting_manifest_path: std::path::PathBuf::new(),
-            total_frames: 0,
-            fps: 0.0,
-            output_size: (0, 0),
-            manifest_layers: Vec::new(),
-            doc_canvas_rect: Default::default(),
-            screen_transform: Default::default(),
-        },
+    /// Extract the prepared scene. Returns `None` when a different verb was
+    /// served, so callers keep the `Option` shape the envelope carries.
+    #[must_use]
+    pub fn into_scene(self) -> Option<CompositedSceneVO> {
+        self.scene
     }
-}
 
-/// Extract the pipeline stage from a `GetStage` response.
-/// Returns `Idle` if a different verb was served.
-#[must_use]
-pub fn into_stage(response: &CompositorResponseVO) -> PipelineStage {
-    response.stage
-}
+    /// Extract the pipeline stage. `GetStage` callers read this directly;
+    /// other verbs leave it at the stage last set by the capability.
+    #[must_use]
+    pub fn into_stage(self) -> PipelineStage {
+        self.stage
+    }
 
-/// Extract the active flag from a `GetActive` response.
-/// Returns `false` if a different verb was served.
-#[must_use]
-pub fn into_active(response: &CompositorResponseVO) -> bool {
-    match response.operation {
-        CompositorOperationVO::GetActive => response.active,
-        _ => false,
+    /// Extract the active flag. Returns `false` when a different verb was
+    /// served.
+    #[must_use]
+    pub fn into_active(self) -> bool {
+        match self.operation {
+            CompositorOperationVO::GetActive => self.active,
+            _ => false,
+        }
     }
 }

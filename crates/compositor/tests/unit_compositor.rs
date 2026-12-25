@@ -1753,7 +1753,7 @@ fn mask_reveal_session_applies_shape_keyframes_and_track_matte_on_fake_transport
 fn persistent_fake_transport_prepare_scene_applies_mask_reveal_for_brush_layers() {
     use psd_animator::build_animator_orchestrator;
     use psd_compositor::root_compositor_container::CompositorContainer;
-    use psd_compositor::taxonomy_compositor_vo::CompositorRequestVO;
+    use psd_compositor::CompositorRequestVO;
     use psd_scripting::{
         CapabilitiesLayerClassifier, CapabilitiesManifestWriter, CapabilitiesPsdAdapter,
         CapabilitiesTimelineCalculator, build_scripting_orchestrator,

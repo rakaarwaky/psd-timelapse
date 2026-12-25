@@ -25,7 +25,7 @@ pub trait ICompositorProtocol: Send + Sync {
     fn stage(&self) -> PipelineStage;
 
     /// Register a progress callback for pipeline stage events.
-    fn set_progress_callback(&self, callback: crate::taxonomy_compositor_vo::ProgressCallback);
+    fn set_progress_callback(&self, callback: crate::taxonomy_compositor_request::ProgressCallback);
 
     /// Request cancellation at the next safe sequential boundary.
     fn cancel(&self);

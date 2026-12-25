@@ -115,11 +115,10 @@ pub fn run_job(args: &[String]) -> i32 {
                         }
                     };
 
-                    let prepare_request =
-                        psd_compositor::taxonomy_compositor_preparation_vo::CompositorRequestVO::prepare_scene(
-                            input_path.clone(),
-                            work_dir.clone(),
-                        );
+                    let prepare_request = psd_compositor::CompositorRequestVO::prepare_scene(
+                        input_path.clone(),
+                        work_dir.clone(),
+                    );
 
                     match orchestrator.execute(prepare_request) {
                         Ok(_) => {}

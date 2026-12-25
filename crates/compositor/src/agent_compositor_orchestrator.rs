@@ -16,10 +16,11 @@ use crate::contract_compositor_protocol::{
     ICompositorProtocol,
 };
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use crate::taxonomy_compositor_vo::{
-    CompositedSceneVO, CompositorOperationVO, CompositorRequestVO, CompositorResponseVO,
-    ProgressCallback,
+use crate::taxonomy_compositor_request::{
+    CompositorOperationVO, CompositorRequestVO, ProgressCallback,
 };
+use crate::taxonomy_compositor_response::CompositorResponseVO;
+use crate::taxonomy_compositor_vo::CompositedSceneVO;
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
 
