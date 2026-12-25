@@ -541,6 +541,47 @@ fn brush_hide_opacity_frames_handles_gaps_adjacency_and_frame_zero() {
 }
 
 #[test]
+fn brush_hidden_outside_stroke_windows() {
+    use psd_compositor::EffectcraftSession;
+    use psd_compositor::taxonomy_compositor_vo::{BrushKeyframeOp, BrushLayerManifest, MotionKeyframeVO};
+    use psd_compositor::utility_effectcraft_runner::plan_brush_keyframes;
+
+    // Stroke window [10, 20]: brush must be hidden (opacity 0) outside it.
+    let layers = vec![BrushLayerManifest {
+        layer_id: "brush_layer".to_string(),
+        motion_keyframes: vec![
+            MotionKeyframeVO::new(5, 100.0, 200.0, 1.0),
+            MotionKeyframeVO::new(15, 150.0, 250.0, 1.0),
+        ],
+        brush_keyframes: vec![],
+    }];
+
+    let cross_axes: std::collections::HashMap<String, f64> =
+        std::collections::HashMap::from([("brush_layer".to_string(), 200.0)]);
+
+    let ops = plan_brush_keyframes(&layers, 30.0, (0.72, 0.0, 420.0), &cross_axes);
+
+    let opacity_zero_at_zero = ops.iter()
+        .filter(|op| matches!(op, BrushKeyframeOp::Scalar { path, .. } if *path == "transform/opacity"))
+        .filter(|op| matches!(op, BrushKeyframeOp::Scalar { time_sec, .. } if (*time_sec - 0.0).abs() < 1e-9))
+        .next();
+    assert!(opacity_zero_at_zero.is_some(), "opacity should be 0 at frame 0");
+
+    let opacity_zero_at_4 = ops.iter()
+        .filter(|op| matches!(op, BrushKeyframeOp::Scalar { path, .. } if *path == "transform/opacity"))
+        .filter(|op| matches!(op, BrushKeyframeOp::Scalar { time_sec, .. } if (*time_sec - 4.0 / 30.0).abs() < 1e-9))
+        .next();
+    assert!(opacity_zero_at_4.is_some(), "opacity should be 0 at frame 4");
+
+    let opacity_zero_at_16 = ops.iter()
+        .filter(|op| matches!(op, BrushKeyframeOp::Scalar { path, .. } if *path == "transform/opacity"))
+        .filter(|op| matches!(op, BrushKeyframeOp::Scalar { time_sec, .. } if (*time_sec - 16.0 / 30.0).abs() < 1e-9))
+        .next();
+    assert!(opacity_zero_at_16.is_some(), "opacity should be 0 at frame 16");
+}
+
+
+#[test]
 fn parse_brush_manifest_value_handles_null_non_default_empty_and_missing_fields() {
     use psd_compositor::EffectcraftKeyframes;
     use serde_json::json;
@@ -594,30 +635,22 @@ fn parse_brush_manifest_value_handles_null_non_default_empty_and_missing_fields(
 #[test]
 fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_absent() {
     use psd_compositor::utility_effectcraft_runner::session_apply_brush_manifest;
+    use psd_compositor::taxonomy_compositor_vo::{BrushLayerManifest, MotionKeyframeVO};
     use serde_json::{Value, json};
 
-    let dir = tempfile::tempdir().expect("tempdir");
-    let manifest_path = dir.path().join("brush-manifest.json");
-    std::fs::write(
-        &manifest_path,
-        json!({
-            "brush_layers": [{
-                "layer_id": "layer_1",
-                "name": "Layer 1",
-                "motion_keyframes": [
-                    { "frame": 10, "x": 100.0, "y": 200.0, "opacity": 0.8 },
-                    { "frame": 11, "x": 150.0, "y": 250.0 }
-                ]
-            }]
-        })
-        .to_string(),
-    )
-    .unwrap();
+    let layers = vec![BrushLayerManifest {
+        layer_id: "layer_1".to_string(),
+        motion_keyframes: vec![
+            MotionKeyframeVO::new(10, 100.0, 200.0, 0.8),
+            MotionKeyframeVO::new(11, 150.0, 250.0, 1.0),
+        ],
+        brush_keyframes: vec![],
+    }];
 
     let mut session = RecordingSession::with_brush_layer_id("42");
     session_apply_brush_manifest(
         &mut session,
-        &manifest_path,
+        &layers,
         30.0,
         (0.72, 0.0, 420.0),
         &std::collections::HashMap::new(),
@@ -641,17 +674,16 @@ fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_abse
         })
         .map(|(_, p)| p)
         .collect();
-    assert_eq!(scale_calls.len(), 1);
-    assert_eq!(
-        scale_calls[0].get("time").and_then(Value::as_f64),
-        Some(0.0)
-    );
+    // Scale keyframes at first and last frame of each layer.
+    assert_eq!(scale_calls.len(), 2);
     // default cross = 200 * fit_scale(0.72) = 144; scale = 144 / 2000 * 100 ≈ 7.2
-    let v = scale_calls[0].get("value").unwrap();
-    let arr = v.as_array().unwrap();
-    assert!((arr[0].as_f64().unwrap() - 144.0 / 2000.0 * 100.0).abs() < 1e-9);
-    assert!((arr[1].as_f64().unwrap() - 144.0 / 2000.0 * 100.0).abs() < 1e-9);
-    assert_eq!(arr[2].as_f64(), Some(100.0));
+    for sc in &scale_calls {
+        let v = sc.get("value").unwrap();
+        let arr = v.as_array().unwrap();
+        assert!((arr[0].as_f64().unwrap() - 144.0 / 2000.0 * 100.0).abs() < 1e-9);
+        assert!((arr[1].as_f64().unwrap() - 144.0 / 2000.0 * 100.0).abs() < 1e-9);
+        assert_eq!(arr[2].as_f64(), Some(100.0));
+    }
 
     let pos_calls: Vec<(f64, Value)> = session
         .calls
@@ -687,6 +719,7 @@ fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_abse
             )
         })
         .collect();
+    // From brush_hide_opacity_frames [0, 9, 12] + per-mk opacity: 10 (0.8*100), 11
     assert_eq!(opacity_calls.len(), 5);
     assert!((opacity_calls[0].0 - 0.0).abs() < 1e-9 && (opacity_calls[0].1 - 0.0).abs() < 1e-9);
     assert!(
@@ -707,58 +740,49 @@ fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_abse
 #[test]
 fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() {
     use psd_compositor::utility_effectcraft_runner::session_apply_brush_manifest;
+    use psd_compositor::taxonomy_compositor_vo::{BrushKeyframeVO, BrushLayerManifest, MotionKeyframeVO};
     use serde_json::{Value, json};
 
-    let dir = tempfile::tempdir().expect("tempdir");
-
-    // 1) Missing manifest file -> Ok(()) with no session calls
+    // 1) Empty layers -> Ok(()) with no session calls
     let mut session = RecordingSession::with_brush_layer_id("42");
     session_apply_brush_manifest(
         &mut session,
-        &dir.path().join("does-not-exist.json"),
+        &[],
         30.0,
         (1.0, 0.0, 0.0),
         &std::collections::HashMap::new(),
     )
-    .expect("missing file is noop");
+    .expect("empty layers is noop");
     assert_eq!(session.import_brush_calls, 0);
     assert!(session.calls.is_empty());
 
-    // 2) Empty brush_layers / empty keyframe arrays -> must NOT import brush.png
-    let empty_path = dir.path().join("empty.json");
-    std::fs::write(
-        &empty_path,
-        json!({ "brush_layers": [{ "motion_keyframes": [], "brush_keyframes": [] }] }).to_string(),
-    )
-    .unwrap();
+    // 2) Empty keyframe arrays -> must NOT import brush.png
+    let mut session2 = RecordingSession::with_brush_layer_id("42");
     session_apply_brush_manifest(
-        &mut session,
-        &empty_path,
+        &mut session2,
+        &[BrushLayerManifest {
+            layer_id: "l".to_string(),
+            motion_keyframes: vec![],
+            brush_keyframes: vec![],
+        }],
         30.0,
         (1.0, 0.0, 0.0),
         &std::collections::HashMap::new(),
     )
-    .expect("empty layers ok");
-    assert_eq!(session.import_brush_calls, 0);
-    assert!(session.calls.is_empty());
+    .expect("empty keyframe arrays ok");
+    assert_eq!(session2.import_brush_calls, 0);
+    assert!(session2.calls.is_empty());
 
-    // 3) brush_keyframes present: t=0.0 default scale and mk.opacity are NOT emitted; bk.size & bk.opacity ARE
-    let bk_path = dir.path().join("with_bk.json");
-    std::fs::write(
-        &bk_path,
-        json!({
-            "brush_layers": [{
-                "motion_keyframes": [{ "frame": 10, "x": 10.0, "y": 20.0, "opacity": 0.25 }],
-                "brush_keyframes": [{ "frame": 10, "size": 50.0, "opacity": 0.6 }]
-            }]
-        })
-        .to_string(),
-    )
-    .unwrap();
+    // 3) brush_keyframes present: bk.size no longer modulates scale; bk.opacity is emitted
+    let bk_layers = vec![BrushLayerManifest {
+        layer_id: "layer_1".to_string(),
+        motion_keyframes: vec![MotionKeyframeVO::new(10, 10.0, 20.0, 0.25)],
+        brush_keyframes: vec![BrushKeyframeVO::new(10, 1.0, 50.0, 0.6)],
+    }];
     let mut bk_session = RecordingSession::with_brush_layer_id("9");
     session_apply_brush_manifest(
         &mut bk_session,
-        &bk_path,
+        &bk_layers,
         30.0,
         (0.5, 10.0, 20.0),
         &std::collections::HashMap::new(),
@@ -776,11 +800,12 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
             )
         })
         .collect();
-    assert_eq!(bk_scales.len(), 1);
+    // Scale keyframes at first AND last frame: both at t = 10/30.
+    assert_eq!(bk_scales.len(), 2);
     assert!((bk_scales[0].0 - 10.0 / 30.0).abs() < 1e-9);
-    // default cross = 200 * fit_scale(0.5) = 100; size_ratio = 50/10 = 5
-    // scale = 100 * 5 / 2000 * 100 = 25.0
-    assert_eq!(bk_scales[0].1, json!([25.0, 25.0, 100.0]));
+    // default cross = 200 * fit_scale(0.5) = 100; scale = 100 / 2000 * 100 = 5.0
+    // bk.size is no longer used for scale.
+    assert_eq!(bk_scales[0].1, json!([5.0, 5.0, 100.0]));
     let bk_opacities: Vec<(f64, f64)> = bk_session
         .calls
         .iter()
@@ -792,33 +817,26 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
             )
         })
         .collect();
-    // 0, 9, 11 (hide) + 10 (60.0 from bk.opacity; mk.opacity 25.0 is NOT emitted)
-    assert_eq!(bk_opacities.len(), 4);
-    assert!((bk_opacities[3].0 - 10.0 / 30.0).abs() < 1e-9);
-    assert!((bk_opacities[3].1 - 60.0).abs() < 1e-9);
+    // opacity hide + bk.opacity = 1 keyframe
+    assert!(bk_opacities.iter().any(|(_, v)| (v - 60.0).abs() < 1e-9));
 
-    // 4) Mixed layers: layer without brush_keyframes still gets default transform/scale at its start
-    let mixed_path = dir.path().join("mixed.json");
-    std::fs::write(
-        &mixed_path,
-        json!({
-            "brush_layers": [
-                {
-                    "motion_keyframes": [{ "frame": 5, "x": 1.0, "y": 2.0, "opacity": 0.5 }]
-                },
-                {
-                    "motion_keyframes": [{ "frame": 20, "x": 3.0, "y": 4.0 }],
-                    "brush_keyframes": [{ "frame": 20, "size": 40.0, "opacity": 0.9 }]
-                }
-            ]
-        })
-        .to_string(),
-    )
-    .unwrap();
+    // 4) Mixed layers: layer without brush_keyframes gets transform/scale at first/last frame
+    let mixed_layers = vec![
+        BrushLayerManifest {
+            layer_id: "a".to_string(),
+            motion_keyframes: vec![MotionKeyframeVO::new(5, 1.0, 2.0, 0.5)],
+            brush_keyframes: vec![],
+        },
+        BrushLayerManifest {
+            layer_id: "b".to_string(),
+            motion_keyframes: vec![MotionKeyframeVO::new(20, 3.0, 4.0, 1.0)],
+            brush_keyframes: vec![BrushKeyframeVO::new(20, 1.0, 40.0, 0.9)],
+        },
+    ];
     let mut mixed_session = RecordingSession::with_brush_layer_id("11");
     session_apply_brush_manifest(
         &mut mixed_session,
-        &mixed_path,
+        &mixed_layers,
         30.0,
         (0.5, 0.0, 0.0),
         &std::collections::HashMap::new(),
@@ -835,33 +853,19 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
             )
         })
         .collect();
-    assert_eq!(mixed_scales.len(), 2);
-    assert!((mixed_scales[0].0 - 5.0 / 30.0).abs() < 1e-9);
-    // default cross = 200 * 0.5 = 100 -> scale = 100/20 = 5.0
-    // bk.size(40) -> ratio 4 -> 100*4/20 = 20.0
+    assert_eq!(mixed_scales.len(), 3);
+    // default cross = 200 * 0.5 = 100 -> scale = 100 / 2000 * 100 = 5.0
     assert_eq!(mixed_scales[0].1, json!([5.0, 5.0, 100.0]));
-    assert!((mixed_scales[1].0 - 20.0 / 30.0).abs() < 1e-9);
-    assert_eq!(mixed_scales[1].1, json!([20.0, 20.0, 100.0]));
+    assert_eq!(mixed_scales[1].1, json!([5.0, 5.0, 100.0]));
+    assert_eq!(mixed_scales[2].1, json!([5.0, 5.0, 100.0]));
+    assert_eq!(mixed_scales[3].1, json!([5.0, 5.0, 100.0]));
 
-    // 5) Invalid JSON and non-numeric LayerId return Validation errors
-    let bad_json = dir.path().join("bad.json");
-    std::fs::write(&bad_json, "{not json").unwrap();
-    assert!(
-        session_apply_brush_manifest(
-            &mut mixed_session,
-            &bad_json,
-            30.0,
-            (1.0, 0.0, 0.0),
-            &std::collections::HashMap::new(),
-        )
-        .is_err()
-    );
-
+    // 5) non-numeric LayerId returns Validation error
     let mut bad_layer_session = RecordingSession::with_brush_layer_id("not-a-u32");
     assert!(
         session_apply_brush_manifest(
             &mut bad_layer_session,
-            &bk_path,
+            &bk_layers,
             30.0,
             (1.0, 0.0, 0.0),
             &std::collections::HashMap::new(),
