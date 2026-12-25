@@ -164,7 +164,7 @@ impl ICameraProjectionProtocol for CapabilitiesCameraProjection {
     }
 }
 
-// ─── Block 3: Module Helpers ──────────────────────────────────────────────────
+// ─── Block 3: Module Helpers ────────────────────────────────────────────────
 
 impl Default for CapabilitiesCameraProjection {
     fn default() -> Self {
@@ -189,5 +189,61 @@ impl CapabilitiesCameraProjection {
             default_distance,
             default_focal_length,
         }
+    }
+
+    /// Return the complete set of layer names that MUST have `threeD`
+    /// enabled so the 3D camera can correctly frame/spotlight the design.
+    ///
+    /// Every manifest layer (animated and static alike) plus the
+    /// brush-reveal capsule shape layers (`BrushReveal_{layer_id}`) is
+    /// included — no exceptions. This is the single authoritative source
+    /// for which layers participate in 3D, used to keep the camera
+    /// consistent across PSD, brush-overlay, and mask-reveal layers.
+    ///
+    /// # Arguments
+    /// * `manifest_layers` — the parsed scripting-manifest `layers` array.
+    #[must_use]
+    pub fn three_d_layer_names(manifest_layers: &[Value]) -> Vec<String> {
+        let mut names: Vec<String> = Vec::new();
+        let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+
+        for layer in manifest_layers {
+            let layer_id = layer.get("id").and_then(Value::as_str).unwrap_or_default();
+            let layer_name = layer
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or(layer_id);
+
+            // 1) All manifest PSD layers (base + animated) get 3D so they
+            //    follow the camera pan/zoom uniformly.
+            if !layer_name.is_empty() && seen.insert(layer_name.to_owned()) {
+                names.push(layer_name.to_owned());
+            }
+
+            // 2) Brush-reveal capsule shape layers are created by the
+            //    compositor with the name `BrushReveal_{layer_id}` (note:
+            //    the *id*, not the display name). They are alpha track
+            //    mattes, so they must be 3D or the matte stays in 2D space
+            //    while the camera moves, breaking the spotlight framing.
+            let animation_type = layer
+                .get("animation_type")
+                .and_then(Value::as_str)
+                .unwrap_or("none")
+                .to_lowercase();
+            let has_motion = animation_type != "none"
+                && layer
+                    .get("motion_keyframes")
+                    .and_then(Value::as_array)
+                    .map(|kfs| !kfs.is_empty())
+                    .unwrap_or(false);
+            if has_motion && !layer_id.is_empty() {
+                let shape_name = format!("BrushReveal_{}", layer_id);
+                if seen.insert(shape_name.clone()) {
+                    names.push(shape_name);
+                }
+            }
+        }
+
+        names
     }
 }

@@ -346,7 +346,7 @@ pub fn compute_frame_camera_state(
     }
     let pan_scale = match outro_progress {
         Some(progress) => 1.0 - progress,
-        None => ((limited_zoom - 1.0) / 0.5).clamp(0.0, 1.0),
+        None => 1.0,
     };
     let pan_x = target_cx * pan_scale;
     let pan_y = target_cy * pan_scale;

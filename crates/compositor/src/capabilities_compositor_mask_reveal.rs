@@ -184,6 +184,26 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
             }),
         )?;
 
+        // 5) Enable 3D and motion blur on the shape layer so it follows the camera
+        //    perspective correctly. Without this, the capsule stays in 2D space while
+        //    the camera moves in 3D, causing the "arbitrary movement" feel the user reports.
+        exec(
+            "layer.setSwitch",
+            json!({
+                "layer": shape_id,
+                "switch": "threeD",
+                "value": true,
+            }),
+        )?;
+        exec(
+            "layer.setSwitch",
+            json!({
+                "layer": shape_id,
+                "switch": "motionBlur",
+                "value": true,
+            }),
+        )?;
+
         Ok(shape_id)
     }
 
