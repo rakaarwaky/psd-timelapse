@@ -12,10 +12,10 @@ fn probe_brush_keyframes_debug() {
     for op in &ops {
         match op {
             psd_compositor::taxonomy_compositor_vo::BrushKeyframeOp::Scalar { path, time_sec, value } =>
-                println!("SCALAR {path} t={time_sec:.4f} v={value}"),
+                println!("SCALAR {} t={:.4} v={}", path, time_sec, value),
             psd_compositor::taxonomy_compositor_vo::BrushKeyframeOp::Vec3 { path, time_sec, value } =>
-                println!("VECT   {path} t={time_sec:.4f} v={value:?}"),
+                println!("VECT   {} t={:.4} v={:?}", path, time_sec, value),
         }
     }
-    let _ = ops;
+    drop(ops);
 }
