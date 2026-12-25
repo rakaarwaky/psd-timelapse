@@ -42,7 +42,7 @@ fn make_layer(name: &str, id: &str, z_layer: ZLayer) -> LayerVO {
 }
 
 #[test]
-fn integration_aggregate_executes_all_six_operations() {
+fn integration_aggregate_executes_validate_and_orchestrate() {
     let container = ScriptingContainer::new();
     let orchestrator = container.orchestrator();
     let psd = fixture_vo("fixture-simple.psd");
@@ -54,60 +54,8 @@ fn integration_aggregate_executes_all_six_operations() {
     let info = validate_resp.psd_info.expect("psd_info");
     assert_eq!(info.top_level_count, 3);
 
-    // 2. ParsePsd
-    let parse_resp = orchestrator
-        .execute(ScriptingRequestVO::parse_psd(psd.clone()))
-        .expect("parse");
-    let layers = parse_resp.layers.expect("layers");
-    assert_eq!(layers.len(), 3);
-
-    // 3. ClassifyLayers
-    let classify_resp = orchestrator
-        .execute(ScriptingRequestVO::classify_layers(layers.clone()))
-        .expect("classify");
-    let classifications = classify_resp.classifications.expect("classifications");
-    assert_eq!(classifications.len(), 3);
-    assert_eq!(classifications[0].reveal_style, RevealStyleVO::None);
-    assert_eq!(classifications[1].reveal_style, RevealStyleVO::Brush);
-    // classifications[2] is also Brush (Layer 3)
-
-    // 4. GenerateTimeline
-    let timeline_resp = orchestrator
-        .execute(
-            ScriptingRequestVO::generate_timeline(layers.clone())
-                .with_config(TimelineConfigVO::default()),
-        )
-        .expect("timeline");
-    let timeline = timeline_resp.timeline.expect("timeline");
-    assert_eq!(timeline.actions().len(), 3);
-
-    // 5. GenerateManifest from mutated layer data (preserving names, visibility,
-    //    blend modes, masks) — pass the mutated `&[LayerVO]` directly.
+    // 2. Orchestrate with stage progress callback
     let dir = tempfile::tempdir().expect("tempdir");
-    let out_file = dir.path().join("manual-manifest.json");
-    let mut mutated_layers = layers.clone();
-    mutated_layers[0].is_visible = false;
-    mutated_layers[0].blend_mode = BlendMode::Multiply;
-    mutated_layers[0].mask_texture_path = Some("layer_1-mask.png".to_owned());
-    let manifest_resp = orchestrator
-        .execute(ScriptingRequestVO::generate_manifest(
-            mutated_layers,
-            Some(TimelineConfigVO::default()),
-            Some(ManifestPathVO::new(out_file.to_string_lossy().into_owned())),
-            Some(psd.clone()),
-        ))
-        .expect("manifest");
-    let manual_path = manifest_resp.manifest_path.expect("path");
-    let manual_manifest = ScriptingManifest::from_file(&manual_path.value).expect("read manifest");
-    assert_eq!(manual_manifest.layers[0].name, "Layer 1");
-    assert!(!manual_manifest.layers[0].visible);
-    assert_eq!(manual_manifest.layers[0].blend_mode, "multiply");
-    assert_eq!(
-        manual_manifest.layers[0].mask_texture_path.as_deref(),
-        Some("layer_1-mask.png")
-    );
-
-    // 6. Orchestrate with stage progress callback
     let stages: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
     let stages_clone = Arc::clone(&stages);
     let callback = StageProgressCallback::new(move |stage: &str| {
@@ -134,11 +82,7 @@ fn integration_aggregate_rejects_missing_required_request_fields() {
     let container = ScriptingContainer::new();
     let orchestrator = container.orchestrator();
     for op in [
-        ScriptingOperationVO::ParsePsd,
         ScriptingOperationVO::ValidatePsd,
-        ScriptingOperationVO::ClassifyLayers,
-        ScriptingOperationVO::GenerateTimeline,
-        ScriptingOperationVO::GenerateManifest,
         ScriptingOperationVO::Orchestrate,
     ] {
         let err = orchestrator
@@ -146,12 +90,6 @@ fn integration_aggregate_rejects_missing_required_request_fields() {
             .unwrap_err();
         assert!(matches!(err, ScriptingError::InvalidRequest { .. }));
     }
-
-    // GenerateManifest with timeline: Some(...) but neither manifest_context nor layer_bounds.
-    let mut req = ScriptingRequestVO::new(ScriptingOperationVO::GenerateManifest);
-    req.timeline = Some(TimelineEntity::default());
-    let err = orchestrator.execute(req).unwrap_err();
-    assert!(matches!(err, ScriptingError::InvalidRequest { .. }));
 }
 
 #[test]

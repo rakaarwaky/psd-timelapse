@@ -37,7 +37,7 @@ fn contract_capabilities_implement_protocols_and_are_send_sync() {
 
     // Exercise dynamic dispatch through Arc<dyn ScriptingAggregate>.
     let err = orchestrator
-        .execute(ScriptingRequestVO::new(ScriptingOperationVO::ParsePsd))
+        .execute(ScriptingRequestVO::new(ScriptingOperationVO::ValidatePsd))
         .unwrap_err();
     assert!(matches!(err, ScriptingError::InvalidRequest { .. }));
 }

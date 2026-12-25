@@ -1,9 +1,8 @@
 //! Dependency-aware agent driving the single Scripting main stream.
 //!
 //! The agent owns the `ScriptingAggregate` surface. `orchestrate` delegates to
-//! the subsystem protocols directly; the individual per-stage verbs (parse, validate,
-//! classify, timeline, manifest) call their subsystem protocols directly. No free
-//! `build_*` function lives here (AES405-10).
+//! the subsystem protocols directly; `validate_psd` calls the PSD input
+//! protocol. No free `build_*` function lives here (AES405-10).
 
 use std::sync::Arc;
 
@@ -34,11 +33,7 @@ pub struct ScriptingOrchestrator {
 impl ScriptingAggregate for ScriptingOrchestrator {
     fn execute(&self, request: ScriptingRequestVO) -> Result<ScriptingResponseVO, ScriptingError> {
         match request.operation {
-            ScriptingOperationVO::ParsePsd => self.execute_parse_psd(request),
             ScriptingOperationVO::ValidatePsd => self.execute_validate_psd(request),
-            ScriptingOperationVO::ClassifyLayers => self.execute_classify_layers(request),
-            ScriptingOperationVO::GenerateTimeline => self.execute_generate_timeline(request),
-            ScriptingOperationVO::GenerateManifest => self.execute_generate_manifest(request),
             ScriptingOperationVO::Orchestrate => self.execute_orchestrate(request),
         }
     }
@@ -63,19 +58,6 @@ impl ScriptingOrchestrator {
         }
     }
 
-    fn execute_parse_psd(
-        &self,
-        request: ScriptingRequestVO,
-    ) -> Result<ScriptingResponseVO, ScriptingError> {
-        let psd_path = request
-            .psd_path
-            .ok_or_else(|| ScriptingError::invalid_request("parse_psd requires psd_path"))?;
-        let layers = self.psd_input.load_psd_for_input(&psd_path)?;
-        let mut response = ScriptingResponseVO::new(request.operation);
-        response.layers = Some(layers);
-        Ok(response)
-    }
-
     fn execute_validate_psd(
         &self,
         request: ScriptingRequestVO,
@@ -87,73 +69,6 @@ impl ScriptingOrchestrator {
         let info = self.psd_input.get_psd_info(&psd_path)?;
         let mut response = ScriptingResponseVO::new(request.operation);
         response.psd_info = Some(info);
-        Ok(response)
-    }
-
-    fn execute_classify_layers(
-        &self,
-        request: ScriptingRequestVO,
-    ) -> Result<ScriptingResponseVO, ScriptingError> {
-        let layers = request
-            .layers
-            .ok_or_else(|| ScriptingError::invalid_request("classify_layers requires layers"))?;
-        let classifications = self.layer_classifier.classify_layers(&layers)?;
-        let mut response = ScriptingResponseVO::new(request.operation);
-        response.classifications = Some(classifications);
-        Ok(response)
-    }
-
-    fn execute_generate_timeline(
-        &self,
-        request: ScriptingRequestVO,
-    ) -> Result<ScriptingResponseVO, ScriptingError> {
-        let layers = request
-            .layers
-            .ok_or_else(|| ScriptingError::invalid_request("generate_timeline requires layers"))?;
-        let classifications = self.layer_classifier.classify_layers(&layers)?;
-        let timeline =
-            self.timeline_calculator
-                .build_timeline(&layers, &classifications, request.config)?;
-        let mut response = ScriptingResponseVO::new(request.operation);
-        response.timeline = Some(timeline);
-        Ok(response)
-    }
-
-    fn execute_generate_manifest(
-        &self,
-        request: ScriptingRequestVO,
-    ) -> Result<ScriptingResponseVO, ScriptingError> {
-        let layers = request
-            .layers
-            .ok_or_else(|| ScriptingError::invalid_request("generate_manifest requires layers"))?;
-        let classifications = self.layer_classifier.classify_layers(&layers)?;
-        let timeline =
-            self.timeline_calculator
-                .build_timeline(&layers, &classifications, request.config)?;
-        // Resolve the PSD canvas from the PSD path when one is supplied, so the
-        // manual and orchestrated generate_manifest paths emit the same
-        // `canvas` field.
-        let mut canvas: Option<(f64, f64)> = None;
-        if let Some(psd) = &request.psd_path {
-            let info = self.psd_input.get_psd_info(psd)?;
-            canvas = Some((info.width as f64, info.height as f64));
-        }
-        let fps = Some(FrameRate::new(timeline.frame_rate()));
-        let psd_path_str = request.psd_path.as_ref().map(|p| p.value.as_str());
-        let manifest = self.manifest_writer.generate_manifest(
-            &timeline,
-            &layers,
-            canvas,
-            psd_path_str,
-            fps,
-        )?;
-        let written = self.manifest_writer.create_scripting_manifest(
-            &manifest,
-            request.output_path.as_ref(),
-            psd_path_str,
-        )?;
-        let mut response = ScriptingResponseVO::new(request.operation);
-        response.manifest_path = Some(ManifestPathVO::new(written.value));
         Ok(response)
     }
 

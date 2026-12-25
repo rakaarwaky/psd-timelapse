@@ -1,27 +1,16 @@
 //! `psd-scripting` — Request payloads for the Scripting feature.
-//!
-//! AES707: request envelopes carry VO payload fields and expose a named
-//! constructor per verb so callers never build the struct by hand.
 
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 use serde::{Deserialize, Serialize};
 
-use crate::taxonomy_scripting_entity::TimelineEntity;
 use crate::taxonomy_scripting_vo::{LayerVO, StageProgressCallback, TimelineConfigVO};
+
 /// Request verbs the Scripting aggregate dispatches on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ScriptingOperationVO {
-    /// Parse ordered top-level layers from a PSD.
-    ParsePsd,
     /// Validate a PSD and return metadata.
     ValidatePsd,
-    /// Classify ordered layers.
-    ClassifyLayers,
-    /// Generate a sequential timeline.
-    GenerateTimeline,
-    /// Serialize a timeline manifest to disk.
-    GenerateManifest,
     /// Run the complete validate -> parse -> classify -> timeline -> manifest flow.
     #[default]
     Orchestrate,
@@ -38,8 +27,6 @@ pub struct ScriptingRequestVO {
     pub layers: Option<Vec<LayerVO>>,
     /// Optional timeline configuration.
     pub config: Option<TimelineConfigVO>,
-    /// Optional timeline entity.
-    pub timeline: Option<TimelineEntity>,
     /// Optional output manifest path.
     pub output_path: Option<ManifestPathVO>,
     /// Optional stage progress callback.
@@ -62,55 +49,6 @@ impl ScriptingRequestVO {
         Self {
             operation: ScriptingOperationVO::ValidatePsd,
             psd_path: Some(psd_path),
-            ..Self::default()
-        }
-    }
-
-    /// Build a `ParsePsd` request for `psd_path`.
-    #[must_use]
-    pub fn parse_psd(psd_path: PsdFilePathVO) -> Self {
-        Self {
-            operation: ScriptingOperationVO::ParsePsd,
-            psd_path: Some(psd_path),
-            ..Self::default()
-        }
-    }
-
-    /// Build a `ClassifyLayers` request for `layers`.
-    #[must_use]
-    pub fn classify_layers(layers: Vec<LayerVO>) -> Self {
-        Self {
-            operation: ScriptingOperationVO::ClassifyLayers,
-            layers: Some(layers),
-            ..Self::default()
-        }
-    }
-
-    /// Build a `GenerateTimeline` request for `layers`.
-    #[must_use]
-    pub fn generate_timeline(layers: Vec<LayerVO>) -> Self {
-        Self {
-            operation: ScriptingOperationVO::GenerateTimeline,
-            layers: Some(layers),
-            ..Self::default()
-        }
-    }
-
-    /// Build a `GenerateManifest` request from hand-supplied `layers` (run through
-    /// classify -> timeline internally), optional `config`, `output_path`, and `psd_path`.
-    #[must_use]
-    pub fn generate_manifest(
-        layers: Vec<LayerVO>,
-        config: Option<TimelineConfigVO>,
-        output_path: Option<ManifestPathVO>,
-        psd_path: Option<PsdFilePathVO>,
-    ) -> Self {
-        Self {
-            operation: ScriptingOperationVO::GenerateManifest,
-            layers: Some(layers),
-            config,
-            output_path,
-            psd_path,
             ..Self::default()
         }
     }
