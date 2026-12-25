@@ -274,19 +274,19 @@ fn debug_scripting(input_path: &str) -> i32 {
 }
 
 /// Stages 1 + 2: run scripting, then the animator orchestrate verb which
-/// writes `animator-manifest.json`, `camera-manifest.json`, `brush-manifest.json`,
+/// writes `animator-manifest.json`, `camera-manifest.json`, `brush-manifest.json`
 /// and `drag-manifest.json` into a debug directory next to the input PSD.
 fn debug_animator(input_path: &str) -> i32 {
     let code = run_animator_stage(input_path);
     if code != 0 {
         return code;
     }
-    let camera_file = debug_work_dir(input_path).join("camera-manifest.json");
-    if camera_file.is_file()
-        && let Ok(content) = std::fs::read_to_string(&camera_file)
-    {
-        println!("{content}");
-    }
+    // Emit a concise status line to stdout; the manifest files are already
+    // written to `.psd-timelapse-debug` and can be inspected separately.
+    println!(
+        "debug [animator]: manifests written to {}",
+        debug_work_dir(input_path).display()
+    );
     0
 }
 
@@ -382,9 +382,8 @@ fn debug_compositor(input_path: &str, transport: Option<EffectcraftTransportConf
             }
 
             let mut request =
-                psd_compositor::taxonomy_compositor_preparation_vo::CompositorRequestVO::prepare_scene(
-                    psd_path,
-                    work_dir,
+                psd_compositor::taxonomy_compositor_vo::CompositorRequestVO::prepare_scene(
+                    psd_path, work_dir,
                 );
             if let Some(config) = transport {
                 request = request.with_effectcraft_transport(config);

@@ -12,8 +12,9 @@ use psd_job::{
     taxonomy_job_response::JobResponseVO,
     taxonomy_job_vo::{JobId, JobOperationVO},
 };
-use psd_scripting::ScriptingContainer;
+use psd_scripting::{ScriptingAggregate, ScriptingContainer, ScriptingRequestVO};
 use psd_shared::taxonomy_common_vo::{ErrorMessage, Uuid as SharedUuid};
+use psd_shared::taxonomy_path_vo::PsdFilePathVO;
 use uuid::Uuid;
 
 use crate::taxonomy_cli_error::CliError;
@@ -26,6 +27,18 @@ pub fn run_job(args: &[String]) -> i32 {
     let as_str: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
     match parse_job_args(&as_str) {
         Ok(request) => {
+            // Validate PSD at queue time: reject corrupt/empty files before creating
+            // a job so users never queue jobs that are guaranteed to fail later.
+            if let Some(input_path) = request.input_path.clone() {
+                let psd_file_vvo = PsdFilePathVO::from(input_path.clone());
+                let scripting_container = ScriptingContainer::new();
+                let orchestrator = scripting_container.into_orchestrator();
+                let scripting_request = ScriptingRequestVO::validate_psd(psd_file_vvo);
+                if let Err(e) = orchestrator.execute(scripting_request) {
+                    eprintln!("job run: rejected PSD '{input_path}': {e}");
+                    return 1;
+                }
+            }
             let container = JobContainer::new();
             let aggregate = container.orchestrator();
 
@@ -159,29 +172,31 @@ pub fn run_job(args: &[String]) -> i32 {
     }
 }
 
-/// Render a `JobResponseVO` to stderr (human-readable, no parsing).
+/// Render a `JobResponseVO` to stdout (human-readable, no parsing).
+///
+/// Structured output goes to stdout (DS-CLI-002, DS-CLI-005); errors go to stderr.
 fn render_response(response: JobResponseVO) {
     match response {
         JobResponseVO::RunCreated(run) => {
-            eprintln!(
+            println!(
                 concat!(
                     "job {} queued\n",
                     "  input:  {}\n",
                     "  output: {}\n",
-                    "  next:   psd-timelapse job render {} [--format mp4|png]",
+                    "  next:   psd-timelapse job render {} [--format mp4|png-sequence]",
                 ),
                 run.job_id, run.input_path.0, run.output_path.0, run.job_id,
             );
         }
         JobResponseVO::Rendered(run) => {
-            eprintln!("job {} rendered -> {}", run.job_id, run.output_path.0);
+            println!("job {} rendered -> {}", run.job_id, run.output_path.0);
         }
         JobResponseVO::JobList(items) => {
             if items.is_empty() {
-                eprintln!("(no jobs)");
+                println!("(no jobs)");
             } else {
                 for item in &items {
-                    eprintln!(
+                    println!(
                         "{}  {:<10}  {}",
                         item.job_id,
                         item.status.label(),
@@ -191,20 +206,15 @@ fn render_response(response: JobResponseVO) {
             }
         }
         JobResponseVO::JobStatus(progress) => {
-            if progress.message.is_empty() {
-                eprintln!(
-                    "job {}  stage={}  progress={}%",
-                    progress.job_id, progress.stage.0, progress.percent
-                );
-            } else {
-                eprintln!(
-                    "job {}  stage={}  progress={}%  ({})",
-                    progress.job_id, progress.stage.0, progress.percent, progress.message
-                );
-            }
+            // Per DS-CLI-005: job status must emit only `job <id>  stage=<stage>  progress=<N>%`
+            // — no trailing annotation/message. Always omit the optional message field.
+            println!(
+                "job {}  stage={}  progress={}%",
+                progress.job_id, progress.stage.0, progress.percent
+            );
         }
         JobResponseVO::Cancelled(item) => {
-            eprintln!(
+            println!(
                 "job {} cancelled (status: {})",
                 item.job_id,
                 item.status.label()
@@ -289,7 +299,7 @@ pub fn parse_job_args(args: &[&str]) -> Result<JobRequestVO, CliError> {
     verb.to_request()
 }
 
-/// Parse `job render <job_id> [--format mp4|png]` arguments.
+/// Parse `job render <job_id> [--format mp4|png-sequence]` arguments.
 ///
 /// Duplicate `--format` flags are rejected.
 fn parse_render_args(rest: &[&str]) -> Result<JobVerb, CliError> {
@@ -342,7 +352,7 @@ fn parse_render_args(rest: &[&str]) -> Result<JobVerb, CliError> {
 /// Build the `CliError` for a missing `--format` value.
 fn missing_format_value() -> CliError {
     CliError::InvalidArgument(ErrorMessage::new(
-        "missing value for --format (expected mp4|png)",
+        "missing value for --format (expected mp4|png-sequence)",
     ))
 }
 
@@ -357,7 +367,7 @@ fn parse_job_id(arg: Option<&&str>) -> Result<JobId, CliError> {
 fn verb_usage(verb: &str) -> &'static str {
     match verb {
         "render" => concat!(
-            "job render <job_id> [--format mp4|png]\n\n",
+            "job render <job_id> [--format mp4|png-sequence]\n\n",
             "Renders a queued job via effectcraft-cli.\n",
             "Precondition:\n",
             "  Requires <output_dir>/psd-timelapse.ecproj, where <output_dir> is the\n",
@@ -367,8 +377,8 @@ fn verb_usage(verb: &str) -> &'static str {
             "  writes <psd_dir>/.psd-timelapse-debug/psd-timelapse.ecproj) and copy\n",
             "  that file into <output_dir>/psd-timelapse.ecproj.\n",
             "Formats:\n",
-            "  mp4   H.264 MP4 video (default)\n",
-            "  png   PNG frame sequence under <output_dir>/frames/",
+            "  mp4            H.264 MP4 video (default)\n",
+            "  png-sequence   PNG frame sequence under <output_dir>/frames/",
         ),
         "list" => "job list\n\nLists all known jobs (queued and completed).",
         "status" => "job status <job_id>\n\nShows live telemetry (stage and progress) for a job.",
@@ -386,11 +396,11 @@ fn job_subcommand_summary() -> &'static str {
     concat!(
         "job <run|render|list|status|cancel>\n\n",
         "Subcommands:\n",
-        "  run <input.psd>                       Queue a new render job\n",
-        "  render <job_id> [--format mp4|png]    Render a queued job\n",
-        "  list                                  List all known jobs\n",
-        "  status <job_id>                       Live telemetry for a job\n",
-        "  cancel <job_id>                       Cancel a queued or running job\n\n",
+        "  run <input.psd>                             Queue a new render job\n",
+        "  render <job_id> [--format mp4|png-sequence]    Render a queued job\n",
+        "  list                                          List all known jobs\n",
+        "  status <job_id>                             Live telemetry for a job\n",
+        "  cancel <job_id>                             Cancel a queued or running job\n",
         "Run `psd-timelapse job <subcommand> --help` for subcommand help.",
     )
 }

@@ -25,8 +25,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install lint-arwaky-cli
         run: |
-          sudo curl -sSL https://github.com/rakaarwaky/lint-arwaky/releases/latest/download/lint-arwaky-cli -o /usr/local/bin/lint-arwaky-cli
-          sudo chmod +x /usr/local/bin/lint-arwaky-cli
+          curl -sSL https://github.com/rakaarwaky/lint-arwaky/releases/latest/download/lint-arwaky-cli -o /tmp/lint-arwaky-cli
+          # Fail early if the download is not a real ELF binary (e.g. GitHub 404 page).
+          file /tmp/lint-arwaky-cli | grep -q 'ELF' \
+            || { echo "::error::lint-arwaky-cli download is not an ELF binary — release asset missing"; file /tmp/lint-arwaky-cli; exit 1; }
+          sudo install -m 755 /tmp/lint-arwaky-cli /usr/local/bin/lint-arwaky-cli
       - name: Run lint-arwaky
         run: |
           lint-arwaky-cli scan --format json | tee lint-arwaky-report.json

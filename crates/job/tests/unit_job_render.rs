@@ -884,3 +884,79 @@ fn render_progress_handles_zero_total_clamping_and_non_monotonic_lines() {
     assert_eq!(prog.percent, 99);
     assert_eq!(run.status, JobStatusVO::Completed);
 }
+
+#[cfg(unix)]
+#[test]
+fn render_failure_preserves_last_known_progress_instead_of_resetting_to_zero() {
+    let _guard = SCRIPT_EXEC_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+
+    let tmp = TempDir::new().expect("temp dir");
+    let (registry, job_id, _) = setup_queued_job(tmp.path(), true);
+    let registry = Arc::new(registry);
+    let gate_file = tmp.path().join("gate");
+
+    // Emit 62/100 frames (scaled to 65%), wait for the gate, then fail like
+    // an interrupted render that exits non-zero.
+    let script_body = format!(
+        "#!/bin/sh\n\
+         printf 'progress 62 100 0.5 0.1\\n' >&2\n\
+         i=0\n\
+         while [ ! -f \"{gate}\" ] && [ \"$i\" -lt 500 ]; do\n\
+           sleep 0.02\n\
+           i=$((i + 1))\n\
+         done\n\
+         printf 'render interrupted by signal\\n' >&2\n\
+         exit 1\n",
+        gate = gate_file.display(),
+    );
+    let script_path = write_executable_script(
+        tmp.path(),
+        "interrupted-progress-cli.sh",
+        &script_body,
+        0o755,
+    );
+
+    let reg_bg = Arc::clone(&registry);
+    let exe = script_path.to_str().expect("utf8 path").to_owned();
+    let handle = std::thread::spawn(move || {
+        CapabilitiesJobRender::new().render_with_executable(&reg_bg, job_id, &exe, None)
+    });
+
+    // Wait until the live progress snapshot reaches 65% before releasing the
+    // script so the failure path sees a nonzero last-known percent.
+    let mut observed_percent = 0;
+    for _ in 0..250 {
+        if let Some(run) = registry.get(&job_id)
+            && run.status == JobStatusVO::Running
+            && let Some(prog) = run.progress
+            && prog.percent == 65
+        {
+            observed_percent = prog.percent;
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert_eq!(
+        observed_percent, 65,
+        "expected live progress at 65% before failure"
+    );
+    fs::write(&gate_file, b"go").expect("release gate");
+
+    let err = handle.join().expect("render thread").unwrap_err();
+    assert!(
+        err.to_string().contains("interrupted by signal"),
+        "got: {err}"
+    );
+
+    let updated = registry.get(&job_id).expect("job still in registry");
+    assert_eq!(updated.status, JobStatusVO::Failed);
+    assert!(updated.error.is_some());
+    let progress = updated.progress.expect("progress present");
+    assert_eq!(progress.stage.0, "failed");
+    assert_eq!(
+        progress.percent, 65,
+        "last-known progress must be preserved"
+    );
+}
