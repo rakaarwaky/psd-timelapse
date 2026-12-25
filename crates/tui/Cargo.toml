@@ -1,0 +1,21 @@
+[package]
+name = "psd-tui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "PSD Timelapse interactive TUI surface: jobs, pipeline, workspace"
+
+[dependencies]
+psd-shared.workspace = true
+psd-job.workspace = true
+psd-workspace.workspace = true
+psd-scripting.workspace = true
+psd-animator.workspace = true
+psd-compositor.workspace = true
+ratatui.workspace = true
+crossterm.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

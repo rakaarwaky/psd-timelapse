@@ -38,6 +38,7 @@ The project matters because a local operator currently has no one-command way to
 - Produce a prepared EffectCraft project (.ecproj) in Compositor.
 - Use the EffectCraft render queue to produce H.264 MP4 at 1080x1920, 30fps, CRF 18.
 - Enforce sequential job execution.
+- An interactive terminal screen (`psd-timelapse tui`) over the same job, pipeline, and workspace aggregates.
 
 ### Out of Scope
 
@@ -162,6 +163,28 @@ Scripting reads the PSD file, classifies layers (`NONE`, `BRUSH`, `DRAG`), compu
 1. Scripting reads the PSD input.
 2. Layers are classified and timing is computed.
 3. The scripting manifest is written for Animator.
+
+### PR-PSD-007: tui
+<!-- Tier P2 -->
+
+#### User Stories
+
+| As a     | I want                                                                                     | So that                                                                    | Priority |
+| -------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | -------- |
+| Operator | to queue, render, cancel, and watch jobs on one screen that refreshes itself                | I stop copying job ids between commands and stop re-running `job status`    | P2       |
+| Operator | to run the three debug stages from the same screen and see which stage failed              | I can tell where a run broke without reading a log                          | P2       |
+| Operator | to run workspace `init` and see its two invariants                                          | I know the workspace is ready before I queue a render                      | P2       |
+
+#### Proposed Solution
+
+A ratatui/crossterm terminal surface (`crates/tui`, `psd-tui`) with four tabs — Jobs, Pipeline, Workspace, Help — over the existing job, scripting, animator, compositor, and workspace aggregates. It adds no new domain behaviour: every action maps to an existing CLI verb, destructive actions go through confirm dialogs, and long calls run on a worker thread so the screen stays responsive. `NO_COLOR` is honoured and every state carries a glyph and a word.
+
+#### Main User Flow
+
+1. Operator runs `psd-timelapse tui` in an interactive terminal.
+2. The Jobs tab lists the queue; the operator queues a PSD with `n`, renders with `r`, and cancels with `c`.
+3. The Pipeline tab runs the three debug stages and shows each row's state.
+4. The Workspace tab runs `init` and reports the `.gitignore` and `.psd` checks.
 
 ## Reference
 
