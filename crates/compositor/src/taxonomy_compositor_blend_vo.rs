@@ -6,13 +6,6 @@
 //! CPU-composite fallback calls these so its per-channel results stay
 //! numerically identical.
 //!
-//! The home is taxonomy, not utility, for the same AES201 reason as the
-//! other stateless GL helpers: a utility may not import a sibling utility,
-//! so a shared stateless helper both backends call has no legal utility
-//! home. The formula bodies (per-channel math) live here; the GPU/GL state
-//! machinery (`glBlendFunc` factors, FBO readback, texture re-upload) stays
-//! in the renderer utility.
-//!
 //! The four blend keys the compositor emits are exactly `multiply`, `screen`,
 //! `overlay`, `color_burn`.
 
@@ -28,6 +21,9 @@ pub enum BlendMode {
 }
 
 impl BlendMode {
+    /// All accepted blend-mode keys, used for error messages.
+    pub const VARIANTS: &'static [&'static str] = &["multiply", "screen", "overlay", "color_burn"];
+
     /// Parse a blend-mode key. Returns `Err` for any string that is not one
     /// of the four supported modes.
     pub fn parse(key: &str) -> Result<Self, String> {
@@ -37,7 +33,8 @@ impl BlendMode {
             "overlay" => Ok(Self::Overlay),
             "color_burn" => Ok(Self::ColorBurn),
             _ => Err(format!(
-                "Unknown blend mode {key:?}; expected one of: multiply, screen, overlay, color_burn"
+                "Unknown blend mode {key:?}; expected one of: {:?}",
+                Self::VARIANTS
             )),
         }
     }
@@ -51,13 +48,9 @@ fn channel_overlay(base: f32, ovl: f32) -> f32 {
     }
 }
 
-fn channel_color_burn(base: f32, ovl: f32, eps: f32) -> f32 {
-    if ovl >= 1.0 - eps {
-        base
-    } else {
-        let ratio = (1.0 - base) / (ovl + eps);
-        (1.0 - ratio).clamp(0.0, 1.0)
-    }
+fn channel_color_burn(base: f32, ovl: f32) -> f32 {
+    let ratio = (1.0 - base) / (ovl + 1e-5);
+    (1.0 - ratio).clamp(0.0, 1.0)
 }
 
 /// Blend `overlay_img` over `base_img` with a non-normal Photoshop mode.
@@ -147,9 +140,9 @@ pub fn blend_nonnormal(
                     channel_overlay(base_rgb[2], ovl_rgb[2]),
                 ],
                 BlendMode::ColorBurn => [
-                    channel_color_burn(base_rgb[0], ovl_rgb[0], 1e-5),
-                    channel_color_burn(base_rgb[1], ovl_rgb[1], 1e-5),
-                    channel_color_burn(base_rgb[2], ovl_rgb[2], 1e-5),
+                    channel_color_burn(base_rgb[0], ovl_rgb[0]),
+                    channel_color_burn(base_rgb[1], ovl_rgb[1]),
+                    channel_color_burn(base_rgb[2], ovl_rgb[2]),
                 ],
             };
 

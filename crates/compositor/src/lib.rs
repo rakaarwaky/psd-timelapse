@@ -56,7 +56,6 @@ pub use taxonomy_compositor_scene_vo::{
     SurfaceImageResolver, Vector3,
 };
 pub use taxonomy_compositor_vo::{
-    CameraMotion, CameraTimeline, CanvasMapping, CanvasRect, CompositedSceneVO,
-    CompositorOperationVO, CompositorRequestVO, CompositorResponseVO, InteractionFrameContext,
-    InteractionSpriteVO, LayerName, ProgressCallback, RootLayerRecord, ScreenSpaceTransform,
+    CanvasRect, CompositedSceneVO, CompositorOperationVO, CompositorRequestVO,
+    CompositorResponseVO, ProgressCallback, ScreenSpaceTransform,
 };

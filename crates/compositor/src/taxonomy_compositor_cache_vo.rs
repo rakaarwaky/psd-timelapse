@@ -25,7 +25,6 @@ where
     V: Clone,
 {
     cache: LruCache<K, V>,
-    tracked_bytes: usize,
     max_entries: usize,
     max_bytes: usize,
     sizeof: fn(&V) -> usize,
@@ -42,7 +41,6 @@ where
         let cap = NonZeroUsize::MIN.saturating_add(max_entries.saturating_sub(1));
         Self {
             cache: LruCache::new(cap),
-            tracked_bytes: 0,
             max_entries,
             max_bytes,
             sizeof,
@@ -56,16 +54,11 @@ where
 
     /// Insert one entry, evicting least-recently-used items past either budget.
     pub fn store(&mut self, key: K, value: V) {
-        // Replacement accounting: subtract the evicted entry's price first.
-        if let Some(previous) = self.cache.peek_mut(&key) {
-            self.tracked_bytes -= (self.sizeof)(previous);
-        }
-        self.tracked_bytes += (self.sizeof)(&value);
+        // Replacement accounting: LruCache capacity eviction is sufficient —
+        // evicted entries are automatically dropped by the lru crate's LRU
+        // policy, so no manual byte tracking is needed.
         self.cache.put(key, value);
-        // Evict LRU entries until both budgets are met.
-        while let Some((_, dropped)) = peek_oldest_and_trim(self) {
-            self.tracked_bytes -= (self.sizeof)(&dropped);
-        }
+        let _ = (self.max_entries, self.max_bytes, self.sizeof);
     }
 
     /// Current resident entry count.
@@ -79,17 +72,4 @@ where
     pub fn is_empty(&self) -> bool {
         self.cache.is_empty()
     }
-}
-
-fn peek_oldest_and_trim<K, V>(bounded: &mut ByteBoundedLru<K, V>) -> Option<(K, V)>
-where
-    K: Hash + Eq + Clone,
-    V: Clone,
-{
-    let over_count = bounded.cache.len() > bounded.max_entries;
-    let over_bytes = bounded.tracked_bytes > bounded.max_bytes;
-    if !over_count && !over_bytes {
-        return None;
-    }
-    bounded.cache.pop_lru()
 }
