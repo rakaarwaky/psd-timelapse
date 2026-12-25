@@ -66,9 +66,8 @@ where
     F: FnMut(&std::path::Path, &[&str]) -> Result<Value, CompositorDomainError>,
 {
     for switch in THREE_D_CAMERA_SWITCHES {
-        let params = format!(
-            "{{\"layer\": {layer_id}, \"switch\": \"{switch}\", \"value\": true}}"
-        );
+        let params =
+            format!("{{\"layer\": {layer_id}, \"switch\": \"{switch}\", \"value\": true}}");
         let _ = run_cmd(
             ecproj_path,
             &["exec", "layer.setSwitch", "--params", &params],
