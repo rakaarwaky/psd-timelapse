@@ -600,32 +600,12 @@ pub fn plan_brush_keyframes(
     let scale_for_cross = |cross: f64| cross / BRUSH_ASSET_SIZE_PX * 100.0;
     let mut ops = Vec::new();
 
+    // Hide brush outside stroke windows.
     for frame in EffectcraftKeyframes::brush_hide_opacity_frames(&windows) {
         ops.push(BrushKeyframeOp::Scalar {
             path: "transform/opacity",
             time_sec: frame as f64 / fps,
             value: 0.0,
-        });
-    }
-
-    let all_lack_brush_keyframes = layers.iter().all(|layer| layer.brush_keyframes.is_empty());
-    if all_lack_brush_keyframes {
-        // One shared default scale for all layers (no per-layer brush kfs).
-        // Use the largest cross-axis so the ring covers the biggest design.
-        let max_cross = layers
-            .iter()
-            .filter_map(|l| cross_axes.get(&l.layer_id).copied())
-            .max_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal))
-            .unwrap_or(default_cross);
-        let shared_scale = [
-            scale_for_cross(max_cross),
-            scale_for_cross(max_cross),
-            100.0,
-        ];
-        ops.push(BrushKeyframeOp::Vec3 {
-            path: "transform/scale",
-            time_sec: 0.0,
-            value: shared_scale,
         });
     }
 
@@ -641,13 +621,35 @@ pub fn plan_brush_keyframes(
             100.0,
         ];
 
-        if layer.brush_keyframes.is_empty()
-            && !all_lack_brush_keyframes
-            && let Some(first_mk) = layer.motion_keyframes.first()
-        {
+        // First and last frame across both motion and brush keyframes.
+        let first_frame = layer
+            .motion_keyframes
+            .first()
+            .map(|mk| mk.frame)
+            .or_else(|| layer.brush_keyframes.first().map(|bk| bk.frame));
+        let last_frame = layer
+            .motion_keyframes
+            .last()
+            .map(|mk| mk.frame)
+            .or_else(|| layer.brush_keyframes.last().map(|bk| bk.frame));
+
+        // Scale keyframe at first and last frame only; scale never follows bk.size.
+        if let Some(first) = first_frame {
             ops.push(BrushKeyframeOp::Vec3 {
                 path: "transform/scale",
-                time_sec: first_mk.frame as f64 / fps,
+                time_sec: first as f64 / fps,
+                value: layer_scale,
+            });
+        }
+        if let Some(last) = last_frame {
+            if let Some(first) = first_frame {
+                if last == first {
+                    continue;
+                }
+            }
+            ops.push(BrushKeyframeOp::Vec3 {
+                path: "transform/scale",
+                time_sec: last as f64 / fps,
                 value: layer_scale,
             });
         }
@@ -663,6 +665,7 @@ pub fn plan_brush_keyframes(
                     0.0,
                 ],
             });
+            // Opacity from mk.opacity only when no brush keyframes exist.
             if layer.brush_keyframes.is_empty() {
                 ops.push(BrushKeyframeOp::Scalar {
                     path: "transform/opacity",
@@ -674,19 +677,11 @@ pub fn plan_brush_keyframes(
 
         for bk in &layer.brush_keyframes {
             let time_sec = bk.frame as f64 / fps;
-            // bk.size is a PSD-native stroke size (≈ 10–22); express it
-            // relative to the design cross-axis: size 10 = full cross-axis,
-            // larger values stretch the ring proportionally.
-            let size_ratio = bk.size / 10.0;
-            let scaled_cross = layer_cross * size_ratio;
+            // Scale without bk.size modulation: same layer_scale at bk frames.
             ops.push(BrushKeyframeOp::Vec3 {
                 path: "transform/scale",
                 time_sec,
-                value: [
-                    scale_for_cross(scaled_cross),
-                    scale_for_cross(scaled_cross),
-                    100.0,
-                ],
+                value: layer_scale,
             });
             ops.push(BrushKeyframeOp::Scalar {
                 path: "transform/opacity",
@@ -699,26 +694,20 @@ pub fn plan_brush_keyframes(
     ops
 }
 
-/// Apply `brush-manifest.json` keyframes to a persistent EffectCraft session.
+/// Apply parsed brush manifest keyframes to a persistent EffectCraft session.
 pub fn session_apply_brush_manifest(
     session: &mut dyn crate::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol,
-    brush_manifest_path: &Path,
+    layers: &[BrushLayerManifest],
     fps_f64: f64,
     fit_transform: (f64, f64, f64),
     cross_axes: &std::collections::HashMap<String, f64>,
 ) -> Result<(), CompositorDomainError> {
-    if !brush_manifest_path.is_file() {
+    if layers.is_empty() {
         return Ok(());
     }
-    let parsed_layers = EffectcraftKeyframes::parse_brush_manifest(brush_manifest_path)?;
-    let ops = plan_brush_keyframes(&parsed_layers, fps_f64, fit_transform, cross_axes);
+    let ops = plan_brush_keyframes(layers, fps_f64, fit_transform, cross_axes);
     if ops.is_empty() {
-        if !parsed_layers.is_empty() {
-            tracing::warn!(
-                "Brush manifest {} has no keyframes; skipping brush overlay import",
-                brush_manifest_path.display()
-            );
-        }
+        tracing::warn!("Brush manifest has no keyframes; skipping brush overlay import");
         return Ok(());
     }
     let brush_layer_vo = session.import_brush_overlay()?;
