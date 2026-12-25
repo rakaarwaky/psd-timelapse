@@ -45,6 +45,13 @@ impl ITimelineCalculatorProtocol for CapabilitiesTimelineCalculator {
         classifications: &[LayerClassificationVO],
         config: Option<TimelineConfigVO>,
     ) -> Result<TimelineEntity, ScriptingError> {
+        if layers.len() != classifications.len() {
+            return Err(ScriptingError::timeline_calculation(format!(
+                "layer count {} != classification count {}",
+                layers.len(),
+                classifications.len()
+            )));
+        }
         let resolved_config = config.unwrap_or_default();
         // Pair each layer with its own classification in caller order BEFORE
         // sorting, then sort the pairs by z-rank (stable: same-rank layers

@@ -389,3 +389,11 @@ fn integration_manifest_writer_edge_cases_and_manifest_io_helpers() {
         Err(ScriptingError::ScriptingManifest { .. })
     ));
 }
+
+#[test]
+fn integration_timeline_calculator_rejects_layer_classification_count_mismatch() {
+    let calc = CapabilitiesTimelineCalculator::new();
+    let l1 = make_layer("L1", "l1", ZLayer::Middle);
+    let err = calc.build_timeline(&[l1], &[], None).unwrap_err();
+    assert!(matches!(err, ScriptingError::TimelineCalculation(_)));
+}

@@ -13,7 +13,7 @@ PSD file → ScriptingOrchestrator::execute()
           → validate → parse → classify → sequential timeline → manifest
 ```
 
-`ScriptingOrchestrator` is the only production agent entrypoint. `ScriptingContainer` wires `CapabilitiesPsdAdapter`, `CapabilitiesLayerClassifier`, `CapabilitiesTimelineCalculator`, `CapabilitiesManifestWriter`, and `ScriptingCapability` into `ScriptingOrchestrator` for default composition, while L2/L3 composition roots may also inject custom protocols via `build_scripting_orchestrator(...)`, `ScriptingCapability::new(...)`, and `ScriptingOrchestrator::new(...)`.
+`ScriptingOrchestrator` is the only production agent entrypoint. `ScriptingContainer` wires `CapabilitiesPsdAdapter`, `CapabilitiesLayerClassifier`, `CapabilitiesTimelineCalculator`, and `CapabilitiesManifestWriter` into `ScriptingOrchestrator` for default composition, while L2/L3 composition roots may also inject custom protocols via `build_scripting_orchestrator(...)` and `ScriptingOrchestrator::new(...)`.
 
 The former Python implementation and external parity baseline are no longer available. Frozen assertions in the scripting acceptance tests (`crates/scripting/tests/`) are the current golden baseline, not proof of parity for untested inputs.
 
@@ -86,7 +86,7 @@ The former Python implementation and external parity baseline are no longer avai
 | Method | `classify_layer` |
 | Input | PSD top-level layers, geometry, and semantic layer names. |
 | Output | Ordered list of top-level PSD layers with their animation type and source direction. |
-| Error | Return `ScriptingError::LayerClassification` on invalid motion axis or fallback to deterministic defaults. |
+| Error | Return `ScriptingError::LayerClassification` on layer/classification count mismatch; deterministic defaults otherwise. |
 | Event | None |
 
 #### Test
