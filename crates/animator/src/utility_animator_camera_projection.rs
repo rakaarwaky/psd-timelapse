@@ -353,29 +353,18 @@ pub fn world_anchor_for_output_point(
     plane_z: f32,
 ) -> Vector3 {
     let (width, height) = (output_size.0 as f32, output_size.1 as f32);
-    let fx = camera.target.x - camera.position.x;
-    let fy = camera.target.y - camera.position.y;
-    let fz = camera.target.z - camera.position.z;
-    let fl = (fx * fx + fy * fy + fz * fz).sqrt();
-    if fl <= 0.0 {
+    // `Vector3::normalize` returns the zero vector for near-zero inputs, so
+    // the length guards below detect a degenerate basis (coincident
+    // position/target or forward parallel to up).
+    let forward = camera.target.sub(&camera.position).normalize();
+    if forward.length() <= 1e-9 {
         return Vector3::new(camera.position.x, camera.position.y, plane_z);
     }
-    let forward = [fx / fl, fy / fl, fz / fl];
-
-    let rx = forward[1] * camera.up.z - forward[2] * camera.up.y;
-    let ry = forward[2] * camera.up.x - forward[0] * camera.up.z;
-    let rz = forward[0] * camera.up.y - forward[1] * camera.up.x;
-    let rl = (rx * rx + ry * ry + rz * rz).sqrt();
-    if rl <= 0.0 {
+    let right = forward.cross(&camera.up).normalize();
+    if right.length() <= 1e-9 {
         return Vector3::new(camera.position.x, camera.position.y, plane_z);
     }
-    let right = [rx / rl, ry / rl, rz / rl];
-
-    let up = [
-        right[1] * forward[2] - right[2] * forward[1],
-        right[2] * forward[0] - right[0] * forward[2],
-        right[0] * forward[1] - right[1] * forward[0],
-    ];
+    let up = right.cross(&forward);
 
     let fov = 2.0 * (SENSOR_HEIGHT_MM / (2.0 * camera.focal_length)).atan();
     let aspect = width / height;
@@ -384,25 +373,24 @@ pub fn world_anchor_for_output_point(
     let hx = ndc_x * (fov / 2.0).tan() * aspect;
     let vy = ndc_y * (fov / 2.0).tan();
 
-    let mut dx = forward[0] + right[0] * hx + up[0] * vy;
-    let mut dy = forward[1] + right[1] * hx + up[1] * vy;
-    let mut dz = forward[2] + right[2] * hx + up[2] * vy;
-    let dl = (dx * dx + dy * dy + dz * dz).sqrt();
-    if dl <= 0.0 || dz.abs() <= 1e-6 {
+    let ray = Vector3::new(
+        forward.x + right.x * hx + up.x * vy,
+        forward.y + right.y * hx + up.y * vy,
+        forward.z + right.z * hx + up.z * vy,
+    );
+    if ray.z.abs() <= 1e-6 {
         return Vector3::new(camera.position.x, camera.position.y, plane_z);
     }
-    dx /= dl;
-    dy /= dl;
-    dz /= dl;
+    let ray = ray.normalize();
 
-    let distance = (plane_z - camera.position.z) / dz;
+    let distance = (plane_z - camera.position.z) / ray.z;
     if distance <= 0.0 {
         return Vector3::new(camera.position.x, camera.position.y, plane_z);
     }
 
     Vector3::new(
-        camera.position.x + dx * distance,
-        camera.position.y + dy * distance,
+        camera.position.x + ray.x * distance,
+        camera.position.y + ray.y * distance,
         plane_z,
     )
 }

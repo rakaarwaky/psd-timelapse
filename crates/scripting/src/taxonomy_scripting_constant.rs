@@ -37,6 +37,3 @@ pub const DEFAULT_FPS: f64 = DEFAULT_FRAME_RATE;
 
 /// Per-layer raster pixel budget before degrading alpha analysis to axis-aligned bbox.
 pub const MAX_LAYER_RASTER_PIXELS: i64 = 64_000_000;
-
-/// Maximum number of parsed `PsdFile` documents retained in the adapter cache.
-pub const PSD_OBJECT_CACHE_MAX_SIZE: usize = 16;

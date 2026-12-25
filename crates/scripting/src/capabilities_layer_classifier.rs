@@ -1,7 +1,6 @@
 //! Layer classification capability for the active Scripting pipeline.
 
 use std::collections::HashMap;
-use std::str::FromStr;
 
 use psd_shared::utility_common_layer_name::is_fx_layer;
 
@@ -80,17 +79,14 @@ impl ILayerClassifierProtocol for CapabilitiesLayerClassifier {
         for layer in layers {
             let mut classification = self.classify_layer(layer);
             if classification.reveal_style == RevealStyleVO::None {
-                classification.motion.clear();
+                classification.motion = None;
                 classification.source_direction = SourceDirection::Center;
                 results.push(classification);
                 continue;
             }
 
-            if classification.motion.is_empty() {
-                classification.motion = "vertical".to_owned();
-            }
-            let axis = MotionAxis::from_str(&classification.motion)
-                .map_err(ScriptingError::layer_classification)?;
+            let axis = classification.motion.unwrap_or(MotionAxis::Vertical);
+            classification.motion = Some(axis);
             classification.source_direction =
                 self.resolve_source_direction(layer, axis, last_source.get(&axis).copied());
             last_source.insert(axis, classification.source_direction);
@@ -115,7 +111,7 @@ impl CapabilitiesLayerClassifier {
             category: "FX".to_owned(),
             reveal_style: RevealStyleVO::None,
             reason: "FX layer (always-on, no motion)".to_owned(),
-            motion: String::new(),
+            motion: None,
             source_direction: SourceDirection::Center,
         }
     }
@@ -125,7 +121,7 @@ impl CapabilitiesLayerClassifier {
             category: "BACKGROUND".to_owned(),
             reveal_style: RevealStyleVO::None,
             reason: "Background layer (lowest z-order)".to_owned(),
-            motion: String::new(),
+            motion: None,
             source_direction: SourceDirection::Center,
         }
     }
@@ -141,26 +137,24 @@ impl CapabilitiesLayerClassifier {
             return None;
         }
         if height > width {
-            return Some(LayerClassificationVO {
-                category: name.to_owned(),
-                reveal_style: RevealStyleVO::Brush,
-                reason: "Vertical semantic side artwork".to_owned(),
-                motion: "vertical".to_owned(),
-                source_direction: SourceDirection::Top,
-            });
+            return Some(Self::brush(
+                name.to_owned(),
+                "Vertical semantic side artwork",
+                MotionAxis::Vertical,
+                SourceDirection::Top,
+            ));
         }
         let direction = if is_right_side {
             SourceDirection::Right
         } else {
             SourceDirection::Left
         };
-        Some(LayerClassificationVO {
-            category: name.to_owned(),
-            reveal_style: RevealStyleVO::Brush,
-            reason: "Horizontal semantic side artwork".to_owned(),
-            motion: "horizontal".to_owned(),
-            source_direction: direction,
-        })
+        Some(Self::brush(
+            name.to_owned(),
+            "Horizontal semantic side artwork",
+            MotionAxis::Horizontal,
+            direction,
+        ))
     }
 
     fn is_diagonal(angle: f64) -> bool {
@@ -181,39 +175,36 @@ impl CapabilitiesLayerClassifier {
             return Self::horizontal_result(name, angle, is_diagonal);
         }
         if aspect_ratio <= VERTICAL_ASPECT_RATIO_THRESHOLD && !is_diagonal {
-            return LayerClassificationVO {
-                category: name.to_owned(),
-                reveal_style: RevealStyleVO::Brush,
-                reason: "Vertical elongated artwork".to_owned(),
-                motion: "vertical".to_owned(),
-                source_direction: SourceDirection::Top,
-            };
+            return Self::brush(
+                name.to_owned(),
+                "Vertical elongated artwork",
+                MotionAxis::Vertical,
+                SourceDirection::Top,
+            );
         }
         Self::drag_result(name)
     }
 
     fn horizontal_result(name: &str, angle: f64, is_diagonal: bool) -> LayerClassificationVO {
         if !is_diagonal {
-            return LayerClassificationVO {
-                category: name.to_owned(),
-                reveal_style: RevealStyleVO::Brush,
-                reason: "Horizontal elongated artwork".to_owned(),
-                motion: "horizontal".to_owned(),
-                source_direction: SourceDirection::Left,
-            };
+            return Self::brush(
+                name.to_owned(),
+                "Horizontal elongated artwork",
+                MotionAxis::Horizontal,
+                SourceDirection::Left,
+            );
         }
         let source = if angle <= 90.0 {
             SourceDirection::BottomLeft
         } else {
             SourceDirection::BottomRight
         };
-        LayerClassificationVO {
-            category: name.to_owned(),
-            reveal_style: RevealStyleVO::Brush,
-            reason: "Diagonal elongated artwork".to_owned(),
-            motion: "diagonal".to_owned(),
-            source_direction: source,
-        }
+        Self::brush(
+            name.to_owned(),
+            "Diagonal elongated artwork",
+            MotionAxis::Diagonal,
+            source,
+        )
     }
 
     fn drag_result(name: &str) -> LayerClassificationVO {
@@ -221,12 +212,28 @@ impl CapabilitiesLayerClassifier {
             category: name.to_owned(),
             reveal_style: RevealStyleVO::Drag,
             reason: "Standard artwork element".to_owned(),
-            motion: "vertical".to_owned(),
+            motion: Some(MotionAxis::Vertical),
             source_direction: if name.contains("center") {
                 SourceDirection::Bottom
             } else {
                 SourceDirection::Top
             },
+        }
+    }
+
+    /// Shared constructor for the `Brush` reveal style.
+    fn brush(
+        category: String,
+        reason: &'static str,
+        motion: MotionAxis,
+        source_direction: SourceDirection,
+    ) -> LayerClassificationVO {
+        LayerClassificationVO {
+            category,
+            reveal_style: RevealStyleVO::Brush,
+            reason: reason.to_owned(),
+            motion: Some(motion),
+            source_direction,
         }
     }
 
