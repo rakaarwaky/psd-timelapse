@@ -21,6 +21,7 @@ sequential controller
 | `crates/job`        | Job queueing, run/status/cancel, persistence, one-active-job invariant                             |
 | `crates/shared`     | Taxonomy, contracts, value objects, and handoff invariants                                         |
 | `crates/workspace`  | XDG layout, gitignore handling, workspace init                                                     |
+| `crates/tui`        | Key handling, state folding, `TestBackend` frames, dialogs, refresh merge                          |
 
 
 ## Commands
@@ -43,6 +44,9 @@ cargo clippy --all-targets -- -D warnings
 
 # Initialize workspace with XDG symlinks
 ./target/debug/psd-timelapse init
+
+# Interactive screen over jobs, pipeline, and workspace (needs a TTY)
+./target/debug/psd-timelapse tui
 ```
 
 After installing with `./scripts/install.sh`, `psd-timelapse` is linked into `~/.local/bin` and can be called directly:
