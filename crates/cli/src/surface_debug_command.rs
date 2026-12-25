@@ -213,7 +213,7 @@ fn resolve_absolute_path(input_path: &str) -> std::path::PathBuf {
 
 /// Resolve an input path to an absolute `String`.
 #[must_use]
-fn resolve_absolute_path_str(input_path: &str) -> String {
+pub(crate) fn resolve_absolute_path_str(input_path: &str) -> String {
     resolve_absolute_path(input_path)
         .to_string_lossy()
         .into_owned()
@@ -355,6 +355,29 @@ fn debug_compositor(input_path: &str, transport: Option<EffectcraftTransportConf
         return code;
     }
 
+    let work_dir = debug_work_dir_from_path(std::path::Path::new(input_path));
+    match run_compositor_prepare(input_path, &work_dir, transport) {
+        Ok(ecproj_path) => {
+            println!("{}", ecproj_path.display());
+            0
+        }
+        Err(_msg) => 1,
+    }
+}
+
+/// Run the compositor `prepare_scene` verb: build the compositor container
+/// with the injected scripting + animator aggregates, create `work_dir` if
+/// missing, build the `prepare_scene` request for `input_path`, apply any
+/// transport override, and execute it.
+///
+/// All logging goes to stderr; the caller decides what to print to stdout.
+/// On success returns the `.ecproj` path; on failure returns the error
+/// message string.
+pub(crate) fn run_compositor_prepare(
+    input_path: &str,
+    work_dir: &std::path::Path,
+    transport: Option<EffectcraftTransportConfig>,
+) -> Result<std::path::PathBuf, String> {
     eprintln!(
         "debug [compositor]: generating EffectCraft .ecproj for {}",
         display_path(input_path)
@@ -371,19 +394,19 @@ fn debug_compositor(input_path: &str, transport: Option<EffectcraftTransportConf
 
     match compositor_container.orchestrator() {
         Some(orchestrator) => {
-            let psd_path = std::path::PathBuf::from(input_path);
-            let work_dir = debug_work_dir_from_path(&psd_path);
-            if let Err(err) = std::fs::create_dir_all(&work_dir) {
-                eprintln!(
+            if let Err(err) = std::fs::create_dir_all(work_dir) {
+                let msg = format!(
                     "debug [compositor] error: cannot create {}: {err}",
                     work_dir.display()
                 );
-                return 1;
+                eprintln!("{msg}");
+                return Err(msg);
             }
 
             let mut request =
-                psd_compositor::taxonomy_compositor_vo::CompositorRequestVO::prepare_scene(
-                    psd_path, work_dir,
+                psd_compositor::taxonomy_compositor_preparation_vo::CompositorRequestVO::prepare_scene(
+                    std::path::PathBuf::from(input_path),
+                    work_dir.to_path_buf(),
                 );
             if let Some(config) = transport {
                 request = request.with_effectcraft_transport(config);
@@ -396,22 +419,24 @@ fn debug_compositor(input_path: &str, transport: Option<EffectcraftTransportConf
                             "debug [compositor]: .ecproj written to {}",
                             scene.ecproj_path.display()
                         );
-                        println!("{}", scene.ecproj_path.display());
-                        0
+                        Ok(scene.ecproj_path)
                     } else {
-                        eprintln!("debug [compositor]: no scene in compositor response");
-                        1
+                        let msg = "debug [compositor]: no scene in compositor response".to_string();
+                        eprintln!("{msg}");
+                        Err(msg)
                     }
                 }
                 Err(err) => {
-                    eprintln!("debug [compositor] error: {err}");
-                    1
+                    let msg = format!("debug [compositor] error: {err}");
+                    eprintln!("{msg}");
+                    Err(msg)
                 }
             }
         }
         None => {
-            eprintln!("debug [compositor]: compositor aggregate not available");
-            1
+            let msg = "debug [compositor]: compositor aggregate not available".to_string();
+            eprintln!("{msg}");
+            Err(msg)
         }
     }
 }
