@@ -171,11 +171,14 @@ fn unit_manifest_reader_not_found() {
 #[test]
 fn unit_manifest_reader_invalid_json_and_non_object_root() {
     let dir = tempfile::tempdir().expect("tempdir");
+    // Task 2: the hand-rolled parser's "not valid JSON" / "root is not an
+    // object" diagnostics were replaced by a single serde-driven "schema
+    // mismatch" message; both cases now flow through the same error path.
     let invalid = write_and_expect_error(dir.path(), "invalid.json", "{not-json");
-    assert!(invalid.contains("not valid JSON"), "{invalid}");
+    assert!(invalid.contains("schema mismatch"), "{invalid}");
 
     let non_object = write_and_expect_error(dir.path(), "array.json", "[1, 2, 3]");
-    assert!(non_object.contains("root is not an object"), "{non_object}");
+    assert!(non_object.contains("schema mismatch"), "{non_object}");
 }
 
 #[test]

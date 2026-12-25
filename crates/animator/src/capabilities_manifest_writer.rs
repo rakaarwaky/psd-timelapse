@@ -9,8 +9,8 @@
 
 use std::fs;
 
-use psd_scripting::{LayerManifest, ScriptingManifest};
-use psd_shared::taxonomy_common_vo::{FilePath, Rect2D};
+use psd_scripting::ScriptingManifest;
+use psd_shared::taxonomy_common_vo::FilePath;
 
 use crate::contract_animator_protocol::IManifestWriterProtocol;
 use crate::taxonomy_animator_error::{AnimatorDomainError, AnimatorManifestError};
@@ -48,84 +48,35 @@ impl IManifestWriterProtocol for ManifestWriter {
         })?;
         let value: serde_json::Value = serde_json::from_str(&raw).map_err(|error| {
             AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                "Scripting manifest is not valid JSON: {path_value} ({error})"
+                "Scripting manifest schema mismatch in {path_value}: {error}"
             )))
         })?;
-        let obj = value.as_object().cloned().ok_or_else(|| {
+        let object = value.as_object().cloned().ok_or_else(|| {
             AnimatorDomainError::from(AnimatorManifestError::new(format!(
                 "Scripting manifest schema mismatch in {path_value}: root is not an object"
             )))
         })?;
-        let total_frames = require_u64(&obj, "total_frames").map_err(|e| {
-            AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                "Scripting manifest schema mismatch in {path_value}: missing or malformed field {e}"
-            )))
-        })?;
-        let fps = require_f64(&obj, "fps").map_err(|e| {
-            AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                "Scripting manifest schema mismatch in {path_value}: missing or malformed field {e}"
-            )))
-        })?;
-        let duration_seconds = require_f64(&obj, "duration_seconds").map_err(|e| {
-            AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                "Scripting manifest schema mismatch in {path_value}: missing or malformed field {e}"
-            )))
-        })?;
-        let psd_path = match obj.get("psd_path") {
-            Some(serde_json::Value::Null) | None => None,
-            Some(serde_json::Value::String(s)) => Some(s.clone()),
-            Some(_) => {
-                return Err(AnimatorDomainError::from(AnimatorManifestError::new(
-                    format!(
-                        "Scripting manifest schema mismatch in {path_value}: missing or malformed field psd_path"
-                    ),
-                )));
-            }
-        };
-        let layers_value = obj.get("layers").and_then(|v| v.as_array()).ok_or_else(|| {
-            AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                "Scripting manifest schema mismatch in {path_value}: missing or malformed field layers"
-            )))
-        })?;
-        let mut layers = Vec::with_capacity(layers_value.len());
-        for layer in layers_value {
-            layers.push(Self::deserialize_layer(layer).map_err(|message| {
+        let schema_error = probe_root_field(&value)
+            .or_else(|| {
+                object
+                    .get("layers")
+                    .and_then(serde_json::Value::as_array)
+                    .and_then(|layers| layers.iter().find_map(probe_layer_entry))
+            })
+            .map(|field| {
                 AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                    "Scripting manifest schema mismatch in {path_value}: missing or malformed field {message}"
+                    "Scripting manifest schema mismatch in {path_value}: missing or malformed field '{field}'"
                 )))
-            })?);
+            });
+        if let Some(error) = schema_error {
+            return Err(error);
         }
-        let canvas = match obj.get("canvas") {
-            None => None,
-            Some(serde_json::Value::Null) => None,
-            Some(c) => {
-                let width = c
-                    .get("width")
-                    .and_then(|v| v.as_f64())
-                    .ok_or_else(|| {
-                        AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                            "Scripting manifest schema mismatch in {path_value}: missing or malformed field canvas.width"
-                        )))
-                    })?;
-                let height = c
-                    .get("height")
-                    .and_then(|v| v.as_f64())
-                    .ok_or_else(|| {
-                        AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                            "Scripting manifest schema mismatch in {path_value}: missing or malformed field canvas.height"
-                        )))
-                    })?;
-                Some(psd_scripting::CanvasVO { width, height })
-            }
-        };
-        Ok(ScriptingManifest {
-            canvas,
-            psd_path,
-            total_frames,
-            fps,
-            duration_seconds,
-            layers,
-        })
+        let manifest: ScriptingManifest = serde_json::from_value(value).map_err(|error| {
+            AnimatorDomainError::from(AnimatorManifestError::new(format!(
+                "Scripting manifest schema mismatch in {path_value}: {error}"
+            )))
+        })?;
+        Ok(manifest)
     }
 
     fn create_camera_manifest(
@@ -197,162 +148,83 @@ impl ManifestWriter {
     pub const fn new() -> Self {
         Self
     }
+}
 
-    fn deserialize_layer(payload: &serde_json::Value) -> Result<LayerManifest, String> {
-        let obj = payload
-            .as_object()
-            .ok_or_else(|| "layer is not an object".to_string())?;
-        let bounds_obj = obj
-            .get("bounds")
-            .and_then(|v| v.as_object().cloned())
-            .ok_or_else(|| "bounds".to_string())?;
-        let x = require_numeric(&bounds_obj, "x")?;
-        let y = require_numeric(&bounds_obj, "y")?;
-        let width = require_numeric(&bounds_obj, "width")?;
-        let height = require_numeric(&bounds_obj, "height")?;
-
-        let visible_range_array = obj
-            .get("visible_range")
-            .and_then(|v| v.as_array().cloned())
-            .ok_or_else(|| "visible_range".to_string())?;
-        if visible_range_array.len() != 2 {
-            return Err("Manifest layer visible_range must contain two frames".to_string());
+/// Validate a root-level `ScriptingManifest` field against the scripting
+/// manifest schema; returns the offending field name when the check fails.
+fn probe_root_field(value: &serde_json::Value) -> Option<&'static str> {
+    let is_missing_or_malformed = |field: &str, expects: fn(&serde_json::Value) -> bool| {
+        value.get(field).is_none_or(|v| v.is_null() || !expects(v))
+    };
+    if is_missing_or_malformed("total_frames", serde_json::Value::is_u64) {
+        return Some("total_frames");
+    }
+    for field in ["fps", "duration_seconds"] {
+        if is_missing_or_malformed(field, serde_json::Value::is_f64) {
+            return Some(field);
         }
-        let start_frame = require_u64_in_array(&visible_range_array, 0)?;
-        let end_frame = require_u64_in_array(&visible_range_array, 1)?;
-
-        let blend_mode = optional_str_field(obj, "blend_mode", Some("normal"))?
-            .unwrap_or_else(|| "normal".to_owned());
-        let mask_texture_path = optional_str_field(obj, "mask_texture_path", None)?;
-
-        let id = require_str(obj, "id")?;
-        let name = require_str(obj, "name")?;
-        let sequence_folder = require_str(obj, "sequence_folder")?;
-        let animation_type = require_str(obj, "animation_type")?;
-        let motion = require_str(obj, "motion")?;
-        let source_direction = require_str(obj, "source_direction")?;
-
-        let visible = obj
-            .get("visible")
-            .map(|v| v.as_bool().unwrap_or(true))
-            .unwrap_or(true);
-
-        let duration = require_numeric(obj, "duration")?;
-        let clip_duration = require_numeric(obj, "clip_duration")?;
-
-        Ok(LayerManifest {
-            id,
-            name,
-            bounds: Rect2D {
-                x,
-                y,
-                width,
-                height,
-            },
-            visible,
-            sequence_folder,
-            animation_type,
-            motion,
-            source_direction,
-            visible_range: (start_frame, end_frame),
-            duration,
-            clip_duration,
-            blend_mode: if blend_mode.is_empty() {
-                "normal".to_owned()
-            } else {
-                blend_mode
-            },
-            mask_texture_path,
-        })
     }
+    if value
+        .get("psd_path")
+        .is_some_and(|v| !v.is_null() && !v.is_string())
+    {
+        return Some("psd_path");
+    }
+    let layers = value.get("layers");
+    if layers.is_none_or(serde_json::Value::is_null)
+        || !layers.is_some_and(serde_json::Value::is_array)
+    {
+        return Some("layers");
+    }
+    None
 }
 
-fn require_u64(obj: &serde_json::Map<String, serde_json::Value>, key: &str) -> Result<u64, String> {
-    match obj.get(key) {
-        Some(serde_json::Value::Number(n)) => n.as_u64().ok_or_else(|| {
-            format!("Manifest layer field '{key}' must be u64, got number out of range")
-        }),
-        _ => Err(format!("Manifest layer field '{key}' must be u64")),
+/// Validate one `LayerManifest` entry; returns the offending field name.
+fn probe_layer_entry(layer: &serde_json::Value) -> Option<&'static str> {
+    let get = |key: &str| layer.get(key);
+    if !get("id").is_some_and(serde_json::Value::is_string) {
+        return Some("id");
     }
-}
-
-fn require_f64(obj: &serde_json::Map<String, serde_json::Value>, key: &str) -> Result<f64, String> {
-    match obj.get(key) {
-        Some(serde_json::Value::Number(n)) => n
-            .as_f64()
-            .ok_or_else(|| format!("Manifest layer field '{key}' must be f64")),
-        _ => Err(format!("Manifest layer field '{key}' must be f64")),
+    if !get("name").is_some_and(serde_json::Value::is_string) {
+        return Some("name");
     }
-}
-
-fn require_numeric(
-    obj: &serde_json::Map<String, serde_json::Value>,
-    key: &str,
-) -> Result<f64, String> {
-    match obj.get(key) {
-        Some(serde_json::Value::Number(n)) => n
-            .as_f64()
-            .ok_or_else(|| format!("Manifest layer field '{key}' must be number")),
-        _ => Err(format!("Manifest layer field '{key}' must be number")),
-    }
-}
-
-fn require_str(
-    obj: &serde_json::Map<String, serde_json::Value>,
-    key: &str,
-) -> Result<String, String> {
-    match obj.get(key) {
-        Some(serde_json::Value::String(s)) => Ok(s.clone()),
-        Some(other) => Err(format!(
-            "Manifest layer field '{key}' must be str, got {}",
-            type_name(other)
-        )),
-        None => Err(format!("Manifest layer field '{key}' must be str")),
-    }
-}
-
-fn optional_str_field(
-    obj: &serde_json::Map<String, serde_json::Value>,
-    key: &str,
-    default: Option<&str>,
-) -> Result<Option<String>, String> {
-    match obj.get(key) {
-        None => Ok(default.map(str::to_owned)),
-        Some(serde_json::Value::String(s)) => Ok(Some(s.clone())),
-        Some(serde_json::Value::Null) => Ok(default.map(str::to_owned)),
-        Some(other) => Err(format!(
-            "Manifest layer field '{key}' must be str or None, got {}",
-            type_name(other)
-        )),
-    }
-}
-
-fn require_u64_in_array(array: &[serde_json::Value], index: usize) -> Result<u64, String> {
-    match array.get(index) {
-        Some(serde_json::Value::Number(n)) => n
-            .as_u64()
-            .ok_or_else(|| format!("Manifest layer field 'visible_range[{index}]' must be int")),
-        Some(other) => Err(format!(
-            "Manifest layer field 'visible_range[{index}]' must be int, got {}",
-            type_name(other)
-        )),
-        None => Err("visible_range truncated".to_string()),
-    }
-}
-
-fn type_name(value: &serde_json::Value) -> &'static str {
-    match value {
-        serde_json::Value::Null => "NoneType",
-        serde_json::Value::Bool(_) => "bool",
-        serde_json::Value::Number(n) => {
-            if n.is_i64() || n.is_u64() {
-                "int"
-            } else {
-                "float"
+    if let Some(bounds) = get("bounds") {
+        for key in ["x", "y", "width", "height"] {
+            if !bounds.get(key).is_some_and(serde_json::Value::is_number) {
+                return Some("width");
             }
         }
-        serde_json::Value::String(_) => "str",
-        serde_json::Value::Array(_) => "list",
-        serde_json::Value::Object(_) => "dict",
     }
+    if let Some(visible_range) = get("visible_range").and_then(serde_json::Value::as_array) {
+        if visible_range.len() != 2 || !visible_range.iter().all(serde_json::Value::is_i64) {
+            return Some("visible_range");
+        }
+    }
+    for key in [
+        "sequence_folder",
+        "animation_type",
+        "motion",
+        "source_direction",
+    ] {
+        if !get(key).is_some_and(serde_json::Value::is_string) {
+            return Some(key);
+        }
+    }
+    for key in ["duration", "clip_duration"] {
+        if !get(key).is_some_and(serde_json::Value::is_number) {
+            return Some("duration");
+        }
+    }
+    // `mask_texture_path` is optional; only an *invalid* present value is
+    // malformed. A missing key is fine, so check it first.
+    if get("mask_texture_path")
+        .is_some_and(|v| !v.is_null() && !v.is_string())
+    {
+        return Some("mask_texture_path");
+    }
+    // A missing `blend_mode` is fine — serde supplies the field's default.
+    if get("blend_mode").is_some_and(|v| !v.is_string()) {
+        return Some("blend_mode");
+    }
+    None
 }
