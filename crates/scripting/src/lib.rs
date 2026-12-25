@@ -15,7 +15,6 @@ pub mod agent_scripting_orchestrator;
 pub mod capabilities_layer_classifier;
 pub mod capabilities_manifest_writer;
 pub mod capabilities_psd_adapter;
-pub mod capabilities_scripting_runner;
 pub mod capabilities_timeline_calculator;
 pub mod contract_scripting_aggregate;
 pub mod contract_scripting_protocol;
@@ -32,11 +31,10 @@ pub use agent_scripting_orchestrator::ScriptingOrchestrator;
 pub use capabilities_layer_classifier::CapabilitiesLayerClassifier;
 pub use capabilities_manifest_writer::{CapabilitiesManifestWriter, slugify_layer_id};
 pub use capabilities_psd_adapter::CapabilitiesPsdAdapter;
-pub use capabilities_scripting_runner::ScriptingCapability;
 pub use capabilities_timeline_calculator::CapabilitiesTimelineCalculator;
 pub use contract_scripting_aggregate::ScriptingAggregate;
 pub use contract_scripting_protocol::{
-    ILayerClassifierProtocol, IManifestWriterProtocol, IPsdInputProtocol, IScriptingProtocol,
+    ILayerClassifierProtocol, IManifestWriterProtocol, IPsdInputProtocol,
     ITimelineCalculatorProtocol,
 };
 pub use psd_shared::taxonomy_common_vo::sanitize_name;

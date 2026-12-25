@@ -1,4 +1,4 @@
-//! Integration tests for `ScriptingCapability`, `ScriptingOrchestrator`, and manifest writer edge cases.
+//! Integration tests for `ScriptingOrchestrator`, `ScriptingAggregate`, and manifest writer edge cases.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -206,7 +206,7 @@ fn integration_directory_output_path_and_trailing_slash_create_named_manifest() 
     assert!(PathBuf::from(&nested_written.value).is_file());
 }
 
-// ── Stub protocol tests for ScriptingCapability & ManifestWriter edge cases ──
+// ── Stub protocol tests for ManifestWriter edge cases ───────────────────────
 
 struct StubClassifier {
     motion: Option<MotionAxis>,
