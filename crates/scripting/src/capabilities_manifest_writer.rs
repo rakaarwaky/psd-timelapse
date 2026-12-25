@@ -1,9 +1,10 @@
 //! Manifest writer capability: builds and persists `ScriptingManifest` JSON artifacts.
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use psd_shared::taxonomy_common_vo::{FilePath, FrameRate};
+use psd_shared::taxonomy_common_vo::{FilePath, FrameRate, Rect2D};
 use psd_shared::taxonomy_path_vo::ManifestPathVO;
 use psd_shared::taxonomy_xdg_paths_vo::XDGPaths;
 use psd_shared::utility_common_filesystem::manifest_timestamp;
@@ -13,7 +14,7 @@ use crate::taxonomy_scripting_constant::DEFAULT_FPS;
 use crate::taxonomy_scripting_entity::TimelineEntity;
 use crate::taxonomy_scripting_error::ScriptingError;
 use crate::taxonomy_scripting_vo::{
-    CanvasVO, LayerManifest, ManifestContextVO, RevealStyleVO, ScriptingManifest, TimelineAction,
+    CanvasVO, LayerManifest, LayerVO, RevealStyleVO, ScriptingManifest, TimelineAction,
 };
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
@@ -28,23 +29,29 @@ impl IManifestWriterProtocol for CapabilitiesManifestWriter {
     fn generate_manifest(
         &self,
         timeline: &TimelineEntity,
-        context: &ManifestContextVO,
-        fps: Option<FrameRate>,
+        layers: &[LayerVO],
+        canvas: Option<(f64, f64)>,
         psd_path: Option<&str>,
+        fps: Option<FrameRate>,
     ) -> Result<ScriptingManifest, ScriptingError> {
         let fps_val = fps.map_or(DEFAULT_FPS, |rate| rate.fps);
         let total_duration = timeline.duration().max(timeline.total_duration());
         let total_frames = round_frames(total_duration, fps_val);
-        let effective_psd_path = psd_path.or(context.psd_path.as_deref());
+        let effective_psd_path = psd_path.filter(|value| !value.is_empty());
+
+        let layers_by_id: HashMap<&str, &LayerVO> = layers
+            .iter()
+            .map(|layer| (layer.layer_id.value.as_str(), layer))
+            .collect();
 
         let grouped = Self::actions_by_layer(timeline.actions());
-        let mut layers = Vec::with_capacity(grouped.len());
+        let mut manifests = Vec::with_capacity(grouped.len());
         for (layer_id, actions) in grouped {
             if !actions.is_empty() {
-                layers.push(Self::build_layer_manifest(
+                manifests.push(Self::build_layer_manifest(
                     &layer_id,
                     &actions,
-                    context,
+                    &layers_by_id,
                     fps_val,
                     total_frames,
                     total_duration,
@@ -53,7 +60,7 @@ impl IManifestWriterProtocol for CapabilitiesManifestWriter {
         }
 
         Ok(ScriptingManifest {
-            canvas: context.psd_canvas.map(|(w, h)| CanvasVO {
+            canvas: canvas.map(|(w, h)| CanvasVO {
                 width: w,
                 height: h,
             }),
@@ -61,7 +68,7 @@ impl IManifestWriterProtocol for CapabilitiesManifestWriter {
             total_frames,
             fps: fps_val,
             duration_seconds: round_3(total_duration),
-            layers,
+            layers: manifests,
         })
     }
 
@@ -138,20 +145,26 @@ impl CapabilitiesManifestWriter {
     fn build_layer_manifest(
         layer_id: &str,
         actions: &[&TimelineAction],
-        context: &ManifestContextVO,
+        layers_by_id: &HashMap<&str, &LayerVO>,
         fps: f64,
         total_frames: u64,
         total_duration: f64,
     ) -> Result<LayerManifest, ScriptingError> {
         let Some(first) = actions.first().copied() else {
             return Err(ScriptingError::scripting_manifest(format!(
-                "missing timeline actions for layer '{layer_id}'"
+                "layer '{layer_id}' appears in the input layers slice but has no timeline actions"
             )));
         };
-        let Some(&bounds) = context.layer_bounds.get(layer_id) else {
+        let Some(layer) = layers_by_id.get(layer_id) else {
             return Err(ScriptingError::scripting_manifest(format!(
-                "missing layer_bounds entry for layer '{layer_id}'"
+                "timeline references layer '{layer_id}', which is missing from the input layers slice"
             )));
+        };
+        let bounds = Rect2D {
+            x: layer.bounds.x,
+            y: layer.bounds.y,
+            width: layer.bounds.width,
+            height: layer.bounds.height,
         };
 
         let anim_type = first.reveal_style.as_str().to_owned();
@@ -164,33 +177,17 @@ impl CapabilitiesManifestWriter {
             };
 
         let source_direction = first.source_direction.as_str().to_owned();
+        // `LayerManifest.motion` stays a `String` (frozen JSON contract):
+        // render the internal `Option<MotionAxis>` via `as_str`.
+        let motion = match first.motion {
+            Some(axis) => axis.as_str().to_owned(),
+            None => String::new(),
+        };
 
-        let name = context
-            .names
-            .as_ref()
-            .and_then(|names| names.get(layer_id))
-            .cloned()
-            .unwrap_or_else(|| layer_id.to_owned());
-
-        let visible = context
-            .visibility
-            .as_ref()
-            .and_then(|vis| vis.get(layer_id))
-            .copied()
-            .unwrap_or(true);
-
-        let blend_mode = context
-            .blend_modes
-            .as_ref()
-            .and_then(|map| map.get(layer_id))
-            .cloned()
-            .unwrap_or_else(|| "normal".to_owned());
-
-        let mask_texture_path = context
-            .mask_paths
-            .as_ref()
-            .and_then(|map| map.get(layer_id))
-            .cloned();
+        let name = layer.display_name().to_owned();
+        let visible = layer.is_visible;
+        let blend_mode = layer.blend_mode.as_str().to_owned();
+        let mask_texture_path = layer.mask_texture_path.clone();
 
         Ok(LayerManifest {
             id: layer_id.to_owned(),
@@ -199,7 +196,7 @@ impl CapabilitiesManifestWriter {
             visible,
             sequence_folder: format!("{folder_name}/"),
             animation_type: anim_type,
-            motion: first.motion.clone(),
+            motion,
             source_direction,
             visible_range: (start_frame, end_frame),
             duration: round_3(layer_duration),
@@ -263,3 +260,4 @@ impl CapabilitiesManifestWriter {
         path.to_path_buf()
     }
 }
+

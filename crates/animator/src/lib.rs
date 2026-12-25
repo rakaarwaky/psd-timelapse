@@ -5,7 +5,7 @@
 //! background-fade envelopes) and serializes `AnimatorManifestVO` JSON files
 //! for downstream Compositor consumption.
 //!
-//! Exposes `silk_ease`, `natural_arc`, and `cubic_bezier_axis` as top-level
+//! Exposes `silk_ease` and `natural_arc` as top-level
 //! `pub fn`s so `compositor` and `debug` capabilities can import them directly
 //! (AES201 #8 capability→utility cross-crate). Includes `root_animator_container`
 //! (AES702) wiring `AnimatorOrchestrator` + `AnimatorCapability` + `BrushPathAnimator`
@@ -87,9 +87,8 @@ pub use utility_animator_lead_in::{
     build_lead_in_brush_keyframe, build_lead_in_drag_keyframe, build_lead_in_motion_keyframe,
 };
 pub use utility_animator_silk_easing::{
-    SILK_EASE_BISECTION_ITERATIONS, SILK_EASE_HIGH_CONTROL, SILK_EASE_LOW_CONTROL,
-    SILK_EASE_RETURN_HIGH_CONTROL, SILK_EASE_RETURN_LOW_CONTROL, cubic_bezier_axis, natural_arc,
-    silk_ease, silk_ease_f32,
+    SILK_EASE_HIGH_CONTROL, SILK_EASE_LOW_CONTROL, SILK_EASE_RETURN_HIGH_CONTROL,
+    SILK_EASE_RETURN_LOW_CONTROL, natural_arc, silk_ease, silk_ease_f32,
 };
 pub use utility_animator_timeline::compute_reveal_frame_range;
 pub use utility_motion_quality::motion_quality_issues;

@@ -1,10 +1,8 @@
 //! Contract protocols for the Scripting feature.
 //!
 //! One file per member: every protocol trait the Scripting boundary publishes
-//! lives here. `IScriptingProtocol` is the capability seam (AES402 moves every
-//! per-stage verb off the single-entry-point `ScriptingAggregate::execute` onto
-//! it); the remaining traits are the per-capability seams injected into
-//! `ScriptingCapability` and `ScriptingOrchestrator`.
+//! lives here. The four traits are the per-capability seams injected into
+//! `ScriptingOrchestrator` (the single orchestrate path) and its aggregate.
 
 use psd_shared::taxonomy_common_vo::{Duration, FilePath, FrameRate};
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
@@ -12,8 +10,8 @@ use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 use crate::taxonomy_scripting_entity::TimelineEntity;
 use crate::taxonomy_scripting_error::ScriptingError;
 use crate::taxonomy_scripting_vo::{
-    LayerClassificationVO, LayerVO, ManifestContextVO, MotionAxis, PsdInfoVO, RevealStyleVO,
-    ScriptingManifest, SourceDirection, StageProgressCallback, TimelineConfigVO,
+    LayerClassificationVO, LayerVO, MotionAxis, PsdInfoVO, RevealStyleVO, ScriptingManifest,
+    SourceDirection, TimelineConfigVO,
 };
 
 /// Contract for extracting and classifying PSD layers (FR-SCRIPTING-002).
@@ -52,13 +50,14 @@ pub trait IPsdInputProtocol: Send + Sync {
 
 /// Protocol for building and writing scripting manifest artifacts (FR-SCRIPTING-004).
 pub trait IManifestWriterProtocol: Send + Sync {
-    /// Build a scripting manifest from a timeline.
+    /// Build a scripting manifest from a timeline and the layer data it animates.
     fn generate_manifest(
         &self,
         timeline: &TimelineEntity,
-        context: &ManifestContextVO,
-        fps: Option<FrameRate>,
+        layers: &[LayerVO],
+        canvas: Option<(f64, f64)>,
         psd_path: Option<&str>,
+        fps: Option<FrameRate>,
     ) -> Result<ScriptingManifest, ScriptingError>;
 
     /// Write the scripting manifest file to disk and return its written path.
@@ -68,18 +67,6 @@ pub trait IManifestWriterProtocol: Send + Sync {
         output_path: Option<&ManifestPathVO>,
         psd_path: Option<&str>,
     ) -> Result<FilePath, ScriptingError>;
-}
-
-/// Per-stage verbs the Scripting aggregate dispatches onto.
-pub trait IScriptingProtocol: Send + Sync {
-    /// Run parse, validation, classification, timing, and manifest writing.
-    fn orchestrate(
-        &self,
-        file_path: &PsdFilePathVO,
-        options: Option<TimelineConfigVO>,
-        output_path: Option<&ManifestPathVO>,
-        stage_progress: Option<&StageProgressCallback>,
-    ) -> Result<ManifestPathVO, ScriptingError>;
 }
 
 /// Contract for calculating sequential timing (FR-SCRIPTING-003).

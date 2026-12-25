@@ -10,10 +10,57 @@ use psd_animator::{
     AnimatorDomainError, BrushPathAnimator, DragPathAnimator, FrameRangeVO, SourceDirectionVO,
 };
 use psd_animator::{
-    clip_clamp_has_warned, compute_reveal_frame_range, cubic_bezier_axis, motion_quality_issues,
-    natural_arc, reset_clip_clamp_warning, silk_ease, warn_clip_clamped,
+    clip_clamp_has_warned, compute_reveal_frame_range, motion_quality_issues, natural_arc,
+    reset_clip_clamp_warning, silk_ease, warn_clip_clamped,
 };
 use psd_shared::taxonomy_common_vo::Rect2D;
+
+#[test]
+fn unit_calculate_timeline_rejects_invalid_source_direction() {
+    use psd_animator::capabilities_animator_runner::AnimatorCapability;
+    use psd_animator::contract_animator_protocol::IAnimatorProtocol;
+    use psd_scripting::taxonomy_scripting_vo::{LayerManifest, ScriptingManifest};
+
+    let layer = LayerManifest {
+        id: "layer_1".into(),
+        name: "Test Layer".into(),
+        bounds: psd_shared::taxonomy_common_vo::Rect2D {
+            x: 0.0,
+            y: 0.0,
+            width: 100.0,
+            height: 100.0,
+        },
+        animation_type: "drag".into(),
+        source_direction: "diagonal".into(),
+        visible_range: (0, 10),
+        duration: 1.0,
+        visible: true,
+        sequence_folder: "layer_1/".into(),
+        motion: "".into(),
+        clip_duration: 0.0,
+        blend_mode: "normal".into(),
+        mask_texture_path: None,
+    };
+
+    let manifest = ScriptingManifest {
+        total_frames: 60,
+        fps: 30.0,
+        duration_seconds: 2.0,
+        layers: vec![layer],
+        ..Default::default()
+    };
+
+    let capability = AnimatorCapability::new(
+        std::sync::Arc::new(psd_animator::capabilities_manifest_writer::ManifestWriter::new()),
+        std::sync::Arc::new(psd_animator::capabilities_drag_path::DragPathAnimator::new()),
+        std::sync::Arc::new(psd_animator::capabilities_brush_path::BrushPathAnimator::new()),
+    );
+    let result = capability.calculate_timeline(&manifest, None);
+    match result {
+        Err(psd_animator::AnimatorDomainError::TrajectoryGeneration(_)) => {}
+        other => panic!("expected TrajectoryGenerationError, got {other:?}"),
+    }
+}
 
 #[test]
 fn unit_silk_ease_clamps_and_monotonic() {
@@ -36,9 +83,53 @@ fn unit_silk_ease_at_midpoint_near_pysilk_value() {
 }
 
 #[test]
-fn unit_cubic_bezier_axis_endpoints() {
-    assert!((cubic_bezier_axis(0.0, 0.45, 0.15)).abs() < 1e-12);
-    assert!((cubic_bezier_axis(1.0, 0.45, 0.15) - 1.0).abs() < 1e-12);
+fn unit_silk_ease_at_quarter_near_pysilk_value() {
+    let v = silk_ease(0.25);
+    assert!((v - 0.228769620292).abs() < 0.02, "got {v}");
+}
+
+#[test]
+fn unit_world_anchor_identity_camera_maps_output_center_to_origin() {
+    // The canonical camera looks at the origin head-on, so the output-center
+    // pixel must map to the world origin on the z=0 plane.
+    let camera = psd_animator::CameraState::canonical();
+    let anchor =
+        psd_animator::world_anchor_for_output_point((1080, 1920), (540.0, 960.0), &camera, 0.0);
+    assert!(anchor.x.abs() < 1e-3, "x: {anchor:?}");
+    assert!(anchor.y.abs() < 1e-3, "y: {anchor:?}");
+    assert_eq!(anchor.z, 0.0);
+}
+
+#[test]
+fn unit_world_anchor_non_identity_camera_with_center_output() {
+    // A non-identity camera (position != target) still yields an anchor
+    // on the plane (z == plane_z) near the world origin.
+    let mut camera = psd_animator::CameraState::canonical();
+    camera.position = psd_shared::Vector3::new(0.0, 10.0, 10.0);
+    camera.target = psd_shared::Vector3::new(0.0, 0.0, 0.0);
+    let anchor =
+        psd_animator::world_anchor_for_output_point((1080, 1920), (540.0, 960.0), &camera, 0.0);
+    assert_eq!(anchor.z, 0.0, "non-identity camera anchor z-plane");
+    assert!(anchor.x.abs() < 1.0, "x: {anchor:?}");
+    assert!(anchor.y.abs() < 1.0, "y: {anchor:?}");
+}
+
+#[test]
+fn unit_world_anchor_identity_camera_with_degenerate_ray_output_center() {
+    // Camera with position == target produces a degenerate forward vector.
+    // The function must fall back to the position + plane_z instead of
+    // dividing by zero.
+    let camera = psd_animator::CameraState {
+        position: psd_shared::Vector3::new(0.0, 0.0, 10.0),
+        target: psd_shared::Vector3::new(0.0, 0.0, 10.0),
+        ..Default::default()
+    };
+    let anchor =
+        psd_animator::world_anchor_for_output_point((1080, 1920), (540.0, 960.0), &camera, 0.0);
+    assert_eq!(anchor.z, 0.0, "degenerate ray anchor z-plane");
+    // x, y should fall back to position.x/position.y
+    assert_eq!(anchor.x, 0.0, "degenerate ray anchor x=position.x");
+    assert_eq!(anchor.y, 0.0, "degenerate ray anchor y=position.y");
 }
 
 #[test]
@@ -321,4 +412,37 @@ fn unit_drag_keyframe_vo_construction() {
     let kf = DragKeyframeVO::new(3, 100.0, 200.0);
     assert_eq!(kf.frame, 3);
     assert_eq!(kf.x, 100.0);
+}
+
+#[test]
+fn unit_parse_source_direction_accepts_nine_labels() {
+    for label in [
+        "top",
+        "bottom",
+        "left",
+        "right",
+        "center",
+        "top-left",
+        "top-right",
+        "bottom-left",
+        "bottom-right",
+    ] {
+        let variant =
+            psd_animator::taxonomy_animator_vo::parse_source_direction(label).expect("valid label");
+        assert_eq!(variant.to_kebab_str(), label, "label roundtrip {label}");
+    }
+}
+
+#[test]
+fn unit_parse_source_direction_rejects_unknown_label() {
+    let result = psd_animator::taxonomy_animator_vo::parse_source_direction("diagonal");
+    assert!(result.is_err(), "diagonal must be rejected");
+}
+
+#[test]
+fn unit_source_direction_vo_validated_normalizes_and_rejects() {
+    let vo = psd_animator::SourceDirectionVO::validated("  Top  ").expect("valid input");
+    assert_eq!(vo.value, "top");
+    let err = psd_animator::SourceDirectionVO::validated("diagonal").unwrap_err();
+    assert!(err.contains("Invalid source direction"), "err: {err}");
 }
