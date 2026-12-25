@@ -641,8 +641,8 @@ pub fn plan_brush_keyframes(
                 value: layer_scale,
             });
         }
-        if let (Some(first), Some(last)) = (first_frame, last_frame)
-            && last != first
+        if let Some(last) = last_frame
+            && first_frame != Some(last)
         {
             ops.push(BrushKeyframeOp::Vec3 {
                 path: "transform/scale",

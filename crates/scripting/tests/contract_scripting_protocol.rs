@@ -5,9 +5,8 @@ use std::sync::Arc;
 use psd_scripting::{
     CapabilitiesLayerClassifier, CapabilitiesManifestWriter, CapabilitiesPsdAdapter,
     CapabilitiesTimelineCalculator, ILayerClassifierProtocol, IManifestWriterProtocol,
-    IPsdInputProtocol, IScriptingProtocol, ITimelineCalculatorProtocol, ScriptingAggregate,
-    ScriptingCapability, ScriptingContainer, ScriptingError, ScriptingOperationVO,
-    ScriptingOrchestrator, ScriptingRequestVO,
+    IPsdInputProtocol, ITimelineCalculatorProtocol, ScriptingAggregate, ScriptingContainer,
+    ScriptingError, ScriptingOperationVO, ScriptingOrchestrator, ScriptingRequestVO,
 };
 
 fn assert_send_sync<T: Send + Sync>() {}
@@ -18,7 +17,6 @@ fn contract_capabilities_implement_protocols_and_are_send_sync() {
     assert_send_sync::<CapabilitiesLayerClassifier>();
     assert_send_sync::<CapabilitiesTimelineCalculator>();
     assert_send_sync::<CapabilitiesManifestWriter>();
-    assert_send_sync::<ScriptingCapability>();
     assert_send_sync::<ScriptingOrchestrator>();
     assert_send_sync::<ScriptingContainer>();
 
@@ -30,13 +28,6 @@ fn contract_capabilities_implement_protocols_and_are_send_sync() {
     let manifest_writer: Arc<dyn IManifestWriterProtocol> =
         Arc::new(CapabilitiesManifestWriter::new());
 
-    let _capability: Arc<dyn IScriptingProtocol> = Arc::new(ScriptingCapability::new(
-        Arc::clone(&psd_adapter),
-        Arc::clone(&layer_classifier),
-        Arc::clone(&timeline_calculator),
-        Arc::clone(&manifest_writer),
-    ));
-
     let orchestrator: Arc<dyn ScriptingAggregate> = Arc::new(ScriptingOrchestrator::new(
         Arc::clone(&psd_adapter),
         layer_classifier,
@@ -46,7 +37,7 @@ fn contract_capabilities_implement_protocols_and_are_send_sync() {
 
     // Exercise dynamic dispatch through Arc<dyn ScriptingAggregate>.
     let err = orchestrator
-        .execute(ScriptingRequestVO::new(ScriptingOperationVO::ParsePsd))
+        .execute(ScriptingRequestVO::new(ScriptingOperationVO::ValidatePsd))
         .unwrap_err();
     assert!(matches!(err, ScriptingError::InvalidRequest { .. }));
 }

@@ -1,10 +1,8 @@
 //! Combined Scripting Taxonomy Value Objects.
 
-use std::collections::HashMap;
 use std::fmt;
 use std::fs;
 use std::path::Path;
-use std::str::FromStr;
 use std::sync::Arc;
 
 use psd_shared::taxonomy_common_vo::{BlendMode, Bounds, Opacity, Rect2D};
@@ -104,19 +102,6 @@ impl fmt::Display for RevealStyleVO {
     }
 }
 
-impl FromStr for RevealStyleVO {
-    type Err = String;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "none" => Ok(Self::None),
-            "brush" => Ok(Self::Brush),
-            "drag" => Ok(Self::Drag),
-            other => Err(format!("unsupported reveal style: {other}")),
-        }
-    }
-}
-
 /// Axis of travel for a moving layer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -147,24 +132,9 @@ impl fmt::Display for MotionAxis {
     }
 }
 
-impl FromStr for MotionAxis {
-    type Err = String;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "horizontal" => Ok(Self::Horizontal),
-            "vertical" => Ok(Self::Vertical),
-            "diagonal" => Ok(Self::Diagonal),
-            other => Err(format!(
-                "Unsupported motion axis: '{other}' (expected one of ['horizontal', 'vertical', 'diagonal'])"
-            )),
-        }
-    }
-}
-
 /// Resolved semantic source direction for a layer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "kebab-case")]
 pub enum SourceDirection {
     /// Vertical axis, top side.
     #[default]
@@ -205,25 +175,6 @@ impl fmt::Display for SourceDirection {
     }
 }
 
-impl FromStr for SourceDirection {
-    type Err = String;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "top" => Ok(Self::Top),
-            "bottom" => Ok(Self::Bottom),
-            "left" => Ok(Self::Left),
-            "right" => Ok(Self::Right),
-            "center" => Ok(Self::Center),
-            "bottom-left" => Ok(Self::BottomLeft),
-            "bottom-right" => Ok(Self::BottomRight),
-            other => Err(format!(
-                "Unsupported source direction: '{other}' (expected one of ['top', 'bottom', 'left', 'right', 'center', 'bottom-left', 'bottom-right'])"
-            )),
-        }
-    }
-}
-
 /// Configuration for timeline generation.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct TimelineConfigVO {
@@ -259,7 +210,7 @@ pub struct PsdInfoVO {
 }
 
 /// Layer classification result for a single layer (with resolved direction).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct LayerClassificationVO {
     /// Category label.
     pub category: String,
@@ -267,22 +218,10 @@ pub struct LayerClassificationVO {
     pub reveal_style: RevealStyleVO,
     /// Human-readable classification rationale.
     pub reason: String,
-    /// Motion axis (`""`, `"horizontal"`, `"vertical"`, or `"diagonal"`).
-    pub motion: String,
+    /// Motion axis (`None` when the layer is static).
+    pub motion: Option<MotionAxis>,
     /// Resolved semantic source direction.
     pub source_direction: SourceDirection,
-}
-
-impl Default for LayerClassificationVO {
-    fn default() -> Self {
-        Self {
-            category: String::new(),
-            reveal_style: RevealStyleVO::None,
-            reason: String::new(),
-            motion: String::new(),
-            source_direction: SourceDirection::Top,
-        }
-    }
 }
 
 /// Generic layer representation used within the scripting domain.
@@ -340,81 +279,12 @@ pub struct TimelineAction {
     pub duration: f64,
     /// Reveal style.
     pub reveal_style: RevealStyleVO,
-    /// Motion axis (`""`, `"horizontal"`, `"vertical"`, or `"diagonal"`).
-    pub motion: String,
+    /// Motion axis (`None` when the layer is static).
+    pub motion: Option<MotionAxis>,
     /// Resolved semantic source direction.
     pub source_direction: SourceDirection,
     /// Post-reveal silhouette clip phase in seconds.
     pub clip_duration: f64,
-}
-
-/// Resolved timing and naming context for building one scripting manifest.
-///
-/// Note: `fps`, `total_frames`, and `total_duration` were previously written into
-/// this struct by the manifest writer from the timeline/target FrameRate; they are
-/// now removed — callers only need to populate `layer_bounds` and the optional layer
-/// metadata maps (or build one via [`ManifestContextVO::from_layers`]).
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct ManifestContextVO {
-    /// Optional source PSD path string (used as fallback if `psd_path` arg is `None`).
-    pub psd_path: Option<String>,
-    /// Optional layer-id -> display-name map.
-    pub names: Option<HashMap<String, String>>,
-    /// Optional layer-id -> visibility map.
-    pub visibility: Option<HashMap<String, bool>>,
-    /// Layer-id -> content bounds map.
-    pub layer_bounds: HashMap<String, Rect2D>,
-    /// Optional layer-id -> blend mode string map.
-    pub blend_modes: Option<HashMap<String, String>>,
-    /// Optional layer-id -> sidecar mask filename map.
-    pub mask_paths: Option<HashMap<String, String>>,
-    /// PSD document canvas size (width, height) in pixels, if known.
-    /// Written into the manifest's `canvas` field so downstream consumers
-    /// (the compositor's fit-transform fallback) can compute the same
-    /// PSD-to-comp scaling the importer actually used.
-    pub psd_canvas: Option<(f64, f64)>,
-}
-
-impl ManifestContextVO {
-    /// Build a `ManifestContextVO` populated with names, bounds, visibility,
-    /// blend modes, and mask paths from parsed `layers`.
-    #[must_use]
-    pub fn from_layers(layers: &[LayerVO]) -> Self {
-        let mut names = HashMap::with_capacity(layers.len());
-        let mut layer_bounds = HashMap::with_capacity(layers.len());
-        let mut visibility = HashMap::with_capacity(layers.len());
-        let mut blend_modes = HashMap::with_capacity(layers.len());
-        let mut mask_paths = HashMap::new();
-
-        for layer in layers {
-            let id = layer.layer_id.value.clone();
-            names.insert(id.clone(), layer.display_name().to_owned());
-            layer_bounds.insert(
-                id.clone(),
-                Rect2D {
-                    x: layer.bounds.x,
-                    y: layer.bounds.y,
-                    width: layer.bounds.width,
-                    height: layer.bounds.height,
-                },
-            );
-            visibility.insert(id.clone(), layer.is_visible);
-            blend_modes.insert(id.clone(), layer.blend_mode.as_str().to_owned());
-            if let Some(mask_path) = &layer.mask_texture_path {
-                mask_paths.insert(id, mask_path.clone());
-            }
-        }
-
-        Self {
-            psd_path: None,
-            names: Some(names),
-            visibility: Some(visibility),
-            layer_bounds,
-            blend_modes: Some(blend_modes),
-            mask_paths: Some(mask_paths),
-            psd_canvas: None,
-        }
-    }
 }
 
 /// Stage progress callback wrapper for `ScriptingRequestVO`.
@@ -444,6 +314,24 @@ impl fmt::Debug for StageProgressCallback {
     }
 }
 
+const fn default_layer_visible() -> bool {
+    true
+}
+
+fn default_layer_blend_mode() -> String {
+    "normal".to_owned()
+}
+
+fn deserialize_blend_mode<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value: Option<String> = Option::deserialize(deserializer)?;
+    Ok(value
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(default_layer_blend_mode))
+}
+
 /// Individual layer manifest entry within a [`ScriptingManifest`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LayerManifest {
@@ -454,6 +342,7 @@ pub struct LayerManifest {
     /// Tight content bounds in document coordinates.
     pub bounds: Rect2D,
     /// PSD visibility eye-toggle state.
+    #[serde(default = "default_layer_visible")]
     pub visible: bool,
     /// Filesystem-safe relative sequence folder (e.g. `"layer_1/"`).
     pub sequence_folder: String,
@@ -461,7 +350,7 @@ pub struct LayerManifest {
     pub animation_type: String,
     /// Motion axis (`""`, `"horizontal"`, `"vertical"`, `"diagonal"`).
     pub motion: String,
-    /// Semantic source direction (`"center"`, `"top"`, `"bottom"`, `"left"`, `"right"`, etc.).
+    /// Semantic source direction (`"top"`, `"bottom"`, `"left"`, `"right"`, `"center"`, `"top-left"`, `"top-right"`, `"bottom-left"`, `"bottom-right"`).
     pub source_direction: String,
     /// Inclusive-start / exclusive-end frame range `[start_frame, end_frame]`.
     pub visible_range: (u64, u64),
@@ -470,6 +359,10 @@ pub struct LayerManifest {
     /// Post-reveal silhouette clip duration in seconds (rounded to 3 decimal places).
     pub clip_duration: f64,
     /// Canonical snake_case blend mode string.
+    #[serde(
+        default = "default_layer_blend_mode",
+        deserialize_with = "deserialize_blend_mode"
+    )]
     pub blend_mode: String,
     /// Optional sidecar mask filename for FX layers with real masks.
     pub mask_texture_path: Option<String>,

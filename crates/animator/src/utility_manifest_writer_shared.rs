@@ -13,15 +13,16 @@ use psd_shared::taxonomy_xdg_paths_vo::XDGPaths;
 use crate::taxonomy_animator_camera_vo::CameraTransformKeyframe;
 use crate::taxonomy_animator_error::{AnimatorDomainError, AnimatorManifestError};
 use crate::taxonomy_animator_vo::AnimatorManifestVO;
+use serde_json::{Map, Value, json, to_value};
 
 /// Serialize the camera keyframes into a pretty-printed JSON document.
 pub fn camera_manifest_json(
     transforms: &[CameraTransformKeyframe],
 ) -> Result<String, AnimatorDomainError> {
-    let entries: Vec<serde_json::Value> = transforms
+    let entries: Vec<Value> = transforms
         .iter()
         .map(|k| {
-            serde_json::json!({
+            json!({
                 "frame": k.frame_index,
                 "position": { "x": k.position.x, "y": k.position.y, "z": k.position.z },
                 "target": { "x": k.target.x, "y": k.target.y, "z": k.target.z },
@@ -32,9 +33,9 @@ pub fn camera_manifest_json(
             })
         })
         .collect();
-    let value = serde_json::Value::Object(serde_json::Map::from_iter([(
+    let value = Value::Object(Map::from_iter([(
         "camera_keyframes".to_owned(),
-        serde_json::Value::Array(entries),
+        Value::Array(entries),
     )]));
     serde_json::to_string_pretty(&value).map_err(|error| {
         AnimatorDomainError::from(AnimatorManifestError::new(format!(
@@ -44,13 +45,10 @@ pub fn camera_manifest_json(
 }
 
 /// Serialize a sub-manifest (brush or drag) into a pretty-printed JSON document.
-pub fn sub_manifest_json(
-    root_key: &str,
-    entries: &[serde_json::Value],
-) -> Result<String, AnimatorDomainError> {
-    let value = serde_json::Value::Object(serde_json::Map::from_iter([(
+pub fn sub_manifest_json(root_key: &str, entries: &[Value]) -> Result<String, AnimatorDomainError> {
+    let value = Value::Object(Map::from_iter([(
         root_key.to_owned(),
-        serde_json::Value::Array(entries.to_vec()),
+        Value::Array(entries.to_vec()),
     )]));
     serde_json::to_string_pretty(&value).map_err(|error| {
         AnimatorDomainError::from(AnimatorManifestError::new(format!(
@@ -153,29 +151,26 @@ pub fn write_sub_manifest(
 /// Returns `(has_brush, entries)`.
 pub fn collect_brush_entries(
     manifest: &AnimatorManifestVO,
-) -> Result<Vec<serde_json::Value>, AnimatorDomainError> {
+) -> Result<Vec<Value>, AnimatorDomainError> {
     let mut has_brush = false;
-    let entries: Vec<serde_json::Value> = manifest
-        .layers
-        .values()
-        .filter_map(|layer| {
-            if layer.motion_keyframes.is_empty() {
-                return None;
-            }
-            has_brush = true;
-            Some(serde_json::json!({
-                "layer_id": layer.layer_id,
-                "name": layer.name,
-                "animation_type": layer.animation_type,
-                "motion_keyframes": layer.motion_keyframes.iter().map(|k| serde_json::json!({
-                    "frame": k.frame,
-                    "x": k.x,
-                    "y": k.y,
-                    "opacity": k.opacity,
-                })).collect::<Vec<_>>(),
-            }))
-        })
-        .collect();
+    let mut entries: Vec<Value> = Vec::new();
+    for layer in manifest.layers.values() {
+        if layer.motion_keyframes.is_empty() {
+            continue;
+        }
+        has_brush = true;
+        let motion_keyframes = to_value(&layer.motion_keyframes).map_err(|error| {
+            AnimatorDomainError::from(AnimatorManifestError::new(format!(
+                "failed to serialize brush manifest: {error}"
+            )))
+        })?;
+        entries.push(json!({
+            "layer_id": layer.layer_id,
+            "name": layer.name,
+            "animation_type": layer.animation_type,
+            "motion_keyframes": motion_keyframes,
+        }));
+    }
     if !has_brush {
         return Err(AnimatorDomainError::from(AnimatorManifestError::new(
             "animator manifest carries no brush motion keyframes",
@@ -188,29 +183,27 @@ pub fn collect_brush_entries(
 /// Returns the entries; errors when no layer carries drag keyframes.
 pub fn collect_drag_entries(
     manifest: &AnimatorManifestVO,
-) -> Result<Vec<serde_json::Value>, AnimatorDomainError> {
+) -> Result<Vec<Value>, AnimatorDomainError> {
     let mut has_drag = false;
-    let entries: Vec<serde_json::Value> = manifest
-        .layers
-        .values()
-        .filter_map(|layer| {
-            if layer.drag_keyframes.is_empty() {
-                return None;
-            }
-            has_drag = true;
-            Some(serde_json::json!({
-                "layer_id": layer.layer_id,
-                "name": layer.name,
-                "animation_type": layer.animation_type,
-                "source_direction": layer.source_direction,
-                "drag_keyframes": layer.drag_keyframes.iter().map(|k| serde_json::json!({
-                    "frame": k.frame,
-                    "x": k.x,
-                    "y": k.y,
-                })).collect::<Vec<_>>(),
-            }))
-        })
-        .collect();
+    let mut entries: Vec<Value> = Vec::new();
+    for layer in manifest.layers.values() {
+        if layer.drag_keyframes.is_empty() {
+            continue;
+        }
+        has_drag = true;
+        let drag_keyframes = to_value(&layer.drag_keyframes).map_err(|error| {
+            AnimatorDomainError::from(AnimatorManifestError::new(format!(
+                "failed to serialize drag manifest: {error}"
+            )))
+        })?;
+        entries.push(json!({
+            "layer_id": layer.layer_id,
+            "name": layer.name,
+            "animation_type": layer.animation_type,
+            "source_direction": layer.source_direction,
+            "drag_keyframes": drag_keyframes,
+        }));
+    }
     if !has_drag {
         return Err(AnimatorDomainError::from(AnimatorManifestError::new(
             "animator manifest carries no drag keyframes",
