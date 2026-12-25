@@ -23,9 +23,9 @@ pub mod contract_compositor_protocol;
 pub mod root_compositor_container;
 pub mod taxonomy_compositor_constant;
 pub mod taxonomy_compositor_error;
-pub mod taxonomy_compositor_preparation_vo;
+pub mod taxonomy_compositor_request;
+pub mod taxonomy_compositor_response;
 pub mod taxonomy_compositor_vo;
-pub mod taxonomy_design_mockup_vo;
 pub mod taxonomy_effectcraft_keyframes_vo;
 pub mod utility_effectcraft_runner;
 pub mod utility_effectcraft_transport;
@@ -49,10 +49,9 @@ pub use taxonomy_compositor_constant::PROGRESS_REPORT_INTERVAL;
 pub use taxonomy_compositor_error::{
     CompositorDomainError, CompositorError, RunReservationError, SceneAssemblyError,
 };
-pub use taxonomy_compositor_preparation_vo::ProgressCallback;
-pub use taxonomy_compositor_preparation_vo::{
-    CompositorManifestsVO, CompositorOperationVO, CompositorRequestVO, CompositorResponseVO,
-    CompositorRunPathsVO, CompositorTimingVO,
+pub use taxonomy_compositor_request::{CompositorOperationVO, CompositorRequestVO, ProgressCallback};
+pub use taxonomy_compositor_response::{
+    CompositorResponseVO, CompositorRunPathsVO, CompositorTimingVO,
 };
 pub use taxonomy_compositor_vo::LayerName;
 pub use taxonomy_compositor_vo::ScreenSpaceTransform;
