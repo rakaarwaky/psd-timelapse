@@ -382,9 +382,7 @@ fn debug_compositor(input_path: &str, transport: Option<EffectcraftTransportConf
             }
 
             let mut request =
-                psd_compositor::taxonomy_compositor_vo::CompositorRequestVO::prepare_scene(
-                    psd_path, work_dir,
-                );
+                psd_compositor::CompositorRequestVO::prepare_scene(psd_path, work_dir);
             if let Some(config) = transport {
                 request = request.with_effectcraft_transport(config);
             }

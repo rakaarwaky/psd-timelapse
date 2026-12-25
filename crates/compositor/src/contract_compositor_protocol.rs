@@ -13,11 +13,8 @@
 //! a fresh process.
 
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use crate::taxonomy_compositor_vo::{LayerId, SessionPreparationParams};
+use crate::taxonomy_compositor_vo::{CompositedSceneVO, LayerId, SessionPreparationParams};
 use psd_shared::{EffectcraftTransportConfig, taxonomy_pipeline_state_vo::PipelineStage};
-
-use crate::taxonomy_compositor_scene_vo::SceneFrame;
-use crate::taxonomy_compositor_vo::CompositedSceneVO;
 
 /// Per-stage verbs the Compositor aggregate dispatches onto.
 pub trait ICompositorProtocol: Send + Sync {
@@ -28,7 +25,7 @@ pub trait ICompositorProtocol: Send + Sync {
     fn stage(&self) -> PipelineStage;
 
     /// Register a progress callback for pipeline stage events.
-    fn set_progress_callback(&self, callback: crate::taxonomy_compositor_vo::ProgressCallback);
+    fn set_progress_callback(&self, callback: crate::taxonomy_compositor_request::ProgressCallback);
 
     /// Request cancellation at the next safe sequential boundary.
     fn cancel(&self);
@@ -46,28 +43,6 @@ pub trait ICompositorProtocol: Send + Sync {
         background: Option<&str>,
         effectcraft_transport: Option<EffectcraftTransportConfig>,
     ) -> Result<CompositedSceneVO, CompositorDomainError>;
-
-    /// Yield immutable frame descriptors on demand in monotonic order.
-    ///
-    /// Returns the frame descriptors in a `Vec` snapshot (iteration is
-    /// deterministic: frames in `0..total_frames` order). Raises
-    /// `RunReservationError` (mapped to [`CompositorDomainError`]) when another
-    /// video holds the reservation.
-    fn iter_frames(
-        &self,
-        scene: &CompositedSceneVO,
-    ) -> Result<Vec<SceneFrame>, CompositorDomainError>;
-
-    /// Build one immutable frame descriptor on demand for lazy streaming.
-    ///
-    /// # Errors
-    ///
-    /// Returns `Err` when cancelled or frame composition fails.
-    fn build_frame(
-        &self,
-        scene: &CompositedSceneVO,
-        frame_index: usize,
-    ) -> Result<SceneFrame, CompositorDomainError>;
 }
 
 // ─── EffectCraft capability protocols (Phase 2) ───────────────────────────────

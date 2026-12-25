@@ -77,7 +77,7 @@ fn job_render_help_shows_usage() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("job render <job_id> [--format mp4|png-sequence]"));
     assert!(stderr.contains("psd-timelapse.ecproj"));
-    assert!(stderr.contains("debug compositor"));
+    assert!(stderr.contains("generated"));
     assert!(stderr.contains("job run"));
     assert!(stderr.contains("png"));
     assert!(stderr.contains("mp4"));

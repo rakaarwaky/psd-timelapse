@@ -1,14 +1,13 @@
 //! Compositor capability implementing the `ICompositorProtocol` seam.
 //!
-//! Owns the per-stage verb implementations (`prepare_scene`, `iter_frames`,
-//! `cancel`) that the agent's `execute` dispatch arm delegates to.
+//! Owns the per-stage verb implementations (`prepare_scene`, `cancel`)
+//! that the agent's `execute` dispatch arm delegates to.
 //!
 //! `prepare_scene` drives the full EffectCraft pipeline: it reserves a run,
 //! builds the scripting and animator manifests, creates the `.ecproj`,
 //! imports the PSD layers, applies per-layer timing, and returns a
-//! `CompositedSceneVO` describing the run-static scene. The frame
-//! descriptors in `iter_frames` are thin. The intended downstream consumer
-//! is the EffectCraft render queue.
+//! `CompositedSceneVO` describing the run-static scene. The intended
+//! downstream consumer is the EffectCraft render queue.
 //!
 //! This capability does NOT call `effectcraft-cli render`. Rendering is
 //! intended to be performed by the EffectCraft render queue; integration
@@ -34,8 +33,7 @@ use crate::contract_compositor_protocol::{
 use crate::taxonomy_compositor_error::{
     CompositorDomainError, CompositorError, RunReservationError,
 };
-use crate::taxonomy_compositor_preparation_vo::ProgressCallback;
-use crate::taxonomy_compositor_scene_vo::{SceneFrame, SceneLayer};
+use crate::taxonomy_compositor_request::ProgressCallback;
 use crate::taxonomy_compositor_vo::{
     BuildSceneVoParams, CanvasRect, CompositedSceneVO, CompositorCapabilityParams,
     ScreenSpaceTransform, SessionPreparationParams,
@@ -66,7 +64,7 @@ impl Drop for RunReservationGuard<'_> {
     }
 }
 
-/// Per-stage Compositor verbs: prepare, iter, cancel, progress.
+/// Per-stage Compositor verbs: prepare, cancel, progress.
 pub struct CompositorCapability {
     scripting: Arc<dyn ScriptingAggregate>,
     animator: Arc<dyn AnimatorAggregate>,
@@ -121,35 +119,6 @@ impl ICompositorProtocol for CompositorCapability {
         let _guard = self.acquire_run(true)?;
         self.execute_preparation(psd_path, work_dir, effectcraft_transport)
     }
-
-    fn iter_frames(
-        &self,
-        scene: &CompositedSceneVO,
-    ) -> Result<Vec<SceneFrame>, CompositorDomainError> {
-        let _guard = self.acquire_run(false)?;
-        let total = scene.total_frames as usize;
-        let mut frames = Vec::with_capacity(total);
-        for frame_index in 0..total {
-            self.ensure_not_cancelled()?;
-            frames.push(Self::build_scene_frame(scene, frame_index));
-            self.emit_progress(
-                PipelineStage::Compositing,
-                (frame_index + 1) as u64,
-                total as u64,
-                "Compositing sequential frames",
-            );
-        }
-        Ok(frames)
-    }
-
-    fn build_frame(
-        &self,
-        scene: &CompositedSceneVO,
-        frame_index: usize,
-    ) -> Result<SceneFrame, CompositorDomainError> {
-        self.ensure_not_cancelled()?;
-        Ok(Self::build_scene_frame(scene, frame_index))
-    }
 }
 
 // ─── Block 3: Module Helpers ────────────────────────────────────────────────
@@ -177,16 +146,6 @@ impl CompositorCapability {
             *guard = session;
         }
         self
-    }
-
-    /// Build a single frame descriptor for lazy streaming.
-    fn build_scene_frame(scene: &CompositedSceneVO, frame_index: usize) -> SceneFrame {
-        SceneFrame {
-            layers: Vec::new(),
-            camera: psd_animator::CameraState::canonical(),
-            output_size: scene.output_size,
-            frame_index: frame_index as u32,
-        }
     }
 
     fn lock_state(
@@ -334,16 +293,7 @@ impl CompositorCapability {
             total_frames: params.total_frames,
             fps: params.fps,
             output_size: (1080, 1920),
-            scene_tex_dir: params.scene_tex_dir,
             manifest_layers: params.manifest_layers,
-            animator_layers: std::collections::HashMap::new(),
-            layer_images: std::collections::HashMap::new(),
-            canvas_size: (1080, 1920),
-            scene_origin: (0, 0),
-            design_mockup_layers: Vec::new(),
-            background_plane: SceneLayer::default(),
-            canvas_plane: SceneLayer::default(),
-            runtime_document_rect: (0, 0, 1080, 1920),
             doc_canvas_rect: CanvasRect::new(0.0, 0.0, 1080.0, 1920.0),
             screen_transform: ScreenSpaceTransform::from_source_bounds(
                 (0.0, 0.0, 1080.0, 1920.0),
@@ -355,9 +305,6 @@ impl CompositorCapability {
                 safe_rect: (0.0, 0.0, 1080.0, 1920.0),
                 pixels_per_scene: 1.0,
             }),
-            camera_distance: 1.0,
-            scene_fit_scale: 1.0,
-            ui_scale: 1.0,
         }
     }
     /// Drive the full EffectCraft pipeline over the persistent session:
@@ -452,7 +399,6 @@ impl CompositorCapability {
             scripting_manifest_path,
             total_frames: total_frames_u64 as u32,
             fps: fps_f64 as f32,
-            scene_tex_dir: manifest_dir,
             manifest_layers,
         });
         scene

@@ -16,15 +16,15 @@ use crate::contract_compositor_protocol::{
     ICompositorProtocol,
 };
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use crate::taxonomy_compositor_scene_vo::SceneFrame;
-use crate::taxonomy_compositor_vo::{
-    CompositedSceneVO, CompositorOperationVO, CompositorRequestVO, CompositorResponseVO,
-    ProgressCallback,
+use crate::taxonomy_compositor_request::{
+    CompositorOperationVO, CompositorRequestVO, ProgressCallback,
 };
+use crate::taxonomy_compositor_response::CompositorResponseVO;
+use crate::taxonomy_compositor_vo::CompositedSceneVO;
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
 
-/// Plan one PSD into a scene description and stream its frame descriptors.
+/// Plan one PSD into a run-static EffectCraft project (`.ecproj`).
 pub struct CompositorOrchestrator {
     capability: Arc<dyn ICompositorProtocol>,
     effectcraft_setup: Arc<dyn ICompositorEffectcraftSetupProtocol>,
@@ -61,37 +61,6 @@ impl CompositorAggregate for CompositorOrchestrator {
                 )?;
                 Ok(CompositorResponseVO::new(request.operation)
                     .with_scene(scene)
-                    .with_stage(cap.stage()))
-            }
-            CompositorOperationVO::IterFrames => {
-                let scene = request.scene.as_ref().ok_or_else(|| {
-                    CompositorDomainError::Validation(
-                        "ITER_FRAMES requires a prepared scene".to_owned(),
-                    )
-                })?;
-                let frames = cap.iter_frames(scene)?;
-                Ok(CompositorResponseVO::new(request.operation)
-                    .with_frames(frames)
-                    .with_stage(cap.stage()))
-            }
-            CompositorOperationVO::BuildFrame => {
-                let scene = request
-                    .shared_scene
-                    .as_deref()
-                    .or(request.scene.as_ref())
-                    .ok_or_else(|| {
-                        CompositorDomainError::Validation(
-                            "BUILD_FRAME requires a prepared scene".to_owned(),
-                        )
-                    })?;
-                let frame_index = request.frame_index.ok_or_else(|| {
-                    CompositorDomainError::Validation(
-                        "BUILD_FRAME requires frame_index on the request".to_owned(),
-                    )
-                })?;
-                let frame = cap.build_frame(scene, frame_index)?;
-                Ok(CompositorResponseVO::new(request.operation)
-                    .with_frame(frame)
                     .with_stage(cap.stage()))
             }
             CompositorOperationVO::SetProgressCallback => {
@@ -159,7 +128,7 @@ impl CompositorOrchestrator {
         self.capability.cancel();
     }
 
-    /// Plan manifests and resolve the run-static scene description.
+    /// Plan the scripting and animator manifests and persist the EffectCraft project (.ecproj).
     ///
     /// # Errors
     ///
@@ -175,18 +144,6 @@ impl CompositorOrchestrator {
     ) -> Result<CompositedSceneVO, CompositorDomainError> {
         self.capability
             .prepare_scene(psd_path, work_dir, background, effectcraft_transport)
-    }
-
-    /// Yield immutable frame descriptors on demand in monotonic order.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`CompositorDomainError`] when frame iteration fails or is cancelled.
-    pub fn iter_frames(
-        &self,
-        scene: &CompositedSceneVO,
-    ) -> Result<Vec<SceneFrame>, CompositorDomainError> {
-        self.capability.iter_frames(scene)
     }
 
     /// Return the EffectCraft setup capability.

@@ -10,7 +10,8 @@ use std::sync::Arc;
 
 use crate::contract_compositor_protocol::ICompositorProtocol;
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use crate::taxonomy_compositor_vo::{CompositorRequestVO, CompositorResponseVO};
+use crate::taxonomy_compositor_request::CompositorRequestVO;
+use crate::taxonomy_compositor_response::CompositorResponseVO;
 
 /// Single entry point over the Compositor feature.
 pub trait CompositorAggregate: Send + Sync {

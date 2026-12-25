@@ -17,7 +17,7 @@ sequential controller
 | ------------------- | -------------------------------------------------------------------------------------------------- |
 | `crates/scripting`  | PSD parsing, validation, classification, manifest order/timing                                     |
 | `crates/animator`   | Motion paths, easing, brush/drag keyframes                                                         |
-| `crates/compositor` | Canvas mapping, camera projection, z-order, blend, cursor/UI overlay, SceneFrame stream generation |
+| `crates/compositor` | EffectCraft capability adapter: project setup, PSD import, timeline, keyframes, camera; `.ecproj` handoff |
 | `crates/job`        | Job queueing, run/status/cancel, persistence, one-active-job invariant                             |
 | `crates/shared`     | Taxonomy, contracts, value objects, and handoff invariants                                         |
 | `crates/workspace`  | XDG layout, gitignore handling, workspace init                                                     |

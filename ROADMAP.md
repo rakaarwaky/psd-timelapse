@@ -2,7 +2,7 @@
 
 ## Progress Overview
 
-The Rust workspace contains shared, scripting, animator, compositor, job, and workspace components, but they are not connected into an end-to-end PSD-to-MP4 pipeline. Job submissions currently remain queued; sequential execution and MP4 encoding are not implemented. The TypeScript `packages/` tree and the Python `modules/` tree have been removed. The in-repo renderer crate is retired; the intended render and encoding owner is EffectCraft’s render queue, but integration remains outstanding.
+The Rust workspace contains shared, scripting, animator, compositor, job, and workspace components, but they are not connected into an end-to-end PSD-to-MP4 pipeline. `job render` now invokes `effectcraft-cli render` on the prepared `.ecproj`; sequential execution and MP4 encoding settings in EffectCraft remain the open integration work. The TypeScript `packages/` tree and the Python `modules/` tree have been removed. The in-repo renderer crate is retired; the intended render and encoding owner is EffectCraft's render queue.
 
 A requirement is Done only with executable passing evidence for its acceptance criteria or recorded manual UAT sign-off. Risks remain open while any related audit finding is unresolved.
 

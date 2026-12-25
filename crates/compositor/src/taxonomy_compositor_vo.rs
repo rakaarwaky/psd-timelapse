@@ -2,29 +2,12 @@
 //!
 //! Mirrors `modules/compositor/src/taxonomy_compositor_vo.py` — canvas/camera
 //! mapping VOs, the scene-scoped camera timeline, the run-static scene
-//! description, the AES402 request/response envelopes, and `InteractionSpriteVO`
-//! (re-homed here from the renderer's taxonomy per §5 step 4 so `compositor`
-//! carries zero `render` imports; `render` re-homes the same type into its own
-//! taxonomy for its surface layer).
+//! description, and the AES402 request/response envelopes.
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-
-use crate::taxonomy_compositor_scene_vo::{CameraState, SceneLayer};
-
-/// An RGBA colour fixture (`tuple[int, int, int, int]`).
-pub type ColorTuple = [u8; 4];
-
-/// Strip null-suffixed PSD layer names to their display form.
-pub fn clean_layer_name(raw: &str) -> String {
-    LayerName::clean(raw)
-}
-
-/// Re-export `Rect2D` for callers that need the shared VO shape.
-pub use psd_shared::taxonomy_common_vo::Rect2D as _Rect2DReexport;
 
 pub use psd_animator::{
     BrushKeyframeVO, CameraFramingConfig, CameraKeyframe, CameraMotion, CameraTimeline,
@@ -156,47 +139,7 @@ pub struct MaskRevealPlan {
     pub scale_keys: Vec<(f64, [f64; 3])>,
 }
 
-// ── CanvasMapping ────────────────────────────────────────────────────────────
-
-/// Canvas coordinate mapping from source scene bounds to output canvas.
-///
-/// Mirrors `modules/compositor/src/taxonomy_compositor_vo.py` `CanvasMapping`.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct CanvasMapping {
-    /// Output frame size in pixels.
-    pub output_size: (u32, u32),
-    /// Scene size in pixels.
-    pub scene_size: (u32, u32),
-    /// Scene origin in canvas coordinates.
-    pub scene_origin: (u32, u32),
-    /// Document canvas rectangle.
-    pub document_rect: Option<(u32, u32, u32, u32)>,
-    /// Scene-to-output scale factor.
-    pub scene_fit_scale: f32,
-}
-
-impl CanvasMapping {
-    /// Construct a mapping from source and target dimensions.
-    pub fn from_scene_bounds(
-        output_size: (u32, u32),
-        scene_size: (u32, u32),
-        scene_origin: (u32, u32),
-        document_rect: Option<(u32, u32, u32, u32)>,
-    ) -> Self {
-        let scene_fit_scale = if output_size.0 > 0 && scene_size.0 > 0 {
-            output_size.0 as f32 / scene_size.0 as f32
-        } else {
-            1.0
-        };
-        Self {
-            output_size,
-            scene_size,
-            scene_origin,
-            document_rect,
-            scene_fit_scale,
-        }
-    }
-}
+// ── CanvasRect ───────────────────────────────────────────────────────────────
 
 /// Axis-aligned rectangle in canvas coordinates.
 #[derive(Debug, Clone, Copy, Default, PartialEq, PartialOrd, Serialize, Deserialize)]
@@ -234,25 +177,6 @@ impl CanvasRect {
     pub fn height(&self) -> f32 {
         self.bottom - self.top
     }
-}
-
-/// One extracted root layer: stable id, pixels, visibility, and display name.
-///
-/// The extraction map values a raw image alongside its stable `layer_id` and
-/// visibility flag so consumers can resolve by the Scripting manifest id and
-/// skip hidden layers instead of failing.
-#[derive(Debug, Clone, PartialEq)]
-pub struct RootLayerRecord {
-    /// Stable Scripting manifest id.
-    pub layer_id: String,
-    /// Bounding box `(left, top, right, bottom)`.
-    pub bbox: (u32, u32, u32, u32),
-    /// Decoded RGBA pixels.
-    pub image: image::RgbaImage,
-    /// Whether the source layer is visible.
-    pub is_visible: bool,
-    /// Display name.
-    pub display_name: String,
 }
 
 /// EffectCraft layer or camera id value object.
@@ -306,76 +230,11 @@ impl LayerName {
 
 // ── Visual & UI VOs ─────────────────────────────────────────────────────────
 
-/// Run-static context for rendering cursor/brush interaction overlays.
-#[derive(Debug, Clone)]
-pub struct InteractionFrameContext {
-    /// Output frame size in pixels.
-    pub output_size: (u32, u32),
-    /// Scene native size in pixels.
-    pub scene_size: (u32, u32),
-    /// Scene origin in canvas coordinates.
-    pub scene_origin: (u32, u32),
-    /// Document rectangle `(left, top, right, bottom)`.
-    pub document_rect: (u32, u32, u32, u32),
-    /// Directory holding the generated textures.
-    pub texture_dir: PathBuf,
-    /// Extracted layer pixels keyed by manifest id.
-    pub layer_images: crate::taxonomy_design_mockup_vo::LayerImageMap,
-    /// Scripting manifest layers.
-    pub manifest_layers: Vec<Value>,
-    /// Animator layers keyed by id.
-    pub animator_layers: HashMap<String, Value>,
-    /// Native-scene to output transform, when resolved.
-    pub screen_transform: Option<ScreenSpaceTransform>,
-    /// Camera state, when the live per-frame planes are available.
-    pub camera_state: Option<CameraState>,
-    /// Live per-frame design planes by layer id; required together with
-    /// `camera_state` so cursor/brush anchors project through the same camera.
-    pub frame_planes: Option<HashMap<String, SceneLayer>>,
-}
-
-/// Two small interaction sprites: cursor arrow + brush ring (§5 step 4).
-///
-/// Re-homed here from `modules/renderer/src/taxonomy_renderer_vo.py:240` so
-/// `compositor` carries zero `render` imports. Each sprite is a small opaque
-/// image positioned in output-frame pixel coordinates. The GPU rasterizer draws
-/// them as two small quads at the projected position; the CPU software
-/// rasterizer composites them onto the canvas in memory.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct InteractionSpriteVO {
-    /// Cursor arrow sprite (96×96), when a cursor is visible.
-    pub cursor_image: Option<image::RgbaImage>,
-    /// Cursor sprite centre in output pixels.
-    pub cursor_position: (f32, f32),
-    /// Brush ring sprite, when a brush is active.
-    pub brush_image: Option<image::RgbaImage>,
-    /// Brush ring centre in output pixels.
-    pub brush_position: (f32, f32),
-    /// Brush ring radius in pixels.
-    pub brush_radius: f32,
-}
-
-impl InteractionSpriteVO {
-    /// Empty sprite set (no cursor, no brush).
-    #[must_use]
-    pub const fn empty() -> Self {
-        Self {
-            cursor_image: None,
-            cursor_position: (0.0, 0.0),
-            brush_image: None,
-            brush_position: (0.0, 0.0),
-            brush_radius: 0.0,
-        }
-    }
-
-    /// Whether either sprite is present.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.cursor_image.is_none() && self.brush_image.is_none()
-    }
-}
-
 /// Immutable run-static scene description produced by `prepare_scene`.
+///
+/// The EffectCraft pipeline owns all per-frame rendering: `prepare_scene`
+/// writes the `.ecproj` to disk and downstream consumers read it back, so
+/// this VO only carries the run-static paths and timing the renderer needs.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CompositedSceneVO {
     /// Validated absolute PSD source path.
@@ -392,36 +251,12 @@ pub struct CompositedSceneVO {
     pub fps: f32,
     /// Output frame size in pixels.
     pub output_size: (u32, u32),
-    /// Directory holding generated scene textures.
-    pub scene_tex_dir: PathBuf,
     /// Scripting manifest layers.
     pub manifest_layers: Vec<Value>,
-    /// Animator layers keyed by id.
-    pub animator_layers: HashMap<String, Value>,
-    /// Extracted layer pixels keyed by manifest id.
-    pub layer_images: crate::taxonomy_design_mockup_vo::LayerImageMap,
-    /// Document canvas size in pixels.
-    pub canvas_size: (u32, u32),
-    /// Scene origin in canvas coordinates.
-    pub scene_origin: (u32, u32),
-    /// Base design mockup planes.
-    pub design_mockup_layers: Vec<SceneLayer>,
-    /// Background plane composited behind everything.
-    pub background_plane: SceneLayer,
-    /// Document canvas plane.
-    pub canvas_plane: SceneLayer,
-    /// Runtime document rectangle `(left, top, right, bottom)`.
-    pub runtime_document_rect: (u32, u32, u32, u32),
     /// Document rect in float canvas units.
     pub doc_canvas_rect: CanvasRect,
     /// Native-scene to output transform.
     pub screen_transform: ScreenSpaceTransform,
-    /// Camera distance used for the scene.
-    pub camera_distance: f32,
-    /// Scene-fit scale into the document rectangle.
-    pub scene_fit_scale: f32,
-    /// UI world scale at the reference plane.
-    pub ui_scale: f32,
 }
 
 impl CompositedSceneVO {
@@ -440,23 +275,10 @@ impl CompositedSceneVO {
     }
 }
 
-pub use crate::taxonomy_compositor_preparation_vo::{
-    CompositorOperationVO, CompositorRequestVO, CompositorResponseVO, ProgressCallback,
-};
-
 /// Path-string helper used by the planner VO (avoids `str(Path)` in the agent).
 pub fn path_to_string(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
-
-/// Extracted root layer bounding box and record pair.
-pub type RootLayerEntry = ((u32, u32, u32, u32), RootLayerRecord);
-
-/// Extracted root layer records keyed by manifest id.
-pub type RootLayerRecordMap = HashMap<String, RootLayerEntry>;
-
-/// Borrowed silhouette bounding box and image slice.
-pub type SilhouetteLayerRef<'a> = ((u32, u32, u32, u32), &'a image::RgbaImage);
 
 /// Parameters for building the composited scene VO.
 pub struct BuildSceneVoParams {
@@ -472,8 +294,6 @@ pub struct BuildSceneVoParams {
     pub total_frames: u32,
     /// Frames per second.
     pub fps: f32,
-    /// Directory holding generated scene textures.
-    pub scene_tex_dir: PathBuf,
     /// Scripting manifest layers.
     pub manifest_layers: Vec<serde_json::Value>,
 }
@@ -610,4 +430,302 @@ pub struct ParsedDragLayer {
     pub layer_id: String,
     /// Ordered drag keyframes for the layer.
     pub drag_keyframes: Vec<ParsedDragKeyframe>,
+}
+
+// ── Run-preparation VOs (moved from the legacy preparation module) ─────────
+
+use std::collections::HashMap;
+
+/// Paths one preparation run reserves for itself under its work directory.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CompositorRunPathsVO {
+    /// Validated absolute PSD source path.
+    pub source_path: PathBuf,
+    /// Run work directory.
+    pub work_dir: PathBuf,
+    /// Path the Scripting manifest is written to.
+    pub scripting_manifest_path: PathBuf,
+}
+
+/// Layer payloads of both generated manifests and the declared timeline.
+///
+/// `declared_total_frames` and `declared_fps` are the animator manifest's own
+/// numbers, coerced while reading so the timing check has primitives to judge
+/// rather than an unvalidated JSON member.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompositorManifestsVO {
+    /// Scripting manifest layers.
+    pub scripting_layers: Vec<Value>,
+    /// Animator layer payloads keyed by layer id.
+    pub animator_layers: HashMap<String, Value>,
+    /// Declared total frames from the scripting manifest.
+    pub declared_total_frames: u32,
+    /// Declared FPS from the scripting manifest.
+    pub declared_fps: f32,
+}
+
+/// Validated timeline of one run, read from the scripting manifest.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CompositorTimingVO {
+    /// Total frames in the run.
+    pub total_frames: u32,
+    /// Frames per second.
+    pub fps: f32,
+}
+
+// ── EffectCraft keyframe helpers ────────────────────────────────────────────
+
+/// Pure frame-window and manifest-parsing helpers shared across the
+/// EffectCraft runner utilities.
+pub struct EffectcraftKeyframes;
+
+impl EffectcraftKeyframes {
+    /// Merge overlapping or adjacent inclusive non-negative frame windows `[start, end]`.
+    fn merge_active_frame_windows(windows: &[(i64, i64)]) -> Vec<(i64, i64)> {
+        let mut sorted: Vec<(i64, i64)> = windows
+            .iter()
+            .copied()
+            .map(|(a, b)| if a <= b { (a, b) } else { (b, a) })
+            .filter(|&(_, end)| end >= 0)
+            .map(|(start, end)| (start.max(0), end))
+            .collect();
+        sorted.sort_unstable();
+        let mut merged: Vec<(i64, i64)> = Vec::with_capacity(sorted.len());
+        for (start, end) in sorted {
+            if let Some(last) = merged.last_mut()
+                && start <= last.1.saturating_add(1)
+            {
+                last.1 = last.1.max(end);
+                continue;
+            }
+            merged.push((start, end));
+        }
+        merged
+    }
+
+    /// Parse `drag-manifest.json` with strict field validation.
+    pub(crate) fn parse_drag_manifest_layers(
+        path: &Path,
+    ) -> Result<Vec<ParsedDragLayer>, crate::taxonomy_compositor_error::CompositorDomainError> {
+        use crate::taxonomy_compositor_error::CompositorDomainError;
+        let content = std::fs::read_to_string(path).map_err(|e| {
+            CompositorDomainError::Validation(format!("Failed to read drag manifest: {e}"))
+        })?;
+        let value: Value = serde_json::from_str(&content).map_err(|e| {
+            CompositorDomainError::Validation(format!("Invalid drag manifest JSON: {e}"))
+        })?;
+        let drag_layers = value
+            .get("drag_layers")
+            .and_then(|v| v.as_array())
+            .ok_or_else(|| {
+                CompositorDomainError::Validation("drag_layers array not found".to_owned())
+            })?;
+        drag_layers
+            .iter()
+            .map(|layer| {
+                let layer_id = layer
+                    .get("layer_id")
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| {
+                        CompositorDomainError::Validation("drag layer missing layer_id".to_owned())
+                    })?
+                    .to_owned();
+                let drag_keyframes_array = layer
+                    .get("drag_keyframes")
+                    .and_then(|v| v.as_array())
+                    .ok_or_else(|| {
+                    CompositorDomainError::Validation("drag_keyframes array not found".to_owned())
+                })?;
+                let drag_keyframes = drag_keyframes_array
+                    .iter()
+                    .map(|kf| {
+                        let frame = kf.get("frame").and_then(|v| v.as_u64()).ok_or_else(|| {
+                            CompositorDomainError::Validation(
+                                "invalid drag keyframe frame".to_owned(),
+                            )
+                        })?;
+                        let x = kf.get("x").and_then(|v| v.as_f64()).ok_or_else(|| {
+                            CompositorDomainError::Validation("invalid drag keyframe x".to_owned())
+                        })?;
+                        let y = kf.get("y").and_then(|v| v.as_f64()).ok_or_else(|| {
+                            CompositorDomainError::Validation("invalid drag keyframe y".to_owned())
+                        })?;
+                        Ok(ParsedDragKeyframe { frame, x, y })
+                    })
+                    .collect::<Result<Vec<_>, CompositorDomainError>>()?;
+                Ok(ParsedDragLayer {
+                    layer_id,
+                    drag_keyframes,
+                })
+            })
+            .collect()
+    }
+
+    /// Coalesce overlapping or adjacent `[first_frame, last_frame]` drag windows
+    /// so consecutive/overlapping drags do not overwrite each other's opacity
+    /// keyframes on the shared cursor layer.
+    pub(crate) fn coalesce_drag_windows(windows: &[(u64, u64)]) -> Vec<(u64, u64)> {
+        if windows.is_empty() {
+            return Vec::new();
+        }
+        let mut sorted = windows.to_vec();
+        sorted.sort_unstable();
+        let mut merged: Vec<(u64, u64)> = Vec::with_capacity(sorted.len());
+        for (start, end) in sorted {
+            if let Some(last) = merged.last_mut()
+                && start <= last.1.saturating_add(1)
+            {
+                last.1 = last.1.max(end);
+            } else {
+                merged.push((start, end));
+            }
+        }
+        merged
+    }
+
+    /// Parse `brush-manifest.json` into typed layer entries.
+    pub fn parse_brush_manifest(
+        path: &Path,
+    ) -> Result<Vec<BrushLayerManifest>, crate::taxonomy_compositor_error::CompositorDomainError>
+    {
+        use crate::taxonomy_compositor_error::CompositorDomainError;
+        let content = std::fs::read_to_string(path).map_err(|e| {
+            CompositorDomainError::Validation(format!("Failed to read brush manifest: {e}"))
+        })?;
+        let value: Value = serde_json::from_str(&content).map_err(|e| {
+            CompositorDomainError::Validation(format!("Invalid brush manifest JSON: {e}"))
+        })?;
+        Self::parse_brush_manifest_value(&value)
+    }
+
+    /// Compute non-negative frame indices where `brush.png` must be hidden
+    /// (`transform/opacity = 0.0`) outside active brush stroke windows.
+    ///
+    /// Emits frame `0` (if the first window starts after frame `1`), `start - 1`
+    /// before each window when `start > 0`, and `end + 1` after each window,
+    /// deduplicating shared 1-frame gap boundaries.
+    #[must_use]
+    pub fn brush_hide_opacity_frames(windows: &[(i64, i64)]) -> Vec<i64> {
+        let merged = Self::merge_active_frame_windows(windows);
+        let mut frames = Vec::new();
+        for (idx, &(start, end)) in merged.iter().enumerate() {
+            if idx == 0 && start > 1 {
+                frames.push(0);
+            }
+            if start > 0 {
+                let pre = start - 1;
+                if frames.last().copied() != Some(pre) {
+                    frames.push(pre);
+                }
+            }
+            frames.push(end.saturating_add(1));
+        }
+        frames
+    }
+
+    /// Parse a keyframe opacity value as a unit scalar (`0.0..=1.0`), defaulting
+    /// to `1.0` and clamping out-of-range values.
+    fn parse_unit_opacity(kf: &Value, context: &str) -> f64 {
+        match kf.get("opacity") {
+            None | Some(Value::Null) => 1.0,
+            Some(v) => {
+                let Some(val) = v.as_f64() else {
+                    tracing::warn!("Non-numeric opacity in {context}; defaulting to 1.0");
+                    return 1.0;
+                };
+                if !(0.0..=1.0).contains(&val) {
+                    tracing::warn!(
+                        "Out-of-range opacity {val} in {context} (expected 0.0..=1.0); clamping"
+                    );
+                    return val.clamp(0.0, 1.0);
+                }
+                val
+            }
+        }
+    }
+
+    /// Parse `brush-manifest.json` `Value` into typed layer entries.
+    pub fn parse_brush_manifest_value(
+        value: &Value,
+    ) -> Result<Vec<BrushLayerManifest>, crate::taxonomy_compositor_error::CompositorDomainError>
+    {
+        use crate::taxonomy_compositor_error::CompositorDomainError;
+        let layers = value
+            .get("brush_layers")
+            .and_then(|v| v.as_array())
+            .ok_or_else(|| {
+                CompositorDomainError::Validation("brush_layers array not found".to_owned())
+            })?;
+        let mut parsed = Vec::with_capacity(layers.len());
+        for layer in layers {
+            let layer_id = layer
+                .get("layer_id")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_owned();
+            let motion_arr = layer.get("motion_keyframes").and_then(|v| v.as_array());
+            let brush_arr = layer.get("brush_keyframes").and_then(|v| v.as_array());
+            if motion_arr.is_none() && brush_arr.is_none() {
+                tracing::warn!(
+                    "Skipping brush_layers layer {layer_id}: neither motion_keyframes nor brush_keyframes is an array"
+                );
+                continue;
+            }
+            let motion_kfs = motion_arr
+                .map(|arr| {
+                    arr.iter()
+                        .enumerate()
+                        .filter_map(|(kf_idx, kf)| {
+                            let (Some(frame), Some(x), Some(y)) = (
+                                kf.get("frame").and_then(|v| v.as_i64()),
+                                kf.get("x").and_then(|v| v.as_f64()),
+                                kf.get("y").and_then(|v| v.as_f64()),
+                            ) else {
+                                tracing::warn!(
+                                    "Skipping layer {layer_id} motion_keyframes[{kf_idx}]: missing or invalid frame/x/y"
+                                );
+                                return None;
+                            };
+                            let opacity = Self::parse_unit_opacity(
+                                kf,
+                                &format!("layer {layer_id} motion_keyframes[{kf_idx}]"),
+                            );
+                            Some(MotionKeyframeVO::new(frame, x, y, opacity))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            let brush_kfs = brush_arr
+                .map(|arr| {
+                    arr.iter()
+                        .enumerate()
+                        .filter_map(|(kf_idx, kf)| {
+                            let Some(frame) = kf.get("frame").and_then(|v| v.as_i64()) else {
+                                tracing::warn!(
+                                    "Skipping layer {layer_id} brush_keyframes[{kf_idx}]: missing or invalid frame"
+                                );
+                                return None;
+                            };
+                            let opacity = Self::parse_unit_opacity(
+                                kf,
+                                &format!("layer {layer_id} brush_keyframes[{kf_idx}]"),
+                            );
+                            Some(BrushKeyframeVO::new(
+                                frame,
+                                kf.get("pressure").and_then(|v| v.as_f64()).unwrap_or(1.0),
+                                kf.get("size").and_then(|v| v.as_f64()).unwrap_or(100.0),
+                                opacity,
+                            ))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            parsed.push(BrushLayerManifest {
+                layer_id,
+                motion_keyframes: motion_kfs,
+                brush_keyframes: brush_kfs,
+            });
+        }
+        Ok(parsed)
+    }
 }
