@@ -26,7 +26,9 @@ pub mod taxonomy_compositor_error;
 pub mod taxonomy_compositor_request;
 pub mod taxonomy_compositor_response;
 pub mod taxonomy_compositor_vo;
+pub mod utility_effectcraft_motion_blur;
 pub mod utility_effectcraft_runner;
+pub mod utility_effectcraft_three_d_camera;
 pub mod utility_effectcraft_transport;
 pub mod utility_fit_transform;
 
