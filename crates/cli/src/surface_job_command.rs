@@ -7,7 +7,9 @@ use psd_job::{
     JobContainer, taxonomy_job_request::JobRequestVO, taxonomy_job_response::JobResponseVO,
     taxonomy_job_vo::JobId,
 };
+use psd_scripting::{ScriptingAggregate, ScriptingContainer, ScriptingRequestVO};
 use psd_shared::taxonomy_common_vo::{ErrorMessage, Uuid as SharedUuid};
+use psd_shared::taxonomy_path_vo::PsdFilePathVO;
 use uuid::Uuid;
 
 use crate::taxonomy_cli_error::CliError;
@@ -20,6 +22,18 @@ pub fn run_job(args: &[String]) -> i32 {
     let as_str: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
     match parse_job_args(&as_str) {
         Ok(request) => {
+            // Validate PSD at queue time: reject corrupt/empty files before creating
+            // a job so users never queue jobs that are guaranteed to fail later.
+            if let Some(input_path) = request.input_path.clone() {
+                let psd_file_vvo = PsdFilePathVO::from(input_path.clone());
+                let scripting_container = ScriptingContainer::new();
+                let orchestrator = scripting_container.into_orchestrator();
+                let scripting_request = ScriptingRequestVO::validate_psd(psd_file_vvo);
+                if let Err(e) = orchestrator.execute(scripting_request) {
+                    eprintln!("job run: rejected PSD '{input_path}': {e}");
+                    return 1;
+                }
+            }
             let container = JobContainer::new();
             let aggregate = container.orchestrator();
             match aggregate.execute(request) {

@@ -39,7 +39,7 @@ fn help_and_usage_share_the_same_text() {
 fn job_run_rejects_a_missing_input() {
     let output = run(&["job", "run", "nonexistent-input-for-test.psd"]);
     assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("not an existing file"));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("PSD file not found"));
 }
 
 #[test]
@@ -594,7 +594,9 @@ fn job_status_reports_live_rendering_progress_during_encode() {
     std::fs::create_dir_all(&fake_bin_dir).expect("bin dir");
 
     let psd_path = tmp.path().join("sample.psd");
-    std::fs::write(&psd_path, b"psd").expect("write psd");
+    let fixture_src =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/fixture-simple.psd");
+    std::fs::copy(&fixture_src, &psd_path).expect("copy fixture");
 
     let run_out = Command::new(bin())
         .env("XDG_DATA_HOME", &xdg_data)
@@ -703,7 +705,9 @@ fn assert_signal_terminates_and_reaps_child(sig: &str) {
     std::fs::create_dir_all(&fake_bin_dir).expect("bin dir");
 
     let psd_path = tmp.path().join("sample.psd");
-    std::fs::write(&psd_path, b"psd").expect("write psd");
+    let fixture_src =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/fixture-simple.psd");
+    std::fs::copy(&fixture_src, &psd_path).expect("copy fixture");
 
     let run_out = Command::new(bin())
         .env("XDG_DATA_HOME", &xdg_data)
@@ -836,7 +840,9 @@ fn job_render_sigkill_fallback_and_partial_output_cleanup_on_signal() {
     std::fs::create_dir_all(&fake_bin_dir).expect("bin dir");
 
     let psd_path = tmp.path().join("sample.psd");
-    std::fs::write(&psd_path, b"psd").expect("write psd");
+    let fixture_src =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/fixture-simple.psd");
+    std::fs::copy(&fixture_src, &psd_path).expect("copy fixture");
 
     let run_out = Command::new(bin())
         .env("XDG_DATA_HOME", &xdg_data)
