@@ -46,10 +46,17 @@ impl ITimelineCalculatorProtocol for CapabilitiesTimelineCalculator {
         config: Option<TimelineConfigVO>,
     ) -> Result<TimelineEntity, ScriptingError> {
         let resolved_config = config.unwrap_or_default();
-        let mut ordered_layers: Vec<LayerVO> = layers.to_vec();
-        ordered_layers.sort_by_key(|layer| layer.z_layer.rank());
+        // Pair each layer with its own classification in caller order BEFORE
+        // sorting, then sort the pairs by z-rank (stable: same-rank layers
+        // keep caller order). A positional zip-after-sort would pair the
+        // wrong classification with the wrong layer when the caller's slice
+        // is out of z order.
+        let mut pairs: Vec<(&LayerVO, &LayerClassificationVO)> =
+            layers.iter().zip(classifications.iter()).collect();
+        // Stable sort_by_key on z-rank: same-rank layers keep caller order.
+        pairs.sort_by_key(|(layer, _)| layer.z_layer.rank());
 
-        let mut actions = Vec::with_capacity(ordered_layers.len());
+        let mut actions = Vec::with_capacity(pairs.len());
         let mut animated_remaining = classifications
             .iter()
             .filter(|c| c.reveal_style != RevealStyleVO::None)
@@ -61,7 +68,7 @@ impl ITimelineCalculatorProtocol for CapabilitiesTimelineCalculator {
             0.0
         };
 
-        for (layer, classification) in ordered_layers.iter().zip(classifications.iter()) {
+        for (layer, classification) in &pairs {
             let mut duration = 0.0;
             let mut clip_duration = 0.0;
             if classification.reveal_style != RevealStyleVO::None {

@@ -164,7 +164,7 @@ impl FromStr for MotionAxis {
 
 /// Resolved semantic source direction for a layer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "kebab-case")]
 pub enum SourceDirection {
     /// Vertical axis, top side.
     #[default]

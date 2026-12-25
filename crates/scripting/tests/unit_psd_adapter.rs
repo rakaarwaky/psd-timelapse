@@ -481,4 +481,14 @@ fn unit_geometry_utilities_and_motion_axis_parsing() {
     assert!(s_major > 8.0);
     assert!(s_minor < 1.0);
     assert!(s_angle > 70.0 && s_angle < 85.0, "steep angle={s_angle}");
+
+    // SourceDirection serde uses kebab-case to match `as_str()` manifest values.
+    assert_eq!(
+        serde_json::to_string(&SourceDirection::BottomLeft).unwrap(),
+        "\"bottom-left\""
+    );
+    assert_eq!(
+        serde_json::to_string(&SourceDirection::BottomRight).unwrap(),
+        "\"bottom-right\""
+    );
 }

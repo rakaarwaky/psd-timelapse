@@ -295,6 +295,65 @@ fn integration_stub_classifier_defaults_empty_motion_alternates_and_rejects_inva
 }
 
 #[test]
+fn integration_generate_timeline_pairs_classification_to_layer_not_position() {
+    let classifier = CapabilitiesLayerClassifier::new();
+    let calc = CapabilitiesTimelineCalculator::new();
+    // Two layers share the Middle z-rank: only a stable pair-by-layer sort
+    // (not a positional zip-after-sort against caller-ordered classifications)
+    // pairs each classification with its own layer.
+    //
+    // The two Middle layers carry different bounds: l_mid is 100x100 (square
+    // -> drag, vertical) while l_top is elongated horizontal (400x100 ->
+    // brush, horizontal), so each action's reveal style/motion identifies the
+    // classification that produced it.
+    let mut top = make_layer("top", "l_top", ZLayer::Middle);
+    top.bounds = Bounds {
+        x: 10.0,
+        y: 20.0,
+        width: 400.0,
+        height: 100.0,
+        angle_degrees: 0.0,
+    };
+    // Build the caller slice in REVERSED z order: top (Middle) first, then
+    // mid (Middle), then bg (Bottom). Classifications are computed on this
+    // same slice so classifications[i] belongs to layers[i].
+    let layers = vec![
+        make_layer("bg", "l_bg", ZLayer::Bottom),
+        make_layer("mid", "l_mid", ZLayer::Middle),
+        top,
+    ];
+    // Reversed caller order: [top(Middle), mid(Middle), bg(Bottom)].
+    let reversed = vec![layers[2].clone(), layers[1].clone(), layers[0].clone()];
+    // Classifications computed on the REVERSED slice: reversed[0]=top ->
+    // Brush+horizontal (400x100), reversed[1]=mid -> Drag+vertical
+    // (100x100 square), reversed[2]=bg -> None+center (Bottom z).
+    let classifications = classifier.classify_layers(&reversed).expect("classify");
+    assert_eq!(classifications[0].reveal_style, RevealStyleVO::Brush);
+    assert_eq!(classifications[1].reveal_style, RevealStyleVO::Drag);
+    assert_eq!(classifications[2].reveal_style, RevealStyleVO::None);
+    let timeline = calc
+        .build_timeline(&reversed, &classifications, None)
+        .expect("timeline");
+    let actions = timeline.actions();
+    // After z-rank sort: bg(rank -1), then the two Middle layers in stable
+    // caller order (top before mid since top is at caller position 0).
+    assert_eq!(actions[0].layer_id, "l_bg");
+    assert_eq!(actions[1].layer_id, "l_top");
+    assert_eq!(actions[2].layer_id, "l_mid");
+    // Pairing check: each action carries ITS OWN layer's classification.
+    // Under the positional zip-after-sort bug, the classifications would be
+    // paired with layers in caller order [top, mid, bg] -> [bg, top, mid],
+    // so l_bg would carry top's Brush classification and l_mid would carry
+    // bg's None classification — the assertions below would fail.
+    assert_eq!(actions[0].reveal_style, RevealStyleVO::None);
+    assert_eq!(actions[0].source_direction, SourceDirection::Center);
+    assert_eq!(actions[1].reveal_style, RevealStyleVO::Brush);
+    assert_eq!(actions[1].motion, "horizontal");
+    assert_eq!(actions[2].reveal_style, RevealStyleVO::Drag);
+    assert_eq!(actions[2].motion, "vertical");
+}
+
+#[test]
 fn integration_generate_timeline_sorts_out_of_order_zlayers_and_clamps_negative_hold() {
     let classifier = CapabilitiesLayerClassifier::new();
     let calc = CapabilitiesTimelineCalculator::new();
@@ -321,10 +380,13 @@ fn integration_generate_timeline_sorts_out_of_order_zlayers_and_clamps_negative_
     assert_eq!(actions[0].layer_id, "l_bg");
     assert_eq!(actions[1].layer_id, "l_mid");
     assert_eq!(actions[2].layer_id, "l_top");
-    // With Drag: l_bg(start=1.2, dur=3.0+0.5), l_mid(start=4.7, dur=3.0+0.5), l_top(start=8.2, dur=0.0)
+    // bg is Bottom -> None (duration 0); mid/top are 100x100 -> Drag vertical
+    // (start=1.2, dur=3.0, clip=0.5). Negative hold is clamped to 0, so no
+    // shot-transition hold is inserted between the two Drag reveals.
+    assert_eq!(actions[0].reveal_style, RevealStyleVO::None);
     assert!((actions[0].start_time - 1.2).abs() < 1e-9, "l_bg start");
-    assert!((actions[1].start_time - 4.7).abs() < 1e-9, "l_mid start");
-    assert!((actions[2].start_time - 8.2).abs() < 1e-9, "l_top start");
+    assert!((actions[1].start_time - 1.2).abs() < 1e-9, "l_mid start");
+    assert!((actions[2].start_time - 4.7).abs() < 1e-9, "l_top start");
 }
 
 #[test]
