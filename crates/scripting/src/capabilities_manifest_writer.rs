@@ -260,4 +260,3 @@ impl CapabilitiesManifestWriter {
         path.to_path_buf()
     }
 }
-
