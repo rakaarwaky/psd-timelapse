@@ -1172,13 +1172,16 @@ fn mask_reveal_plan_reverse_sweeps_grow_the_running_envelope() {
         MotionKeyframeVO::new(20, 0.0, 150.0, 1.0),
     ];
     let plan = build_mask_reveal_plan(&motion_kfs, &[], &vertical).expect("vertical reverse");
+    // Vertical forward (top→bottom, last.y >= first.y): scale.y keyframes
+    // decrease 100→0. The running envelope keeps [0, 300], so even when the
+    // stroke backtracks to 150, scale.y stays at 0 (front never retreats).
     assert!(
-        (plan.scale_keys[1].1[1] - 100.0).abs() < 1e-9,
-        "frame 10: front reached 300"
+        (plan.scale_keys[1].1[1] - 0.0).abs() < 1e-9,
+        "frame 10: front reached 300, scale.y shrunk to 0"
     );
     assert!(
-        (plan.scale_keys[2].1[1] - 100.0).abs() < 1e-9,
-        "frame 20: front stays at 300"
+        (plan.scale_keys[2].1[1] - 0.0).abs() < 1e-9,
+        "frame 20: front stays at 300, scale.y stays 0"
     );
 }
 
@@ -1341,13 +1344,14 @@ fn mask_reveal_plan_is_scale_based_with_static_position() {
         (vplan.scale_keys[0].1[0] - 100.0).abs() < 1e-9,
         "scale.x stays 100"
     );
+    // Vertical forward (top→bottom): scale.y keyframes decrease 100 -> 0.
     assert!(
-        (vplan.scale_keys[0].1[1] - 0.0).abs() < 1e-9,
-        "scale.y starts at 0"
+        (vplan.scale_keys[0].1[1] - 100.0).abs() < 1e-9,
+        "scale.y starts at 100"
     );
     let vlast = vplan.scale_keys.last().expect("last scale key");
     assert!((vlast.1[0] - 100.0).abs() < 1e-9, "scale.x stays 100");
-    assert!((vlast.1[1] - 100.0).abs() < 1e-9, "scale.y ends at 100");
+    assert!((vlast.1[1] - 0.0).abs() < 1e-9, "scale.y ends at 0");
 }
 
 #[test]
@@ -1371,15 +1375,17 @@ fn mask_reveal_config_covers_full_layer_height_for_horizontal_sweep() {
     let layer_y0 = 243.0 * 0.72 + 420.0;
     let layer_y1 = (243.0 + 124.0) * 0.72 + 420.0;
     let layer_h_comp = layer_y1 - layer_y0;
-    // Horizontal sweep: the capsule's top edge is anchored at the layer's
-    // comp-space *bottom* edge, so it covers [bottom - 1.2h, bottom] in
-    // composition space and therefore spans the layer's full y-range
-    // [top, bottom] (with a 1.2x safety margin on top).
+    // Horizontal sweep: the capsule is centred vertically on the layer's
+    // comp-space y-range, so position_y_anchor = centre y and cross-axis
+    // (height) spans exactly the layer's comp-space y-range (with a 1.2x
+    // safety margin). The capsule grows left→right from the layer's left
+    // edge.
+    let layer_y_center = (243.0 + 124.0 / 2.0) * 0.72 + 420.0;
     assert!(
-        (cfg.position_y_anchor - layer_y1).abs() < 1e-6,
-        "position_y_anchor {} must equal layer comp-space bottom {}",
+        (cfg.position_y_anchor - layer_y_center).abs() < 1e-6,
+        "position_y_anchor {} must equal layer comp-space centre y {}",
         cfg.position_y_anchor,
-        layer_y1
+        layer_y_center
     );
     let cross = cfg.cross_axis_size;
     assert!(
@@ -1412,7 +1418,7 @@ fn mask_reveal_plan_vertical_axis_preserves_nonzero_width() {
 
     let plan = build_mask_reveal_plan(&motion_kfs, &[], &config).expect("vertical plan");
     // Vertical sweep: static width = cross_axis_size (80.0), static height =
-    // swept extent (500 - 100 = 400). Scale.y grows 0 -> 100; scale.x stays 100.
+    // swept extent (500 - 100 = 400). Scale.y decreases 100 -> 0; scale.x stays 100.
     assert!(
         (plan.static_size[0] - 80.0).abs() < 1e-6,
         "static cross-axis width"
@@ -1422,12 +1428,12 @@ fn mask_reveal_plan_vertical_axis_preserves_nonzero_width() {
         "static sweep extent"
     );
     assert!(
-        (plan.scale_keys[0].1[1] - 0.0).abs() < 1e-9,
-        "scale.y starts at 0"
+        (plan.scale_keys[0].1[1] - 100.0).abs() < 1e-9,
+        "scale.y starts at 100"
     );
     assert!(
-        (plan.scale_keys[1].1[1] - 100.0).abs() < 1e-9,
-        "scale.y ends at 100"
+        (plan.scale_keys[1].1[1] - 0.0).abs() < 1e-9,
+        "scale.y ends at 0"
     );
     assert!(
         (plan.scale_keys[1].1[0] - 100.0).abs() < 1e-9,
@@ -1678,13 +1684,12 @@ fn mask_reveal_session_applies_shape_keyframes_and_track_matte_on_fake_transport
     let shapes = info["shapes"].as_array().expect("shapes recorded");
     assert_eq!(shapes.len(), 1);
     assert_eq!(shapes[0]["name"], "BrushReveal_layer_2");
-    // Static shape: full sweep width (288 - 72 = 216) × cross-axis 150.
-    // EffectCraft centres the rounded rect on `position`, so the centre must
-    // be shifted +[w/2, h/2] from the corner start point (left =
-    // position_x_anchor = 0.0, top = position_y_anchor = 0.0): centre =
-    // (0 + 108, 0 + 75) = (108, 75).
+    // EffectCraft position places the capsule's pivot on the design edge.
+    // With position_x_anchor = 0.0 and position_y_anchor = 0.0, the pivot
+    // sits at the comp-space origin; the anchor shifts the capsule's centre
+    // to the interior so the shape's corner aligns with the pivot.
     assert_eq!(shapes[0]["size"], serde_json::json!([216.0, 150.0]));
-    assert_eq!(shapes[0]["position"], serde_json::json!([108.0, 75.0]));
+    assert_eq!(shapes[0]["position"], serde_json::json!([0.0, 0.0]));
 
     let mattes = info["track_mattes"]
         .as_array()
