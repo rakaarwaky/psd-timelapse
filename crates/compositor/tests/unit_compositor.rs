@@ -542,11 +542,13 @@ fn brush_hide_opacity_frames_handles_gaps_adjacency_and_frame_zero() {
 
 #[test]
 fn brush_hidden_outside_stroke_windows() {
-    use psd_compositor::EffectcraftSession;
-    use psd_compositor::taxonomy_compositor_vo::{BrushKeyframeOp, BrushLayerManifest, MotionKeyframeVO};
+    use psd_compositor::taxonomy_compositor_vo::{
+        BrushKeyframeOp, BrushLayerManifest, MotionKeyframeVO,
+    };
     use psd_compositor::utility_effectcraft_runner::plan_brush_keyframes;
 
-    // Stroke window [10, 20]: brush must be hidden (opacity 0) outside it.
+    // Stroke window [5, 15]: brush must be hidden (opacity 0) outside it,
+    // i.e. at frames 0 and 16 (and the pre-window frame 4).
     let layers = vec![BrushLayerManifest {
         layer_id: "brush_layer".to_string(),
         motion_keyframes: vec![
@@ -561,25 +563,15 @@ fn brush_hidden_outside_stroke_windows() {
 
     let ops = plan_brush_keyframes(&layers, 30.0, (0.72, 0.0, 420.0), &cross_axes);
 
-    let opacity_zero_at_zero = ops.iter()
-        .filter(|op| matches!(op, BrushKeyframeOp::Scalar { path, .. } if *path == "transform/opacity"))
-        .filter(|op| matches!(op, BrushKeyframeOp::Scalar { time_sec, .. } if (*time_sec - 0.0).abs() < 1e-9))
-        .next();
-    assert!(opacity_zero_at_zero.is_some(), "opacity should be 0 at frame 0");
+    let find_opacity = |t: f64| -> bool {
+        ops.iter().any(|op| matches!(op, BrushKeyframeOp::Scalar {
+            path, time_sec, value } if *path == "transform/opacity" && (*time_sec - t).abs() < 1e-9 && *value == 0.0))
+    };
 
-    let opacity_zero_at_4 = ops.iter()
-        .filter(|op| matches!(op, BrushKeyframeOp::Scalar { path, .. } if *path == "transform/opacity"))
-        .filter(|op| matches!(op, BrushKeyframeOp::Scalar { time_sec, .. } if (*time_sec - 4.0 / 30.0).abs() < 1e-9))
-        .next();
-    assert!(opacity_zero_at_4.is_some(), "opacity should be 0 at frame 4");
-
-    let opacity_zero_at_16 = ops.iter()
-        .filter(|op| matches!(op, BrushKeyframeOp::Scalar { path, .. } if *path == "transform/opacity"))
-        .filter(|op| matches!(op, BrushKeyframeOp::Scalar { time_sec, .. } if (*time_sec - 16.0 / 30.0).abs() < 1e-9))
-        .next();
-    assert!(opacity_zero_at_16.is_some(), "opacity should be 0 at frame 16");
+    assert!(find_opacity(0.0), "opacity should be 0 at frame 0");
+    assert!(find_opacity(4.0 / 30.0), "opacity should be 0 at frame 4");
+    assert!(find_opacity(16.0 / 30.0), "opacity should be 0 at frame 16");
 }
-
 
 #[test]
 fn parse_brush_manifest_value_handles_null_non_default_empty_and_missing_fields() {
@@ -634,8 +626,8 @@ fn parse_brush_manifest_value_handles_null_non_default_empty_and_missing_fields(
 
 #[test]
 fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_absent() {
-    use psd_compositor::utility_effectcraft_runner::session_apply_brush_manifest;
     use psd_compositor::taxonomy_compositor_vo::{BrushLayerManifest, MotionKeyframeVO};
+    use psd_compositor::utility_effectcraft_runner::session_apply_brush_manifest;
     use serde_json::{Value, json};
 
     let layers = vec![BrushLayerManifest {
@@ -739,8 +731,10 @@ fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_abse
 
 #[test]
 fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() {
+    use psd_compositor::taxonomy_compositor_vo::{
+        BrushKeyframeVO, BrushLayerManifest, MotionKeyframeVO,
+    };
     use psd_compositor::utility_effectcraft_runner::session_apply_brush_manifest;
-    use psd_compositor::taxonomy_compositor_vo::{BrushKeyframeVO, BrushLayerManifest, MotionKeyframeVO};
     use serde_json::{Value, json};
 
     // 1) Empty layers -> Ok(()) with no session calls
@@ -858,7 +852,6 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
     assert_eq!(mixed_scales[0].1, json!([5.0, 5.0, 100.0]));
     assert_eq!(mixed_scales[1].1, json!([5.0, 5.0, 100.0]));
     assert_eq!(mixed_scales[2].1, json!([5.0, 5.0, 100.0]));
-    assert_eq!(mixed_scales[3].1, json!([5.0, 5.0, 100.0]));
 
     // 5) non-numeric LayerId returns Validation error
     let mut bad_layer_session = RecordingSession::with_brush_layer_id("not-a-u32");

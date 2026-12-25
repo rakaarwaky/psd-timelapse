@@ -641,14 +641,14 @@ pub fn plan_brush_keyframes(
                 value: layer_scale,
             });
         }
-        if let Some(last) = last_frame {
-            if first_frame != Some(last) {
-                ops.push(BrushKeyframeOp::Vec3 {
-                    path: "transform/scale",
-                    time_sec: last as f64 / fps,
-                    value: layer_scale,
-                });
-            }
+        if let (Some(first), Some(last)) = (first_frame, last_frame)
+            && last != first
+        {
+            ops.push(BrushKeyframeOp::Vec3 {
+                path: "transform/scale",
+                time_sec: last as f64 / fps,
+                value: layer_scale,
+            });
         }
 
         for mk in &layer.motion_keyframes {

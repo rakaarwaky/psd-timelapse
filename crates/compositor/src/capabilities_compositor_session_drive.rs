@@ -274,10 +274,11 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
                     )
                 })
                 .collect();
-            let cross_axes: std::collections::HashMap<String, f64> =
-                layers.iter().zip(configs.iter())
-                    .map(|(l, c)| (l.layer_id.clone(), c.cross_axis_size))
-                    .collect();
+            let cross_axes: std::collections::HashMap<String, f64> = layers
+                .iter()
+                .zip(configs.iter())
+                .map(|(l, c)| (l.layer_id.clone(), c.cross_axis_size))
+                .collect();
             session_apply_brush_manifest(
                 session,
                 &layers,
