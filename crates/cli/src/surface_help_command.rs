@@ -8,14 +8,14 @@ pub fn run_help() -> i32 {
     eprintln!(concat!(
         "usage: psd-timelapse <command> [options]\n\n",
         "commands:\n",
-        "  job <run|render|list|status|cancel>    job management (render supports --format mp4|png)\n",
+        "  job <run|render|list|status|cancel>    job management (render supports --format mp4|png-sequence)\n",
         "  init                                   prepare workspace (.gitignore + .psd symlink)\n",
         "  debug scripting  <input.psd>           run scripting stage (manifest)\n",
         "  debug animator   <input.psd>           run scripting + animator (camera/brush/drag manifests)\n",
         "  debug compositor <input.psd> [--effectcraft-transport <mcp-stdio|fake>]\n",
         "                                         run scripting + animator + compositor (.ecproj)\n",
         "  help                                   show this help\n\n",
-        "Run 'psd-timelapse job <subcommand> --help' for subcommand options (e.g. --format mp4|png).",
+        "Run 'psd-timelapse job <subcommand> --help' for subcommand options (e.g. --format mp4|png-sequence).",
     ));
     0
 }
