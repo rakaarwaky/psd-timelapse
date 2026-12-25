@@ -3,17 +3,17 @@
 FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES config: [lint_arwaky.config.yaml](../../lint_arwaky.config.yaml)
-Last Updated: 2026-12-13
+Last Updated: 2026-12-25
 
 ## Progress Overview
 
 FR-SCRIPTING-001..FR-SCRIPTING-004 ported from `modules/scripting` into `crates/scripting` (`psd-scripting`, L1 rule member) on `craft-psd`.
 
-- **`root_scripting_container.rs`**: provided in `crates/scripting/src/root_scripting_container.rs` (matching `modules/scripting/src/root_scripting_container.py`) to satisfy the live `lint-arwaky-cli` AES702 check on every feature crate. Custom wiring remains available via `build_scripting_orchestrator(...)`, `ScriptingCapability::new(...)`, and `ScriptingOrchestrator::new(psd_input, capability)`.
+- **`root_scripting_container.rs`**: provided in `crates/scripting/src/root_scripting_container.rs` (matching `modules/scripting/src/root_scripting_container.py`) to satisfy the live `lint-arwaky-cli` AES702 check on every feature crate. Custom wiring remains available via `build_scripting_orchestrator(...)` and `ScriptingOrchestrator::new(...)`.
 - **Known AES404 gap (documented)**: `utility_scripting_geometry.rs` remains in-crate under `crates/scripting/src/`, matching the existing Python tree's feature-local `utility_*` files. Moving feature-local utilities into `crates/shared` is deferred and tracked workspace-wide.
 - **Top-level group alpha compositing (deferred)**: `CapabilitiesPsdAdapter::effective_node_rect` prefers visible non-empty group descendants (falling back to all non-empty descendants), while `extract_layer_alpha` returns `None` for `LayerNode::Group` (axis-aligned union bounds, `oriented_angle = 0.0`). Tracked here if top-level group fixtures are introduced.
 
-In Progress: None. Blocked: None.
+In Progress (2026-12-25): Scripting crate trim (`scripting-trim`) — −417 lines in `crates/scripting/src`, 2,706 → 2,289 across 9 tasks/commits, manifest byte-parity preserved. Blocked: None.
 
 ## Backlog Status
 
@@ -42,7 +42,7 @@ In Progress: None. Blocked: None.
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | Ported `CapabilitiesTimelineCalculator` and `ScriptingCapability::generate_timeline` with intro beat, intro zoom, per-layer reveal + clip-mask hold, shot-transition hold, outro hold, background-only `INTRO_DURATION` floor, and `round()` frame conversion. |
+| Done | Ported `CapabilitiesTimelineCalculator` (`build_timeline`) with intro beat, intro zoom, per-layer reveal + clip-mask hold, shot-transition hold, outro hold, background-only `INTRO_DURATION` floor, and `round()` frame conversion. |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-12-13 |
