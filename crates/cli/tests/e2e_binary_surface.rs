@@ -39,8 +39,7 @@ fn help_and_usage_share_the_same_text() {
 fn job_run_rejects_a_missing_input() {
     let output = run(&["job", "run", "nonexistent-input-for-test.psd"]);
     assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr)
-        .contains("input path is not an existing file"));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("input path is not an existing file"));
 }
 
 #[test]
