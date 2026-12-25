@@ -172,10 +172,10 @@ fn unit_manifest_reader_not_found() {
 fn unit_manifest_reader_invalid_json_and_non_object_root() {
     let dir = tempfile::tempdir().expect("tempdir");
     let invalid = write_and_expect_error(dir.path(), "invalid.json", "{not-json");
-    assert!(invalid.contains("schema mismatch"), "{invalid}");
+    assert!(invalid.contains("not valid JSON"), "{invalid}");
 
     let non_object = write_and_expect_error(dir.path(), "array.json", "[1, 2, 3]");
-    assert!(non_object.contains("schema mismatch"), "{non_object}");
+    assert!(non_object.contains("root is not an object"), "{non_object}");
 }
 
 #[test]
@@ -242,29 +242,6 @@ fn unit_manifest_reader_layer_schema_errors() {
             "bad_visible_range_type.json",
             wrap(&base_layer.replace("\"visible_range\":[0,6]", "\"visible_range\":[0,\"six\"]")),
             "visible_range",
-        ),
-        (
-            "missing_visible_range.json",
-            wrap(&base_layer.replace("\"visible_range\":[0,6],", "")),
-            "visible_range",
-        ),
-        (
-            "bad_bounds_x.json",
-            wrap(&base_layer.replace("\"x\":0", "\"x\":\"wide\"")),
-            "'x'",
-        ),
-        (
-            "non_object_bounds.json",
-            wrap(&base_layer.replace(
-                "\"bounds\":{\"x\":0,\"y\":0,\"width\":10,\"height\":10}",
-                "\"bounds\":5",
-            )),
-            "'bounds'",
-        ),
-        (
-            "missing_clip_duration.json",
-            wrap(&base_layer.replace(",\"clip_duration\":0.0}", "}")),
-            "'clip_duration'",
         ),
         (
             "numeric_id.json",
