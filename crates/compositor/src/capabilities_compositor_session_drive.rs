@@ -307,6 +307,32 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
         // Camera: 3D camera + manifest keyframes.
         session_apply_camera_manifest(session, camera_manifest_path, fps_f64)?;
 
+        // Enforce the animator's authoritative three_d_layers list from the
+        // camera manifest. Every name in the list gets threeD + motionBlur.
+        // This covers PSD layers, brush-reveal capsule shapes, and any other
+        // layer the animator deems 3D-participating.
+        if let Some(three_d_names) = read_camera_manifest_three_d_layers(camera_manifest_path) {
+            for name in &three_d_names {
+                if let Some(&ec_id) = layer_mapping.get(name) {
+                    session.exec(
+                        "layer.setSwitch",
+                        json!({
+                            "layer": ec_id,
+                            "switch": "threeD",
+                            "value": true,
+                        }),
+                    )?;
+                    session.exec(
+                        "layer.setSwitch",
+                        json!({
+                            "layer": ec_id,
+                            "switch": "motionBlur",
+                            "value": true,
+                        }),
+                    )?;
+                }
+            }
+        }
         // Persist once at the end (plan d77e51ff: one save, not 39).
         session.save(ecproj_path)?;
         session.close()
@@ -314,6 +340,24 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
 }
 
 // ─── Block 3: Module Helpers ─────────────────────────────────────────────────
+
+/// Read the `three_d_layers` array from a camera-manifest file.
+///
+/// Returns `None` if the file is missing, unreadable, or malformed;
+/// returns `Some(vec)` with the layer names otherwise.
+fn read_camera_manifest_three_d_layers(path: &std::path::Path) -> Option<Vec<String>> {
+    if !path.is_file() {
+        return None;
+    }
+    let content = std::fs::read_to_string(path).ok()?;
+    let v: Value = serde_json::from_str(&content).ok()?;
+    let arr = v.get("three_d_layers")?.as_array()?;
+    Some(
+        arr.iter()
+            .filter_map(|v| v.as_str().map(String::from))
+            .collect(),
+    )
+}
 
 impl CapabilitiesCompositorEffectcraftSessionDrive {
     /// Construct the capability.
