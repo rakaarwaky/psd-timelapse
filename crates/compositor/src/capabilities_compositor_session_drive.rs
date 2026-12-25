@@ -181,13 +181,14 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
                     "EffectCraft layer.addItem returned no layer id for item {item_id}"
                 ))
             })?;
-            session.exec(
-                "layer.setSwitch",
-                json!({"layer": layer_id, "switch": "threeD", "value": true}),
+            // Enable threeD and motionBlur via the single shared modules.
+            crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches(
+                layer_id,
+                |cmd, params| session.exec(cmd, params),
             )?;
-            session.exec(
-                "layer.setSwitch",
-                json!({"layer": layer_id, "switch": "motionBlur", "value": true}),
+            crate::utility_effectcraft_motion_blur::enable_motion_blur_switches(
+                layer_id,
+                |cmd, params| session.exec(cmd, params),
             )?;
             let raw_name = &psd_layer_names[i];
             let layer_name = clean_imported_layer_name(raw_name);
@@ -310,25 +311,20 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
         // Enforce the animator's authoritative three_d_layers list from the
         // camera manifest. Every name in the list gets threeD + motionBlur.
         // This covers PSD layers, brush-reveal capsule shapes, and any other
-        // layer the animator deems 3D-participating.
+        // layer the animator deems 3D-participating. The switch lists and exec
+        // logic live in the single shared `utility_effectcraft_three_d_camera`
+        // and `utility_effectcraft_motion_blur` modules — no other file sets
+        // these switches.
         if let Some(three_d_names) = read_camera_manifest_three_d_layers(camera_manifest_path) {
             for name in &three_d_names {
                 if let Some(&ec_id) = layer_mapping.get(name) {
-                    session.exec(
-                        "layer.setSwitch",
-                        json!({
-                            "layer": ec_id,
-                            "switch": "threeD",
-                            "value": true,
-                        }),
+                    crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches(
+                        ec_id,
+                        |cmd, params| session.exec(cmd, params),
                     )?;
-                    session.exec(
-                        "layer.setSwitch",
-                        json!({
-                            "layer": ec_id,
-                            "switch": "motionBlur",
-                            "value": true,
-                        }),
+                    crate::utility_effectcraft_motion_blur::enable_motion_blur_switches(
+                        ec_id,
+                        |cmd, params| session.exec(cmd, params),
                     )?;
                 }
             }

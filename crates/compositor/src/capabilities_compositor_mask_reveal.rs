@@ -184,24 +184,19 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
             }),
         )?;
 
-        // 5) Enable 3D and motion blur on the shape layer so it follows the camera
-        //    perspective correctly. Without this, the capsule stays in 2D space while
-        //    the camera moves in 3D, causing the "arbitrary movement" feel the user reports.
-        exec(
-            "layer.setSwitch",
-            json!({
-                "layer": shape_id,
-                "switch": "threeD",
-                "value": true,
-            }),
+        // 5) Enable threeD + motionBlur switches on the shape layer so it follows
+        //    the camera perspective correctly. Without this, the capsule stays in
+        //    2D space while the camera moves in 3D, breaking the spotlight.
+        //    The switch lists and exec logic live in the single shared
+        //    `utility_effectcraft_three_d_camera` and
+        //    `utility_effectcraft_motion_blur` modules.
+        crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches(
+            shape_id,
+            &mut exec,
         )?;
-        exec(
-            "layer.setSwitch",
-            json!({
-                "layer": shape_id,
-                "switch": "motionBlur",
-                "value": true,
-            }),
+        crate::utility_effectcraft_motion_blur::enable_motion_blur_switches(
+            shape_id,
+            &mut exec,
         )?;
 
         Ok(shape_id)
