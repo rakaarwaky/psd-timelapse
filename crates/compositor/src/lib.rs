@@ -52,7 +52,7 @@ pub use taxonomy_compositor_error::{
 };
 pub use taxonomy_compositor_request::{CompositorOperationVO, CompositorRequestVO, ProgressCallback};
 pub use taxonomy_compositor_response::{
-    CompositorResponseVO, CompositorRunPathsVO, CompositorTimingVO,
+    CompositorResponseVO, into_active, into_scene, into_stage,
 };
 pub use taxonomy_compositor_vo::LayerName;
 pub use taxonomy_compositor_vo::ScreenSpaceTransform;
