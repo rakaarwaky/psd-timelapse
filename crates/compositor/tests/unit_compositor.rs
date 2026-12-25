@@ -712,18 +712,21 @@ fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_abse
             )
         })
         .collect();
-    // From brush_hide_opacity_frames + per-mk opacity: 0.0, 9, 11 (hide) + 10 (0.8*100)
-    assert_eq!(opacity_calls.len(), 4);
+    // From brush_hide_opacity_frames [0, 9, 12] + per-mk opacity: 10 (0.8*100), 11
+    assert_eq!(opacity_calls.len(), 5);
     assert!((opacity_calls[0].0 - 0.0).abs() < 1e-9 && (opacity_calls[0].1 - 0.0).abs() < 1e-9);
     assert!(
         (opacity_calls[1].0 - 9.0 / 30.0).abs() < 1e-9 && (opacity_calls[1].1 - 0.0).abs() < 1e-9
     );
     assert!(
-        (opacity_calls[2].0 - 10.0 / 30.0).abs() < 1e-9 && (opacity_calls[2].1 - 80.0).abs() < 1e-9
+        (opacity_calls[2].0 - 12.0 / 30.0).abs() < 1e-9 && (opacity_calls[2].1 - 0.0).abs() < 1e-9
     );
     assert!(
-        (opacity_calls[3].0 - 11.0 / 30.0).abs() < 1e-9
-            && (opacity_calls[3].1 - 100.0).abs() < 1e-9
+        (opacity_calls[3].0 - 10.0 / 30.0).abs() < 1e-9 && (opacity_calls[3].1 - 80.0).abs() < 1e-9
+    );
+    assert!(
+        (opacity_calls[4].0 - 11.0 / 30.0).abs() < 1e-9
+            && (opacity_calls[4].1 - 100.0).abs() < 1e-9
     );
 }
 
