@@ -152,7 +152,7 @@ impl CapabilitiesManifestWriter {
     ) -> Result<LayerManifest, ScriptingError> {
         let Some(first) = actions.first().copied() else {
             return Err(ScriptingError::scripting_manifest(format!(
-                "layer '{layer_id}' has no timeline actions"
+                "layer '{layer_id}' appears in the input layers slice but has no timeline actions"
             )));
         };
         let Some(layer) = layers_by_id.get(layer_id) else {
@@ -258,5 +258,43 @@ impl CapabilitiesManifestWriter {
             return path.join(filename);
         }
         path.to_path_buf()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn build_layer_manifest_error_messages() {
+        let layer = LayerVO::new("l1", "L1");
+        let mut layers_by_id: HashMap<&str, &LayerVO> = HashMap::new();
+        layers_by_id.insert("l1", &layer);
+        let err = CapabilitiesManifestWriter::build_layer_manifest(
+            "l1",
+            &[],
+            &layers_by_id,
+            30.0,
+            1,
+            10.0,
+        )
+        .unwrap_err();
+        assert!(err
+            .to_string()
+            .contains("appears in the input layers slice but has no timeline actions"));
+
+        let empty: HashMap<&str, &LayerVO> = HashMap::new();
+        let err = CapabilitiesManifestWriter::build_layer_manifest(
+            "l1",
+            &[],
+            &empty,
+            30.0,
+            1,
+            10.0,
+        )
+        .unwrap_err();
+        assert!(err
+            .to_string()
+            .contains("missing from the input layers slice"));
     }
 }

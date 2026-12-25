@@ -171,6 +171,7 @@ fn unit_adapter_reads_real_fixtures_and_invalidates_cache_on_mtime_change() {
         .load_psd_for_input(&fixture_vo("fixture-complex.psd"))
         .expect("complex load");
     assert_eq!(complex_layers.len(), 19);
+    assert_ne!(complex_layers, first_layers);
     // Reload simple — the cache slot was replaced by complex, so we get a fresh load.
     let third_layers = adapter
         .load_psd_for_input(&fixture_vo("fixture-simple.psd"))

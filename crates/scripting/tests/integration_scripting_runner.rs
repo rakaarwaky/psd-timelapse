@@ -183,7 +183,6 @@ impl ILayerClassifierProtocol for StubClassifier {
                 continue;
             }
             let axis = classification.motion.unwrap_or(MotionAxis::Vertical);
-            // Normalizes empty motion to `Vertical` axis for stored classification.
             classification.motion = Some(axis);
             classification.source_direction =
                 self.resolve_source_direction(layer, axis, last_source.get(&axis).copied());
@@ -242,7 +241,6 @@ fn integration_generate_timeline_pairs_classification_to_layer_not_position() {
         .build_timeline(&reversed, &classifications, None)
         .expect("timeline");
     let actions = timeline.actions();
-    // After z-rank sort: bg, then top/mid in stable caller order.
     assert_eq!(actions[0].layer_id, "l_bg");
     assert_eq!(actions[1].layer_id, "l_top");
     assert_eq!(actions[2].layer_id, "l_mid");
@@ -282,9 +280,8 @@ fn integration_generate_timeline_sorts_out_of_order_zlayers_and_clamps_negative_
     assert_eq!(actions[0].layer_id, "l_bg");
     assert_eq!(actions[1].layer_id, "l_mid");
     assert_eq!(actions[2].layer_id, "l_top");
-    // bg is Bottom -> None (duration 0); mid/top are 100x100 -> Drag vertical
-    // (start=1.2, dur=3.0, clip=0.5). Negative hold is clamped to 0, so no
-    // shot-transition hold is inserted between the two Drag reveals.
+    // bg=Bottom→none; mid/top are 100×100 squares→drag vertical (start 1.2s, dur 3.0s, clip 0.5s).
+    // Negative hold clamps to 0, so no shot-transition hold between the two drag reveals.
     assert_eq!(actions[0].reveal_style, RevealStyleVO::None);
     assert!((actions[0].start_time - 1.2).abs() < 1e-9, "l_bg start");
     assert!((actions[1].start_time - 1.2).abs() < 1e-9, "l_mid start");
@@ -322,15 +319,19 @@ fn integration_manifest_writer_edge_cases_and_manifest_io_helpers() {
         ],
     );
 
-    // Missing layer entry returns ScriptingError::ScriptingManifest.
     let err = writer
         .generate_manifest(&timeline, &[], None, None, None)
         .unwrap_err();
     assert!(matches!(err, ScriptingError::ScriptingManifest { .. }));
+    assert!(err.to_string().contains("timeline references layer"));
+    assert!(err.to_string().contains("missing from the input layers slice"));
+    assert!(
+        err.to_string().contains("layer 'l1' appears in the input layers slice but has no timeline actions"),
+        "unexpected error message: {err}"
+    );
 
-    // The matching layer supplied via `&[LayerVO]` + `psd_path` argument,
-    // with visibility, blend mode, and mask path explicitly set to test
-    // propagation into the manifest.
+    // The layer is supplied via `&[LayerVO]` with visibility, blend mode, and mask path set
+    // to verify propagation into the manifest.
     let mut l1 = make_layer("L1", "l1", ZLayer::Middle);
     l1.is_visible = false;
     l1.blend_mode = BlendMode::Multiply;
@@ -409,4 +410,7 @@ fn integration_timeline_calculator_rejects_layer_classification_count_mismatch()
     let l1 = make_layer("L1", "l1", ZLayer::Middle);
     let err = calc.build_timeline(&[l1], &[], None).unwrap_err();
     assert!(matches!(err, ScriptingError::TimelineCalculation(_)));
+    assert!(err
+        .to_string()
+        .contains("layers (1) and classifications (0) must have the same length"));
 }

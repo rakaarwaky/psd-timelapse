@@ -21,7 +21,7 @@ PSD file → ScriptingOrchestrator::execute()
 
 - A corrupt document or layer without usable bounds shall stop the pipeline.
 - The crate shall not silently substitute a different fixture or input.
-- Top-level layer ordering is derived from the PSD file's layer stack order 
+- Top-level layer ordering is derived from the PSD file's layer stack order (bottom-to-top).
 
 #### Edge Cases
 
@@ -87,7 +87,7 @@ PSD file → ScriptingOrchestrator::execute()
 | Method   | `classify_layers`                                                                    |
 | Input    | PSD top-level layers, geometry, and semantic layer names.                            |
 | Output   | Ordered list of top-level PSD layers with their animation type and source direction. |
-| Error    | Return `ScriptingError::LayerClassification` on invalid axis input; degenerate geometry falls back to deterministic defaults. |
+| Error    | None — degenerate geometry falls back to deterministic defaults; the Result signature of ILayerClassifierProtocol is reserved for custom protocol implementations that may surface ScriptingError::LayerClassification. |
 | Event    | None                                                                                 |
 
 
