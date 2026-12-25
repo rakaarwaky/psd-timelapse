@@ -2094,17 +2094,15 @@ fn capabilities_importer_mask_reveal_and_brush_propagate_errors() {
 
     // 1. Importer enable_layer_switches_with stops on failure.
     let mut switch_calls = Vec::new();
-    let err = CapabilitiesCompositorEffectcraftImporter::enable_layer_switches_with(
-        12,
-        &mut |cmd, params| {
+    let err =
+        CapabilitiesCompositorEffectcraftImporter::enable_layer_switches_with(12, &mut |cmd, params| {
             switch_calls.push((cmd.to_owned(), params.clone()));
             if params.get("switch").and_then(|v| v.as_str()) == Some("motionBlur") {
                 return Err(CompositorDomainError::Validation("mb failed".to_owned()));
             }
             Ok(json!({"ok": true}))
-        },
-    )
-    .expect_err("enable_layer_switches failure must propagate");
+        })
+        .expect_err("enable_layer_switches failure must propagate");
     assert_eq!(switch_calls.len(), 2);
     assert!(matches!(err, CompositorDomainError::Validation(msg) if msg.contains("mb failed")));
 
@@ -2140,15 +2138,13 @@ fn capabilities_importer_mask_reveal_and_brush_propagate_errors() {
     );
 
     // 3. Brush enable_brush_switches_with propagates layer.setSwitch failure.
-    let err = CapabilitiesCompositorEffectcraftBrushKeyframe::enable_brush_switches_with(
-        21,
-        &mut |_, _| {
+    let err =
+        CapabilitiesCompositorEffectcraftBrushKeyframe::enable_brush_switches_with(21, &mut |_, _| {
             Err(CompositorDomainError::Validation(
                 "brush switch err".to_owned(),
             ))
-        },
-    )
-    .expect_err("brush switch failure must propagate");
+        })
+        .expect_err("brush switch failure must propagate");
     assert!(
         matches!(err, CompositorDomainError::Validation(msg) if msg.contains("brush switch err"))
     );

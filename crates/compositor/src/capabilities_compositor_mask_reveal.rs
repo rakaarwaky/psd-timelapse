@@ -191,9 +191,13 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
         //    `utility_effectcraft_three_d_camera` and
         //    `utility_effectcraft_motion_blur` modules.
         crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches(
-            shape_id, &mut exec,
+            shape_id,
+            &mut exec,
         )?;
-        crate::utility_effectcraft_motion_blur::enable_motion_blur_switches(shape_id, &mut exec)?;
+        crate::utility_effectcraft_motion_blur::enable_motion_blur_switches(
+            shape_id,
+            &mut exec,
+        )?;
 
         Ok(shape_id)
     }

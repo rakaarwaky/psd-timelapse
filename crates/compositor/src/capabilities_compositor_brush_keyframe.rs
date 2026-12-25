@@ -263,10 +263,7 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
     where
         F: FnMut(&str, serde_json::Value) -> Result<serde_json::Value, CompositorDomainError>,
     {
-        crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches(
-            layer_id,
-            &mut *exec_fn,
-        )?;
+        crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches(layer_id, &mut *exec_fn)?;
         crate::utility_effectcraft_motion_blur::enable_motion_blur_switches(layer_id, &mut *exec_fn)
     }
 }
