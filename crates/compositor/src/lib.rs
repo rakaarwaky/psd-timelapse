@@ -26,7 +26,6 @@ pub mod taxonomy_compositor_error;
 pub mod taxonomy_compositor_request;
 pub mod taxonomy_compositor_response;
 pub mod taxonomy_compositor_vo;
-pub mod taxonomy_effectcraft_keyframes_vo;
 pub mod utility_effectcraft_runner;
 pub mod utility_effectcraft_transport;
 pub mod utility_fit_transform;
@@ -50,11 +49,12 @@ pub use taxonomy_compositor_error::{
     CompositorDomainError, CompositorError, RunReservationError, SceneAssemblyError,
 };
 pub use taxonomy_compositor_request::{
-    CompositorOperationVO, CompositorRequestVO, CompositorRunPathsVO, ProgressCallback,
+    CompositorOperationVO, CompositorRequestVO, ProgressCallback,
 };
-pub use taxonomy_compositor_response::{
-    CompositorManifestsVO, CompositorResponseVO, CompositorTimingVO,
-};
-pub use taxonomy_compositor_vo::LayerName;
+pub use taxonomy_compositor_response::CompositorResponseVO;
 pub use taxonomy_compositor_vo::ScreenSpaceTransform;
 pub use taxonomy_compositor_vo::{CameraMotion, CameraTimeline, CanvasRect, CompositedSceneVO};
+pub use taxonomy_compositor_vo::{
+    CompositorManifestsVO, CompositorRunPathsVO, CompositorTimingVO, EffectcraftKeyframes,
+    LayerName,
+};

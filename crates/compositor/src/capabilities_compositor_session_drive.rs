@@ -14,13 +14,12 @@ use crate::contract_compositor_protocol::{
 };
 use crate::taxonomy_compositor_constant::BRUSH_ASSET_SIZE_PX;
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use crate::taxonomy_compositor_vo::SessionPreparationParams;
+use crate::taxonomy_compositor_vo::{EffectcraftKeyframes, SessionPreparationParams};
 use crate::utility_effectcraft_runner::{
-    EffectcraftKeyframes, bind_fake_manifest_layer_fallback, bind_manifest_layer_by_name,
-    clean_imported_layer_name, layer_manifest_key, mask_reveal_config_for_layer,
-    parse_effectcraft_layer_id, session_apply_camera_manifest, session_apply_drag_manifest,
-    session_apply_scalar_keyframe, session_apply_vec3_keyframe, session_comp_new_params,
-    session_timing_params,
+    bind_fake_manifest_layer_fallback, bind_manifest_layer_by_name, clean_imported_layer_name,
+    layer_manifest_key, mask_reveal_config_for_layer, parse_effectcraft_layer_id,
+    session_apply_camera_manifest, session_apply_drag_manifest, session_apply_scalar_keyframe,
+    session_apply_vec3_keyframe, session_comp_new_params, session_timing_params,
 };
 use crate::utility_fit_transform::compute_psd_fit_transform;
 

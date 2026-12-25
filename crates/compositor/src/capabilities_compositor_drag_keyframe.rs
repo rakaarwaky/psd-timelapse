@@ -11,9 +11,10 @@ use crate::contract_compositor_protocol::{
     ICompositorEffectcraftDragKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
 };
 use crate::taxonomy_compositor_error::CompositorDomainError;
+use crate::taxonomy_compositor_vo::EffectcraftKeyframes;
 use crate::utility_effectcraft_runner::{
-    EffectcraftKeyframes, keyframe_scalar_params, keyframe_vec3_params, locate_cursor_asset,
-    parse_effectcraft_layer_id, run_effectcraft,
+    keyframe_scalar_params, keyframe_vec3_params, locate_cursor_asset, parse_effectcraft_layer_id,
+    run_effectcraft,
 };
 use serde_json::Value;
 

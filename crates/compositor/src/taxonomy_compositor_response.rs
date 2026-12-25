@@ -3,43 +3,11 @@
 //! `CompositorResponseVO` wraps the concrete value each Compositor verb
 //! returns; it carries the prepared scene (for `PrepareScene`), the active
 //! flag (for `GetActive`), and the pipeline stage (for `GetStage`).
-//!
-//! `CompositorManifestsVO` and `CompositorTimingVO` carry the run-static
-//! manifest layers and declared timeline read from the scripting manifest.
-
-use std::collections::HashMap;
 
 use psd_shared::taxonomy_pipeline_state_vo::PipelineStage;
-use serde_json::Value;
 
 use crate::taxonomy_compositor_request::CompositorOperationVO;
 use crate::taxonomy_compositor_vo::CompositedSceneVO;
-
-/// Layer payloads of both generated manifests and the declared timeline.
-///
-/// `declared_total_frames` and `declared_fps` are the animator manifest's own
-/// numbers, coerced while reading so the timing check has primitives to judge
-/// rather than an unvalidated JSON member.
-#[derive(Debug, Clone, PartialEq)]
-pub struct CompositorManifestsVO {
-    /// Scripting manifest layers.
-    pub scripting_layers: Vec<Value>,
-    /// Animator layer payloads keyed by layer id.
-    pub animator_layers: HashMap<String, Value>,
-    /// Declared total frames from the scripting manifest.
-    pub declared_total_frames: u32,
-    /// Declared FPS from the scripting manifest.
-    pub declared_fps: f32,
-}
-
-/// Validated timeline of one run, read from the scripting manifest.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct CompositorTimingVO {
-    /// Total frames in the run.
-    pub total_frames: u32,
-    /// Frames per second.
-    pub fps: f32,
-}
 
 /// Envelope wrapping the concrete value each Compositor verb returns.
 #[derive(Debug, Clone)]

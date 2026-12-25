@@ -28,17 +28,6 @@ pub enum CompositorOperationVO {
 /// Progress callback: `(progress)` → caller.
 pub type ProgressCallback = std::sync::Arc<dyn Fn(&PipelineProgress) + Send + Sync>;
 
-/// Paths one preparation run reserves for itself under its work directory.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CompositorRunPathsVO {
-    /// Validated absolute PSD source path.
-    pub source_path: PathBuf,
-    /// Run work directory.
-    pub work_dir: PathBuf,
-    /// Path the Scripting manifest is written to.
-    pub scripting_manifest_path: PathBuf,
-}
-
 /// One requested Compositor verb and its operands.
 #[derive(Clone)]
 pub struct CompositorRequestVO {
