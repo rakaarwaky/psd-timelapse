@@ -75,6 +75,21 @@ fn status_falls_back_to_0_when_no_snapshot_and_failed() {
 }
 
 #[test]
+fn status_preserves_last_known_percent_for_failed_job_with_snapshot() {
+    let job_id = JobId::generate();
+    let snapshot = JobProgressVO::new(job_id, "rendering", 65, "rendering mp4 (62/100 frames)");
+    let run = make_run(job_id, JobStatusVO::Failed, Some(snapshot));
+    let registry = JobRegistry::from_records(vec![run]);
+
+    let progress = CapabilitiesJobStatus::new()
+        .status(&registry, job_id)
+        .expect("status");
+
+    assert_eq!(progress.stage.0, "failed");
+    assert_eq!(progress.percent, 65);
+}
+
+#[test]
 fn status_reports_cancelled_stage_after_cancel_job() {
     let job_id = JobId::generate();
     let run = make_run(

@@ -197,12 +197,20 @@ impl CapabilitiesJobRender {
     }
 
     /// Record a `Failed` status and progress snapshot for the job.
+    ///
+    /// The last-known progress percent is preserved so a render interrupted
+    /// at ~65% is not reported back as 0% by `job status` (issue #677).
     fn mark_failed(&self, registry: &JobRegistry, job_id: JobId, err: &JobError) {
         let err_msg = err.to_string();
+        let last_percent = registry
+            .get(&job_id)
+            .and_then(|run| run.progress)
+            .map(|progress| progress.percent)
+            .unwrap_or(0);
         registry.update_progress(
             &job_id,
             JobStatusVO::Failed,
-            JobProgressVO::new(job_id, "failed", 0, &err_msg),
+            JobProgressVO::new(job_id, "failed", last_percent, &err_msg),
             Some(JobErrorDetailVO::new(err_msg)),
             None,
         );
