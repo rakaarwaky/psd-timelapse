@@ -2,7 +2,7 @@
 
 ## Progress Overview
 
-The Rust workspace contains shared, scripting, animator, compositor, job, and workspace components, but they are not connected into an end-to-end PSD-to-MP4 pipeline. `job render` now invokes `effectcraft-cli render` on the prepared `.ecproj`; sequential execution and MP4 encoding settings in EffectCraft remain the open integration work. The TypeScript `packages/` tree and the Python `modules/` tree have been removed. The in-repo renderer crate is retired; the intended render and encoding owner is EffectCraft's render queue.
+The Rust workspace contains shared, scripting, animator, compositor, job, and workspace components, but they are not connected into an end-to-end PSD-to-MP4 pipeline. `job render` now invokes `effectcraft-cli render` on the prepared `.ecproj`; sequential execution and MP4 encoding settings in EffectCraft remain the open integration work. The TypeScript `packages/` tree and the Python `modules/` tree have been removed. The in-repo renderer crate is retired; the intended render and encoding owner is EffectCraft's render queue. The `tui` crate adds an interactive terminal surface (`psd-timelapse tui`) over the same job, pipeline, and workspace aggregates; it adds no new domain behaviour.
 
 A requirement is Done only with executable passing evidence for its acceptance criteria or recorded manual UAT sign-off. Risks remain open while any related audit finding is unresolved.
 
@@ -57,6 +57,14 @@ Scope change: standalone render, scripting, animator, account and studio command
 | Priority     | P1                                        |
 | State        | In Progress — acceptance evidence incomplete |
 | Backlog      | [BACKLOG.md](crates/scripting/BACKLOG.md) |
+
+### PR-PSD-007: tui
+
+| Aspect       | Detail                                    |
+|--------------|-------------------------------------------|
+| Priority     | P2                                        |
+| State        | In Progress — implementation and tests written; `bash scripts/ci.sh` has not run yet (no Rust toolchain in the authoring environment), so acceptance evidence is pending |
+| Backlog      | [BACKLOG.md](crates/tui/BACKLOG.md)       |
 
 ## Reference
 

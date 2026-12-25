@@ -9,6 +9,7 @@ use psd_cli::{
     surface_debug_command::run_debug, surface_help_command::run_help,
     surface_init_command::run_init, surface_job_command::run_job,
 };
+use psd_tui::{root_tui_container::TuiContainer, surface_tui_command::run_tui_command};
 
 fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -22,6 +23,10 @@ fn main() -> std::process::ExitCode {
         "job" => run_job(&args[1..]),
         "init" => run_init(&args[1..]),
         "debug" => run_debug(&args[1..]),
+        "tui" => {
+            let container = TuiContainer::new();
+            run_tui_command(&args[1..], container.dependencies())
+        }
         "help" | "--help" | "-h" => run_help(),
         "version" | "--version" | "-V" => {
             eprintln!("psd-timelapse {}", env!("CARGO_PKG_VERSION"));

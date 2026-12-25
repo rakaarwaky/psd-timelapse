@@ -38,6 +38,7 @@ PSD Timelapse converts PSD layer trees into MP4 renders: a Photoshop document is
 │   ├── job/                  # Job queue: run, cancel, status, list
 │   ├── workspace/            # Workspace layout, PSD input, gitignore
 │   ├── cli/                  # psd-timelapse CLI surface
+│   ├── tui/                  # psd-timelapse TUI surface (interactive screen)
 │   └── root_cli_main_entry.rs
 ├── scripts/                  # ci.sh, install.sh, bump.sh, changelog.sh
 ├── fixtures/                 # Sample PSDs for tests
