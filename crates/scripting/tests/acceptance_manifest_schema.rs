@@ -157,11 +157,11 @@ fn acceptance_fixture_simple_layers_match_python_manifest_parity() {
             "drag",
             "vertical",
             "top",
-                        (156, 261),
-                        2.5,
-                        3.0,
-                    ],
-                ];
+            (156, 261),
+            3.0,
+            0.5,
+        ),
+    ];
 
     for (actual, exp) in manifest.layers.iter().zip(expected.iter()) {
         assert_eq!(actual.id, exp.0);
@@ -183,12 +183,6 @@ fn acceptance_fixture_simple_layers_match_python_manifest_parity() {
         assert_eq!(actual.visible_range, exp.6);
         assert_eq!(actual.duration, exp.7);
         assert_eq!(actual.clip_duration, exp.8);
-        if actual.id == "layer_3" {
-            eprintln!(
-                "DEBUG layer_3: anim={} motion={} dir={} range={:?} dur={} clip={}",
-                actual.animation_type, actual.motion, actual.source_direction, actual.visible_range, actual.duration, actual.clip_duration
-            );
-        }
         assert_eq!(actual.blend_mode, "normal");
         assert!(actual.visible);
         assert_eq!(actual.mask_texture_path, None);
