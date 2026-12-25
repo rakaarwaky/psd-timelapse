@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use psd_cli::{
     CliError,
     surface_debug_command::{parse_compositor_args, run_debug},
@@ -6,6 +8,15 @@ use psd_cli::{
     surface_job_command::{parse_job_args, run_job},
 };
 use psd_shared::taxonomy_common_vo::ErrorMessage;
+
+/// Path to a fixture PSD relative to the workspace root.
+fn fixture_path(name: &str) -> String {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures")
+        .join(name)
+        .to_string_lossy()
+        .into_owned()
+}
 
 fn args(items: &[&str]) -> Vec<String> {
     items.iter().map(|s| (*s).to_string()).collect()
@@ -64,6 +75,24 @@ fn job_help_and_dash_h_return_zero_with_subcommand_summary() {
     for flag in ["--help", "-h", "help"] {
         assert_eq!(run_job(&args(&[flag])), 0, "flag={flag}");
     }
+}
+
+#[test]
+fn job_run_rejects_corrupt_psd() {
+    let path = fixture_path("corrupt.psd");
+    assert_eq!(run_job(&args(&["run", path.as_str()])), 1);
+}
+
+#[test]
+fn job_run_rejects_empty_psd() {
+    let path = fixture_path("empty.psd");
+    assert_eq!(run_job(&args(&["run", path.as_str()])), 1);
+}
+
+#[test]
+fn job_run_accepts_valid_psd() {
+    let path = fixture_path("fixture-simple.psd");
+    assert_eq!(run_job(&args(&["run", path.as_str()])), 0);
 }
 
 #[test]
