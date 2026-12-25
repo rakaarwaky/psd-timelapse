@@ -84,7 +84,7 @@ impl ITimelineCalculatorProtocol for CapabilitiesTimelineCalculator {
                 start_time: current_time,
                 duration,
                 reveal_style: classification.reveal_style,
-                motion: classification.motion.clone(),
+                motion: classification.motion,
                 source_direction: classification.source_direction,
                 clip_duration,
             });

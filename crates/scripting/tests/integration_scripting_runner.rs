@@ -209,7 +209,7 @@ fn integration_directory_output_path_and_trailing_slash_create_named_manifest() 
 // ── Stub protocol tests for ScriptingCapability & ManifestWriter edge cases ──
 
 struct StubClassifier {
-    motion: String,
+    motion: Option<MotionAxis>,
     source_direction: SourceDirection,
 }
 
@@ -219,7 +219,7 @@ impl ILayerClassifierProtocol for StubClassifier {
             category: layer.name.clone(),
             reveal_style: RevealStyleVO::Brush,
             reason: "stub".to_owned(),
-            motion: self.motion.clone(),
+            motion: self.motion,
             source_direction: self.source_direction,
         }
     }
@@ -246,18 +246,16 @@ impl ILayerClassifierProtocol for StubClassifier {
         for layer in layers {
             let mut classification = self.classify_layer(layer);
             if classification.reveal_style == RevealStyleVO::None {
-                classification.motion.clear();
+                classification.motion = None;
                 classification.source_direction = SourceDirection::Center;
                 results.push(classification);
                 continue;
             }
-            if classification.motion.is_empty() {
-                classification.motion = "vertical".to_owned();
-            }
-            let axis = classification
-                .motion
-                .parse::<MotionAxis>()
-                .map_err(ScriptingError::layer_classification)?;
+            let axis = classification.motion.unwrap_or(MotionAxis::Vertical);
+            // The default-impl loop normalizes an empty motion to the
+            // `Vertical` axis so the stored classification carries the
+            // resolved axis, not `None`.
+            classification.motion = Some(axis);
             classification.source_direction =
                 self.resolve_source_direction(layer, axis, last_source.get(&axis).copied());
             last_source.insert(axis, classification.source_direction);
@@ -268,30 +266,25 @@ impl ILayerClassifierProtocol for StubClassifier {
 }
 
 #[test]
-fn integration_stub_classifier_defaults_empty_motion_alternates_and_rejects_invalid_motion() {
-    // Empty motion defaults to "vertical" and empty source_direction triggers alternation.
-    let layers = vec![
+fn integration_stub_classifier_defaults_empty_motion_and_alternates() {
+    // Empty motion defaults to `vertical` and empty source_direction triggers alternation.
+    let layers = [
         make_layer("a", "l1", ZLayer::Middle),
         make_layer("b", "l2", ZLayer::Middle),
     ];
     // classify_layers now lives on ILayerClassifierProtocol (default impl).
     let stub: Arc<dyn ILayerClassifierProtocol> = Arc::new(StubClassifier {
-        motion: String::new(),
+        motion: None,
         source_direction: SourceDirection::Bottom,
     });
     let res = stub.classify_layers(&layers).expect("classify with stub");
-    assert_eq!(res[0].motion, "vertical");
+    // The default-impl loop resolves a `None` motion to the `Vertical` axis via
+    // `unwrap_or(MotionAxis::Vertical)` before storing, so the stored
+    // classification carries `Some(Vertical)`, not `None`.
+    assert_eq!(res[0].motion, Some(MotionAxis::Vertical));
     assert_eq!(res[0].source_direction, SourceDirection::Bottom);
-    assert_eq!(res[1].motion, "vertical");
+    assert_eq!(res[1].motion, Some(MotionAxis::Vertical));
     assert_eq!(res[1].source_direction, SourceDirection::Top);
-
-    // Invalid motion returns ScriptingError::LayerClassification.
-    let bad_stub: Arc<dyn ILayerClassifierProtocol> = Arc::new(StubClassifier {
-        motion: "spiral".to_owned(),
-        source_direction: SourceDirection::Top,
-    });
-    let err = bad_stub.classify_layers(&layers).unwrap_err();
-    assert!(matches!(err, ScriptingError::LayerClassification { .. }));
 }
 
 #[test]
@@ -346,9 +339,9 @@ fn integration_generate_timeline_pairs_classification_to_layer_not_position() {
     assert_eq!(actions[0].reveal_style, RevealStyleVO::None);
     assert_eq!(actions[0].source_direction, SourceDirection::Center);
     assert_eq!(actions[1].reveal_style, RevealStyleVO::Brush);
-    assert_eq!(actions[1].motion, "horizontal");
+    assert_eq!(actions[1].motion, Some(MotionAxis::Horizontal));
     assert_eq!(actions[2].reveal_style, RevealStyleVO::Drag);
-    assert_eq!(actions[2].motion, "vertical");
+    assert_eq!(actions[2].motion, Some(MotionAxis::Vertical));
 }
 
 #[test]
@@ -401,7 +394,7 @@ fn integration_manifest_writer_edge_cases_and_manifest_io_helpers() {
                 start_time: 1.0,
                 duration: 1.5,
                 reveal_style: RevealStyleVO::Brush,
-                motion: "horizontal".to_owned(),
+                motion: Some(MotionAxis::Horizontal),
                 source_direction: SourceDirection::Left,
                 clip_duration: 0.25,
             },
@@ -410,7 +403,7 @@ fn integration_manifest_writer_edge_cases_and_manifest_io_helpers() {
                 start_time: 2.0,
                 duration: 2.0,
                 reveal_style: RevealStyleVO::Brush,
-                motion: "horizontal".to_owned(),
+                motion: Some(MotionAxis::Horizontal),
                 source_direction: SourceDirection::Left,
                 clip_duration: 0.5,
             },

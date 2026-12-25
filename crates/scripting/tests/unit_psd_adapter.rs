@@ -1,7 +1,6 @@
 //! Unit tests for `CapabilitiesPsdAdapter`, classifier, timeline calculator, and utilities.
 
 use std::path::PathBuf;
-use std::str::FromStr;
 
 use craft_psd::PsdFile;
 use psd_scripting::{
@@ -204,19 +203,19 @@ fn unit_classifier_rules_cover_all_branches_and_direction_resolution() {
     let side_v = make_layer("design left", ZLayer::Middle, 100.0, 250.0, 0.0);
     let side_v_res = classifier.classify_layer(&side_v);
     assert_eq!(side_v_res.reveal_style, RevealStyleVO::Brush);
-    assert_eq!(side_v_res.motion, "vertical");
+    assert_eq!(side_v_res.motion, Some(MotionAxis::Vertical));
     assert_eq!(side_v_res.source_direction, SourceDirection::Top);
 
     let side_h_right = make_layer("design right", ZLayer::Middle, 300.0, 100.0, 0.0);
     let side_h_right_res = classifier.classify_layer(&side_h_right);
     assert_eq!(side_h_right_res.reveal_style, RevealStyleVO::Brush);
-    assert_eq!(side_h_right_res.motion, "horizontal");
+    assert_eq!(side_h_right_res.motion, Some(MotionAxis::Horizontal));
     assert_eq!(side_h_right_res.source_direction, SourceDirection::Right);
 
     let side_h_left = make_layer("design left", ZLayer::Middle, 300.0, 100.0, 0.0);
     let side_h_left_res = classifier.classify_layer(&side_h_left);
     assert_eq!(side_h_left_res.reveal_style, RevealStyleVO::Brush);
-    assert_eq!(side_h_left_res.motion, "horizontal");
+    assert_eq!(side_h_left_res.motion, Some(MotionAxis::Horizontal));
     assert_eq!(side_h_left_res.source_direction, SourceDirection::Left);
 
     // Zero/negative dimensions fall back to Drag.
@@ -227,20 +226,26 @@ fn unit_classifier_rules_cover_all_branches_and_direction_resolution() {
 
     // Elongated horizontal, diagonal (45° and 135°), vertical, diagonal-vertical fallback, and drag.
     let horiz = make_layer("rhinestone", ZLayer::Middle, 400.0, 100.0, 0.0);
-    assert_eq!(classifier.classify_layer(&horiz).motion, "horizontal");
+    assert_eq!(
+        classifier.classify_layer(&horiz).motion,
+        Some(MotionAxis::Horizontal)
+    );
 
     let diag_45 = make_layer("stripe", ZLayer::Middle, 400.0, 100.0, 45.0);
     let diag_45_res = classifier.classify_layer(&diag_45);
-    assert_eq!(diag_45_res.motion, "diagonal");
+    assert_eq!(diag_45_res.motion, Some(MotionAxis::Diagonal));
     assert_eq!(diag_45_res.source_direction, SourceDirection::BottomLeft);
 
     let diag_135 = make_layer("stripe", ZLayer::Middle, 400.0, 100.0, 135.0);
     let diag_135_res = classifier.classify_layer(&diag_135);
-    assert_eq!(diag_135_res.motion, "diagonal");
+    assert_eq!(diag_135_res.motion, Some(MotionAxis::Diagonal));
     assert_eq!(diag_135_res.source_direction, SourceDirection::BottomRight);
 
     let vert = make_layer("column", ZLayer::Middle, 100.0, 300.0, 0.0);
-    assert_eq!(classifier.classify_layer(&vert).motion, "vertical");
+    assert_eq!(
+        classifier.classify_layer(&vert).motion,
+        Some(MotionAxis::Vertical)
+    );
     assert_eq!(
         classifier.classify_layer(&vert).reveal_style,
         RevealStyleVO::Brush
@@ -390,21 +395,6 @@ fn unit_geometry_utilities_and_motion_axis_parsing() {
     assert!(exceeds_raster_budget(8_000, 8_001));
     assert!(exceeds_raster_budget(MAX_LAYER_RASTER_PIXELS, 2));
     assert_eq!(slugify_layer_id("Layer A/B"), "layer_a_b");
-
-    // MotionAxis::from_str trims and is case-insensitive.
-    assert_eq!(
-        MotionAxis::from_str("  HORIZONTAL ").unwrap(),
-        MotionAxis::Horizontal
-    );
-    assert_eq!(
-        MotionAxis::from_str("Vertical").unwrap(),
-        MotionAxis::Vertical
-    );
-    assert_eq!(
-        MotionAxis::from_str("DIAGONAL\n").unwrap(),
-        MotionAxis::Diagonal
-    );
-    assert!(MotionAxis::from_str("invalid").is_err());
 
     // Empty, all-zero, truncated, and single-pixel alpha buffers.
     assert_eq!(tight_content_bbox_from_alpha(0, 0, 0, 0, &[]), (0, 0, 0, 0));

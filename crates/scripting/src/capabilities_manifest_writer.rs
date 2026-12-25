@@ -164,6 +164,12 @@ impl CapabilitiesManifestWriter {
             };
 
         let source_direction = first.source_direction.as_str().to_owned();
+        // `LayerManifest.motion` stays a `String` (frozen JSON contract):
+        // render the internal `Option<MotionAxis>` via `as_str`.
+        let motion = match first.motion {
+            Some(axis) => axis.as_str().to_owned(),
+            None => String::new(),
+        };
 
         let name = context
             .names
@@ -199,7 +205,7 @@ impl CapabilitiesManifestWriter {
             visible,
             sequence_folder: format!("{folder_name}/"),
             animation_type: anim_type,
-            motion: first.motion.clone(),
+            motion,
             source_direction,
             visible_range: (start_frame, end_frame),
             duration: round_3(layer_duration),
