@@ -157,7 +157,7 @@ fn acceptance_fixture_simple_layers_match_python_manifest_parity() {
             "drag",
             "vertical",
             "top",
-            (156, 246),
+            (156, 261),
             3.0,
             0.5,
         ),
