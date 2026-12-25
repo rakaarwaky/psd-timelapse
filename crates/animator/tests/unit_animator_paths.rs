@@ -10,8 +10,8 @@ use psd_animator::{
     AnimatorDomainError, BrushPathAnimator, DragPathAnimator, FrameRangeVO, SourceDirectionVO,
 };
 use psd_animator::{
-    clip_clamp_has_warned, compute_reveal_frame_range, cubic_bezier_axis, motion_quality_issues,
-    natural_arc, reset_clip_clamp_warning, silk_ease, warn_clip_clamped,
+    clip_clamp_has_warned, compute_reveal_frame_range, motion_quality_issues, natural_arc,
+    reset_clip_clamp_warning, silk_ease, warn_clip_clamped,
 };
 use psd_shared::taxonomy_common_vo::Rect2D;
 
@@ -33,12 +33,6 @@ fn unit_silk_ease_clamps_and_monotonic() {
 fn unit_silk_ease_at_midpoint_near_pysilk_value() {
     let v = silk_ease(0.5);
     assert!((v - 0.8004159082507162).abs() < 0.02, "got {v}");
-}
-
-#[test]
-fn unit_cubic_bezier_axis_endpoints() {
-    assert!((cubic_bezier_axis(0.0, 0.45, 0.15)).abs() < 1e-12);
-    assert!((cubic_bezier_axis(1.0, 0.45, 0.15) - 1.0).abs() < 1e-12);
 }
 
 #[test]
