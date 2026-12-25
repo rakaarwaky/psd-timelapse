@@ -8,10 +8,16 @@
 #![forbid(unsafe_code)]
 
 pub mod agent_compositor_orchestrator;
+pub mod capabilities_compositor_brush_keyframe;
+pub mod capabilities_compositor_camera;
+pub mod capabilities_compositor_drag_keyframe;
 pub mod capabilities_compositor_effectcraft_session;
+pub mod capabilities_compositor_importer;
 pub mod capabilities_compositor_mask_reveal;
 pub mod capabilities_compositor_runner;
 pub mod capabilities_compositor_session_drive;
+pub mod capabilities_compositor_setup;
+pub mod capabilities_compositor_timeline;
 pub mod contract_compositor_aggregate;
 pub mod contract_compositor_protocol;
 pub mod root_compositor_container;

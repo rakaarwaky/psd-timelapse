@@ -87,7 +87,7 @@ impl CompositorOrchestrator {
     #[must_use]
     pub fn new(
         capability: Arc<dyn ICompositorProtocol>,
-        dependencies: &CompositorDependencies,
+        _dependencies: &CompositorDependencies,
     ) -> Self {
         Self { capability }
     }
