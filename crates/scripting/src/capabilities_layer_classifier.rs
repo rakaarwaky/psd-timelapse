@@ -86,8 +86,6 @@ impl ILayerClassifierProtocol for CapabilitiesLayerClassifier {
             }
 
             let axis = classification.motion.unwrap_or(MotionAxis::Vertical);
-            // Normalize an empty motion to the `Vertical` axis so the stored
-            // classification carries the resolved axis, not `None`.
             classification.motion = Some(axis);
             classification.source_direction =
                 self.resolve_source_direction(layer, axis, last_source.get(&axis).copied());

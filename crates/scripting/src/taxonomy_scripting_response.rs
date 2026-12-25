@@ -6,13 +6,17 @@ use crate::taxonomy_scripting_request::ScriptingOperationVO;
 use crate::taxonomy_scripting_vo::PsdInfoVO;
 
 /// Envelope wrapping the concrete value each Scripting verb returns.
+///
+/// Field guarantees per verb:
+/// - `ValidatePsd`: `psd_info` is `Some`, `manifest_path` is `None`.
+/// - `Orchestrate`: `manifest_path` is `Some`, `psd_info` is `None`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ScriptingResponseVO {
     /// Executed operation verb.
     pub operation: ScriptingOperationVO,
-    /// Validated PSD metadata (for `ValidatePsd`).
+    /// Validated PSD metadata (`Some` for `ValidatePsd`, `None` otherwise).
     pub psd_info: Option<PsdInfoVO>,
-    /// Written manifest path (for `Orchestrate`).
+    /// Written manifest path (`Some` for `Orchestrate`, `None` otherwise).
     pub manifest_path: Option<ManifestPathVO>,
 }
 

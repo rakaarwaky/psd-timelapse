@@ -47,20 +47,16 @@ impl ITimelineCalculatorProtocol for CapabilitiesTimelineCalculator {
     ) -> Result<TimelineEntity, ScriptingError> {
         if layers.len() != classifications.len() {
             return Err(ScriptingError::timeline_calculation(format!(
-                "layer count {} != classification count {}",
+                "layers ({}) and classifications ({}) must have the same length",
                 layers.len(),
                 classifications.len()
             )));
         }
         let resolved_config = config.unwrap_or_default();
-        // Pair each layer with its own classification in caller order BEFORE
-        // sorting, then sort the pairs by z-rank (stable: same-rank layers
-        // keep caller order). A positional zip-after-sort would pair the
-        // wrong classification with the wrong layer when the caller's slice
-        // is out of z order.
+        // Pair layers with classifications before sorting so out-of-order inputs
+        // stay matched; `sort_by_key` is stable and preserves caller order per z-rank.
         let mut pairs: Vec<(&LayerVO, &LayerClassificationVO)> =
             layers.iter().zip(classifications.iter()).collect();
-        // Stable sort_by_key on z-rank: same-rank layers keep caller order.
         pairs.sort_by_key(|(layer, _)| layer.z_layer.rank());
 
         let mut actions = Vec::with_capacity(pairs.len());

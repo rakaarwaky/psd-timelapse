@@ -152,12 +152,12 @@ impl CapabilitiesManifestWriter {
     ) -> Result<LayerManifest, ScriptingError> {
         let Some(first) = actions.first().copied() else {
             return Err(ScriptingError::scripting_manifest(format!(
-                "missing timeline actions for layer '{layer_id}'"
+                "layer '{layer_id}' has no timeline actions"
             )));
         };
         let Some(layer) = layers_by_id.get(layer_id) else {
             return Err(ScriptingError::scripting_manifest(format!(
-                "missing layer entry '{layer_id}'"
+                "timeline references layer '{layer_id}', which is missing from the input layers slice"
             )));
         };
         let bounds = Rect2D {

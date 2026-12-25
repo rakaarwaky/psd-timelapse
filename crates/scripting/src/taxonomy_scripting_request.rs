@@ -3,7 +3,7 @@
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 use serde::{Deserialize, Serialize};
 
-use crate::taxonomy_scripting_vo::{LayerVO, StageProgressCallback, TimelineConfigVO};
+use crate::taxonomy_scripting_vo::{StageProgressCallback, TimelineConfigVO};
 
 /// Request verbs the Scripting aggregate dispatches on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -23,8 +23,6 @@ pub struct ScriptingRequestVO {
     pub operation: ScriptingOperationVO,
     /// Optional PSD file path.
     pub psd_path: Option<PsdFilePathVO>,
-    /// Optional layer list.
-    pub layers: Option<Vec<LayerVO>>,
     /// Optional timeline configuration.
     pub config: Option<TimelineConfigVO>,
     /// Optional output manifest path.
@@ -81,6 +79,13 @@ impl ScriptingRequestVO {
     #[must_use]
     pub fn with_psd_path(mut self, psd_path: PsdFilePathVO) -> Self {
         self.psd_path = Some(psd_path);
+        self
+    }
+
+    /// Attach a `StageProgressCallback` to this request.
+    #[must_use]
+    pub fn with_stage_progress(mut self, callback: StageProgressCallback) -> Self {
+        self.stage_progress = Some(callback);
         self
     }
 }

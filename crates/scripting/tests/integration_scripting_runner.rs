@@ -5,12 +5,12 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use psd_scripting::{
-    CapabilitiesLayerClassifier, CapabilitiesManifestWriter, CapabilitiesTimelineCalculator,
-    ILayerClassifierProtocol, IManifestWriterProtocol, ITimelineCalculatorProtocol,
-    LayerClassificationVO, LayerId, LayerVO, MotionAxis, RevealStyleVO, ScriptingAggregate,
-    ScriptingContainer, ScriptingError, ScriptingManifest, ScriptingOperationVO,
-    ScriptingRequestVO, SourceDirection, StageProgressCallback, TimelineAction, TimelineConfigVO,
-    TimelineEntity, ZLayer,
+    CanvasVO, CapabilitiesLayerClassifier, CapabilitiesManifestWriter,
+    CapabilitiesTimelineCalculator, ILayerClassifierProtocol, IManifestWriterProtocol,
+    ITimelineCalculatorProtocol, LayerClassificationVO, LayerId, LayerVO, MotionAxis,
+    RevealStyleVO, ScriptingAggregate, ScriptingContainer, ScriptingError, ScriptingManifest,
+    ScriptingOperationVO, ScriptingRequestVO, SourceDirection, StageProgressCallback,
+    TimelineAction, TimelineConfigVO, TimelineEntity, ZLayer,
 };
 use psd_shared::taxonomy_common_vo::{BlendMode, Bounds, Duration, FrameRate, Opacity};
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
@@ -183,9 +183,7 @@ impl ILayerClassifierProtocol for StubClassifier {
                 continue;
             }
             let axis = classification.motion.unwrap_or(MotionAxis::Vertical);
-            // The default-impl loop normalizes an empty motion to the
-            // `Vertical` axis so the stored classification carries the
-            // resolved axis, not `None`.
+            // Normalizes empty motion to `Vertical` axis for stored classification.
             classification.motion = Some(axis);
             classification.source_direction =
                 self.resolve_source_direction(layer, axis, last_source.get(&axis).copied());
@@ -209,9 +207,7 @@ fn integration_stub_classifier_defaults_empty_motion_and_alternates() {
         source_direction: SourceDirection::Bottom,
     });
     let res = stub.classify_layers(&layers).expect("classify with stub");
-    // The default-impl loop resolves a `None` motion to the `Vertical` axis via
-    // `unwrap_or(MotionAxis::Vertical)` before storing, so the stored
-    // classification carries `Some(Vertical)`, not `None`.
+    // Default impl resolves `None` motion to `Vertical` axis before storing.
     assert_eq!(res[0].motion, Some(MotionAxis::Vertical));
     assert_eq!(res[0].source_direction, SourceDirection::Bottom);
     assert_eq!(res[1].motion, Some(MotionAxis::Vertical));
@@ -222,14 +218,7 @@ fn integration_stub_classifier_defaults_empty_motion_and_alternates() {
 fn integration_generate_timeline_pairs_classification_to_layer_not_position() {
     let classifier = CapabilitiesLayerClassifier::new();
     let calc = CapabilitiesTimelineCalculator::new();
-    // Two layers share the Middle z-rank: only a stable pair-by-layer sort
-    // (not a positional zip-after-sort against caller-ordered classifications)
-    // pairs each classification with its own layer.
-    //
-    // The two Middle layers carry different bounds: l_mid is 100x100 (square
-    // -> drag, vertical) while l_top is elongated horizontal (400x100 ->
-    // brush, horizontal), so each action's reveal style/motion identifies the
-    // classification that produced it.
+    // Stable pair-by-layer sort: reversed input order won't mis-match classifications.
     let mut top = make_layer("top", "l_top", ZLayer::Middle);
     top.bounds = Bounds {
         x: 10.0,
@@ -238,17 +227,13 @@ fn integration_generate_timeline_pairs_classification_to_layer_not_position() {
         height: 100.0,
         angle_degrees: 0.0,
     };
-    // Build the caller slice in REVERSED z order: top (Middle) first, then
-    // mid (Middle), then bg (Bottom). Classifications are computed on this
-    // same slice so classifications[i] belongs to layers[i].
+    // Caller slice is reversed z-order; classifications computed on same slice match.
     let reversed = [
         top,
         make_layer("mid", "l_mid", ZLayer::Middle),
         make_layer("bg", "l_bg", ZLayer::Bottom),
     ];
-    // Classifications computed on the REVERSED slice: reversed[0]=top ->
-    // Brush+horizontal (400x100), reversed[1]=mid -> Drag+vertical
-    // (100x100 square), reversed[2]=bg -> None+center (Bottom z).
+    // Classifications match the reversed slice: top=Brush+H, mid=Drag+V, bg=None+C.
     let classifications = classifier.classify_layers(&reversed).expect("classify");
     assert_eq!(classifications[0].reveal_style, RevealStyleVO::Brush);
     assert_eq!(classifications[1].reveal_style, RevealStyleVO::Drag);
@@ -257,16 +242,11 @@ fn integration_generate_timeline_pairs_classification_to_layer_not_position() {
         .build_timeline(&reversed, &classifications, None)
         .expect("timeline");
     let actions = timeline.actions();
-    // After z-rank sort: bg(rank -1), then the two Middle layers in stable
-    // caller order (top before mid since top is at caller position 0).
+    // After z-rank sort: bg, then top/mid in stable caller order.
     assert_eq!(actions[0].layer_id, "l_bg");
     assert_eq!(actions[1].layer_id, "l_top");
     assert_eq!(actions[2].layer_id, "l_mid");
-    // Pairing check: each action carries ITS OWN layer's classification.
-    // Under the positional zip-after-sort bug, the classifications would be
-    // paired with layers in caller order [top, mid, bg] -> [bg, top, mid],
-    // so l_bg would carry top's Brush classification and l_mid would carry
-    // bg's None classification — the assertions below would fail.
+    // Each action pairs with its own layer's classification, not caller position.
     assert_eq!(actions[0].reveal_style, RevealStyleVO::None);
     assert_eq!(actions[0].source_direction, SourceDirection::Center);
     assert_eq!(actions[1].reveal_style, RevealStyleVO::Brush);
@@ -348,8 +328,13 @@ fn integration_manifest_writer_edge_cases_and_manifest_io_helpers() {
         .unwrap_err();
     assert!(matches!(err, ScriptingError::ScriptingManifest { .. }));
 
-    // The matching layer supplied via `&[LayerVO]` + `psd_path` argument.
-    let l1 = make_layer("L1", "l1", ZLayer::Middle);
+    // The matching layer supplied via `&[LayerVO]` + `psd_path` argument,
+    // with visibility, blend mode, and mask path explicitly set to test
+    // propagation into the manifest.
+    let mut l1 = make_layer("L1", "l1", ZLayer::Middle);
+    l1.is_visible = false;
+    l1.blend_mode = BlendMode::Multiply;
+    l1.mask_texture_path = Some("layer_1-mask.png".to_owned());
     let manifest = writer
         .generate_manifest(
             &timeline,
@@ -365,6 +350,34 @@ fn integration_manifest_writer_edge_cases_and_manifest_io_helpers() {
     assert_eq!(manifest.layers[0].visible_range, (30, 135));
     assert_eq!(manifest.layers[0].duration, 3.0);
     assert_eq!(manifest.layers[0].clip_duration, 0.5);
+    // Visibility, blend mode, and mask path propagate from the layer.
+    assert!(!manifest.layers[0].visible);
+    assert_eq!(manifest.layers[0].blend_mode, "multiply");
+    assert_eq!(
+        manifest.layers[0].mask_texture_path,
+        Some("layer_1-mask.png".to_owned())
+    );
+
+    // Canvas None omission -> canvas is None
+    assert!(manifest.canvas.is_none());
+
+    // Canvas Some -> CanvasVO (uses l1 so timeline actions can resolve it)
+    let manifest_with_canvas = writer
+        .generate_manifest(
+            &timeline,
+            std::slice::from_ref(&l1),
+            Some((1920.0, 1080.0)),
+            Some("fallback/doc.psd"),
+            Some(FrameRate::new(30.0)),
+        )
+        .expect("manifest with canvas");
+    assert_eq!(
+        manifest_with_canvas.canvas,
+        Some(CanvasVO {
+            width: 1920.0,
+            height: 1080.0
+        })
+    );
 
     // Write failure when parent path is a regular file.
     let dir = tempfile::tempdir().expect("tempdir");

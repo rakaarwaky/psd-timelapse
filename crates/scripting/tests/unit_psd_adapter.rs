@@ -164,6 +164,18 @@ fn unit_adapter_reads_real_fixtures_and_invalidates_cache_on_mtime_change() {
             .len(),
         3
     );
+
+    // Cross-path slot replacement: loading a different fixture displaces the
+    // cached simple fixture, so re-loading simple yields the original result.
+    let complex_layers = adapter
+        .load_psd_for_input(&fixture_vo("fixture-complex.psd"))
+        .expect("complex load");
+    assert_eq!(complex_layers.len(), 19);
+    // Reload simple — the cache slot was replaced by complex, so we get a fresh load.
+    let third_layers = adapter
+        .load_psd_for_input(&fixture_vo("fixture-simple.psd"))
+        .expect("reload simple after complex");
+    assert_eq!(third_layers, first_layers);
 }
 
 #[test]
@@ -382,7 +394,7 @@ fn unit_timeline_calculator_durations() {
 }
 
 #[test]
-fn unit_geometry_utilities_and_motion_axis_parsing() {
+fn unit_geometry_utilities_and_source_direction_serde() {
     assert_eq!(sanitize_name("  layer\x00\x07 name \x7f "), "layer name");
     assert_eq!(extract_bbox(None), (0, 0, 0, 0));
     assert_eq!(extract_bbox(Some((10, 20, 110, 220))), (10, 20, 100, 200));

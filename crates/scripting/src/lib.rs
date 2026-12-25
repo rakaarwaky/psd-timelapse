@@ -5,9 +5,9 @@
 //! modes, calculates sequential timeline windows, and writes the JSON
 //! `ScriptingManifest` consumed by downstream crates.
 //!
-//! Includes `root_scripting_container` (matching `modules/scripting/src/root_scripting_container.py`)
-//! to satisfy the live `lint-arwaky-cli` AES702 check and provide default wiring
-//! alongside `ScriptingCapability::new(...)` and `ScriptingOrchestrator::new(...)`.
+//! Includes `root_scripting_container` to satisfy the live `lint-arwaky-cli`
+//! AES702 check and provide default wiring alongside `ScriptingContainer::new()`,
+//! `build_scripting_orchestrator(...)`, and `ScriptingOrchestrator::new(...)`.
 
 #![forbid(unsafe_code)]
 

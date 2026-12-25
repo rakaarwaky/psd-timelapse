@@ -3,7 +3,7 @@
 FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES config: [lint_arwaky.config.yaml](../../lint_arwaky.config.yaml)
-Last Updated: 2026-12-13
+Last Updated: 2026-12-25
 
 ## Progress Overview
 
@@ -13,7 +13,7 @@ FR-SCRIPTING-001..FR-SCRIPTING-004 ported from `modules/scripting` into `crates/
 - **Known AES404 gap (documented)**: `utility_scripting_geometry.rs` remains in-crate under `crates/scripting/src/`, matching the existing Python tree's feature-local `utility_*` files. Moving feature-local utilities into `crates/shared` is deferred and tracked workspace-wide.
 - **Top-level group alpha compositing (deferred)**: `CapabilitiesPsdAdapter::effective_node_rect` prefers visible non-empty group descendants (falling back to all non-empty descendants), while `extract_layer_alpha` returns `None` for `LayerNode::Group` (axis-aligned union bounds, `oriented_angle = 0.0`). Tracked here if top-level group fixtures are introduced.
 
-In Progress (2026-12-25): Scripting crate trim (`scripting-trim`) — ~1,100 lines removed across 8 refactoring tasks (unified PSD reader, timeline pairing & z-order sort fix, typed `MotionAxis` + `ZLayer`, single-entry PSD cache, single orchestrate path, direct `&[LayerVO]` manifest generation, reduced `ScriptingOperationVO` to `ValidatePsd` + `Orchestrate`) with manifest byte-parity preserved. Blocked: None.
+In Progress (2026-12-25): Scripting crate trim (`scripting-trim`) — −417 lines in `crates/scripting/src`, 2,706 → 2,289 across 9 tasks/commits, manifest byte-parity preserved. Blocked: None.
 
 ## Backlog Status
 
