@@ -11,7 +11,7 @@ use std::path::Path;
 
 // Re-export the shared keyframe helper type that moved to the taxonomy
 // layer (AES301 split); `pub use` preserves the original public paths.
-pub use crate::taxonomy_effectcraft_keyframes_vo::EffectcraftKeyframes;
+pub use crate::taxonomy_compositor_vo::EffectcraftKeyframes;
 
 /// Execute effectcraft-cli with given arguments and return parsed JSON result.
 ///

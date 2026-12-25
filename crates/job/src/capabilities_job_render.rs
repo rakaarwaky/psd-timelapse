@@ -114,9 +114,8 @@ impl CapabilitiesJobRender {
 
         if !ecproj_path.is_file() {
             return Err(JobError::invalid_operation(format!(
-                "input .ecproj not found: {} (run `psd-timelapse debug compositor <input.psd>` and copy <psd_dir>/.psd-timelapse-debug/psd-timelapse.ecproj to {})",
+                "input .ecproj not found: {} (it is auto-generated when missing; if it could not be generated, run `psd-timelapse debug compositor <input.psd>` to produce one, or verify `effectcraft-cli` is on PATH)",
                 ecproj_path.display(),
-                ecproj_path.display()
             )));
         }
 

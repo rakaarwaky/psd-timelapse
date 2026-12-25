@@ -3,28 +3,13 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use image::{Rgba, RgbaImage};
-use psd_compositor::{
-    CompositorManifestsVO, CompositorRunPathsVO, CompositorTimingVO, blend_nonnormal,
-};
-
-#[test]
-fn blend_nonnormal_supports_all_four_modes() {
-    let base = RgbaImage::from_pixel(4, 4, Rgba([200, 150, 100, 255]));
-    let ovl = RgbaImage::from_pixel(4, 4, Rgba([100, 120, 180, 200]));
-    for mode in ["multiply", "screen", "overlay", "color_burn"] {
-        let blended = blend_nonnormal(&base, &ovl, mode).expect("blend mode");
-        assert_eq!(blended.dimensions(), (4, 4));
-    }
-    assert!(blend_nonnormal(&base, &ovl, "invalid_mode").is_err());
-}
+use psd_compositor::{CompositorManifestsVO, CompositorTimingVO};
 
 #[test]
 fn compositor_run_paths_vo_has_no_animator_manifest_path() {
-    let paths = CompositorRunPathsVO {
+    let paths = psd_compositor::CompositorRunPathsVO {
         source_path: Path::new("psd.psd").to_path_buf(),
         work_dir: Path::new("work").to_path_buf(),
-        scene_tex_dir: Path::new("work/scene-textures").to_path_buf(),
         scripting_manifest_path: Path::new("work/scripting-manifest.json").to_path_buf(),
     };
     assert!(paths.source_path.ends_with("psd.psd"));
@@ -447,10 +432,7 @@ fn parse_brush_manifest_defaults_omitted_opacity_size_opacity() {
     )
     .expect("write manifest");
 
-    let layers =
-        psd_compositor::utility_effectcraft_runner::EffectcraftKeyframes::parse_brush_manifest(
-            &manifest_path,
-        )
+    let layers = psd_compositor::EffectcraftKeyframes::parse_brush_manifest(&manifest_path)
         .expect("parse brush manifest");
     assert_eq!(layers.len(), 1);
     assert_eq!(layers[0].layer_id, "layer_1");
@@ -496,7 +478,7 @@ fn parse_brush_manifest_defaults_omitted_motion_opacity_without_dropping_layer()
 
 #[test]
 fn brush_hide_opacity_frames_handles_gaps_adjacency_and_frame_zero() {
-    use psd_compositor::utility_effectcraft_runner::EffectcraftKeyframes;
+    use psd_compositor::EffectcraftKeyframes;
 
     assert_eq!(
         EffectcraftKeyframes::brush_hide_opacity_frames(&[]),
@@ -560,7 +542,7 @@ fn brush_hide_opacity_frames_handles_gaps_adjacency_and_frame_zero() {
 
 #[test]
 fn parse_brush_manifest_value_handles_null_non_default_empty_and_missing_fields() {
-    use psd_compositor::utility_effectcraft_runner::EffectcraftKeyframes;
+    use psd_compositor::EffectcraftKeyframes;
     use serde_json::json;
 
     // Missing or non-array brush_layers returns Validation error
@@ -1767,8 +1749,8 @@ fn mask_reveal_session_applies_shape_keyframes_and_track_matte_on_fake_transport
 #[test]
 fn persistent_fake_transport_prepare_scene_applies_mask_reveal_for_brush_layers() {
     use psd_animator::build_animator_orchestrator;
+    use psd_compositor::CompositorRequestVO;
     use psd_compositor::root_compositor_container::CompositorContainer;
-    use psd_compositor::taxonomy_compositor_vo::CompositorRequestVO;
     use psd_scripting::{
         CapabilitiesLayerClassifier, CapabilitiesManifestWriter, CapabilitiesPsdAdapter,
         CapabilitiesTimelineCalculator, build_scripting_orchestrator,

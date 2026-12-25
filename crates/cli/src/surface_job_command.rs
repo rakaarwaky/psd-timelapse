@@ -115,11 +115,10 @@ pub fn run_job(args: &[String]) -> i32 {
                         }
                     };
 
-                    let prepare_request =
-                        psd_compositor::taxonomy_compositor_preparation_vo::CompositorRequestVO::prepare_scene(
-                            input_path.clone(),
-                            work_dir.clone(),
-                        );
+                    let prepare_request = psd_compositor::CompositorRequestVO::prepare_scene(
+                        input_path.clone(),
+                        work_dir.clone(),
+                    );
 
                     match orchestrator.execute(prepare_request) {
                         Ok(_) => {}
@@ -370,12 +369,11 @@ fn verb_usage(verb: &str) -> &'static str {
             "job render <job_id> [--format mp4|png-sequence]\n\n",
             "Renders a queued job via effectcraft-cli.\n",
             "Precondition:\n",
-            "  Requires <output_dir>/psd-timelapse.ecproj, where <output_dir> is the\n",
-            "  parent directory of the `output:` path printed by `job run`\n",
-            "  (default ~/.local/share/psd-timelapse/<stem>-<ts>/).\n",
-            "  Generate it with `psd-timelapse debug compositor <input.psd>` (which\n",
-            "  writes <psd_dir>/.psd-timelapse-debug/psd-timelapse.ecproj) and copy\n",
-            "  that file into <output_dir>/psd-timelapse.ecproj.\n",
+            "  <output_dir>/psd-timelapse.ecproj, where <output_dir> is the parent\n",
+            "  directory of the `output:` path printed by `job run`\n",
+            "  (default ~/.local/share/psd-timelapse/<stem>-<ts>/). It is generated\n",
+            "  automatically when missing; to regenerate a stale one, delete the\n",
+            "  file before re-running render.\n",
             "Formats:\n",
             "  mp4            H.264 MP4 video (default)\n",
             "  png-sequence   PNG frame sequence under <output_dir>/frames/",
