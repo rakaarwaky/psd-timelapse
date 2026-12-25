@@ -317,13 +317,11 @@ fn integration_generate_timeline_pairs_classification_to_layer_not_position() {
     // Build the caller slice in REVERSED z order: top (Middle) first, then
     // mid (Middle), then bg (Bottom). Classifications are computed on this
     // same slice so classifications[i] belongs to layers[i].
-    let layers = vec![
-        make_layer("bg", "l_bg", ZLayer::Bottom),
-        make_layer("mid", "l_mid", ZLayer::Middle),
+    let reversed = [
         top,
+        make_layer("mid", "l_mid", ZLayer::Middle),
+        make_layer("bg", "l_bg", ZLayer::Bottom),
     ];
-    // Reversed caller order: [top(Middle), mid(Middle), bg(Bottom)].
-    let reversed = vec![layers[2].clone(), layers[1].clone(), layers[0].clone()];
     // Classifications computed on the REVERSED slice: reversed[0]=top ->
     // Brush+horizontal (400x100), reversed[1]=mid -> Drag+vertical
     // (100x100 square), reversed[2]=bg -> None+center (Bottom z).
