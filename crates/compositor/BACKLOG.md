@@ -7,95 +7,23 @@ Last Updated: 2026-12-13
 
 ## Progress Overview
 
-Ported `modules/compositor` into `crates/compositor` (`psd-compositor`, L2 composition root) with the §5 `compositor ↔ renderer` cycle break applied:
+`crates/compositor` (`psd-compositor`, L2) is now an **EffectCraft-only capability adapter** for the System job pipeline. The legacy standalone CPU/GPU rasterizer surface — scene VOs (`taxonomy_compositor_scene_vo.rs`), warp math (`taxonomy_compositor_warp_vo.rs`), Photoshop blend-mode pixel mixing (`taxonomy_compositor_blend_vo.rs`), silhouette/reveal LRU caches (`taxonomy_compositor_cache_vo.rs`), and the design-mockup frame-request VOs (`DesignMockupFrameRequest`, `PhotoshopChromeLayout`, `PhotoshopLayerRow`, `SceneSpaceVO`, `MotionKeyframeIndex` and its helpers) — has been removed. This change deletes 4 files outright, shrinks `taxonomy_design_mockup_vo.rs` to `texture_path_for`/`FloatRect`, and strips ~20 legacy types/fields/request builders from `taxonomy_compositor_vo.rs` and `taxonomy_compositor_preparation_vo.rs`.
 
-- **Zero `render` imports**: `taxonomy_compositor_warp_vo.rs`, `InteractionSpriteVO`, and `PROGRESS_REPORT_INTERVAL` live in `compositor` taxonomy; `IRasterizerProtocol` and `ISurfaceDigestProtocol` live in `contract_compositor_protocol.rs`; `CapabilitiesSoftwareRasterizer` wraps `utility_software_rasterizer::render_scene_software`.
-- **`root_compositor_container.rs`**: wires `ScriptingAggregate`, `AnimatorAggregate`, all Compositor capabilities, `CapabilitiesSoftwareRasterizer`, `NoopSurfaceDigestProtocol`, and `CompositorOrchestrator`.
-- **Known AES404 gap (documented)**: ten `utility_*` files remain in-crate under `crates/compositor/src/` (`utility_brush_reveal.rs`, `utility_camera_framing.rs`, `utility_manifest_ui.rs`, `utility_photoshop_chrome.rs`, `utility_photoshop_geometry.rs`, `utility_photoshop_layers.rs`, `utility_psd_loader.rs`, `utility_scene_planes.rs`, `utility_software_rasterizer.rs`, `utility_texture_registry.rs`), matching the Python tree's feature-local `utility_*` files. Moving feature-local utilities into `crates/shared` is deferred and tracked workspace-wide. `utility_psd_loader.rs` exposes `pub` functions (`load_psd_root_layers`, `write_fx_clip_sidecar`) for `debug` per AES201 #8.
+The live pipeline is: `capabilities_compositor_runner::execute_preparation` → `drive_persistent_session` (setup / import / timeline / drag + brush keyframes / mask-reveal / camera / save) over `EffectcraftSession` → `.ecproj` persisted on disk. Downstream consumers (`crates/cli`, `crates/job`) call `CompositorRequestVO::prepare_scene` and read the `.ecproj`; nothing in the workspace uses `iter_frames`, `build_frame`, or `SceneFrame` anymore. `CompositorOperationVO` now carries only `PrepareScene`, `SetProgressCallback`, `Cancel`, `GetActive`, and `GetStage`.
 
 In Progress: None. Blocked: None.
 
 ## Backlog Status
-
-### FR-COMPOSITOR-001: Interaction UI Capability
-
-| Aspect | Detail |
-|--------|--------|
-| State | Done |
-| Done | Ported `CapabilitiesInteractionUI` behind `IInteractionUIProtocol` with `InteractionSpriteVO` re-homed to `compositor` taxonomy (§5 step 4). |
-| In Progress | None |
-| Risk | None |
-| Updated | 2026-12-13 |
-
-### FR-COMPOSITOR-002: Compositor Run Planning Capability
-
-| Aspect | Detail |
-|--------|--------|
-| State | Done |
-| Done | Ported `CapabilitiesCompositorRunPlanning` behind `ICompositorRunPlanningProtocol` (`reserve_run_paths`, `read_generated_manifests`, `archive_generated_manifests`, `validate_frame_timing`). |
-| In Progress | None |
-| Risk | None |
-| Updated | 2026-12-13 |
-
-### FR-COMPOSITOR-003: Compositor Scene Assembly Capability
-
-| Aspect | Detail |
-|--------|--------|
-| State | Done |
-| Done | Ported `CapabilitiesCompositorSceneAssembly` behind `ICompositorSceneAssemblyProtocol` with workspace background and document canvas plane construction. |
-| In Progress | None |
-| Risk | None |
-| Updated | 2026-12-13 |
 
 ### FR-COMPOSITOR-004: Compositor Runner Capability
 
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | Ported `CompositorCapability` behind `ICompositorProtocol`, using `PROGRESS_REPORT_INTERVAL` and `ISurfaceDigestProtocol` (§5 step 4). |
+| Done | `CompositorCapability` behind `ICompositorProtocol` drives the EffectCraft pipeline (`prepare_scene`, `cancel`); `iter_frames`/`build_frame` removed with the legacy rasterizer surface in this PR. `PROGRESS_REPORT_INTERVAL` remains in `taxonomy_compositor_constant.rs` (asserted by the smoke test). |
 | In Progress | None |
 | Risk | None |
-| Updated | 2026-12-13 |
-
-### FR-COMPOSITOR-005: Design Mockup & Photoshop UI Capabilities
-
-| Aspect | Detail |
-|--------|--------|
-| State | Done |
-| Done | Ported `CapabilitiesDesignMockup` and `CapabilitiesPhotoshopUI` behind `IDesignMockupProtocol`, plus `load_psd_root_layers` and `write_fx_clip_sidecar`. |
-| In Progress | None |
-| Risk | None |
-| Updated | 2026-12-13 |
-
-### FR-COMPOSITOR-006: Canvas Mapping Capability
-
-| Aspect | Detail |
-|--------|--------|
-| State | Done |
-| Done | Ported `CapabilitiesCanvasMapping` behind `ICanvasMappingProtocol`. |
-| In Progress | None |
-| Risk | None |
-| Updated | 2026-12-13 |
-
-### FR-COMPOSITOR-007: Compositor Frame Composition Capability
-
-| Aspect | Detail |
-|--------|--------|
-| State | Done |
-| Done | Ported `CapabilitiesCompositorFrameComposition` behind `ICompositorFrameCompositionProtocol`. |
-| In Progress | None |
-| Risk | None |
-| Updated | 2026-12-13 |
-
-### FR-COMPOSITOR-008: Camera Projection & CPU Software Rasterizer Capabilities
-
-| Aspect | Detail |
-|--------|--------|
-| State | Done |
-| Done | Ported `CapabilitiesCameraProjection` (`animator::silk_ease`) and `CapabilitiesSoftwareRasterizer` (`IRasterizerProtocol`, §5 step 2). |
-| In Progress | None |
-| Risk | None |
-| Updated | 2026-12-13 |
+| Updated | 2026-12-25 |
 
 ### FR-COMPOSITOR-EC-006: EffectCraft Session (Persistent Transport)
 

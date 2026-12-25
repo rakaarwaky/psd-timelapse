@@ -16,7 +16,7 @@ use psd_shared::{
 };
 use serde_json::Value;
 
-use crate::taxonomy_compositor_vo::{CompositedSceneVO, ScreenSpaceTransform};
+use crate::taxonomy_compositor_vo::CompositedSceneVO;
 
 /// One run keeps every generated scene texture under this work-directory folder.
 pub const SCENE_TEXTURE_DIR: &str = "scene-textures";
@@ -28,8 +28,6 @@ pub struct CompositorRunPathsVO {
     pub source_path: PathBuf,
     /// Run work directory.
     pub work_dir: PathBuf,
-    /// Directory under `work_dir` for generated scene textures.
-    pub scene_tex_dir: PathBuf,
     /// Path the Scripting manifest is written to.
     pub scripting_manifest_path: PathBuf,
 }
@@ -58,25 +56,6 @@ pub struct CompositorTimingVO {
     pub total_frames: u32,
     /// Frames per second.
     pub fps: f32,
-}
-
-/// Resolved scene geometry, mappings, and plane set for one run.
-#[derive(Debug, Clone, PartialEq)]
-pub struct SceneLayoutVO {
-    /// Extracted layer pixels keyed by manifest id.
-    pub layer_images: crate::taxonomy_design_mockup_vo::LayerImageMap,
-    /// Document canvas size in pixels.
-    pub canvas_size: (u32, u32),
-    /// Scene origin in canvas coordinates.
-    pub scene_origin: (u32, u32),
-    /// Base design mockup planes.
-    pub design_mockup_layers: Vec<SceneLayer>,
-    /// Runtime document rectangle `(left, top, right, bottom)`.
-    pub runtime_document_rect: (u32, u32, u32, u32),
-    /// Native-scene to output transform.
-    pub screen_transform: ScreenSpaceTransform,
-    /// Scripting manifest layers with FX clip sidecar markers applied.
-    pub tagged_scripting_layers: Vec<Value>,
 }
 
 // ── AES402 single-entry-point envelopes ────────────────────────────────────

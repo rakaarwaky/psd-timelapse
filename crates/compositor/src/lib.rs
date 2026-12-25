@@ -21,14 +21,10 @@ pub mod capabilities_compositor_timeline;
 pub mod contract_compositor_aggregate;
 pub mod contract_compositor_protocol;
 pub mod root_compositor_container;
-pub mod taxonomy_compositor_blend_vo;
-pub mod taxonomy_compositor_cache_vo;
 pub mod taxonomy_compositor_constant;
 pub mod taxonomy_compositor_error;
 pub mod taxonomy_compositor_preparation_vo;
-pub mod taxonomy_compositor_scene_vo;
 pub mod taxonomy_compositor_vo;
-pub mod taxonomy_compositor_warp_vo;
 pub mod taxonomy_design_mockup_vo;
 pub mod taxonomy_effectcraft_keyframes_vo;
 pub mod utility_effectcraft_runner;
@@ -49,26 +45,15 @@ pub use contract_compositor_protocol::{
 pub use utility_effectcraft_transport::build_mcp_request_line;
 
 pub use root_compositor_container::CompositorContainer;
-pub use taxonomy_compositor_blend_vo::blend_nonnormal;
-pub use taxonomy_compositor_cache_vo::ByteBoundedLru;
 pub use taxonomy_compositor_constant::PROGRESS_REPORT_INTERVAL;
 pub use taxonomy_compositor_error::{
-    CameraProjectionError, CompositorDomainError, CompositorError, FrameCompositionError,
-    MockupLayerError, PsdExtractionBudgetError, RunReservationError, SceneAssemblyError,
+    CompositorDomainError, CompositorError, RunReservationError, SceneAssemblyError,
 };
 pub use taxonomy_compositor_preparation_vo::ProgressCallback;
 pub use taxonomy_compositor_preparation_vo::{
     CompositorManifestsVO, CompositorOperationVO, CompositorRequestVO, CompositorResponseVO,
-    CompositorRunPathsVO, CompositorTimingVO, SceneLayoutVO,
+    CompositorRunPathsVO, CompositorTimingVO,
 };
-pub use taxonomy_compositor_scene_vo::{
-    CameraState, Scale3, SceneFrame, SceneLayer, SceneLayerKind, SceneTransform,
-    SurfaceImageResolver, Vector3,
-};
-pub use taxonomy_compositor_vo::{
-    CameraMotion, CameraTimeline, CanvasMapping, CanvasRect, CompositedSceneVO,
-    InteractionFrameContext, InteractionSpriteVO, LayerName, RootLayerRecord, ScreenSpaceTransform,
-};
-pub use taxonomy_compositor_warp_vo::{
-    find_perspective_coeffs, layer_bounding_box, layer_model_matrix, look_at, project_layer_corners,
-};
+pub use taxonomy_compositor_vo::LayerName;
+pub use taxonomy_compositor_vo::ScreenSpaceTransform;
+pub use taxonomy_compositor_vo::{CameraMotion, CameraTimeline, CanvasRect, CompositedSceneVO};

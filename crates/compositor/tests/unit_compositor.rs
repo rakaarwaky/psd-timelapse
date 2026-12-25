@@ -3,28 +3,13 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use image::{Rgba, RgbaImage};
-use psd_compositor::{
-    CompositorManifestsVO, CompositorRunPathsVO, CompositorTimingVO, blend_nonnormal,
-};
-
-#[test]
-fn blend_nonnormal_supports_all_four_modes() {
-    let base = RgbaImage::from_pixel(4, 4, Rgba([200, 150, 100, 255]));
-    let ovl = RgbaImage::from_pixel(4, 4, Rgba([100, 120, 180, 200]));
-    for mode in ["multiply", "screen", "overlay", "color_burn"] {
-        let blended = blend_nonnormal(&base, &ovl, mode).expect("blend mode");
-        assert_eq!(blended.dimensions(), (4, 4));
-    }
-    assert!(blend_nonnormal(&base, &ovl, "invalid_mode").is_err());
-}
+use psd_compositor::{CompositorManifestsVO, CompositorTimingVO};
 
 #[test]
 fn compositor_run_paths_vo_has_no_animator_manifest_path() {
-    let paths = CompositorRunPathsVO {
+    let paths = psd_compositor::CompositorRunPathsVO {
         source_path: Path::new("psd.psd").to_path_buf(),
         work_dir: Path::new("work").to_path_buf(),
-        scene_tex_dir: Path::new("work/scene-textures").to_path_buf(),
         scripting_manifest_path: Path::new("work/scripting-manifest.json").to_path_buf(),
     };
     assert!(paths.source_path.ends_with("psd.psd"));

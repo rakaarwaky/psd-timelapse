@@ -293,16 +293,7 @@ impl CompositorCapability {
             total_frames: params.total_frames,
             fps: params.fps,
             output_size: (1080, 1920),
-            scene_tex_dir: params.scene_tex_dir,
             manifest_layers: params.manifest_layers,
-            animator_layers: std::collections::HashMap::new(),
-            layer_images: std::collections::HashMap::new(),
-            canvas_size: (1080, 1920),
-            scene_origin: (0, 0),
-            design_mockup_layers: Vec::new(),
-            background_plane: SceneLayer::default(),
-            canvas_plane: SceneLayer::default(),
-            runtime_document_rect: (0, 0, 1080, 1920),
             doc_canvas_rect: CanvasRect::new(0.0, 0.0, 1080.0, 1920.0),
             screen_transform: ScreenSpaceTransform::from_source_bounds(
                 (0.0, 0.0, 1080.0, 1920.0),
@@ -314,9 +305,6 @@ impl CompositorCapability {
                 safe_rect: (0.0, 0.0, 1080.0, 1920.0),
                 pixels_per_scene: 1.0,
             }),
-            camera_distance: 1.0,
-            scene_fit_scale: 1.0,
-            ui_scale: 1.0,
         }
     }
     /// Drive the full EffectCraft pipeline over the persistent session:
@@ -411,7 +399,6 @@ impl CompositorCapability {
             scripting_manifest_path,
             total_frames: total_frames_u64 as u32,
             fps: fps_f64 as f32,
-            scene_tex_dir: manifest_dir,
             manifest_layers,
         });
         scene
