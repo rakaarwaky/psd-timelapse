@@ -10,11 +10,7 @@ use std::sync::Arc;
 use psd_shared::taxonomy_pipeline_state_vo::PipelineStage;
 
 use crate::contract_compositor_aggregate::{CompositorAggregate, CompositorDependencies};
-use crate::contract_compositor_protocol::{
-    ICompositorEffectcraftCameraProtocol, ICompositorEffectcraftImporterProtocol,
-    ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
-    ICompositorProtocol,
-};
+use crate::contract_compositor_protocol::ICompositorProtocol;
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_request::{
     CompositorOperationVO, CompositorRequestVO, ProgressCallback,
@@ -27,10 +23,6 @@ use crate::taxonomy_compositor_vo::CompositedSceneVO;
 /// Plan one PSD into a run-static EffectCraft project (`.ecproj`).
 pub struct CompositorOrchestrator {
     capability: Arc<dyn ICompositorProtocol>,
-    effectcraft_setup: Arc<dyn ICompositorEffectcraftSetupProtocol>,
-    effectcraft_importer: Arc<dyn ICompositorEffectcraftImporterProtocol>,
-    effectcraft_timeline: Arc<dyn ICompositorEffectcraftTimelineProtocol>,
-    effectcraft_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
 }
 
 // ─── Block 2: Module Contract ────────────────────────────────────────────────
@@ -95,15 +87,9 @@ impl CompositorOrchestrator {
     #[must_use]
     pub fn new(
         capability: Arc<dyn ICompositorProtocol>,
-        dependencies: &CompositorDependencies,
+        _dependencies: &CompositorDependencies,
     ) -> Self {
-        Self {
-            capability,
-            effectcraft_setup: Arc::clone(&dependencies.effectcraft_setup),
-            effectcraft_importer: Arc::clone(&dependencies.effectcraft_importer),
-            effectcraft_timeline: Arc::clone(&dependencies.effectcraft_timeline),
-            effectcraft_camera: Arc::clone(&dependencies.effectcraft_camera),
-        }
+        Self { capability }
     }
 
     /// Return whether the pipeline currently processes a video.
@@ -144,29 +130,5 @@ impl CompositorOrchestrator {
     ) -> Result<CompositedSceneVO, CompositorDomainError> {
         self.capability
             .prepare_scene(psd_path, work_dir, background, effectcraft_transport)
-    }
-
-    /// Return the EffectCraft setup capability.
-    #[must_use]
-    pub fn effectcraft_setup(&self) -> &Arc<dyn ICompositorEffectcraftSetupProtocol> {
-        &self.effectcraft_setup
-    }
-
-    /// Return the EffectCraft importer capability.
-    #[must_use]
-    pub fn effectcraft_importer(&self) -> &Arc<dyn ICompositorEffectcraftImporterProtocol> {
-        &self.effectcraft_importer
-    }
-
-    /// Return the EffectCraft timeline capability.
-    #[must_use]
-    pub fn effectcraft_timeline(&self) -> &Arc<dyn ICompositorEffectcraftTimelineProtocol> {
-        &self.effectcraft_timeline
-    }
-
-    /// Return the EffectCraft camera capability.
-    #[must_use]
-    pub fn effectcraft_camera(&self) -> &Arc<dyn ICompositorEffectcraftCameraProtocol> {
-        &self.effectcraft_camera
     }
 }
