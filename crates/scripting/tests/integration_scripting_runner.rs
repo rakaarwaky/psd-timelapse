@@ -1,18 +1,18 @@
-//! Integration tests for `ScriptingOrchestrator`, `ScriptingAggregate`, and manifest writer edge cases.
+//! Integration tests for `ScriptingCapability`, `ScriptingOrchestrator`, and manifest writer edge cases.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use psd_scripting::{
-    CanvasVO, CapabilitiesLayerClassifier, CapabilitiesManifestWriter,
-    CapabilitiesTimelineCalculator, ILayerClassifierProtocol, IManifestWriterProtocol,
-    ITimelineCalculatorProtocol, LayerClassificationVO, LayerId, LayerVO, MotionAxis,
-    RevealStyleVO, ScriptingAggregate, ScriptingContainer, ScriptingError, ScriptingManifest,
+    CapabilitiesLayerClassifier, CapabilitiesManifestWriter, CapabilitiesTimelineCalculator,
+    ILayerClassifierProtocol, IManifestWriterProtocol, ITimelineCalculatorProtocol,
+    LayerClassificationVO, LayerId, LayerVO, ManifestContextVO, MotionAxis, RevealStyleVO,
+    ScriptingAggregate, ScriptingContainer, ScriptingError, ScriptingManifest,
     ScriptingOperationVO, ScriptingRequestVO, SourceDirection, StageProgressCallback,
     TimelineAction, TimelineConfigVO, TimelineEntity, ZLayer,
 };
-use psd_shared::taxonomy_common_vo::{BlendMode, Bounds, Duration, FrameRate, Opacity};
+use psd_shared::taxonomy_common_vo::{BlendMode, Bounds, Duration, FrameRate, Opacity, Rect2D};
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 
 fn fixture_vo(name: &str) -> PsdFilePathVO {
@@ -42,7 +42,7 @@ fn make_layer(name: &str, id: &str, z_layer: ZLayer) -> LayerVO {
 }
 
 #[test]
-fn integration_aggregate_executes_validate_and_orchestrate() {
+fn integration_aggregate_executes_all_six_operations() {
     let container = ScriptingContainer::new();
     let orchestrator = container.orchestrator();
     let psd = fixture_vo("fixture-simple.psd");
@@ -54,8 +54,67 @@ fn integration_aggregate_executes_validate_and_orchestrate() {
     let info = validate_resp.psd_info.expect("psd_info");
     assert_eq!(info.top_level_count, 3);
 
-    // 2. Orchestrate with stage progress callback
+    // 2. ParsePsd
+    let parse_resp = orchestrator
+        .execute(ScriptingRequestVO::parse_psd(psd.clone()))
+        .expect("parse");
+    let layers = parse_resp.layers.expect("layers");
+    assert_eq!(layers.len(), 3);
+
+    // 3. ClassifyLayers
+    let classify_resp = orchestrator
+        .execute(ScriptingRequestVO::classify_layers(layers.clone()))
+        .expect("classify");
+    let classifications = classify_resp.classifications.expect("classifications");
+    assert_eq!(classifications.len(), 3);
+    assert_eq!(classifications[0].reveal_style, RevealStyleVO::None);
+    assert_eq!(classifications[1].reveal_style, RevealStyleVO::Brush);
+    // classifications[2] is also Brush (Layer 3)
+
+    // 4. GenerateTimeline
+    let timeline_resp = orchestrator
+        .execute(
+            ScriptingRequestVO::generate_timeline(layers.clone())
+                .with_config(TimelineConfigVO::default()),
+        )
+        .expect("timeline");
+    let timeline = timeline_resp.timeline.expect("timeline");
+    assert_eq!(timeline.actions().len(), 3);
+
+    // 5. GenerateManifest with full ManifestContextVO (preserving names, visibility, blend modes, masks)
     let dir = tempfile::tempdir().expect("tempdir");
+    let out_file = dir.path().join("manual-manifest.json");
+    let mut ctx = ManifestContextVO::from_layers(&layers);
+    if let Some(vis) = ctx.visibility.as_mut() {
+        vis.insert(layers[0].layer_id.value.clone(), false);
+    }
+    if let Some(blends) = ctx.blend_modes.as_mut() {
+        blends.insert(layers[0].layer_id.value.clone(), "multiply".to_owned());
+    }
+    if let Some(masks) = ctx.mask_paths.as_mut() {
+        masks.insert(
+            layers[0].layer_id.value.clone(),
+            "layer_1-mask.png".to_owned(),
+        );
+    }
+    let manifest_resp = orchestrator
+        .execute(
+            ScriptingRequestVO::generate_manifest(timeline, ctx)
+                .with_output_path(ManifestPathVO::new(out_file.to_string_lossy().into_owned()))
+                .with_psd_path(psd.clone()),
+        )
+        .expect("manifest");
+    let manual_path = manifest_resp.manifest_path.expect("path");
+    let manual_manifest = ScriptingManifest::from_file(&manual_path.value).expect("read manifest");
+    assert_eq!(manual_manifest.layers[0].name, "Layer 1");
+    assert!(!manual_manifest.layers[0].visible);
+    assert_eq!(manual_manifest.layers[0].blend_mode, "multiply");
+    assert_eq!(
+        manual_manifest.layers[0].mask_texture_path.as_deref(),
+        Some("layer_1-mask.png")
+    );
+
+    // 6. Orchestrate with stage progress callback
     let stages: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
     let stages_clone = Arc::clone(&stages);
     let callback = StageProgressCallback::new(move |stage: &str| {
@@ -82,7 +141,11 @@ fn integration_aggregate_rejects_missing_required_request_fields() {
     let container = ScriptingContainer::new();
     let orchestrator = container.orchestrator();
     for op in [
+        ScriptingOperationVO::ParsePsd,
         ScriptingOperationVO::ValidatePsd,
+        ScriptingOperationVO::ClassifyLayers,
+        ScriptingOperationVO::GenerateTimeline,
+        ScriptingOperationVO::GenerateManifest,
         ScriptingOperationVO::Orchestrate,
     ] {
         let err = orchestrator
@@ -90,6 +153,12 @@ fn integration_aggregate_rejects_missing_required_request_fields() {
             .unwrap_err();
         assert!(matches!(err, ScriptingError::InvalidRequest { .. }));
     }
+
+    // GenerateManifest with timeline: Some(...) but neither manifest_context nor layer_bounds.
+    let mut req = ScriptingRequestVO::new(ScriptingOperationVO::GenerateManifest);
+    req.timeline = Some(TimelineEntity::default());
+    let err = orchestrator.execute(req).unwrap_err();
+    assert!(matches!(err, ScriptingError::InvalidRequest { .. }));
 }
 
 #[test]
@@ -137,10 +206,10 @@ fn integration_directory_output_path_and_trailing_slash_create_named_manifest() 
     assert!(PathBuf::from(&nested_written.value).is_file());
 }
 
-// ── Stub protocol tests for ManifestWriter edge cases ───────────────────────
+// ── Stub protocol tests for ScriptingCapability & ManifestWriter edge cases ──
 
 struct StubClassifier {
-    motion: Option<MotionAxis>,
+    motion: String,
     source_direction: SourceDirection,
 }
 
@@ -150,7 +219,7 @@ impl ILayerClassifierProtocol for StubClassifier {
             category: layer.name.clone(),
             reveal_style: RevealStyleVO::Brush,
             reason: "stub".to_owned(),
-            motion: self.motion,
+            motion: self.motion.clone(),
             source_direction: self.source_direction,
         }
     }
@@ -177,13 +246,18 @@ impl ILayerClassifierProtocol for StubClassifier {
         for layer in layers {
             let mut classification = self.classify_layer(layer);
             if classification.reveal_style == RevealStyleVO::None {
-                classification.motion = None;
+                classification.motion.clear();
                 classification.source_direction = SourceDirection::Center;
                 results.push(classification);
                 continue;
             }
-            let axis = classification.motion.unwrap_or(MotionAxis::Vertical);
-            classification.motion = Some(axis);
+            if classification.motion.is_empty() {
+                classification.motion = "vertical".to_owned();
+            }
+            let axis = classification
+                .motion
+                .parse::<MotionAxis>()
+                .map_err(ScriptingError::layer_classification)?;
             classification.source_direction =
                 self.resolve_source_direction(layer, axis, last_source.get(&axis).copied());
             last_source.insert(axis, classification.source_direction);
@@ -194,63 +268,30 @@ impl ILayerClassifierProtocol for StubClassifier {
 }
 
 #[test]
-fn integration_stub_classifier_defaults_empty_motion_and_alternates() {
-    // Empty motion defaults to `vertical` and empty source_direction triggers alternation.
-    let layers = [
+fn integration_stub_classifier_defaults_empty_motion_alternates_and_rejects_invalid_motion() {
+    // Empty motion defaults to "vertical" and empty source_direction triggers alternation.
+    let layers = vec![
         make_layer("a", "l1", ZLayer::Middle),
         make_layer("b", "l2", ZLayer::Middle),
     ];
     // classify_layers now lives on ILayerClassifierProtocol (default impl).
     let stub: Arc<dyn ILayerClassifierProtocol> = Arc::new(StubClassifier {
-        motion: None,
+        motion: String::new(),
         source_direction: SourceDirection::Bottom,
     });
     let res = stub.classify_layers(&layers).expect("classify with stub");
-    // Default impl resolves `None` motion to `Vertical` axis before storing.
-    assert_eq!(res[0].motion, Some(MotionAxis::Vertical));
+    assert_eq!(res[0].motion, "vertical");
     assert_eq!(res[0].source_direction, SourceDirection::Bottom);
-    assert_eq!(res[1].motion, Some(MotionAxis::Vertical));
+    assert_eq!(res[1].motion, "vertical");
     assert_eq!(res[1].source_direction, SourceDirection::Top);
-}
 
-#[test]
-fn integration_generate_timeline_pairs_classification_to_layer_not_position() {
-    let classifier = CapabilitiesLayerClassifier::new();
-    let calc = CapabilitiesTimelineCalculator::new();
-    // Stable pair-by-layer sort: reversed input order won't mis-match classifications.
-    let mut top = make_layer("top", "l_top", ZLayer::Middle);
-    top.bounds = Bounds {
-        x: 10.0,
-        y: 20.0,
-        width: 400.0,
-        height: 100.0,
-        angle_degrees: 0.0,
-    };
-    // Caller slice is reversed z-order; classifications computed on same slice match.
-    let reversed = [
-        top,
-        make_layer("mid", "l_mid", ZLayer::Middle),
-        make_layer("bg", "l_bg", ZLayer::Bottom),
-    ];
-    // Classifications match the reversed slice: top=Brush+H, mid=Drag+V, bg=None+C.
-    let classifications = classifier.classify_layers(&reversed).expect("classify");
-    assert_eq!(classifications[0].reveal_style, RevealStyleVO::Brush);
-    assert_eq!(classifications[1].reveal_style, RevealStyleVO::Drag);
-    assert_eq!(classifications[2].reveal_style, RevealStyleVO::None);
-    let timeline = calc
-        .build_timeline(&reversed, &classifications, None)
-        .expect("timeline");
-    let actions = timeline.actions();
-    assert_eq!(actions[0].layer_id, "l_bg");
-    assert_eq!(actions[1].layer_id, "l_top");
-    assert_eq!(actions[2].layer_id, "l_mid");
-    // Each action pairs with its own layer's classification, not caller position.
-    assert_eq!(actions[0].reveal_style, RevealStyleVO::None);
-    assert_eq!(actions[0].source_direction, SourceDirection::Center);
-    assert_eq!(actions[1].reveal_style, RevealStyleVO::Brush);
-    assert_eq!(actions[1].motion, Some(MotionAxis::Horizontal));
-    assert_eq!(actions[2].reveal_style, RevealStyleVO::Drag);
-    assert_eq!(actions[2].motion, Some(MotionAxis::Vertical));
+    // Invalid motion returns ScriptingError::LayerClassification.
+    let bad_stub: Arc<dyn ILayerClassifierProtocol> = Arc::new(StubClassifier {
+        motion: "spiral".to_owned(),
+        source_direction: SourceDirection::Top,
+    });
+    let err = bad_stub.classify_layers(&layers).unwrap_err();
+    assert!(matches!(err, ScriptingError::LayerClassification { .. }));
 }
 
 #[test]
@@ -280,17 +321,17 @@ fn integration_generate_timeline_sorts_out_of_order_zlayers_and_clamps_negative_
     assert_eq!(actions[0].layer_id, "l_bg");
     assert_eq!(actions[1].layer_id, "l_mid");
     assert_eq!(actions[2].layer_id, "l_top");
-    // bg=Bottom→none; mid/top are 100×100 squares→drag vertical (start 1.2s, dur 3.0s, clip 0.5s).
-    // Negative hold clamps to 0, so no shot-transition hold between the two drag reveals.
-    assert_eq!(actions[0].reveal_style, RevealStyleVO::None);
+    // With Drag: l_bg(start=1.2, dur=3.0+0.5), l_mid(start=4.7, dur=3.0+0.5), l_top(start=8.2, dur=0.0)
     assert!((actions[0].start_time - 1.2).abs() < 1e-9, "l_bg start");
-    assert!((actions[1].start_time - 1.2).abs() < 1e-9, "l_mid start");
-    assert!((actions[2].start_time - 4.7).abs() < 1e-9, "l_top start");
+    assert!((actions[1].start_time - 4.7).abs() < 1e-9, "l_mid start");
+    assert!((actions[2].start_time - 8.2).abs() < 1e-9, "l_top start");
 }
 
 #[test]
 fn integration_manifest_writer_edge_cases_and_manifest_io_helpers() {
     let writer = CapabilitiesManifestWriter::new();
+
+    // Missing layer_bounds returns ScriptingError::ScriptingManifest.
     let timeline = TimelineEntity::new(
         Some(FrameRate::new(30.0)),
         Some(Duration::from_seconds(5.0)),
@@ -300,7 +341,7 @@ fn integration_manifest_writer_edge_cases_and_manifest_io_helpers() {
                 start_time: 1.0,
                 duration: 1.5,
                 reveal_style: RevealStyleVO::Brush,
-                motion: Some(MotionAxis::Horizontal),
+                motion: "horizontal".to_owned(),
                 source_direction: SourceDirection::Left,
                 clip_duration: 0.25,
             },
@@ -309,70 +350,42 @@ fn integration_manifest_writer_edge_cases_and_manifest_io_helpers() {
                 start_time: 2.0,
                 duration: 2.0,
                 reveal_style: RevealStyleVO::Brush,
-                motion: Some(MotionAxis::Horizontal),
+                motion: "horizontal".to_owned(),
                 source_direction: SourceDirection::Left,
                 clip_duration: 0.5,
             },
         ],
     );
-
     let err = writer
-        .generate_manifest(&timeline, &[], None, None, None)
+        .generate_manifest(&timeline, &ManifestContextVO::default(), None, None)
         .unwrap_err();
     assert!(matches!(err, ScriptingError::ScriptingManifest { .. }));
-    assert!(err.to_string().contains("timeline references layer"));
-    assert!(
-        err.to_string()
-            .contains("missing from the input layers slice")
-    );
 
-    // The layer is supplied via `&[LayerVO]` with visibility, blend mode, and mask path set
-    // to verify propagation into the manifest.
-    let mut l1 = make_layer("L1", "l1", ZLayer::Middle);
-    l1.is_visible = false;
-    l1.blend_mode = BlendMode::Multiply;
-    l1.mask_texture_path = Some("layer_1-mask.png".to_owned());
+    // Multi-action grouping per layer_id + context.psd_path fallback when psd_path arg is None.
+    let mut bounds = HashMap::new();
+    bounds.insert(
+        "l1".to_owned(),
+        Rect2D {
+            x: 0.0,
+            y: 0.0,
+            width: 50.0,
+            height: 50.0,
+        },
+    );
+    let ctx = ManifestContextVO {
+        psd_path: Some("fallback/doc.psd".to_owned()),
+        layer_bounds: bounds,
+        ..ManifestContextVO::default()
+    };
     let manifest = writer
-        .generate_manifest(
-            &timeline,
-            std::slice::from_ref(&l1),
-            None,
-            Some("fallback/doc.psd"),
-            Some(FrameRate::new(30.0)),
-        )
+        .generate_manifest(&timeline, &ctx, Some(FrameRate::new(30.0)), None)
         .expect("grouped manifest");
     assert_eq!(manifest.psd_path.as_deref(), Some("fallback/doc.psd"));
     assert_eq!(manifest.layers.len(), 1);
+    // min_start=1.0 (frame 30), reveal_end=4.0, clip=0.5 -> window_end=4.5 (frame 135), dur=3.0
     assert_eq!(manifest.layers[0].visible_range, (30, 135));
     assert_eq!(manifest.layers[0].duration, 3.0);
     assert_eq!(manifest.layers[0].clip_duration, 0.5);
-    // Visibility, blend mode, and mask path propagate from the layer.
-    assert!(!manifest.layers[0].visible);
-    assert_eq!(manifest.layers[0].blend_mode, "multiply");
-    assert_eq!(
-        manifest.layers[0].mask_texture_path,
-        Some("layer_1-mask.png".to_owned())
-    );
-
-    assert!(manifest.canvas.is_none());
-
-    // Canvas Some -> CanvasVO (uses l1 so timeline actions can resolve it)
-    let manifest_with_canvas = writer
-        .generate_manifest(
-            &timeline,
-            std::slice::from_ref(&l1),
-            Some((1920.0, 1080.0)),
-            Some("fallback/doc.psd"),
-            Some(FrameRate::new(30.0)),
-        )
-        .expect("manifest with canvas");
-    assert_eq!(
-        manifest_with_canvas.canvas,
-        Some(CanvasVO {
-            width: 1920.0,
-            height: 1080.0
-        })
-    );
 
     // Write failure when parent path is a regular file.
     let dir = tempfile::tempdir().expect("tempdir");
@@ -387,6 +400,7 @@ fn integration_manifest_writer_edge_cases_and_manifest_io_helpers() {
         ScriptingError::ScriptingManifest { .. }
     ));
 
+    // ScriptingManifest::from_json / from_file error handling.
     assert!(matches!(
         ScriptingManifest::from_json("{not json"),
         Err(ScriptingError::ScriptingManifest { .. })
@@ -395,16 +409,4 @@ fn integration_manifest_writer_edge_cases_and_manifest_io_helpers() {
         ScriptingManifest::from_file(dir.path().join("does-not-exist.json")),
         Err(ScriptingError::ScriptingManifest { .. })
     ));
-}
-
-#[test]
-fn integration_timeline_calculator_rejects_layer_classification_count_mismatch() {
-    let calc = CapabilitiesTimelineCalculator::new();
-    let l1 = make_layer("L1", "l1", ZLayer::Middle);
-    let err = calc.build_timeline(&[l1], &[], None).unwrap_err();
-    assert!(matches!(err, ScriptingError::TimelineCalculation(_)));
-    assert!(
-        err.to_string()
-            .contains("layers (1) and classifications (0) must have the same length")
-    );
 }

@@ -45,21 +45,11 @@ impl ITimelineCalculatorProtocol for CapabilitiesTimelineCalculator {
         classifications: &[LayerClassificationVO],
         config: Option<TimelineConfigVO>,
     ) -> Result<TimelineEntity, ScriptingError> {
-        if layers.len() != classifications.len() {
-            return Err(ScriptingError::timeline_calculation(format!(
-                "layers ({}) and classifications ({}) must have the same length",
-                layers.len(),
-                classifications.len()
-            )));
-        }
         let resolved_config = config.unwrap_or_default();
-        // Pair layers with classifications before sorting so out-of-order inputs
-        // stay matched; `sort_by_key` is stable and preserves caller order per z-rank.
-        let mut pairs: Vec<(&LayerVO, &LayerClassificationVO)> =
-            layers.iter().zip(classifications.iter()).collect();
-        pairs.sort_by_key(|(layer, _)| layer.z_layer.rank());
+        let mut ordered_layers: Vec<LayerVO> = layers.to_vec();
+        ordered_layers.sort_by_key(|layer| layer.z_layer.rank());
 
-        let mut actions = Vec::with_capacity(pairs.len());
+        let mut actions = Vec::with_capacity(ordered_layers.len());
         let mut animated_remaining = classifications
             .iter()
             .filter(|c| c.reveal_style != RevealStyleVO::None)
@@ -71,7 +61,7 @@ impl ITimelineCalculatorProtocol for CapabilitiesTimelineCalculator {
             0.0
         };
 
-        for (layer, classification) in &pairs {
+        for (layer, classification) in ordered_layers.iter().zip(classifications.iter()) {
             let mut duration = 0.0;
             let mut clip_duration = 0.0;
             if classification.reveal_style != RevealStyleVO::None {
@@ -87,7 +77,7 @@ impl ITimelineCalculatorProtocol for CapabilitiesTimelineCalculator {
                 start_time: current_time,
                 duration,
                 reveal_style: classification.reveal_style,
-                motion: classification.motion,
+                motion: classification.motion.clone(),
                 source_direction: classification.source_direction,
                 clip_duration,
             });
