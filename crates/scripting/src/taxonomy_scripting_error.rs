@@ -22,10 +22,6 @@ pub enum ScriptingError {
     #[error("layer classification error: {0}")]
     LayerClassification(ErrorMessage),
 
-    /// Sequential timing could not be calculated for the given layers/classifications.
-    #[error("timeline calculation error: {0}")]
-    TimelineCalculation(ErrorMessage),
-
     /// Serializing or writing a Scripting manifest failed.
     #[error("scripting manifest error: {0}")]
     ScriptingManifest(ErrorMessage),
@@ -58,12 +54,6 @@ impl ScriptingError {
     #[must_use]
     pub fn layer_classification(message: impl Into<ErrorMessage>) -> Self {
         Self::LayerClassification(message.into())
-    }
-
-    /// Construct a `TimelineCalculation` error.
-    #[must_use]
-    pub fn timeline_calculation(message: impl Into<ErrorMessage>) -> Self {
-        Self::TimelineCalculation(message.into())
     }
 
     /// Construct a `ScriptingManifest` error.

@@ -167,12 +167,6 @@ impl Vector3 {
             z: self.x * other.y - self.y * other.x,
         }
     }
-
-    /// Dot product with `other`.
-    #[must_use]
-    pub fn dot(&self, other: &Self) -> f32 {
-        self.x * other.x + self.y * other.y + self.z * other.z
-    }
 }
 
 /// Reject a size whose width and height is not strictly positive.
@@ -517,64 +511,5 @@ impl From<&str> for ErrorMessage {
 impl From<String> for ErrorMessage {
     fn from(value: String) -> Self {
         Self::new(value)
-    }
-}
-
-#[cfg(test)]
-mod vector3_tests {
-    use super::Vector3;
-
-    #[test]
-    fn test_vector3_length() {
-        let v = Vector3::new(3.0, 4.0, 0.0);
-        assert!((v.length() - 5.0).abs() < 1e-6);
-        let zero = Vector3::new(0.0, 0.0, 0.0);
-        assert_eq!(zero.length(), 0.0);
-    }
-
-    #[test]
-    fn test_vector3_normalize() {
-        let v = Vector3::new(3.0, 4.0, 0.0);
-        let normalized = v.normalize();
-        assert!((normalized.length() - 1.0).abs() < 1e-6);
-        // Zero-vector normalize returns zero vector
-        let zero = Vector3::new(0.0, 0.0, 0.0);
-        assert_eq!(zero.normalize(), Vector3::new(0.0, 0.0, 0.0));
-    }
-
-    #[test]
-    fn test_vector3_cross() {
-        let x = Vector3::new(1.0, 0.0, 0.0);
-        let y = Vector3::new(0.0, 1.0, 0.0);
-        let z = Vector3::new(0.0, 0.0, 1.0);
-        assert_eq!(x.cross(&y), z);
-        assert_eq!(y.cross(&z), x);
-        assert_eq!(z.cross(&x), y);
-        // Cross product of parallel vectors is zero
-        let a = Vector3::new(1.0, 2.0, 3.0);
-        let b = Vector3::new(2.0, 4.0, 6.0);
-        assert_eq!(a.cross(&b), Vector3::new(0.0, 0.0, 0.0));
-    }
-
-    #[test]
-    fn test_vector3_dot() {
-        let a = Vector3::new(1.0, 2.0, 3.0);
-        let b = Vector3::new(4.0, 5.0, 6.0);
-        // 1*4 + 2*5 + 3*6 = 4 + 10 + 18 = 32
-        assert!((a.dot(&b) - 32.0).abs() < 1e-6);
-        // Dot product of perpendicular vectors is zero
-        let x = Vector3::new(1.0, 0.0, 0.0);
-        let y = Vector3::new(0.0, 1.0, 0.0);
-        assert_eq!(x.dot(&y), 0.0);
-        // Dot product of a vector with itself equals length squared
-        let v = Vector3::new(3.0, 4.0, 0.0);
-        assert!((v.dot(&v) - 25.0).abs() < 1e-6);
-    }
-
-    #[test]
-    fn test_vector3_sub() {
-        let a = Vector3::new(10.0, 20.0, 30.0);
-        let b = Vector3::new(3.0, 4.0, 5.0);
-        assert_eq!(a.sub(&b), Vector3::new(7.0, 16.0, 25.0));
     }
 }

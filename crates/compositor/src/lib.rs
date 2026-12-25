@@ -35,11 +35,8 @@ pub use capabilities_compositor_effectcraft_session::{EffectcraftSession, Effect
 pub use capabilities_compositor_runner::CompositorCapability;
 pub use contract_compositor_aggregate::{CompositorAggregate, CompositorDependencies};
 pub use contract_compositor_protocol::{
-    ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftCameraProtocol,
-    ICompositorEffectcraftDragKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
     ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSessionDriveProtocol,
-    ICompositorEffectcraftSessionProtocol, ICompositorEffectcraftSetupProtocol,
-    ICompositorEffectcraftTimelineProtocol, ICompositorProtocol,
+    ICompositorEffectcraftSessionProtocol, ICompositorProtocol,
 };
 pub use utility_effectcraft_transport::build_mcp_request_line;
 

@@ -12,14 +12,13 @@ use crate::contract_compositor_protocol::{
     ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSessionDriveProtocol,
     ICompositorEffectcraftSessionProtocol,
 };
-use crate::taxonomy_compositor_constant::BRUSH_ASSET_SIZE_PX;
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{EffectcraftKeyframes, SessionPreparationParams};
 use crate::utility_effectcraft_runner::{
     bind_fake_manifest_layer_fallback, bind_manifest_layer_by_name, clean_imported_layer_name,
     layer_manifest_key, mask_reveal_config_for_layer, parse_effectcraft_layer_id,
-    session_apply_camera_manifest, session_apply_drag_manifest, session_apply_scalar_keyframe,
-    session_apply_vec3_keyframe, session_comp_new_params, session_timing_params,
+    session_apply_brush_manifest, session_apply_camera_manifest, session_apply_drag_manifest,
+    session_comp_new_params, session_timing_params,
 };
 use crate::utility_fit_transform::compute_psd_fit_transform;
 
@@ -262,107 +261,42 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
             (fit_scale, offset_x, offset_y),
         )?;
         if brush_manifest_path.is_file() {
-            let brush_layers = EffectcraftKeyframes::parse_brush_manifest(brush_manifest_path)?;
-            let brush_layer_vo = session.import_brush_overlay()?;
-            let brush_layer_id: u32 = brush_layer_vo.value.parse().map_err(|e| {
-                CompositorDomainError::Validation(format!(
-                    "invalid brush layer id '{}': {e}",
-                    brush_layer_vo.value
-                ))
-            })?;
-            for brush_layer in &brush_layers {
-                if brush_layer.motion_keyframes.is_empty() && brush_layer.brush_keyframes.is_empty()
-                {
+            let layers = EffectcraftKeyframes::parse_brush_manifest(brush_manifest_path)?;
+            let configs: Vec<_> = layers
+                .iter()
+                .map(|l| {
+                    mask_reveal_config_for_layer(
+                        &l.layer_id,
+                        manifest_layers,
+                        &l.motion_keyframes,
+                        fps_f64,
+                        (fit_scale, offset_x, offset_y),
+                    )
+                })
+                .collect();
+            let cross_axes: std::collections::HashMap<String, f64> = layers
+                .iter()
+                .zip(configs.iter())
+                .map(|(l, c)| (l.layer_id.clone(), c.cross_axis_size))
+                .collect();
+            session_apply_brush_manifest(
+                session,
+                &layers,
+                fps_f64,
+                (fit_scale, offset_x, offset_y),
+                &cross_axes,
+            )?;
+            for (l, c) in layers.iter().zip(configs.iter()) {
+                if l.motion_keyframes.is_empty() {
                     continue;
                 }
-                for mk in &brush_layer.motion_keyframes {
-                    let time = mk.frame as f64 / fps_f64;
-                    session_apply_vec3_keyframe(
-                        session,
-                        brush_layer_id,
-                        "transform/position",
-                        time,
-                        [
-                            offset_x + mk.x * fit_scale,
-                            offset_y + mk.y * fit_scale,
-                            0.0,
-                        ],
-                    )?;
-                }
-                if brush_layer.brush_keyframes.is_empty()
-                    && !brush_layer.motion_keyframes.is_empty()
-                {
-                    // Set a design-sized default ring scale at t=0.
-                    let layer_cross = mask_reveal_config_for_layer(
-                        &brush_layer.layer_id,
-                        manifest_layers,
-                        &brush_layer.motion_keyframes,
-                        fps_f64,
-                        (fit_scale, offset_x, offset_y),
-                    )
-                    .cross_axis_size;
-                    let scale = layer_cross / BRUSH_ASSET_SIZE_PX * 100.0;
-                    session_apply_vec3_keyframe(
-                        session,
-                        brush_layer_id,
-                        "transform/scale",
-                        0.0,
-                        [scale, scale, 100.0],
-                    )?;
-                }
-                for bk in &brush_layer.brush_keyframes {
-                    let time = bk.frame as f64 / fps_f64;
-                    // Design-scalable ring: the layer's cross-axis (perpendicular
-                    // dimension in comp px) sets the base ring width; bk.size
-                    // (PSD stroke size, ≈ 10–22) modulates it as a ratio around
-                    // the base-10 value, so a larger design → larger brush.
-                    let layer_cross = mask_reveal_config_for_layer(
-                        &brush_layer.layer_id,
-                        manifest_layers,
-                        &brush_layer.motion_keyframes,
-                        fps_f64,
-                        (fit_scale, offset_x, offset_y),
-                    )
-                    .cross_axis_size;
-                    let size_ratio = bk.size / 10.0;
-                    let cross = layer_cross * size_ratio;
-                    let scale = cross / BRUSH_ASSET_SIZE_PX * 100.0;
-                    session_apply_vec3_keyframe(
-                        session,
-                        brush_layer_id,
-                        "transform/scale",
-                        time,
-                        [scale, scale, 100.0],
-                    )?;
-                    session_apply_scalar_keyframe(
-                        session,
-                        brush_layer_id,
-                        "transform/opacity",
-                        time,
-                        bk.opacity * 100.0,
-                    )?;
-                }
-                if !brush_layer.motion_keyframes.is_empty() {
-                    let Some(&ec_layer_id) = layer_mapping.get(&brush_layer.layer_id) else {
-                        tracing::warn!(
-                            "brush layer '{}' missing from layer_mapping; skipping mask reveal",
-                            brush_layer.layer_id
-                        );
-                        continue;
-                    };
-                    let reveal_config = mask_reveal_config_for_layer(
-                        &brush_layer.layer_id,
-                        manifest_layers,
-                        &brush_layer.motion_keyframes,
-                        fps_f64,
-                        (fit_scale, offset_x, offset_y),
-                    );
+                if let Some(&ec_layer_id) = layer_mapping.get(&l.layer_id) {
                     mask_reveal.apply_mask_reveal_session(
                         session,
                         &ec_layer_id.to_string(),
-                        &brush_layer.motion_keyframes,
-                        &brush_layer.brush_keyframes,
-                        &reveal_config,
+                        &l.motion_keyframes,
+                        &l.brush_keyframes,
+                        c,
                     )?;
                 }
             }
