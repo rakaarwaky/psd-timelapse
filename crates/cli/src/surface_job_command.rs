@@ -1,8 +1,7 @@
 //! `psd-cli` — Job command surface for the CLI.
 //!
 //! AES406 Smart surface: maps CLI args to `JobRequestVO`, delegates to
-//! the job aggregate, renders structured results to stdout and errors to
-//! stderr. No business logic.
+//! the job aggregate, renders results to stderr. No business logic.
 
 use psd_job::{
     JobContainer, taxonomy_job_request::JobRequestVO, taxonomy_job_response::JobResponseVO,
@@ -13,10 +12,7 @@ use uuid::Uuid;
 
 use crate::taxonomy_cli_error::CliError;
 
-/// Run the `job` subcommand tree and render structured results to stdout.
-///
-/// Errors go to stderr; structured output (job created / list / status /
-/// cancel / rendered) goes to stdout (DS-CLI-002, DS-CLI-005).
+/// Run the `job` subcommand tree and render results to stderr.
 ///
 /// Returns 0 on success, 1 on failure.
 #[must_use]
@@ -55,6 +51,8 @@ pub fn run_job(args: &[String]) -> i32 {
 }
 
 /// Render a `JobResponseVO` to stdout (human-readable, no parsing).
+///
+/// Structured output goes to stdout (DS-CLI-002, DS-CLI-005); errors go to stderr.
 fn render_response(response: JobResponseVO) {
     match response {
         JobResponseVO::RunCreated(run) => {
@@ -88,7 +86,7 @@ fn render_response(response: JobResponseVO) {
         JobResponseVO::JobStatus(progress) => {
             // Per DS-CLI-005: job status must emit only `job <id>  stage=<stage>  progress=<N>%`
             // — no trailing annotation/message. Always omit the optional message field.
-            eprintln!(
+            println!(
                 "job {}  stage={}  progress={}%",
                 progress.job_id, progress.stage.0, progress.percent
             );

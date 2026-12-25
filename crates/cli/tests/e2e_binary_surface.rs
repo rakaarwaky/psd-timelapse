@@ -676,16 +676,8 @@ fn job_status_reports_live_rendering_progress_during_encode() {
             .args(["job", "status", &job_id])
             .output()
             .expect("poll status");
-<<<<<<< HEAD
         let status_stdout = String::from_utf8_lossy(&status_out.stdout);
-        if status_stdout.contains("stage=rendering")
-            && status_stdout.contains("progress=54%")
-            && status_stdout.contains("50/100 frames")
-        {
-=======
-        let status_err = String::from_utf8_lossy(&status_out.stderr);
-        if status_err.contains("stage=rendering") && status_err.contains("progress=54%") {
->>>>>>> origin/main
+        if status_stdout.contains("stage=rendering") && status_stdout.contains("progress=54%") {
             saw_rendering = true;
             break;
         }
