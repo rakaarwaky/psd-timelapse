@@ -8,8 +8,8 @@
 use std::sync::{Arc, Mutex};
 
 use psd_animator::build_animator_orchestrator;
-use psd_compositor::{CompositorOperationVO, CompositorRequestVO};
 use psd_compositor::{CompositorContainer, ProgressCallback};
+use psd_compositor::{CompositorOperationVO, CompositorRequestVO};
 use psd_scripting::build_scripting_orchestrator;
 use psd_scripting::{
     CapabilitiesLayerClassifier, CapabilitiesManifestWriter, CapabilitiesPsdAdapter,
