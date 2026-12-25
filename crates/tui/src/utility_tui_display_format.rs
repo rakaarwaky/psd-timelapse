@@ -56,9 +56,10 @@ pub fn display_path(path: &str, max_chars: usize) -> String {
 /// File-name portion of a path, falling back to the whole path.
 #[must_use]
 pub fn file_label(path: &str) -> String {
-    Path::new(path)
-        .file_name()
-        .map_or_else(|| path.to_string(), |name| name.to_string_lossy().into_owned())
+    Path::new(path).file_name().map_or_else(
+        || path.to_string(),
+        |name| name.to_string_lossy().into_owned(),
+    )
 }
 
 /// Split `input` at the cursor: text before, the char under the cursor, text after.

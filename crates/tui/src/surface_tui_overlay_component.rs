@@ -50,7 +50,10 @@ pub fn draw_overlay(frame: &mut Frame, area: Rect, state: &InteractiveTuiState) 
 
 /// New job dialog body: the path input with a block cursor, plus feedback.
 fn new_job_lines(state: &InteractiveTuiState, overlay: &NewJobOverlay) -> Vec<Line<'static>> {
-    let mut body = vec![Line::styled("PSD path", dim(state)), input_line(state, overlay)];
+    let mut body = vec![
+        Line::styled("PSD path", dim(state)),
+        input_line(state, overlay),
+    ];
     body.push(Line::raw(""));
     body.push(match &overlay.error {
         Some(err) => Line::styled(
@@ -72,10 +75,7 @@ fn new_job_lines(state: &InteractiveTuiState, overlay: &NewJobOverlay) -> Vec<Li
 /// The typed path with the character under the cursor highlighted.
 fn input_line(state: &InteractiveTuiState, overlay: &NewJobOverlay) -> Line<'static> {
     let (before, at, after) = split_at_cursor(&overlay.input, overlay.cursor);
-    let mut spans = vec![
-        Span::styled("› ", accent(state)),
-        Span::raw(before),
-    ];
+    let mut spans = vec![Span::styled("› ", accent(state)), Span::raw(before)];
     match at {
         Some(character) => {
             spans.push(Span::styled(character.to_string(), accent(state)));

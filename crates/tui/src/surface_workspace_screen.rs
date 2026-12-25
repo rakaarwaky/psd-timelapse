@@ -45,7 +45,9 @@ pub fn draw_workspace_tab(frame: &mut Frame, area: Rect, state: &InteractiveTuiS
         ),
     ];
     frame.render_widget(
-        Paragraph::new(lines).block(block).wrap(Wrap { trim: false }),
+        Paragraph::new(lines)
+            .block(block)
+            .wrap(Wrap { trim: false }),
         area,
     );
 }

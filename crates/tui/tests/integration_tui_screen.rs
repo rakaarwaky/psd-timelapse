@@ -32,11 +32,7 @@ fn render_with(width: u16, height: u16, state: &InteractiveTuiState) -> String {
 }
 
 fn render(state: &InteractiveTuiState) -> String {
-    render_with(
-        MIN_TERMINAL_WIDTH + 20,
-        MIN_TERMINAL_HEIGHT + 8,
-        state,
-    )
+    render_with(MIN_TERMINAL_WIDTH + 20, MIN_TERMINAL_HEIGHT + 8, state)
 }
 
 fn queued_row() -> TuiJobRow {

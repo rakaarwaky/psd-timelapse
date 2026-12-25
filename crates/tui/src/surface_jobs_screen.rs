@@ -113,7 +113,9 @@ pub fn draw_job_detail(frame: &mut Frame, area: Rect, state: &InteractiveTuiStat
     lines.push(Line::raw(""));
     lines.push(Line::styled(next_step_hint(row.status), dim(state)));
     frame.render_widget(
-        Paragraph::new(lines).block(block).wrap(Wrap { trim: false }),
+        Paragraph::new(lines)
+            .block(block)
+            .wrap(Wrap { trim: false }),
         area,
     );
 }

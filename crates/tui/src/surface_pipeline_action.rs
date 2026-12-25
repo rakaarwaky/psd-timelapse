@@ -84,10 +84,7 @@ fn run_pipeline_worker(
 }
 
 /// Stage 1 — scripting: parse, classify, time, and write the manifest.
-fn scripting_step(
-    dependencies: &TuiDependencyAggregate,
-    psd_path: &str,
-) -> Result<String, String> {
+fn scripting_step(dependencies: &TuiDependencyAggregate, psd_path: &str) -> Result<String, String> {
     let request = ScriptingRequestVO::orchestrate(PsdFilePathVO::new(psd_path))
         .with_output_path(ManifestPathVO::new(manifest_path_for(psd_path)));
     let response = dependencies
@@ -143,11 +140,9 @@ pub fn prepare_scene(
         .ok_or_else(|| "compositor aggregate is not wired in this build".to_string())?;
     std::fs::create_dir_all(work_dir)
         .map_err(|err| format!("cannot create {}: {err}", work_dir.display()))?;
-    let request = CompositorRequestVO::prepare_scene(
-        psd_path.to_path_buf(),
-        work_dir.to_path_buf(),
-    )
-    .with_effectcraft_transport(dependencies.transport());
+    let request =
+        CompositorRequestVO::prepare_scene(psd_path.to_path_buf(), work_dir.to_path_buf())
+            .with_effectcraft_transport(dependencies.transport());
     let response = orchestrator
         .execute(request)
         .map_err(|err| format!("compositor prepare_scene failed: {err}"))?;

@@ -48,12 +48,7 @@ impl TuiContainer {
             Arc::new(build_workspace_orchestrator(None, None, None));
         Self {
             dependencies: TuiDependencyAggregate::new(
-                job,
-                scripting,
-                animator,
-                workspace,
-                compositor,
-                transport,
+                job, scripting, animator, workspace, compositor, transport,
             ),
         }
     }

@@ -251,7 +251,10 @@ fn typing_in_the_pipeline_field_does_not_quit() {
     for key in typed("aq.psd") {
         handle_key(&mut state, key);
     }
-    assert!(!state.should_quit, "typed characters must not reach the global key map");
+    assert!(
+        !state.should_quit,
+        "typed characters must not reach the global key map"
+    );
     assert_eq!(state.pipeline.psd_path, "aq.psd");
 }
 
@@ -349,10 +352,7 @@ fn pipeline_reports_walk_the_stage_rows() {
     );
     assert!(state.pipeline.stages[1].is_running());
 
-    apply_worker_report(
-        &mut state,
-        report(1, TuiStepOutcomeVO::failed("no layers")),
-    );
+    apply_worker_report(&mut state, report(1, TuiStepOutcomeVO::failed("no layers")));
     assert!(matches!(state.pipeline.stages[1], TuiStageState::Failed(_)));
     assert_eq!(
         state.pipeline.stages[2],

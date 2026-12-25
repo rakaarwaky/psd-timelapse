@@ -59,10 +59,7 @@ impl TuiJobRow {
     /// True when `job cancel` can accept this job (queued or running).
     #[must_use]
     pub const fn is_cancellable(&self) -> bool {
-        matches!(
-            self.status,
-            JobStatusVO::Queued | JobStatusVO::Running
-        )
+        matches!(self.status, JobStatusVO::Queued | JobStatusVO::Running)
     }
 
     /// Progress percent to draw: explicit telemetry, or 100 for a completed job.

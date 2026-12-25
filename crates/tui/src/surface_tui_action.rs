@@ -89,9 +89,8 @@ pub fn poll_selected_status(
         return;
     }
     let job_id = row.job_id;
-    if let Ok(JobResponseVO::JobStatus(progress)) = dependencies
-        .job()
-        .execute(JobRequestVO::status(job_id))
+    if let Ok(JobResponseVO::JobStatus(progress)) =
+        dependencies.job().execute(JobRequestVO::status(job_id))
     {
         apply_job_progress(state, &progress);
     }
@@ -146,10 +145,8 @@ fn cancel_job(
     match dependencies.job().execute(JobRequestVO::cancel(job_id)) {
         Ok(JobResponseVO::Cancelled(item)) => {
             refresh_jobs(state, dependencies);
-            state.toast = TuiToast::success(format!(
-                "job {} cancelled",
-                short_job_id(&item.job_id)
-            ));
+            state.toast =
+                TuiToast::success(format!("job {} cancelled", short_job_id(&item.job_id)));
         }
         Ok(_) => state.toast = TuiToast::error("cancel failed: unexpected job response"),
         Err(err) => state.toast = TuiToast::error(format!("job cancel failed: {err}")),

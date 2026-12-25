@@ -24,10 +24,7 @@ pub fn draw_pipeline_tab(frame: &mut Frame, area: Rect, state: &InteractiveTuiSt
     frame.render_widget(block, area);
     let chunks = Layout::vertical([Constraint::Length(3), Constraint::Min(3)]).areas::<2>(inner);
     frame.render_widget(
-        Paragraph::new(vec![
-            path_line(state),
-            transport_line(state),
-        ]),
+        Paragraph::new(vec![path_line(state), transport_line(state)]),
         chunks[0],
     );
     let items: Vec<ListItem> = PIPELINE_STAGES

@@ -52,7 +52,9 @@ pub fn draw_help_tab(frame: &mut Frame, area: Rect, state: &InteractiveTuiState)
         ),
     ];
     frame.render_widget(
-        Paragraph::new(lines).block(block).wrap(Wrap { trim: false }),
+        Paragraph::new(lines)
+            .block(block)
+            .wrap(Wrap { trim: false }),
         area,
     );
 }

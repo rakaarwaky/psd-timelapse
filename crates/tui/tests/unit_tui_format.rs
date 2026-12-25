@@ -43,7 +43,10 @@ fn display_path_keeps_short_paths_and_truncates_long_ones() {
 
 #[test]
 fn file_label_strips_directories() {
-    assert_eq!(file_label("artifacts/fixture-simple.mp4"), "fixture-simple.mp4");
+    assert_eq!(
+        file_label("artifacts/fixture-simple.mp4"),
+        "fixture-simple.mp4"
+    );
     assert_eq!(file_label("fixture-simple.mp4"), "fixture-simple.mp4");
 }
 
@@ -92,7 +95,11 @@ fn split_at_cursor_reports_before_under_and_after() {
 fn edit_text_inserts_deletes_and_moves() {
     let mut input = String::from("a.psd");
     let mut cursor = input.chars().count();
-    assert!(edit_text(&mut input, &mut cursor, &press(KeyCode::Backspace)));
+    assert!(edit_text(
+        &mut input,
+        &mut cursor,
+        &press(KeyCode::Backspace)
+    ));
     assert_eq!(input, "a.ps");
     type_text(&mut input, &mut cursor, "x");
     assert_eq!(input, "a.psx");
@@ -124,7 +131,10 @@ fn byte_index_handles_multibyte_text() {
 
 #[test]
 fn pipeline_paths_mirror_the_debug_verbs() {
-    assert_eq!(manifest_path_for("fixtures/a.psd"), "fixtures/a.manifest.json");
+    assert_eq!(
+        manifest_path_for("fixtures/a.psd"),
+        "fixtures/a.manifest.json"
+    );
     assert_eq!(
         pipeline_work_dir("fixtures/a.psd"),
         std::path::PathBuf::from("fixtures/.psd-timelapse-debug")
