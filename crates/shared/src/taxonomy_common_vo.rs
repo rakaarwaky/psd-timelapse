@@ -167,6 +167,12 @@ impl Vector3 {
             z: self.x * other.y - self.y * other.x,
         }
     }
+
+    /// Dot product with `other`.
+    #[must_use]
+    pub fn dot(&self, other: &Self) -> f32 {
+        self.x * other.x + self.y * other.y + self.z * other.z
+    }
 }
 
 /// Reject a size whose width and height is not strictly positive.

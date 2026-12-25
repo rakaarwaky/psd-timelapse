@@ -36,6 +36,20 @@ fn unit_silk_ease_at_midpoint_near_pysilk_value() {
 }
 
 #[test]
+fn unit_world_anchor_identity_camera_maps_output_center_to_origin() {
+    // Cross-check (plan Task 5 experiment step): the hand-rolled
+    // pre-rewrite implementation and the Vector3-based rewrite both
+    // return exactly (0.0, 0.0, plane_z) for the canonical camera and
+    // the output-center pixel, measured before and after the rewrite.
+    let camera = psd_animator::CameraState::canonical();
+    let anchor =
+        psd_animator::world_anchor_for_output_point((1080, 1920), (540.0, 960.0), &camera, 0.0);
+    assert!((anchor.x - 0.0).abs() < 1e-3, "x: {anchor:?}");
+    assert!((anchor.y - 0.0).abs() < 1e-3, "y: {anchor:?}");
+    assert_eq!(anchor.z, 0.0);
+}
+
+#[test]
 fn unit_natural_arc_zero_at_endpoints() {
     assert!((natural_arc(0.0)).abs() < 1e-12);
     assert!((natural_arc(1.0)).abs() < 1e-12);
