@@ -246,32 +246,23 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
     where
         F: FnMut(&Path, &[&str]) -> Result<Value, CompositorDomainError>,
     {
-        let _ = run_ec(
+        // 3D-camera switches go through the single shared module.
+        let _ = crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches_cli(
             ecproj_path,
-            &[
-                "exec",
-                "layer.setSwitch",
-                "--params",
-                &format!("{{\"layer\": {layer_id}, \"switch\": \"threeD\", \"value\": true}}"),
-            ],
+            layer_id,
+            run_ec,
         );
-        let _ = run_ec(
+        // motion-blur switch goes through the sibling module.
+        let _ = crate::utility_effectcraft_motion_blur::enable_motion_blur_switches_cli(
             ecproj_path,
-            &[
-                "exec",
-                "layer.setSwitch",
-                "--params",
-                &format!("{{\"layer\": {layer_id}, \"switch\": \"motionBlur\", \"value\": true}}"),
-            ],
+            layer_id,
+            run_ec,
         );
+        // Cursor-specific rename: the cursor layer becomes "cursor".
+        let rename_params = serde_json::json!({"layer": layer_id, "name": "cursor"}).to_string();
         let _ = run_ec(
             ecproj_path,
-            &[
-                "exec",
-                "layer.rename",
-                "--params",
-                &format!("{{\"layer\": {layer_id}, \"name\": \"cursor\"}}"),
-            ],
+            &["exec", "layer.rename", "--params", &rename_params],
         );
     }
 }
