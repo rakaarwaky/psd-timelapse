@@ -26,6 +26,7 @@ pub mod taxonomy_compositor_error;
 pub mod taxonomy_compositor_request;
 pub mod taxonomy_compositor_response;
 pub mod taxonomy_compositor_vo;
+pub mod taxonomy_compositor_preparation_vo;
 pub mod taxonomy_effectcraft_keyframes_vo;
 pub mod utility_effectcraft_runner;
 pub mod utility_effectcraft_transport;
