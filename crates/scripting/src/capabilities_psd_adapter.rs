@@ -1,5 +1,6 @@
 //! PSD reader capability backed by `craft-psd` for the active Scripting pipeline.
 
+use std::collections::VecDeque;
 use std::fs;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -12,6 +13,7 @@ use psd_shared::utility_common_layer_name::is_fx_layer;
 use tracing::{debug, warn};
 
 use crate::contract_scripting_protocol::IPsdInputProtocol;
+use crate::taxonomy_scripting_constant::PSD_OBJECT_CACHE_MAX_SIZE;
 use crate::taxonomy_scripting_error::ScriptingError;
 use crate::taxonomy_scripting_vo::{LayerId, LayerVO, PsdInfoVO, ZLayer};
 use crate::utility_scripting_geometry::{
@@ -23,16 +25,15 @@ type CacheKey = (String, u128);
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
-/// Read PSD metadata and ordered top-level visual layers via `craft-psd` (FR-SCRIPTING-001).
-#[derive(Debug)]
-pub struct CapabilitiesPsdAdapter {
-    cache: Mutex<Option<(CacheKey, Arc<PsdFile>)>>,
+#[derive(Debug, Default)]
+struct PsdCache {
+    entries: VecDeque<(CacheKey, Arc<PsdFile>)>,
 }
 
-impl Default for CapabilitiesPsdAdapter {
-    fn default() -> Self {
-        Self::new()
-    }
+/// Read PSD metadata and ordered top-level visual layers via `craft-psd` (FR-SCRIPTING-001).
+#[derive(Debug, Default)]
+pub struct CapabilitiesPsdAdapter {
+    cache: Mutex<PsdCache>,
 }
 
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
@@ -153,12 +154,29 @@ impl IPsdInputProtocol for CapabilitiesPsdAdapter {
 
 // ─── Block 3: Module Helpers ────────────────────────────────────────────────
 
+impl PsdCache {
+    fn get(&self, key: &CacheKey) -> Option<Arc<PsdFile>> {
+        self.entries
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, file)| Arc::clone(file))
+    }
+
+    fn insert(&mut self, key: CacheKey, file: Arc<PsdFile>) {
+        self.entries.retain(|(k, _)| k != &key);
+        self.entries.push_back((key, file));
+        while self.entries.len() > PSD_OBJECT_CACHE_MAX_SIZE {
+            self.entries.pop_front();
+        }
+    }
+}
+
 impl CapabilitiesPsdAdapter {
-    /// Create a fresh adapter with an empty single-entry document cache.
+    /// Create a fresh adapter with an empty per-instance document cache.
     #[must_use]
     pub fn new() -> Self {
         Self {
-            cache: Mutex::new(None),
+            cache: Mutex::new(PsdCache::default()),
         }
     }
 
@@ -223,11 +241,8 @@ impl CapabilitiesPsdAdapter {
                 .cache
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
-            if let Some(file) = guard
-                .as_ref()
-                .and_then(|(k, file)| (*k == key).then(|| Arc::clone(file)))
-            {
-                return Ok(file);
+            if let Some(cached) = guard.get(&key) {
+                return Ok(cached);
             }
         }
 
@@ -241,10 +256,11 @@ impl CapabilitiesPsdAdapter {
         })?;
         let arc = Arc::new(psd);
 
-        self.cache
+        let mut guard = self
+            .cache
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .replace((key, Arc::clone(&arc)));
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        guard.insert(key, Arc::clone(&arc));
         Ok(arc)
     }
 

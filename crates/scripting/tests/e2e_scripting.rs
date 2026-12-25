@@ -3,7 +3,8 @@
 use std::path::PathBuf;
 
 use psd_scripting::{
-    ScriptingAggregate, ScriptingContainer, ScriptingError, ScriptingManifest, ScriptingRequestVO,
+    ManifestContextVO, RevealStyleVO, ScriptingAggregate, ScriptingContainer, ScriptingError,
+    ScriptingManifest, ScriptingRequestVO,
 };
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 
@@ -28,7 +29,48 @@ fn e2e_scripting_full_request_lifecycle() {
     assert_eq!((info.width, info.height), (1500, 1500));
     assert_eq!(info.top_level_count, 3);
 
+    let layers = orchestrator
+        .execute(ScriptingRequestVO::parse_psd(psd.clone()))
+        .expect("parse")
+        .layers
+        .expect("layers");
+    assert_eq!(layers.len(), 3);
+    assert_eq!(layers[0].name, "Layer 1");
+
+    let classifications = orchestrator
+        .execute(ScriptingRequestVO::classify_layers(layers.clone()))
+        .expect("classify")
+        .classifications
+        .expect("classifications");
+    assert_eq!(classifications[0].reveal_style, RevealStyleVO::None);
+    assert_eq!(classifications[1].reveal_style, RevealStyleVO::Brush);
+
+    let timeline = orchestrator
+        .execute(ScriptingRequestVO::generate_timeline(layers.clone()))
+        .expect("timeline")
+        .timeline
+        .expect("timeline");
+    assert_eq!(timeline.actions().len(), 3);
+
     let dir = tempfile::tempdir().expect("tempdir");
+    let manual_out = dir.path().join("e2e-manual.json");
+    let ctx = ManifestContextVO::from_layers(&layers);
+    let manual_path = orchestrator
+        .execute(
+            ScriptingRequestVO::generate_manifest(timeline, ctx)
+                .with_output_path(ManifestPathVO::new(
+                    manual_out.to_string_lossy().into_owned(),
+                ))
+                .with_psd_path(psd.clone()),
+        )
+        .expect("generate_manifest")
+        .manifest_path
+        .expect("manifest_path");
+    let manual_manifest =
+        ScriptingManifest::from_file(&manual_path.value).expect("read manual manifest");
+    assert_eq!(manual_manifest.layers.len(), 3);
+    assert_eq!(manual_manifest.layers[0].name, "Layer 1");
+
     let orch_out = dir.path().join("e2e-orchestrated.json");
     let orch_path = orchestrator
         .execute(
@@ -40,8 +82,7 @@ fn e2e_scripting_full_request_lifecycle() {
         .expect("manifest_path");
     let orch_manifest =
         ScriptingManifest::from_file(&orch_path.value).expect("read orchestrated manifest");
-    assert_eq!(orch_manifest.layers.len(), 3);
-    assert_eq!(orch_manifest.layers[0].name, "Layer 1");
+    assert_eq!(manual_manifest, orch_manifest);
 }
 
 #[test]

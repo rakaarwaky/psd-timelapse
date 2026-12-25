@@ -9,8 +9,7 @@ use crate::taxonomy_animator_constant::{
     OPACITY_FULL, PATH_MARGIN,
 };
 use crate::taxonomy_animator_vo::{
-    DragKeyframeVO, FrameRangeVO, MotionKeyframeVO, SourceDirectionVO, SourceDirectionVariant,
-    parse_source_direction,
+    DragKeyframeVO, FrameRangeVO, MotionKeyframeVO, SourceDirectionVO,
 };
 use crate::utility_animator_lead_in::{build_lead_in_drag_keyframe, build_lead_in_motion_keyframe};
 use crate::utility_animator_silk_easing::natural_arc;
@@ -39,9 +38,8 @@ impl IDragPathGeneratorProtocol for DragPathAnimator {
         }
 
         let (target_x, target_y) = Self::center(target_bounds);
-        let parsed_direction = parse_source_direction(&source_direction.value).ok();
         let (start_x, start_y) =
-            Self::source_point(parsed_direction, target_bounds, target_x, target_y);
+            Self::source_point(source_direction.clone(), target_bounds, target_x, target_y);
         let duration = MIN_REVEAL_FRAME_SPAN.max(frame_range.end.value - frame_range.start.value);
         let mut motion_keyframes: Vec<MotionKeyframeVO> = Vec::new();
         let mut drag_keyframes: Vec<DragKeyframeVO> = Vec::new();
@@ -57,20 +55,6 @@ impl IDragPathGeneratorProtocol for DragPathAnimator {
             drag_keyframes.push(drag_keyframe);
         }
 
-        let is_linear_axis = linear_fallback
-            || matches!(
-                parsed_direction,
-                Some(
-                    SourceDirectionVariant::Top
-                        | SourceDirectionVariant::Bottom
-                        | SourceDirectionVariant::Center
-                )
-            );
-        let is_horizontal_arc = matches!(
-            parsed_direction,
-            Some(SourceDirectionVariant::Left | SourceDirectionVariant::Right)
-        );
-
         for frame in frame_range.start.value..=frame_range.end.value {
             let progress = if frame == frame_range.end.value {
                 1.0
@@ -79,7 +63,9 @@ impl IDragPathGeneratorProtocol for DragPathAnimator {
             };
             let eased = Self::settled_progress(progress);
 
-            if is_linear_axis {
+            if linear_fallback
+                || matches!(source_direction.value.as_str(), "top" | "bottom" | "center")
+            {
                 let x = start_x + (target_x - start_x) * eased;
                 let y = start_y + (target_y - start_y) * eased;
                 drag_keyframes.push(DragKeyframeVO::new(frame, x, y));
@@ -91,7 +77,7 @@ impl IDragPathGeneratorProtocol for DragPathAnimator {
                     target_x,
                     target_y,
                     eased,
-                    is_horizontal_arc,
+                    source_direction.value.as_str(),
                 );
                 drag_keyframes.push(DragKeyframeVO::new(frame, x, y));
                 motion_keyframes.push(MotionKeyframeVO::new(frame, x, y, OPACITY_FULL));
@@ -136,7 +122,7 @@ impl DragPathAnimator {
     }
 
     fn source_point(
-        direction: Option<SourceDirectionVariant>,
+        direction: SourceDirectionVO,
         bounds: Rect2D,
         target_x: f64,
         target_y: f64,
@@ -144,23 +130,16 @@ impl DragPathAnimator {
         let margin = (DRAG_OFFSCREEN_MIN_DISTANCE)
             .max(bounds.width * DRAG_OFFSCREEN_SCALE_FACTOR)
             .max(bounds.height * DRAG_OFFSCREEN_SCALE_FACTOR);
-        let Some(variant) = direction else {
-            // Defensive backstop: `source_point` is normally only reached
-            // with a runner-validated `SourceDirectionVO` (see
-            // `calculate_timeline`); an unvalidated value falls back to a
-            // center start instead of panicking.
-            return (target_x, target_y);
-        };
-        match variant {
-            SourceDirectionVariant::Left => (target_x - margin, target_y),
-            SourceDirectionVariant::Right => (target_x + margin, target_y),
-            SourceDirectionVariant::Top => (target_x, target_y - margin),
-            SourceDirectionVariant::Bottom => (target_x, target_y + margin),
-            SourceDirectionVariant::TopLeft => (target_x - margin, target_y - margin),
-            SourceDirectionVariant::TopRight => (target_x + margin, target_y - margin),
-            SourceDirectionVariant::BottomLeft => (target_x - margin, target_y + margin),
-            SourceDirectionVariant::BottomRight => (target_x + margin, target_y + margin),
-            SourceDirectionVariant::Center => (target_x, target_y),
+        match direction.value.as_str() {
+            "left" => (target_x - margin, target_y),
+            "right" => (target_x + margin, target_y),
+            "top" => (target_x, target_y - margin),
+            "bottom" => (target_x, target_y + margin),
+            "top-left" => (target_x - margin, target_y - margin),
+            "top-right" => (target_x + margin, target_y - margin),
+            "bottom-left" => (target_x - margin, target_y + margin),
+            "bottom-right" => (target_x + margin, target_y + margin),
+            _ => (target_x, target_y),
         }
     }
 
@@ -188,15 +167,16 @@ impl DragPathAnimator {
         target_x: f64,
         target_y: f64,
         progress: f64,
-        is_horizontal_arc: bool,
+        source: &str,
     ) -> (f64, f64) {
         let distance = (target_x - start_x).hypot(target_y - start_y);
         let arc_strength = (PATH_MARGIN / 2.0).min(distance * DRAG_ARC_DISTANCE_RATIO);
         let arc = natural_arc(progress) * arc_strength;
         let x = start_x + (target_x - start_x) * progress;
         let y = start_y + (target_y - start_y) * progress;
-        if is_horizontal_arc {
-            (x, y + arc)
+        if source == "left" || source == "right" {
+            let offset = arc;
+            (x, y + offset)
         } else {
             (x, y)
         }

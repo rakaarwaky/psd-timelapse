@@ -5,6 +5,22 @@
 
 use crate::taxonomy_scripting_constant::MAX_LAYER_RASTER_PIXELS;
 
+/// Strip export artifacts: ASCII control characters (`0x00..=0x1F`, `0x7F`) and edge whitespace.
+///
+/// Preserves meaningful content (case, unicode, inner spaces); removes only
+/// non-printable padding such as trailing null bytes emitted by PSD tools.
+#[must_use]
+pub fn sanitize_name(raw: &str) -> String {
+    raw.chars()
+        .filter(|&ch| {
+            let code = ch as u32;
+            !(code <= 0x1f || code == 0x7f)
+        })
+        .collect::<String>()
+        .trim()
+        .to_owned()
+}
+
 /// Convert a PSD bounding box `(left, top, right, bottom)` into `(left, top, width, height)`.
 #[must_use]
 pub fn extract_bbox(bbox: Option<(i32, i32, i32, i32)>) -> (i32, i32, i32, i32) {
@@ -23,15 +39,6 @@ pub fn exceeds_raster_budget(width: i64, height: i64) -> bool {
         return false;
     }
     width.saturating_mul(height) > MAX_LAYER_RASTER_PIXELS
-}
-
-/// Iterate `(col, row)` of inked pixels (`alpha > 0`) in row-major order.
-fn inked(width: usize, height: usize, alpha: &[u8]) -> impl Iterator<Item = (usize, usize)> + '_ {
-    alpha[..width * height]
-        .iter()
-        .enumerate()
-        .filter(|&(_, &a)| a > 0)
-        .map(move |(i, _)| (i % width, i / width))
 }
 
 /// Return the non-transparent content bounds `(left, top, width, height)` in document coordinates.
@@ -53,19 +60,25 @@ pub fn tight_content_bbox_from_alpha(
     let mut max_col = 0usize;
     let mut found = false;
 
-    for (col, row) in inked(width, height, alpha) {
-        found = true;
-        if row < min_row {
-            min_row = row;
-        }
-        if row > max_row {
-            max_row = row;
-        }
-        if col < min_col {
-            min_col = col;
-        }
-        if col > max_col {
-            max_col = col;
+    for row in 0..height {
+        let row_offset = row * width;
+        let row_slice = &alpha[row_offset..row_offset + width];
+        for (col, &value) in row_slice.iter().enumerate() {
+            if value > 0 {
+                found = true;
+                if row < min_row {
+                    min_row = row;
+                }
+                if row > max_row {
+                    max_row = row;
+                }
+                if col < min_col {
+                    min_col = col;
+                }
+                if col > max_col {
+                    max_col = col;
+                }
+            }
         }
     }
 
@@ -94,10 +107,17 @@ pub fn oriented_extent_from_alpha(width: usize, height: usize, alpha: &[u8]) -> 
     let mut sum_x = 0.0_f64;
     let mut sum_y = 0.0_f64;
 
-    for (col, row) in inked(width, height, alpha) {
-        count += 1;
-        sum_x += col as f64;
-        sum_y += row as f64;
+    for row in 0..height {
+        let row_offset = row * width;
+        let row_slice = &alpha[row_offset..row_offset + width];
+        let y = row as f64;
+        for (col, &value) in row_slice.iter().enumerate() {
+            if value > 0 {
+                count += 1;
+                sum_x += col as f64;
+                sum_y += y;
+            }
+        }
     }
 
     if count < 2 {
@@ -112,12 +132,18 @@ pub fn oriented_extent_from_alpha(width: usize, height: usize, alpha: &[u8]) -> 
     let mut s_yy = 0.0_f64;
     let mut s_xy = 0.0_f64;
 
-    for (col, row) in inked(width, height, alpha) {
-        let dx = col as f64 - mean_x;
+    for row in 0..height {
+        let row_offset = row * width;
+        let row_slice = &alpha[row_offset..row_offset + width];
         let dy = row as f64 - mean_y;
-        s_xx += dx * dx;
-        s_yy += dy * dy;
-        s_xy += dx * dy;
+        for (col, &value) in row_slice.iter().enumerate() {
+            if value > 0 {
+                let dx = col as f64 - mean_x;
+                s_xx += dx * dx;
+                s_yy += dy * dy;
+                s_xy += dx * dy;
+            }
+        }
     }
 
     let denom = n - 1.0;
@@ -156,22 +182,28 @@ pub fn oriented_extent_from_alpha(width: usize, height: usize, alpha: &[u8]) -> 
     let mut minor_min = f64::INFINITY;
     let mut minor_max = f64::NEG_INFINITY;
 
-    for (col, row) in inked(width, height, alpha) {
-        let x = col as f64;
+    for row in 0..height {
+        let row_offset = row * width;
+        let row_slice = &alpha[row_offset..row_offset + width];
         let y = row as f64;
-        let proj_major = x * vx + y * vy;
-        let proj_minor = x * ux + y * uy;
-        if proj_major < major_min {
-            major_min = proj_major;
-        }
-        if proj_major > major_max {
-            major_max = proj_major;
-        }
-        if proj_minor < minor_min {
-            minor_min = proj_minor;
-        }
-        if proj_minor > minor_max {
-            minor_max = proj_minor;
+        for (col, &value) in row_slice.iter().enumerate() {
+            if value > 0 {
+                let x = col as f64;
+                let proj_major = x * vx + y * vy;
+                let proj_minor = x * ux + y * uy;
+                if proj_major < major_min {
+                    major_min = proj_major;
+                }
+                if proj_major > major_max {
+                    major_max = proj_major;
+                }
+                if proj_minor < minor_min {
+                    minor_min = proj_minor;
+                }
+                if proj_minor > minor_max {
+                    minor_max = proj_minor;
+                }
+            }
         }
     }
 
