@@ -550,15 +550,16 @@ fn brush_hidden_outside_stroke_windows() {
     let layers = vec![BrushLayerManifest {
         layer_id: "brush_layer".to_string(),
         motion_keyframes: vec![
-            MotionKeyframeVO::new(0, 100.0, 200.0, 1.0),
-            MotionKeyframeVO::new(10, 300.0, 200.0, 1.0),
-            MotionKeyframeVO::new(20, 500.0, 200.0, 1.0),
+            MotionKeyframeVO::new(5, 100.0, 200.0, 1.0),
+            MotionKeyframeVO::new(15, 150.0, 250.0, 1.0),
         ],
         brush_keyframes: vec![],
     }];
+
     let cross_axes: std::collections::HashMap<String, f64> =
         std::collections::HashMap::from([("brush_layer".to_string(), 200.0)]);
-    let ops = plan_brush_keyframes(&layers, 30.0, (1.0, 0.0, 0.0), &cross_axes);
+
+    let ops = plan_brush_keyframes(&layers, 30.0, (0.72, 0.0, 420.0), &cross_axes);
 
     let opacity_zero_at_zero = ops.iter()
         .filter(|op| matches!(op, BrushKeyframeOp::Scalar { path, .. } if *path == "transform/opacity"))
@@ -566,11 +567,17 @@ fn brush_hidden_outside_stroke_windows() {
         .next();
     assert!(opacity_zero_at_zero.is_some(), "opacity should be 0 at frame 0");
 
-    let opacity_zero_at_21 = ops.iter()
+    let opacity_zero_at_4 = ops.iter()
         .filter(|op| matches!(op, BrushKeyframeOp::Scalar { path, .. } if *path == "transform/opacity"))
-        .filter(|op| matches!(op, BrushKeyframeOp::Scalar { time_sec, .. } if (*time_sec - (21.0 / 30.0)).abs() < 1e-9))
+        .filter(|op| matches!(op, BrushKeyframeOp::Scalar { time_sec, .. } if (*time_sec - 4.0 / 30.0).abs() < 1e-9))
         .next();
-    assert!(opacity_zero_at_21.is_some(), "opacity should be 0 at frame 21");
+    assert!(opacity_zero_at_4.is_some(), "opacity should be 0 at frame 4");
+
+    let opacity_zero_at_16 = ops.iter()
+        .filter(|op| matches!(op, BrushKeyframeOp::Scalar { path, .. } if *path == "transform/opacity"))
+        .filter(|op| matches!(op, BrushKeyframeOp::Scalar { time_sec, .. } if (*time_sec - 16.0 / 30.0).abs() < 1e-9))
+        .next();
+    assert!(opacity_zero_at_16.is_some(), "opacity should be 0 at frame 16");
 }
 
 
@@ -794,7 +801,7 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
         })
         .collect();
     // Scale keyframes at first AND last frame: both at t = 10/30.
-    assert_eq!(bk_scales.len(), 1);
+    assert_eq!(bk_scales.len(), 2);
     assert!((bk_scales[0].0 - 10.0 / 30.0).abs() < 1e-9);
     // default cross = 200 * fit_scale(0.5) = 100; scale = 100 / 2000 * 100 = 5.0
     // bk.size is no longer used for scale.
@@ -846,7 +853,7 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
             )
         })
         .collect();
-    assert_eq!(mixed_scales.len(), 4);
+    assert_eq!(mixed_scales.len(), 3);
     // default cross = 200 * 0.5 = 100 -> scale = 100 / 2000 * 100 = 5.0
     assert_eq!(mixed_scales[0].1, json!([5.0, 5.0, 100.0]));
     assert_eq!(mixed_scales[1].1, json!([5.0, 5.0, 100.0]));

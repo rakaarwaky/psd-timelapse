@@ -642,16 +642,13 @@ pub fn plan_brush_keyframes(
             });
         }
         if let Some(last) = last_frame {
-            if let Some(first) = first_frame {
-                if last == first {
-                    continue;
-                }
+            if first_frame != Some(last) {
+                ops.push(BrushKeyframeOp::Vec3 {
+                    path: "transform/scale",
+                    time_sec: last as f64 / fps,
+                    value: layer_scale,
+                });
             }
-            ops.push(BrushKeyframeOp::Vec3 {
-                path: "transform/scale",
-                time_sec: last as f64 / fps,
-                value: layer_scale,
-            });
         }
 
         for mk in &layer.motion_keyframes {
