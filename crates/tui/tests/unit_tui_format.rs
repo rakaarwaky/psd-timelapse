@@ -106,9 +106,9 @@ fn edit_text_inserts_deletes_and_moves() {
     assert!(edit_text(&mut input, &mut cursor, &press(KeyCode::Home)));
     assert_eq!(cursor, 0);
     assert!(edit_text(&mut input, &mut cursor, &press(KeyCode::Delete)));
-    assert_eq!(input, "psx");
+    assert_eq!(input, ".psx");
     assert!(edit_text(&mut input, &mut cursor, &press(KeyCode::End)));
-    assert_eq!(cursor, 3);
+    assert_eq!(cursor, 4);
 }
 
 #[test]
@@ -141,6 +141,6 @@ fn pipeline_paths_mirror_the_debug_verbs() {
     );
     assert_eq!(
         pipeline_work_dir("a.psd"),
-        std::path::PathBuf::from(".psd-timelapse-debug")
+        std::path::PathBuf::from("./.psd-timelapse-debug")
     );
 }

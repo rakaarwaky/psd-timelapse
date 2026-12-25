@@ -5,7 +5,7 @@
 //! state folding, and the drawing stay in their own modules so tests can drive
 //! them without a terminal.
 
-use std::io::{self, IsTerminal};
+use std::io;
 use std::sync::mpsc::{self, Receiver};
 use std::time::Instant;
 
@@ -29,7 +29,9 @@ use crate::utility_tui_environment::{no_color_requested, workspace_root};
 /// Returns `Err` only for the launch and terminal-lifecycle failures; aggregate
 /// failures are reported inside the screen as toasts so the operator can retry.
 pub fn run_session(dependencies: TuiDependencyAggregate) -> Result<(), TuiError> {
-    if !io::stdout().is_terminal() || !io::stdin().is_terminal() {
+    if !std::io::IsTerminal::is_terminal(&io::stdout())
+        || !std::io::IsTerminal::is_terminal(&io::stdin())
+    {
         return Err(TuiError::not_interactive(
             "`psd-timelapse tui` requires an interactive terminal (stdin and stdout must be TTYs); \
              use `psd-timelapse help` for the non-interactive commands",
