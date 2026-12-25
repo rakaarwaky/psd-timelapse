@@ -1033,9 +1033,9 @@ fn mask_reveal_plan_derives_sweep_from_motion_keyframes_when_brush_kfs_empty() {
         .expect("motion_keyframes-only plan must succeed without brush_keyframes");
 
     // No position or rect-size keyframes: the capsule is static and scale-driven.
-    // Static position: left edge = min swept x (40 + 100*0.5 = 90), top edge =
-    // position_y_anchor (0.0 in this test config).
-    assert!((plan.static_pos[0] - 90.0).abs() < 1e-6);
+    // Static position: pinned to the design corner via position_x_anchor /
+    // position_y_anchor (both 0.0 in this test config).
+    assert!((plan.static_pos[0] - 0.0).abs() < 1e-6);
     assert!((plan.static_pos[1] - 0.0).abs() < 1e-6);
     // Static size: full sweep width (40 + 500*0.5 - 90 = 200) × cross 120.
     assert!((plan.static_size[0] - 200.0).abs() < 1e-6);
@@ -1098,10 +1098,10 @@ fn mask_reveal_plan_brush_keyframes_modulate_cross_axis_size() {
         (plan.static_size[1] - 120.0).abs() < 1e-6,
         "static cross-axis height"
     );
-    // Static position x = min swept x (100.0 * 1.0 = 100.0).
+    // Static position x = position_x_anchor (0.0 in this test config).
     assert!(
-        (plan.static_pos[0] - 100.0).abs() < 1e-6,
-        "static left edge = min swept x"
+        (plan.static_pos[0] - 0.0).abs() < 1e-6,
+        "static left edge = position_x_anchor"
     );
     // Scale keys: one per motion keyframe; sweep axis (x) grows 0 -> 100.
     assert_eq!(plan.scale_keys.len(), 2);
@@ -1150,10 +1150,11 @@ fn mask_reveal_plan_reverse_sweeps_grow_the_running_envelope() {
         (plan.scale_keys[2].1[0] - 100.0).abs() < 1e-9,
         "frame 20: front stays at 200"
     );
-    // Static position: left edge = min swept x = 0.0, top edge = position_y_anchor.
+    // Static position: left edge = position_x_anchor (0.0 in this test config),
+    // top edge = position_y_anchor.
     assert!(
         (plan.static_pos[0] - 0.0).abs() < 1e-6,
-        "static left edge = min swept x"
+        "static left edge = position_x_anchor"
     );
     assert!(
         (plan.static_pos[1] - 0.0).abs() < 1e-6,
@@ -1288,9 +1289,9 @@ fn mask_reveal_plan_is_scale_based_with_static_position() {
     };
     let plan = build_mask_reveal_plan(&motion_kfs, &[], &hcfg).expect("h plan");
 
-    // Static position: left edge = min swept x (40 + 100*0.5 = 90), top edge =
-    // position_y_anchor (60.0). No moving position keyframes are emitted.
-    assert!((plan.static_pos[0] - 90.0).abs() < 1e-6);
+    // Static position: pinned to the design corner via position_x_anchor (0.0)
+    // and position_y_anchor (60.0). No moving position keyframes are emitted.
+    assert!((plan.static_pos[0] - 0.0).abs() < 1e-6);
     assert!((plan.static_pos[1] - 60.0).abs() < 1e-6);
     // Static capsule size: full sweep width (290 - 90 = 200) and cross-axis 120.
     assert!((plan.static_size[0] - 200.0).abs() < 1e-6);
@@ -1328,10 +1329,10 @@ fn mask_reveal_plan_is_scale_based_with_static_position() {
         MotionKeyframeVO::new(30, 200.0, 500.0, 1.0),
     ];
     let vplan = build_mask_reveal_plan(&vkfs, &[], &vcfg).expect("v plan");
-    // Static position: left edge = position_x_anchor (80.0), top edge = min swept y
-    // (60 + 100*0.5 = 110.0).
+    // Static position: pinned to the design corner via position_x_anchor (80.0)
+    // and position_y_anchor (0.0).
     assert!((vplan.static_pos[0] - 80.0).abs() < 1e-6);
-    assert!((vplan.static_pos[1] - 110.0).abs() < 1e-6);
+    assert!((vplan.static_pos[1] - 0.0).abs() < 1e-6);
     // Static size: cross-axis width 120, full sweep height (310 - 110 = 200).
     assert!((vplan.static_size[0] - 120.0).abs() < 1e-6);
     assert!((vplan.static_size[1] - 200.0).abs() < 1e-6);
@@ -1679,10 +1680,11 @@ fn mask_reveal_session_applies_shape_keyframes_and_track_matte_on_fake_transport
     assert_eq!(shapes[0]["name"], "BrushReveal_layer_2");
     // Static shape: full sweep width (288 - 72 = 216) × cross-axis 150.
     // EffectCraft centres the rounded rect on `position`, so the centre must
-    // be shifted +[w/2, h/2] from the corner start point (left = 72.0,
-    // top = position_y_anchor): centre = (72 + 108, 0 + 75) = (180, 75).
+    // be shifted +[w/2, h/2] from the corner start point (left =
+    // position_x_anchor = 0.0, top = position_y_anchor = 0.0): centre =
+    // (0 + 108, 0 + 75) = (108, 75).
     assert_eq!(shapes[0]["size"], serde_json::json!([216.0, 150.0]));
-    assert_eq!(shapes[0]["position"], serde_json::json!([180.0, 75.0]));
+    assert_eq!(shapes[0]["position"], serde_json::json!([108.0, 75.0]));
 
     let mattes = info["track_mattes"]
         .as_array()

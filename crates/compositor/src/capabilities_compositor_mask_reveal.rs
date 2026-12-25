@@ -262,15 +262,18 @@ pub fn build_mask_reveal_plan(
     }
 
     // Corner start point: the design's corner in composition space from which
-    // the reveal grows. For a horizontal sweep the capsule's bottom-left corner
-    // sits at [min_x, position_y_anchor] where position_y_anchor is the layer's
-    // comp-space bottom edge; the capsule's cross-axis (height) extends
-    // *upward* from that corner. For a vertical sweep the capsule's top-left
-    // corner sits at [position_x_anchor, min_y] (layer's comp-space left/top)
-    // and its cross-axis (width) extends *rightward* from that corner.
+    // the reveal grows. The reference corner is pinned to the design's
+    // comp-space corner given by `position_x_anchor` (the layer's comp-space
+    // left edge) and `position_y_anchor` (the layer's comp-space bottom edge
+    // for a horizontal sweep, top edge for a vertical sweep), so the capsule
+    // starts exactly at the design's corner and grows outward via keyframed
+    // `transform/scale` — never re-hiding revealed pixels. The motion-keyframe
+    // envelope (min_x/max_x/min_y/max_y) is still used to size the capsule and
+    // drive the per-keyframe scale progress below, but no longer anchors the
+    // capsule's spawn corner.
     let static_pos = match config.sweep_axis {
-        SweepAxis::Horizontal => [min_x, config.position_y_anchor],
-        SweepAxis::Vertical => [config.position_x_anchor, min_y],
+        SweepAxis::Horizontal => [config.position_x_anchor, config.position_y_anchor],
+        SweepAxis::Vertical => [config.position_x_anchor, config.position_y_anchor],
     };
     let static_size = match config.sweep_axis {
         SweepAxis::Horizontal => [max_x - min_x, cross_default],
