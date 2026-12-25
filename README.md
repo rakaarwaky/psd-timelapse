@@ -4,7 +4,7 @@
 
 PSD Timelapse converts Adobe Photoshop `.psd` layer trees into `.mp4` video renders. The target pipeline is PSD → Scripting → Animator → Compositor → EffectCraft render queue → MP4 (H.264, 1080x1920, 30fps, CRF 18). This end-to-end flow is not yet implemented.
 
-Compositing and rendering are delegated to [EffectCraft](https://github.com/storytold/effectcraft). The Compositor crate drives `effectcraft-cli` via persistent `McpStdio` (default) to build an EffectCraft `.ecproj` composition (PSD import, timeline shifts, keyframes, 3D camera), with `Subprocess` as explicit selection (`--effectcraft-transport subprocess` / `EFFECTCRAFT_TRANSPORT=subprocess`) or automatic fallback on connect/spawn failure. The intended encoder is EffectCraft’s render queue, but invoking it and configuring its MP4 settings are not yet implemented. `job run` currently queues a record only; it does not produce a video.
+Compositing and rendering are delegated to [EffectCraft](https://github.com/storytold/effectcraft). The Compositor crate drives `effectcraft-cli` over the configured transport to build an EffectCraft `.ecproj` composition (PSD import, timeline shifts, keyframes, 3D camera). Transport selection is `mcp-stdio` (persistent headless JSON-RPC 2.0, default) or `fake` (in-memory, tests only), set via `--effectcraft-transport <mcp-stdio|fake>` or `EFFECTCRAFT_TRANSPORT`; an unrecognized value warns and falls back to `mcp-stdio`. The intended encoder is EffectCraft's render queue, but invoking it and configuring its MP4 settings are not yet implemented. `job render` invokes `effectcraft-cli render` on the `.ecproj` produced by preparation; `job run` queues the job record that `job render` consumes.
 
 ## Prerequisites
 

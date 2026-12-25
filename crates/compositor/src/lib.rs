@@ -2,8 +2,8 @@
 //!
 //! Exposes the EffectCraft capability seam for the System job pipeline: create
 //! an `.ecproj` composition, import PSD layers, apply timeline/keyframe/camera
-//! edits, and hand the saved project to the renderer. Every capability shells
-//! out to `effectcraft-cli` (v0.26.0) and persists the `.ecproj` on each call.
+//! edits, and hand the saved project to the renderer. Capabilities drive
+//! `effectcraft-cli` (v0.26.0) over the configured transport.
 
 #![forbid(unsafe_code)]
 

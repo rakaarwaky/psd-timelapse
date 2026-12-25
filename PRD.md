@@ -35,7 +35,7 @@ The project matters because a local operator currently has no one-command way to
 - Classify layers and compute sequential timing.
 - Write the scripting manifest consumed by Animator.
 - Generate cinematic motion in Animator.
-- Produce scene graph frames in Compositor.
+- Produce a prepared EffectCraft project (.ecproj) in Compositor.
 - Use the EffectCraft render queue to produce H.264 MP4 at 1080x1920, 30fps, CRF 18.
 - Enforce sequential job execution.
 
@@ -56,7 +56,7 @@ The project matters because a local operator currently has no one-command way to
 
 | As a       | I want                                                            | So that                                                | Priority |
 | ---------- | ----------------------------------------------------------------- | ------------------------------------------------------- | -------- |
-| Compositor | to receive deterministic layer motion paths and reveal timelines  | I can assemble cinematic frames from the PSD structure  | P0       |
+| Compositor | to receive deterministic layer motion paths and reveal timelines  | I can prepare an EffectCraft project for rendering | P0       |
 
 #### Proposed Solution
 
@@ -66,7 +66,7 @@ Animator reads the scripting manifest, generates deterministic drag and brush mo
 
 1. Animator receives the scripting manifest.
 2. Animator computes drag and brush motion paths for each layer and derives camera tracks.
-3. The motion data is passed to Compositor for scene assembly.
+3. The motion data is passed to Compositor for project preparation.
 
 ### PR-PSD-002: job
 <!-- Tier P0 -->
@@ -132,17 +132,17 @@ CLI provides a command-line surface for job management, workspace initialization
 
 | As a     | I want                                                        | So that                                      | Priority |
 | -------- | ------------------------------------------------------------- | --------------------------------------------- | -------- |
-| Renderer | to receive composed scene graph frames with cursor and brush overlays | the final MP4 shows a clean studio timelapse | P1       |
+| Renderer | to have a prepared EffectCraft project (.ecproj) from the PSD | the final MP4 shows a clean studio timelapse | P1       |
 
 #### Proposed Solution
 
-Compositor assembles camera projections, canvas mapping, cursor tracking, and frame composition from upstream Animator motion data.
+Compositor drives `effectcraft-cli` to create and edit an EffectCraft `.ecproj` from the upstream Animator motion data and camera tracks, then hands the saved project to the render step.
 
 #### Main User Flow
 
 1. Compositor receives motion data from Animator.
-2. Compositor assembles scene graph frames.
-3. The EffectCraft render queue renders and encodes the final MP4.
+2. Compositor prepares the EffectCraft project and persists the `.ecproj`.
+3. The render step (`job render`) invokes `effectcraft-cli render` on the `.ecproj` and encodes the final MP4.
 
 ### PR-PSD-006: scripting
 <!-- Tier P1 -->

@@ -23,7 +23,7 @@ use crate::taxonomy_compositor_vo::{
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
 
-/// Plan one PSD into a scene description and stream its frame descriptors.
+/// Plan one PSD into a run-static EffectCraft project (`.ecproj`).
 pub struct CompositorOrchestrator {
     capability: Arc<dyn ICompositorProtocol>,
     effectcraft_setup: Arc<dyn ICompositorEffectcraftSetupProtocol>,
@@ -127,7 +127,7 @@ impl CompositorOrchestrator {
         self.capability.cancel();
     }
 
-    /// Plan manifests and resolve the run-static scene description.
+    /// Plan the scripting and animator manifests and persist the EffectCraft project (.ecproj).
     ///
     /// # Errors
     ///

@@ -3,13 +3,11 @@
 FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES config: [lint_arwaky.config.yaml](../../lint_arwaky.config.yaml)
-Last Updated: 2026-12-13
+Last Updated: 2026-12-25
 
 ## Progress Overview
 
-`crates/compositor` (`psd-compositor`, L2) is now an **EffectCraft-only capability adapter** for the System job pipeline. The legacy standalone CPU/GPU rasterizer surface — scene VOs (`taxonomy_compositor_scene_vo.rs`), warp math (`taxonomy_compositor_warp_vo.rs`), Photoshop blend-mode pixel mixing (`taxonomy_compositor_blend_vo.rs`), silhouette/reveal LRU caches (`taxonomy_compositor_cache_vo.rs`), and the design-mockup frame-request VOs (`DesignMockupFrameRequest`, `PhotoshopChromeLayout`, `PhotoshopLayerRow`, `SceneSpaceVO`, `MotionKeyframeIndex` and its helpers) — has been removed. This change deletes 4 files outright, shrinks `taxonomy_design_mockup_vo.rs` to `texture_path_for`/`FloatRect`, and strips ~20 legacy types/fields/request builders from `taxonomy_compositor_vo.rs` and `taxonomy_compositor_preparation_vo.rs`.
-
-The live pipeline is: `capabilities_compositor_runner::execute_preparation` → `drive_persistent_session` (setup / import / timeline / drag + brush keyframes / mask-reveal / camera / save) over `EffectcraftSession` → `.ecproj` persisted on disk. Downstream consumers (`crates/cli`, `crates/job`) call `CompositorRequestVO::prepare_scene` and read the `.ecproj`; nothing in the workspace uses `iter_frames`, `build_frame`, or `SceneFrame` anymore. `CompositorOperationVO` now carries only `PrepareScene`, `SetProgressCallback`, `Cancel`, `GetActive`, and `GetStage`.
+`crates/compositor` (`psd-compositor`, L2) is an **EffectCraft-only capability adapter** for the System job pipeline; the legacy standalone rasterizer surface was removed in this PR. The live pipeline is `capabilities_compositor_runner::execute_preparation` → `drive_persistent_session` (setup / import / timeline / drag + brush keyframes / mask-reveal / camera / save) over `EffectcraftSession`, persisting the `.ecproj`. Downstream consumers (`crates/cli`, `crates/job`) call `CompositorRequestVO::prepare_scene` and read the `.ecproj`; `CompositorOperationVO` carries only `PrepareScene`, `SetProgressCallback`, `Cancel`, `GetActive`, and `GetStage`.
 
 In Progress: None. Blocked: None.
 

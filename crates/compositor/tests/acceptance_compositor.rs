@@ -82,7 +82,7 @@ fn acceptance_prepare_scene_requires_operands() {
 }
 
 #[test]
-fn acceptance_cancel_aborts_active_run_reservation() {
+fn acceptance_cancel_after_completed_run_reports_idle() {
     let dir = tempfile::tempdir().expect("tempdir");
     let container = CompositorContainer::new()
         .with_fake_transport()

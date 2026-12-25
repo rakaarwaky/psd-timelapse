@@ -18,9 +18,6 @@ use serde_json::Value;
 
 use crate::taxonomy_compositor_vo::CompositedSceneVO;
 
-/// One run keeps every generated scene texture under this work-directory folder.
-pub const SCENE_TEXTURE_DIR: &str = "scene-textures";
-
 /// Paths one preparation run reserves for itself under its work directory.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CompositorRunPathsVO {

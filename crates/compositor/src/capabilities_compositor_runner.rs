@@ -64,7 +64,7 @@ impl Drop for RunReservationGuard<'_> {
     }
 }
 
-/// Per-stage Compositor verbs: prepare, iter, cancel, progress.
+/// Per-stage Compositor verbs: prepare, cancel, progress.
 pub struct CompositorCapability {
     scripting: Arc<dyn ScriptingAggregate>,
     animator: Arc<dyn AnimatorAggregate>,

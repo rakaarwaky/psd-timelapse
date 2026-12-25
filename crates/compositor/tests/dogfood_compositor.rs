@@ -228,7 +228,7 @@ fn dogfood_execute_validation_errors_on_missing_operands() {
 }
 
 #[test]
-fn dogfood_cancel_emits_cancelled_progress_event() {
+fn dogfood_cancel_without_active_run_emits_no_progress_event() {
     let container = wired_container();
     let agg = Arc::clone(container.orchestrator().expect("orchestrator wired"));
 
