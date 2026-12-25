@@ -195,10 +195,13 @@ fn probe_layer_entry(layer: &serde_json::Value) -> Option<&'static str> {
             }
         }
     }
-    if let Some(visible_range) = get("visible_range").and_then(serde_json::Value::as_array) {
-        if visible_range.len() != 2 || !visible_range.iter().all(serde_json::Value::is_i64) {
-            return Some("visible_range");
-        }
+    if get("visible_range")
+        .and_then(serde_json::Value::as_array)
+        .is_some_and(|visible_range| {
+            visible_range.len() != 2 || !visible_range.iter().all(serde_json::Value::is_i64)
+        })
+    {
+        return Some("visible_range");
     }
     for key in [
         "sequence_folder",
@@ -217,9 +220,7 @@ fn probe_layer_entry(layer: &serde_json::Value) -> Option<&'static str> {
     }
     // `mask_texture_path` is optional; only an *invalid* present value is
     // malformed. A missing key is fine, so check it first.
-    if get("mask_texture_path")
-        .is_some_and(|v| !v.is_null() && !v.is_string())
-    {
+    if get("mask_texture_path").is_some_and(|v| !v.is_null() && !v.is_string()) {
         return Some("mask_texture_path");
     }
     // A missing `blend_mode` is fine — serde supplies the field's default.

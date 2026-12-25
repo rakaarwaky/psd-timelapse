@@ -3,77 +3,63 @@
 use psd_shared::taxonomy_common_vo::ErrorMessage;
 use thiserror::Error;
 
-/// Base exception for all Animator domain errors.
-#[derive(Debug, Clone, PartialEq, Eq, Error)]
-#[error("Animator error: {0}")]
-pub struct AnimatorError(pub ErrorMessage);
+/// Expand one Animator domain error struct: derives, display prefix, and
+/// the shared `new` constructor. Module-private; must stay in sync with
+/// the `AnimatorDomainError` variant display strings below.
+///
+/// The per-variant rustdoc comment is attached to the *expansion*, not the
+/// invocation, so it must be emitted inside the macro body.
+macro_rules! animator_struct_error {
+    ($name:ident, $doc:literal, $prefix:expr) => {
+        #[doc = $doc]
+        #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+        #[error($prefix)]
+        pub struct $name(pub ErrorMessage);
 
-impl AnimatorError {
-    #[must_use]
-    pub fn new(message: impl Into<ErrorMessage>) -> Self {
-        Self(message.into())
-    }
+        impl $name {
+            #[must_use]
+            pub fn new(message: impl Into<ErrorMessage>) -> Self {
+                Self(message.into())
+            }
+        }
+    };
 }
 
-/// Raised when calculating or interpolating a motion trajectory fails.
-#[derive(Debug, Clone, PartialEq, Eq, Error)]
-#[error("Trajectory generation error: {0}")]
-pub struct TrajectoryGenerationError(pub ErrorMessage);
+animator_struct_error!(
+    AnimatorError,
+    "Base exception for all Animator domain errors.",
+    "Animator error: {0}"
+);
 
-impl TrajectoryGenerationError {
-    #[must_use]
-    pub fn new(message: impl Into<ErrorMessage>) -> Self {
-        Self(message.into())
-    }
-}
+animator_struct_error!(
+    TrajectoryGenerationError,
+    "Raised when calculating or interpolating a motion trajectory fails.",
+    "Trajectory generation error: {0}"
+);
 
-/// Raised when generating brush stroke paths or keyframes fails.
-#[derive(Debug, Clone, PartialEq, Eq, Error)]
-#[error("Brush path error: {0}")]
-pub struct BrushPathError(pub ErrorMessage);
+animator_struct_error!(
+    BrushPathError,
+    "Raised when generating brush stroke paths or keyframes fails.",
+    "Brush path error: {0}"
+);
 
-impl BrushPathError {
-    #[must_use]
-    pub fn new(message: impl Into<ErrorMessage>) -> Self {
-        Self(message.into())
-    }
-}
+animator_struct_error!(
+    DragPathError,
+    "Raised when generating drag/slide motion paths fails.",
+    "Drag path error: {0}"
+);
 
-/// Raised when generating drag/slide motion paths fails.
-#[derive(Debug, Clone, PartialEq, Eq, Error)]
-#[error("Drag path error: {0}")]
-pub struct DragPathError(pub ErrorMessage);
+animator_struct_error!(
+    KeyframeInterpolationError,
+    "Raised when interpolating keyframes across timeline frames fails.",
+    "Keyframe interpolation error: {0}"
+);
 
-impl DragPathError {
-    #[must_use]
-    pub fn new(message: impl Into<ErrorMessage>) -> Self {
-        Self(message.into())
-    }
-}
-
-/// Raised when interpolating keyframes across timeline frames fails.
-#[derive(Debug, Clone, PartialEq, Eq, Error)]
-#[error("Keyframe interpolation error: {0}")]
-pub struct KeyframeInterpolationError(pub ErrorMessage);
-
-impl KeyframeInterpolationError {
-    #[must_use]
-    pub fn new(message: impl Into<ErrorMessage>) -> Self {
-        Self(message.into())
-    }
-}
-
-/// Raised when serializing or validating an Animator manifest fails.
-#[derive(Debug, Clone, PartialEq, Eq, Error)]
-#[error("Animator manifest error: {0}")]
-pub struct AnimatorManifestError(pub ErrorMessage);
-
-impl AnimatorManifestError {
-    #[must_use]
-    pub fn new(message: impl Into<ErrorMessage>) -> Self {
-        Self(message.into())
-    }
-}
+animator_struct_error!(
+    AnimatorManifestError,
+    "Raised when serializing or validating an Animator manifest fails.",
+    "Animator manifest error: {0}"
+);
 
 /// Raised when reading a scripting manifest fails (I/O, JSON, or schema).
 ///
