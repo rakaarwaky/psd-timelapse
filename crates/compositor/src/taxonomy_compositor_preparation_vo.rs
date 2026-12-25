@@ -16,7 +16,6 @@ use psd_shared::{
 };
 use serde_json::Value;
 
-use crate::taxonomy_compositor_scene_vo::{SceneFrame, SceneLayer};
 use crate::taxonomy_compositor_vo::{CompositedSceneVO, ScreenSpaceTransform};
 
 /// One run keeps every generated scene texture under this work-directory folder.
@@ -87,10 +86,6 @@ pub struct SceneLayoutVO {
 pub enum CompositorOperationVO {
     /// Plan manifests and resolve the run-static scene description.
     PrepareScene,
-    /// Stream per-frame scene descriptors.
-    IterFrames,
-    /// Build a single frame descriptor on demand for lazy streaming.
-    BuildFrame,
     /// Register a progress callback.
     SetProgressCallback,
     /// Request cancellation at the next safe boundary.
@@ -113,12 +108,6 @@ pub struct CompositorRequestVO {
     pub psd_path: Option<PathBuf>,
     /// Run work directory for `PrepareScene`.
     pub work_dir: Option<PathBuf>,
-    /// Prepared scene for `IterFrames`.
-    pub scene: Option<CompositedSceneVO>,
-    /// Shared prepared scene for `BuildFrame` (avoids cloning per frame).
-    pub shared_scene: Option<std::sync::Arc<CompositedSceneVO>>,
-    /// Frame index for `BuildFrame`.
-    pub frame_index: Option<usize>,
     /// Optional background name overriding the config for this run.
     pub background: Option<String>,
     /// EffectCraft transport selection override from the CLI
@@ -137,7 +126,6 @@ impl std::fmt::Debug for CompositorRequestVO {
             .field("operation", &self.operation)
             .field("psd_path", &self.psd_path)
             .field("work_dir", &self.work_dir)
-            .field("scene", &self.scene)
             .field("background", &self.background)
             .field("effectcraft_transport", &self.effectcraft_transport)
             .field(
@@ -154,9 +142,6 @@ impl Default for CompositorRequestVO {
             operation: CompositorOperationVO::PrepareScene,
             psd_path: None,
             work_dir: None,
-            scene: None,
-            shared_scene: None,
-            frame_index: None,
             background: None,
             effectcraft_transport: None,
             progress_callback: None,
@@ -188,27 +173,6 @@ impl CompositorRequestVO {
     pub fn with_effectcraft_transport(mut self, config: EffectcraftTransportConfig) -> Self {
         self.effectcraft_transport = Some(config);
         self
-    }
-
-    /// Build an `IterFrames` request.
-    #[must_use]
-    pub fn iter_frames(scene: CompositedSceneVO) -> Self {
-        Self {
-            operation: CompositorOperationVO::IterFrames,
-            scene: Some(scene),
-            ..Self::default()
-        }
-    }
-
-    /// Build a `BuildFrame` request for lazy frame streaming.
-    #[must_use]
-    pub fn build_frame(scene: std::sync::Arc<CompositedSceneVO>, frame_index: usize) -> Self {
-        Self {
-            operation: CompositorOperationVO::BuildFrame,
-            shared_scene: Some(scene),
-            frame_index: Some(frame_index),
-            ..Self::default()
-        }
     }
 
     /// Build a `SetProgressCallback` request.
@@ -256,10 +220,6 @@ pub struct CompositorResponseVO {
     pub operation: CompositorOperationVO,
     /// Prepared scene for `PrepareScene`.
     pub scene: Option<CompositedSceneVO>,
-    /// Generated scene frames for `IterFrames`.
-    pub frames: Option<Vec<SceneFrame>>,
-    /// Single generated scene frame for `BuildFrame`.
-    pub frame: Option<SceneFrame>,
     /// Whether a video is actively processing (`GetActive`).
     pub active: bool,
     /// Current pipeline stage.
@@ -273,8 +233,6 @@ impl CompositorResponseVO {
         Self {
             operation,
             scene: None,
-            frames: None,
-            frame: None,
             active: false,
             stage: PipelineStage::Idle,
         }
@@ -284,20 +242,6 @@ impl CompositorResponseVO {
     #[must_use]
     pub fn with_scene(mut self, scene: CompositedSceneVO) -> Self {
         self.scene = Some(scene);
-        self
-    }
-
-    /// Attach the generated scene frames.
-    #[must_use]
-    pub fn with_frames(mut self, frames: Vec<SceneFrame>) -> Self {
-        self.frames = Some(frames);
-        self
-    }
-
-    /// Attach the single generated scene frame.
-    #[must_use]
-    pub fn with_frame(mut self, frame: SceneFrame) -> Self {
-        self.frame = Some(frame);
         self
     }
 

@@ -2,29 +2,12 @@
 //!
 //! Mirrors `modules/compositor/src/taxonomy_compositor_vo.py` — canvas/camera
 //! mapping VOs, the scene-scoped camera timeline, the run-static scene
-//! description, the AES402 request/response envelopes, and `InteractionSpriteVO`
-//! (re-homed here from the renderer's taxonomy per §5 step 4 so `compositor`
-//! carries zero `render` imports; `render` re-homes the same type into its own
-//! taxonomy for its surface layer).
+//! description, and the AES402 request/response envelopes.
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-
-use crate::taxonomy_compositor_scene_vo::{CameraState, SceneLayer};
-
-/// An RGBA colour fixture (`tuple[int, int, int, int]`).
-pub type ColorTuple = [u8; 4];
-
-/// Strip null-suffixed PSD layer names to their display form.
-pub fn clean_layer_name(raw: &str) -> String {
-    LayerName::clean(raw)
-}
-
-/// Re-export `Rect2D` for callers that need the shared VO shape.
-pub use psd_shared::taxonomy_common_vo::Rect2D as _Rect2DReexport;
 
 pub use psd_animator::{
     BrushKeyframeVO, CameraFramingConfig, CameraKeyframe, CameraMotion, CameraTimeline,
@@ -156,47 +139,7 @@ pub struct MaskRevealPlan {
     pub scale_keys: Vec<(f64, [f64; 3])>,
 }
 
-// ── CanvasMapping ────────────────────────────────────────────────────────────
-
-/// Canvas coordinate mapping from source scene bounds to output canvas.
-///
-/// Mirrors `modules/compositor/src/taxonomy_compositor_vo.py` `CanvasMapping`.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct CanvasMapping {
-    /// Output frame size in pixels.
-    pub output_size: (u32, u32),
-    /// Scene size in pixels.
-    pub scene_size: (u32, u32),
-    /// Scene origin in canvas coordinates.
-    pub scene_origin: (u32, u32),
-    /// Document canvas rectangle.
-    pub document_rect: Option<(u32, u32, u32, u32)>,
-    /// Scene-to-output scale factor.
-    pub scene_fit_scale: f32,
-}
-
-impl CanvasMapping {
-    /// Construct a mapping from source and target dimensions.
-    pub fn from_scene_bounds(
-        output_size: (u32, u32),
-        scene_size: (u32, u32),
-        scene_origin: (u32, u32),
-        document_rect: Option<(u32, u32, u32, u32)>,
-    ) -> Self {
-        let scene_fit_scale = if output_size.0 > 0 && scene_size.0 > 0 {
-            output_size.0 as f32 / scene_size.0 as f32
-        } else {
-            1.0
-        };
-        Self {
-            output_size,
-            scene_size,
-            scene_origin,
-            document_rect,
-            scene_fit_scale,
-        }
-    }
-}
+// ── CanvasRect ───────────────────────────────────────────────────────────────
 
 /// Axis-aligned rectangle in canvas coordinates.
 #[derive(Debug, Clone, Copy, Default, PartialEq, PartialOrd, Serialize, Deserialize)]
@@ -234,25 +177,6 @@ impl CanvasRect {
     pub fn height(&self) -> f32 {
         self.bottom - self.top
     }
-}
-
-/// One extracted root layer: stable id, pixels, visibility, and display name.
-///
-/// The extraction map values a raw image alongside its stable `layer_id` and
-/// visibility flag so consumers can resolve by the Scripting manifest id and
-/// skip hidden layers instead of failing.
-#[derive(Debug, Clone, PartialEq)]
-pub struct RootLayerRecord {
-    /// Stable Scripting manifest id.
-    pub layer_id: String,
-    /// Bounding box `(left, top, right, bottom)`.
-    pub bbox: (u32, u32, u32, u32),
-    /// Decoded RGBA pixels.
-    pub image: image::RgbaImage,
-    /// Whether the source layer is visible.
-    pub is_visible: bool,
-    /// Display name.
-    pub display_name: String,
 }
 
 /// EffectCraft layer or camera id value object.
@@ -306,76 +230,11 @@ impl LayerName {
 
 // ── Visual & UI VOs ─────────────────────────────────────────────────────────
 
-/// Run-static context for rendering cursor/brush interaction overlays.
-#[derive(Debug, Clone)]
-pub struct InteractionFrameContext {
-    /// Output frame size in pixels.
-    pub output_size: (u32, u32),
-    /// Scene native size in pixels.
-    pub scene_size: (u32, u32),
-    /// Scene origin in canvas coordinates.
-    pub scene_origin: (u32, u32),
-    /// Document rectangle `(left, top, right, bottom)`.
-    pub document_rect: (u32, u32, u32, u32),
-    /// Directory holding the generated textures.
-    pub texture_dir: PathBuf,
-    /// Extracted layer pixels keyed by manifest id.
-    pub layer_images: crate::taxonomy_design_mockup_vo::LayerImageMap,
-    /// Scripting manifest layers.
-    pub manifest_layers: Vec<Value>,
-    /// Animator layers keyed by id.
-    pub animator_layers: HashMap<String, Value>,
-    /// Native-scene to output transform, when resolved.
-    pub screen_transform: Option<ScreenSpaceTransform>,
-    /// Camera state, when the live per-frame planes are available.
-    pub camera_state: Option<CameraState>,
-    /// Live per-frame design planes by layer id; required together with
-    /// `camera_state` so cursor/brush anchors project through the same camera.
-    pub frame_planes: Option<HashMap<String, SceneLayer>>,
-}
-
-/// Two small interaction sprites: cursor arrow + brush ring (§5 step 4).
-///
-/// Re-homed here from `modules/renderer/src/taxonomy_renderer_vo.py:240` so
-/// `compositor` carries zero `render` imports. Each sprite is a small opaque
-/// image positioned in output-frame pixel coordinates. The GPU rasterizer draws
-/// them as two small quads at the projected position; the CPU software
-/// rasterizer composites them onto the canvas in memory.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct InteractionSpriteVO {
-    /// Cursor arrow sprite (96×96), when a cursor is visible.
-    pub cursor_image: Option<image::RgbaImage>,
-    /// Cursor sprite centre in output pixels.
-    pub cursor_position: (f32, f32),
-    /// Brush ring sprite, when a brush is active.
-    pub brush_image: Option<image::RgbaImage>,
-    /// Brush ring centre in output pixels.
-    pub brush_position: (f32, f32),
-    /// Brush ring radius in pixels.
-    pub brush_radius: f32,
-}
-
-impl InteractionSpriteVO {
-    /// Empty sprite set (no cursor, no brush).
-    #[must_use]
-    pub const fn empty() -> Self {
-        Self {
-            cursor_image: None,
-            cursor_position: (0.0, 0.0),
-            brush_image: None,
-            brush_position: (0.0, 0.0),
-            brush_radius: 0.0,
-        }
-    }
-
-    /// Whether either sprite is present.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.cursor_image.is_none() && self.brush_image.is_none()
-    }
-}
-
 /// Immutable run-static scene description produced by `prepare_scene`.
+///
+/// The EffectCraft pipeline owns all per-frame rendering: `prepare_scene`
+/// writes the `.ecproj` to disk and downstream consumers read it back, so
+/// this VO only carries the run-static paths and timing the renderer needs.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CompositedSceneVO {
     /// Validated absolute PSD source path.
@@ -392,36 +251,12 @@ pub struct CompositedSceneVO {
     pub fps: f32,
     /// Output frame size in pixels.
     pub output_size: (u32, u32),
-    /// Directory holding generated scene textures.
-    pub scene_tex_dir: PathBuf,
     /// Scripting manifest layers.
     pub manifest_layers: Vec<Value>,
-    /// Animator layers keyed by id.
-    pub animator_layers: HashMap<String, Value>,
-    /// Extracted layer pixels keyed by manifest id.
-    pub layer_images: crate::taxonomy_design_mockup_vo::LayerImageMap,
-    /// Document canvas size in pixels.
-    pub canvas_size: (u32, u32),
-    /// Scene origin in canvas coordinates.
-    pub scene_origin: (u32, u32),
-    /// Base design mockup planes.
-    pub design_mockup_layers: Vec<SceneLayer>,
-    /// Background plane composited behind everything.
-    pub background_plane: SceneLayer,
-    /// Document canvas plane.
-    pub canvas_plane: SceneLayer,
-    /// Runtime document rectangle `(left, top, right, bottom)`.
-    pub runtime_document_rect: (u32, u32, u32, u32),
     /// Document rect in float canvas units.
     pub doc_canvas_rect: CanvasRect,
     /// Native-scene to output transform.
     pub screen_transform: ScreenSpaceTransform,
-    /// Camera distance used for the scene.
-    pub camera_distance: f32,
-    /// Scene-fit scale into the document rectangle.
-    pub scene_fit_scale: f32,
-    /// UI world scale at the reference plane.
-    pub ui_scale: f32,
 }
 
 impl CompositedSceneVO {
@@ -449,15 +284,6 @@ pub fn path_to_string(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
-/// Extracted root layer bounding box and record pair.
-pub type RootLayerEntry = ((u32, u32, u32, u32), RootLayerRecord);
-
-/// Extracted root layer records keyed by manifest id.
-pub type RootLayerRecordMap = HashMap<String, RootLayerEntry>;
-
-/// Borrowed silhouette bounding box and image slice.
-pub type SilhouetteLayerRef<'a> = ((u32, u32, u32, u32), &'a image::RgbaImage);
-
 /// Parameters for building the composited scene VO.
 pub struct BuildSceneVoParams {
     /// Validated absolute PSD source path.
@@ -472,8 +298,6 @@ pub struct BuildSceneVoParams {
     pub total_frames: u32,
     /// Frames per second.
     pub fps: f32,
-    /// Directory holding generated scene textures.
-    pub scene_tex_dir: PathBuf,
     /// Scripting manifest layers.
     pub manifest_layers: Vec<serde_json::Value>,
 }
