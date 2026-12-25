@@ -39,7 +39,8 @@ fn help_and_usage_share_the_same_text() {
 fn job_run_rejects_a_missing_input() {
     let output = run(&["job", "run", "nonexistent-input-for-test.psd"]);
     assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("PSD file not found"));
+    assert!(String::from_utf8_lossy(&output.stderr)
+        .contains("input path is not an existing file"));
 }
 
 #[test]
@@ -612,6 +613,7 @@ fn job_status_reports_live_rendering_progress_during_encode() {
 
     let run_out = Command::new(bin())
         .env("XDG_DATA_HOME", &xdg_data)
+        .env("EFFECTCRAFT_TRANSPORT", "fake")
         .args(["job", "run", &psd_path.to_string_lossy()])
         .output()
         .expect("run job");
@@ -720,6 +722,7 @@ fn assert_signal_terminates_and_reaps_child(sig: &str) {
 
     let run_out = Command::new(bin())
         .env("XDG_DATA_HOME", &xdg_data)
+        .env("EFFECTCRAFT_TRANSPORT", "fake")
         .args(["job", "run", &psd_path.to_string_lossy()])
         .output()
         .expect("run job");
@@ -855,6 +858,7 @@ fn job_render_sigkill_fallback_and_partial_output_cleanup_on_signal() {
 
     let run_out = Command::new(bin())
         .env("XDG_DATA_HOME", &xdg_data)
+        .env("EFFECTCRAFT_TRANSPORT", "fake")
         .args(["job", "run", &psd_path.to_string_lossy()])
         .output()
         .expect("run job");

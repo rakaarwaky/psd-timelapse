@@ -215,3 +215,18 @@ fn cli_error_display_messages_are_stable() {
     );
     assert_eq!(CliError::PrintUsage.to_string(), "usage requested");
 }
+
+#[test]
+fn job_run_rejects_non_psd_and_missing_input() {
+    // A missing .psd file fails validation before any job is registered.
+    assert_eq!(
+        run_job(&args(&["run", "nonexistent-input-for-test.psd"])),
+        1
+    );
+
+    // An existing file with a wrong extension fails validation too.
+    let tmp = std::env::temp_dir().join(format!("psd-cli-unit-{}.txt", std::process::id()));
+    let _ = std::fs::write(&tmp, b"not a psd");
+    assert_eq!(run_job(&args(&["run", tmp.to_str().unwrap()])), 1);
+    let _ = std::fs::remove_file(&tmp);
+}
