@@ -320,6 +320,16 @@ fn motion_quality_guard_rejects_bad_keyframes_from_brush_stub() {
                 Vec::new(),
             ))
         }
+
+        fn build_brush_manifest(
+            &self,
+            _layers_keyframes: &std::collections::HashMap<
+                String,
+                psd_animator::AnimatorLayerManifestVO,
+            >,
+        ) -> Option<psd_animator::BrushManifestBuildVO> {
+            None
+        }
     }
 
     let writer = Arc::new(ManifestWriter::new());

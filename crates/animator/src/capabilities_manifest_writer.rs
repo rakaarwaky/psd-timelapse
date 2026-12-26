@@ -16,8 +16,8 @@ use crate::contract_animator_protocol::IManifestWriterProtocol;
 use crate::taxonomy_animator_error::{AnimatorDomainError, AnimatorManifestError};
 use crate::taxonomy_animator_vo::AnimatorManifestVO;
 use crate::utility_manifest_writer_shared::{
-    collect_brush_entries, collect_drag_entries, resolve_camera_output_file,
-    resolve_sub_manifest_output_file, sub_manifest_json, write_sub_manifest,
+    resolve_camera_output_file, resolve_sub_manifest_output_file, sub_manifest_json,
+    write_sub_manifest,
 };
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────

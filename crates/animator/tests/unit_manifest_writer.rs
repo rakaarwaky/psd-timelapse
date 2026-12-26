@@ -1,8 +1,8 @@
 //! Unit tests for `ManifestWriter` output-path branches and read error paths (AES704).
 
 use psd_animator::{
-    AnimatorDomainError, AnimatorManifestVO, CameraTransformKeyframe, IManifestWriterProtocol,
-    ManifestWriter,
+    AnimatorDomainError, AnimatorManifestVO, BrushManifestBuildVO, CameraTransformKeyframe,
+    DragManifestBuildVO, IManifestWriterProtocol, ManifestWriter,
 };
 use psd_shared::taxonomy_common_vo::FilePath;
 
@@ -121,10 +121,14 @@ fn unit_manifest_writer_xdg_manifest_dir_layout() {
 }
 
 #[test]
-fn unit_collect_brush_entries_empty_manifest_errors() {
+fn unit_brush_manifest_write_missing_build_errors() {
+    // The writer now serialises the pre-built payload owned by the brush
+    // path capability; a manifest without `brush_manifest_build` errors.
     let manifest = AnimatorManifestVO::new(6, 30.0, 0.2, std::collections::HashMap::new());
-    let err = psd_animator::utility_manifest_writer_shared::collect_brush_entries(&manifest)
-        .expect_err("empty manifest must fail");
+    let dir = tempfile::tempdir().expect("tempdir");
+    let err = ManifestWriter::new()
+        .create_brush_manifest(&manifest, Some(&FilePath::from(dir.path().join("out.json"))), None, None)
+        .expect_err("missing brush build must fail");
     match err {
         AnimatorDomainError::AnimatorManifest(inner) => {
             let message = inner.to_string();
@@ -138,10 +142,14 @@ fn unit_collect_brush_entries_empty_manifest_errors() {
 }
 
 #[test]
-fn unit_collect_drag_entries_empty_manifest_errors() {
+fn unit_drag_manifest_write_missing_build_errors() {
+    // The writer now serialises the pre-built payload owned by the drag
+    // path capability; a manifest without `drag_manifest_build` errors.
     let manifest = AnimatorManifestVO::new(6, 30.0, 0.2, std::collections::HashMap::new());
-    let err = psd_animator::utility_manifest_writer_shared::collect_drag_entries(&manifest)
-        .expect_err("empty manifest must fail");
+    let dir = tempfile::tempdir().expect("tempdir");
+    let err = ManifestWriter::new()
+        .create_drag_manifest(&manifest, Some(&FilePath::from(dir.path().join("out.json"))), None, None)
+        .expect_err("missing drag build must fail");
     match err {
         AnimatorDomainError::AnimatorManifest(inner) => {
             let message = inner.to_string();
@@ -152,6 +160,50 @@ fn unit_collect_drag_entries_empty_manifest_errors() {
         }
         other => panic!("expected AnimatorManifest error, got {other}"),
     }
+}
+
+#[test]
+fn unit_brush_and_drag_manifest_write_prebuilt_entries() {
+    // End-to-end write path: the capability-built entries land in the
+    // standalone JSON documents under their root keys.
+    let dir = tempfile::tempdir().expect("tempdir");
+    let brush_entry = serde_json::json!({
+        "layer_id": "l1",
+        "name": "Layer 1",
+        "animation_type": "brush",
+        "motion_keyframes": [],
+    });
+    let drag_entry = serde_json::json!({
+        "layer_id": "l2",
+        "name": "Layer 2",
+        "animation_type": "drag",
+        "source_direction": "left",
+        "drag_keyframes": [],
+    });
+    let manifest = AnimatorManifestVO::new(6, 30.0, 0.2, std::collections::HashMap::new())
+        .with_brush_manifest_build(Some(BrushManifestBuildVO {
+            entries: vec![brush_entry],
+        }))
+        .with_drag_manifest_build(Some(DragManifestBuildVO {
+            entries: vec![drag_entry],
+        }));
+    let out = dir.path().join("out.json");
+    let brush_path = ManifestWriter::new()
+        .create_brush_manifest(&manifest, Some(&FilePath::from(out.clone())), None, None)
+        .expect("brush write");
+    let drag_path = ManifestWriter::new()
+        .create_drag_manifest(&manifest, Some(&FilePath::from(out)), None, None)
+        .expect("drag write");
+    let brush_json: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&brush_path.value).expect("brush file"))
+            .expect("brush json");
+    let brush_layers = brush_json["brush_layers"].as_array().expect("brush_layers");
+    assert_eq!(brush_layers[0]["layer_id"], "l1");
+    let drag_json: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&drag_path.value).expect("drag file"))
+            .expect("drag json");
+    let drag_layers = drag_json["drag_layers"].as_array().expect("drag_layers");
+    assert_eq!(drag_layers[0]["layer_id"], "l2");
 }
 
 #[test]

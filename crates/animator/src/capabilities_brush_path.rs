@@ -12,8 +12,7 @@ use crate::taxonomy_animator_constant::{
 };
 use crate::taxonomy_animator_error::{AnimatorDomainError, BrushPathError};
 use crate::taxonomy_animator_vo::{
-    AnimatorLayerManifestVO, BrushKeyframeVO, BrushManifestBuildVO, FrameRangeVO,
-    MotionKeyframeVO,
+    AnimatorLayerManifestVO, BrushKeyframeVO, BrushManifestBuildVO, FrameRangeVO, MotionKeyframeVO,
 };
 use crate::utility_animator_lead_in::{
     build_lead_in_brush_keyframe, build_lead_in_motion_keyframe,

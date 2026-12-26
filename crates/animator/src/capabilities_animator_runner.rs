@@ -58,7 +58,7 @@ impl IAnimatorProtocol for AnimatorCapability {
         manifest: &ScriptingManifest,
         progress_callback: Option<&ProgressCallback>,
     ) -> Result<AnimatorManifestVO, AnimatorDomainError> {
-        // ── Per-layer keyframes (the runner's own concern) ─────────────────
+        // Per-layer keyframes: the runner's own concern.
         let mut layers_keyframes: HashMap<String, AnimatorLayerManifestVO> = HashMap::new();
         for (index, layer) in manifest.layers.iter().enumerate() {
             if let Some(cb) = progress_callback {
@@ -136,7 +136,7 @@ impl IAnimatorProtocol for AnimatorCapability {
             );
         }
 
-        // ── Camera concern: fully delegated to the projection capability ───
+        // Camera concern: fully delegated to the projection capability.
         // The runner does NOT know the framing math, the sparse sampling, the
         // per-frame camera state, the `CameraTimeline` phases, or which layers
         // must be 3D. It just hands the input (scripting manifest +
@@ -146,8 +146,7 @@ impl IAnimatorProtocol for AnimatorCapability {
             .camera_projection
             .build_camera_manifest(manifest, &layers_keyframes)?;
 
-        // ── Brush / drag manifest concerns: fully delegated to the path
-        //    capabilities ─────────────────────────────────────────────────
+        // Brush / drag manifest concerns: fully delegated to the path capabilities.
         // The runner does NOT know which layers participate in
         // `brush-manifest.json` / `drag-manifest.json` nor the per-layer
         // entry shape. It just hands the per-layer keyframes to each path

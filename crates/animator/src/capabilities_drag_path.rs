@@ -12,8 +12,8 @@ use crate::taxonomy_animator_constant::{
     OPACITY_FULL, PATH_MARGIN,
 };
 use crate::taxonomy_animator_vo::{
-    AnimatorLayerManifestVO, DragKeyframeVO, DragManifestBuildVO, FrameRangeVO,
-    MotionKeyframeVO, SourceDirectionVO,
+    AnimatorLayerManifestVO, DragKeyframeVO, DragManifestBuildVO, FrameRangeVO, MotionKeyframeVO,
+    SourceDirectionVO,
 };
 use crate::utility_animator_lead_in::{build_lead_in_drag_keyframe, build_lead_in_motion_keyframe};
 use crate::utility_animator_silk_easing::natural_arc;

@@ -7,9 +7,9 @@
 use std::sync::Arc;
 
 use crate::agent_animator_orchestrator::AnimatorOrchestrator;
-use crate::capabilities_camera_projection::CapabilitiesCameraProjection;
 use crate::capabilities_animator_runner::AnimatorCapability;
 use crate::capabilities_brush_path::BrushPathAnimator;
+use crate::capabilities_camera_projection::CapabilitiesCameraProjection;
 use crate::capabilities_drag_path::DragPathAnimator;
 use crate::capabilities_manifest_writer::ManifestWriter;
 use crate::contract_animator_protocol::{
