@@ -474,29 +474,68 @@ pub fn mask_reveal_config_for_layer(
         };
         (sweep_axis, (200.0 * fit_scale).max(20.0))
     };
-    // Corner start point: the capsule's top-left corner in composition space.
-    // For a Horizontal sweep the capsule's left edge is the layer's comp-space
-    // left (x) and its top edge sits at the layer's comp-space bottom edge
-    // (y + h), so the sweep grows upward and outward from the bottom-left
-    // corner of the design. For a Vertical sweep the capsule's top edge is
-    // the layer's comp-space top (y) and its left edge the layer's
-    // comp-space left (x), so the sweep grows downward from the top-left.
+    // Spawn point: where the capsule's pivot sits on the design edge.
+    // All values are relative to the design's comp-space bounds.
+    //
+    // Direction is detected from motion keyframes:
+    //   - Vertical forward  (top→bottom):  pivot at top edge,
+    //     position_y = design top edge; capsule grows downward.
+    //   - Vertical reverse  (bottom→top):  pivot at bottom edge,
+    //     position_y = design bottom edge; capsule grows upward.
+    //   - Horizontal forward (left→right): pivot at left edge,
+    //     position_x = design left edge; capsule grows rightward.
+    //   - Horizontal reverse (right→left): pivot at right edge,
+    //     position_x = design right edge; capsule grows leftward.
+    //
+    // The cross-axis position is always centered on the design:
+    //   - Vertical sweeps: position_x = design center x
+    //   - Horizontal sweeps: position_y = design center y
+    // Direction detection inlined here instead of importing from the
+    // capability layer (AES201: utility must not depend on capabilities).
+    fn sweep_runs_forward(
+        sweep_axis: &SweepAxis,
+        motion_kfs: &[crate::taxonomy_compositor_vo::MotionKeyframeVO],
+    ) -> bool {
+        match (motion_kfs.first(), motion_kfs.last()) {
+            (Some(first), Some(last)) => match sweep_axis {
+                SweepAxis::Vertical => last.y >= first.y,
+                SweepAxis::Horizontal => last.x >= first.x,
+            },
+            _ => true,
+        }
+    }
+
+    let forward = sweep_runs_forward(&sweep_axis, motion_kfs);
+
     let position_y_anchor = if let Some(b) = bounds {
         let y = b.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0);
         let h = b.get("height").and_then(|v| v.as_f64()).unwrap_or(0.0);
         if sweep_axis == SweepAxis::Horizontal {
-            // Horizontal: capsule top = layer bottom edge.
-            (y + h) * fit_scale + offset_y
-        } else {
-            // Vertical: capsule top = layer top edge.
+            // Horizontal: capsule centered vertically on the layer.
+            (y + h / 2.0) * fit_scale + offset_y
+        } else if forward {
+            // Vertical forward: capsule pinned to the layer's top edge.
             y * fit_scale + offset_y
+        } else {
+            // Vertical reverse: capsule pinned to the layer's bottom edge.
+            (y + h) * fit_scale + offset_y
         }
     } else {
         0.0
     };
     let position_x_anchor = if let Some(b) = bounds {
         let x = b.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0);
-        x * fit_scale + offset_x
+        let w = b.get("width").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        if sweep_axis == SweepAxis::Vertical {
+            // Vertical: capsule centered horizontally on the layer.
+            (x + w / 2.0) * fit_scale + offset_x
+        } else if forward {
+            // Horizontal forward: capsule pinned to the layer's left edge.
+            x * fit_scale + offset_x
+        } else {
+            // Horizontal reverse: capsule pinned to the layer's right edge.
+            (x + w) * fit_scale + offset_x
+        }
     } else {
         0.0
     };

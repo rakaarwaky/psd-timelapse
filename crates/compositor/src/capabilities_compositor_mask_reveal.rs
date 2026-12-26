@@ -71,6 +71,11 @@ impl ICompositorEffectcraftMaskRevealProtocol for CapabilitiesCompositorEffectcr
 
 // ─── Block 3: Module Helpers ────────────────────────────────────────────────
 
+// `sweep_runs_forward` now lives in `utility_effectcraft_mask_reveal` so both
+// the utility layer and this capability can use it without a forbidden
+// capability→utility import cycle (AES201/AES205).
+pub(crate) use crate::utility_effectcraft_mask_reveal::sweep_runs_forward;
+
 impl CapabilitiesCompositorEffectcraftMaskReveal {
     /// Construct the capability.
     #[must_use]
@@ -92,38 +97,56 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
     {
         let plan = build_mask_reveal_plan(motion_kfs, brush_kfs, config)?;
 
-        // 1) Create the capsule shape layer at the design's corner start point
-        //    (static position) with its full static size. The reveal is driven
-        //    entirely by keyframed transform/scale, so the shape never moves
-        //    and the already-revealed pixels are never re-hidden.
+        // 1) Create the capsule shape layer pinned to the design's spawn
+        //    point with its full static size. The reveal is driven entirely
+        //    by keyframed transform/scale, so the shape never moves and the
+        //    already-revealed pixels are never re-hidden.
         //
-        // EffectCraft `layer.newShape` places the rounded-rect's *centre* at
-        // `position` (the rect is centred on [0,0] and scaled about its own
-        // anchor [0,0]), so the top-left corner of a [w, h] capsule sits at
-        // `[px - w/2, py - h/2]`. Shift the centre so the capsule's corner
-        // lands exactly on `plan.static_pos`. The transform anchor is pinned
-        // to `static_pos` (the corner) via `transform/anchor` =
-        // `[corner - center]`, so `transform/scale` grows the capsule *outward
-        // from that corner* instead of from its centre: a horizontal sweep
-        // grows rightward from the bottom-left corner and a vertical sweep
-        // grows downward from the top-left corner. Without the anchor shift
-        // the centre-pinned scale would leave a dead band on the layer's
-        // top/left side of the sweep.
-        let center_pos = [
-            plan.static_pos[0] + plan.static_size[0] / 2.0,
-            plan.static_pos[1] + plan.static_size[1] / 2.0,
-        ];
-        let anchor_pos = [
-            plan.static_pos[0] - center_pos[0],
-            plan.static_pos[1] - center_pos[1],
-        ];
+        // EffectCraft `position` places the shape's pivot (anchor point) in
+        // composition space. All values are relative to the design:
+        // `static_pos` is the pivot location on the design's edge, and
+        // `anchor_pos` offsets the pivot from the capsule's own centre
+        // (relative to the capsule size, not absolute comp coordinates).
+        //
+        // Per the user's directional rules (all reveals start collapsed at
+        // scale 0 on the sweep axis; the sign of the sweep-axis scale value
+        // indicates the growth direction):
+        //   - Vertical forward  (top→bottom):   pivot at top edge,
+        //     anchor = [0, +(size_y/2)], scale.y keyframes go 0 → -100
+        //     (negative: capsule mirrors downward from the top anchor).
+        //   - Vertical reverse  (bottom→top):   pivot at bottom edge,
+        //     anchor = [0, -(size_y/2)], scale.y keyframes go 0 → +100
+        //     (positive: capsule grows upward from the bottom anchor).
+        //   - Horizontal forward (left→right):  pivot at left edge,
+        //     anchor = [-(size_x/2), 0], scale.x keyframes go 0 → +100
+        //     (positive: capsule grows rightward from the left anchor).
+        //   - Horizontal reverse (right→left):  pivot at right edge,
+        //     anchor = [+(size_x/2), 0], scale.x keyframes go 0 → -100
+        //     (negative: capsule mirrors leftward from the right anchor).
+        let forward = sweep_runs_forward(&config.sweep_axis, motion_kfs);
+        let anchor_pos = match config.sweep_axis {
+            SweepAxis::Vertical => {
+                if forward {
+                    [0.0, plan.static_size[1] / 2.0]
+                } else {
+                    [0.0, -(plan.static_size[1] / 2.0)]
+                }
+            }
+            SweepAxis::Horizontal => {
+                if forward {
+                    [-(plan.static_size[0] / 2.0), 0.0]
+                } else {
+                    [plan.static_size[0] / 2.0, 0.0]
+                }
+            }
+        };
         let result = exec(
             "layer.newShape",
             json!({
                 "kind": "rounded",
                 "name": config.shape_name,
                 "size": plan.static_size,
-                "position": center_pos,
+                "position": plan.static_pos,
                 "fill": [255, 255, 255],
                 "fillType": "solid",
                 "stroke": false,
@@ -156,10 +179,13 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
             }),
         )?;
 
-        // 3) Keyframe transform/scale: the sweep axis grows 0 -> 100 across the
-        //    motion envelope; the cross axis stays 100 (full thickness). No
-        //    position or rect-size keyframes are emitted, so the capsule grows
-        //    outward from its corner and never re-hides revealed pixels.
+        // 3) Keyframe transform/scale: the sweep-axis scale always starts
+        //    at 0 and ends at ±100 depending on sweep direction:
+        //      - positive growth (left→right, bottom→top): 0 → +100
+        //      - negative growth (top→bottom, right→left):  0 → -100
+        //    The cross axis stays 100 (full thickness). No position or
+        //    rect-size keyframes are emitted, so the capsule grows outward
+        //    from its corner and never re-hides revealed pixels.
         let scale_path = "transform/scale";
         Self::toggle_animation(shape_id, scale_path, &mut exec);
         for (time, scale) in &plan.scale_keys {
@@ -261,16 +287,16 @@ pub fn build_mask_reveal_plan(
         max_y = max_y.max(ty);
     }
 
-    // Corner start point: the design's corner in composition space from which
-    // the reveal grows. For a horizontal sweep the capsule's bottom-left corner
-    // sits at [min_x, position_y_anchor] where position_y_anchor is the layer's
-    // comp-space bottom edge; the capsule's cross-axis (height) extends
-    // *upward* from that corner. For a vertical sweep the capsule's top-left
-    // corner sits at [position_x_anchor, min_y] (layer's comp-space left/top)
-    // and its cross-axis (width) extends *rightward* from that corner.
+    // Corner start point: the capsule spawn point pinned to the design's
+    // comp-space position as specified by the user. For a Vertical sweep the
+    // capsule starts at the top region of the design and scales downward;
+    // for Horizontal it starts at the left edge. The motion-keyframe envelope
+    // (min_x/max_x/min_y/max_y) is still used to size the capsule and
+    // drive the per-keyframe scale progress below, but the spawn corner is
+    // now user-specified via `config.position_x_anchor` / `config.position_y_anchor`.
     let static_pos = match config.sweep_axis {
-        SweepAxis::Horizontal => [min_x, config.position_y_anchor],
-        SweepAxis::Vertical => [config.position_x_anchor, min_y],
+        SweepAxis::Horizontal => [config.position_x_anchor, config.position_y_anchor],
+        SweepAxis::Vertical => [config.position_x_anchor, config.position_y_anchor],
     };
     let static_size = match config.sweep_axis {
         SweepAxis::Horizontal => [max_x - min_x, cross_default],
@@ -280,9 +306,19 @@ pub fn build_mask_reveal_plan(
     // Per-keyframe running envelope -> sweep-axis scale percentage (0..=100).
     // The cross-axis scale is a constant 100 (the capsule keeps its full
     // thickness); only the sweep axis is keyframed.
+    //
+    // Direction of the sweep-axis scale values follows the user's directional
+    // rules:
+    //   - Vertical forward  (top→bottom):   scale_y decreases 100→0.
+    //   - Vertical reverse  (bottom→top):   scale_y increases 0→100.
+    //   - Horizontal forward (left→right):  scale_x increases 0→100.
+    //   - Horizontal reverse (right→left):  scale_x decreases 100→0.
+    let forward = sweep_runs_forward(&config.sweep_axis, motion_kfs);
     let mut scale_keys = Vec::with_capacity(motion_kfs.len());
     let mut env_max_x = min_x;
+    let mut env_min_x = max_x;
     let mut env_max_y = min_y;
+    let mut env_min_y = max_y;
 
     for mk in motion_kfs {
         let time = mk.frame as f64 / config.fps;
@@ -290,26 +326,42 @@ pub fn build_mask_reveal_plan(
         let ty = offset_y + mk.y * fit_scale;
 
         env_max_x = env_max_x.max(tx);
+        env_min_x = env_min_x.min(tx);
         env_max_y = env_max_y.max(ty);
+        env_min_y = env_min_y.min(ty);
 
         let scale = match config.sweep_axis {
             SweepAxis::Horizontal => {
                 let extent = max_x - min_x;
                 let progress = if extent > 0.0 {
-                    ((env_max_x - min_x) / extent).clamp(0.0, 1.0)
+                    if forward {
+                        // Left→right: scale.x keyframes go from 0 to +100.
+                        (((env_max_x - min_x) / extent).clamp(0.0, 1.0)) * 100.0
+                    } else {
+                        // Right→left: scale.x keyframes go from 0 to -100.
+                        -(((max_x - env_min_x) / extent).clamp(0.0, 1.0)) * 100.0
+                    }
                 } else {
                     0.0
                 };
-                [progress * 100.0, 100.0, 100.0]
+                [progress, 100.0, 100.0]
             }
             SweepAxis::Vertical => {
                 let extent = max_y - min_y;
                 let progress = if extent > 0.0 {
-                    ((env_max_y - min_y) / extent).clamp(0.0, 1.0)
+                    if forward {
+                        // Top→bottom: scale.y keyframes go from 0 to -100.
+                        // At the start (front not yet advanced) scale.y = 0;
+                        // at the end (front fully advanced) scale.y = -100.
+                        -(((env_max_y - min_y) / extent).clamp(0.0, 1.0)) * 100.0
+                    } else {
+                        // Bottom→top: scale.y keyframes go from 0 to +100.
+                        (((max_y - env_min_y) / extent).clamp(0.0, 1.0)) * 100.0
+                    }
                 } else {
                     0.0
                 };
-                [100.0, progress * 100.0, 100.0]
+                [100.0, progress, 100.0]
             }
         };
         scale_keys.push((time, scale));
