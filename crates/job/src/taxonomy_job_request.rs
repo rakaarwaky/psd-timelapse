@@ -118,6 +118,11 @@ pub struct JobRequestVO {
     pub job_id: Option<JobId>,
     /// Optional render output format (`"mp4"` or `"png-sequence"`), used for `Render`.
     pub render_format: Option<String>,
+    /// Optional single-frame index to render (`--frame N`), used for `Render`.
+    ///
+    /// When `Some(n)`, only frame `n` is rendered (as a PNG image), forcing the
+    /// PNG format regardless of `render_format`.
+    pub frame: Option<u32>,
 }
 
 impl JobRequestVO {
@@ -129,6 +134,7 @@ impl JobRequestVO {
             input_path: Some(input_path.into()),
             job_id: None,
             render_format: None,
+            frame: None,
         }
     }
 
@@ -140,6 +146,7 @@ impl JobRequestVO {
             input_path: None,
             job_id: Some(job_id),
             render_format: format,
+            frame: None,
         }
     }
 
@@ -151,6 +158,7 @@ impl JobRequestVO {
             input_path: None,
             job_id: None,
             render_format: None,
+            frame: None,
         }
     }
 
@@ -162,6 +170,7 @@ impl JobRequestVO {
             input_path: None,
             job_id: Some(job_id),
             render_format: None,
+            frame: None,
         }
     }
 
@@ -173,6 +182,16 @@ impl JobRequestVO {
             input_path: None,
             job_id: Some(job_id),
             render_format: None,
+            frame: None,
         }
+    }
+
+    /// Set the single-frame index to render (`--frame N`).
+    ///
+    /// Only meaningful for `Render` requests; other verbs ignore the value.
+    #[must_use]
+    pub fn with_frame(mut self, frame: Option<u32>) -> Self {
+        self.frame = frame;
+        self
     }
 }

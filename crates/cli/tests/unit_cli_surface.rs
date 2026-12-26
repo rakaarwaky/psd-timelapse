@@ -7,6 +7,7 @@ use psd_cli::{
     surface_init_command::run_init,
     surface_job_command::{parse_job_args, run_job},
 };
+use psd_job::taxonomy_job_vo::JobOperationVO;
 use psd_shared::taxonomy_common_vo::ErrorMessage;
 
 /// Path to a fixture PSD relative to the workspace root.
@@ -150,6 +151,104 @@ fn job_render_rejects_flag_like_format_value() {
     );
     let err = result.unwrap_err();
     assert!(err.to_string().contains("missing value for --format"));
+}
+
+#[test]
+fn job_render_frame_parses_valid_frame() {
+    let valid_uuid = "00000000-0000-0000-0000-000000000000";
+
+    // `--frame N` (space form)
+    let request = parse_job_args(&["render", valid_uuid, "--frame", "0"])
+        .expect("--frame 0 should parse");
+    assert_eq!(request.operation, JobOperationVO::Render);
+    assert_eq!(request.frame, Some(0));
+    assert!(request.render_format.is_none());
+
+    // `--frame=N` (equals form)
+    let request = parse_job_args(&["render", valid_uuid, "--frame=42"])
+        .expect("--frame=42 should parse");
+    assert_eq!(request.frame, Some(42));
+
+    // `--frame` before the job id (flag-before-id, like --format)
+    let request = parse_job_args(&["render", "--frame", "7", valid_uuid])
+        .expect("flag-before-id should parse");
+    assert_eq!(request.frame, Some(7));
+
+    // `--format` + `--frame` together: both are captured; the frame wins at
+    // render time (single-frame renders are PNG images).
+    let request = parse_job_args(&["render", valid_uuid, "--format=mp4", "--frame", "5"])
+        .expect("--format=mp4 --frame 5 should parse");
+    assert_eq!(request.frame, Some(5));
+    assert_eq!(request.render_format.as_deref(), Some("mp4"));
+
+    // No --frame: frame stays None (full render).
+    let request =
+        parse_job_args(&["render", valid_uuid]).expect("no frame should parse");
+    assert!(request.frame.is_none());
+}
+
+#[test]
+fn job_render_frame_invalid_values_return_one() {
+    let valid_uuid = "00000000-0000-0000-0000-000000000000";
+    // non-numeric frame value
+    assert_eq!(run_job(&args(&["render", valid_uuid, "--frame", "abc"])), 1);
+    // negative frame value
+    assert_eq!(run_job(&args(&["render", valid_uuid, "--frame", "-3"])), 1);
+    // missing frame value
+    assert_eq!(run_job(&args(&["render", valid_uuid, "--frame"])), 1);
+    // empty `--frame=` value
+    assert_eq!(run_job(&args(&["render", valid_uuid, "--frame="])), 1);
+    // duplicate --frame flags
+    assert_eq!(
+        run_job(&args(&[
+            "render",
+            valid_uuid,
+            "--frame",
+            "1",
+            "--frame",
+            "2"
+        ])),
+        1
+    );
+}
+
+#[test]
+fn job_render_frame_error_messages_are_actionable() {
+    let valid_uuid = "00000000-0000-0000-0000-000000000000";
+    let err = parse_job_args(&["render", valid_uuid, "--frame", "abc"])
+        .expect_err("--frame abc must fail");
+    assert!(err.to_string().contains("invalid --frame value"));
+    let err = parse_job_args(&["render", valid_uuid, "--frame", "1", "--frame", "2"])
+        .expect_err("duplicate --frame must fail");
+    assert!(err.to_string().contains("duplicate --frame"));
+}
+
+#[test]
+fn debug_render_frame_usage_errors_return_one() {
+    // Missing input path
+    assert_eq!(run_debug(&args(&["render"])), 1);
+    // Missing --frame entirely
+    assert_eq!(run_debug(&args(&["render", "scene.psd"])), 1);
+    // Missing --frame value
+    assert_eq!(run_debug(&args(&["render", "scene.psd", "--frame"])), 1);
+    // Non-numeric frame value
+    assert_eq!(run_debug(&args(&["render", "scene.psd", "--frame", "abc"])), 1);
+    // Empty --frame= value
+    assert_eq!(run_debug(&args(&["render", "scene.psd", "--frame="])), 1);
+    // Duplicate --frame
+    assert_eq!(
+        run_debug(&args(&[
+            "render",
+            "scene.psd",
+            "--frame",
+            "1",
+            "--frame",
+            "2"
+        ])),
+        1
+    );
+    // Unknown flag
+    assert_eq!(run_debug(&args(&["render", "scene.psd", "--bogus"])), 1);
 }
 
 #[test]

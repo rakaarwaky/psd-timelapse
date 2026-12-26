@@ -19,6 +19,7 @@ fn contract_run_protocol_rejects_non_run_operation() {
         input_path: None,
         job_id: None,
         render_format: None,
+        frame: None,
     };
     let err = run_cap.run_job(&registry, &request, &config).unwrap_err();
     assert!(
@@ -32,7 +33,7 @@ fn contract_render_protocol_rejects_unknown_job() {
     let render_cap = CapabilitiesJobRender::new();
     let registry = JobRegistry::new();
     let err = render_cap
-        .render_job(&registry, JobId::generate(), None)
+        .render_job(&registry, JobId::generate(), None, None)
         .unwrap_err();
     assert!(err.to_string().contains("not found"));
 }
@@ -58,7 +59,7 @@ fn contract_render_protocol_rejects_non_queued_state() {
 
     let render_cap = CapabilitiesJobRender::new();
     let err = render_cap
-        .render_job(&registry, run.job_id, None)
+        .render_job(&registry, run.job_id, None, None)
         .unwrap_err();
     assert!(
         err.to_string().contains("requires a queued job"),
