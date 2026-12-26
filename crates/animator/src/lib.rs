@@ -34,8 +34,6 @@ pub mod utility_animator_clip_warning;
 pub mod utility_animator_lead_in;
 pub mod utility_animator_silk_easing;
 pub mod utility_animator_timeline;
-pub mod utility_manifest_writer_shared;
-pub mod utility_motion_quality;
 
 pub use agent_animator_orchestrator::AnimatorOrchestrator;
 pub use capabilities_animator_runner::AnimatorCapability;
@@ -87,4 +85,3 @@ pub use utility_animator_silk_easing::{
     silk_ease, silk_ease_f32,
 };
 pub use utility_animator_timeline::compute_reveal_frame_range;
-pub use utility_motion_quality::motion_quality_issues;

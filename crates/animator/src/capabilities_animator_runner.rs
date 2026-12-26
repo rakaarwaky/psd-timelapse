@@ -31,7 +31,6 @@ use crate::taxonomy_animator_vo::{
 };
 use crate::utility_animator_clip_warning::warn_clip_clamped;
 use crate::utility_animator_timeline::compute_reveal_frame_range;
-use crate::utility_motion_quality::motion_quality_issues;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -106,17 +105,6 @@ impl IAnimatorProtocol for AnimatorCapability {
                         ),
                     )));
                 }
-            }
-
-            let quality_issues = motion_quality_issues(&motion_keyframes);
-            if !quality_issues.is_empty() {
-                return Err(AnimatorDomainError::from(TrajectoryGenerationError::new(
-                    format!(
-                        "Motion quality check failed for layer {}: {}",
-                        layer.id,
-                        quality_issues.join("; ")
-                    ),
-                )));
             }
 
             layers_keyframes.insert(
