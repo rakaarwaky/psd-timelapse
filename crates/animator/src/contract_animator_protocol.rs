@@ -53,11 +53,8 @@ pub trait IAnimateBrushProtocol: Send + Sync {
     ///   keyframes.
     fn build_brush_manifest(
         &self,
-        layers_keyframes: &std::collections::HashMap<
-            String,
-            crate::taxonomy_animator_vo::AnimatorLayerManifestVO,
-        >,
-    ) -> Option<crate::taxonomy_animator_vo::BrushManifestBuildVO>;
+        layers_keyframes: &HashMap<String, AnimatorLayerManifestVO>,
+    ) -> Option<BrushManifestBuildVO>;
 }
 
 /// Generate motion and drag keyframes for one animated layer, and own the
