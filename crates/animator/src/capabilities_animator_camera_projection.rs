@@ -3,18 +3,12 @@
 //! Provides deterministic camera state computation and world-space anchoring
 /// that downstream EffectCraft adapters consume.
 use crate::contract_animator_protocol::ICameraProjectionProtocol;
-use crate::taxonomy_animator_camera_vo::{CameraMotion, CameraState, CameraTransformKeyframe};
+use crate::taxonomy_animator_camera_vo::CameraTransformKeyframe;
 use crate::taxonomy_animator_canvas_vo::CameraFramingConfig;
-use crate::taxonomy_animator_constant::{
-    DEFAULT_CAMERA_DISTANCE, DEFAULT_FOCAL_LENGTH, OUTPUT_SIZE_ERROR,
-};
+use crate::taxonomy_animator_constant::{DEFAULT_CAMERA_DISTANCE, DEFAULT_FOCAL_LENGTH};
 use crate::taxonomy_animator_error::AnimatorDomainError;
-use crate::utility_animator_camera_projection::{
-    compute_frame_camera_state as compute_cam, plane_scale_for_full_frame,
-    world_anchor_for_output_point,
-};
+use crate::utility_animator_camera_projection::compute_frame_camera_state as compute_cam;
 use crate::utility_animator_silk_easing::silk_ease_f32;
-use psd_shared::{Vector3, validate_positive_size};
 use serde_json::Value;
 use std::collections::HashMap;
 
@@ -63,7 +57,7 @@ impl ICameraProjectionProtocol for CapabilitiesCameraProjection {
             },
             ..*framing
         };
-        let state = compute_cam(
+        let transform = compute_cam(
             manifest_layers,
             layer_images,
             animator_layers,
@@ -72,95 +66,7 @@ impl ICameraProjectionProtocol for CapabilitiesCameraProjection {
             silk_ease_f32,
             timeline,
         );
-        let zoom = resolved_framing.camera_distance / state.position.z.max(1e-6);
-        Ok(CameraTransformKeyframe {
-            frame_index,
-            position: state.position,
-            target: state.target,
-            up: state.up,
-            pan_x: state.target.x,
-            pan_y: state.target.y,
-            tilt_x_degrees: 0.0,
-            tilt_y_degrees: 0.0,
-            zoom: zoom.clamp(1e-6, f32::MAX),
-        })
-    }
-
-    fn camera_transform_from_motion(
-        &self,
-        frame_index: usize,
-        motion: &CameraMotion,
-        output_size: (u32, u32),
-    ) -> Result<CameraTransformKeyframe, AnimatorDomainError> {
-        validate_positive_size(
-            (output_size.0 as f32, output_size.1 as f32),
-            OUTPUT_SIZE_ERROR,
-        )
-        .map_err(|msg| {
-            AnimatorDomainError::from(crate::taxonomy_animator_error::AnimatorManifestError::new(
-                msg,
-            ))
-        })?;
-        let pose = motion.sample(frame_index);
-        let target = Vector3::new(pose.pan_x, pose.pan_y, 0.0);
-        let distance = self.default_distance / pose.zoom;
-        let pitch = pose
-            .tilt_x_degrees
-            .to_radians()
-            .clamp((-89.0f32).to_radians(), 89.0f32.to_radians());
-        let yaw = pose.tilt_y_degrees.to_radians();
-        let horizontal_distance = distance * pitch.cos();
-        let offset = Vector3::new(
-            horizontal_distance * yaw.sin(),
-            distance * pitch.sin(),
-            horizontal_distance * yaw.cos(),
-        );
-        let position = target.add(&offset);
-        Ok(CameraTransformKeyframe {
-            frame_index,
-            position,
-            target,
-            up: Vector3::new(0.0, pitch.cos(), pitch.sin()),
-            pan_x: pose.pan_x,
-            pan_y: pose.pan_y,
-            tilt_x_degrees: pose.tilt_x_degrees,
-            tilt_y_degrees: pose.tilt_y_degrees,
-            zoom: pose.zoom,
-        })
-    }
-
-    fn world_anchor_for_output_point(
-        &self,
-        output_size: (u32, u32),
-        output_point: (f32, f32),
-        camera: &CameraState,
-        plane_z: f32,
-    ) -> Vector3 {
-        world_anchor_for_output_point(output_size, output_point, camera, plane_z)
-    }
-
-    fn plane_scale_for_full_frame(
-        &self,
-        output_size: (u32, u32),
-        camera: &CameraState,
-        plane_z: f32,
-        plane_center: Option<Vector3>,
-        margin: f32,
-    ) -> Result<f32, AnimatorDomainError> {
-        let (width, height) = output_size;
-        if width == 0 || height == 0 {
-            return Err(AnimatorDomainError::from(
-                crate::taxonomy_animator_error::AnimatorManifestError::new(
-                    "Output size must be positive",
-                ),
-            ));
-        }
-        let result = plane_scale_for_full_frame(output_size, camera, plane_z, plane_center, margin);
-        result.map_err(|msg| {
-            AnimatorDomainError::from(crate::taxonomy_animator_error::AnimatorManifestError::new(
-                msg,
-            ))
-        })
+        Ok(transform)
     }
 }
 

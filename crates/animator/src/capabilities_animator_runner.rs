@@ -16,7 +16,7 @@ use crate::contract_animator_protocol::{
     IAnimateBrushProtocol, IAnimatorProtocol, IDragPathGeneratorProtocol, IManifestWriterProtocol,
     ProgressCallback,
 };
-use crate::taxonomy_animator_camera_vo::{CameraKeyframe, CameraMotion, CameraTransformKeyframe};
+use crate::taxonomy_animator_camera_vo::CameraTransformKeyframe;
 use crate::taxonomy_animator_canvas_vo::CameraFramingConfig;
 use crate::taxonomy_animator_constant::{
     ANIMATION_TYPE_BRUSH, ANIMATION_TYPE_DRAG, ANIMATION_TYPE_NONE, CANONICAL_ANIMATOR_HEIGHT,
@@ -172,41 +172,62 @@ impl IAnimatorProtocol for AnimatorCapability {
             animator_layers_json.insert(id.clone(), value);
         }
 
-        let mut camera_transform_keyframes: Vec<CameraTransformKeyframe> = Vec::with_capacity(
-            manifest
-                .total_frames
-                .saturating_sub(1)
-                .try_into()
-                .unwrap_or(usize::MAX),
-        );
-        let mut camera_keyframes: Vec<CameraKeyframe> = Vec::with_capacity(
-            manifest
-                .total_frames
-                .saturating_sub(1)
-                .try_into()
-                .unwrap_or(usize::MAX),
-        );
-        for frame_index in 0..manifest.total_frames {
-            let camera_state = compute_camera_state(
+        // Build a sparse, target-based camera keyframe list.
+        //
+        // Instead of sampling `compute_frame_camera_state` at every frame of
+        // the timeline (which produces a hard, frame-by-frame keyframe track
+        // in the `.ecproj`), we derive the set of "target movement" frames
+        // directly from the camera timeline:
+        //
+        //   • frame 0 (intro)
+        //   • each animated layer's start frame (camera begins tracking it)
+        //   • each animated layer's end frame (camera leaves it / outro)
+        //   • the final frame
+        //
+        // `compute_frame_camera_state` is then sampled **only** at those
+        // frames, producing a small list of editable graph-editor keyframes.
+        // The compositor applies `keys.interpolation` (autoBezier) and
+        // `keys.easyEase` between the anchors so the rendered motion matches
+        // the dense version while remaining easy to edit in the `.ecproj`.
+        use crate::taxonomy_animator_camera_vo::CameraTimeline;
+        let timeline = CameraTimeline::from_manifest_layers(&manifest_layers_json);
+        let target_frames: Vec<usize> = {
+            let mut frames: Vec<usize> = vec![0];
+            for &(_, start, end) in &timeline.animated {
+                if !frames.contains(&start) {
+                    frames.push(start);
+                }
+                if !frames.contains(&end) {
+                    frames.push(end);
+                }
+            }
+            let final_frame = manifest.total_frames.saturating_sub(1) as usize;
+            if !frames.contains(&final_frame) {
+                frames.push(final_frame);
+            }
+            frames.sort_unstable();
+            frames.dedup();
+            frames
+        };
+
+        // Sample `compute_frame_camera_state` **once** per target frame and
+        // push the resulting `CameraTransformKeyframe` directly — the
+        // utility already returns the 4-field keyframe, no intermediate
+        // state conversion needed.
+        let mut camera_transform_keyframes: Vec<CameraTransformKeyframe> =
+            Vec::with_capacity(target_frames.len());
+        for frame_index in target_frames {
+            let transform = compute_camera_state(
                 &manifest_layers_json,
                 &empty_images,
                 &animator_layers_json,
-                frame_index as usize,
+                frame_index,
                 &framing,
                 silk_ease_f32,
-                None,
+                Some(&timeline),
             );
-            let keyframe =
-                keyframe_from_camera_state(frame_index as usize, &camera_state, &framing);
-            camera_keyframes.push(keyframe);
-            camera_transform_keyframes.push(transform_keyframe_from_camera_state(
-                frame_index as usize,
-                &camera_state,
-                &framing,
-            ));
+            camera_transform_keyframes.push(transform);
         }
-
-        let camera_motion = CameraMotion::new(camera_keyframes.clone()).ok();
 
         Ok(AnimatorManifestVO::new(
             manifest.total_frames,
@@ -214,7 +235,7 @@ impl IAnimatorProtocol for AnimatorCapability {
             manifest.duration_seconds,
             layers_keyframes,
         )
-        .with_camera(Some(camera_keyframes), camera_motion, Some(framing))
+        .with_camera(Some(framing))
         .with_camera_transform_keyframes(Some(camera_transform_keyframes)))
     }
 
@@ -320,55 +341,4 @@ fn manifest_to_json_layers(manifest: &ScriptingManifest) -> Vec<Value> {
             })
         })
         .collect()
-}
-
-/// Convert a sampled `CameraState` into a single `CameraKeyframe` using the
-/// canonical 2-D pan/zoom parameters. Pitch and yaw are left at 0° (the
-/// animator's camera stays axis-aligned; tilt is a compositor rendering concern).
-#[must_use]
-fn keyframe_from_camera_state(
-    frame_index: usize,
-    camera_state: &crate::taxonomy_animator_camera_vo::CameraState,
-    framing: &CameraFramingConfig,
-) -> CameraKeyframe {
-    let zoom = framing.camera_distance / camera_state.position.z.max(1e-6);
-    let clamped_zoom = zoom.clamp(1e-6, f32::MAX);
-    CameraKeyframe::new(
-        frame_index,
-        camera_state.target.x,
-        camera_state.target.y,
-        0.0,
-        0.0,
-        clamped_zoom,
-    )
-    .unwrap_or(CameraKeyframe {
-        frame_index,
-        pan_x: camera_state.target.x,
-        pan_y: camera_state.target.y,
-        tilt_x_degrees: 0.0,
-        tilt_y_degrees: 0.0,
-        zoom: 1.0,
-    })
-}
-
-/// Convert a sampled `CameraState` into a `CameraTransformKeyframe` carrying
-/// world-space position, look-at target, and pan/tilt/zoom transform.
-#[must_use]
-fn transform_keyframe_from_camera_state(
-    frame_index: usize,
-    camera_state: &crate::taxonomy_animator_camera_vo::CameraState,
-    framing: &CameraFramingConfig,
-) -> CameraTransformKeyframe {
-    let zoom = framing.camera_distance / camera_state.position.z.max(1e-6);
-    CameraTransformKeyframe {
-        frame_index,
-        position: camera_state.position,
-        target: camera_state.target,
-        up: camera_state.up,
-        pan_x: camera_state.target.x,
-        pan_y: camera_state.target.y,
-        tilt_x_degrees: 0.0,
-        tilt_y_degrees: 0.0,
-        zoom: zoom.clamp(1e-6, f32::MAX),
-    }
 }

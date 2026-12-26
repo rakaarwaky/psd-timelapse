@@ -255,12 +255,6 @@ pub struct AnimatorManifestVO {
     pub fps: f64,
     pub duration_seconds: f64,
     pub layers: HashMap<String, AnimatorLayerManifestVO>,
-    /// Camera keyframes generated from layer motion (follow-track + zoom).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub camera_keyframes: Option<Vec<crate::taxonomy_animator_camera_vo::CameraKeyframe>>,
-    /// Camera motion sequence for sampling.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub camera_motion: Option<crate::taxonomy_animator_camera_vo::CameraMotion>,
     /// Camera framing geometry used to compute the track.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub camera_framing_config: Option<crate::taxonomy_animator_canvas_vo::CameraFramingConfig>,
@@ -285,8 +279,6 @@ impl AnimatorManifestVO {
             fps,
             duration_seconds,
             layers,
-            camera_keyframes: None,
-            camera_motion: None,
             camera_framing_config: None,
             camera_transform_keyframes: None,
         }
@@ -298,13 +290,9 @@ impl AnimatorManifestVO {
     #[must_use]
     pub fn with_camera(
         self,
-        camera_keyframes: Option<Vec<crate::taxonomy_animator_camera_vo::CameraKeyframe>>,
-        camera_motion: Option<crate::taxonomy_animator_camera_vo::CameraMotion>,
         camera_framing_config: Option<crate::taxonomy_animator_canvas_vo::CameraFramingConfig>,
     ) -> Self {
         Self {
-            camera_keyframes,
-            camera_motion,
             camera_framing_config,
             ..self
         }
