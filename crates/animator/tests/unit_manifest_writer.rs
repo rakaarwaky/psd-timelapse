@@ -127,7 +127,12 @@ fn unit_brush_manifest_write_missing_build_errors() {
     let manifest = AnimatorManifestVO::new(6, 30.0, 0.2, std::collections::HashMap::new());
     let dir = tempfile::tempdir().expect("tempdir");
     let err = ManifestWriter::new()
-        .create_brush_manifest(&manifest, Some(&FilePath::from(dir.path().join("out.json"))), None, None)
+        .create_brush_manifest(
+            &manifest,
+            Some(&FilePath::from(dir.path().join("out.json"))),
+            None,
+            None,
+        )
         .expect_err("missing brush build must fail");
     match err {
         AnimatorDomainError::AnimatorManifest(inner) => {
@@ -148,7 +153,12 @@ fn unit_drag_manifest_write_missing_build_errors() {
     let manifest = AnimatorManifestVO::new(6, 30.0, 0.2, std::collections::HashMap::new());
     let dir = tempfile::tempdir().expect("tempdir");
     let err = ManifestWriter::new()
-        .create_drag_manifest(&manifest, Some(&FilePath::from(dir.path().join("out.json"))), None, None)
+        .create_drag_manifest(
+            &manifest,
+            Some(&FilePath::from(dir.path().join("out.json"))),
+            None,
+            None,
+        )
         .expect_err("missing drag build must fail");
     match err {
         AnimatorDomainError::AnimatorManifest(inner) => {

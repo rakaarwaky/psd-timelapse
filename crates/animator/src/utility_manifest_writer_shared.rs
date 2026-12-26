@@ -12,7 +12,6 @@ use psd_shared::taxonomy_xdg_paths_vo::XDGPaths;
 
 use crate::taxonomy_animator_camera_vo::{CameraPhase, CameraTimeline, CameraTransformKeyframe};
 use crate::taxonomy_animator_error::{AnimatorDomainError, AnimatorManifestError};
-use crate::taxonomy_animator_vo::AnimatorManifestVO;
 
 /// Serialize a single `CameraTransformKeyframe` into its JSON object.
 ///
@@ -287,4 +286,3 @@ pub fn write_sub_manifest(
     })?;
     Ok(FilePath::from(file_path.clone()))
 }
-
