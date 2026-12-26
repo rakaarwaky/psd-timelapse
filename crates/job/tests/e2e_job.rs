@@ -72,6 +72,7 @@ fn e2e_unknown_operation_payload_is_rejected() {
             input_path: None,
             job_id: None,
             render_format: None,
+            frame: None,
         })
         .expect_err("status without job_id must fail");
     assert!(err.to_string().contains("job_id"));

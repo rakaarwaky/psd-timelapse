@@ -53,6 +53,7 @@ impl IJobAggregate for JobOrchestrator {
                     &self.registry,
                     job_id,
                     request.render_format.as_deref(),
+                    request.frame,
                 );
                 persistence::save_job_record(&self.registry, job_id);
                 let run = result?;

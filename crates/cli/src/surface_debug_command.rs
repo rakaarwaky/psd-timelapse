@@ -54,6 +54,10 @@ pub fn run_debug(args: &[String]) -> i32 {
                 let abs = resolve_absolute_path_str(&input_path);
                 debug_compositor(&abs, transport)
             }
+            DebugVerb::Render { input_path, frame } => {
+                let abs = resolve_absolute_path_str(&input_path);
+                debug_render(&abs, frame)
+            }
         },
         Err(msg) => {
             eprintln!("debug usage error: {msg}");
@@ -77,6 +81,8 @@ enum DebugVerb {
         /// `--effectcraft-transport <value>` (compositor only, plan d77e51ff PR7).
         transport: Option<EffectcraftTransportConfig>,
     },
+    /// Render a single frame (`--frame N`) as a PNG image from cwd.
+    Render { input_path: String, frame: u32 },
 }
 
 /// Parse `debug` args: `<scripting|animator|compositor> <input.psd> [--effectcraft-transport <value>]`.
@@ -128,9 +134,58 @@ fn parse_debug_args(args: &[&str]) -> Result<DebugVerb, String> {
                 transport,
             }
         }
+        "render" => {
+            let mut input_path: Option<&str> = None;
+            let mut frame: Option<u32> = None;
+            let mut i = 1;
+            while i < args.len() {
+                let arg = args[i];
+                if arg == "--help" || arg == "-h" {
+                    return Ok(DebugVerb::Help("debug render <input.psd> --frame <N>"));
+                } else if let Some(val) = arg.strip_prefix("--frame=") {
+                    if val.is_empty() || frame.is_some() {
+                        return Err(
+                            "invalid --frame value (expected non-negative integer, once)"
+                                .to_string(),
+                        );
+                    }
+                    frame = Some(val.parse::<u32>().map_err(|_| {
+                        "invalid --frame value (expected non-negative integer)".to_string()
+                    })?);
+                } else if arg == "--frame" {
+                    let val = args.get(i + 1).copied().ok_or(
+                        "missing --frame value (expected non-negative integer)".to_string(),
+                    )?;
+                    if val.starts_with('-') || frame.is_some() {
+                        return Err(
+                            "invalid --frame value (expected non-negative integer, once)"
+                                .to_string(),
+                        );
+                    }
+                    frame = Some(val.parse::<u32>().map_err(|_| {
+                        "invalid --frame value (expected non-negative integer)".to_string()
+                    })?);
+                    i += 1;
+                } else if arg.starts_with('-') {
+                    return Err(format!("unknown flag for `debug render`: {arg}"));
+                } else if input_path.is_none() {
+                    input_path = Some(arg);
+                } else {
+                    return Err(format!("unexpected argument for `debug render`: {arg}"));
+                }
+                i += 1;
+            }
+            let input_path = input_path
+                .ok_or("missing input path: `debug render <input.psd> --frame <N>`".to_string())?;
+            let frame = frame.ok_or("missing --frame <N> for `debug render`".to_string())?;
+            DebugVerb::Render {
+                input_path: input_path.to_string(),
+                frame,
+            }
+        }
         unknown => {
             return Err(format!(
-                "unknown verb: {unknown} (expected scripting|animator|compositor)"
+                "unknown verb: {unknown} (expected scripting|animator|compositor|render)"
             ));
         }
     };
@@ -237,6 +292,84 @@ fn debug_work_dir(input_path: &str) -> std::path::PathBuf {
 
 /// Stage 1: run the scripting aggregate and write `<stem>.manifest.json`
 /// next to the input PSD.
+fn debug_render(input_path: &str, frame: u32) -> i32 {
+    // Run the full pipeline (scripting + animator + compositor) to generate
+    // the .ecproj in .psd-timelapse-debug/ next to the PSD.
+    let code = debug_compositor(input_path, None);
+    if code != 0 {
+        return code;
+    }
+
+    let psd_path = std::path::PathBuf::from(input_path);
+    let debug_dir = debug_work_dir_from_path(&psd_path);
+
+    // The .ecproj file name written by the compositor into debug_dir
+    let ecproj_path = debug_dir.join("scene.ecproj");
+    if !ecproj_path.exists() {
+        eprintln!(
+            "debug [render]: .ecproj not found at {}",
+            ecproj_path.display()
+        );
+        return 1;
+    }
+
+    let stem = match psd_path
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+    {
+        Some(s) => s,
+        None => {
+            eprintln!("debug [render]: cannot derive stem from input path");
+            return 1;
+        }
+    };
+
+    // Output: <cwd>/<stem>-frame-<NNNNN>.png  (debug works in cwd, no uuid)
+    let cwd = std::env::current_dir().unwrap_or_default();
+    let out_path = cwd.join(format!("{stem}-frame-{frame:05}.png"));
+
+    eprintln!(
+        "debug [render]: rendering frame {frame} from {} to {}",
+        ecproj_path.display(),
+        out_path.display()
+    );
+
+    let mut cmd = std::process::Command::new("effectcraft-cli");
+    cmd.arg("--project").arg(&ecproj_path);
+    cmd.arg("render");
+    cmd.arg("--start").arg(frame.to_string());
+    cmd.arg("--end").arg(frame.to_string());
+    cmd.arg("--format").arg("png");
+    cmd.arg("--out").arg(&out_path);
+    cmd.arg("--progress");
+    cmd.stdout(std::process::Stdio::piped());
+    cmd.stderr(std::process::Stdio::piped());
+
+    let output = match cmd.output() {
+        Ok(o) => o,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            eprintln!("debug [render]: effectcraft-cli not found on PATH");
+            return 1;
+        }
+        Err(e) => {
+            eprintln!("debug [render]: failed to spawn effectcraft-cli: {e}");
+            return 1;
+        }
+    };
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        eprintln!("debug [render]: effectcraft-cli render failed: {stderr}");
+        return 1;
+    }
+
+    eprintln!(
+        "debug [render]: frame {frame} written to {}",
+        out_path.display()
+    );
+    0
+}
+
 fn debug_scripting(input_path: &str) -> i32 {
     eprintln!(
         "debug [scripting]: generating scripting manifest for {}",

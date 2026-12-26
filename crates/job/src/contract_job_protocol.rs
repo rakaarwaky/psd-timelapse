@@ -45,10 +45,14 @@ pub trait IJobCancelProtocol: Send + Sync {
 pub trait IJobRenderProtocol: Send + Sync {
     /// Render the given job id against the shared registry with an optional
     /// format override (`"mp4"` or `"png-sequence"`).
+    ///
+    /// `frame` is the optional single-frame index (`--frame N`); when `Some`,
+    /// only that frame is rendered as a PNG image (forcing PNG format).
     fn render_job(
         &self,
         registry: &JobRegistry,
         job_id: JobId,
         format: Option<&str>,
+        frame: Option<u32>,
     ) -> Result<JobRunVO, JobError>;
 }

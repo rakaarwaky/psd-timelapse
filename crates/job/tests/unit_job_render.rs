@@ -75,7 +75,9 @@ impl IJobRenderProtocol for StubRenderProtocol {
         registry: &JobRegistry,
         job_id: JobId,
         format: Option<&str>,
+        frame: Option<u32>,
     ) -> Result<JobRunVO, JobError> {
+        let _ = frame;
         assert_eq!(job_id, self.expected_job_id);
         *self
             .last_format
@@ -99,7 +101,7 @@ fn render_rejects_missing_registry_entry() {
     let registry = JobRegistry::new();
     let unknown_id = JobId::generate();
     let err = CapabilitiesJobRender::new()
-        .render_job(&registry, unknown_id, None)
+        .render_job(&registry, unknown_id, None, None)
         .unwrap_err();
     assert!(err.to_string().contains("not found"), "got: {err}");
 }
@@ -117,7 +119,7 @@ fn render_rejects_non_queued_job_and_preserves_status() {
         registry.update_status(&job_id, status);
 
         let err = CapabilitiesJobRender::new()
-            .render_job(&registry, job_id, None)
+            .render_job(&registry, job_id, None, None)
             .unwrap_err();
         assert!(
             err.to_string().contains("requires a queued job"),
@@ -134,7 +136,7 @@ fn render_rejects_missing_ecproj_and_preserves_queued() {
     let (registry, job_id, _) = setup_queued_job(tmp.path(), false);
 
     let err = CapabilitiesJobRender::new()
-        .render_job(&registry, job_id, None)
+        .render_job(&registry, job_id, None, None)
         .unwrap_err();
     let err_str = err.to_string();
     assert!(
@@ -158,7 +160,7 @@ fn render_rejects_directory_ecproj_and_preserves_queued() {
     fs::create_dir(&ecproj_path).expect("create ecproj directory");
 
     let err = CapabilitiesJobRender::new()
-        .render_job(&registry, job_id, None)
+        .render_job(&registry, job_id, None, None)
         .unwrap_err();
     assert!(
         err.to_string().contains("input .ecproj not found"),
@@ -203,6 +205,7 @@ fn render_maps_not_found_executable_to_path_error_and_marks_failed() {
             &registry,
             job_id,
             "nonexistent-effectcraft-cli-binary",
+            None,
             None,
         )
         .unwrap_err();
@@ -264,6 +267,7 @@ fn render_succeeds_with_fake_cli_and_marks_completed() {
             job_id,
             script_path.to_str().expect("utf8 path"),
             None,
+            None,
         )
         .expect("render should succeed");
 
@@ -277,6 +281,103 @@ fn render_succeeds_with_fake_cli_and_marks_completed() {
     assert_eq!(out_path, expected_out.as_path());
     assert_eq!(out_path.extension().and_then(|s| s.to_str()), Some("mp4"));
     assert_eq!(fs::read(out_path).expect("read output"), b"fake-mp4");
+}
+
+#[cfg(unix)]
+#[test]
+fn render_with_frame_forces_png_format_and_frame_range_args() {
+    let _guard = SCRIPT_EXEC_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+
+    let tmp = TempDir::new().expect("temp dir");
+    let (registry, job_id, ecproj_path) = setup_queued_job(tmp.path(), true);
+    let expected_frames_dir = tmp.path().join("frames");
+    let expected_out = expected_frames_dir.join("sample.png");
+
+    // Frame render: 12 args (adds --start N --end N over the 8-arg form)
+    let script_body = format!(
+        "#!/bin/sh
+\
+         if [ \"$#\" -ne 12 ]; then
+\
+           printf 'expected 12 args, got %s\n' \"$#\" >&2
+\
+           exit 1
+\
+         fi
+\
+         if [ \"$1\" != \"--project\" ] || [ \"$2\" != \"{ecproj}\" ]; then
+\
+           printf 'unexpected project arg: $1 $2\n' >&2
+\
+           exit 1
+\
+         fi
+\
+         if [ \"$3\" != \"render\" ]; then
+\
+           printf 'unexpected subcommand: $3\n' >&2
+\
+           exit 1
+\
+         fi
+\
+         if [ \"$4\" != \"--out\" ] || [ \"$5\" != \"{out}\" ]; then
+\
+           printf 'unexpected out arg: $4 $5\n' >&2
+\
+           exit 1
+\
+         fi
+\
+         if [ \"$6\" != \"--format\" ] || [ \"$7\" != \"png\" ]; then
+\
+           printf 'frame render must use png format, got: $6 $7\n' >&2
+\
+           exit 1
+\
+         fi
+\
+         if [ \"$8\" != \"--start\" ] || [ \"$9\" != \"5\" ] || [ \"${{10}}\" != \"--end\" ] || [ \"${{11}}\" != \"5\" ]; then
+\
+           printf 'unexpected frame range: $8 $9 ${{10}} ${{11}}\n' >&2
+\
+           exit 1
+\
+         fi
+\
+         if [ \"${{12}}\" != \"--progress\" ]; then
+\
+           printf 'unexpected trailing arg: ${{12}}\n' >&2
+\
+           exit 1
+\
+         fi
+\
+         printf 'fake-png' > \"$5\"
+\
+         exit 0
+",
+        ecproj = ecproj_path.display(),
+        out = expected_out.display(),
+    );
+    let script_path = write_executable_script(tmp.path(), "fake-frame-cli.sh", &script_body, 0o755);
+
+    let run = CapabilitiesJobRender::new()
+        .render_with_executable(
+            &registry,
+            job_id,
+            script_path.to_str().expect("utf8 path"),
+            Some("mp4"), // user requested mp4, but --frame forces png
+            Some(5),
+        )
+        .expect("render with frame should succeed");
+
+    assert_eq!(run.status, JobStatusVO::Completed);
+    let out_path = Path::new(&run.output_path.0);
+    assert_eq!(out_path, expected_frames_dir.as_path());
+    assert_eq!(fs::read(&expected_out).expect("read frame"), b"fake-png");
 }
 
 #[cfg(unix)]
@@ -329,6 +430,7 @@ fn render_uses_configured_video_format_override() {
             &registry,
             job_id,
             script_path.to_str().expect("utf8 path"),
+            None,
             None,
         )
         .expect("render with png-sequence should succeed");
@@ -383,6 +485,7 @@ fn render_png_sequence_creates_frames_dir_and_updates_output_path() {
             job_id,
             script_path.to_str().expect("utf8 path"),
             Some("png-sequence"),
+            None,
         )
         .expect("png-sequence render should succeed");
 
@@ -453,6 +556,7 @@ fn render_explicit_format_overrides_configured_video_format() {
             job_id,
             script_path.to_str().expect("utf8 path"),
             Some("mp4"),
+            None,
         )
         .expect("explicit mp4 should override config png-sequence");
 
@@ -491,6 +595,7 @@ fn render_accepts_format_aliases() {
                 job_id,
                 script_path.to_str().expect("utf8 path"),
                 Some(alias),
+                None,
             )
             .unwrap_or_else(|e| panic!("alias {alias} should succeed: {e}"));
 
@@ -511,7 +616,13 @@ fn render_png_sequence_fails_when_frames_dir_cannot_be_created() {
     fs::write(tmp.path().join("frames"), b"not-a-dir").expect("write blocking file");
 
     let err = CapabilitiesJobRender::new()
-        .render_with_executable(&registry, job_id, "effectcraft-cli", Some("png-sequence"))
+        .render_with_executable(
+            &registry,
+            job_id,
+            "effectcraft-cli",
+            Some("png-sequence"),
+            None,
+        )
         .unwrap_err();
     assert!(
         err.to_string()
@@ -529,7 +640,7 @@ fn render_rejects_unsupported_format_and_preserves_queued() {
     let (registry, job_id, _) = setup_queued_job(tmp.path(), true);
 
     let err = CapabilitiesJobRender::new()
-        .render_with_executable(&registry, job_id, "effectcraft-cli", Some("avi"))
+        .render_with_executable(&registry, job_id, "effectcraft-cli", Some("avi"), None)
         .unwrap_err();
     let msg = err.to_string();
     assert!(
@@ -566,6 +677,7 @@ fn render_handles_nonzero_exit_from_cli_and_marks_failed() {
             job_id,
             script_path.to_str().expect("utf8 path"),
             None,
+            None,
         )
         .unwrap_err();
     assert!(err.to_string().contains("encoder exploded"), "got: {err}");
@@ -598,6 +710,7 @@ fn render_handles_nonzero_exit_with_empty_stderr_fallback() {
             job_id,
             script_path.to_str().expect("utf8 path"),
             None,
+            None,
         )
         .unwrap_err();
     assert!(
@@ -628,6 +741,7 @@ fn render_handles_non_executable_script_permission_denied() {
             &registry,
             job_id,
             script_path.to_str().expect("utf8 path"),
+            None,
             None,
         )
         .unwrap_err();
@@ -668,6 +782,7 @@ fn render_fails_when_output_dir_is_unwritable() {
         &registry,
         job_id,
         script_path.to_str().expect("utf8 path"),
+        None,
         None,
     );
 
@@ -710,6 +825,7 @@ fn orchestrator_dispatches_render_request_and_requires_job_id() {
             input_path: None,
             job_id: None,
             render_format: None,
+            frame: None,
         })
         .unwrap_err();
     assert!(
@@ -797,7 +913,7 @@ fn render_updates_live_progress_in_registry_during_encode() {
     let reg_bg = Arc::clone(&registry);
     let exe = script_path.to_str().expect("utf8 path").to_owned();
     let handle = std::thread::spawn(move || {
-        CapabilitiesJobRender::new().render_with_executable(&reg_bg, job_id, &exe, None)
+        CapabilitiesJobRender::new().render_with_executable(&reg_bg, job_id, &exe, None, None)
     });
 
     // Poll until live progress reflects `rendering` at exact scaled 54% while child is running.
@@ -859,7 +975,7 @@ fn render_progress_handles_zero_total_clamping_and_non_monotonic_lines() {
     let reg_bg = Arc::clone(&registry);
     let exe = script_path.to_str().expect("utf8 path").to_owned();
     let handle = std::thread::spawn(move || {
-        CapabilitiesJobRender::new().render_with_executable(&reg_bg, job_id, &exe, None)
+        CapabilitiesJobRender::new().render_with_executable(&reg_bg, job_id, &exe, None, None)
     });
 
     let mut observed: Option<JobProgressVO> = None;
@@ -921,7 +1037,7 @@ fn render_failure_preserves_last_known_progress_instead_of_resetting_to_zero() {
     let reg_bg = Arc::clone(&registry);
     let exe = script_path.to_str().expect("utf8 path").to_owned();
     let handle = std::thread::spawn(move || {
-        CapabilitiesJobRender::new().render_with_executable(&reg_bg, job_id, &exe, None)
+        CapabilitiesJobRender::new().render_with_executable(&reg_bg, job_id, &exe, None, None)
     });
 
     // Wait until the live progress snapshot reaches 65% before releasing the
