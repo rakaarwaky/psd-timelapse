@@ -11,7 +11,7 @@ All diagnostic features are executed using the `psd-timelapse` CLI's `debug` sub
 | Command | Primary Function |
 |---|---|
 | `psd-timelapse debug scripting <file.psd>` | Runs the Scripting stage, writes `<stem>.manifest.json` next to the PSD. |
-| `psd-timelapse debug animator <file.psd>` | Runs Scripting + Animator sequentially; writes animator, camera, brush, and drag manifests into a `.psd-timelapse-debug` directory. |
+| `psd-timelapse debug animator <file.psd>` | Runs Scripting + Animator sequentially; writes animator, camera, brush, and drag manifests into a `.debug` directory. |
 | `psd-timelapse debug compositor <file.psd>` | Runs Scripting + Animator + Compositor sequentially; produces an EffectCraft `.ecproj` file. |
 
 ---
@@ -34,7 +34,7 @@ debug [scripting]: manifest written to /path/to/fixtures/fixture-simple.manifest
 
 ### `debug animator <input.psd>`
 
-Runs Scripting + Animator. Writes four manifest files into a `.psd-timelapse-debug` directory next to the PSD:
+Runs Scripting + Animator. Writes four manifest files into a `.debug` directory at the current working directory:
 
 - `animator-manifest.json`
 - `camera-manifest.json`
@@ -56,14 +56,14 @@ psd-timelapse debug compositor fixtures/fixture-simple.psd
 **Example output:**
 ```text
 debug [compositor]: generating EffectCraft .ecproj for fixtures/fixture-simple.psd
-debug [compositor]: .ecproj written to /path/to/fixtures/.psd-timelapse-debug/scene.ecproj
+debug [compositor]: .ecproj written to /path/to/.debug/psd-timelapse.ecproj
 ```
 
 ---
 
 ## 🔍 Inspecting Output
 
-- Manifest JSONs are plain-text JSON placed next to the input PSD (or in the debug directory for animator).
+- Manifest JSONs are plain-text JSON: `<stem>.manifest.json` sits next to the input PSD; the animator and compositor artifacts (`animator-manifest.json`, `camera-manifest.json`, `brush-manifest.json`, `drag-manifest.json`, `psd-timelapse.ecproj`) land in a `.debug` directory at the current working directory.
 - The `.ecproj` file is the EffectCraft project that `effectcraft-cli render` consumes. It can be re-rendered or inspected with EffectCraft tooling.
 - All error and progress messages are emitted to **stderr** with bracketed stage labels: `debug [scripting] error: …`, `debug [animator] …`, `debug [compositor] …`.
 

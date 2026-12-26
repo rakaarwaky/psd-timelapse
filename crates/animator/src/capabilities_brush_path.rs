@@ -1,4 +1,7 @@
-//! Generate deterministic, PSD-native brush reveal keyframes.
+//! Generate deterministic, PSD-native brush reveal keyframes and own the
+//! end-to-end brush-manifest build (`brush-manifest.json` payload shaping).
+
+use std::collections::HashMap;
 
 use psd_shared::taxonomy_common_vo::Rect2D;
 
@@ -8,7 +11,9 @@ use crate::taxonomy_animator_constant::{
     MIN_REVEAL_FRAME_SPAN, OPACITY_FULL,
 };
 use crate::taxonomy_animator_error::{AnimatorDomainError, BrushPathError};
-use crate::taxonomy_animator_vo::{BrushKeyframeVO, FrameRangeVO, MotionKeyframeVO};
+use crate::taxonomy_animator_vo::{
+    AnimatorLayerManifestVO, BrushKeyframeVO, BrushManifestBuildVO, FrameRangeVO, MotionKeyframeVO,
+};
 use crate::utility_animator_lead_in::{
     build_lead_in_brush_keyframe, build_lead_in_motion_keyframe,
 };
@@ -115,6 +120,39 @@ impl IAnimateBrushProtocol for BrushPathAnimator {
             motion_keyframes.push(MotionKeyframeVO::new(frame, x, y, OPACITY_FULL));
         }
         Ok((motion_keyframes, brush_keyframes))
+    }
+
+    fn build_brush_manifest(
+        &self,
+        layers_keyframes: &HashMap<String, AnimatorLayerManifestVO>,
+    ) -> Option<BrushManifestBuildVO> {
+        // End-to-end brush-manifest build: every layer carrying motion
+        // keyframes becomes one `brush_layers` entry in exactly the JSON
+        // shape `brush-manifest.json` carries. `None` when no layer has
+        // motion keyframes (nothing to write) — the writer converts that
+        // into its domain error.
+        let mut has_brush = false;
+        let entries: Vec<serde_json::Value> = layers_keyframes
+            .values()
+            .filter_map(|layer| {
+                if layer.motion_keyframes.is_empty() {
+                    return None;
+                }
+                has_brush = true;
+                Some(serde_json::json!({
+                    "layer_id": layer.layer_id,
+                    "name": layer.name,
+                    "animation_type": layer.animation_type,
+                    "motion_keyframes": layer.motion_keyframes.iter().map(|k| serde_json::json!({
+                        "frame": k.frame,
+                        "x": k.x,
+                        "y": k.y,
+                        "opacity": k.opacity,
+                    })).collect::<Vec<_>>(),
+                }))
+            })
+            .collect();
+        has_brush.then(|| BrushManifestBuildVO { entries })
     }
 }
 

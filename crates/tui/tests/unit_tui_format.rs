@@ -135,12 +135,12 @@ fn pipeline_paths_mirror_the_debug_verbs() {
         manifest_path_for("fixtures/a.psd"),
         "fixtures/a.manifest.json"
     );
+    // `.debug/<stem>` always lands at the process cwd regardless of the PSD
+    // path, mirroring `debug_work_dir_from_path` in the CLI debug surface.
+    let cwd = std::env::current_dir().expect("cwd");
     assert_eq!(
         pipeline_work_dir("fixtures/a.psd"),
-        std::path::PathBuf::from("fixtures/.psd-timelapse-debug")
+        cwd.join(".debug").join("a")
     );
-    assert_eq!(
-        pipeline_work_dir("a.psd"),
-        std::path::PathBuf::from("./.psd-timelapse-debug")
-    );
+    assert_eq!(pipeline_work_dir("b.psd"), cwd.join(".debug").join("b"));
 }

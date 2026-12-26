@@ -4,304 +4,267 @@
 
 ## Feature Overview
 
-The Animator crate (`psd-animator`, L2 composition root) reads the `ScriptingManifest` produced by `psd-scripting` (L1), derives deterministic layer and camera animation tracks, and writes the `AnimatorManifestVO` JSON file consumed by `psd-compositor`.
-
-The crate generates motion, brush, and drag keyframes from PSD-native geometry. It also owns canvas mapping and camera projection calculations needed to produce compositor-ready coordinates and camera keyframes. The animator manifest is the handoff contract: it contains the complete layer and camera keyframes needed by the compositor to apply the animation to EffectCraft. The `silk_ease` and `natural_arc` curves are exposed as crate-level functions for internal and downstream use.
-
-Canvas mapping and camera projection are animator-owned responsibilities. The compositor consumes the animator manifest and delegates only to the animator contract for mapping and projection behavior.
-
-`AnimatorOrchestrator` is the single production agent entrypoint. The container wires animator capabilities into the orchestrator for default composition, while L3 composition roots may inject custom protocols through the builder.
+The Animator feature reads a `ScriptingManifest` produced by the scripting crate, calculates deterministic per-layer keyframes and a camera track, and writes the resulting manifest files consumed by the compositor. One orchestrator agent entrypoint (`AnimatorOrchestrator::execute`) drives the pipeline; per-stage behavior is split across five capability domains, each owned by one protocol:
 
 ```text
-ScriptingManifest → AnimatorOrchestrator::execute()
-                 → read → calculate → write → AnimatorManifestVO JSON
+ScriptingManifest JSON
+        │
+        ▼
+IManifestWriterProtocol (read + sidecar writes)
+        │
+        ▼
+IAnimatorProtocol (per-layer keyframe dispatch: brush | drag | none)
+        │
+        ├── IAnimateBrushProtocol      (brush reveal paths + brush-manifest build)
+        ├── IDragPathGeneratorProtocol (drag reveal paths + drag-manifest build)
+        └── ICameraProjectionProtocol (camera track build + per-frame sampling)
+        │
+        ▼
+camera-manifest.json + brush-manifest.json + drag-manifest.json
 ```
 
-The former Python implementation and external parity baseline are no longer available. The frozen assertions in the animator acceptance tests (`crates/animator/tests/`) are the current baseline; they do not establish parity for untested cases.
+The orchestrator delegates read and write verbs to the manifest writer capability, and read-calculate-write orchestration to the runner capability, which in turn delegates each per-layer stage to the brush, drag, and camera capabilities. The crate also exposes the deterministic path easing curves (silk easing, natural arc, cubic bezier axis) as crate-level functions for internal use and direct import by downstream crates.
 
 ## Functional Requirements
 
-### FR-ANIMATOR-001: Read and parse a scripting manifest
+### FR-ANIMATOR-001: Orchestrate the animator pipeline
 
-**Description:** The crate shall read a `ScriptingManifest` JSON file, validate its schema, and expose the typed layer metadata required to calculate keyframes.
+**Description:** The crate shall provide a single runner capability that dispatches the read → calculate → write pipeline over a scripting manifest: it generates per-layer motion, brush, and drag keyframes from PSD-native geometry, assembles the full animator manifest in memory, and writes the camera, brush, and drag manifest files in order.
 
 #### Business Logic
 
-- A missing or malformed manifest must stop the pipeline with `AnimatorManifestError`.
-- The crate shall not silently substitute a different manifest.
+- Per-layer dispatch: layers with `animation_type = "brush"` produce motion + brush keyframes; `"drag"` produces motion + drag keyframes; `"none"` produces no keyframes. Any other value stops the pipeline with an `AnimatorDomainError` naming the layer.
+- Each layer's reveal window is derived from its visible range and clip duration; a clamped reveal range emits a clip warning but does not fail the run.
+- A progress callback, when provided, reports `(done, total, layer_id)` before each layer is processed.
+- The camera track is built by the injected camera projection capability; its failure stops the pipeline.
+- The brush and drag manifest builds are owned by their respective path capabilities; empty builds (no participating layers) are tolerated at calculate time and surface as writer errors at write time.
+- The written camera manifest path is the pipeline result; brush and drag sidecar write failures are recorded but do not fail the orchestration.
+- The PSD path used for output naming falls back to the scripting manifest's `psd_path` when not explicitly provided.
 
 #### Edge Cases
 
-- Missing input file.
-- Malformed JSON (truncated, wrong type for a field).
-- `layers` key absent or not a list.
+- Unsupported `animation_type` value → `AnimatorDomainError` identifying the layer.
+- Clip duration shorter than the visible span → reveal range clamped, warning emitted.
+- No brush or drag layers present → sidecar manifests are not writable; camera manifest is still the authoritative output.
 
 #### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `IManifestWriterProtocol` |
-| Method | `read_scripting_manifest` |
-| Input | File path to a `ScriptingManifest` JSON. |
-| Output | Typed `ScriptingManifest` struct. |
-| Error | Return `AnimatorManifestError` with a descriptive message on missing or malformed input. |
+| Protocol | `IAnimatorProtocol` |
+| Method | `read_scripting_manifest`, `calculate_timeline`, `orchestrate` |
+| Input | Scripting manifest file path; optional output path, PSD path, and progress callback. |
+| Output | In-memory `AnimatorManifestVO` (calculate) or the written camera manifest file path (orchestrate). |
+| Error | `AnimatorDomainError` (unsupported animation type, camera build failure, or delegated read/write failure). |
 | Event | None |
 
 #### Test
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
-| FR-ANIMATOR-001 | Read valid and malformed scripting manifests | Valid manifest deserializes; malformed manifest raises `AnimatorManifestError` |
+| Manifest with brush, drag, and static layers | Run orchestration | Per-layer keyframes match the path-domain outputs; camera manifest is written and its path returned |
+| Manifest with an unsupported animation type | Calculate the timeline | `AnimatorDomainError` names the offending layer |
+| Manifest with no brush or drag layers | Run orchestration | Camera manifest is written; sidecar writes report their domain errors without failing the run |
+| Identical input manifests | Calculate the timeline twice | Both animator manifests are equivalent |
 
 #### Metric
 
 | Target Metric | Value |
 |---------------|-------|
-| Schema validation coverage | 100% of required fields verified on fixtures |
+| Pipeline determinism | 100% for equal inputs |
+| Stage delegation | 100% of per-stage verbs executed through the injected protocols |
 
 ### FR-ANIMATOR-002: Generate brush reveal keyframes
 
-**Description:** For layers with `animation_type = "brush"`, the crate shall generate motion + brush keyframe pairs, sweeping along the longest layer axis with `silk_ease` progress and a perpendicular stroke wobble (AN-17). A lead-in frame is emitted when the reveal starts past frame 0.
+**Description:** For layers with `animation_type = "brush"`, the crate shall generate motion + brush keyframe pairs, sweeping along the longest layer axis with silk-ease progress and a perpendicular stroke wobble (AN-17). The same capability owns the end-to-end brush-manifest payload build: which layers participate and the per-layer entry shape of `brush-manifest.json`.
 
 #### Business Logic
 
-- The sweep axis is horizontal when `width >= height`, vertical otherwise.
-- Wobble amplitude is `max(width, height) * BRUSH_WOBBLE_RATIO`.
-- Brush pressure is monotonic from 0 to 1 over the reveal window.
-- Non-finite or zero-dimension bounds produce `BrushPathError`.
+- The sweep axis is horizontal when `width >= height`, vertical otherwise; start and end sit on the layer's center line.
+- The reveal duration is clamped to a minimum frame span so short reveals still resolve.
+- Wobble amplitude is `max(width, height) * BRUSH_WOBBLE_RATIO`, shaped by a sine envelope so it is zero at both sweep endpoints and strongest mid-stroke.
+- Brush size grows with reveal progress and pulses once with the wobble envelope; reveal opacity is constant full.
+- A lead-in frame holds the layer at rest one frame before the reveal starts when the reveal starts past frame 0.
+- The brush-manifest build includes one entry per layer that carries motion keyframes, in the `brush_layers` JSON shape; no participating layers yields an empty build (nothing to write).
 
 #### Edge Cases
 
-- Non-finite bound values (NaN, inf).
-- Zero-dimension bounds (`width <= 0` or `height <= 0`).
-- Reveal window starting at frame 0 (no lead-in frame emitted).
+- Non-finite bound values (NaN, inf) → `BrushPathError`.
+- Zero or negative dimension bounds → `BrushPathError`.
+- Reveal window starting at frame 0 → no lead-in frame emitted.
 
 #### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
 | Protocol | `IAnimateBrushProtocol` |
-| Method | `generate_brush_path` |
-| Input | Layer bounds and reveal window. |
-| Output | Motion keyframes and brush keyframes for one layer. |
-| Error | Return `BrushPathError` on non-finite or zero-dimension bounds. |
+| Method | `generate_brush_path`, `build_brush_manifest` |
+| Input | Layer bounds and reveal frame range (path); per-layer keyframes map (manifest build). |
+| Output | Motion keyframes + brush keyframes for one layer; brush-manifest build payload (or empty when no layer carries motion keyframes). |
+| Error | `BrushPathError` on non-finite or zero-dimension bounds. |
 | Event | None |
 
 #### Test
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
-| FR-ANIMATOR-002 | Generate brush paths for valid, non-finite, and zero-dimension bounds | Valid path produces monotonic motion; invalid bounds produce `BrushPathError` |
+| Valid wide layer bounds | Generate a brush path | Motion sweeps the horizontal axis with monotonic eased progress; wobble is zero at both endpoints |
+| Valid tall layer bounds | Generate a brush path | Motion sweeps the vertical axis |
+| Non-finite or zero-dimension bounds | Generate a brush path | `BrushPathError` is raised |
+| No layer carries motion keyframes | Build the brush manifest | The build is empty; the writer converts that to its domain error |
 
 #### Metric
 
 | Target Metric | Value |
 |---------------|-------|
 | Keyframe parity | 100% match on `fixtures/*.psd` brush layers |
+| Path determinism | 100% for equal inputs |
 
 ### FR-ANIMATOR-003: Generate drag reveal keyframes
 
-**Description:** For layers with `animation_type = "drag"`, the crate shall generate motion + drag keyframe pairs, starting from a source edge and traveling to layer bounds with a minimum-jerk quintic travel and one-lobe sine overshoot settlement. A lead-in frame is emitted when the reveal starts past frame 0.
+**Description:** For layers with `animation_type = "drag"`, the crate shall generate motion + drag keyframe pairs, starting from an off-screen source edge and traveling to the layer bounds with a minimum-jerk travel and a one-lobe overshoot settlement. The same capability owns the end-to-end drag-manifest payload build: which layers participate and the per-layer entry shape of `drag-manifest.json`.
 
 #### Business Logic
 
-- Arc strength is `min(PATH_MARGIN / 2, distance * DRAG_ARC_DISTANCE_RATIO)` for left/right sources.
-- Off-screen margin is `max(DRAG_OFFSCREEN_MIN_DISTANCE, bounds.width * DRAG_OFFSCREEN_SCALE_FACTOR, bounds.height * DRAG_OFFSCREEN_SCALE_FACTOR)`.
-- Invalid bounds fall back to a sanitized linear path.
+- The off-screen start point is placed at a margin of `max(DRAG_OFFSCREEN_MIN_DISTANCE, width * DRAG_OFFSCREEN_SCALE_FACTOR, height * DRAG_OFFSCREEN_SCALE_FACTOR)` beyond the layer center along the chosen source edge.
+- Top, bottom, and center sources travel a straight line; left and right sources additionally deflect along the natural-arc curve with strength `min(PATH_MARGIN / 2, distance * DRAG_ARC_DISTANCE_RATIO)`.
+- Travel follows a minimum-jerk quintic; the final settle portion rides one positive sine lobe that starts and ends exactly at the destination.
+- A lead-in frame holds the layer at its off-screen source point one frame before the drag starts when the reveal starts past frame 0.
+- Invalid bounds are sanitized to finite, minimum-dimension coordinates and the path degrades to the linear form — no error is raised.
+- The drag-manifest build includes one entry per layer that carries drag keyframes, in the `drag_layers` JSON shape (including each layer's `source_direction`); no participating layers yields an empty build.
 
 #### Edge Cases
 
-- Non-finite bound values (falls back to sanitized linear path).
-- Reveal window starting at frame 0 (no lead-in frame emitted).
-- `center` source direction (linear path, no arc).
+- Non-finite bound values → sanitized linear path.
+- Zero-dimension bounds → sanitized minimum-dimension linear path.
+- Reveal window starting at frame 0 → no lead-in frame emitted.
+- `center` source direction → linear path, no arc deflection.
 
 #### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
 | Protocol | `IDragPathGeneratorProtocol` |
-| Method | `generate_drag_path` |
-| Input | Source direction, target bounds, and reveal window. |
-| Output | Motion keyframes and drag keyframes for one layer. |
-| Error | None (invalid bounds use sanitized linear fallback). |
+| Method | `generate_drag_path`, `build_drag_manifest` |
+| Input | Source direction, target bounds, and reveal frame range (path); per-layer keyframes map (manifest build). |
+| Output | Motion keyframes + drag keyframes for one layer; drag-manifest build payload (or empty when no layer carries drag keyframes). |
+| Error | None (invalid bounds fall back to the sanitized linear path). |
 | Event | None |
 
 #### Test
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
-| FR-ANIMATOR-003 | Generate drag paths for all 9 source directions with valid and invalid bounds | Valid paths are smooth; invalid bounds fall back to linear |
+| Each of the 9 source directions with valid bounds | Generate drag paths | Left/right paths carry arc deflection; all paths end exactly at the layer center |
+| Non-finite or zero-dimension bounds | Generate a drag path | A finite linear path is produced; no error is raised |
+| No layer carries drag keyframes | Build the drag manifest | The build is empty; the writer converts that to its domain error |
 
 #### Metric
 
 | Target Metric | Value |
 |---------------|-------|
 | Keyframe parity | 100% match on `fixtures/*.psd` drag layers |
+| Path determinism | 100% for equal inputs |
 
-### FR-ANIMATOR-004: Write the animator manifest
+### FR-ANIMATOR-004: Project camera motion
 
-**Description:** The crate shall serialize the `AnimatorManifestVO` to JSON (2-space indent, matching the schema asserted in the animator acceptance tests (`crates/animator/tests/`)) and write it to the resolved output path.
-
-#### Business Logic
-
-- Output path resolution: explicit file path → write there; directory path → `animator-manifest-{psd_stem}.json` inside it; no path → XDG directory or timestamp-based file name.
-- Parent directories are created as needed.
-
-#### Edge Cases
-
-- Output path is a directory (file name is appended).
-- Output path is an explicit file (written directly).
-- No output path and no PSD path (timestamp-based file name).
-
-#### Technical Specification
-
-| Aspect | Detail |
-|--------|--------|
-| Protocol | `IManifestWriterProtocol` |
-| Method | `create_animator_manifest` |
-| Input | Animator manifest, optional output path, optional PSD path, optional timestamp. |
-| Output | File path to the written JSON file. |
-| Error | Return `AnimatorManifestError` on serialization or write failure. |
-| Event | None |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| FR-ANIMATOR-004 | Write manifests to directory, explicit file, and XDG default paths | All three paths produce valid JSON; schema matches the frozen assertions in the animator acceptance tests (`crates/animator/tests/`) |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
-| Manifest JSON parity | 100% schema and value parity on `fixtures/*.psd` |
-
-### FR-ANIMATOR-005: Expose path easing curves
-
-**Description:** The crate shall expose deterministic path easing functions as crate-level public APIs so downstream capability crates can import them directly. These curves model the natural silk-thread reveal easing and the asymmetric arc deflection used by brush and drag paths.
+**Description:** The crate shall own the complete camera-manifest computation: scene-to-output framing, sparse target-frame sampling of per-frame camera state, camera timeline derivation, and the authoritative 3D-layer whitelist. Per-frame sampling is also exposed for downstream consumers that need a camera transform for an arbitrary frame.
 
 #### Business Logic
 
-- The silk easing maps linear progress through a cubic bezier curve clamped to `[0.0, 1.0]`.
-- The natural arc function computes asymmetric deflection amplitude along flight progress.
+- Scene size and origin are the bounding box of all layer bounds; an empty layer set yields a 1×1 scene at the origin.
+- Framing uses the canonical animator output size (1920×1080) and a safe-zone scene-fit scale; zoom is clamped to `[CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX]`.
+- Camera keyframes are sampled at frame 0, each animated layer's start/end frames, and the final frame — no per-frame enumeration.
+- Frames before the first animated layer blend from the stationary camera into the intro zoom; animated frames track the active layer with critically-damped cross-layer transition weights; frames after the final layer settle with drift and residual-zoom outro behavior.
+- Brush layers are tracked through their motion keyframes; drag layers are tracked from the source-edge focus toward the layer center following reveal progress.
+- The 3D-layer whitelist includes every manifest layer plus a brush-reveal capsule shape (`BrushReveal_{layer_id}`) for each layer that carries motion — the single authoritative source for 3D enablement.
+- Equal inputs produce byte-for-byte equivalent serialized camera builds.
 
 #### Edge Cases
 
-- Progress outside `[0.0, 1.0]` (clamped).
-
-#### Technical Specification
-
-| Aspect | Detail |
-|--------|--------|
-| Protocol | `IAnimateBrushProtocol` |
-| Method | `silk_ease` |
-| Input | Linear progress value in `[0.0, 1.0]`. |
-| Output | Eased progress value in `[0.0, 1.0]`. |
-| Error | None |
-| Event | None |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| FR-ANIMATOR-005 | Evaluate easing at 0.0, 0.5, and 1.0 | Returns approximately 0.0, 0.8004, and 1.0 respectively |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
-| Easing parity | Within 1e-3 of the frozen reference values in the animator acceptance tests (`crates/animator/tests/`) |
-
-### FR-ANIMATOR-006: Build shared canvas mapping
-
-**Description:** The Animator shall map PSD-native scene coordinates into the target output canvas and provide one deterministic mapping for layer, cursor, brush, and camera calculations.
-
-#### Business Logic
-
-- Build a `CanvasMapping` from output dimensions, scene dimensions and origin, and an optional document rectangle.
-- Use the configured output size; the EffectCraft compositor target defaults to vertical 1080×1920.
-- Compute scene-fit scale and coordinate conversions once per composition so every generated track uses the same mapping.
-- Clamp invalid or non-positive output dimensions to a safe 1×1 mapping, preserving the current behavior of `CapabilitiesCanvasMapping`.
-
-#### Edge Cases
-
-- Missing document rectangle defaults to the full output canvas.
-- Zero-sized scene dimensions use a minimum divisor of one for scale calculations.
-- Invalid output dimensions produce the safe fallback mapping and do not panic.
-
-#### Technical Specification
-
-| Aspect | Detail |
-|--------|--------|
-| Protocol | `ICanvasMappingProtocol` |
-| Method | `build_canvas_mapping` |
-| Input | Output size, scene size, scene origin, optional document rectangle. |
-| Output | A shared `CanvasMapping` with coordinate conversion and scene-fit data. |
-| Error | None; invalid output dimensions use the safe fallback. |
-| Event | None |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| 1080×1920 output with valid scene bounds | Build mapping | Mapping retains output/scene bounds and computes a positive fit scale. |
-| Missing document rectangle | Build mapping | Document rectangle covers the full output. |
-| Zero output dimension | Build mapping | Safe 1×1 output mapping is returned. |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
-| Coordinate Mapping Determinism | 100% for equal inputs |
-
-### FR-ANIMATOR-007: Project camera motion
-
-**Description:** The Animator shall calculate camera projection and per-frame camera state from layer motion, framing configuration, and camera keyframes, then serialize the camera track into the animator manifest for the compositor to apply in EffectCraft.
-
-#### Business Logic
-
-- Build a scene-scoped camera timeline from the scripting manifest and reuse it while calculating frame samples.
-- Derive camera pan/follow-track behavior from animated layer positions and visible ranges.
-- Support camera zoom in/out keyframes independently of the followed layer motion.
-- Calculate camera state, world anchors, and the plane scale needed to cover the output frame from the shared canvas mapping and framing configuration.
-- Use deterministic interpolation and the animator easing functions for generated camera transitions.
-- Write complete camera keyframes (frame index, pan/position, orientation/tilt, and zoom) into `AnimatorManifestVO` JSON.
-- Keep projection calculations in Animator; the compositor consumes the resulting camera track and applies it to EffectCraft.
-
-#### Edge Cases
-
-- No animated layers produces a canonical stationary camera track.
-- A configured follow target missing from the scripting manifest falls back to the mapped scene center.
-- Non-finite or non-positive camera zoom uses the validated default zoom.
-- Output dimensions that are zero or negative use the safe canvas mapping fallback.
-- Camera keyframe times outside the composition range are clamped to valid frame indices.
+- No layers in the scripting manifest → 1×1 scene at the origin; framing remains well-defined.
+- No animated layers → canonical stationary camera track.
+- Layer without its own motion keyframes → the layer's own manifest geometry is used as the tracking target.
+- Frame index before the first animated start → intro blend from the stationary camera.
 
 #### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
 | Protocol | `ICameraProjectionProtocol` |
-| Method | `compute_frame_camera_state`, `camera_state_from_motion`, `world_anchor_for_output_point`, `plane_scale_for_full_frame` |
-| Input | Scripting manifest layers, animator layer tracks, camera framing config, camera motion/timeline, frame index, output size. |
-| Output | Deterministic camera state/projection values and serialized camera keyframes in `AnimatorManifestVO`. |
-| Error | Animator domain error for invalid framing or projection values. |
+| Method | `build_camera_manifest`, `compute_frame_camera_transform` |
+| Input | Scripting manifest + per-layer keyframes (build); layer metadata, layer pixel maps, animator keyframes, frame index, framing config, and optional pre-built timeline (single-frame sampling). |
+| Output | Camera manifest build (framing config, camera transform keyframes, populated camera timeline, 3D-layer whitelist); a single `CameraTransformKeyframe` for one frame. |
+| Error | Animator domain error when the camera payload cannot be assembled. |
 | Event | None |
 
 #### Test
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
-| Animated target layer with valid motion | Generate camera track | Camera follow keys track the target deterministically. |
-| Zoom-in then zoom-out camera config | Generate camera track | Camera zoom keys preserve both transitions and frame indices. |
-| No animated target | Generate camera track | Canonical stationary camera track is emitted. |
-| Equal manifests and config | Generate camera track twice | Both camera tracks are byte-for-byte equivalent after serialization. |
+| Animated target layer with valid motion | Build the camera manifest | Follow keys track the target deterministically and keyframes sample the sparse target frames only |
+| No animated layers | Build the camera manifest | A canonical stationary camera track is emitted |
+| The 3D whitelist request | Build the camera manifest | Every manifest layer and every animated layer's `BrushReveal_{layer_id}` shape appear exactly once |
+| Equal manifests and inputs | Build the camera manifest twice | Both builds are byte-for-byte equivalent after serialization |
 
 #### Metric
 
 | Target Metric | Value |
 |---------------|-------|
-| Camera Track Determinism | 100% for equal inputs |
-| Camera Keyframe Frame Accuracy | < 1 frame offset |
+| Camera build determinism | 100% for equal inputs |
+| Keyframe frame accuracy | < 1 frame offset from the sparse target set |
+
+### FR-ANIMATOR-005: Read and write manifest files
+
+**Description:** The crate shall read `ScriptingManifest` JSON files with strict schema validation and write the animator output manifests — the camera manifest, and the brush and drag sidecar manifests — to disk in pretty-printed JSON with deterministic paths.
+
+#### Business Logic
+
+- The scripting manifest read validates the root object and every field: `total_frames` (u64), `fps` and `duration_seconds` (numeric), optional `psd_path`, a `layers` array of fully typed layer entries, and an optional `canvas` object.
+- Each layer entry requires `bounds` (x, y, width, height), a two-element `visible_range` of u64, `id`, `name`, `sequence_folder`, `animation_type`, `motion`, `source_direction`, `duration`, and `clip_duration`; `blend_mode` defaults to `"normal"` and `mask_texture_path` is optional.
+- The camera manifest serializes `camera_keyframes` in a fixed field order (`frame`, `camera_timeline` phase label, `camera_zoom`, `camera_pointofinterest`, `camera_position`, `camera_orientation`) plus the `three_d_layers` whitelist; a keyframe whose timeline is absent carries no phase label.
+- The brush and drag sidecar manifests serialize the pre-built entry payloads under `brush_layers` / `drag_layers` root keys.
+- Output path resolution: an explicit file path renames the `animator-manifest` stem to the sidecar stem; a directory path appends `{stem}-{psd_stem}.json` (timestamp when no PSD stem is known); no path falls back to the XDG per-run manifest directory or the shared manifest directory with a timestamped file name.
+- Parent directories are created as needed before each write.
+- The camera manifest write is authoritative: it errors when the manifest carries no camera keyframes. Brush and drag writes error when the corresponding build is empty.
+
+#### Edge Cases
+
+- Missing input file → `AnimatorManifestError`.
+- Malformed JSON or non-object root → `AnimatorManifestError` with a descriptive message.
+- Missing or mistyped required field → `AnimatorManifestError` naming the field.
+- `visible_range` with length other than two → `AnimatorManifestError`.
+- Camera manifest requested for a manifest without camera keyframes → `AnimatorManifestError`.
+- No output path and no PSD path → timestamp-based file name in the shared manifest directory.
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| Protocol | `IManifestWriterProtocol` |
+| Method | `read_scripting_manifest`, `create_camera_manifest`, `create_brush_manifest`, `create_drag_manifest` |
+| Input | File path to a `ScriptingManifest` JSON (read); an in-memory animator manifest, optional output path, optional PSD path, and optional run timestamp (writes). |
+| Output | Typed `ScriptingManifest` struct (read); the written file path per manifest (writes). |
+| Error | `AnimatorManifestError` (via the animator domain error) on missing or malformed input, empty camera/brush/drag builds, serialization failure, or write failure. |
+| Event | None |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Valid scripting manifest file | Read the manifest | The typed manifest deserializes with all required layer fields |
+| Malformed scripting manifest (truncated JSON, wrong field type, missing `layers`) | Read the manifest | `AnimatorManifestError` with a message naming the failing field |
+| Manifest with camera keyframes | Write the camera manifest | A valid `camera-manifest.json` is written with phase-labeled keyframes and the 3D whitelist |
+| Manifest without camera keyframes | Write the camera manifest | `AnimatorManifestError` is raised |
+| Empty brush or drag build | Write the sidecar manifest | `AnimatorManifestError` is raised |
+| Writes to a directory, an explicit file, and no path | Write any manifest | All three resolve to valid JSON files at the documented path shapes |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
+| Schema validation coverage | 100% of required fields verified on fixtures |
+| Manifest JSON parity | 100% schema and value parity on `fixtures/*.psd` |
 
 ## Public Interface
 
@@ -311,9 +274,7 @@ The former Python implementation and external parity baseline are no longer avai
 | Aggregate | `AnimatorAggregate` |
 | Method | `execute` |
 | Request | `AnimatorRequestVO` |
-| Response | `AnimatorResponseVO` containing `AnimatorManifestVO` with layer, brush, drag, and camera keyframe tracks |
-| Animator-owned capabilities | `CapabilitiesCanvasMapping`, `CapabilitiesCameraProjection` |
-| Downstream contract | Compositor consumes the complete manifest and applies its tracks to EffectCraft |
+| Response | `AnimatorResponseVO` containing the typed scripting manifest, the in-memory animator manifest, or the written manifest path |
 
 ## Reference
 

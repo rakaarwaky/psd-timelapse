@@ -20,7 +20,7 @@ fn smoke_wired_container_stage_query() {
             Arc::new(CapabilitiesTimelineCalculator::new()),
             Arc::new(CapabilitiesManifestWriter::new()),
         )),
-        Arc::new(build_animator_orchestrator(None, None, None)),
+        Arc::new(build_animator_orchestrator(None, None, None, None)),
     );
     let response = container
         .orchestrator()

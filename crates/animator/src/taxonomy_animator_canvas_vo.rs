@@ -93,8 +93,10 @@ impl ScreenSpaceTransform {
 pub struct CameraFramingConfig {
     /// Native scene `(width, height)`.
     pub scene_size: (u32, u32),
-    /// Native scene `(origin_x, origin_y)`.
-    pub scene_origin: (u32, u32),
+    /// Native scene `(origin_x, origin_y)` — signed: PSD layers routinely
+    /// extend past the canvas origin, so negative offsets must be preserved
+    /// (an unsigned cast would silently clamp them to `(0, 0)`).
+    pub scene_origin: (i32, i32),
     /// Scene-to-world scale factor.
     pub scene_scale: f32,
     /// Default camera Z distance.

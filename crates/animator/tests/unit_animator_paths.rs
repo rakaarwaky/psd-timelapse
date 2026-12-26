@@ -10,8 +10,8 @@ use psd_animator::{
     AnimatorDomainError, BrushPathAnimator, DragPathAnimator, FrameRangeVO, SourceDirectionVO,
 };
 use psd_animator::{
-    clip_clamp_has_warned, compute_reveal_frame_range, cubic_bezier_axis, motion_quality_issues,
-    natural_arc, reset_clip_clamp_warning, silk_ease, warn_clip_clamped,
+    clip_clamp_has_warned, compute_reveal_frame_range, cubic_bezier_axis, natural_arc,
+    reset_clip_clamp_warning, silk_ease, warn_clip_clamped,
 };
 use psd_shared::taxonomy_common_vo::Rect2D;
 
@@ -274,39 +274,6 @@ fn unit_clip_clamp_warning_latches_once() {
     // Second call is a no-op but state stays true.
     assert!(clip_clamp_has_warned());
     reset_clip_clamp_warning();
-}
-
-#[test]
-fn unit_motion_quality_rejects_nonfinite() {
-    let keyframes = vec![
-        MotionKeyframeVO::new(0, 0.0, 0.0, 1.0),
-        MotionKeyframeVO::new(1, f64::INFINITY, 0.0, 1.0),
-    ];
-    let issues = motion_quality_issues(&keyframes);
-    assert!(!issues.is_empty());
-}
-
-#[test]
-fn unit_motion_quality_accepts_smooth_curve() {
-    let keyframes: Vec<MotionKeyframeVO> = (0..=10)
-        .map(|i| {
-            let t = i as f64 / 10.0;
-            MotionKeyframeVO::new(i, t * 100.0, 0.0, 1.0)
-        })
-        .collect();
-    // Uniform speed: terminal velocity equals peak → should flag terminal?
-    // At constant velocity last == peak, 1.0 > 0.35 → terminal issue expected.
-    // Use decaying velocity: quadratic ease-in that settles.
-    let settling: Vec<MotionKeyframeVO> = (0..=20)
-        .map(|i| {
-            let t = i as f64 / 20.0;
-            let eased = 1.0 - (1.0 - t).powi(3);
-            MotionKeyframeVO::new(i, eased * 200.0, 0.0, 1.0)
-        })
-        .collect();
-    let _ = keyframes;
-    let issues = motion_quality_issues(&settling);
-    assert!(issues.is_empty(), "unexpected: {issues:?}");
 }
 
 #[test]

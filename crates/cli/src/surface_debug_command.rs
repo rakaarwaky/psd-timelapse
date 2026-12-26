@@ -274,17 +274,22 @@ fn resolve_absolute_path_str(input_path: &str) -> String {
         .into_owned()
 }
 
-/// Build `.psd-timelapse-debug` directory path next to the resolved input PSD.
+/// Build the `.debug/<psd-stem>` work directory, resolved to an absolute
+/// path at the process cwd. One subdirectory per PSD stem, so parallel
+/// debugs of different PSDs don't collide. Absolute so EffectCraft
+/// transports (mcp-stdio validates write roots) and relative invocations
+/// both work.
 #[must_use]
 fn debug_work_dir_from_path(psd_path: &std::path::Path) -> std::path::PathBuf {
-    psd_path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or_else(|| std::path::Path::new("."))
-        .join(".psd-timelapse-debug")
+    let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
+    let stem = psd_path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "unknown".to_string());
+    cwd.join(".debug").join(stem)
 }
 
-/// Build `.psd-timelapse-debug` directory path next to the input PSD.
+/// Build the `.debug` work directory at the process cwd.
 #[must_use]
 fn debug_work_dir(input_path: &str) -> std::path::PathBuf {
     debug_work_dir_from_path(std::path::Path::new(input_path))
@@ -294,7 +299,7 @@ fn debug_work_dir(input_path: &str) -> std::path::PathBuf {
 /// next to the input PSD.
 fn debug_render(input_path: &str, frame: u32) -> i32 {
     // Run the full pipeline (scripting + animator + compositor) to generate
-    // the .ecproj in .psd-timelapse-debug/ next to the PSD.
+    // the .ecproj in .debug/ at the process cwd.
     let code = debug_compositor(input_path, None);
     if code != 0 {
         return code;
@@ -415,7 +420,7 @@ fn debug_animator(input_path: &str) -> i32 {
         return code;
     }
     // Emit a concise status line to stdout; the manifest files are already
-    // written to `.psd-timelapse-debug` and can be inspected separately.
+    // written to `.debug` and can be inspected separately.
     println!(
         "debug [animator]: manifests written to {}",
         debug_work_dir(input_path).display()

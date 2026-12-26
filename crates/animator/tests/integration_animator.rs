@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use psd_animator::{
     AnimatorAggregate, AnimatorCapability, AnimatorOperationVO, AnimatorOrchestrator,
-    AnimatorRequestVO, BrushPathAnimator, DragPathAnimator, ManifestWriter,
+    AnimatorRequestVO, BrushPathAnimator, CapabilitiesCameraProjection, DragPathAnimator,
+    ICameraProjectionProtocol, ManifestWriter,
 };
 use psd_scripting::ScriptingManifest;
 use psd_shared::taxonomy_common_vo::FilePath;
@@ -82,10 +83,12 @@ fn integration_brush_animator_through_orchestrator() {
     let writer = Arc::new(ManifestWriter::new());
     let drag = Arc::new(DragPathAnimator::new());
     let brush = Arc::new(BrushPathAnimator::new());
+    let camera: Arc<dyn ICameraProjectionProtocol> = Arc::new(CapabilitiesCameraProjection);
     let cap = Arc::new(AnimatorCapability::new(
         writer.clone(),
         drag.clone(),
         brush.clone(),
+        camera.clone(),
     ));
     let orchestrator = AnimatorOrchestrator::new(writer.clone(), cap);
     let path = write_scripting_manifest(dir.path(), &make_brush_manifest());
@@ -102,10 +105,12 @@ fn integration_drag_animator_through_orchestrator() {
     let writer = Arc::new(ManifestWriter::new());
     let drag = Arc::new(DragPathAnimator::new());
     let brush = Arc::new(BrushPathAnimator::new());
+    let camera: Arc<dyn ICameraProjectionProtocol> = Arc::new(CapabilitiesCameraProjection);
     let cap = Arc::new(AnimatorCapability::new(
         writer.clone(),
         drag.clone(),
         brush.clone(),
+        camera.clone(),
     ));
     let orchestrator = AnimatorOrchestrator::new(writer.clone(), cap);
     let path = write_scripting_manifest(dir.path(), &make_drag_manifest());

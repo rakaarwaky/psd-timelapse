@@ -25,7 +25,7 @@ fn wired_container() -> CompositorContainer {
             Arc::new(CapabilitiesTimelineCalculator::new()),
             Arc::new(CapabilitiesManifestWriter::new()),
         )),
-        Arc::new(build_animator_orchestrator(None, None, None)),
+        Arc::new(build_animator_orchestrator(None, None, None, None)),
     )
 }
 
@@ -93,7 +93,7 @@ fn acceptance_cancel_after_completed_run_reports_idle() {
                 Arc::new(CapabilitiesTimelineCalculator::new()),
                 Arc::new(CapabilitiesManifestWriter::new()),
             )),
-            Arc::new(build_animator_orchestrator(None, None, None)),
+            Arc::new(build_animator_orchestrator(None, None, None, None)),
         );
     let agg = Arc::clone(container.orchestrator().expect("orchestrator wired"));
 

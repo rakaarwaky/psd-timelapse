@@ -1767,7 +1767,7 @@ fn persistent_fake_transport_prepare_scene_applies_mask_reveal_for_brush_layers(
         std::sync::Arc::new(CapabilitiesTimelineCalculator::new()),
         std::sync::Arc::new(CapabilitiesManifestWriter::new()),
     ));
-    let animator = std::sync::Arc::new(build_animator_orchestrator(None, None, None));
+    let animator = std::sync::Arc::new(build_animator_orchestrator(None, None, None, None));
     let container = CompositorContainer::new()
         .with_fake_transport()
         .with_aggregates(scripting, animator);

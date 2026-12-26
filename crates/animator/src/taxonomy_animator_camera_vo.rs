@@ -203,6 +203,82 @@ impl CameraTimeline {
         all
     }
 
+    /// Classify a frame index into one of the five phase slots and return
+    /// the corresponding phase slot index (0=intro, 1=orbit_start,
+    /// 2=orbit_end, 3=transition, 4=outro).
+    ///
+    /// Rules:
+    /// 1. Find every phase whose `[start_frame, end_frame]` contains the
+    ///    frame.
+    /// 2. Among those, the phase with the **widest range**
+    ///    (`end_frame - start_frame`) wins — the dominant span owns
+    ///    the frame. Ties broken by phase order (earlier slot wins).
+    /// 3. When no phase range contains the frame, fall back to the nearest
+    ///    phase by distance to its range; ties broken by phase order.
+    #[must_use]
+    pub fn classify_frame_to_phase(&self, frame_index: usize) -> usize {
+        let phases = [
+            &self.camera_intro,
+            &self.camera_orbit_start,
+            &self.camera_orbit_end,
+            &self.camera_transition,
+            &self.camera_outro,
+        ];
+        // Pass 1: phases whose range contains the frame; pick the
+        // widest (largest width), tie → earlier phase order.
+        let mut best: Option<(usize, usize)> = None; // (width, phase_idx)
+        for (i, phase) in phases.iter().enumerate() {
+            if phase.start_frame <= frame_index && frame_index <= phase.end_frame {
+                let width = phase.end_frame.saturating_sub(phase.start_frame);
+                match best {
+                    Some((w, _)) if width > w => best = Some((width, i)),
+                    None => best = Some((width, i)),
+                    _ => {}
+                }
+            }
+        }
+        if let Some((_, idx)) = best {
+            return idx;
+        }
+        // Pass 2: no phase contains the frame; pick the nearest by distance.
+        let mut nearest: Option<(usize, usize)> = None; // (dist, phase_idx)
+        for (i, phase) in phases.iter().enumerate() {
+            let dist = usize::abs_diff(phase.start_frame, frame_index)
+                .min(usize::abs_diff(phase.end_frame, frame_index));
+            match nearest {
+                Some((d, _)) if dist < d => nearest = Some((dist, i)),
+                None => nearest = Some((dist, i)),
+                _ => {}
+            }
+        }
+        nearest.map(|(_, i)| i).unwrap_or(0)
+    }
+
+    /// Populate the five phase slots' `keyframes` from a flat, sorted keyframe
+    /// list. Each keyframe is assigned to exactly one phase via
+    /// [`Self::classify_frame_to_phase`]. Phases that no keyframe maps to
+    /// stay empty.
+    ///
+    /// The flat list **must** be sorted by `frame_index` (ascending) for
+    /// deterministic per-phase ordering.
+    pub fn populate_phases(&mut self, keyframes: &[CameraTransformKeyframe]) {
+        self.camera_intro.keyframes.clear();
+        self.camera_orbit_start.keyframes.clear();
+        self.camera_orbit_end.keyframes.clear();
+        self.camera_transition.keyframes.clear();
+        self.camera_outro.keyframes.clear();
+        for kf in keyframes {
+            let phase = self.classify_frame_to_phase(kf.frame_index);
+            match phase {
+                0 => self.camera_intro.keyframes.push(*kf),
+                1 => self.camera_orbit_start.keyframes.push(*kf),
+                2 => self.camera_orbit_end.keyframes.push(*kf),
+                3 => self.camera_transition.keyframes.push(*kf),
+                _ => self.camera_outro.keyframes.push(*kf),
+            }
+        }
+    }
+
     /// Parse animation types and visible ranges once for a whole scene,
     /// populating the five phase slots and the internal `animated` ranges.
     #[must_use]

@@ -203,9 +203,17 @@ fn job_render_with_format_dispatches_to_job_aggregate() {
     }
 }
 
-fn run_with_env(args: &[&str], env_transport: Option<&str>) -> std::process::Output {
+/// Runs the CLI with the child process's working directory set so the
+/// `.debug` work directory (created at the process cwd by the CLI debug
+/// surface) lands inside `cwd` instead of next to the test harness.
+fn run_with_env_cwd(
+    args: &[&str],
+    env_transport: Option<&str>,
+    cwd: &std::path::Path,
+) -> std::process::Output {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_psd-timelapse"));
     cmd.args(args);
+    cmd.current_dir(cwd);
     match env_transport {
         Some(val) => {
             cmd.env("EFFECTCRAFT_TRANSPORT", val);
@@ -276,7 +284,7 @@ fn debug_compositor_missing_transport_value_exits_1() {
 fn debug_compositor_invalid_transport_fails_before_scripting() {
     let (dir, psd) = temp_fixture_copy("invalid-before-scripting");
     let psd_str = psd.to_string_lossy().into_owned();
-    let output = run_with_env(
+    let output = run_with_env_cwd(
         &[
             "debug",
             "compositor",
@@ -285,6 +293,7 @@ fn debug_compositor_invalid_transport_fails_before_scripting() {
             "bogus",
         ],
         None,
+        &dir,
     );
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -298,8 +307,8 @@ fn debug_compositor_invalid_transport_fails_before_scripting() {
         "invalid --effectcraft-transport must fail before scripting writes manifest.json"
     );
     assert!(
-        !dir.join(".psd-timelapse-debug").exists(),
-        "invalid --effectcraft-transport must fail before animator creates .psd-timelapse-debug"
+        !dir.join(".debug").join("fixture-simple").exists(),
+        "invalid --effectcraft-transport must fail before animator creates .debug"
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -310,7 +319,7 @@ fn debug_compositor_fake_cli_flag_and_equals_syntax_succeed_without_env() {
         let (dir, psd) = temp_fixture_copy(tag);
         let psd_str = psd.to_string_lossy().into_owned();
         let output = if flag_before {
-            run_with_env(
+            run_with_env_cwd(
                 &[
                     "debug",
                     "compositor",
@@ -318,9 +327,10 @@ fn debug_compositor_fake_cli_flag_and_equals_syntax_succeed_without_env() {
                     &psd_str,
                 ],
                 None,
+                &dir,
             )
         } else {
-            run_with_env(
+            run_with_env_cwd(
                 &[
                     "debug",
                     "compositor",
@@ -329,6 +339,7 @@ fn debug_compositor_fake_cli_flag_and_equals_syntax_succeed_without_env() {
                     "fake",
                 ],
                 None,
+                &dir,
             )
         };
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -343,13 +354,15 @@ fn debug_compositor_fake_cli_flag_and_equals_syntax_succeed_without_env() {
         );
         assert_eq!(
             stdout.trim(),
-            dir.join(".psd-timelapse-debug")
+            dir.join(".debug")
+                .join("fixture-simple")
                 .join("psd-timelapse.ecproj")
                 .to_string_lossy(),
-            "debug compositor stdout must only emit the .ecproj path, got: {stdout}"
+            "debug compositor stdout must only emit the .ecproj path (absolute), got: {stdout}"
         );
         assert!(
-            dir.join(".psd-timelapse-debug")
+            dir.join(".debug")
+                .join("fixture-simple")
                 .join("psd-timelapse.ecproj")
                 .is_file(),
             "fake transport must write .ecproj"
@@ -364,7 +377,7 @@ fn debug_compositor_cli_overrides_env_precedence() {
     {
         let (dir, psd) = temp_fixture_copy("env-fake");
         let psd_str = psd.to_string_lossy().into_owned();
-        let output = run_with_env(&["debug", "compositor", &psd_str], Some("fake"));
+        let output = run_with_env_cwd(&["debug", "compositor", &psd_str], Some("fake"), &dir);
         assert!(
             output.status.success(),
             "EFFECTCRAFT_TRANSPORT=fake with no CLI flag must succeed: {}",
@@ -377,7 +390,7 @@ fn debug_compositor_cli_overrides_env_precedence() {
     {
         let (dir, psd) = temp_fixture_copy("cli-fake-over-env-sub");
         let psd_str = psd.to_string_lossy().into_owned();
-        let output = run_with_env(
+        let output = run_with_env_cwd(
             &[
                 "debug",
                 "compositor",
@@ -386,6 +399,7 @@ fn debug_compositor_cli_overrides_env_precedence() {
                 "fake",
             ],
             Some("mcp-stdio"),
+            &dir,
         );
         assert!(
             output.status.success(),
@@ -403,7 +417,7 @@ fn debug_compositor_cli_overrides_env_precedence() {
         let has_cli = std::env::var_os("PATH")
             .map(|p| std::env::split_paths(&p).any(|d| d.join("effectcraft-cli").is_file()))
             .unwrap_or(false);
-        let output = run_with_env(
+        let output = run_with_env_cwd(
             &[
                 "debug",
                 "compositor",
@@ -412,6 +426,7 @@ fn debug_compositor_cli_overrides_env_precedence() {
                 "mcp-stdio",
             ],
             Some("fake"),
+            &dir,
         );
         if has_cli {
             assert!(
@@ -437,7 +452,7 @@ fn debug_compositor_cli_overrides_env_precedence() {
 fn debug_animator_emits_camera_manifest_to_stdout() {
     let (dir, psd) = temp_fixture_copy("animator-stdout");
     let psd_str = psd.to_string_lossy().into_owned();
-    let output = run_with_env(&["debug", "animator", &psd_str], None);
+    let output = run_with_env_cwd(&["debug", "animator", &psd_str], None, &dir);
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
         output.status.success(),
@@ -449,8 +464,13 @@ fn debug_animator_emits_camera_manifest_to_stdout() {
         "debug animator stdout must emit concise status line, got: {stdout}"
     );
     assert!(
-        stdout.contains(dir.join(".psd-timelapse-debug").to_string_lossy().as_ref()),
-        "debug animator stdout must reference the debug dir, got: {stdout}"
+        stdout.contains(
+            dir.join(".debug")
+                .join("fixture-simple")
+                .to_string_lossy()
+                .as_ref()
+        ),
+        "debug animator stdout must reference the .debug work dir at the process cwd, got: {stdout}"
     );
     assert!(
         !stdout.contains("camera_keyframes"),
@@ -461,10 +481,11 @@ fn debug_animator_emits_camera_manifest_to_stdout() {
         "debug animator stdout must not dump brush-manifest.json, got: {stdout}"
     );
     assert!(
-        dir.join(".psd-timelapse-debug")
+        dir.join(".debug")
+            .join("fixture-simple")
             .join("camera-manifest.json")
             .is_file(),
-        "debug animator must write camera-manifest.json into .psd-timelapse-debug"
+        "debug animator must write camera-manifest.json into .debug"
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -545,7 +566,8 @@ fn debug_compositor_supports_relative_unicode_space_filename() {
     assert_eq!(
         ecproj,
         tmp.path()
-            .join(".psd-timelapse-debug")
+            .join(".debug")
+            .join("ユニークドキュメント の PSD-fixture-simple")
             .join("psd-timelapse.ecproj")
     );
     assert!(
@@ -560,7 +582,8 @@ fn debug_compositor_supports_relative_unicode_space_filename() {
         "expected manifest.json next to input PSD"
     );
 
-    // Nested relative path with space + Unicode.
+    // Nested relative path with space + Unicode: the process cwd is the tmp
+    // root, so `.debug/<stem>` lands at the tmp root — not in "sub dir/".
     let sub_dir = tmp.path().join("sub dir");
     std::fs::create_dir_all(&sub_dir).expect("sub dir");
     let nested_rel = "sub dir/ユニーク.psd";
@@ -588,8 +611,9 @@ fn debug_compositor_supports_relative_unicode_space_filename() {
     );
     assert_eq!(
         nested_ecproj,
-        sub_dir
-            .join(".psd-timelapse-debug")
+        tmp.path()
+            .join(".debug")
+            .join("ユニーク")
             .join("psd-timelapse.ecproj")
     );
 }
