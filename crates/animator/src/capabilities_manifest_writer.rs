@@ -17,7 +17,7 @@ use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 use psd_shared::taxonomy_xdg_paths_vo::XDGPaths;
 
 use crate::contract_animator_protocol::IManifestWriterProtocol;
-use crate::taxonomy_animator_camera_vo::{CameraPhase, CameraTimeline, CameraTransformKeyframe};
+use crate::taxonomy_animator_camera_vo::{CameraTimeline, CameraTransformKeyframe};
 use crate::taxonomy_animator_error::{AnimatorDomainError, AnimatorManifestError};
 use crate::taxonomy_animator_vo::AnimatorManifestVO;
 
@@ -222,13 +222,13 @@ impl ManifestWriter {
         Self
     }
 
-
     /// Serialize a single `CameraTransformKeyframe` into its JSON object.
     ///
     /// Field order is intentional (human/AI readability): `frame` first, then
     /// `camera_timeline` (added later by `camera_manifest_json`), then
     /// `camera_zoom`, `camera_pointofinterest`, `camera_position`,
     /// `camera_orientation`.
+    #[allow(dead_code)]
     fn keyframe_json(k: &CameraTransformKeyframe) -> serde_json::Value {
         serde_json::json!({
             "frame": k.frame_index,
@@ -281,7 +281,9 @@ impl ManifestWriter {
                 if let Some(tl) = timeline {
                     map.insert(
                         "camera_timeline".to_owned(),
-                        serde_json::Value::String(Self::classify_phase_name(tl, k.frame_index).to_owned()),
+                        serde_json::Value::String(
+                            Self::classify_phase_name(tl, k.frame_index).to_owned(),
+                        ),
                     );
                 }
                 map.insert(
@@ -372,7 +374,12 @@ impl ManifestWriter {
         psd_value: Option<&str>,
         run_timestamp: Option<&str>,
     ) -> PathBuf {
-        Self::resolve_sub_manifest_output_file(output_path, psd_value, run_timestamp, "camera-manifest")
+        Self::resolve_sub_manifest_output_file(
+            output_path,
+            psd_value,
+            run_timestamp,
+            "camera-manifest",
+        )
     }
 
     /// Resolve a sub-manifest output file path, honoring the `animator-manifest`
@@ -406,8 +413,9 @@ impl ManifestWriter {
 
         let manifest_path = ManifestPathVO::new(out.value.as_str());
         let path = manifest_path.as_ref();
-        let is_dir =
-            path.is_dir() || out.value.ends_with('/') || out.value.ends_with(std::path::MAIN_SEPARATOR);
+        let is_dir = path.is_dir()
+            || out.value.ends_with('/')
+            || out.value.ends_with(std::path::MAIN_SEPARATOR);
         if is_dir {
             let filename = match psd_stem {
                 Some(s) => format!("{stem}-{s}.json"),
@@ -525,7 +533,10 @@ impl ManifestWriter {
     }
 
     /// Resolve a u64 field from a JSON object.
-    fn require_u64(obj: &serde_json::Map<String, serde_json::Value>, key: &str) -> Result<u64, String> {
+    fn require_u64(
+        obj: &serde_json::Map<String, serde_json::Value>,
+        key: &str,
+    ) -> Result<u64, String> {
         match obj.get(key) {
             Some(serde_json::Value::Number(n)) => n.as_u64().ok_or_else(|| {
                 format!("Manifest layer field '{key}' must be u64, got number out of range")
@@ -535,7 +546,10 @@ impl ManifestWriter {
     }
 
     /// Resolve an f64 field from a JSON object.
-    fn require_f64(obj: &serde_json::Map<String, serde_json::Value>, key: &str) -> Result<f64, String> {
+    fn require_f64(
+        obj: &serde_json::Map<String, serde_json::Value>,
+        key: &str,
+    ) -> Result<f64, String> {
         match obj.get(key) {
             Some(serde_json::Value::Number(n)) => n
                 .as_f64()
@@ -592,9 +606,9 @@ impl ManifestWriter {
     /// Resolve a u64 element at a fixed index of a JSON array.
     fn require_u64_in_array(array: &[serde_json::Value], index: usize) -> Result<u64, String> {
         match array.get(index) {
-            Some(serde_json::Value::Number(n)) => n
-                .as_u64()
-                .ok_or_else(|| format!("Manifest layer field 'visible_range[{index}]' must be int")),
+            Some(serde_json::Value::Number(n)) => n.as_u64().ok_or_else(|| {
+                format!("Manifest layer field 'visible_range[{index}]' must be int")
+            }),
             Some(other) => Err(format!(
                 "Manifest layer field 'visible_range[{index}]' must be int, got {}",
                 Self::type_name(other)
@@ -621,5 +635,3 @@ impl ManifestWriter {
         }
     }
 }
-
-

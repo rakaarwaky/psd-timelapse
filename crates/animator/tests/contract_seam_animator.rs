@@ -8,7 +8,7 @@ use psd_animator::{
     AnimatorOperationVO, AnimatorOrchestrator, AnimatorRequestVO, BrushKeyframeVO,
     CapabilitiesCameraProjection, DragKeyframeVO, FrameRangeVO, IAnimateBrushProtocol,
     IAnimatorProtocol, ICameraProjectionProtocol, IDragPathGeneratorProtocol,
-    IManifestWriterProtocol, ManifestWriter, MotionKeyframeVO, SourceDirectionVO,
+    IManifestWriterProtocol, MotionKeyframeVO, SourceDirectionVO,
 };
 use psd_scripting::ScriptingManifest;
 use psd_shared::taxonomy_common_vo::FilePath;
