@@ -222,35 +222,6 @@ impl ManifestWriter {
         Self
     }
 
-    /// Serialize a single `CameraTransformKeyframe` into its JSON object.
-    ///
-    /// Field order is intentional (human/AI readability): `frame` first, then
-    /// `camera_timeline` (added later by `camera_manifest_json`), then
-    /// `camera_zoom`, `camera_pointofinterest`, `camera_position`,
-    /// `camera_orientation`.
-    #[allow(dead_code)]
-    fn keyframe_json(k: &CameraTransformKeyframe) -> serde_json::Value {
-        serde_json::json!({
-            "frame": k.frame_index,
-            "camera_zoom": k.camera_zoom,
-            "camera_pointofinterest": {
-                "x": k.camera_pointofinterest.x,
-                "y": k.camera_pointofinterest.y,
-                "z": k.camera_pointofinterest.z,
-            },
-            "camera_position": {
-                "x": k.camera_position.x,
-                "y": k.camera_position.y,
-                "z": k.camera_position.z,
-            },
-            "camera_orientation": {
-                "x": k.camera_orientation.x,
-                "y": k.camera_orientation.y,
-                "z": k.camera_orientation.z,
-            },
-        })
-    }
-
     /// Serialize the camera keyframes into a pretty-printed JSON document.
     ///
     /// Each keyframe in `camera_keyframes` carries a `camera_timeline` label
