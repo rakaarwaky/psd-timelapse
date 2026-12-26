@@ -274,17 +274,16 @@ fn resolve_absolute_path_str(input_path: &str) -> String {
         .into_owned()
 }
 
-/// Build `.debug` directory path next to the resolved input PSD.
+/// Build the `.debug` work directory, resolved to an absolute path at the
+/// process cwd. Absolute so EffectCraft transports (mcp-stdio validates
+/// write roots) and relative invocations both work.
 #[must_use]
-fn debug_work_dir_from_path(psd_path: &std::path::Path) -> std::path::PathBuf {
-    psd_path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or_else(|| std::path::Path::new("."))
-        .join(".debug")
+fn debug_work_dir_from_path(_psd_path: &std::path::Path) -> std::path::PathBuf {
+    let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
+    cwd.join(".debug")
 }
 
-/// Build `.debug` directory path next to the input PSD.
+/// Build the `.debug` work directory at the process cwd.
 #[must_use]
 fn debug_work_dir(input_path: &str) -> std::path::PathBuf {
     debug_work_dir_from_path(std::path::Path::new(input_path))
@@ -294,7 +293,7 @@ fn debug_work_dir(input_path: &str) -> std::path::PathBuf {
 /// next to the input PSD.
 fn debug_render(input_path: &str, frame: u32) -> i32 {
     // Run the full pipeline (scripting + animator + compositor) to generate
-    // the .ecproj in .debug/ next to the PSD.
+    // the .ecproj in .debug/ at the process cwd.
     let code = debug_compositor(input_path, None);
     if code != 0 {
         return code;

@@ -34,7 +34,7 @@ debug [scripting]: manifest written to /path/to/fixtures/fixture-simple.manifest
 
 ### `debug animator <input.psd>`
 
-Runs Scripting + Animator. Writes four manifest files into a `.debug` directory next to the PSD:
+Runs Scripting + Animator. Writes four manifest files into a `.debug` directory at the current working directory:
 
 - `animator-manifest.json`
 - `camera-manifest.json`
@@ -56,14 +56,14 @@ psd-timelapse debug compositor fixtures/fixture-simple.psd
 **Example output:**
 ```text
 debug [compositor]: generating EffectCraft .ecproj for fixtures/fixture-simple.psd
-debug [compositor]: .ecproj written to /path/to/fixtures/.debug/scene.ecproj
+debug [compositor]: .ecproj written to /path/to/.debug/psd-timelapse.ecproj
 ```
 
 ---
 
 ## 🔍 Inspecting Output
 
-- Manifest JSONs are plain-text JSON placed next to the input PSD (or in the debug directory for animator).
+- Manifest JSONs are plain-text JSON: `<stem>.manifest.json` sits next to the input PSD; the animator and compositor artifacts (`animator-manifest.json`, `camera-manifest.json`, `brush-manifest.json`, `drag-manifest.json`, `psd-timelapse.ecproj`) land in a `.debug` directory at the current working directory.
 - The `.ecproj` file is the EffectCraft project that `effectcraft-cli render` consumes. It can be re-rendered or inspected with EffectCraft tooling.
 - All error and progress messages are emitted to **stderr** with bracketed stage labels: `debug [scripting] error: …`, `debug [animator] …`, `debug [compositor] …`.
 

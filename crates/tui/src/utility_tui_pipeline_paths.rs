@@ -15,12 +15,11 @@ pub fn manifest_path_for(input_path: &str) -> String {
         .into_owned()
 }
 
-/// `.debug` next to the input PSD (same as `debug animator`).
+/// `.debug` at the process cwd (same as `debug animator` in the CLI),
+/// resolved to an absolute path so EffectCraft transports accept it.
 #[must_use]
-pub fn pipeline_work_dir(psd_path: &str) -> PathBuf {
-    Path::new(psd_path)
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."))
+pub fn pipeline_work_dir(_psd_path: &str) -> PathBuf {
+    std::env::current_dir()
+        .unwrap_or_else(|_| PathBuf::from("."))
         .join(".debug")
 }
