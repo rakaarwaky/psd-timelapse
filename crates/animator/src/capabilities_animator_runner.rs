@@ -146,6 +146,17 @@ impl IAnimatorProtocol for AnimatorCapability {
             .camera_projection
             .build_camera_manifest(manifest, &layers_keyframes)?;
 
+        // ── Brush / drag manifest concerns: fully delegated to the path
+        //    capabilities ─────────────────────────────────────────────────
+        // The runner does NOT know which layers participate in
+        // `brush-manifest.json` / `drag-manifest.json` nor the per-layer
+        // entry shape. It just hands the per-layer keyframes to each path
+        // capability and receives back the opaque build VO (`None` when
+        // there is nothing to write — the manifest writer turns that into
+        // its domain error, matching the pre-refactor behaviour).
+        let brush_build = self.brush_animator.build_brush_manifest(&layers_keyframes);
+        let drag_build = self.drag_animator.build_drag_manifest(&layers_keyframes);
+
         Ok(AnimatorManifestVO::new(
             manifest.total_frames,
             manifest.fps,
@@ -155,7 +166,9 @@ impl IAnimatorProtocol for AnimatorCapability {
         .with_camera(Some(camera_build.framing))
         .with_camera_transform_keyframes(Some(camera_build.camera_transform_keyframes))
         .with_camera_timeline(Some(camera_build.camera_timeline))
-        .with_camera_three_d_layers(camera_build.three_d_layers))
+        .with_camera_three_d_layers(camera_build.three_d_layers)
+        .with_brush_manifest_build(brush_build)
+        .with_drag_manifest_build(drag_build))
     }
 
     fn orchestrate(

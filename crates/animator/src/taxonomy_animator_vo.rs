@@ -449,37 +449,3 @@ pub struct DragManifestBuildVO {
     /// `drag-manifest.json` document carries.
     pub entries: Vec<serde_json::Value>,
 }
-
-/// End-to-end brush-manifest build result owned by the brush path capability.
-///
-/// Carries the per-layer brush entries that the manifest writer serialises
-/// into `brush-manifest.json` (root key `brush_layers`): one entry per
-/// layer carrying motion keyframes, with `layer_id`, `name`,
-/// `animation_type` and the motion-keyframe list.
-///
-/// Produced by `IAnimateBrushProtocol::build_brush_manifest`; consumed by
-/// `AnimatorManifestVO` (in-memory) and `IManifestWriterProtocol`
-/// (serialisation). The runner stays agnostic to how the entries are built.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct BrushManifestBuildVO {
-    /// Per-layer brush entries in the exact JSON shape the standalone
-    /// `brush-manifest.json` document carries.
-    pub entries: Vec<serde_json::Value>,
-}
-
-/// End-to-end drag-manifest build result owned by the drag path capability.
-///
-/// Carries the per-layer drag entries that the manifest writer serialises
-/// into `drag-manifest.json` (root key `drag_layers`): one entry per layer
-/// carrying drag keyframes, with `layer_id`, `name`, `animation_type`,
-/// `source_direction` and the drag-keyframe list.
-///
-/// Produced by `IDragPathGeneratorProtocol::build_drag_manifest`; consumed
-/// by `AnimatorManifestVO` (in-memory) and `IManifestWriterProtocol`
-/// (serialisation). The runner stays agnostic to how the entries are built.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct DragManifestBuildVO {
-    /// Per-layer drag entries in the exact JSON shape the standalone
-    /// `drag-manifest.json` document carries.
-    pub entries: Vec<serde_json::Value>,
-}

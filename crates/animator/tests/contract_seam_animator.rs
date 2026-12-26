@@ -92,6 +92,16 @@ impl IDragPathGeneratorProtocol for StubDrag {
     ) -> (Vec<MotionKeyframeVO>, Vec<DragKeyframeVO>) {
         (Vec::new(), Vec::new())
     }
+
+    fn build_drag_manifest(
+        &self,
+        _layers_keyframes: &std::collections::HashMap<
+            String,
+            psd_animator::AnimatorLayerManifestVO,
+        >,
+    ) -> Option<psd_animator::DragManifestBuildVO> {
+        None
+    }
 }
 
 /// Brush generator stub that returns an empty keyframe pair.
@@ -105,6 +115,16 @@ impl IAnimateBrushProtocol for StubBrush {
         _frame_range: FrameRangeVO,
     ) -> Result<(Vec<MotionKeyframeVO>, Vec<BrushKeyframeVO>), AnimatorDomainError> {
         Ok((Vec::new(), Vec::new()))
+    }
+
+    fn build_brush_manifest(
+        &self,
+        _layers_keyframes: &std::collections::HashMap<
+            String,
+            psd_animator::AnimatorLayerManifestVO,
+        >,
+    ) -> Option<psd_animator::BrushManifestBuildVO> {
+        None
     }
 }
 

@@ -1,4 +1,7 @@
-//! Generate deterministic, PSD-native drag keyframes.
+//! Generate deterministic, PSD-native drag keyframes and own the end-to-end
+//! drag-manifest build (`drag-manifest.json` payload shaping).
+
+use std::collections::HashMap;
 
 use psd_shared::taxonomy_common_vo::Rect2D;
 
@@ -9,7 +12,8 @@ use crate::taxonomy_animator_constant::{
     OPACITY_FULL, PATH_MARGIN,
 };
 use crate::taxonomy_animator_vo::{
-    DragKeyframeVO, FrameRangeVO, MotionKeyframeVO, SourceDirectionVO,
+    AnimatorLayerManifestVO, DragKeyframeVO, DragManifestBuildVO, FrameRangeVO,
+    MotionKeyframeVO, SourceDirectionVO,
 };
 use crate::utility_animator_lead_in::{build_lead_in_drag_keyframe, build_lead_in_motion_keyframe};
 use crate::utility_animator_silk_easing::natural_arc;
@@ -84,6 +88,39 @@ impl IDragPathGeneratorProtocol for DragPathAnimator {
             }
         }
         (motion_keyframes, drag_keyframes)
+    }
+
+    fn build_drag_manifest(
+        &self,
+        layers_keyframes: &HashMap<String, AnimatorLayerManifestVO>,
+    ) -> Option<DragManifestBuildVO> {
+        // End-to-end drag-manifest build: every layer carrying drag
+        // keyframes becomes one `drag_layers` entry in exactly the JSON
+        // shape `drag-manifest.json` carries. `None` when no layer has
+        // drag keyframes (nothing to write) — the writer converts that
+        // into its domain error.
+        let mut has_drag = false;
+        let entries: Vec<serde_json::Value> = layers_keyframes
+            .values()
+            .filter_map(|layer| {
+                if layer.drag_keyframes.is_empty() {
+                    return None;
+                }
+                has_drag = true;
+                Some(serde_json::json!({
+                    "layer_id": layer.layer_id,
+                    "name": layer.name,
+                    "animation_type": layer.animation_type,
+                    "source_direction": layer.source_direction,
+                    "drag_keyframes": layer.drag_keyframes.iter().map(|k| serde_json::json!({
+                        "frame": k.frame,
+                        "x": k.x,
+                        "y": k.y,
+                    })).collect::<Vec<_>>(),
+                }))
+            })
+            .collect();
+        has_drag.then(|| DragManifestBuildVO { entries })
     }
 }
 

@@ -164,7 +164,15 @@ impl IManifestWriterProtocol for ManifestWriter {
         psd_path: Option<&FilePath>,
         run_timestamp: Option<&str>,
     ) -> Result<FilePath, AnimatorDomainError> {
-        let entries = collect_brush_entries(manifest)?;
+        // The brush path capability owns the end-to-end brush-manifest build
+        // (`build_brush_manifest`); the writer just serialises the pre-built
+        // entries it carried on the manifest. Errors when nothing was built
+        // (no brush layers), matching the pre-refactor semantics.
+        let build = manifest.brush_manifest_build.as_ref().ok_or_else(|| {
+            AnimatorDomainError::from(AnimatorManifestError::new(
+                "animator manifest carries no brush motion keyframes",
+            ))
+        })?;
         let psd_value: Option<String> = psd_path.map(|p| p.value.clone());
         let file_path = resolve_sub_manifest_output_file(
             output_path,
@@ -172,7 +180,7 @@ impl IManifestWriterProtocol for ManifestWriter {
             run_timestamp,
             "brush-manifest",
         );
-        let json = sub_manifest_json("brush_layers", &entries)?;
+        let json = sub_manifest_json("brush_layers", &build.entries)?;
         write_sub_manifest(&file_path, &json, "brush")
     }
 
@@ -183,7 +191,15 @@ impl IManifestWriterProtocol for ManifestWriter {
         psd_path: Option<&FilePath>,
         run_timestamp: Option<&str>,
     ) -> Result<FilePath, AnimatorDomainError> {
-        let entries = collect_drag_entries(manifest)?;
+        // The drag path capability owns the end-to-end drag-manifest build
+        // (`build_drag_manifest`); the writer just serialises the pre-built
+        // entries it carried on the manifest. Errors when nothing was built
+        // (no drag layers), matching the pre-refactor semantics.
+        let build = manifest.drag_manifest_build.as_ref().ok_or_else(|| {
+            AnimatorDomainError::from(AnimatorManifestError::new(
+                "animator manifest carries no drag keyframes",
+            ))
+        })?;
         let psd_value: Option<String> = psd_path.map(|p| p.value.clone());
         let file_path = resolve_sub_manifest_output_file(
             output_path,
@@ -191,7 +207,7 @@ impl IManifestWriterProtocol for ManifestWriter {
             run_timestamp,
             "drag-manifest",
         );
-        let json = sub_manifest_json("drag_layers", &entries)?;
+        let json = sub_manifest_json("drag_layers", &build.entries)?;
         write_sub_manifest(&file_path, &json, "drag")
     }
 }

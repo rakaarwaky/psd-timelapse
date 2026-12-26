@@ -8,7 +8,7 @@
 use std::collections::HashMap;
 
 use psd_scripting::ScriptingManifest;
-use psd_shared::taxonomy_common_vo::Rect2D;
+use psd_shared::taxonomy_common_vo::{FilePath, Rect2D};
 use serde_json::Value;
 
 use crate::taxonomy_animator_camera_vo::{CameraTimeline, CameraTransformKeyframe};
@@ -86,11 +86,8 @@ pub trait IDragPathGeneratorProtocol: Send + Sync {
     ///   keyframes.
     fn build_drag_manifest(
         &self,
-        layers_keyframes: &std::collections::HashMap<
-            String,
-            crate::taxonomy_animator_vo::AnimatorLayerManifestVO,
-        >,
-    ) -> Option<crate::taxonomy_animator_vo::DragManifestBuildVO>;
+        layers_keyframes: &HashMap<String, AnimatorLayerManifestVO>,
+    ) -> Option<DragManifestBuildVO>;
 }
 
 /// Protocol for Animator manifest persistence.

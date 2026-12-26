@@ -70,8 +70,9 @@ pub use taxonomy_animator_error::{
 pub use taxonomy_animator_request::{AnimatorOperationVO, AnimatorRequestVO};
 pub use taxonomy_animator_response::AnimatorResponseVO;
 pub use taxonomy_animator_vo::{
-    AnimatorLayerManifestVO, AnimatorManifestVO, BrushKeyframeVO, DragKeyframeVO, FrameNumber,
-    FrameRangeVO, MotionKeyframeVO, SourceDirectionVO,
+    AnimatorLayerManifestVO, AnimatorManifestVO, BrushKeyframeVO, BrushManifestBuildVO,
+    DragKeyframeVO, DragManifestBuildVO, FrameNumber, FrameRangeVO, MotionKeyframeVO,
+    SourceDirectionVO,
 };
 pub use utility_animator_camera_projection::{camera_target_for_layer, manifest_motion_keyframe};
 pub use utility_animator_clip_warning::{
