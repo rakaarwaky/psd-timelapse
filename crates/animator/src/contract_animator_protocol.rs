@@ -167,10 +167,7 @@ pub trait ICameraProjectionProtocol: Send + Sync {
     fn build_camera_manifest(
         &self,
         manifest: &ScriptingManifest,
-        layers_keyframes: &HashMap<
-            String,
-            crate::taxonomy_animator_vo::AnimatorLayerManifestVO,
-        >,
+        layers_keyframes: &HashMap<String, crate::taxonomy_animator_vo::AnimatorLayerManifestVO>,
     ) -> Result<
         crate::taxonomy_animator_vo::CameraManifestBuildVO,
         crate::taxonomy_animator_error::AnimatorDomainError,

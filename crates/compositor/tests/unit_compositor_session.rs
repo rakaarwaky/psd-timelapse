@@ -552,7 +552,7 @@ fn prepare_scene_mcp_stdio_errors_when_cli_absent() {
             Arc::new(CapabilitiesTimelineCalculator::new()),
             Arc::new(CapabilitiesManifestWriter::new()),
         )),
-        Arc::new(build_animator_orchestrator(None, None, None)),
+        Arc::new(build_animator_orchestrator(None, None, None, None)),
     );
     let agg = Arc::clone(container.orchestrator().expect("orchestrator wired"));
     let err = agg
@@ -595,7 +595,7 @@ fn request_vo_with_effectcraft_transport_fake_drives_prepare_scene() {
             Arc::new(CapabilitiesTimelineCalculator::new()),
             Arc::new(CapabilitiesManifestWriter::new()),
         )),
-        Arc::new(build_animator_orchestrator(None, None, None)),
+        Arc::new(build_animator_orchestrator(None, None, None, None)),
     );
     let agg = Arc::clone(container.orchestrator().expect("orchestrator wired"));
     let request = CompositorRequestVO::prepare_scene(fixture, dir.path().to_path_buf())

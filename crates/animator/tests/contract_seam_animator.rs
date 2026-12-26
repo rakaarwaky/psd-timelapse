@@ -5,8 +5,9 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use psd_animator::{
     AnimatorAggregate, AnimatorCapability, AnimatorDomainError, AnimatorManifestVO,
-    AnimatorOperationVO, AnimatorOrchestrator, AnimatorRequestVO, BrushKeyframeVO, DragKeyframeVO,
-    FrameRangeVO, IAnimateBrushProtocol, IAnimatorProtocol, IDragPathGeneratorProtocol,
+    AnimatorOperationVO, AnimatorOrchestrator, AnimatorRequestVO, BrushKeyframeVO,
+    CapabilitiesCameraProjection, DragKeyframeVO, FrameRangeVO, IAnimateBrushProtocol,
+    IAnimatorProtocol, ICameraProjectionProtocol, IDragPathGeneratorProtocol,
     IManifestWriterProtocol, ManifestWriter, MotionKeyframeVO, SourceDirectionVO,
 };
 use psd_scripting::ScriptingManifest;
@@ -144,8 +145,9 @@ fn seam_delegation_builds_orchestrator_and_orchestrates() {
     let writer = Arc::new(RecordingWriter::default());
     let drag: Arc<dyn IDragPathGeneratorProtocol> = Arc::new(StubDrag);
     let brush: Arc<dyn IAnimateBrushProtocol> = Arc::new(StubBrush);
+    let camera: Arc<dyn ICameraProjectionProtocol> = Arc::new(CapabilitiesCameraProjection);
     let cap: Arc<dyn IAnimatorProtocol> =
-        Arc::new(AnimatorCapability::new(writer.clone(), drag, brush));
+        Arc::new(AnimatorCapability::new(writer.clone(), drag, brush, camera));
     let orchestrator = AnimatorOrchestrator::new(writer.clone(), cap);
 
     // `calculate_timeline` delegates to the injected brush/drag protocols,
@@ -178,7 +180,7 @@ fn seam_delegation_orchestrate_falls_back_to_manifest_psd_path() {
     let input = dir.path().join("scripting-manifest.json");
     std::fs::write(&input, manifest.to_json().expect("serialize")).expect("write input");
     let output = dir.path().join("out.json");
-    let orchestrator = psd_animator::build_animator_orchestrator(None, None, None);
+    let orchestrator = psd_animator::build_animator_orchestrator(None, None, None, None);
     let written = orchestrator
         .orchestrate(
             FilePath::from(input.clone()),
@@ -303,10 +305,12 @@ fn motion_quality_guard_rejects_bad_keyframes_from_brush_stub() {
     let writer = Arc::new(ManifestWriter::new());
     let brush: Arc<dyn IAnimateBrushProtocol> = Arc::new(BadBrush);
     let drag: Arc<dyn IDragPathGeneratorProtocol> = Arc::new(StubDrag);
+    let camera: Arc<dyn ICameraProjectionProtocol> = Arc::new(CapabilitiesCameraProjection);
     let cap = Arc::new(AnimatorCapability::new(
         writer.clone(),
         drag.clone(),
         brush.clone(),
+        camera.clone(),
     ));
     let orchestrator = AnimatorOrchestrator::new(writer.clone(), cap);
 

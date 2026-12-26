@@ -12,8 +12,8 @@
 
 use std::collections::HashMap;
 
-use psd_scripting::taxonomy_scripting_constant::{INTRO_DURATION, INTRO_ZOOM_DURATION};
 use psd_scripting::ScriptingManifest;
+use psd_scripting::taxonomy_scripting_constant::{INTRO_DURATION, INTRO_ZOOM_DURATION};
 use psd_shared::Vector3;
 use serde_json::Value;
 
@@ -27,14 +27,9 @@ use crate::taxonomy_animator_constant::{
     SAFE_ZONE_FIT_FACTOR, SENSOR_HEIGHT_MM,
 };
 use crate::taxonomy_animator_error::AnimatorDomainError;
-use crate::taxonomy_animator_vo::{
-    AnimatorLayerManifestVO, AnimatorManifestVO, CameraManifestBuildVO, LayerImageMap,
-};
+use crate::taxonomy_animator_vo::{AnimatorLayerManifestVO, CameraManifestBuildVO, LayerImageMap};
 use crate::utility_animator_camera_projection::camera_target_for_layer;
 use crate::utility_animator_silk_easing::silk_ease_f32;
-use crate::utility_manifest_writer_shared::{
-    camera_manifest_json, resolve_camera_output_file, write_sub_manifest,
-};
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
 
@@ -138,8 +133,7 @@ impl CapabilitiesCameraProjection {
         let mut populated = timeline.clone();
         populated.populate_phases(&camera_transform_keyframes);
 
-        let three_d_layers =
-            Self::three_d_layer_names(&manifest_layers_json);
+        let three_d_layers = Self::three_d_layer_names(&manifest_layers_json);
 
         CameraManifestBuildVO {
             framing,
@@ -205,8 +199,6 @@ impl CapabilitiesCameraProjection {
     }
 }
 
-
-
 /// Compute scene size and origin as the bounding box of all layer `bounds`
 /// fields in the scripting manifest. Returns `(1, 1), (0, 0)` when the
 /// manifest has no layers so the canvas mapping remains well-defined.
@@ -261,10 +253,7 @@ fn manifest_to_json_layers(manifest: &ScriptingManifest) -> Vec<Value> {
 /// Derive the sparse "target movement" frames sampled into keyframes:
 /// frame 0 (intro), each animated layer's start/end frame, and the final
 /// frame.
-fn sparse_target_frames(
-    timeline: &CameraTimeline,
-    total_frames: u64,
-) -> Vec<usize> {
+fn sparse_target_frames(timeline: &CameraTimeline, total_frames: u64) -> Vec<usize> {
     let mut frames: Vec<usize> = vec![0];
     for &(_, start, end) in &timeline.animated {
         if !frames.contains(&start) {

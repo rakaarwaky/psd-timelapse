@@ -73,9 +73,7 @@ pub use taxonomy_animator_vo::{
     AnimatorLayerManifestVO, AnimatorManifestVO, BrushKeyframeVO, DragKeyframeVO, FrameNumber,
     FrameRangeVO, MotionKeyframeVO, SourceDirectionVO,
 };
-pub use utility_animator_camera_projection::{
-    camera_target_for_layer, compute_frame_camera_state, manifest_motion_keyframe,
-};
+pub use utility_animator_camera_projection::{camera_target_for_layer, manifest_motion_keyframe};
 pub use utility_animator_clip_warning::{
     clip_clamp_has_warned, reset_clip_clamp_warning, warn_clip_clamped,
 };

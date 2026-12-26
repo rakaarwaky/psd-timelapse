@@ -27,7 +27,7 @@ fn wired_container() -> CompositorContainer {
             Arc::new(CapabilitiesTimelineCalculator::new()),
             Arc::new(CapabilitiesManifestWriter::new()),
         )),
-        Arc::new(build_animator_orchestrator(None, None, None)),
+        Arc::new(build_animator_orchestrator(None, None, None, None)),
     )
 }
 
@@ -91,7 +91,7 @@ fn dogfood_prepare_scene_over_fake_transport_without_cli() {
                 Arc::new(CapabilitiesTimelineCalculator::new()),
                 Arc::new(CapabilitiesManifestWriter::new()),
             )),
-            Arc::new(build_animator_orchestrator(None, None, None)),
+            Arc::new(build_animator_orchestrator(None, None, None, None)),
         );
     let agg = Arc::clone(container.orchestrator().expect("orchestrator wired"));
     let result = agg.execute(CompositorRequestVO {

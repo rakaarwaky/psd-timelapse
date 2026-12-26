@@ -340,10 +340,7 @@ impl AnimatorManifestVO {
     /// Set the authoritative 3D-layer whitelist produced by the camera
     /// projection capability.
     #[must_use]
-    pub fn with_camera_three_d_layers(
-        self,
-        three_d_layers: Vec<String>,
-    ) -> Self {
+    pub fn with_camera_three_d_layers(self, three_d_layers: Vec<String>) -> Self {
         Self {
             camera_three_d_layers: three_d_layers,
             ..self
@@ -374,7 +371,8 @@ pub struct CameraManifestBuildVO {
     pub framing: crate::taxonomy_animator_canvas_vo::CameraFramingConfig,
     /// Sparse, target-based camera transform keyframes (position, rotation,
     /// zoom) for the standalone camera-manifest.json.
-    pub camera_transform_keyframes: Vec<crate::taxonomy_animator_camera_vo::CameraTransformKeyframe>,
+    pub camera_transform_keyframes:
+        Vec<crate::taxonomy_animator_camera_vo::CameraTransformKeyframe>,
     /// Full `CameraTimeline` (5 phases + animated ranges) written to the
     /// standalone camera-manifest.json alongside the flat keyframe list,
     /// making the document human/AI-readable.

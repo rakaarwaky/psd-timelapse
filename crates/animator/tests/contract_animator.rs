@@ -5,7 +5,7 @@ use std::sync::Arc;
 use psd_animator::{
     AnimatorAggregate, AnimatorCapability, AnimatorContainer, AnimatorDomainError,
     AnimatorOperationVO, AnimatorOrchestrator, AnimatorRequestVO, BrushPathAnimator,
-    DragPathAnimator, ManifestWriter,
+    CapabilitiesCameraProjection, DragPathAnimator, ICameraProjectionProtocol, ManifestWriter,
 };
 
 #[test]
@@ -42,10 +42,12 @@ fn contract_capability_and_orchestrator_constructible_from_protocols() {
     let writer = Arc::new(ManifestWriter::new());
     let drag = Arc::new(DragPathAnimator::new());
     let brush = Arc::new(BrushPathAnimator::new());
+    let camera: Arc<dyn ICameraProjectionProtocol> = Arc::new(CapabilitiesCameraProjection);
     let cap = Arc::new(AnimatorCapability::new(
         writer.clone(),
         drag.clone(),
         brush.clone(),
+        camera.clone(),
     ));
     let orch = AnimatorOrchestrator::new(writer, cap);
     let err = orch
