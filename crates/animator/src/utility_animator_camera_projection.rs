@@ -7,7 +7,7 @@
 //!
 //! The end-to-end camera pipeline (`compute_frame_camera_state`, intro/outro
 //! easing, layer transition blending) lives in
-//! `capabilities_animator_camera_projection`; this module only provides the
+//! `capabilities_camera_projection`; this module only provides the
 //! low-level geometry helpers it composes.
 
 use std::collections::HashMap;
