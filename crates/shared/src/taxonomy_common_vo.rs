@@ -148,6 +148,16 @@ impl Vector3 {
         (self.x * self.x + self.y * self.y + self.z * self.z).sqrt()
     }
 
+    /// Linearly interpolate toward `other` by `fraction` in `[0, 1]`.
+    #[must_use]
+    pub fn lerp(&self, other: &Self, fraction: f32) -> Self {
+        Self {
+            x: self.x + (other.x - self.x) * fraction,
+            y: self.y + (other.y - self.y) * fraction,
+            z: self.z + (other.z - self.z) * fraction,
+        }
+    }
+
     /// Return a unit vector in the same direction, or the zero vector on a near-zero vector.
     #[must_use]
     pub fn normalize(&self) -> Self {

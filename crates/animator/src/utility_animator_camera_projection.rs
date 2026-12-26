@@ -11,7 +11,7 @@ use psd_scripting::taxonomy_scripting_constant::{INTRO_DURATION, INTRO_ZOOM_DURA
 use psd_shared::{Vector3, as_float};
 use serde_json::Value;
 
-use crate::taxonomy_animator_camera_vo::{CameraState, CameraTimeline};
+use crate::taxonomy_animator_camera_vo::{CameraTimeline, CameraTransformKeyframe};
 use crate::taxonomy_animator_canvas_vo::CameraFramingConfig;
 use crate::taxonomy_animator_constant::{
     CAMERA_FOLLOW_THROUGH_FRAMES, CAMERA_ZOOM_MAX, CAMERA_ZOOM_MIN, OUTRO_CAMERA_DRIFT_MAX,
@@ -231,6 +231,9 @@ fn layer_transition_weights(
 }
 
 /// Compute camera target and position for the active frame with smooth transitions.
+///
+/// Returns a `CameraTransformKeyframe` carrying exactly the four camera
+/// properties: position, point-of-interest, orientation, and zoom.
 #[must_use]
 pub fn compute_frame_camera_state(
     manifest_layers: &[Value],
@@ -240,7 +243,7 @@ pub fn compute_frame_camera_state(
     framing: &CameraFramingConfig,
     ease: fn(f32) -> f32,
     timeline: Option<&CameraTimeline>,
-) -> CameraState {
+) -> CameraTransformKeyframe {
     let scene_size = framing.scene_size;
     let scene_origin = framing.scene_origin;
     let scene_scale = framing.scene_scale;
@@ -280,20 +283,30 @@ pub fn compute_frame_camera_state(
         }
         .clamp(0.0, 1.0);
         let blend = spring_progress(t);
-        let cur_x = target_cam.position.x * blend;
-        let cur_y = target_cam.position.y * blend;
-        let cur_z = camera_distance * (1.0 - blend) + target_cam.position.z * blend;
-        return CameraState {
-            position: Vector3::new(cur_x, cur_y, cur_z),
-            target: Vector3::new(cur_x, cur_y, 0.0),
-            ..CameraState::canonical()
+        let cur_x = target_cam.camera_position.x * blend;
+        let cur_y = target_cam.camera_position.y * blend;
+        let cur_z = camera_distance * (1.0 - blend) + target_cam.camera_position.z * blend;
+        let zoom = camera_distance / cur_z.max(1e-6);
+        return CameraTransformKeyframe {
+            frame_index,
+            camera_position: Vector3::new(cur_x, cur_y, cur_z),
+            camera_pointofinterest: Vector3::new(cur_x, cur_y, 0.0),
+            camera_orientation: Vector3::new(0.0, 0.0, 0.0),
+            camera_zoom: zoom.clamp(1e-6, f32::MAX),
         };
     }
 
     let tracking_frame = frame_index.saturating_sub(CAMERA_FOLLOW_THROUGH_FRAMES);
     let weights = layer_transition_weights(&timeline, tracking_frame, 15);
     if weights.is_empty() {
-        return CameraState::canonical_with(camera_distance, focal_length, 10_000.0);
+        let zoom = 1.0;
+        return CameraTransformKeyframe {
+            frame_index,
+            camera_position: Vector3::new(0.0, 0.0, camera_distance),
+            camera_pointofinterest: Vector3::default(),
+            camera_orientation: Vector3::new(0.0, 0.0, 0.0),
+            camera_zoom: zoom,
+        };
     }
 
     let final_end_frame = timeline.final_end_frame;
@@ -350,127 +363,13 @@ pub fn compute_frame_camera_state(
     };
     let pan_x = target_cx * pan_scale;
     let pan_y = target_cy * pan_scale;
+    let zoom = limited_zoom;
 
-    CameraState {
-        position: Vector3::new(pan_x, pan_y, cz),
-        target: Vector3::new(pan_x, pan_y, 0.0),
-        focal_length,
-        ..CameraState::canonical()
+    CameraTransformKeyframe {
+        frame_index,
+        camera_position: Vector3::new(pan_x, pan_y, cz),
+        camera_pointofinterest: Vector3::new(pan_x, pan_y, 0.0),
+        camera_orientation: Vector3::new(0.0, 0.0, 0.0),
+        camera_zoom: zoom.clamp(1e-6, f32::MAX),
     }
-}
-
-/// Intersect the camera ray through an output pixel with a world-Z plane.
-#[must_use]
-pub fn world_anchor_for_output_point(
-    output_size: (u32, u32),
-    output_point: (f32, f32),
-    camera: &CameraState,
-    plane_z: f32,
-) -> Vector3 {
-    let (width, height) = (output_size.0 as f32, output_size.1 as f32);
-    let fx = camera.target.x - camera.position.x;
-    let fy = camera.target.y - camera.position.y;
-    let fz = camera.target.z - camera.position.z;
-    let fl = (fx * fx + fy * fy + fz * fz).sqrt();
-    if fl <= 0.0 {
-        return Vector3::new(camera.position.x, camera.position.y, plane_z);
-    }
-    let forward = [fx / fl, fy / fl, fz / fl];
-
-    let rx = forward[1] * camera.up.z - forward[2] * camera.up.y;
-    let ry = forward[2] * camera.up.x - forward[0] * camera.up.z;
-    let rz = forward[0] * camera.up.y - forward[1] * camera.up.x;
-    let rl = (rx * rx + ry * ry + rz * rz).sqrt();
-    if rl <= 0.0 {
-        return Vector3::new(camera.position.x, camera.position.y, plane_z);
-    }
-    let right = [rx / rl, ry / rl, rz / rl];
-
-    let up = [
-        right[1] * forward[2] - right[2] * forward[1],
-        right[2] * forward[0] - right[0] * forward[2],
-        right[0] * forward[1] - right[1] * forward[0],
-    ];
-
-    let fov = 2.0 * (SENSOR_HEIGHT_MM / (2.0 * camera.focal_length)).atan();
-    let aspect = width / height;
-    let ndc_x = 2.0 * output_point.0 / width - 1.0;
-    let ndc_y = 1.0 - 2.0 * output_point.1 / height;
-    let hx = ndc_x * (fov / 2.0).tan() * aspect;
-    let vy = ndc_y * (fov / 2.0).tan();
-
-    let mut dx = forward[0] + right[0] * hx + up[0] * vy;
-    let mut dy = forward[1] + right[1] * hx + up[1] * vy;
-    let mut dz = forward[2] + right[2] * hx + up[2] * vy;
-    let dl = (dx * dx + dy * dy + dz * dz).sqrt();
-    if dl <= 0.0 || dz.abs() <= 1e-6 {
-        return Vector3::new(camera.position.x, camera.position.y, plane_z);
-    }
-    dx /= dl;
-    dy /= dl;
-    dz /= dl;
-
-    let distance = (plane_z - camera.position.z) / dz;
-    if distance <= 0.0 {
-        return Vector3::new(camera.position.x, camera.position.y, plane_z);
-    }
-
-    Vector3::new(
-        camera.position.x + dx * distance,
-        camera.position.y + dy * distance,
-        plane_z,
-    )
-}
-
-/// Project one world point to output pixels for the frame's camera.
-#[must_use]
-pub fn world_to_output_point(
-    output_size: (u32, u32),
-    camera: &CameraState,
-    world: (f32, f32, f32),
-) -> (f32, f32) {
-    let (width, height) = (output_size.0 as f32, output_size.1 as f32);
-    let depth = camera.position.z - world.2;
-    if depth <= 0.0 {
-        return (width / 2.0, height / 2.0);
-    }
-    let pinhole = camera.focal_length * height / SENSOR_HEIGHT_MM;
-    (
-        width / 2.0 + (world.0 - camera.position.x) * pinhole / depth,
-        height / 2.0 - (world.1 - camera.position.y) * pinhole / depth,
-    )
-}
-
-/// Plane scale to cover full output frame under camera projection.
-pub fn plane_scale_for_full_frame(
-    output_size: (u32, u32),
-    camera: &CameraState,
-    plane_z: f32,
-    plane_center: Option<Vector3>,
-    margin: f32,
-) -> Result<f32, String> {
-    let (width, height) = output_size;
-    if width == 0 || height == 0 {
-        return Err("Output size must be positive".to_owned());
-    }
-    let plane_center = plane_center.unwrap_or(Vector3 {
-        x: 0.0,
-        y: 0.0,
-        z: 0.0,
-    });
-    if margin < 1.0 {
-        return Err("Full-frame plane margin must be at least one".to_owned());
-    }
-    let depth = camera.position.z - plane_z;
-    if depth <= 0.0 {
-        return Err("Plane must be in front of the camera".to_owned());
-    }
-    let field_of_view = 2.0 * (SENSOR_HEIGHT_MM / (2.0 * camera.focal_length)).atan();
-    let visible_height = 2.0 * depth * (field_of_view / 2.0).tan();
-    let visible_width = visible_height * width as f32 / height as f32;
-    let offset_x = (plane_center.x - camera.position.x).abs();
-    let offset_y = (plane_center.y - camera.position.y).abs();
-    let required_height = visible_height + 2.0 * offset_y;
-    let required_width = visible_width + 2.0 * offset_x;
-    Ok((required_height / height as f32).max(required_width / width as f32) * margin)
 }

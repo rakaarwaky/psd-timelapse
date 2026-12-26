@@ -8,13 +8,10 @@
 use std::collections::HashMap;
 
 use psd_scripting::ScriptingManifest;
-use psd_shared::Vector3;
 use psd_shared::taxonomy_common_vo::{FilePath, Rect2D};
 use serde_json::Value;
 
-use crate::taxonomy_animator_camera_vo::{
-    CameraMotion, CameraState, CameraTimeline, CameraTransformKeyframe,
-};
+use crate::taxonomy_animator_camera_vo::{CameraTimeline, CameraTransformKeyframe};
 use crate::taxonomy_animator_canvas_vo::CameraFramingConfig;
 use crate::taxonomy_animator_vo::{
     AnimatorManifestVO, BrushKeyframeVO, DragKeyframeVO, FrameRangeVO, LayerImageMap,
@@ -151,55 +148,4 @@ pub trait ICameraProjectionProtocol: Send + Sync {
         framing: &CameraFramingConfig,
         timeline: Option<&CameraTimeline>,
     ) -> Result<CameraTransformKeyframe, crate::taxonomy_animator_error::AnimatorDomainError>;
-
-    /// Sample camera transform from a pre-computed `CameraMotion` sequence.
-    ///
-    /// # Arguments
-    /// * `frame_index` - Zero-based frame index.
-    /// * `motion` - Validated camera keyframe sequence.
-    /// * `output_size` - Target output `(width, height)`.
-    ///
-    /// Returns a `CameraTransformKeyframe` interpolated from the motion keyframes.
-    fn camera_transform_from_motion(
-        &self,
-        frame_index: usize,
-        motion: &CameraMotion,
-        output_size: (u32, u32),
-    ) -> Result<CameraTransformKeyframe, crate::taxonomy_animator_error::AnimatorDomainError>;
-
-    /// Compute the world-space point at a layer depth under an output pixel anchor.
-    ///
-    /// # Arguments
-    /// * `output_size` - Target output `(width, height)`.
-    /// * `output_point` - Pixel coordinates `(x, y)` in output space.
-    /// * `camera` - Current camera state.
-    /// * `plane_z` - Layer plane Z depth in world units.
-    ///
-    /// Returns the world-space `Vector3` at the plane depth.
-    fn world_anchor_for_output_point(
-        &self,
-        output_size: (u32, u32),
-        output_point: (f32, f32),
-        camera: &CameraState,
-        plane_z: f32,
-    ) -> Vector3;
-
-    /// Compute the scale needed for an output-sized plane to cover the viewport.
-    ///
-    /// # Arguments
-    /// * `output_size` - Target output `(width, height)`.
-    /// * `camera` - Current camera state.
-    /// * `plane_z` - Layer plane Z depth in world units.
-    /// * `plane_center` - Optional plane center offset; defaults to origin.
-    /// * `margin` - Safety margin multiplier (≥1.0).
-    ///
-    /// Returns the required plane scale factor.
-    fn plane_scale_for_full_frame(
-        &self,
-        output_size: (u32, u32),
-        camera: &CameraState,
-        plane_z: f32,
-        plane_center: Option<Vector3>,
-        margin: f32,
-    ) -> Result<f32, crate::taxonomy_animator_error::AnimatorDomainError>;
 }

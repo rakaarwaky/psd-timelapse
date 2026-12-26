@@ -88,8 +88,6 @@ fn acceptance_fx_hoodie_animator_manifest_matches_python_schema() {
         "layers",
         "total_frames",
         "duration_seconds",
-        "camera_keyframes",
-        "camera_motion",
         "camera_framing_config",
     ]
     .into_iter()

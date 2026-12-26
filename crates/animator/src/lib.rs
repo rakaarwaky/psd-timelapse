@@ -49,10 +49,7 @@ pub use contract_animator_protocol::{
     IDragPathGeneratorProtocol, IManifestWriterProtocol,
 };
 pub use root_animator_container::{AnimatorContainer, build_animator_orchestrator};
-pub use taxonomy_animator_camera_vo::{
-    CameraKeyframe, CameraMotion, CameraState, CameraTimeline, CameraTransformKeyframe,
-    DEFAULT_PLANE_CENTER,
-};
+pub use taxonomy_animator_camera_vo::{CameraTimeline, CameraTransformKeyframe};
 pub use taxonomy_animator_canvas_vo::{CameraFramingConfig, ScreenSpaceTransform};
 pub use taxonomy_animator_constant::{
     ANIMATION_TYPE_BRUSH, ANIMATION_TYPE_DRAG, ANIMATION_TYPE_NONE, BRUSH_SIZE_BASE,
@@ -78,7 +75,6 @@ pub use taxonomy_animator_vo::{
 };
 pub use utility_animator_camera_projection::{
     camera_target_for_layer, compute_frame_camera_state, manifest_motion_keyframe,
-    plane_scale_for_full_frame, world_anchor_for_output_point, world_to_output_point,
 };
 pub use utility_animator_clip_warning::{
     clip_clamp_has_warned, reset_clip_clamp_warning, warn_clip_clamped,
