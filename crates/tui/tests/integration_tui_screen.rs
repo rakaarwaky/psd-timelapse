@@ -2,6 +2,8 @@
 //!
 //! Each test renders a whole frame into a ratatui `TestBackend` and asserts on
 //! the text, which is exactly the contract the real terminal gets (DS-TUI-009).
+#![allow(clippy::field_reassign_with_default)]
+#![allow(unused_must_use)]
 
 use psd_job::taxonomy_job_vo::{JobId, JobListItemVO, JobStatusVO};
 use psd_tui::{

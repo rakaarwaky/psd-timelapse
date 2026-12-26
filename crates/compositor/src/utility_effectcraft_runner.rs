@@ -442,7 +442,6 @@ pub fn mask_reveal_config_for_layer(
     fps: f64,
     fit_transform: (f64, f64, f64),
 ) -> crate::taxonomy_compositor_vo::RoundedRectRevealConfig {
-    use crate::capabilities_compositor_mask_reveal::sweep_runs_forward;
     use crate::taxonomy_compositor_vo::{RoundedRectRevealConfig, SweepAxis};
 
     let fit_scale = fit_transform.0;
@@ -491,6 +490,21 @@ pub fn mask_reveal_config_for_layer(
     // The cross-axis position is always centered on the design:
     //   - Vertical sweeps: position_x = design center x
     //   - Horizontal sweeps: position_y = design center y
+    // Direction detection inlined here instead of importing from the
+    // capability layer (AES201: utility must not depend on capabilities).
+    fn sweep_runs_forward(
+        sweep_axis: &SweepAxis,
+        motion_kfs: &[crate::taxonomy_compositor_vo::MotionKeyframeVO],
+    ) -> bool {
+        match (motion_kfs.first(), motion_kfs.last()) {
+            (Some(first), Some(last)) => match sweep_axis {
+                SweepAxis::Vertical => last.y >= first.y,
+                SweepAxis::Horizontal => last.x >= first.x,
+            },
+            _ => true,
+        }
+    }
+
     let forward = sweep_runs_forward(&sweep_axis, motion_kfs);
 
     let position_y_anchor = if let Some(b) = bounds {
