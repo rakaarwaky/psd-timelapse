@@ -116,19 +116,21 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
         // `anchor_pos` offsets the pivot from the capsule's own centre
         // (relative to the capsule size, not absolute comp coordinates).
         //
-        // Per the user's directional rules:
+        // Per the user's directional rules (all reveals start collapsed at
+        // scale 0 on the sweep axis; the sign of the sweep-axis scale value
+        // indicates the growth direction):
         //   - Vertical forward  (top→bottom):   pivot at top edge,
-        //     anchor = [0, +(size_y/2)], scale_y keyframes decrease 100→0
-        //     over the motion envelope (capsule shrinks from the top edge).
+        //     anchor = [0, +(size_y/2)], scale.y keyframes go 0 → -100
+        //     (negative: capsule mirrors downward from the top anchor).
         //   - Vertical reverse  (bottom→top):   pivot at bottom edge,
-        //     anchor = [0, -(size_y/2)], scale_y keyframes increase 0→100
-        //     over the motion envelope (capsule grows from the bottom edge).
+        //     anchor = [0, -(size_y/2)], scale.y keyframes go 0 → +100
+        //     (positive: capsule grows upward from the bottom anchor).
         //   - Horizontal forward (left→right):  pivot at left edge,
-        //     anchor = [-(size_x/2), 0], scale_x keyframes increase 0→100
-        //     over the motion envelope (capsule grows rightward).
-        //   - Horizontal reverse (right→left): pivot at right edge,
-        //     anchor = [+(size_x/2), 0], scale_x keyframes decrease 100→0
-        //     over the motion envelope (capsule shrinks from the right edge).
+        //     anchor = [-(size_x/2), 0], scale.x keyframes go 0 → +100
+        //     (positive: capsule grows rightward from the left anchor).
+        //   - Horizontal reverse (right→left):  pivot at right edge,
+        //     anchor = [+(size_x/2), 0], scale.x keyframes go 0 → -100
+        //     (negative: capsule mirrors leftward from the right anchor).
         let forward = sweep_runs_forward(&config.sweep_axis, motion_kfs);
         let anchor_pos = match config.sweep_axis {
             SweepAxis::Vertical => {
@@ -185,10 +187,11 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
             }),
         )?;
 
-        // 3) Keyframe transform/scale: the sweep-axis scale follows the
-        //    user's directional rules (forward top→bottom / right→left:
-        //    decrease 100→0; reverse bottom→top / left→right: increase 0→100);
-        //    the cross axis stays 100 (full thickness). No position or
+        // 3) Keyframe transform/scale: the sweep-axis scale always starts
+        //    at 0 and ends at ±100 depending on sweep direction:
+        //      - positive growth (left→right, bottom→top): 0 → +100
+        //      - negative growth (top→bottom, right→left):  0 → -100
+        //    The cross axis stays 100 (full thickness). No position or
         //    rect-size keyframes are emitted, so the capsule grows outward
         //    from its corner and never re-hides revealed pixels.
         let scale_path = "transform/scale";
@@ -340,27 +343,33 @@ pub fn build_mask_reveal_plan(
                 let extent = max_x - min_x;
                 let progress = if extent > 0.0 {
                     if forward {
-                        ((env_max_x - min_x) / extent).clamp(0.0, 1.0)
+                        // Left→right: scale.x keyframes go from 0 to +100.
+                        (((env_max_x - min_x) / extent).clamp(0.0, 1.0)) * 100.0
                     } else {
-                        (1.0 - (max_x - env_min_x) / extent).clamp(0.0, 1.0)
+                        // Right→left: scale.x keyframes go from 0 to -100.
+                        -(((max_x - env_min_x) / extent).clamp(0.0, 1.0)) * 100.0
                     }
                 } else {
                     0.0
                 };
-                [progress * 100.0, 100.0, 100.0]
+                [progress, 100.0, 100.0]
             }
             SweepAxis::Vertical => {
                 let extent = max_y - min_y;
                 let progress = if extent > 0.0 {
                     if forward {
-                        (1.0 - (env_max_y - min_y) / extent).clamp(0.0, 1.0)
+                        // Top→bottom: scale.y keyframes go from 0 to -100.
+                        // At the start (front not yet advanced) scale.y = 0;
+                        // at the end (front fully advanced) scale.y = -100.
+                        -(((env_max_y - min_y) / extent).clamp(0.0, 1.0)) * 100.0
                     } else {
-                        ((max_y - env_min_y) / extent).clamp(0.0, 1.0)
+                        // Bottom→top: scale.y keyframes go from 0 to +100.
+                        (((max_y - env_min_y) / extent).clamp(0.0, 1.0)) * 100.0
                     }
                 } else {
                     0.0
                 };
-                [100.0, progress * 100.0, 100.0]
+                [100.0, progress, 100.0]
             }
         };
         scale_keys.push((time, scale));

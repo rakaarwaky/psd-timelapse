@@ -1173,15 +1173,15 @@ fn mask_reveal_plan_reverse_sweeps_grow_the_running_envelope() {
     ];
     let plan = build_mask_reveal_plan(&motion_kfs, &[], &vertical).expect("vertical reverse");
     // Vertical forward (top→bottom, last.y >= first.y): scale.y keyframes
-    // decrease 100→0. The running envelope keeps [0, 300], so even when the
-    // stroke backtracks to 150, scale.y stays at 0 (front never retreats).
+    // go 0 → -100. The running envelope keeps [0, 300], so even when the
+    // stroke backtracks to 150, scale.y stays at -100 (front never retreats).
     assert!(
-        (plan.scale_keys[1].1[1] - 0.0).abs() < 1e-9,
-        "frame 10: front reached 300, scale.y shrunk to 0"
+        (plan.scale_keys[1].1[1] - (-100.0)).abs() < 1e-9,
+        "frame 10: front reached 300, scale.y at -100"
     );
     assert!(
-        (plan.scale_keys[2].1[1] - 0.0).abs() < 1e-9,
-        "frame 20: front stays at 300, scale.y stays 0"
+        (plan.scale_keys[2].1[1] - (-100.0)).abs() < 1e-9,
+        "frame 20: front stays at 300, scale.y stays -100"
     );
 }
 
@@ -1344,14 +1344,14 @@ fn mask_reveal_plan_is_scale_based_with_static_position() {
         (vplan.scale_keys[0].1[0] - 100.0).abs() < 1e-9,
         "scale.x stays 100"
     );
-    // Vertical forward (top→bottom): scale.y keyframes decrease 100 -> 0.
+    // Vertical forward (top→bottom): scale.y keyframes go 0 → -100.
     assert!(
-        (vplan.scale_keys[0].1[1] - 100.0).abs() < 1e-9,
-        "scale.y starts at 100"
+        (vplan.scale_keys[0].1[1] - 0.0).abs() < 1e-9,
+        "scale.y starts at 0"
     );
     let vlast = vplan.scale_keys.last().expect("last scale key");
     assert!((vlast.1[0] - 100.0).abs() < 1e-9, "scale.x stays 100");
-    assert!((vlast.1[1] - 0.0).abs() < 1e-9, "scale.y ends at 0");
+    assert!((vlast.1[1] - (-100.0)).abs() < 1e-9, "scale.y ends at -100");
 }
 
 #[test]
@@ -1418,7 +1418,7 @@ fn mask_reveal_plan_vertical_axis_preserves_nonzero_width() {
 
     let plan = build_mask_reveal_plan(&motion_kfs, &[], &config).expect("vertical plan");
     // Vertical sweep: static width = cross_axis_size (80.0), static height =
-    // swept extent (500 - 100 = 400). Scale.y decreases 100 -> 0; scale.x stays 100.
+    // swept extent (500 - 100 = 400). Scale.y goes 0 → -100; scale.x stays 100.
     assert!(
         (plan.static_size[0] - 80.0).abs() < 1e-6,
         "static cross-axis width"
@@ -1428,12 +1428,12 @@ fn mask_reveal_plan_vertical_axis_preserves_nonzero_width() {
         "static sweep extent"
     );
     assert!(
-        (plan.scale_keys[0].1[1] - 100.0).abs() < 1e-9,
-        "scale.y starts at 100"
+        (plan.scale_keys[0].1[1] - 0.0).abs() < 1e-9,
+        "scale.y starts at 0"
     );
     assert!(
-        (plan.scale_keys[1].1[1] - 0.0).abs() < 1e-9,
-        "scale.y ends at 0"
+        (plan.scale_keys[1].1[1] - (-100.0)).abs() < 1e-9,
+        "scale.y ends at -100"
     );
     assert!(
         (plan.scale_keys[1].1[0] - 100.0).abs() < 1e-9,
@@ -1839,30 +1839,33 @@ fn persistent_fake_transport_prepare_scene_applies_mask_reveal_for_brush_layers(
             value.len() == 3,
             "scale keyframe {entry:?} must be a 3-component vec3"
         );
-        // Components stay in 0..=100; the last component (z / cross thickness
-        // axis) is a constant 100, while the sweep axis grows 0 -> 100 across
-        // the keyframe list (the final keyframe reaches 100 on the sweep axis).
+        // Components stay within -100..=100; the last component (z / cross
+        // thickness axis) is a constant 100, while the sweep axis can go
+        // negative (0 → -100) or positive (0 → +100) depending on the
+        // sweep direction.
         let sx = value[0].as_f64().unwrap_or(0.0);
         let sy = value[1].as_f64().unwrap_or(0.0);
         let sz = value[2].as_f64().unwrap_or(0.0);
         assert!(
-            (0.0..=100.0).contains(&sx)
-                && (0.0..=100.0).contains(&sy)
-                && (0.0..=100.0).contains(&sz),
-            "scale keyframe {entry:?} must stay within 0..=100%"
+            (-100.0..=100.0).contains(&sx)
+                && (-100.0..=100.0).contains(&sy)
+                && (-100.0..=100.0).contains(&sz),
+            "scale keyframe {entry:?} must stay within -100..=100%"
         );
     }
-    // The final scale keyframe reaches 100% on the swept axis: either scale.x
-    // or scale.y must be 100 at the last recorded keyframe.
+    // The final scale keyframe reaches ±100% on the swept axis: either
+    // scale.x or scale.y must be ±100 at the last recorded keyframe.
     let scale_entries: Vec<_> = kfs
         .iter()
         .filter(|k| k["path"] == "transform/scale")
         .collect();
     let last_scale = scale_entries.last().expect("at least one scale keyframe");
     let last_val = last_scale["value"].as_array().expect("scale value");
+    let sx = last_val[0].as_f64().expect("sx is f64");
+    let sy = last_val[1].as_f64().expect("sy is f64");
     assert!(
-        last_val[0].as_f64() == Some(100.0) || last_val[1].as_f64() == Some(100.0),
-        "final scale keyframe {last_scale:?} must reach 100% on the swept axis"
+        (sx.abs() - 100.0).abs() < 1e-9 || (sy.abs() - 100.0).abs() < 1e-9,
+        "final scale keyframe {last_scale:?} must reach ±100% on the swept axis"
     );
 }
 
