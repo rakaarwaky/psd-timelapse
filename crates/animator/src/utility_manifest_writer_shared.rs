@@ -29,12 +29,22 @@ pub fn camera_manifest_json(
         .map(|k| {
             serde_json::json!({
                 "frame": k.frame_index,
-                "position": { "x": k.position.x, "y": k.position.y, "z": k.position.z },
-                "target": { "x": k.target.x, "y": k.target.y, "z": k.target.z },
-                "up": { "x": k.up.x, "y": k.up.y, "z": k.up.z },
-                "rotation": { "x": k.tilt_x_degrees, "y": k.tilt_y_degrees },
-                "pan": { "x": k.pan_x, "y": k.pan_y },
-                "scale": k.zoom,
+                "camera_position": {
+                    "x": k.camera_position.x,
+                    "y": k.camera_position.y,
+                    "z": k.camera_position.z,
+                },
+                "camera_pointofinterest": {
+                    "x": k.camera_pointofinterest.x,
+                    "y": k.camera_pointofinterest.y,
+                    "z": k.camera_pointofinterest.z,
+                },
+                "camera_orientation": {
+                    "x": k.camera_orientation.x,
+                    "y": k.camera_orientation.y,
+                    "z": k.camera_orientation.z,
+                },
+                "camera_zoom": k.camera_zoom,
             })
         })
         .collect();
