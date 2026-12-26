@@ -361,15 +361,15 @@ fn parse_render_args(rest: &[&str]) -> Result<JobVerb, CliError> {
             frame = Some(parse_frame_value(val)?);
             i += 1;
         } else if arg.starts_with('-') {
-            return Err(CliError::InvalidArgument(ErrorMessage::new(
-                format!("unknown flag for `job render`: {arg}"),
-            )));
+            return Err(CliError::InvalidArgument(ErrorMessage::new(format!(
+                "unknown flag for `job render`: {arg}"
+            ))));
         } else if raw_job_id.is_none() {
             raw_job_id = Some(arg);
         } else {
-            return Err(CliError::InvalidArgument(ErrorMessage::new(
-                format!("unexpected argument for `job render`: {arg}"),
-            )));
+            return Err(CliError::InvalidArgument(ErrorMessage::new(format!(
+                "unexpected argument for `job render`: {arg}"
+            ))));
         }
         i += 1;
     }

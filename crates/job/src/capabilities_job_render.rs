@@ -230,6 +230,7 @@ impl CapabilitiesJobRender {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn invoke_effectcraft_render(
         &self,
         registry: &JobRegistry,

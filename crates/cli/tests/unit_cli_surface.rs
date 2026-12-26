@@ -158,15 +158,15 @@ fn job_render_frame_parses_valid_frame() {
     let valid_uuid = "00000000-0000-0000-0000-000000000000";
 
     // `--frame N` (space form)
-    let request = parse_job_args(&["render", valid_uuid, "--frame", "0"])
-        .expect("--frame 0 should parse");
+    let request =
+        parse_job_args(&["render", valid_uuid, "--frame", "0"]).expect("--frame 0 should parse");
     assert_eq!(request.operation, JobOperationVO::Render);
     assert_eq!(request.frame, Some(0));
     assert!(request.render_format.is_none());
 
     // `--frame=N` (equals form)
-    let request = parse_job_args(&["render", valid_uuid, "--frame=42"])
-        .expect("--frame=42 should parse");
+    let request =
+        parse_job_args(&["render", valid_uuid, "--frame=42"]).expect("--frame=42 should parse");
     assert_eq!(request.frame, Some(42));
 
     // `--frame` before the job id (flag-before-id, like --format)
@@ -182,8 +182,7 @@ fn job_render_frame_parses_valid_frame() {
     assert_eq!(request.render_format.as_deref(), Some("mp4"));
 
     // No --frame: frame stays None (full render).
-    let request =
-        parse_job_args(&["render", valid_uuid]).expect("no frame should parse");
+    let request = parse_job_args(&["render", valid_uuid]).expect("no frame should parse");
     assert!(request.frame.is_none());
 }
 
@@ -201,12 +200,7 @@ fn job_render_frame_invalid_values_return_one() {
     // duplicate --frame flags
     assert_eq!(
         run_job(&args(&[
-            "render",
-            valid_uuid,
-            "--frame",
-            "1",
-            "--frame",
-            "2"
+            "render", valid_uuid, "--frame", "1", "--frame", "2"
         ])),
         1
     );
@@ -232,7 +226,10 @@ fn debug_render_frame_usage_errors_return_one() {
     // Missing --frame value
     assert_eq!(run_debug(&args(&["render", "scene.psd", "--frame"])), 1);
     // Non-numeric frame value
-    assert_eq!(run_debug(&args(&["render", "scene.psd", "--frame", "abc"])), 1);
+    assert_eq!(
+        run_debug(&args(&["render", "scene.psd", "--frame", "abc"])),
+        1
+    );
     // Empty --frame= value
     assert_eq!(run_debug(&args(&["render", "scene.psd", "--frame="])), 1);
     // Duplicate --frame

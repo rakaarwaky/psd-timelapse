@@ -141,20 +141,30 @@ fn parse_debug_args(args: &[&str]) -> Result<DebugVerb, String> {
             while i < args.len() {
                 let arg = args[i];
                 if arg == "--help" || arg == "-h" {
-                    return Ok(DebugVerb::Help(
-                        "debug render <input.psd> --frame <N>",
-                    ));
+                    return Ok(DebugVerb::Help("debug render <input.psd> --frame <N>"));
                 } else if let Some(val) = arg.strip_prefix("--frame=") {
                     if val.is_empty() || frame.is_some() {
-                        return Err("invalid --frame value (expected non-negative integer, once)".to_string());
+                        return Err(
+                            "invalid --frame value (expected non-negative integer, once)"
+                                .to_string(),
+                        );
                     }
-                    frame = Some(val.parse::<u32>().map_err(|_| "invalid --frame value (expected non-negative integer)".to_string())?);
+                    frame = Some(val.parse::<u32>().map_err(|_| {
+                        "invalid --frame value (expected non-negative integer)".to_string()
+                    })?);
                 } else if arg == "--frame" {
-                    let val = args.get(i + 1).copied().ok_or("missing --frame value (expected non-negative integer)".to_string())?;
+                    let val = args.get(i + 1).copied().ok_or(
+                        "missing --frame value (expected non-negative integer)".to_string(),
+                    )?;
                     if val.starts_with('-') || frame.is_some() {
-                        return Err("invalid --frame value (expected non-negative integer, once)".to_string());
+                        return Err(
+                            "invalid --frame value (expected non-negative integer, once)"
+                                .to_string(),
+                        );
                     }
-                    frame = Some(val.parse::<u32>().map_err(|_| "invalid --frame value (expected non-negative integer)".to_string())?);
+                    frame = Some(val.parse::<u32>().map_err(|_| {
+                        "invalid --frame value (expected non-negative integer)".to_string()
+                    })?);
                     i += 1;
                 } else if arg.starts_with('-') {
                     return Err(format!("unknown flag for `debug render`: {arg}"));
@@ -165,7 +175,8 @@ fn parse_debug_args(args: &[&str]) -> Result<DebugVerb, String> {
                 }
                 i += 1;
             }
-            let input_path = input_path.ok_or("missing input path: `debug render <input.psd> --frame <N>`".to_string())?;
+            let input_path = input_path
+                .ok_or("missing input path: `debug render <input.psd> --frame <N>`".to_string())?;
             let frame = frame.ok_or("missing --frame <N> for `debug render`".to_string())?;
             DebugVerb::Render {
                 input_path: input_path.to_string(),
@@ -302,7 +313,10 @@ fn debug_render(input_path: &str, frame: u32) -> i32 {
         return 1;
     }
 
-    let stem = match psd_path.file_stem().map(|s| s.to_string_lossy().to_string()) {
+    let stem = match psd_path
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+    {
         Some(s) => s,
         None => {
             eprintln!("debug [render]: cannot derive stem from input path");

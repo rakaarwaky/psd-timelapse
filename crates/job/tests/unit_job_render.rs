@@ -362,8 +362,7 @@ fn render_with_frame_forces_png_format_and_frame_range_args() {
         ecproj = ecproj_path.display(),
         out = expected_out.display(),
     );
-    let script_path =
-        write_executable_script(tmp.path(), "fake-frame-cli.sh", &script_body, 0o755);
+    let script_path = write_executable_script(tmp.path(), "fake-frame-cli.sh", &script_body, 0o755);
 
     let run = CapabilitiesJobRender::new()
         .render_with_executable(
@@ -617,7 +616,13 @@ fn render_png_sequence_fails_when_frames_dir_cannot_be_created() {
     fs::write(tmp.path().join("frames"), b"not-a-dir").expect("write blocking file");
 
     let err = CapabilitiesJobRender::new()
-        .render_with_executable(&registry, job_id, "effectcraft-cli", Some("png-sequence"), None)
+        .render_with_executable(
+            &registry,
+            job_id,
+            "effectcraft-cli",
+            Some("png-sequence"),
+            None,
+        )
         .unwrap_err();
     assert!(
         err.to_string()
