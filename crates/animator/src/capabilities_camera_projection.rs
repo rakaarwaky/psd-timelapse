@@ -174,96 +174,85 @@ impl CapabilitiesCameraProjection {
         })
     }
 
-    /// Return the complete set of layer names that MUST have `threeD`
-    /// enabled so the 3D camera can correctly frame/spotlight the design.
-    ///
-    /// Every manifest layer (animated and static alike) plus the
-    /// brush-reveal capsule shape layers (`BrushReveal_{layer_id}`) is
-    /// included — no exceptions. This is the single authoritative source
-    /// for which layers participate in 3D.
-    ///
-    /// The compositor creates the capsule matte layers for every layer
-    /// that carries motion keyframes (brush *and* drag), so motion is
-    /// resolved from the animator keyframes rather than the manifest
-    /// `layers` array, which does not carry a `motion_keyframes` key.
-    ///
-    /// Names are deduplicated in a single `seen` set keyed by display
-    /// name: the downstream 3D consumer addresses layers by display
-    /// name, so duplicate manifest layer names collapse to one entry by
-    /// design (precondition: the manifest layer display names are
-    /// unique; `BrushReveal_{id}` capsule names are keyed by id and
-    /// never collide with display names).
-    ///
-    /// # Arguments
-    /// * `manifest_layers` — the parsed scripting-manifest `layers` array.
-    /// * `animator_layers` — animator-generated keyframes keyed by layer id;
-    ///   their `motion_keyframes` presence drives the capsule whitelist.
-/// Read and normalise the `animation_type` key of a parsed manifest layer
-/// (single parse site shared by [`three_d_layer_names`] and
-/// [`camera_target_for_layer`], so the two cannot drift).
-#[must_use]
-fn animation_type_of(layer: &Value) -> String {
-    layer.get("animation_type")
-        .and_then(Value::as_str)
-        .unwrap_or("none")
-        .to_lowercase()
-}
-
+/// Return the complete set of layer names that MUST have `threeD`
+/// enabled so the 3D camera can correctly frame/spotlight the design.
+///
+/// Every manifest layer (animated and static alike) plus the
+/// brush-reveal capsule shape layers (`BrushReveal_{layer_id}`) is
+/// included — no exceptions. This is the single authoritative source
+/// for which layers participate in 3D.
+///
+/// The compositor creates the capsule matte layers for every layer
+/// that carries motion keyframes (brush *and* drag), so motion is
+/// resolved from the animator keyframes rather than the manifest
+/// `layers` array, which does not carry a `motion_keyframes` key.
+///
+/// Names are deduplicated in a single `seen` set keyed by display
+/// name: the downstream 3D consumer addresses layers by display
+/// name, so duplicate manifest layer names collapse to one entry by
+/// design (precondition: the manifest layer display names are
+/// unique; `BrushReveal_{id}` capsule names are keyed by id and
+/// never collide with display names).
+///
+/// # Arguments
+/// * `manifest_layers` — the parsed scripting-manifest `layers` array.
+/// * `animator_layers` — animator-generated keyframes keyed by layer id;
+///   their `motion_keyframes` presence drives the capsule whitelist.
 #[must_use]
 pub fn three_d_layer_names(
-        manifest_layers: &[Value],
-        animator_layers: &HashMap<String, Value>,
-    ) -> Vec<String> {
-        let mut names: Vec<String> = Vec::new();
-        let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    manifest_layers: &[Value],
+    animator_layers: &HashMap<String, Value>,
+) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
 
-        for layer in manifest_layers {
-            let layer_id = layer.get("id").and_then(Value::as_str).unwrap_or_default();
-            let layer_name = layer
-                .get("name")
-                .and_then(Value::as_str)
-                .unwrap_or(layer_id);
+    for layer in manifest_layers {
+        let layer_id = layer.get("id").and_then(Value::as_str).unwrap_or_default();
+        let layer_name = layer
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or(layer_id);
 
-            // 1) All manifest PSD layers (base + animated) get 3D so they
-            //    follow the camera pan/zoom uniformly.
-            if !layer_name.is_empty() && seen.insert(layer_name.to_owned()) {
-                names.push(layer_name.to_owned());
-            }
-
-            // 2) Brush-reveal capsule shape layers are created by the
-            //    compositor with the name `BrushReveal_{layer_id}` (note:
-            //    the *id*, not the display name). They are alpha track
-            //    mattes, so they must be 3D or the matte stays in 2D space
-            //    while the camera moves, breaking the spotlight framing.
-            //    Capsules are spawned for every layer that has motion
-            //    keyframes (any animation type that animates, i.e. not
-            //    `none`), resolved from the animator keyframe map — the
-            //    manifest JSON layers above intentionally carry no
-            //    `motion_keyframes` key.
-            let animation_type = animation_type_of(layer);
-            let layer_id = layer.get("id").and_then(Value::as_str).unwrap_or_default();
-            let has_motion = animation_type != "none"
-                && animator_layers
-                    .get(layer_id)
-                    .and_then(|v| v.get("motion_keyframes"))
-                    .and_then(Value::as_array)
-                    .map(|kfs| !kfs.is_empty())
-                    .unwrap_or(false);
-            if has_motion && !layer_id.is_empty() {
-                let shape_name = format!("BrushReveal_{layer_id}");
-                if seen.insert(shape_name.clone()) {
-                    names.push(shape_name);
-                }
-            }
+        // 1) All manifest PSD layers (base + animated) get 3D so they
+        //    follow the camera pan/zoom uniformly.
+        if !layer_name.is_empty() && seen.insert(layer_name.to_owned()) {
+            names.push(layer_name.to_owned());
         }
 
-        names
+        // 2) Brush-reveal capsule shape layers are created by the
+        //    compositor with the name `BrushReveal_{layer_id}` (note:
+        //    the *id*, not the display name). They are alpha track
+        //    mattes, so they must be 3D or the matte stays in 2D space
+        //    while the camera moves, breaking the spotlight framing.
+        //    Capsules are spawned for every layer that has motion
+        //    keyframes (any animation type that animates, i.e. not
+        //    `none`), resolved from the animator keyframe map — the
+        //    manifest JSON layers above intentionally carry no
+        //    `motion_keyframes` key.
+        let animation_type = animation_type_of(layer);
+        let layer_id = layer.get("id").and_then(Value::as_str).unwrap_or_default();
+        let has_motion = animation_type != "none"
+            && animator_layers
+                .get(layer_id)
+                .and_then(|v| v.get("motion_keyframes"))
+                .and_then(Value::as_array)
+                .map(|kfs| !kfs.is_empty())
+                .unwrap_or(false);
+        if has_motion && !layer_id.is_empty() {
+            let shape_name = format!("BrushReveal_{layer_id}");
+            if seen.insert(shape_name.clone()) {
+                names.push(shape_name);
+            }
+        }
     }
+
+    names
 }
 
 /// Read and normalise the `animation_type` key of a parsed manifest layer
 /// (single parse site shared by [`three_d_layer_names`] and
 /// [`camera_target_for_layer`], so the two cannot drift).
+#[must_use]
 fn animation_type_of(layer: &Value) -> String {
     layer.get("animation_type")
         .and_then(Value::as_str)
