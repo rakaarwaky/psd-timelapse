@@ -8,17 +8,20 @@
 use std::collections::HashMap;
 
 use psd_scripting::ScriptingManifest;
-use psd_shared::taxonomy_common_vo::{FilePath, Rect2D};
+use psd_shared::taxonomy_common_vo::Rect2D;
 use serde_json::Value;
 
 use crate::taxonomy_animator_camera_vo::{CameraTimeline, CameraTransformKeyframe};
 use crate::taxonomy_animator_canvas_vo::CameraFramingConfig;
 use crate::taxonomy_animator_vo::{
-    AnimatorManifestVO, BrushKeyframeVO, DragKeyframeVO, FrameRangeVO, LayerImageMap,
-    MotionKeyframeVO, SourceDirectionVO,
+    AnimatorLayerManifestVO, AnimatorManifestVO, BrushKeyframeVO, BrushManifestBuildVO,
+    DragKeyframeVO, DragManifestBuildVO, FrameRangeVO, LayerImageMap, MotionKeyframeVO,
+    SourceDirectionVO,
 };
 
-/// Generate brush reveal progress and motion data for one layer.
+/// Generate brush reveal progress and motion data for one layer, and own the
+/// end-to-end brush-manifest build (per-layer entry collection + payload
+/// shaping for `brush-manifest.json`).
 pub trait IAnimateBrushProtocol: Send + Sync {
     /// Sweep along the layer's longest axis with monotonic pressure.
     ///
@@ -33,9 +36,33 @@ pub trait IAnimateBrushProtocol: Send + Sync {
         (Vec<MotionKeyframeVO>, Vec<BrushKeyframeVO>),
         crate::taxonomy_animator_error::AnimatorDomainError,
     >;
+
+    /// Build the entire brush-manifest payload end to end from the runner's
+    /// per-layer keyframes.
+    ///
+    /// Owns every brush-manifest concern the previously-scattered writer
+    /// helpers carried: which layers participate in `brush-manifest.json`,
+    /// and the per-layer entry shape (`layer_id`, `name`, `animation_type`,
+    /// motion keyframes). Returns `None` when no layer carries motion
+    /// keyframes (nothing to write) — the writer turns that into its
+    /// domain error. The runner stays agnostic to how the payload is shaped.
+    ///
+    /// # Arguments
+    /// * `layers_keyframes` - runner-generated per-layer keyframes, keyed by
+    ///   layer id; the entries are built from the layers that carry motion
+    ///   keyframes.
+    fn build_brush_manifest(
+        &self,
+        layers_keyframes: &std::collections::HashMap<
+            String,
+            crate::taxonomy_animator_vo::AnimatorLayerManifestVO,
+        >,
+    ) -> Option<crate::taxonomy_animator_vo::BrushManifestBuildVO>;
 }
 
-/// Generate motion and drag keyframes for one animated layer.
+/// Generate motion and drag keyframes for one animated layer, and own the
+/// end-to-end drag-manifest build (per-layer entry collection + payload
+/// shaping for `drag-manifest.json`).
 pub trait IDragPathGeneratorProtocol: Send + Sync {
     /// Move from the selected source edge to the PSD-native target bounds.
     fn generate_drag_path(
@@ -44,6 +71,29 @@ pub trait IDragPathGeneratorProtocol: Send + Sync {
         target_bounds: Rect2D,
         frame_range: FrameRangeVO,
     ) -> (Vec<MotionKeyframeVO>, Vec<DragKeyframeVO>);
+
+    /// Build the entire drag-manifest payload end to end from the runner's
+    /// per-layer keyframes.
+    ///
+    /// Owns every drag-manifest concern the previously-scattered writer
+    /// helpers carried: which layers participate in `drag-manifest.json`,
+    /// and the per-layer entry shape (`layer_id`, `name`, `animation_type`,
+    /// `source_direction`, drag keyframes). Returns `None` when no layer
+    /// carries drag keyframes (nothing to write) — the writer turns that
+    /// into its domain error. The runner stays agnostic to how the payload
+    /// is shaped.
+    ///
+    /// # Arguments
+    /// * `layers_keyframes` - runner-generated per-layer keyframes, keyed by
+    ///   layer id; the entries are built from the layers that carry drag
+    ///   keyframes.
+    fn build_drag_manifest(
+        &self,
+        layers_keyframes: &std::collections::HashMap<
+            String,
+            crate::taxonomy_animator_vo::AnimatorLayerManifestVO,
+        >,
+    ) -> Option<crate::taxonomy_animator_vo::DragManifestBuildVO>;
 }
 
 /// Protocol for Animator manifest persistence.
