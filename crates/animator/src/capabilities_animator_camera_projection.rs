@@ -1,68 +1,74 @@
-//! Camera projection capability implementation for Animator.
+//! End-to-end camera projection capability for the Animator feature.
 //!
-//! Provides deterministic camera state computation and world-space anchoring
-/// that downstream EffectCraft adapters consume.
-use crate::contract_animator_protocol::ICameraProjectionProtocol;
-use crate::taxonomy_animator_camera_vo::CameraTransformKeyframe;
-use crate::taxonomy_animator_canvas_vo::CameraFramingConfig;
-use crate::taxonomy_animator_constant::{DEFAULT_CAMERA_DISTANCE, DEFAULT_FOCAL_LENGTH};
-use crate::taxonomy_animator_error::AnimatorDomainError;
-use crate::utility_animator_camera_projection::compute_frame_camera_state as compute_cam;
-use crate::utility_animator_silk_easing::silk_ease_f32;
-use serde_json::Value;
+//! Owns the entire camera-manifest computation: scene → output framing,
+//! sparse target-frame sampling, per-frame camera state math (intro/hold,
+//! per-layer tracking, layer-transition blending, outro settle), and the
+//! authoritative 3D-layer whitelist. Exposed through
+//! [`ICameraProjectionProtocol`]; the runner and manifest writer stay
+//! agnostic to how the numbers are produced.
+//!
+//! Per-layer geometry targeting is delegated to
+//! [`crate::utility_animator_camera_projection::camera_target_for_layer`].
+
 use std::collections::HashMap;
+
+use psd_scripting::taxonomy_scripting_constant::{INTRO_DURATION, INTRO_ZOOM_DURATION};
+use psd_scripting::ScriptingManifest;
+use psd_shared::Vector3;
+use serde_json::Value;
+
+use crate::contract_animator_protocol::ICameraProjectionProtocol;
+use crate::taxonomy_animator_camera_vo::{CameraTimeline, CameraTransformKeyframe};
+use crate::taxonomy_animator_canvas_vo::CameraFramingConfig;
+use crate::taxonomy_animator_constant::{
+    CAMERA_FOLLOW_THROUGH_FRAMES, CAMERA_ZOOM_MAX, CAMERA_ZOOM_MIN, CANONICAL_ANIMATOR_HEIGHT,
+    CANONICAL_ANIMATOR_WIDTH, CANVAS_CENTER_X, CANVAS_CENTER_Y, DEFAULT_CAMERA_DISTANCE,
+    DEFAULT_FOCAL_LENGTH, OUTRO_CAMERA_LEAD_FRAMES, OUTRO_CAMERA_SETTLE_FRAMES,
+    SAFE_ZONE_FIT_FACTOR, SENSOR_HEIGHT_MM,
+};
+use crate::taxonomy_animator_error::AnimatorDomainError;
+use crate::taxonomy_animator_vo::{
+    AnimatorLayerManifestVO, AnimatorManifestVO, CameraManifestBuildVO, LayerImageMap,
+};
+use crate::utility_animator_camera_projection::camera_target_for_layer;
+use crate::utility_animator_silk_easing::silk_ease_f32;
+use crate::utility_manifest_writer_shared::{
+    camera_manifest_json, resolve_camera_output_file, write_sub_manifest,
+};
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
 
-/// Capability that computes camera state from framing config, manifest layers,
-/// and animator keyframes.
-#[derive(Debug, Clone, Copy)]
-pub struct CapabilitiesCameraProjection {
-    /// Default camera distance.
-    pub default_distance: f32,
-    /// Default focal length.
-    pub default_focal_length: f32,
-}
+/// End-to-end camera projection capability.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CapabilitiesCameraProjection;
 
 // ─── Block 2: Module Contract ────────────────────────────────────────────────
 
 impl ICameraProjectionProtocol for CapabilitiesCameraProjection {
+    fn build_camera_manifest(
+        &self,
+        manifest: &ScriptingManifest,
+        layers_keyframes: &HashMap<String, AnimatorLayerManifestVO>,
+    ) -> Result<CameraManifestBuildVO, AnimatorDomainError> {
+        let build = self.compute_build(manifest, layers_keyframes);
+        Ok(build)
+    }
+
     fn compute_frame_camera_transform(
         &self,
         manifest_layers: &[Value],
-        layer_images: &HashMap<String, ((u32, u32, u32, u32), std::sync::Arc<image::RgbaImage>)>,
+        layer_images: &LayerImageMap,
         animator_layers: &HashMap<String, Value>,
         frame_index: usize,
         framing: &CameraFramingConfig,
-        timeline: Option<&crate::taxonomy_animator_camera_vo::CameraTimeline>,
+        timeline: Option<&CameraTimeline>,
     ) -> Result<CameraTransformKeyframe, AnimatorDomainError> {
-        let resolved_framing = CameraFramingConfig {
-            target_center: if framing.target_center.0 > 0.0 && framing.target_center.1 > 0.0 {
-                framing.target_center
-            } else {
-                (
-                    crate::taxonomy_animator_constant::CANVAS_CENTER_X,
-                    crate::taxonomy_animator_constant::CANVAS_CENTER_Y,
-                )
-            },
-            output_size: if framing.output_size.0 > 0 && framing.output_size.1 > 0 {
-                framing.output_size
-            } else {
-                (1080, 1920)
-            },
-            focal_length: if framing.focal_length.is_finite() && framing.focal_length > 0.0 {
-                framing.focal_length
-            } else {
-                self.default_focal_length
-            },
-            ..*framing
-        };
-        let transform = compute_cam(
+        let transform = compute_frame_camera_state(
             manifest_layers,
             layer_images,
             animator_layers,
             frame_index,
-            &resolved_framing,
+            framing,
             silk_ease_f32,
             timeline,
         );
@@ -72,28 +78,74 @@ impl ICameraProjectionProtocol for CapabilitiesCameraProjection {
 
 // ─── Block 3: Module Helpers ────────────────────────────────────────────────
 
-impl Default for CapabilitiesCameraProjection {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl CapabilitiesCameraProjection {
-    /// Construct with defaults.
+    /// Build the in-memory camera payload (framing + keyframes + timeline +
+    /// 3D layers) from the scripting manifest and per-layer keyframes.
     #[must_use]
-    pub const fn new() -> Self {
-        Self {
-            default_distance: DEFAULT_CAMERA_DISTANCE,
-            default_focal_length: DEFAULT_FOCAL_LENGTH,
-        }
-    }
+    pub fn compute_build(
+        &self,
+        manifest: &ScriptingManifest,
+        layers_keyframes: &HashMap<String, AnimatorLayerManifestVO>,
+    ) -> CameraManifestBuildVO {
+        let (scene_size, scene_origin) = scene_bounds_from_layers(manifest);
+        let output_size: (u32, u32) = (
+            (CANONICAL_ANIMATOR_WIDTH.round() as u32).max(1),
+            (CANONICAL_ANIMATOR_HEIGHT.round() as u32).max(1),
+        );
+        let doc_width = output_size.0.max(1) as f32;
+        let doc_height = output_size.1.max(1) as f32;
+        let scene_fit_scale = (doc_width / scene_size.0.max(1) as f32)
+            .min(doc_height / scene_size.1.max(1) as f32)
+            * SAFE_ZONE_FIT_FACTOR;
 
-    /// Construct with custom defaults.
-    #[must_use]
-    pub const fn with_defaults(default_distance: f32, default_focal_length: f32) -> Self {
-        Self {
-            default_distance,
-            default_focal_length,
+        let framing = CameraFramingConfig {
+            scene_size,
+            scene_origin,
+            scene_scale: scene_fit_scale,
+            camera_distance: DEFAULT_CAMERA_DISTANCE,
+            target_center: (CANVAS_CENTER_X, CANVAS_CENTER_Y),
+            output_size,
+            focal_length: DEFAULT_FOCAL_LENGTH,
+        };
+
+        let manifest_layers_json = manifest_to_json_layers(manifest);
+        let empty_images: LayerImageMap = HashMap::new();
+        let mut animator_layers_json: HashMap<String, Value> = HashMap::new();
+        for (id, layer_vo) in layers_keyframes {
+            let value = serde_json::to_value(layer_vo)
+                .unwrap_or_else(|_| Value::Object(Default::default()));
+            animator_layers_json.insert(id.clone(), value);
+        }
+
+        let timeline = CameraTimeline::from_manifest_layers(&manifest_layers_json);
+        let target_frames = sparse_target_frames(&timeline, manifest.total_frames);
+
+        let mut camera_transform_keyframes: Vec<CameraTransformKeyframe> =
+            Vec::with_capacity(target_frames.len());
+        for frame_index in target_frames {
+            let transform = compute_frame_camera_state(
+                &manifest_layers_json,
+                &empty_images,
+                &animator_layers_json,
+                frame_index,
+                &framing,
+                silk_ease_f32,
+                Some(&timeline),
+            );
+            camera_transform_keyframes.push(transform);
+        }
+
+        let mut populated = timeline.clone();
+        populated.populate_phases(&camera_transform_keyframes);
+
+        let three_d_layers =
+            Self::three_d_layer_names(&manifest_layers_json);
+
+        CameraManifestBuildVO {
+            framing,
+            camera_transform_keyframes,
+            camera_timeline: populated,
+            three_d_layers,
         }
     }
 
@@ -103,8 +155,7 @@ impl CapabilitiesCameraProjection {
     /// Every manifest layer (animated and static alike) plus the
     /// brush-reveal capsule shape layers (`BrushReveal_{layer_id}`) is
     /// included — no exceptions. This is the single authoritative source
-    /// for which layers participate in 3D, used to keep the camera
-    /// consistent across PSD, brush-overlay, and mask-reveal layers.
+    /// for which layers participate in 3D.
     ///
     /// # Arguments
     /// * `manifest_layers` — the parsed scripting-manifest `layers` array.
@@ -143,7 +194,7 @@ impl CapabilitiesCameraProjection {
                     .map(|kfs| !kfs.is_empty())
                     .unwrap_or(false);
             if has_motion && !layer_id.is_empty() {
-                let shape_name = format!("BrushReveal_{}", layer_id);
+                let shape_name = format!("BrushReveal_{layer_id}");
                 if seen.insert(shape_name.clone()) {
                     names.push(shape_name);
                 }
@@ -151,5 +202,274 @@ impl CapabilitiesCameraProjection {
         }
 
         names
+    }
+}
+
+
+
+/// Compute scene size and origin as the bounding box of all layer `bounds`
+/// fields in the scripting manifest. Returns `(1, 1), (0, 0)` when the
+/// manifest has no layers so the canvas mapping remains well-defined.
+#[must_use]
+fn scene_bounds_from_layers(manifest: &ScriptingManifest) -> ((u32, u32), (u32, u32)) {
+    if manifest.layers.is_empty() {
+        return ((1, 1), (0, 0));
+    }
+    let mut min_x = f64::MAX;
+    let mut min_y = f64::MAX;
+    let mut max_x = f64::MIN;
+    let mut max_y = f64::MIN;
+    for layer in &manifest.layers {
+        let b = layer.bounds;
+        min_x = min_x.min(b.x);
+        min_y = min_y.min(b.y);
+        max_x = max_x.max(b.x + b.width);
+        max_y = max_y.max(b.y + b.height);
+    }
+    let scene_width = (max_x - min_x).max(1.0).round() as u32;
+    let scene_height = (max_y - min_y).max(1.0).round() as u32;
+    let scene_size = (scene_width, scene_height);
+    let scene_origin = (min_x.round() as u32, min_y.round() as u32);
+    (scene_size, scene_origin)
+}
+
+/// Convert scripting manifest layers to the `Value` array shape consumed by
+/// the camera projection math (reads `animation_type`, `visible_range`,
+/// `bounds`, `source_direction`, and `name` keys).
+fn manifest_to_json_layers(manifest: &ScriptingManifest) -> Vec<Value> {
+    manifest
+        .layers
+        .iter()
+        .map(|layer| {
+            serde_json::json!({
+                "id": layer.id,
+                "name": layer.name,
+                "animation_type": layer.animation_type,
+                "source_direction": layer.source_direction,
+                "visible_range": [layer.visible_range.0, layer.visible_range.1],
+                "bounds": {
+                    "x": layer.bounds.x,
+                    "y": layer.bounds.y,
+                    "width": layer.bounds.width,
+                    "height": layer.bounds.height
+                }
+            })
+        })
+        .collect()
+}
+
+/// Derive the sparse "target movement" frames sampled into keyframes:
+/// frame 0 (intro), each animated layer's start/end frame, and the final
+/// frame.
+fn sparse_target_frames(
+    timeline: &CameraTimeline,
+    total_frames: u64,
+) -> Vec<usize> {
+    let mut frames: Vec<usize> = vec![0];
+    for &(_, start, end) in &timeline.animated {
+        if !frames.contains(&start) {
+            frames.push(start);
+        }
+        if !frames.contains(&end) {
+            frames.push(end);
+        }
+    }
+    let final_frame = total_frames.saturating_sub(1) as usize;
+    if !frames.contains(&final_frame) {
+        frames.push(final_frame);
+    }
+    frames.sort_unstable();
+    frames.dedup();
+    frames
+}
+
+/// Return normalized critically damped motion with no oscillation.
+fn spring_progress(progress: f32) -> f32 {
+    let clamped = progress.clamp(0.0, 1.0);
+    let response = 6.0;
+    let raw = 1.0 - (1.0 + response * clamped) * (-response * clamped).exp();
+    let end = 1.0 - (1.0 + response) * (-response).exp();
+    (raw / end).clamp(0.0, 1.0)
+}
+
+/// Compute blending weights between adjacent animated layers across transitions.
+fn layer_transition_weights(
+    timeline: &CameraTimeline,
+    frame_index: usize,
+    transition_frames: usize,
+) -> HashMap<usize, f32> {
+    let animated = &timeline.animated;
+    if animated.is_empty() {
+        return HashMap::new();
+    }
+    for i in 0..animated.len().saturating_sub(1) {
+        let (curr_idx, _, current_end) = &animated[i];
+        let next_idx = animated[i + 1].0;
+        let next_start = animated[i + 1].1;
+        let trans_end = next_start;
+        let available_hold = next_start.saturating_sub(*current_end);
+        let directed_frames = (transition_frames + 9).min(std::cmp::max(12, available_hold));
+        let trans_start = next_start.saturating_sub(directed_frames);
+        if trans_start <= frame_index && frame_index <= trans_end && trans_end > trans_start {
+            let t = (frame_index - trans_start) as f32 / (trans_end - trans_start) as f32;
+            let w_next = spring_progress(t);
+            let w_curr = 1.0 - w_next;
+            return HashMap::from([(*curr_idx, w_curr), (next_idx, w_next)]);
+        }
+    }
+    for &(idx, start, end) in animated {
+        if start <= frame_index && frame_index <= end {
+            return HashMap::from([(idx, 1.0)]);
+        }
+    }
+    for &(idx, start, _end) in animated.iter().rev() {
+        if start <= frame_index {
+            return HashMap::from([(idx, 1.0)]);
+        }
+    }
+    HashMap::from([(animated[0].0, 1.0)])
+}
+
+/// Compute camera target and position for the active frame with smooth transitions.
+///
+/// Returns a `CameraTransformKeyframe` carrying exactly the four camera
+/// properties: position, point-of-interest, orientation, and zoom.
+#[must_use]
+pub fn compute_frame_camera_state(
+    manifest_layers: &[Value],
+    layer_images: &LayerImageMap,
+    animator_layers: &HashMap<String, Value>,
+    frame_index: usize,
+    framing: &CameraFramingConfig,
+    ease: fn(f32) -> f32,
+    timeline: Option<&CameraTimeline>,
+) -> CameraTransformKeyframe {
+    let scene_size = framing.scene_size;
+    let scene_origin = framing.scene_origin;
+    let scene_scale = framing.scene_scale;
+    let camera_distance = framing.camera_distance;
+    let target_center = framing.target_center;
+    let output_size = framing.output_size;
+    let focal_length = framing.focal_length;
+    let timeline: CameraTimeline = timeline.map_or_else(
+        || CameraTimeline::from_manifest_layers(manifest_layers),
+        Clone::clone,
+    );
+    let animated = &timeline.animated;
+
+    if let Some(&(_, first_start, _)) = animated.first()
+        && frame_index < first_start
+        && first_start > 0
+    {
+        let still_frames = first_start.min(
+            ((first_start as f32 * INTRO_DURATION as f32)
+                / (INTRO_DURATION as f32 + INTRO_ZOOM_DURATION as f32))
+                .round() as usize,
+        );
+        let target_cam = compute_frame_camera_state(
+            manifest_layers,
+            layer_images,
+            animator_layers,
+            first_start,
+            framing,
+            ease,
+            Some(&timeline),
+        );
+        let zoom_frames = std::cmp::max(1, first_start.saturating_sub(still_frames));
+        let t = if frame_index < still_frames {
+            0.0
+        } else {
+            (frame_index - still_frames) as f32 / zoom_frames as f32
+        }
+        .clamp(0.0, 1.0);
+        let blend = spring_progress(t);
+        let cur_x = target_cam.camera_position.x * blend;
+        let cur_y = target_cam.camera_position.y * blend;
+        let cur_z = camera_distance * (1.0 - blend) + target_cam.camera_position.z * blend;
+        let zoom = camera_distance / cur_z.max(1e-6);
+        return CameraTransformKeyframe {
+            frame_index,
+            camera_position: Vector3::new(cur_x, cur_y, cur_z),
+            camera_pointofinterest: Vector3::new(cur_x, cur_y, 0.0),
+            camera_orientation: Vector3::new(0.0, 0.0, 0.0),
+            camera_zoom: zoom.clamp(1e-6, f32::MAX),
+        };
+    }
+
+    let tracking_frame = frame_index.saturating_sub(CAMERA_FOLLOW_THROUGH_FRAMES);
+    let weights = layer_transition_weights(&timeline, tracking_frame, 15);
+    if weights.is_empty() {
+        let zoom = 1.0;
+        return CameraTransformKeyframe {
+            frame_index,
+            camera_position: Vector3::new(0.0, 0.0, camera_distance),
+            camera_pointofinterest: Vector3::default(),
+            camera_orientation: Vector3::new(0.0, 0.0, 0.0),
+            camera_zoom: zoom,
+        };
+    }
+
+    let final_end_frame = timeline.final_end_frame;
+    let mut total_focus_x = 0.0;
+    let mut total_focus_y = 0.0;
+    let mut total_zoom = 0.0;
+    for (idx, weight) in &weights {
+        let (fx, fy, zoom) = camera_target_for_layer(
+            &manifest_layers[*idx],
+            layer_images,
+            animator_layers,
+            tracking_frame,
+            scene_size,
+            ease,
+            final_end_frame,
+        );
+        total_focus_x += fx * weight;
+        total_focus_y += fy * weight;
+        total_zoom += zoom * weight;
+    }
+
+    let limited_zoom = total_zoom.clamp(CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX);
+    let cz = camera_distance / limited_zoom;
+    let focal_px = (focal_length / SENSOR_HEIGHT_MM) * output_size.1 as f32;
+
+    let dx = total_focus_x - scene_origin.0 as f32 - scene_size.0 as f32 / 2.0;
+    let dy = scene_size.1 as f32 / 2.0 - (total_focus_y - scene_origin.1 as f32);
+
+    let anchor_y = (output_size.1 as f32 / 2.0 - target_center.1) / focal_px * camera_distance;
+    let anchor_x = (target_center.0 - output_size.0 as f32 / 2.0) / focal_px * camera_distance;
+
+    let layer_world_x = dx * scene_scale + anchor_x;
+    let layer_world_y = dy * scene_scale + anchor_y;
+
+    let target_cx = layer_world_x - (target_center.0 - output_size.0 as f32 / 2.0) * cz / focal_px;
+    let target_cy = layer_world_y - (output_size.1 as f32 / 2.0 - target_center.1) * cz / focal_px;
+
+    let mut outro_progress: Option<f32> = None;
+    if let Some(final_end) = final_end_frame
+        && let Some((_, final_range_end)) = timeline.final_layer_range
+        && final_range_end >= final_end
+    {
+        let outro_start = final_end.saturating_sub(OUTRO_CAMERA_LEAD_FRAMES);
+        if frame_index > outro_start {
+            outro_progress = Some(
+                ((frame_index - outro_start) as f32 / OUTRO_CAMERA_SETTLE_FRAMES as f32)
+                    .clamp(0.0, 1.0),
+            );
+        }
+    }
+    let pan_scale = match outro_progress {
+        Some(progress) => 1.0 - progress,
+        None => 1.0,
+    };
+    let pan_x = target_cx * pan_scale;
+    let pan_y = target_cy * pan_scale;
+    let zoom = limited_zoom;
+
+    CameraTransformKeyframe {
+        frame_index,
+        camera_position: Vector3::new(pan_x, pan_y, cz),
+        camera_pointofinterest: Vector3::new(pan_x, pan_y, 0.0),
+        camera_orientation: Vector3::new(0.0, 0.0, 0.0),
+        camera_zoom: zoom.clamp(1e-6, f32::MAX),
     }
 }

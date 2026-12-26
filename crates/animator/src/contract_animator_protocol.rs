@@ -125,8 +125,9 @@ pub trait IAnimatorProtocol: Send + Sync {
     ) -> Result<FilePath, crate::taxonomy_animator_error::AnimatorDomainError>;
 }
 
-/// Camera projection protocol — deterministic camera state computation and
-/// world-space anchoring for EffectCraft camera application.
+/// Camera projection protocol — owns the end-to-end camera-manifest build:
+/// framing geometry, per-frame camera state math, sparse keyframe sampling,
+/// `CameraTimeline` derivation, and the authoritative 3D-layer whitelist.
 pub trait ICameraProjectionProtocol: Send + Sync {
     /// Compute dynamic tracking camera transform for a frame from the full manifest.
     ///
@@ -148,4 +149,30 @@ pub trait ICameraProjectionProtocol: Send + Sync {
         framing: &CameraFramingConfig,
         timeline: Option<&CameraTimeline>,
     ) -> Result<CameraTransformKeyframe, crate::taxonomy_animator_error::AnimatorDomainError>;
+
+    /// Build the entire camera-manifest payload end to end from a scripting
+    /// manifest and the runner's per-layer keyframes.
+    ///
+    /// Owns every camera concern the previously-scattered runner helpers
+    /// carried: scene bounds → framing config, sparse target-frame sampling
+    /// of per-frame camera state, `CameraTimeline` derivation + phase
+    /// population, and the 3D-layer whitelist. The runner (and everything
+    /// above it) stays agnostic to how any of it is computed.
+    ///
+    /// # Arguments
+    /// * `manifest` - the validated scripting manifest (canvas, layers,
+    ///   total_frames, fps).
+    /// * `layers_keyframes` - runner-generated per-layer keyframes, keyed by
+    ///   layer id; their serialised form feeds the camera-tracking math.
+    fn build_camera_manifest(
+        &self,
+        manifest: &ScriptingManifest,
+        layers_keyframes: &HashMap<
+            String,
+            crate::taxonomy_animator_vo::AnimatorLayerManifestVO,
+        >,
+    ) -> Result<
+        crate::taxonomy_animator_vo::CameraManifestBuildVO,
+        crate::taxonomy_animator_error::AnimatorDomainError,
+    >;
 }

@@ -269,6 +269,12 @@ pub struct AnimatorManifestVO {
     /// making the document human/AI-readable.
     #[serde(default, skip_serializing)]
     pub camera_timeline: Option<crate::taxonomy_animator_camera_vo::CameraTimeline>,
+    /// Authoritative 3D-layer whitelist (layer names that MUST have `threeD` +
+    /// `motionBlur` enabled in EffectCraft). Owned by the camera projection
+    /// capability; carried to the writer so `camera-manifest.json` can emit
+    /// `three_d_layers` without recomputing the set.
+    #[serde(default, skip_serializing)]
+    pub camera_three_d_layers: Vec<String>,
 }
 
 impl AnimatorManifestVO {
@@ -287,6 +293,7 @@ impl AnimatorManifestVO {
             camera_framing_config: None,
             camera_transform_keyframes: None,
             camera_timeline: None,
+            camera_three_d_layers: Vec::new(),
         }
     }
 
@@ -330,6 +337,19 @@ impl AnimatorManifestVO {
         }
     }
 
+    /// Set the authoritative 3D-layer whitelist produced by the camera
+    /// projection capability.
+    #[must_use]
+    pub fn with_camera_three_d_layers(
+        self,
+        three_d_layers: Vec<String>,
+    ) -> Self {
+        Self {
+            camera_three_d_layers: three_d_layers,
+            ..self
+        }
+    }
+
     pub fn to_json(&self) -> Result<String, serde_json::Error> {
         serde_json::to_string_pretty(self)
     }
@@ -338,4 +358,28 @@ impl AnimatorManifestVO {
     pub fn from_json(json: &str) -> Result<Self, serde_json::Error> {
         serde_json::from_str(json)
     }
+}
+
+/// End-to-end camera-manifest build result owned by the camera projection
+/// capability. Carries every piece the manifest writer needs to serialise
+/// `camera-manifest.json`: framing geometry, sparse keyframes, the full
+/// `CameraTimeline`, and the authoritative 3D-layer whitelist.
+///
+/// Produced by `ICameraProjectionProtocol::build_camera_manifest`; consumed by
+/// `AnimatorManifestVO` (in-memory) and `IManifestWriterProtocol`
+/// (serialisation). The runner stays agnostic to how these are computed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CameraManifestBuildVO {
+    /// Camera framing geometry used to compute the track.
+    pub framing: crate::taxonomy_animator_canvas_vo::CameraFramingConfig,
+    /// Sparse, target-based camera transform keyframes (position, rotation,
+    /// zoom) for the standalone camera-manifest.json.
+    pub camera_transform_keyframes: Vec<crate::taxonomy_animator_camera_vo::CameraTransformKeyframe>,
+    /// Full `CameraTimeline` (5 phases + animated ranges) written to the
+    /// standalone camera-manifest.json alongside the flat keyframe list,
+    /// making the document human/AI-readable.
+    pub camera_timeline: crate::taxonomy_animator_camera_vo::CameraTimeline,
+    /// Authoritative set of layer names that MUST have `threeD` + `motionBlur`
+    /// enabled in EffectCraft so the 3D camera frames/spotlights the design.
+    pub three_d_layers: Vec<String>,
 }

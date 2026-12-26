@@ -1,22 +1,23 @@
-//! Stateless camera projection utilities for Animator.
+//! Stateless camera projection helpers for Animator.
 //!
-//! Pure functions that operate on manifest JSON values and framing config to
-//! compute camera state per frame. No structs/traits/impls — only functions.
-//! (AES404: utilities are stateless standalone functions, never duplicated
-//! across capabilities.)
+//! Pure functions that operate on manifest JSON values to compute a camera
+//! target from native layer geometry and active motion. No structs/traits/impls
+//! — only functions. (AES404: utilities are stateless standalone functions,
+//! never duplicated across capabilities.)
+//!
+//! The end-to-end camera pipeline (`compute_frame_camera_state`, intro/outro
+//! easing, layer transition blending) lives in
+//! `capabilities_animator_camera_projection`; this module only provides the
+//! low-level geometry helpers it composes.
 
 use std::collections::HashMap;
 
-use psd_scripting::taxonomy_scripting_constant::{INTRO_DURATION, INTRO_ZOOM_DURATION};
-use psd_shared::{Vector3, as_float};
+use psd_shared::as_float;
 use serde_json::Value;
 
-use crate::taxonomy_animator_camera_vo::{CameraTimeline, CameraTransformKeyframe};
-use crate::taxonomy_animator_canvas_vo::CameraFramingConfig;
 use crate::taxonomy_animator_constant::{
-    CAMERA_FOLLOW_THROUGH_FRAMES, CAMERA_ZOOM_MAX, CAMERA_ZOOM_MIN, OUTRO_CAMERA_DRIFT_MAX,
-    OUTRO_CAMERA_LEAD_FRAMES, OUTRO_CAMERA_RESIDUAL_ZOOM, OUTRO_CAMERA_SETTLE_FRAMES,
-    SENSOR_HEIGHT_MM,
+    OUTRO_CAMERA_DRIFT_MAX, OUTRO_CAMERA_LEAD_FRAMES, OUTRO_CAMERA_RESIDUAL_ZOOM,
+    OUTRO_CAMERA_SETTLE_FRAMES,
 };
 use crate::taxonomy_animator_vo::LayerImageMap;
 
@@ -181,195 +182,4 @@ pub fn camera_target_for_layer(
     }
 
     (center_x, center_y, zoom)
-}
-
-/// Return normalized critically damped motion with no oscillation.
-fn spring_progress(progress: f32) -> f32 {
-    let clamped = progress.clamp(0.0, 1.0);
-    let response = 6.0;
-    let raw = 1.0 - (1.0 + response * clamped) * (-response * clamped).exp();
-    let end = 1.0 - (1.0 + response) * (-response).exp();
-    (raw / end).clamp(0.0, 1.0)
-}
-
-/// Compute blending weights between adjacent animated layers across transitions.
-fn layer_transition_weights(
-    timeline: &CameraTimeline,
-    frame_index: usize,
-    transition_frames: usize,
-) -> HashMap<usize, f32> {
-    let animated = &timeline.animated;
-    if animated.is_empty() {
-        return HashMap::new();
-    }
-    for i in 0..animated.len().saturating_sub(1) {
-        let (curr_idx, _, current_end) = &animated[i];
-        let next_idx = animated[i + 1].0;
-        let next_start = animated[i + 1].1;
-        let trans_end = next_start;
-        let available_hold = next_start.saturating_sub(*current_end);
-        let directed_frames = (transition_frames + 9).min(std::cmp::max(12, available_hold));
-        let trans_start = next_start.saturating_sub(directed_frames);
-        if trans_start <= frame_index && frame_index <= trans_end && trans_end > trans_start {
-            let t = (frame_index - trans_start) as f32 / (trans_end - trans_start) as f32;
-            let w_next = spring_progress(t);
-            let w_curr = 1.0 - w_next;
-            return HashMap::from([(*curr_idx, w_curr), (next_idx, w_next)]);
-        }
-    }
-    for &(idx, start, end) in animated {
-        if start <= frame_index && frame_index <= end {
-            return HashMap::from([(idx, 1.0)]);
-        }
-    }
-    for &(idx, start, _end) in animated.iter().rev() {
-        if start <= frame_index {
-            return HashMap::from([(idx, 1.0)]);
-        }
-    }
-    HashMap::from([(animated[0].0, 1.0)])
-}
-
-/// Compute camera target and position for the active frame with smooth transitions.
-///
-/// Returns a `CameraTransformKeyframe` carrying exactly the four camera
-/// properties: position, point-of-interest, orientation, and zoom.
-#[must_use]
-pub fn compute_frame_camera_state(
-    manifest_layers: &[Value],
-    layer_images: &LayerImageMap,
-    animator_layers: &HashMap<String, Value>,
-    frame_index: usize,
-    framing: &CameraFramingConfig,
-    ease: fn(f32) -> f32,
-    timeline: Option<&CameraTimeline>,
-) -> CameraTransformKeyframe {
-    let scene_size = framing.scene_size;
-    let scene_origin = framing.scene_origin;
-    let scene_scale = framing.scene_scale;
-    let camera_distance = framing.camera_distance;
-    let target_center = framing.target_center;
-    let output_size = framing.output_size;
-    let focal_length = framing.focal_length;
-    let timeline: CameraTimeline = timeline.map_or_else(
-        || CameraTimeline::from_manifest_layers(manifest_layers),
-        Clone::clone,
-    );
-    let animated = &timeline.animated;
-
-    if let Some(&(_, first_start, _)) = animated.first()
-        && frame_index < first_start
-        && first_start > 0
-    {
-        let still_frames = first_start.min(
-            ((first_start as f32 * INTRO_DURATION as f32)
-                / (INTRO_DURATION as f32 + INTRO_ZOOM_DURATION as f32))
-                .round() as usize,
-        );
-        let target_cam = compute_frame_camera_state(
-            manifest_layers,
-            layer_images,
-            animator_layers,
-            first_start,
-            framing,
-            ease,
-            Some(&timeline),
-        );
-        let zoom_frames = std::cmp::max(1, first_start.saturating_sub(still_frames));
-        let t = if frame_index < still_frames {
-            0.0
-        } else {
-            (frame_index - still_frames) as f32 / zoom_frames as f32
-        }
-        .clamp(0.0, 1.0);
-        let blend = spring_progress(t);
-        let cur_x = target_cam.camera_position.x * blend;
-        let cur_y = target_cam.camera_position.y * blend;
-        let cur_z = camera_distance * (1.0 - blend) + target_cam.camera_position.z * blend;
-        let zoom = camera_distance / cur_z.max(1e-6);
-        return CameraTransformKeyframe {
-            frame_index,
-            camera_position: Vector3::new(cur_x, cur_y, cur_z),
-            camera_pointofinterest: Vector3::new(cur_x, cur_y, 0.0),
-            camera_orientation: Vector3::new(0.0, 0.0, 0.0),
-            camera_zoom: zoom.clamp(1e-6, f32::MAX),
-        };
-    }
-
-    let tracking_frame = frame_index.saturating_sub(CAMERA_FOLLOW_THROUGH_FRAMES);
-    let weights = layer_transition_weights(&timeline, tracking_frame, 15);
-    if weights.is_empty() {
-        let zoom = 1.0;
-        return CameraTransformKeyframe {
-            frame_index,
-            camera_position: Vector3::new(0.0, 0.0, camera_distance),
-            camera_pointofinterest: Vector3::default(),
-            camera_orientation: Vector3::new(0.0, 0.0, 0.0),
-            camera_zoom: zoom,
-        };
-    }
-
-    let final_end_frame = timeline.final_end_frame;
-    let mut total_focus_x = 0.0;
-    let mut total_focus_y = 0.0;
-    let mut total_zoom = 0.0;
-    for (idx, weight) in &weights {
-        let (fx, fy, zoom) = camera_target_for_layer(
-            &manifest_layers[*idx],
-            layer_images,
-            animator_layers,
-            tracking_frame,
-            scene_size,
-            ease,
-            final_end_frame,
-        );
-        total_focus_x += fx * weight;
-        total_focus_y += fy * weight;
-        total_zoom += zoom * weight;
-    }
-
-    let limited_zoom = total_zoom.clamp(CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX);
-    let cz = camera_distance / limited_zoom;
-    let focal_px = (focal_length / SENSOR_HEIGHT_MM) * output_size.1 as f32;
-
-    let dx = total_focus_x - scene_origin.0 as f32 - scene_size.0 as f32 / 2.0;
-    let dy = scene_size.1 as f32 / 2.0 - (total_focus_y - scene_origin.1 as f32);
-
-    let anchor_y = (output_size.1 as f32 / 2.0 - target_center.1) / focal_px * camera_distance;
-    let anchor_x = (target_center.0 - output_size.0 as f32 / 2.0) / focal_px * camera_distance;
-
-    let layer_world_x = dx * scene_scale + anchor_x;
-    let layer_world_y = dy * scene_scale + anchor_y;
-
-    let target_cx = layer_world_x - (target_center.0 - output_size.0 as f32 / 2.0) * cz / focal_px;
-    let target_cy = layer_world_y - (output_size.1 as f32 / 2.0 - target_center.1) * cz / focal_px;
-
-    let mut outro_progress: Option<f32> = None;
-    if let Some(final_end) = final_end_frame
-        && let Some((_, final_range_end)) = timeline.final_layer_range
-        && final_range_end >= final_end
-    {
-        let outro_start = final_end.saturating_sub(OUTRO_CAMERA_LEAD_FRAMES);
-        if frame_index > outro_start {
-            outro_progress = Some(
-                ((frame_index - outro_start) as f32 / OUTRO_CAMERA_SETTLE_FRAMES as f32)
-                    .clamp(0.0, 1.0),
-            );
-        }
-    }
-    let pan_scale = match outro_progress {
-        Some(progress) => 1.0 - progress,
-        None => 1.0,
-    };
-    let pan_x = target_cx * pan_scale;
-    let pan_y = target_cy * pan_scale;
-    let zoom = limited_zoom;
-
-    CameraTransformKeyframe {
-        frame_index,
-        camera_position: Vector3::new(pan_x, pan_y, cz),
-        camera_pointofinterest: Vector3::new(pan_x, pan_y, 0.0),
-        camera_orientation: Vector3::new(0.0, 0.0, 0.0),
-        camera_zoom: zoom.clamp(1e-6, f32::MAX),
-    }
 }
