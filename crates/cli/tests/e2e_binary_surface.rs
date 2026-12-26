@@ -307,7 +307,7 @@ fn debug_compositor_invalid_transport_fails_before_scripting() {
         "invalid --effectcraft-transport must fail before scripting writes manifest.json"
     );
     assert!(
-        !dir.join(".debug").exists(),
+        !dir.join(".debug").join("fixture-simple").exists(),
         "invalid --effectcraft-transport must fail before animator creates .debug"
     );
     let _ = std::fs::remove_dir_all(&dir);
@@ -355,12 +355,16 @@ fn debug_compositor_fake_cli_flag_and_equals_syntax_succeed_without_env() {
         assert_eq!(
             stdout.trim(),
             dir.join(".debug")
+                .join("fixture-simple")
                 .join("psd-timelapse.ecproj")
                 .to_string_lossy(),
             "debug compositor stdout must only emit the .ecproj path (absolute), got: {stdout}"
         );
         assert!(
-            dir.join(".debug").join("psd-timelapse.ecproj").is_file(),
+            dir.join(".debug")
+                .join("fixture-simple")
+                .join("psd-timelapse.ecproj")
+                .is_file(),
             "fake transport must write .ecproj"
         );
         let _ = std::fs::remove_dir_all(&dir);
@@ -460,7 +464,12 @@ fn debug_animator_emits_camera_manifest_to_stdout() {
         "debug animator stdout must emit concise status line, got: {stdout}"
     );
     assert!(
-        stdout.contains(dir.join(".debug").to_string_lossy().as_ref()),
+        stdout.contains(
+            dir.join(".debug")
+                .join("fixture-simple")
+                .to_string_lossy()
+                .as_ref()
+        ),
         "debug animator stdout must reference the .debug work dir at the process cwd, got: {stdout}"
     );
     assert!(
@@ -472,7 +481,10 @@ fn debug_animator_emits_camera_manifest_to_stdout() {
         "debug animator stdout must not dump brush-manifest.json, got: {stdout}"
     );
     assert!(
-        dir.join(".debug").join("camera-manifest.json").is_file(),
+        dir.join(".debug")
+            .join("fixture-simple")
+            .join("camera-manifest.json")
+            .is_file(),
         "debug animator must write camera-manifest.json into .debug"
     );
     let _ = std::fs::remove_dir_all(&dir);
@@ -553,7 +565,10 @@ fn debug_compositor_supports_relative_unicode_space_filename() {
     let ecproj = std::path::Path::new(stdout.trim());
     assert_eq!(
         ecproj,
-        tmp.path().join(".debug").join("psd-timelapse.ecproj")
+        tmp.path()
+            .join(".debug")
+            .join("ユニークドキュメント の PSD-fixture-simple")
+            .join("psd-timelapse.ecproj")
     );
     assert!(
         ecproj.is_file(),
@@ -568,7 +583,7 @@ fn debug_compositor_supports_relative_unicode_space_filename() {
     );
 
     // Nested relative path with space + Unicode: the process cwd is the tmp
-    // root, so `.debug` still lands at the tmp root — not in "sub dir/".
+    // root, so `.debug/<stem>` lands at the tmp root — not in "sub dir/".
     let sub_dir = tmp.path().join("sub dir");
     std::fs::create_dir_all(&sub_dir).expect("sub dir");
     let nested_rel = "sub dir/ユニーク.psd";
@@ -596,7 +611,10 @@ fn debug_compositor_supports_relative_unicode_space_filename() {
     );
     assert_eq!(
         nested_ecproj,
-        tmp.path().join(".debug").join("psd-timelapse.ecproj")
+        tmp.path()
+            .join(".debug")
+            .join("ユニーク")
+            .join("psd-timelapse.ecproj")
     );
 }
 
