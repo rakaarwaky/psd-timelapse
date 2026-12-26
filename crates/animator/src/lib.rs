@@ -14,7 +14,7 @@
 #![forbid(unsafe_code)]
 
 pub mod agent_animator_orchestrator;
-pub mod capabilities_animator_camera_projection;
+pub mod capabilities_camera_projection;
 pub mod capabilities_animator_runner;
 pub mod capabilities_brush_path;
 pub mod capabilities_drag_path;
@@ -38,7 +38,7 @@ pub mod utility_manifest_writer_shared;
 pub mod utility_motion_quality;
 
 pub use agent_animator_orchestrator::AnimatorOrchestrator;
-pub use capabilities_animator_camera_projection::CapabilitiesCameraProjection;
+pub use capabilities_camera_projection::CapabilitiesCameraProjection;
 pub use capabilities_animator_runner::AnimatorCapability;
 pub use capabilities_brush_path::BrushPathAnimator;
 pub use capabilities_drag_path::DragPathAnimator;
