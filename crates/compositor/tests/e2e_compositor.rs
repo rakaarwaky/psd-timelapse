@@ -18,7 +18,7 @@ fn wired_container() -> CompositorContainer {
             Arc::new(CapabilitiesTimelineCalculator::new()),
             Arc::new(CapabilitiesManifestWriter::new()),
         )),
-        Arc::new(build_animator_orchestrator(None, None, None)),
+        Arc::new(build_animator_orchestrator(None, None, None, None)),
     )
 }
 

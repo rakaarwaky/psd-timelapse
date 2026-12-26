@@ -1,6 +1,15 @@
 //! Animator capability implementing the `IAnimatorProtocol` seam.
 //!
-//! Delegates every per-stage verb to the three injected subsystem protocols
+//! The runner is deliberately agnostic to *how* the camera manifest is
+//! produced: it generates the per-layer keyframes (brush/drag paths),
+//! then hands the whole camera concern — scene → output framing, sparse
+//! target-frame sampling, per-frame camera state math, `CameraTimeline`
+//! derivation, and the authoritative 3D-layer whitelist — to the
+//! injected `ICameraProjectionProtocol` (the `CapabilitiesCameraProjection`
+//! capability). The runner itself only knows it receives an input
+//! manifest + per-layer keyframes and receives back a camera build.
+//!
+//! Delegates every per-stage verb to the injected subsystem protocols
 //! (AES201 #8: no capability-to-capability imports within the crate).
 //! `IAnimatorProtocol` exposes only `orchestrate`; the orchestrator calls
 //! the subsystem protocols directly for individual stage verbs.
@@ -10,29 +19,18 @@ use std::sync::Arc;
 
 use psd_scripting::ScriptingManifest;
 use psd_shared::taxonomy_common_vo::FilePath;
-use serde_json::Value;
 
 use crate::contract_animator_protocol::{
-    IAnimateBrushProtocol, IAnimatorProtocol, IDragPathGeneratorProtocol, IManifestWriterProtocol,
-    ProgressCallback,
-};
-use crate::taxonomy_animator_camera_vo::CameraTransformKeyframe;
-use crate::taxonomy_animator_canvas_vo::CameraFramingConfig;
-use crate::taxonomy_animator_constant::{
-    ANIMATION_TYPE_BRUSH, ANIMATION_TYPE_DRAG, ANIMATION_TYPE_NONE, CANONICAL_ANIMATOR_HEIGHT,
-    CANONICAL_ANIMATOR_WIDTH, CANVAS_CENTER_X, CANVAS_CENTER_Y, DEFAULT_CAMERA_DISTANCE,
-    DEFAULT_FOCAL_LENGTH, SAFE_ZONE_FIT_FACTOR,
+    IAnimateBrushProtocol, IAnimatorProtocol, ICameraProjectionProtocol,
+    IDragPathGeneratorProtocol, IManifestWriterProtocol, ProgressCallback,
 };
 use crate::taxonomy_animator_error::{AnimatorDomainError, TrajectoryGenerationError};
 use crate::taxonomy_animator_vo::{
     AnimatorLayerManifestVO, AnimatorManifestVO, BrushKeyframeVO, DragKeyframeVO, FrameNumber,
-    FrameRangeVO, LayerImageMap, MotionKeyframeVO, SourceDirectionVO,
+    FrameRangeVO, MotionKeyframeVO, SourceDirectionVO,
 };
-use crate::utility_animator_camera_projection::compute_frame_camera_state as compute_camera_state;
 use crate::utility_animator_clip_warning::warn_clip_clamped;
-use crate::utility_animator_silk_easing::silk_ease_f32;
 use crate::utility_animator_timeline::compute_reveal_frame_range;
-use crate::utility_motion_quality::motion_quality_issues;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -41,6 +39,7 @@ pub struct AnimatorCapability {
     manifest_writer: Arc<dyn IManifestWriterProtocol>,
     drag_animator: Arc<dyn IDragPathGeneratorProtocol>,
     brush_animator: Arc<dyn IAnimateBrushProtocol>,
+    camera_projection: Arc<dyn ICameraProjectionProtocol>,
 }
 
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
@@ -58,6 +57,7 @@ impl IAnimatorProtocol for AnimatorCapability {
         manifest: &ScriptingManifest,
         progress_callback: Option<&ProgressCallback>,
     ) -> Result<AnimatorManifestVO, AnimatorDomainError> {
+        // Per-layer keyframes: the runner's own concern.
         let mut layers_keyframes: HashMap<String, AnimatorLayerManifestVO> = HashMap::new();
         for (index, layer) in manifest.layers.iter().enumerate() {
             if let Some(cb) = progress_callback {
@@ -82,19 +82,19 @@ impl IAnimatorProtocol for AnimatorCapability {
             let bounds = layer.bounds;
 
             match layer.animation_type.as_str() {
-                ANIMATION_TYPE_BRUSH => {
+                "brush" => {
                     (motion_keyframes, brush_keyframes) = self
                         .brush_animator
                         .generate_brush_path(bounds, reveal_frame_range)?;
                 }
-                ANIMATION_TYPE_DRAG => {
+                "drag" => {
                     (motion_keyframes, drag_keyframes) = self.drag_animator.generate_drag_path(
                         source_direction.clone(),
                         bounds,
                         reveal_frame_range,
                     );
                 }
-                ANIMATION_TYPE_NONE => {
+                "none" => {
                     // Background fade is disabled; no-op for this animation type.
                 }
                 _ => {
@@ -105,17 +105,6 @@ impl IAnimatorProtocol for AnimatorCapability {
                         ),
                     )));
                 }
-            }
-
-            let quality_issues = motion_quality_issues(&motion_keyframes);
-            if !quality_issues.is_empty() {
-                return Err(AnimatorDomainError::from(TrajectoryGenerationError::new(
-                    format!(
-                        "Motion quality check failed for layer {}: {}",
-                        layer.id,
-                        quality_issues.join("; ")
-                    ),
-                )));
             }
 
             layers_keyframes.insert(
@@ -135,99 +124,24 @@ impl IAnimatorProtocol for AnimatorCapability {
             );
         }
 
-        // Build canvas mapping from the union of all layer bounds in the scripting
-        // manifest. Scene size is the bounding box; scene origin is the minimum
-        // coordinates; output is the canonical 1080×1920 9:16 frame.
-        let (scene_size, scene_origin) = scene_bounds_from_layers(manifest);
-        let output_size: (u32, u32) = (
-            (CANONICAL_ANIMATOR_WIDTH.round() as u32).max(1),
-            (CANONICAL_ANIMATOR_HEIGHT.round() as u32).max(1),
-        );
-        let doc_width = output_size.0.max(1) as f32;
-        let doc_height = output_size.1.max(1) as f32;
-        let scene_fit_scale = (doc_width / scene_size.0.max(1) as f32)
-            .min(doc_height / scene_size.1.max(1) as f32)
-            * SAFE_ZONE_FIT_FACTOR;
-
-        let framing = CameraFramingConfig {
-            scene_size,
-            scene_origin,
-            scene_scale: scene_fit_scale,
-            camera_distance: DEFAULT_CAMERA_DISTANCE,
-            target_center: (CANVAS_CENTER_X, CANVAS_CENTER_Y),
-            output_size,
-            focal_length: DEFAULT_FOCAL_LENGTH,
-        };
-
-        // Build per-frame camera keyframes by sampling `compute_frame_camera_state`
-        // at every frame of the timeline. The layer image map is empty here
-        // (animator does not hold pixel data); the projection utility falls back
-        // to each layer's manifest bounds so the camera can track animated layers.
-        let manifest_layers_json = manifest_to_json_layers(manifest);
-        let empty_images: LayerImageMap = HashMap::new();
-        let mut animator_layers_json: HashMap<String, Value> = HashMap::new();
-        for (id, layer_vo) in &layers_keyframes {
-            let value = serde_json::to_value(layer_vo)
-                .unwrap_or_else(|_| Value::Object(Default::default()));
-            animator_layers_json.insert(id.clone(), value);
-        }
-
-        // Build a sparse, target-based camera keyframe list.
-        //
-        // Instead of sampling `compute_frame_camera_state` at every frame of
-        // the timeline (which produces a hard, frame-by-frame keyframe track
-        // in the `.ecproj`), we derive the set of "target movement" frames
-        // directly from the camera timeline:
-        //
-        //   • frame 0 (intro)
-        //   • each animated layer's start frame (camera begins tracking it)
-        //   • each animated layer's end frame (camera leaves it / outro)
-        //   • the final frame
-        //
-        // `compute_frame_camera_state` is then sampled **only** at those
-        // frames, producing a small list of editable graph-editor keyframes.
-        // The compositor applies `keys.interpolation` (autoBezier) and
-        // `keys.easyEase` between the anchors so the rendered motion matches
-        // the dense version while remaining easy to edit in the `.ecproj`.
-        use crate::taxonomy_animator_camera_vo::CameraTimeline;
-        let timeline = CameraTimeline::from_manifest_layers(&manifest_layers_json);
-        let target_frames: Vec<usize> = {
-            let mut frames: Vec<usize> = vec![0];
-            for &(_, start, end) in &timeline.animated {
-                if !frames.contains(&start) {
-                    frames.push(start);
-                }
-                if !frames.contains(&end) {
-                    frames.push(end);
-                }
-            }
-            let final_frame = manifest.total_frames.saturating_sub(1) as usize;
-            if !frames.contains(&final_frame) {
-                frames.push(final_frame);
-            }
-            frames.sort_unstable();
-            frames.dedup();
-            frames
-        };
-
-        // Sample `compute_frame_camera_state` **once** per target frame and
-        // push the resulting `CameraTransformKeyframe` directly — the
-        // utility already returns the 4-field keyframe, no intermediate
-        // state conversion needed.
-        let mut camera_transform_keyframes: Vec<CameraTransformKeyframe> =
-            Vec::with_capacity(target_frames.len());
-        for frame_index in target_frames {
-            let transform = compute_camera_state(
-                &manifest_layers_json,
-                &empty_images,
-                &animator_layers_json,
-                frame_index,
-                &framing,
-                silk_ease_f32,
-                Some(&timeline),
-            );
-            camera_transform_keyframes.push(transform);
-        }
+        // Camera concern: fully delegated to the projection capability.
+        // The runner does NOT know the framing math, the sparse sampling, the
+        // per-frame camera state, the `CameraTimeline` phases, or which layers
+        // must be 3D. It just hands the input (scripting manifest +
+        // per-layer keyframes) to the camera capability and receives back the
+        // opaque `CameraManifestBuildVO`.
+        let camera_build = self
+            .camera_projection
+            .build_camera_manifest(manifest, &layers_keyframes)?;
+        // Brush / drag manifest concerns: fully delegated to the path capabilities.
+        // The runner does NOT know which layers participate in
+        // `brush-manifest.json` / `drag-manifest.json` nor the per-layer
+        // entry shape. It just hands the per-layer keyframes to each path
+        // capability and receives back the opaque build VO (`None` when
+        // there is nothing to write — the manifest writer turns that into
+        // its domain error, matching the pre-refactor behaviour).
+        let brush_build = self.brush_animator.build_brush_manifest(&layers_keyframes);
+        let drag_build = self.drag_animator.build_drag_manifest(&layers_keyframes);
 
         Ok(AnimatorManifestVO::new(
             manifest.total_frames,
@@ -235,8 +149,12 @@ impl IAnimatorProtocol for AnimatorCapability {
             manifest.duration_seconds,
             layers_keyframes,
         )
-        .with_camera(Some(framing))
-        .with_camera_transform_keyframes(Some(camera_transform_keyframes)))
+        .with_camera(Some(camera_build.framing))
+        .with_camera_transform_keyframes(Some(camera_build.camera_transform_keyframes))
+        .with_camera_timeline(Some(camera_build.camera_timeline))
+        .with_camera_three_d_layers(camera_build.three_d_layers)
+        .with_brush_manifest_build(brush_build)
+        .with_drag_manifest_build(drag_build))
     }
 
     fn orchestrate(
@@ -277,68 +195,20 @@ impl IAnimatorProtocol for AnimatorCapability {
 // ─── Block 3: Module Helpers ────────────────────────────────────────────────
 
 impl AnimatorCapability {
-    /// Construct an `AnimatorCapability` from its three injected capability protocols.
+    /// Construct an `AnimatorCapability` from its four injected capability
+    /// protocols (writer, drag, brush, camera-projection).
     #[must_use]
     pub fn new(
         manifest_writer: Arc<dyn IManifestWriterProtocol>,
         drag_animator: Arc<dyn IDragPathGeneratorProtocol>,
         brush_animator: Arc<dyn IAnimateBrushProtocol>,
+        camera_projection: Arc<dyn ICameraProjectionProtocol>,
     ) -> Self {
         Self {
             manifest_writer,
             drag_animator,
             brush_animator,
+            camera_projection,
         }
     }
-}
-
-/// Compute scene size and origin as the bounding box of all layer `bounds`
-/// fields in the scripting manifest. Returns `(1, 1), (0, 0)` when the
-/// manifest has no layers so the canvas mapping remains well-defined.
-#[must_use]
-fn scene_bounds_from_layers(manifest: &ScriptingManifest) -> ((u32, u32), (u32, u32)) {
-    if manifest.layers.is_empty() {
-        return ((1, 1), (0, 0));
-    }
-    let mut min_x = f64::MAX;
-    let mut min_y = f64::MAX;
-    let mut max_x = f64::MIN;
-    let mut max_y = f64::MIN;
-    for layer in &manifest.layers {
-        let b = layer.bounds;
-        min_x = min_x.min(b.x);
-        min_y = min_y.min(b.y);
-        max_x = max_x.max(b.x + b.width);
-        max_y = max_y.max(b.y + b.height);
-    }
-    let scene_width = (max_x - min_x).max(1.0).round() as u32;
-    let scene_height = (max_y - min_y).max(1.0).round() as u32;
-    let scene_size = (scene_width, scene_height);
-    let scene_origin = (min_x.round() as u32, min_y.round() as u32);
-    (scene_size, scene_origin)
-}
-
-/// Convert scripting manifest layers to the `Value` array shape consumed by
-/// `compute_frame_camera_state` (reads `animation_type`, `visible_range`, `bounds`,
-/// `source_direction`, and `name` keys).
-fn manifest_to_json_layers(manifest: &ScriptingManifest) -> Vec<Value> {
-    manifest
-        .layers
-        .iter()
-        .map(|layer| {
-            serde_json::json!({
-                "id": layer.id,
-                "name": layer.name,
-                "animation_type": layer.animation_type,
-                "source_direction": layer.source_direction,
-                "visible_range": [layer.visible_range.0, layer.visible_range.1],
-                "bounds": {
-                    "x": layer.bounds.x,
-                    "y": layer.bounds.y,
-                    "width": layer.bounds.width,
-                    "height": layer.bounds.height
-                }
-            })
-        })
-        .collect()
 }

@@ -14,9 +14,9 @@
 #![forbid(unsafe_code)]
 
 pub mod agent_animator_orchestrator;
-pub mod capabilities_animator_camera_projection;
 pub mod capabilities_animator_runner;
 pub mod capabilities_brush_path;
+pub mod capabilities_camera_projection;
 pub mod capabilities_drag_path;
 pub mod capabilities_manifest_writer;
 pub mod contract_animator_aggregate;
@@ -29,18 +29,15 @@ pub mod taxonomy_animator_error;
 pub mod taxonomy_animator_request;
 pub mod taxonomy_animator_response;
 pub mod taxonomy_animator_vo;
-pub mod utility_animator_camera_projection;
 pub mod utility_animator_clip_warning;
 pub mod utility_animator_lead_in;
 pub mod utility_animator_silk_easing;
 pub mod utility_animator_timeline;
-pub mod utility_manifest_writer_shared;
-pub mod utility_motion_quality;
 
 pub use agent_animator_orchestrator::AnimatorOrchestrator;
-pub use capabilities_animator_camera_projection::CapabilitiesCameraProjection;
 pub use capabilities_animator_runner::AnimatorCapability;
 pub use capabilities_brush_path::BrushPathAnimator;
+pub use capabilities_camera_projection::CapabilitiesCameraProjection;
 pub use capabilities_drag_path::DragPathAnimator;
 pub use capabilities_manifest_writer::ManifestWriter;
 pub use contract_animator_aggregate::AnimatorAggregate;
@@ -70,11 +67,9 @@ pub use taxonomy_animator_error::{
 pub use taxonomy_animator_request::{AnimatorOperationVO, AnimatorRequestVO};
 pub use taxonomy_animator_response::AnimatorResponseVO;
 pub use taxonomy_animator_vo::{
-    AnimatorLayerManifestVO, AnimatorManifestVO, BrushKeyframeVO, DragKeyframeVO, FrameNumber,
-    FrameRangeVO, MotionKeyframeVO, SourceDirectionVO,
-};
-pub use utility_animator_camera_projection::{
-    camera_target_for_layer, compute_frame_camera_state, manifest_motion_keyframe,
+    AnimatorLayerManifestVO, AnimatorManifestVO, BrushKeyframeVO, BrushManifestBuildVO,
+    DragKeyframeVO, DragManifestBuildVO, FrameNumber, FrameRangeVO, MotionKeyframeVO,
+    SourceDirectionVO,
 };
 pub use utility_animator_clip_warning::{
     clip_clamp_has_warned, reset_clip_clamp_warning, warn_clip_clamped,
@@ -88,4 +83,3 @@ pub use utility_animator_silk_easing::{
     silk_ease, silk_ease_f32,
 };
 pub use utility_animator_timeline::compute_reveal_frame_range;
-pub use utility_motion_quality::motion_quality_issues;

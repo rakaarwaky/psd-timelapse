@@ -3,86 +3,68 @@
 FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES config: [lint_arwaky.config.yaml](../../lint_arwaky.config.yaml)
-Last Updated: 2026-12-13
+Last Updated: 2026-12-16
 
 ## Progress Overview
 
-FR-ANIMATOR-001..FR-ANIMATOR-005 ported from `modules/animator` into `crates/animator` (`psd-animator`, L2 composition root) on `craft-ease`.
+All five animator capability domains are implemented in `crates/animator` (`psd-animator`, L2 composition root); the entrypoint is `AnimatorOrchestrator` over `AnimatorAggregate::execute`, with per-stage verbs dispatched through the five capability protocols named in the FRD.
 
-- **`root_animator_container.rs`**: provided in `crates/animator/src/root_animator_container.rs` (matching `modules/animator/src/root_animator_container.py`) to satisfy the live `lint-arwaky-cli` AES702 check on every feature crate. Custom wiring remains available via `build_animator_orchestrator(...)`, `AnimatorCapability::new(...)`, and `AnimatorOrchestrator::new(...)`.
-- **Known AES404 gap (documented)**: six `utility_*` files remain in-crate under `crates/animator/src/` (`utility_animator_bg_fade.rs`, `utility_animator_clip_warning.rs`, `utility_animator_lead_in.rs`, `utility_animator_silk_easing.rs`, `utility_animator_timeline.rs`, `utility_motion_quality.rs`), matching the existing Python tree's feature-local `utility_*` files. Moving feature-local utilities into `crates/shared` is deferred and tracked workspace-wide.
-- **BG_FADE_ENABLED = false** (production default): background fade keyframes are off by default; see `taxonomy_animator_constant.rs`.
+- `AnimatorCapability` (the `IAnimatorProtocol` runner) wires the pipeline: per-layer keyframe dispatch, camera build delegation, and read→calculate→write orchestration with the camera manifest as the authoritative output.
+- The brush and drag path capabilities own both their keyframe generation and their end-to-end manifest builds (`brush-manifest.json` / `drag-manifest.json` payload shaping); the writer serializes the pre-built payloads.
+- The camera capability owns the complete camera-manifest computation (framing, sparse keyframe sampling, `CameraTimeline` phases, 3D-layer whitelist); the compositor consumes the resulting track.
+- `silk_ease`, `natural_arc`, and `cubic_bezier_axis` are crate-level `pub fn`s re-exported from `lib.rs` so the compositor and debug crates import the shared curves directly.
+- Known AES404 gap (documented): the four `utility_animator_*` files remain in-crate under `crates/animator/src/`; moving feature-local utilities into `crates/shared` is deferred and tracked workspace-wide.
 
 In Progress: None. Blocked: None.
 
 ## Backlog Status
 
-### FR-ANIMATOR-001: Read and parse a scripting manifest
+### FR-ANIMATOR-001: Orchestrate the animator pipeline
 
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | Ported `ManifestWriter` with `read_scripting_manifest` schema validation and `AnimatorManifestError` for missing/malformed input. |
+| Done | `AnimatorCapability` implements `IAnimatorProtocol` (`read_scripting_manifest`, `calculate_timeline`, `orchestrate`): per-layer brush/drag/none dispatch with clip-clamp warnings, progress callback, camera build delegation, and camera-authoritative orchestration with tolerant sidecar writes. Verified at `f8c284c9` with `cargo test -p psd-animator`. |
 | In Progress | None |
 | Risk | None |
-| Updated | 2026-12-13 |
+| Updated | 2026-12-16 |
 
 ### FR-ANIMATOR-002: Generate brush reveal keyframes
 
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | Ported `BrushPathAnimator` with longest-axis sweep, `silk_ease` progress, AN-17 stroke wobble, lead-in frame, and `BrushPathError` for invalid bounds. |
+| Done | `BrushPathAnimator` implements `IAnimateBrushProtocol` (`generate_brush_path`, `build_brush_manifest`): longest-axis sweep, silk-ease progress, AN-17 perpendicular wobble with size pulse, lead-in frame, `BrushPathError` on non-finite/zero-dimension bounds, and the `brush_layers` payload build. Verified at `f8c284c9` with `cargo test -p psd-animator`. |
 | In Progress | None |
 | Risk | None |
-| Updated | 2026-12-13 |
+| Updated | 2026-12-16 |
 
 ### FR-ANIMATOR-003: Generate drag reveal keyframes
 
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | Ported `DragPathAnimator` with all 9 source directions, arced/linear paths, minimum-jerk quintic travel, sine-lobe overshoot settlement, and sanitized fallback for invalid bounds. |
-| In Progress | None |
-| Risk | None |
-| Updated | 2026-12-13 |
-
-### FR-ANIMATOR-004: Write the animator manifest
-
-| Aspect | Detail |
-|--------|--------|
-| State | Done |
-| Done | Ported `ManifestWriter::create_animator_manifest` with XDG / directory / explicit path resolution and 2-space-indent JSON matching Python `AnimatorManifestVO.to_json()`. |
-| In Progress | None |
-| Risk | None |
-| Updated | 2026-12-13 |
-
-### FR-ANIMATOR-005: Expose silk_ease and natural_arc
-
-| Aspect | Detail |
-|--------|--------|
-| State | Done |
-| Done | `silk_ease` and `natural_arc` exposed as crate-level `pub fn`s in `utility_animator_silk_easing.rs`, re-exported from `lib.rs`. `silk_ease` uses `craft_ease::Easing::cubic_bezier` with a bisection fallback matching Python exactly. |
+| Done | `DragPathAnimator` implements `IDragPathGeneratorProtocol` (`generate_drag_path`, `build_drag_manifest`): all 9 source directions, natural-arc deflection for left/right, minimum-jerk quintic travel with one-lobe overshoot settle, lead-in frame, sanitized linear fallback for invalid bounds, and the `drag_layers` payload build. Verified at `f8c284c9` with `cargo test -p psd-animator`. |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-12-16 |
 
-### FR-ANIMATOR-006: Build shared canvas mapping
+### FR-ANIMATOR-004: Project camera motion
 
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | `CapabilitiesCanvasMapping` implements `ICanvasMappingProtocol`; `CanvasMapping`, `CanvasRect`, `ScreenSpaceTransform`, `CameraFramingConfig` VOs owned by animator. Deterministic PSD-native-to-output-canvas coordinate conversion for layer, brush, cursor, and camera. |
+| Done | `CapabilitiesCameraProjection` implements `ICameraProjectionProtocol` (`build_camera_manifest`, `compute_frame_camera_transform`): scene-bounds framing on the canonical 1920×1080 output, sparse target-frame sampling, intro/hold/track/transition/outro camera state math, populated `CameraTimeline`, and the authoritative 3D-layer whitelist. Verified at `f8c284c9` with `cargo test -p psd-animator`. |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-12-16 |
 
-### FR-ANIMATOR-007: Project camera motion
+### FR-ANIMATOR-005: Read and write manifest files
 
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | `CapabilitiesCameraProjection` implements `ICameraProjectionProtocol`; `CameraState`, `CameraKeyframe`, `CameraMotion`, `CameraTimeline` VOs owned by animator. `utility_animator_camera_projection.rs` provides stateless projection helpers. Animator manifest now emits `canvas_mapping`, `camera_keyframes`, `camera_motion`, `camera_framing_config`. Runner builds mapping and computes per-frame camera state/motion. |
+| Done | `ManifestWriter` implements `IManifestWriterProtocol` (`read_scripting_manifest`, `create_camera_manifest`, `create_brush_manifest`, `create_drag_manifest`): strict scripting-manifest schema validation with `AnimatorManifestError`, phase-labeled `camera-manifest.json` with the 3D whitelist, pre-built brush/drag sidecar serialization, and file/directory/XDG path resolution. Verified at `f8c284c9` with `cargo test -p psd-animator`. |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-12-16 |

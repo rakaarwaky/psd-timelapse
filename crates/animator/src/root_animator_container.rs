@@ -1,17 +1,20 @@
 //! Dependency wiring for the Animator main stream (AES702).
 //!
 //! Wires `AnimatorOrchestrator` + `AnimatorCapability` + `BrushPathAnimator` +
-//! `DragPathAnimator` + `ManifestWriter` (matching `modules/animator/src/root_animator_container.py`).
+//! `DragPathAnimator` + `ManifestWriter` + `CapabilitiesCameraProjection`
+//! (matching `modules/animator/src/root_animator_container.py`).
 
 use std::sync::Arc;
 
 use crate::agent_animator_orchestrator::AnimatorOrchestrator;
 use crate::capabilities_animator_runner::AnimatorCapability;
 use crate::capabilities_brush_path::BrushPathAnimator;
+use crate::capabilities_camera_projection::CapabilitiesCameraProjection;
 use crate::capabilities_drag_path::DragPathAnimator;
 use crate::capabilities_manifest_writer::ManifestWriter;
 use crate::contract_animator_protocol::{
-    IAnimateBrushProtocol, IAnimatorProtocol, IDragPathGeneratorProtocol, IManifestWriterProtocol,
+    IAnimateBrushProtocol, IAnimatorProtocol, ICameraProjectionProtocol,
+    IDragPathGeneratorProtocol, IManifestWriterProtocol,
 };
 
 /// Build and validate the Animator dependency graph.
@@ -20,14 +23,18 @@ pub fn build_animator_orchestrator(
     manifest_writer: Option<Arc<dyn IManifestWriterProtocol>>,
     drag_animator: Option<Arc<dyn IDragPathGeneratorProtocol>>,
     brush_animator: Option<Arc<dyn IAnimateBrushProtocol>>,
+    camera_projection: Option<Arc<dyn ICameraProjectionProtocol>>,
 ) -> AnimatorOrchestrator {
     let resolved_writer = manifest_writer.unwrap_or_else(|| Arc::new(ManifestWriter::new()));
     let resolved_drag = drag_animator.unwrap_or_else(|| Arc::new(DragPathAnimator::new()));
     let resolved_brush = brush_animator.unwrap_or_else(|| Arc::new(BrushPathAnimator::new()));
+    let resolved_camera =
+        camera_projection.unwrap_or_else(|| Arc::new(CapabilitiesCameraProjection));
     let capability: Arc<dyn IAnimatorProtocol> = Arc::new(AnimatorCapability::new(
         resolved_writer.clone(),
         resolved_drag.clone(),
         resolved_brush.clone(),
+        resolved_camera.clone(),
     ));
     AnimatorOrchestrator::new(resolved_writer, capability)
 }
@@ -42,7 +49,7 @@ impl AnimatorContainer {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            orchestrator: build_animator_orchestrator(None, None, None),
+            orchestrator: build_animator_orchestrator(None, None, None, None),
         }
     }
 

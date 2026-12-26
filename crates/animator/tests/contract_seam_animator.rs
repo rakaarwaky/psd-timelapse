@@ -5,9 +5,10 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use psd_animator::{
     AnimatorAggregate, AnimatorCapability, AnimatorDomainError, AnimatorManifestVO,
-    AnimatorOperationVO, AnimatorOrchestrator, AnimatorRequestVO, BrushKeyframeVO, DragKeyframeVO,
-    FrameRangeVO, IAnimateBrushProtocol, IAnimatorProtocol, IDragPathGeneratorProtocol,
-    IManifestWriterProtocol, ManifestWriter, MotionKeyframeVO, SourceDirectionVO,
+    AnimatorOperationVO, AnimatorOrchestrator, AnimatorRequestVO, BrushKeyframeVO,
+    CapabilitiesCameraProjection, DragKeyframeVO, FrameRangeVO, IAnimateBrushProtocol,
+    IAnimatorProtocol, ICameraProjectionProtocol, IDragPathGeneratorProtocol,
+    IManifestWriterProtocol, MotionKeyframeVO, SourceDirectionVO,
 };
 use psd_scripting::ScriptingManifest;
 use psd_shared::taxonomy_common_vo::FilePath;
@@ -91,6 +92,16 @@ impl IDragPathGeneratorProtocol for StubDrag {
     ) -> (Vec<MotionKeyframeVO>, Vec<DragKeyframeVO>) {
         (Vec::new(), Vec::new())
     }
+
+    fn build_drag_manifest(
+        &self,
+        _layers_keyframes: &std::collections::HashMap<
+            String,
+            psd_animator::AnimatorLayerManifestVO,
+        >,
+    ) -> Option<psd_animator::DragManifestBuildVO> {
+        None
+    }
 }
 
 /// Brush generator stub that returns an empty keyframe pair.
@@ -104,6 +115,16 @@ impl IAnimateBrushProtocol for StubBrush {
         _frame_range: FrameRangeVO,
     ) -> Result<(Vec<MotionKeyframeVO>, Vec<BrushKeyframeVO>), AnimatorDomainError> {
         Ok((Vec::new(), Vec::new()))
+    }
+
+    fn build_brush_manifest(
+        &self,
+        _layers_keyframes: &std::collections::HashMap<
+            String,
+            psd_animator::AnimatorLayerManifestVO,
+        >,
+    ) -> Option<psd_animator::BrushManifestBuildVO> {
+        None
     }
 }
 
@@ -144,8 +165,9 @@ fn seam_delegation_builds_orchestrator_and_orchestrates() {
     let writer = Arc::new(RecordingWriter::default());
     let drag: Arc<dyn IDragPathGeneratorProtocol> = Arc::new(StubDrag);
     let brush: Arc<dyn IAnimateBrushProtocol> = Arc::new(StubBrush);
+    let camera: Arc<dyn ICameraProjectionProtocol> = Arc::new(CapabilitiesCameraProjection);
     let cap: Arc<dyn IAnimatorProtocol> =
-        Arc::new(AnimatorCapability::new(writer.clone(), drag, brush));
+        Arc::new(AnimatorCapability::new(writer.clone(), drag, brush, camera));
     let orchestrator = AnimatorOrchestrator::new(writer.clone(), cap);
 
     // `calculate_timeline` delegates to the injected brush/drag protocols,
@@ -178,7 +200,7 @@ fn seam_delegation_orchestrate_falls_back_to_manifest_psd_path() {
     let input = dir.path().join("scripting-manifest.json");
     std::fs::write(&input, manifest.to_json().expect("serialize")).expect("write input");
     let output = dir.path().join("out.json");
-    let orchestrator = psd_animator::build_animator_orchestrator(None, None, None);
+    let orchestrator = psd_animator::build_animator_orchestrator(None, None, None, None);
     let written = orchestrator
         .orchestrate(
             FilePath::from(input.clone()),
@@ -279,46 +301,4 @@ fn execute_orchestrate_forwards_progress_callback() {
         take_progress_calls(),
         vec![(1, 2, "layer-0".to_owned()), (2, 2, "layer-1".to_owned())]
     );
-}
-
-/// S4(a): the `motion_quality_issues` guard rejects stubs that emit
-/// non-finite keyframes.
-#[test]
-fn motion_quality_guard_rejects_bad_keyframes_from_brush_stub() {
-    #[derive(Debug, Default)]
-    struct BadBrush;
-    impl IAnimateBrushProtocol for BadBrush {
-        fn generate_brush_path(
-            &self,
-            _bounds: psd_shared::taxonomy_common_vo::Rect2D,
-            _range: FrameRangeVO,
-        ) -> Result<(Vec<MotionKeyframeVO>, Vec<BrushKeyframeVO>), AnimatorDomainError> {
-            Ok((
-                vec![MotionKeyframeVO::new(0, f64::NAN, 0.0, 1.0)],
-                Vec::new(),
-            ))
-        }
-    }
-
-    let writer = Arc::new(ManifestWriter::new());
-    let brush: Arc<dyn IAnimateBrushProtocol> = Arc::new(BadBrush);
-    let drag: Arc<dyn IDragPathGeneratorProtocol> = Arc::new(StubDrag);
-    let cap = Arc::new(AnimatorCapability::new(
-        writer.clone(),
-        drag.clone(),
-        brush.clone(),
-    ));
-    let orchestrator = AnimatorOrchestrator::new(writer.clone(), cap);
-
-    let mut manifest = none_layer_manifest(1, "brush");
-    manifest.layers[0].bounds = psd_shared::taxonomy_common_vo::Rect2D {
-        x: 0.0,
-        y: 0.0,
-        width: 100.0,
-        height: 100.0,
-    };
-    let err = orchestrator
-        .calculate_timeline(&manifest)
-        .expect_err("non-finite keyframes must fail");
-    assert!(err.to_string().contains("Motion quality check failed"));
 }

@@ -318,21 +318,18 @@ impl CompositorCapability {
     ) -> Result<CompositedSceneVO, CompositorDomainError> {
         let source_path = Self::validate_psd_source(psd_path)?;
 
-        let manifest_dir = work_dir.join("manifest");
+        // Manifests are written flat into the work dir (no `manifest/`
+        // subfolder) so the debug layout stays a single flat level:
+        // <work_dir>/{scripting,camera,brush,drag,animator}-manifest.json.
+        let manifest_dir = work_dir;
         let ecproj_path = work_dir.join("psd-timelapse.ecproj");
-        std::fs::create_dir_all(&manifest_dir).map_err(|e| {
-            CompositorDomainError::Io(format!(
-                "failed to create manifest directory '{}': {e}",
-                manifest_dir.display()
-            ))
-        })?;
 
         let (
             scripting_manifest_path,
             camera_manifest_path,
             brush_manifest_path,
             drag_manifest_path,
-        ) = self.generate_manifests(&source_path, &manifest_dir)?;
+        ) = self.generate_manifests(&source_path, manifest_dir)?;
 
         let scripting_raw = std::fs::read_to_string(&scripting_manifest_path).map_err(|e| {
             CompositorDomainError::Io(format!(
