@@ -15,29 +15,37 @@ use crate::taxonomy_animator_error::{AnimatorDomainError, AnimatorManifestError}
 use crate::taxonomy_animator_vo::AnimatorManifestVO;
 
 /// Serialize a single `CameraTransformKeyframe` into its JSON object.
+///
+/// Field order is intentional (human/AI readability): `frame` first, then
+/// `camera_timeline` (added later by `camera_manifest_json`), then
+/// `camera_zoom`, `camera_pointofinterest`, `camera_position`,
+/// `camera_orientation`.
 fn keyframe_json(k: &CameraTransformKeyframe) -> serde_json::Value {
     serde_json::json!({
         "frame": k.frame_index,
-        "camera_position": {
-            "x": k.camera_position.x,
-            "y": k.camera_position.y,
-            "z": k.camera_position.z,
-        },
+        "camera_zoom": k.camera_zoom,
         "camera_pointofinterest": {
             "x": k.camera_pointofinterest.x,
             "y": k.camera_pointofinterest.y,
             "z": k.camera_pointofinterest.z,
+        },
+        "camera_position": {
+            "x": k.camera_position.x,
+            "y": k.camera_position.y,
+            "z": k.camera_position.z,
         },
         "camera_orientation": {
             "x": k.camera_orientation.x,
             "y": k.camera_orientation.y,
             "z": k.camera_orientation.z,
         },
-        "camera_zoom": k.camera_zoom,
     })
 }
 
 /// Serialize a `CameraPhase` into `{start_frame, end_frame, keyframes}`.
+///
+/// Used by `camera_timeline_json` and by any consumer that wants the
+/// per-phase span + sparse keyframe list.
 fn phase_json(phase: &CameraPhase) -> serde_json::Value {
     let keyframes: Vec<serde_json::Value> = phase.keyframes.iter().map(keyframe_json).collect();
     serde_json::json!({
@@ -47,26 +55,14 @@ fn phase_json(phase: &CameraPhase) -> serde_json::Value {
     })
 }
 
-/// Serialize a `CameraTimeline` into a human/AI-readable JSON object:
+/// Serialize a `CameraTimeline` into a human/AI-readable JSON object.
 ///
-/// ```json
-/// {
-///   "camera_intro":    { "start_frame", "end_frame", "keyframes": [...] },
-///   "camera_orbit_start": { ... },
-///   "camera_orbit_end":   { ... },
-///   "camera_transition":  { ... },
-///   "camera_outro":       { ... },
-///   "animated": [[layer_index, start_frame, end_frame], ...],
-///   "final_end_frame": 320,
-///   "final_layer_range": [261, 320]
-/// }
-/// ```
-///
-/// The five phase slots carry their sparse keyframes so a reader can see
-/// exactly which keyframe belongs to which phase. `animated`,
-/// `final_end_frame`, and `final_layer_range` are internal fields marked
-/// `#[serde(skip)]` on the struct, so they are emitted here manually.
-fn camera_timeline_json(timeline: &CameraTimeline) -> serde_json::Value {
+/// Carries all five phase slots with their sparse keyframes plus the
+/// internal `animated` ranges, `final_end_frame`, and `final_layer_range`.
+/// The three internal fields are marked `#[serde(skip)]` on the struct,
+/// so they are emitted here manually.
+#[must_use]
+pub fn camera_timeline_json(timeline: &CameraTimeline) -> serde_json::Value {
     let animated: Vec<serde_json::Value> = timeline
         .animated
         .iter()
@@ -87,35 +83,99 @@ fn camera_timeline_json(timeline: &CameraTimeline) -> serde_json::Value {
     })
 }
 
+/// Classify a frame index into its owning camera phase slot. Returns the
+/// human-readable `CameraTimeline` phase name written into each
+/// `camera_keyframes` entry under the `camera_timeline` key.
+fn classify_phase_name(timeline: &CameraTimeline, frame_index: usize) -> &'static str {
+    match timeline.classify_frame_to_phase(frame_index) {
+        0 => "camera_intro",
+        1 => "camera_orbit_start",
+        2 => "camera_orbit_end",
+        3 => "camera_transition",
+        _ => "camera_outro",
+    }
+}
+
 /// Serialize the camera keyframes into a pretty-printed JSON document.
 ///
-/// Also emits a `three_d_layers` list — the authoritative set of layer
-/// names that MUST have `threeD` + `motionBlur` enabled so the 3D camera
-/// frames/spotlights the design. This centralizes the "which layers are 3D"
-/// decision in the animator crate (see `three_d_layer_names`).
+/// Each keyframe in `camera_keyframes` carries a `camera_timeline` label (one
+/// of `camera_intro`, `camera_orbit_start`, `camera_orbit_end`,
+/// `camera_transition`, `camera_outro`) so a reader can immediately see which
+/// `CameraTimeline` phase owns the keyframe. Also emits a `three_d_layers`
+/// list — the authoritative set of layer names that MUST have `threeD` +
+/// `motionBlur` enabled so the 3D camera frames/spotlights the design. This
+/// centralizes the "which layers are 3D" decision in the animator crate (see
+/// `three_d_layer_names`).
+///
+/// Key ordering within each keyframe object relies on the `serde_json`
+/// `preserve_order` feature; without it the map falls back to alphabetical
+/// ordering.
 pub fn camera_manifest_json(
     transforms: &[CameraTransformKeyframe],
     three_d_layers: &[String],
     timeline: Option<&CameraTimeline>,
 ) -> Result<String, AnimatorDomainError> {
-    let entries: Vec<serde_json::Value> = transforms.iter().map(keyframe_json).collect();
+    let entries: Vec<serde_json::Value> = transforms
+        .iter()
+        .map(|k| {
+            // Build the object in the exact intended order (requires the
+            // serde_json `preserve_order` feature so keys are NOT re-sorted
+            // alphabetically): frame, camera_timeline, camera_zoom,
+            // camera_pointofinterest, camera_position, camera_orientation.
+            let mut map = serde_json::Map::new();
+            map.insert("frame".to_owned(), serde_json::Value::from(k.frame_index));
+            if let Some(tl) = timeline {
+                map.insert(
+                    "camera_timeline".to_owned(),
+                    serde_json::Value::String(classify_phase_name(tl, k.frame_index).to_owned()),
+                );
+            }
+            map.insert(
+                "camera_zoom".to_owned(),
+                serde_json::Value::from(k.camera_zoom),
+            );
+            map.insert(
+                "camera_pointofinterest".to_owned(),
+                serde_json::json!({
+                    "x": k.camera_pointofinterest.x,
+                    "y": k.camera_pointofinterest.y,
+                    "z": k.camera_pointofinterest.z,
+                }),
+            );
+            map.insert(
+                "camera_position".to_owned(),
+                serde_json::json!({
+                    "x": k.camera_position.x,
+                    "y": k.camera_position.y,
+                    "z": k.camera_position.z,
+                }),
+            );
+            map.insert(
+                "camera_orientation".to_owned(),
+                serde_json::json!({
+                    "x": k.camera_orientation.x,
+                    "y": k.camera_orientation.y,
+                    "z": k.camera_orientation.z,
+                }),
+            );
+            serde_json::Value::Object(map)
+        })
+        .collect();
     let three_d_array: Vec<serde_json::Value> = three_d_layers
         .iter()
         .map(|s| serde_json::Value::String(s.clone()))
         .collect();
-    let mut map = serde_json::Map::new();
-    map.insert(
-        "camera_keyframes".to_owned(),
-        serde_json::Value::Array(entries),
-    );
-    if let Some(tl) = timeline {
-        map.insert("camera_timeline".to_owned(), camera_timeline_json(tl));
-    }
-    map.insert(
-        "three_d_layers".to_owned(),
-        serde_json::Value::Array(three_d_array),
-    );
-    serde_json::to_string_pretty(&serde_json::Value::Object(map)).map_err(|error| {
+    let value = serde_json::Value::Object(serde_json::Map::from_iter([
+        (
+            "camera_keyframes".to_owned(),
+            serde_json::Value::Array(entries),
+        ),
+        (
+            "three_d_layers".to_owned(),
+            serde_json::Value::Array(three_d_array),
+        ),
+    ]));
+    serde_json::to_string_pretty(&value).map_err(|error| {
         AnimatorDomainError::from(AnimatorManifestError::new(format!(
             "failed to serialize camera manifest: {error}"
         )))
