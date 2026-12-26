@@ -2,6 +2,8 @@
 //!
 //! Every test drives `handle_key`, `merge_job_rows`, `apply_job_progress`, or
 //! `apply_worker_report` directly: no terminal, no aggregate, no clock.
+#![allow(clippy::field_reassign_with_default)]
+#![allow(unused_must_use)]
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use psd_job::taxonomy_job_vo::{JobId, JobListItemVO, JobProgressVO, JobStatusVO, RenderFormatVO};

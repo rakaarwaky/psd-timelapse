@@ -71,18 +71,10 @@ impl ICompositorEffectcraftMaskRevealProtocol for CapabilitiesCompositorEffectcr
 
 // ─── Block 3: Module Helpers ────────────────────────────────────────────────
 
-/// Whether the sweep runs "forward" along the sweep axis — top→bottom for
-/// Vertical, left→right for Horizontal — derived from the motion keyframes'
-/// first and last positions. A reverse sweep runs bottom→top / right→left.
-pub(crate) fn sweep_runs_forward(sweep_axis: &SweepAxis, motion_kfs: &[MotionKeyframeVO]) -> bool {
-    match (motion_kfs.first(), motion_kfs.last()) {
-        (Some(first), Some(last)) => match sweep_axis {
-            SweepAxis::Vertical => last.y >= first.y,
-            SweepAxis::Horizontal => last.x >= first.x,
-        },
-        _ => true,
-    }
-}
+// `sweep_runs_forward` now lives in `utility_effectcraft_mask_reveal` so both
+// the utility layer and this capability can use it without a forbidden
+// capability→utility import cycle (AES201/AES205).
+pub(crate) use crate::utility_effectcraft_mask_reveal::sweep_runs_forward;
 
 impl CapabilitiesCompositorEffectcraftMaskReveal {
     /// Construct the capability.
