@@ -15,12 +15,14 @@ pub fn manifest_path_for(input_path: &str) -> String {
         .into_owned()
 }
 
-/// `.psd-timelapse-debug` next to the input PSD (same as `debug animator`).
+/// `.debug/<psd-stem>` at the process cwd (same as `debug animator` in the
+/// CLI), resolved to an absolute path so EffectCraft transports accept it.
 #[must_use]
 pub fn pipeline_work_dir(psd_path: &str) -> PathBuf {
-    Path::new(psd_path)
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."))
-        .join(".psd-timelapse-debug")
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let stem = Path::new(psd_path)
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "unknown".to_string());
+    cwd.join(".debug").join(stem)
 }

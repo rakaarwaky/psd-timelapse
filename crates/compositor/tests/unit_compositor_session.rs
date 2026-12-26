@@ -614,4 +614,26 @@ fn request_vo_with_effectcraft_transport_fake_drives_prepare_scene() {
         "Fake transport via CompositorRequestVO must persist .ecproj: {:?}",
         scene.ecproj_path
     );
+
+    // Flat work-dir layout invariant: prepare_scene writes all manifests
+    // (scripting, camera, brush, drag, animator) directly into the work dir
+    // and must never create a `manifest/` subdirectory. A nested
+    // `work_dir/manifest/` directory would break the single-level layout
+    // that downstream consumers (debug work dirs, render jobs) rely on.
+    let manifest_subdir = dir.path().join("manifest");
+    assert!(
+        !manifest_subdir.exists(),
+        "prepare_scene must not create a manifest/ subdirectory; layout must stay flat"
+    );
+    for name in [
+        "scripting-manifest.json",
+        "camera-manifest.json",
+        "brush-manifest.json",
+        "drag-manifest.json",
+    ] {
+        assert!(
+            dir.path().join(name).is_file(),
+            "prepare_scene must write {name} flat into the work dir"
+        );
+    }
 }
