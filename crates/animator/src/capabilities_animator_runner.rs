@@ -133,7 +133,6 @@ impl IAnimatorProtocol for AnimatorCapability {
         let camera_build = self
             .camera_projection
             .build_camera_manifest(manifest, &layers_keyframes)?;
-
         // Brush / drag manifest concerns: fully delegated to the path capabilities.
         // The runner does NOT know which layers participate in
         // `brush-manifest.json` / `drag-manifest.json` nor the per-layer

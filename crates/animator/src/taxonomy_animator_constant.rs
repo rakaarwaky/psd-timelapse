@@ -66,3 +66,25 @@ pub const OUTRO_CAMERA_RESIDUAL_ZOOM: f32 = 0.035;
 pub const OUTRO_CAMERA_DRIFT_MAX: f32 = 24.0;
 /// Camera follow-through lag in frames.
 pub const CAMERA_FOLLOW_THROUGH_FRAMES: usize = 3;
+/// Per-layer zoom base for the tracking focus distance.
+pub const CAMERA_ZOOM_BASE: f32 = 2.5;
+/// Relative-size reference feeding the per-layer zoom gain.
+pub const CAMERA_ZOOM_REL_SIZE_REF: f32 = 0.5;
+/// Span of the relative-size zoom gain.
+pub const CAMERA_ZOOM_REL_SIZE_SPAN: f32 = 0.7;
+/// Outro drift gain applied to the scene-centre offset (x).
+pub const OUTRO_DRIFT_GAIN_X: f32 = 0.06;
+/// Outro drift gain applied to the scene-centre offset (y).
+pub const OUTRO_DRIFT_GAIN_Y: f32 = 0.04;
+/// Fallback nudge multiplier of the drift cap (x).
+pub const OUTRO_DRIFT_FALLBACK_RATIO_X: f32 = 0.35;
+/// Fallback nudge multiplier of the drift cap (y).
+pub const OUTRO_DRIFT_FALLBACK_RATIO_Y: f32 = 0.2;
+/// Critically-damped spring response used for intro/transition blends.
+pub const SPRING_RESPONSE: f32 = 6.0;
+/// Named transition window (frames) passed into layer-transition blending.
+pub const TRANSITION_FRAME_SPAN: usize = 15;
+/// Extra frames added to the transition span before clamping.
+pub const TRANSITION_EXTRA_FRAMES: usize = 9;
+/// Minimum directed transition window (frames).
+pub const TRANSITION_MIN_FRAMES: usize = 12;
