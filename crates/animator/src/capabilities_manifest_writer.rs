@@ -170,6 +170,7 @@ impl IManifestWriterProtocol for ManifestWriter {
         let json = crate::utility_manifest_writer_shared::camera_manifest_json(
             transforms,
             &three_d_layers,
+            manifest.camera_timeline.as_ref(),
         )?;
         write_sub_manifest(&file_path, &json, "camera")
     }

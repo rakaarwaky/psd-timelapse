@@ -264,6 +264,11 @@ pub struct AnimatorManifestVO {
     #[serde(default, skip_serializing)]
     pub camera_transform_keyframes:
         Option<Vec<crate::taxonomy_animator_camera_vo::CameraTransformKeyframe>>,
+    /// Full `CameraTimeline` (5 phases + animated ranges) written to the
+    /// standalone camera-manifest.json alongside the flat keyframe list,
+    /// making the document human/AI-readable.
+    #[serde(default, skip_serializing)]
+    pub camera_timeline: Option<crate::taxonomy_animator_camera_vo::CameraTimeline>,
 }
 
 impl AnimatorManifestVO {
@@ -281,6 +286,7 @@ impl AnimatorManifestVO {
             layers,
             camera_framing_config: None,
             camera_transform_keyframes: None,
+            camera_timeline: None,
         }
     }
 
@@ -307,6 +313,19 @@ impl AnimatorManifestVO {
     ) -> Self {
         Self {
             camera_transform_keyframes: keyframes,
+            ..self
+        }
+    }
+
+    /// Set the full `CameraTimeline` (phases + animated ranges) written to
+    /// the standalone camera manifest alongside the flat keyframe list.
+    #[must_use]
+    pub fn with_camera_timeline(
+        self,
+        timeline: Option<crate::taxonomy_animator_camera_vo::CameraTimeline>,
+    ) -> Self {
+        Self {
+            camera_timeline: timeline,
             ..self
         }
     }

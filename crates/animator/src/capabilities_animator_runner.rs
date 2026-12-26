@@ -229,6 +229,12 @@ impl IAnimatorProtocol for AnimatorCapability {
             camera_transform_keyframes.push(transform);
         }
 
+        // Populate the per-phase slots so the camera manifest JSON carries
+        // the full `CameraTimeline` structure (5 phases + animated ranges)
+        // alongside the flat keyframe list, making it human/AI-readable.
+        let mut populated = timeline.clone();
+        populated.populate_phases(&camera_transform_keyframes);
+
         Ok(AnimatorManifestVO::new(
             manifest.total_frames,
             manifest.fps,
@@ -236,7 +242,8 @@ impl IAnimatorProtocol for AnimatorCapability {
             layers_keyframes,
         )
         .with_camera(Some(framing))
-        .with_camera_transform_keyframes(Some(camera_transform_keyframes)))
+        .with_camera_transform_keyframes(Some(camera_transform_keyframes))
+        .with_camera_timeline(Some(populated)))
     }
 
     fn orchestrate(
