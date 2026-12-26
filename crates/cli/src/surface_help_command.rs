@@ -8,7 +8,7 @@ pub fn run_help() -> i32 {
     eprintln!(concat!(
         "usage: psd-timelapse <command> [options]\n\n",
         "commands:\n",
-        "  job <run|render|list|status|cancel>    job management (render supports --format mp4|png-sequence)\n",
+        "  job <run|render|list|status|cancel>    job management (render supports --format mp4|png-sequence or --frame N)\n",
         "  init                                   prepare workspace (.gitignore + .psd symlink)\n",
         "  tui                                    interactive screen for jobs, pipeline, and workspace\n",
         "  debug scripting  <input.psd>           run scripting stage (manifest)\n",

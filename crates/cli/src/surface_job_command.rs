@@ -130,7 +130,7 @@ pub fn run_job(args: &[String]) -> i32 {
                 }
 
                 // Proceed with the original render request.
-                let render_request = JobRequestVO::render(job_id, format);
+                let render_request = JobRequestVO::render(job_id, format).with_frame(request.frame);
                 match aggregate.execute(render_request) {
                     Ok(response) => {
                         render_response(response);
@@ -231,6 +231,7 @@ enum JobVerb {
     Render {
         job_id: JobId,
         format: Option<String>,
+        frame: Option<u32>,
     },
     List,
     Status {
@@ -246,7 +247,11 @@ impl JobVerb {
     fn to_request(&self) -> Result<JobRequestVO, CliError> {
         Ok(match self {
             Self::Run { input_path } => JobRequestVO::run(input_path.clone()),
-            Self::Render { job_id, format } => JobRequestVO::render(*job_id, format.clone()),
+            Self::Render {
+                job_id,
+                format,
+                frame,
+            } => JobRequestVO::render(*job_id, format.clone()).with_frame(*frame),
             Self::List => JobRequestVO::list(),
             Self::Status { job_id } => JobRequestVO::status(*job_id),
             Self::Cancel { job_id } => JobRequestVO::cancel(*job_id),
@@ -298,12 +303,14 @@ pub fn parse_job_args(args: &[&str]) -> Result<JobRequestVO, CliError> {
     verb.to_request()
 }
 
-/// Parse `job render <job_id> [--format mp4|png-sequence]` arguments.
+/// Parse `job render <job_id> [--format mp4|png-sequence] [--frame N]` arguments.
 ///
-/// Duplicate `--format` flags are rejected.
+/// `--frame` renders a single frame as a PNG image (forces PNG format).
+/// Duplicate `--format` or `--frame` flags are rejected.
 fn parse_render_args(rest: &[&str]) -> Result<JobVerb, CliError> {
     let mut raw_job_id: Option<&str> = None;
     let mut format: Option<String> = None;
+    let mut frame: Option<u32> = None;
     let mut i = 0;
     while i < rest.len() {
         let arg = rest[i];
@@ -331,6 +338,28 @@ fn parse_render_args(rest: &[&str]) -> Result<JobVerb, CliError> {
             }
             format = Some(val.to_string());
             i += 1;
+        } else if let Some(val) = arg.strip_prefix("--frame=") {
+            if val.is_empty() {
+                return Err(missing_frame_value());
+            }
+            if frame.is_some() {
+                return Err(CliError::InvalidArgument(ErrorMessage::new(
+                    "duplicate --frame flag for `job render`",
+                )));
+            }
+            frame = Some(parse_frame_value(val)?);
+        } else if arg == "--frame" {
+            let val = rest.get(i + 1).copied().ok_or_else(missing_frame_value)?;
+            if val.starts_with('-') {
+                return Err(missing_frame_value());
+            }
+            if frame.is_some() {
+                return Err(CliError::InvalidArgument(ErrorMessage::new(
+                    "duplicate --frame flag for `job render`",
+                )));
+            }
+            frame = Some(parse_frame_value(val)?);
+            i += 1;
         } else if arg.starts_with('-') {
             return Err(CliError::InvalidArgument(ErrorMessage::new(format!(
                 "unknown flag for `job render`: {arg}"
@@ -345,7 +374,27 @@ fn parse_render_args(rest: &[&str]) -> Result<JobVerb, CliError> {
         i += 1;
     }
     let job_id = parse_job_id(raw_job_id.as_ref())?;
-    Ok(JobVerb::Render { job_id, format })
+    Ok(JobVerb::Render {
+        job_id,
+        format,
+        frame,
+    })
+}
+
+/// Build the `CliError` for a missing `--frame` value.
+fn missing_frame_value() -> CliError {
+    CliError::InvalidArgument(ErrorMessage::new(
+        "missing value for --frame (expected non-negative integer)",
+    ))
+}
+
+/// Parse a `--frame` value as a `u32` frame index.
+fn parse_frame_value(raw: &str) -> Result<u32, CliError> {
+    raw.parse::<u32>().map_err(|_| {
+        CliError::InvalidArgument(ErrorMessage::new(format!(
+            "invalid --frame value '{raw}' (expected non-negative integer)",
+        )))
+    })
 }
 
 /// Build the `CliError` for a missing `--format` value.

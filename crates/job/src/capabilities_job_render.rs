@@ -37,13 +37,17 @@ impl IJobRenderProtocol for CapabilitiesJobRender {
     /// Render the queued job identified by `job_id` using `effectcraft-cli`
     /// with an optional format override (`"mp4"` or `"png-sequence"`), falling
     /// back to the configured `video_format` when `format` is `None`.
+    ///
+    /// When `frame` is `Some(n)`, only frame `n` is rendered as a PNG image,
+    /// forcing PNG format regardless of `format` or `video_format`.
     fn render_job(
         &self,
         registry: &JobRegistry,
         job_id: JobId,
         format: Option<&str>,
+        frame: Option<u32>,
     ) -> Result<JobRunVO, JobError> {
-        self.render_with_executable(registry, job_id, "effectcraft-cli", format)
+        self.render_with_executable(registry, job_id, "effectcraft-cli", format, frame)
     }
 }
 
@@ -90,6 +94,7 @@ impl CapabilitiesJobRender {
         job_id: JobId,
         executable: &str,
         format: Option<&str>,
+        frame: Option<u32>,
     ) -> Result<JobRunVO, JobError> {
         let run = registry
             .get(&job_id)
@@ -102,7 +107,13 @@ impl CapabilitiesJobRender {
             )));
         }
 
-        let raw_format = format.or(self.video_format.as_deref()).unwrap_or("mp4");
+        // A single-frame render (`--frame N`) is a PNG image: force the
+        // PNG sequence format regardless of the requested/configured format.
+        let raw_format = if frame.is_some() {
+            "png-sequence"
+        } else {
+            format.or(self.video_format.as_deref()).unwrap_or("mp4")
+        };
         let render_format = RenderFormatVO::parse(raw_format)?;
 
         let output_path = Path::new(&run.output_path.0);
@@ -162,14 +173,15 @@ impl CapabilitiesJobRender {
             return Err(job_err);
         }
 
-        match self.invoke_effectcraft_render(
+        match self.invoke_effectcraft_render(&RenderInvocation {
             registry,
             job_id,
-            &ecproj_path,
-            &out_arg,
-            render_format,
+            ecproj_path: &ecproj_path,
+            out_arg: &out_arg,
+            render_format: &render_format,
+            frame,
             executable,
-        ) {
+        }) {
             Ok(()) => {
                 let completion_output = frames_dir
                     .as_ref()
@@ -218,15 +230,15 @@ impl CapabilitiesJobRender {
         }
     }
 
-    fn invoke_effectcraft_render(
-        &self,
-        registry: &JobRegistry,
-        job_id: JobId,
-        ecproj_path: &Path,
-        out_arg: &Path,
-        render_format: RenderFormatVO,
-        executable: &str,
-    ) -> Result<(), JobError> {
+    fn invoke_effectcraft_render(&self, invocation: &RenderInvocation) -> Result<(), JobError> {
+        let registry = invocation.registry;
+        let job_id = invocation.job_id;
+        let ecproj_path = invocation.ecproj_path;
+        let out_arg = invocation.out_arg;
+        let render_format = invocation.render_format;
+        let frame = invocation.frame;
+        let executable = invocation.executable;
+
         let interrupted = Arc::new(AtomicBool::new(false));
         let _signal_guard = SignalGuard::register(Arc::clone(&interrupted));
 
@@ -234,15 +246,24 @@ impl CapabilitiesJobRender {
             return Err(JobError::new("render interrupted by signal".to_owned()));
         }
 
-        let mut child = Command::new(executable)
-            .arg("--project")
+        let mut cmd = Command::new(executable);
+        cmd.arg("--project")
             .arg(ecproj_path)
             .arg("render")
             .arg("--out")
             .arg(out_arg)
             .arg("--format")
-            .arg(render_format.effectcraft_format())
-            .arg("--progress")
+            .arg(render_format.effectcraft_format());
+        // A single-frame render limits the encoder to just frame `n`.
+        if let Some(n) = frame {
+            cmd.arg("--start")
+                .arg(n.to_string())
+                .arg("--end")
+                .arg(n.to_string());
+        }
+        cmd.arg("--progress");
+
+        let mut child = cmd
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
@@ -367,6 +388,19 @@ fn terminate_and_reap_child(child: &mut std::process::Child) {
     }
     let _ = child.kill();
     let _ = child.wait();
+}
+
+/// Parameters for a single `effectcraft-cli` render invocation; bundles the
+/// path, format and job context passed to `invoke_effectcraft_render`.
+#[derive(Debug)]
+struct RenderInvocation<'a> {
+    registry: &'a JobRegistry,
+    job_id: JobId,
+    ecproj_path: &'a Path,
+    out_arg: &'a Path,
+    render_format: &'a RenderFormatVO,
+    frame: Option<u32>,
+    executable: &'a str,
 }
 
 /// RAII guard that unregisters `SIGINT`/`SIGTERM` flag handlers on drop.
