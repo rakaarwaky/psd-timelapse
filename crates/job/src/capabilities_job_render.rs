@@ -173,15 +173,15 @@ impl CapabilitiesJobRender {
             return Err(job_err);
         }
 
-        match self.invoke_effectcraft_render(
+        match self.invoke_effectcraft_render(&RenderInvocation {
             registry,
             job_id,
-            &ecproj_path,
-            &out_arg,
-            render_format,
+            ecproj_path: &ecproj_path,
+            out_arg: &out_arg,
+            render_format: &render_format,
             frame,
             executable,
-        ) {
+        }) {
             Ok(()) => {
                 let completion_output = frames_dir
                     .as_ref()
@@ -230,17 +230,15 @@ impl CapabilitiesJobRender {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn invoke_effectcraft_render(
-        &self,
-        registry: &JobRegistry,
-        job_id: JobId,
-        ecproj_path: &Path,
-        out_arg: &Path,
-        render_format: RenderFormatVO,
-        frame: Option<u32>,
-        executable: &str,
-    ) -> Result<(), JobError> {
+    fn invoke_effectcraft_render(&self, invocation: &RenderInvocation) -> Result<(), JobError> {
+        let registry = invocation.registry;
+        let job_id = invocation.job_id;
+        let ecproj_path = invocation.ecproj_path;
+        let out_arg = invocation.out_arg;
+        let render_format = invocation.render_format;
+        let frame = invocation.frame;
+        let executable = invocation.executable;
+
         let interrupted = Arc::new(AtomicBool::new(false));
         let _signal_guard = SignalGuard::register(Arc::clone(&interrupted));
 
@@ -390,6 +388,19 @@ fn terminate_and_reap_child(child: &mut std::process::Child) {
     }
     let _ = child.kill();
     let _ = child.wait();
+}
+
+/// Parameters for a single `effectcraft-cli` render invocation; bundles the
+/// path, format and job context passed to `invoke_effectcraft_render`.
+#[derive(Debug)]
+struct RenderInvocation<'a> {
+    registry: &'a JobRegistry,
+    job_id: JobId,
+    ecproj_path: &'a Path,
+    out_arg: &'a Path,
+    render_format: &'a RenderFormatVO,
+    frame: Option<u32>,
+    executable: &'a str,
 }
 
 /// RAII guard that unregisters `SIGINT`/`SIGTERM` flag handlers on drop.
