@@ -84,7 +84,7 @@ worktrees/
 .coverage
 
 # Local debug-flow artifacts (psd debug subcommands write these next to the PSD)
-.psd-timelapse-debug/
+.debug/
 *.manifest.json
 
 # execute-plan skill scratch artifacts (should live under ~/.agents/develop/, never in repo)

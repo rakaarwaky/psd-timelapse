@@ -137,10 +137,10 @@ fn pipeline_paths_mirror_the_debug_verbs() {
     );
     assert_eq!(
         pipeline_work_dir("fixtures/a.psd"),
-        std::path::PathBuf::from("fixtures/.psd-timelapse-debug")
+        std::path::PathBuf::from("fixtures/.debug")
     );
     assert_eq!(
         pipeline_work_dir("a.psd"),
-        std::path::PathBuf::from("./.psd-timelapse-debug")
+        std::path::PathBuf::from("./.debug")
     );
 }

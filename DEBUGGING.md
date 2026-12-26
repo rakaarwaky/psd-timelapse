@@ -11,7 +11,7 @@ All diagnostic features are executed using the `psd-timelapse` CLI's `debug` sub
 | Command | Primary Function |
 |---|---|
 | `psd-timelapse debug scripting <file.psd>` | Runs the Scripting stage, writes `<stem>.manifest.json` next to the PSD. |
-| `psd-timelapse debug animator <file.psd>` | Runs Scripting + Animator sequentially; writes animator, camera, brush, and drag manifests into a `.psd-timelapse-debug` directory. |
+| `psd-timelapse debug animator <file.psd>` | Runs Scripting + Animator sequentially; writes animator, camera, brush, and drag manifests into a `.debug` directory. |
 | `psd-timelapse debug compositor <file.psd>` | Runs Scripting + Animator + Compositor sequentially; produces an EffectCraft `.ecproj` file. |
 
 ---
@@ -34,7 +34,7 @@ debug [scripting]: manifest written to /path/to/fixtures/fixture-simple.manifest
 
 ### `debug animator <input.psd>`
 
-Runs Scripting + Animator. Writes four manifest files into a `.psd-timelapse-debug` directory next to the PSD:
+Runs Scripting + Animator. Writes four manifest files into a `.debug` directory next to the PSD:
 
 - `animator-manifest.json`
 - `camera-manifest.json`
@@ -56,7 +56,7 @@ psd-timelapse debug compositor fixtures/fixture-simple.psd
 **Example output:**
 ```text
 debug [compositor]: generating EffectCraft .ecproj for fixtures/fixture-simple.psd
-debug [compositor]: .ecproj written to /path/to/fixtures/.psd-timelapse-debug/scene.ecproj
+debug [compositor]: .ecproj written to /path/to/fixtures/.debug/scene.ecproj
 ```
 
 ---
