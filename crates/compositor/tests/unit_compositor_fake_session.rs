@@ -286,3 +286,103 @@ fn fake_import_cursor_overlay_imports_cursor_and_adds_layer() {
         .expect("added_layers list");
     assert_eq!(added_layers.len(), 1);
 }
+
+// PR3: fake `layer.setSwitch` handler accepts both param shapes and records
+// which was used; a target-less call is recorded as `missing`, not a no-op.
+#[test]
+fn fake_layer_set_switch_accepts_plural_and_singular_shapes() {
+    let mut session = fake_session();
+
+    // Plural shape (documented/engine-internal form).
+    let plural = session
+        .exec(
+            "layer.setSwitch",
+            json!({"layers": [7], "switch": "threeD", "value": true}),
+        )
+        .unwrap();
+    assert_eq!(
+        plural.get("shape"),
+        Some(&json!("layers")),
+        "plural `layers` array must be recognised"
+    );
+
+    // Legacy singular shape (still accepted, as the engine resolves it too).
+    let singular = session
+        .exec(
+            "layer.setSwitch",
+            json!({"layer": 7, "switch": "motionBlur", "value": true}),
+        )
+        .unwrap();
+    assert_eq!(
+        singular.get("shape"),
+        Some(&json!("layer")),
+        "legacy singular `layer` must be recognised"
+    );
+
+    // Both calls are recorded so a shape regression is visible in state.
+    let info = session.info().unwrap();
+    let calls = info
+        .get("switch_calls")
+        .and_then(Value::as_array)
+        .expect("switch_calls recorded");
+    assert_eq!(calls.len(), 2);
+    assert_eq!(calls[0].get("shape"), Some(&json!("layers")));
+    assert_eq!(calls[0].get("layers"), Some(&json!([7])));
+    assert_eq!(calls[0].get("switch"), Some(&json!("threeD")));
+    assert_eq!(calls[0].get("value"), Some(&json!(true)));
+    assert_eq!(calls[1].get("shape"), Some(&json!("layer")));
+    assert_eq!(calls[1].get("layer"), Some(&json!(7)));
+    assert_eq!(calls[1].get("switch"), Some(&json!("motionBlur")));
+    assert_eq!(calls[1].get("value"), Some(&json!(true)));
+
+    // A call with neither shape is recorded as `missing`, not silently OK.
+    let missing = session
+        .exec("layer.setSwitch", json!({"switch": "threeD"}))
+        .unwrap();
+    assert_eq!(
+        missing.get("shape"),
+        Some(&json!("missing")),
+        "a target-less setSwitch must be visible, not a no-op"
+    );
+    // Independent snapshot (the calls list kept growing after the first read).
+    let info2 = session.info().unwrap();
+    let calls = info2.get("switch_calls").and_then(Value::as_array).unwrap();
+    assert_eq!(calls.len(), 3);
+    assert_eq!(calls[2].get("shape"), Some(&json!("missing")));
+    assert_eq!(calls[2].get("switch"), Some(&json!("threeD")));
+    // Absent `value` records as Null in the fake — the regression marker is
+    // the `missing` shape, not the value.
+    assert_eq!(calls[2].get("value"), Some(&Value::Null));
+}
+
+// PR3 pin: `layer.rename` is intentionally best-effort in the session
+// import path — a failing rename is logged, not propagated, so the import
+// completes even when the rename step errors. If the rename becomes a
+// conscious propagation change, update this test too.
+#[test]
+fn fake_rename_is_best_effort_in_overlay_import_path() {
+    let mut session = fake_session();
+    session.exec("comp.new", json!({ "name": "main" })).unwrap();
+
+    // Drive the production control flow: `import_cursor_overlay` (which
+    // resolves the cursor asset from the fixtures dir) into `import_overlay_asset`,
+    // with the fake's `layer.rename` armed to fail once
+    // (`arm_fake_rename_failure`). The import must still complete — the
+    // best-effort branch logs a warn and continues instead of aborting.
+    session.arm_fake_rename_failure();
+    let layer_id = session
+        .import_cursor_overlay()
+        .expect("import completes even though the rename step failed");
+    assert!(!layer_id.value.is_empty());
+
+    // All preceding state survived the failed rename step.
+    let info = session.info().unwrap();
+    let added_layers = info
+        .get("added_layers")
+        .and_then(Value::as_array)
+        .expect("added_layers list");
+    assert_eq!(added_layers.len(), 1);
+    // The fake recorded the rename failure, so the warn branch (not the
+    // success path) is the one that ran.
+    assert_eq!(info.get("last_rename_failed"), Some(&json!(true)));
+}
