@@ -31,7 +31,9 @@ Older releases are available as git tags.
 - Removed the dead camera capability (`CapabilitiesCompositorEffectcraftCamera`); named-layer
   camera targeting is no longer supported — the live path targets the `Main Camera` layer
   created by `layer.newCamera` only. Malformed camera manifests now warn and skip instead of
-  failing the run.
+  failing the run. An out-of-range `camera_zoom` (outside the animator's
+  `CAMERA_ZOOM_MIN`..=`CAMERA_ZOOM_MAX` clamp range) now logs a warning instead of a magic
+  0.1..=10 threshold.
 
 ## [1.13.0] - 2026-12-25
 

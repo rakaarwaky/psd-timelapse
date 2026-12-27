@@ -241,7 +241,7 @@
 
 - A missing or empty camera manifest is a no-op.
 - Omitted `camera_orientation` axes default to 0.0.
-- Out-of-range `camera_zoom` (< 0.1 or > 10) logs a warning.
+- Out-of-range `camera_zoom` (outside the animator's `CAMERA_ZOOM_MIN`..=`CAMERA_ZOOM_MAX` clamp range, 1.0..=3.2) logs a warning.
 
 #### Technical Specification
 

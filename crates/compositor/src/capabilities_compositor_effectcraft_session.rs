@@ -682,7 +682,20 @@ impl EffectcraftSession {
                 );
                 json!({"result": {"id": camera_id}})
             }
-            "layer.setSwitch" | "layer.rename" => json!({"ok": true}),
+            "layer.setSwitch" => {
+                let switch = params.get("switch").cloned().unwrap_or(Value::Null);
+                let value = params.get("value").cloned().unwrap_or(Value::Null);
+                self.push_list_entry(
+                    "switches",
+                    json!({
+                        "layer": params.get("layer").cloned().unwrap_or(Value::Null),
+                        "switch": switch,
+                        "value": value,
+                    }),
+                );
+                json!({"ok": true})
+            }
+            "layer.rename" => json!({"ok": true}),
             "layer.timing" => {
                 self.push_list_entry("timings", params);
                 json!({"ok": true})

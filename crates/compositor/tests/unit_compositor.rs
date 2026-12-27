@@ -370,6 +370,14 @@ fn session_apply_camera_manifest_maps_coordinates_and_zoom() {
                     "camera_position": {"x": 0.0, "y": 0.0, "z": -500.0},
                     "camera_orientation": {},
                     "camera_zoom": 0.0
+                },
+                {
+                    "frame": 60,
+                    "camera_zoom": 11.0
+                },
+                {
+                    "frame": 90,
+                    "camera_zoom": 0.05
                 }
             ]
         }))
@@ -419,11 +427,15 @@ fn session_apply_camera_manifest_maps_coordinates_and_zoom() {
         Some(&json!([0.0, 0.0, 0.0]))
     );
 
-    // camera_zoom 0.0 produces a 0.0 keyframe value.
+    // camera_zoom 0.0 produces a 0.0 keyframe value; out-of-range zoom
+    // (11.0 > CAMERA_ZOOM_MAX, 0.05 < CAMERA_ZOOM_MIN) warns but is
+    // written verbatim — the guard never clamps or skips a keyframe.
     let zoom_calls = find("cameraOptions/zoom");
-    assert_eq!(zoom_calls.len(), 2);
+    assert_eq!(zoom_calls.len(), 4);
     assert_eq!(zoom_calls[0].1.get("value"), Some(&json!(1800.0)));
     assert_eq!(zoom_calls[1].1.get("value"), Some(&json!(0.0)));
+    assert_eq!(zoom_calls[2].1.get("value"), Some(&json!(16500.0)));
+    assert_eq!(zoom_calls[3].1.get("value"), Some(&json!(75.0)));
 }
 
 #[test]

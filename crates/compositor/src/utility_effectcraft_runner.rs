@@ -6,6 +6,7 @@
 use crate::taxonomy_compositor_constant::{BRUSH_ASSET_SIZE_PX, COMP_CENTER_X, COMP_CENTER_Y};
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{BrushKeyframeOp, BrushLayerManifest};
+use psd_animator::{CAMERA_ZOOM_MAX, CAMERA_ZOOM_MIN};
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -264,11 +265,15 @@ pub fn session_apply_camera_manifest(
         );
         return Ok(());
     };
-    let entries = value.get("camera_keyframes").and_then(|v| v.as_array());
-    if entries.is_none_or(Vec::is_empty) {
+    let Some(entries) = value.get("camera_keyframes").and_then(|v| v.as_array()) else {
+        tracing::warn!(
+            "camera_keyframes array not found in {camera_manifest_path:?}; skipping camera keyframes"
+        );
+        return Ok(());
+    };
+    if entries.is_empty() {
         return Ok(());
     }
-    let entries = entries.expect("entries is Some after the is_none_or check above");
     let cam_res = session.exec(
         "layer.newCamera",
         json!({"name": "Main Camera", "preset": "50mm"}),
@@ -312,9 +317,14 @@ pub fn session_apply_camera_manifest(
         }
         if let Some(zoom) = entry.get("camera_zoom").and_then(|v| v.as_f64()) {
             // 1500.0 = 50mm baseline at 1080 px comp width; camera_zoom is a multiplier over it.
-            if zoom < 0.1 || zoom > 10.0 {
+            // Warn-only when the multiplier leaves the animator's own clamp range
+            // (CAMERA_ZOOM_MIN..=CAMERA_ZOOM_MAX): a hand-written manifest could
+            // carry an out-of-range value, but the keyframe is written verbatim.
+            let zoom_min = f64::from(CAMERA_ZOOM_MIN);
+            let zoom_max = f64::from(CAMERA_ZOOM_MAX);
+            if zoom < zoom_min || zoom > zoom_max {
                 tracing::warn!(
-                    "camera_zoom {zoom} is outside the sensible 0.1..=10 range; camera framing may be off"
+                    "camera_zoom {zoom} is outside the animator's {zoom_min}..={zoom_max} clamp range; camera framing may be off"
                 );
             }
             session_apply_scalar_keyframe(

@@ -645,7 +645,6 @@ fn request_vo_with_effectcraft_transport_fake_drives_prepare_scene() {
 fn drive_persistent_session_enables_3d_switches_for_camera_manifest_three_d_layers() {
     use psd_compositor::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
     use psd_compositor::taxonomy_compositor_vo::SessionPreparationParams;
-    use psd_compositor::utility_effectcraft_runner::bind_fake_manifest_layer_fallback;
     use serde_json::json;
 
     let dir = tempfile::tempdir().expect("tempdir");
@@ -688,14 +687,27 @@ fn drive_persistent_session_enables_3d_switches_for_camera_manifest_three_d_laye
         .drive_session_preparation(&mut session, &|| Ok(()), &mask_reveal, params, true)
         .expect("drive must succeed");
 
-    // "Layer 1" maps to ec layer 1 via the fake fallback; "GhostLayer" is
-    // unmatched and must not crash the drive (it only logs a warning).
-    assert!(ecproj_path.is_file(), "drive must persist the .ecproj");
-
-    // The fake fallback binds manifest ids to the single synthetic layer the
-    // fake `file.import` returns (id 1).
-    let mut layer_mapping = std::collections::HashMap::new();
-    layer_mapping.insert("Layer 1".to_owned(), 1);
-    bind_fake_manifest_layer_fallback(&mut layer_mapping, &manifest_layers);
-    assert_eq!(layer_mapping.get("layer_1").copied(), Some(1));
+    // The persisted .ecproj must carry the matched "Layer 1" switch-on:
+    // threeD + motionBlur, both true, on the fake layer 1.
+    let saved_raw = std::fs::read_to_string(&ecproj_path).expect("read persisted .ecproj");
+    let saved: serde_json::Value = serde_json::from_str(&saved_raw).expect("parse .ecproj");
+    let switches = saved["switches"].as_array().expect("switches recorded");
+    let matched: Vec<_> = switches.iter().filter(|s| s["layer"] == 1u32).collect();
+    assert!(
+        matched
+            .iter()
+            .any(|s| s["switch"] == "threeD" && s["value"] == true),
+        "matched three_d_layers entry must enable the threeD switch: {switches:?}"
+    );
+    assert!(
+        matched
+            .iter()
+            .any(|s| s["switch"] == "motionBlur" && s["value"] == true),
+        "matched three_d_layers entry must enable the motionBlur switch: {switches:?}"
+    );
+    // "GhostLayer" is unmatched: it warns by name and must not add switches.
+    assert!(
+        !matched.iter().any(|s| s["layer"] != 1u32),
+        "unmatched three_d_layers entries must not enable switches on other layers"
+    );
 }

@@ -330,7 +330,7 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
                     }
                     None => {
                         tracing::warn!(
-                            "three_d_layers entry '{name}' does not match any imported layer; 3D switches not enabled for it"
+                            "three_d_layers entry '{name}' does not match any imported layer (manifest: {camera_manifest_path:?}); 3D switches not enabled for it"
                         );
                     }
                 }
