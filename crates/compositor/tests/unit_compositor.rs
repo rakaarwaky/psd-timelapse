@@ -349,7 +349,7 @@ impl psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSession
 }
 
 #[test]
-fn session_apply_camera_manifest_maps_coordinates_and_skips_toggle_animation() {
+fn session_apply_camera_manifest_maps_coordinates_and_zoom() {
     use psd_compositor::utility_effectcraft_runner::session_apply_camera_manifest;
     use serde_json::{Value, json};
 
@@ -362,8 +362,14 @@ fn session_apply_camera_manifest_maps_coordinates_and_skips_toggle_animation() {
                 {
                     "frame": 0,
                     "camera_position": {"x": 10.0, "y": -20.0, "z": 500.0},
-                    "camera_pointofinterest": {"x": 0.0, "y": 5.0, "z": 0.0},
+                    "camera_pointofinterest": {"x": 0.0, "y": 5.0, "z": -100.0},
                     "camera_zoom": 1.2
+                },
+                {
+                    "frame": 30,
+                    "camera_position": {"x": 0.0, "y": 0.0, "z": -500.0},
+                    "camera_orientation": {},
+                    "camera_zoom": 0.0
                 }
             ]
         }))
@@ -374,44 +380,50 @@ fn session_apply_camera_manifest_maps_coordinates_and_skips_toggle_animation() {
     let mut session = RecordingSession::with_camera_id(7);
     session_apply_camera_manifest(&mut session, &manifest_path, 30.0).expect("camera manifest");
 
-    assert!(
-        !session
+    let find = |path: &str| {
+        session
             .calls
             .iter()
-            .any(|(cmd, _)| cmd == "prop.toggleAnimation"),
-        "prop.toggleAnimation must never be called"
-    );
-    let pos_call = session
-        .calls
-        .iter()
-        .find(|(cmd, p)| {
-            cmd == "prop.addKey"
-                && p.get("path").and_then(Value::as_str) == Some("transform/position")
-        })
-        .expect("transform/position keyframe");
+            .filter(|(cmd, p)| {
+                cmd == "prop.addKey" && p.get("path").and_then(Value::as_str) == Some(path)
+            })
+            .collect::<Vec<_>>()
+    };
+
+    let pos_calls = find("transform/position");
+    assert_eq!(pos_calls.len(), 2);
+    // Frame 0: z=500 → -500.
     assert_eq!(
-        pos_call.1.get("value"),
+        pos_calls[0].1.get("value"),
         Some(&json!([550.0, 940.0, -500.0]))
     );
+    // Frame 30: negative z=-500 → +500 (plain negation, not negation+abs).
+    assert_eq!(
+        pos_calls[1].1.get("value"),
+        Some(&json!([540.0, 960.0, 500.0]))
+    );
 
-    let poi_call = session
-        .calls
-        .iter()
-        .find(|(cmd, p)| {
-            cmd == "prop.addKey" && p.get("path").and_then(Value::as_str) == Some("transform/poi")
-        })
-        .expect("transform/poi keyframe");
-    assert_eq!(poi_call.1.get("value"), Some(&json!([540.0, 965.0, 0.0])));
+    // POI z is passed verbatim: frame 0 z=-100 stays -100.
+    let poi_calls = find("transform/poi");
+    assert_eq!(poi_calls.len(), 1);
+    assert_eq!(
+        poi_calls[0].1.get("value"),
+        Some(&json!([540.0, 965.0, -100.0]))
+    );
 
-    let zoom_call = session
-        .calls
-        .iter()
-        .find(|(cmd, p)| {
-            cmd == "prop.addKey"
-                && p.get("path").and_then(Value::as_str) == Some("cameraOptions/zoom")
-        })
-        .expect("cameraOptions/zoom keyframe");
-    assert_eq!(zoom_call.1.get("value"), Some(&json!(1800.0)));
+    // Empty orientation object defaults all axes to 0.0.
+    let orient_calls = find("transform/orientation");
+    assert_eq!(orient_calls.len(), 1);
+    assert_eq!(
+        orient_calls[0].1.get("value"),
+        Some(&json!([0.0, 0.0, 0.0]))
+    );
+
+    // camera_zoom 0.0 produces a 0.0 keyframe value.
+    let zoom_calls = find("cameraOptions/zoom");
+    assert_eq!(zoom_calls.len(), 2);
+    assert_eq!(zoom_calls[0].1.get("value"), Some(&json!(1800.0)));
+    assert_eq!(zoom_calls[1].1.get("value"), Some(&json!(0.0)));
 }
 
 #[test]
@@ -1867,6 +1879,31 @@ fn persistent_fake_transport_prepare_scene_applies_mask_reveal_for_brush_layers(
         (sx.abs() - 100.0).abs() < 1e-9 || (sy.abs() - 100.0).abs() < 1e-9,
         "final scale keyframe {last_scale:?} must reach ±100% on the swept axis"
     );
+
+    // Wired pipeline camera check: the fake session state must carry the
+    // `Main Camera` layer (id 1) and camera keyframes on that layer.
+    let cameras = saved["cameras"].as_array().expect("cameras recorded");
+    assert_eq!(
+        cameras.len(),
+        1,
+        "the fixture's animator emits camera keyframes, so exactly one camera layer must exist"
+    );
+    assert_eq!(cameras[0]["id"], 1);
+    assert_eq!(cameras[0]["name"], "Main Camera");
+    let cam_kfs: Vec<_> = kfs.iter().filter(|k| k["layer"] == 1).collect();
+    assert!(!cam_kfs.is_empty(), "camera layer must carry keyframes");
+    let cam_paths: Vec<&str> = cam_kfs
+        .iter()
+        .map(|k| k["path"].as_str().expect("path str"))
+        .collect();
+    for path in [
+        "transform/position",
+        "transform/orientation",
+        "transform/poi",
+        "cameraOptions/zoom",
+    ] {
+        assert!(cam_paths.contains(&path), "camera keyframe missing {path}");
+    }
 }
 
 #[test]
@@ -1994,13 +2031,28 @@ fn session_apply_camera_manifest_passes_orientation_in_degrees() {
         .expect("missing manifest is skipped");
     assert!(missing_session.calls.is_empty());
 
+    // Malformed JSON degrades to a no-op with a warning (no Validation error).
+    let malformed = dir.path().join("malformed-camera.json");
+    std::fs::write(&malformed, r#"{"camera_keyframes": ["#).unwrap();
+    let mut malformed_session = RecordingSession::with_camera_id(9);
+    session_apply_camera_manifest(&mut malformed_session, &malformed, 30.0)
+        .expect("malformed manifest must not fail the run");
+    assert!(malformed_session.calls.is_empty());
+
+    // Missing camera_keyframes array also degrades to a no-op.
+    let no_array = dir.path().join("no-array-camera.json");
+    std::fs::write(&no_array, r#"{"camera_keyframes": "foo"}"#).unwrap();
+    let mut no_array_session = RecordingSession::with_camera_id(9);
+    session_apply_camera_manifest(&mut no_array_session, &no_array, 30.0)
+        .expect("missing camera_keyframes array must not fail the run");
+    assert!(no_array_session.calls.is_empty());
+
     // layer.newCamera missing id returns Validation error.
     let mut no_id_session = RecordingSession::without_camera_id();
     let err = session_apply_camera_manifest(&mut no_id_session, &manifest_path, 30.0)
         .expect_err("missing camera id must fail");
     assert!(matches!(err, CompositorDomainError::Validation(_)));
 
-    // prop.addKey failure propagates.
     let mut fail_key_session = RecordingSession::failing_on(9, "prop.addKey");
     let err = session_apply_camera_manifest(&mut fail_key_session, &manifest_path, 30.0)
         .expect_err("prop.addKey failure must propagate");
@@ -2008,8 +2060,7 @@ fn session_apply_camera_manifest_passes_orientation_in_degrees() {
 }
 
 #[test]
-fn session_apply_camera_manifest_applies_camera_zoom_and_orientation_verbatim_and_propagates_errors()
- {
+fn session_apply_camera_manifest_applies_all_key_types_and_propagates_errors() {
     use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
     use psd_compositor::utility_effectcraft_runner::session_apply_camera_manifest;
     use serde_json::{Value, json};

@@ -224,35 +224,36 @@
 
 ### FR-COMPOSITOR-EC-005: Camera 
 
-**Description:** Creates a 3D camera in the active composition and applies camera keyframes from the camera manifest over the persistent EffectCraft session (`session_apply_camera_manifest`): `camera_position`/`camera_orientation`/`camera_pointofinterest`/`camera_zoom` entries become `transform/position`, `transform/orientation`, `transform/poi`, and `cameraOptions/zoom` keys.
+**Description:** Creates a 3D camera in the active composition and applies camera keyframes from the camera manifest over the persistent EffectCraft session (utility free function `session_apply_camera_manifest`; no protocol trait): `camera_position`/`camera_orientation`/`camera_pointofinterest`/`camera_zoom` entries become `transform/position`, `transform/orientation`, `transform/poi`, and `cameraOptions/zoom` keys.
 
 #### Business Logic
 
-- Creates the `Main Camera` layer (`layer.newCamera`, 50mm preset) when the manifest has camera keyframes.
+- Creates the `Main Camera` layer (`layer.newCamera` with the 50mm `preset` param; `cameraOptions/zoom` is set manually per keyframe) when the manifest has camera keyframes.
 - Maps each `camera_keyframes` entry (key times in seconds, `frame / fps`):
-  - `camera_position` `{x,y,z}` → `transform/position` `[540+x, 960+y, -|z|]` (comp 1080×1920 center; positive manifest z = distance into scene).
-  - `camera_orientation` `{x,y,z}` (degrees) → `transform/orientation` `[x, y, z]` verbatim.
+  - `camera_position` `{x,y,z}` → `transform/position` `[540+x, 960+y, -z]` (comp 1080×1920 center; positive manifest z = distance into scene; negative z is negated, not collapsed).
+  - `camera_orientation` `{x,y,z}` (Euler angles in degrees; z = roll) → `transform/orientation` `[x, y, z]` verbatim.
   - `camera_pointofinterest` `{x,y,z}` → `transform/poi` `[540+x, 960+y, z]`.
-  - `camera_zoom` (multiplier) → `cameraOptions/zoom` `1500.0 × camera_zoom` (50mm baseline at 1080 px comp width).
+  - `camera_zoom` (multiplier over the 50mm baseline) → `cameraOptions/zoom` `1500.0 × camera_zoom`.
+- A malformed camera manifest (unreadable file, broken JSON, or missing `camera_keyframes` array) logs a warning and skips camera keyframes instead of failing the run.
 - Creates no keyframes when the manifest is missing or has no `camera_keyframes`.
 
 #### Edge Cases
 
 - A missing or empty camera manifest is a no-op.
-- `layer.newCamera` returning no layer id returns a domain error.
-- `camera_orientation` axes omitted in the manifest default to 0.0.
+- Omitted `camera_orientation` axes default to 0.0.
+- Out-of-range `camera_zoom` (< 0.1 or > 10) logs a warning.
 
 #### Technical Specification
 
 
 | Aspect               | Detail                                                                  |
 | -------------------- | ----------------------------------------------------------------------- |
-| Function             | `utility_effectcraft_runner::session_apply_camera_manifest`            |
+| Utility function     | `utility_effectcraft_runner::session_apply_camera_manifest` (utility free function; no protocol trait). |
 | Input                | Persistent session, camera-manifest.json path, fps.                    |
 | Output               | Updated session with the `Main Camera` layer and its keyframes.        |
 | EffectCraft Commands | `layer.newCamera`, `prop.addKey`                                        |
 | Error                | `CompositorDomainError` naming the camera or keyframe issue.            |
-| Event                | None                                                                    |
+| Event                | `tracing::warn!` on out-of-range zoom or malformed manifest.            |
 
 
 #### Test
@@ -260,10 +261,10 @@
 
 | Context                                | When Action         | Then Observable Result                                   |
 | -------------------------------------- | ------------------- | -------------------------------------------------------- |
-| `camera_zoom` 1.0 over 60 frames      | `session_apply_camera_manifest` runs | A camera exists with zoom keys `1500.0 × 1.0` at entry times. |
+| A `camera_zoom` entry at frame N       | `session_apply_camera_manifest` runs | A camera exists with zoom key `1500.0 × camera_zoom` at N/fps. |
 | `camera_orientation` `{x: 15, y: -30, z: 7}` | `session_apply_camera_manifest` runs | `transform/orientation` key carries `[15.0, -30.0, 7.0]` verbatim. |
-| No camera keyframes                    | `session_apply_camera_manifest` runs | No keyframes are added.                                    |
-| `layer.newCamera` returns no layer id  | `session_apply_camera_manifest` runs | Domain error naming the missing layer id.                  |
+| No camera keyframes                    | `session_apply_camera_manifest` runs | No camera layer is created and no keyframes are added.  |
+| Malformed camera manifest (broken JSON, missing `camera_keyframes`) | `session_apply_camera_manifest` runs | A warning is logged and camera keyframes are skipped; the run continues. |
 
 
 #### Metric

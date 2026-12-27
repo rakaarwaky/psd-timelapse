@@ -38,9 +38,11 @@ use serde_json::Value;
 /// - `camera_orientation` — base rotation pose in degrees (X/Y/Z).
 ///   One-node cameras use this as primary view direction; two-node
 ///   cameras use it as an offset above the auto look-at.
+///   Euler angles in degrees; z = roll.
 /// - `camera_zoom` — focal distance in pixels (lens FOV scale).
-///   Not a position or angle. Changes magnification and perspective
-///   compression, not camera location.
+///   Multiplier over the 50mm baseline zoom (1500.0 on a 1080-px comp
+///   width); not a position or angle. Changes magnification and
+///   perspective compression, not camera location.
 #[derive(Debug, Clone, Copy, Default, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct CameraTransformKeyframe {
     /// Frame index this pose applies to.

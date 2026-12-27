@@ -16,3 +16,7 @@ pub const BRUSH_ASSET_SIZE_PX: f64 = 2000.0;
 /// Frame-interval between progress reports while streaming.
 /// Re-homed from `render` per §5 step 4 (`PROGRESS_REPORT_INTERVAL = 10`).
 pub const PROGRESS_REPORT_INTERVAL: usize = 10;
+/// EffectCraft composition center x (px) — `width / 2` for the canonical 1080 px comp.
+pub const COMP_CENTER_X: f64 = 540.0;
+/// EffectCraft composition center y (px) — `height / 2` for the canonical 1920 px comp.
+pub const COMP_CENTER_Y: f64 = 960.0;

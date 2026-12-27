@@ -221,6 +221,16 @@ fn fake_batch_applies_steps_in_order() {
             .map(Vec::len),
         Some(1)
     );
+
+    // Two consecutive `layer.newCamera` calls must return incrementing ids.
+    let first = session.exec("layer.newCamera", json!({})).unwrap();
+    let second = session.exec("layer.newCamera", json!({})).unwrap();
+    assert_eq!(first["result"]["id"], 2);
+    assert_eq!(second["result"]["id"], 3);
+    assert_eq!(
+        session.info().unwrap()["cameras"].as_array().map(Vec::len),
+        Some(3)
+    );
 }
 
 #[test]

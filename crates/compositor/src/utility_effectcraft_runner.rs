@@ -3,7 +3,7 @@
 //! Stateless helper function for invoking `effectcraft-cli` from compositor capabilities.
 //! All capabilities use this to avoid duplicate `run_effectcraft` implementations.
 
-use crate::taxonomy_compositor_constant::BRUSH_ASSET_SIZE_PX;
+use crate::taxonomy_compositor_constant::{BRUSH_ASSET_SIZE_PX, COMP_CENTER_X, COMP_CENTER_Y};
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{BrushKeyframeOp, BrushLayerManifest};
 use serde_json::{Value, json};
@@ -249,23 +249,26 @@ pub fn session_apply_camera_manifest(
     if !camera_manifest_path.is_file() {
         return Ok(());
     }
-    let content = std::fs::read_to_string(camera_manifest_path).map_err(|e| {
-        CompositorDomainError::Validation(format!("Failed to read camera manifest: {e}"))
-    })?;
-    let value: Value = serde_json::from_str(&content).map_err(|e| {
-        CompositorDomainError::Validation(format!("Invalid camera manifest JSON: {e}"))
-    })?;
-    let entries = value
-        .get("camera_keyframes")
-        .and_then(|v| v.as_array())
-        .ok_or_else(|| {
-            CompositorDomainError::Validation(
-                "camera_keyframes array not found in camera-manifest.json".to_owned(),
-            )
-        })?;
-    if entries.is_empty() {
+    // Malformed camera manifest: degrade to a warning, mirroring the
+    // `read_camera_manifest_three_d_layers` pattern — a corrupt manifest must
+    // not block the whole render.
+    let Some(content) = std::fs::read_to_string(camera_manifest_path).ok() else {
+        tracing::warn!(
+            "Failed to read camera manifest {camera_manifest_path:?}; skipping camera keyframes"
+        );
+        return Ok(());
+    };
+    let Some(value) = serde_json::from_str::<Value>(&content).ok() else {
+        tracing::warn!(
+            "Invalid camera manifest JSON in {camera_manifest_path:?}; skipping camera keyframes"
+        );
+        return Ok(());
+    };
+    let entries = value.get("camera_keyframes").and_then(|v| v.as_array());
+    if entries.is_none_or(Vec::is_empty) {
         return Ok(());
     }
+    let entries = entries.expect("entries is Some after the is_none_or check above");
     let cam_res = session.exec(
         "layer.newCamera",
         json!({"name": "Main Camera", "preset": "50mm"}),
@@ -275,41 +278,45 @@ pub fn session_apply_camera_manifest(
             "EffectCraft layer.newCamera returned no layer id".to_owned(),
         )
     })?;
-    // Comp is 1080×1920 → center (540, 960). Manifest x/y are offsets from
-    // that center; positive manifest z is "distance into the scene", so the
-    // camera position z is negated+abs while the point-of-interest z is kept.
+    // Comp is 1080×1920 → center (COMP_CENTER_X, COMP_CENTER_Y). Manifest x/y
+    // are offsets from that center; positive manifest z = distance into the
+    // scene, so the camera position z is negated while the point-of-interest
+    // z is kept.
     for entry in entries {
         let frame = entry.get("frame").and_then(|v| v.as_u64()).unwrap_or(0);
         let time = frame as f64 / fps_f64;
         if let Some(pos) = entry.get("camera_position") {
             let val = [
-                540.0 + pos.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0),
-                960.0 + pos.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0),
-                -pos.get("z").and_then(|v| v.as_f64()).unwrap_or(0.0).abs(),
+                COMP_CENTER_X + read_axis(pos, "x"),
+                COMP_CENTER_Y + read_axis(pos, "y"),
+                -read_axis(pos, "z"),
             ];
             session_apply_vec3_keyframe(session, camera_layer, "transform/position", time, val)?;
         }
         if let Some(rot) = entry.get("camera_orientation") {
-            // EffectCraft `transform/orientation` is a vec3 of degrees; all
-            // three axes (x/y/z) are passed verbatim from the manifest.
+            // EffectCraft transform/orientation is a vec3 of degrees.
             let val = [
-                rot.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0),
-                rot.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0),
-                rot.get("z").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                read_axis(rot, "x"),
+                read_axis(rot, "y"),
+                read_axis(rot, "z"),
             ];
             session_apply_vec3_keyframe(session, camera_layer, "transform/orientation", time, val)?;
         }
         if let Some(target) = entry.get("camera_pointofinterest") {
             let val = [
-                540.0 + target.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0),
-                960.0 + target.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0),
-                target.get("z").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                COMP_CENTER_X + read_axis(target, "x"),
+                COMP_CENTER_Y + read_axis(target, "y"),
+                read_axis(target, "z"),
             ];
             session_apply_vec3_keyframe(session, camera_layer, "transform/poi", time, val)?;
         }
         if let Some(zoom) = entry.get("camera_zoom").and_then(|v| v.as_f64()) {
-            // 1500.0 is the 50mm baseline zoom at 1080 px comp width
-            // (1080 × 50 / 36 = 1500); camera_zoom is a multiplier over it.
+            // 1500.0 = 50mm baseline at 1080 px comp width; camera_zoom is a multiplier over it.
+            if zoom < 0.1 || zoom > 10.0 {
+                tracing::warn!(
+                    "camera_zoom {zoom} is outside the sensible 0.1..=10 range; camera framing may be off"
+                );
+            }
             session_apply_scalar_keyframe(
                 session,
                 camera_layer,
@@ -320,6 +327,11 @@ pub fn session_apply_camera_manifest(
         }
     }
     Ok(())
+}
+
+/// Read a scalar axis from a manifest coordinate object, defaulting to 0.0.
+fn read_axis(obj: &Value, axis: &str) -> f64 {
+    obj.get(axis).and_then(|v| v.as_f64()).unwrap_or(0.0)
 }
 
 /// Apply the drag-manifest keyframes to a persistent session: animate each

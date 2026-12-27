@@ -5,7 +5,10 @@ use psd_compositor::CompositorRequestVO;
 use psd_compositor::capabilities_compositor_effectcraft_session::{
     EffectcraftError, EffectcraftSession, EffectcraftTransport,
 };
-use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
+use psd_compositor::capabilities_compositor_session_drive::CapabilitiesCompositorEffectcraftSessionDrive;
+use psd_compositor::contract_compositor_protocol::{
+    ICompositorEffectcraftSessionDriveProtocol, ICompositorEffectcraftSessionProtocol,
+};
 use psd_compositor::root_compositor_container::CompositorContainer;
 use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
 use psd_scripting::build_scripting_orchestrator;
@@ -636,4 +639,63 @@ fn request_vo_with_effectcraft_transport_fake_drives_prepare_scene() {
             "prepare_scene must write {name} flat into the work dir"
         );
     }
+}
+
+#[test]
+fn drive_persistent_session_enables_3d_switches_for_camera_manifest_three_d_layers() {
+    use psd_compositor::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
+    use psd_compositor::taxonomy_compositor_vo::SessionPreparationParams;
+    use psd_compositor::utility_effectcraft_runner::bind_fake_manifest_layer_fallback;
+    use serde_json::json;
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let ecproj_path = dir.path().join("out.ecproj");
+    let source_path = dir.path().join("in.psd");
+    std::fs::write(&source_path, b"fake psd").unwrap();
+    let camera_manifest = dir.path().join("camera-manifest.json");
+    std::fs::write(
+        &camera_manifest,
+        serde_json::to_string(&json!({
+            "camera_keyframes": [],
+            "three_d_layers": ["Layer 1", "GhostLayer"]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let brush_manifest = dir.path().join("brush-manifest.json");
+    let drag_manifest = dir.path().join("drag-manifest.json");
+
+    let manifest_layers: Vec<serde_json::Value> = vec![json!({"id": "layer_1", "name": "Layer 1"})];
+
+    let mut session = EffectcraftSession::with_fake_transport();
+    let drive = CapabilitiesCompositorEffectcraftSessionDrive::new();
+    let mask_reveal = CapabilitiesCompositorEffectcraftMaskReveal::new();
+
+    let params = SessionPreparationParams {
+        ecproj_path: &ecproj_path,
+        source_path: &source_path,
+        fps_f64: 30.0,
+        duration_sec: 2.0,
+        total_frames: 60,
+        manifest_layers: &manifest_layers,
+        manifest_canvas: None,
+        camera_manifest_path: &camera_manifest,
+        brush_manifest_path: &brush_manifest,
+        drag_manifest_path: &drag_manifest,
+    };
+
+    drive
+        .drive_session_preparation(&mut session, &|| Ok(()), &mask_reveal, params, true)
+        .expect("drive must succeed");
+
+    // "Layer 1" maps to ec layer 1 via the fake fallback; "GhostLayer" is
+    // unmatched and must not crash the drive (it only logs a warning).
+    assert!(ecproj_path.is_file(), "drive must persist the .ecproj");
+
+    // The fake fallback binds manifest ids to the single synthetic layer the
+    // fake `file.import` returns (id 1).
+    let mut layer_mapping = std::collections::HashMap::new();
+    layer_mapping.insert("Layer 1".to_owned(), 1);
+    bind_fake_manifest_layer_fallback(&mut layer_mapping, &manifest_layers);
+    assert_eq!(layer_mapping.get("layer_1").copied(), Some(1));
 }

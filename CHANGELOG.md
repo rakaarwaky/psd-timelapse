@@ -28,6 +28,10 @@ Older releases are available as git tags.
 - EffectCraft transport: `Subprocess` and `bridge-tcp` fallbacks removed; unrecognized values
   warn and fall back to `mcp-stdio`
 - The CLI download step in CI now verifies the downloaded binary is a Linux ELF (#661)
+- Removed the dead camera capability (`CapabilitiesCompositorEffectcraftCamera`); named-layer
+  camera targeting is no longer supported — the live path targets the `Main Camera` layer
+  created by `layer.newCamera` only. Malformed camera manifests now warn and skip instead of
+  failing the run.
 
 ## [1.13.0] - 2026-12-25
 

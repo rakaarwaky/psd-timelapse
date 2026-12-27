@@ -317,15 +317,22 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
         // these switches.
         if let Some(three_d_names) = read_camera_manifest_three_d_layers(camera_manifest_path) {
             for name in &three_d_names {
-                if let Some(&ec_id) = layer_mapping.get(name) {
-                    crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches(
-                        ec_id,
-                        |cmd, params| session.exec(cmd, params),
-                    )?;
-                    crate::utility_effectcraft_motion_blur::enable_motion_blur_switches(
-                        ec_id,
-                        |cmd, params| session.exec(cmd, params),
-                    )?;
+                match layer_mapping.get(name) {
+                    Some(&ec_id) => {
+                        crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches(
+                            ec_id,
+                            |cmd, params| session.exec(cmd, params),
+                        )?;
+                        crate::utility_effectcraft_motion_blur::enable_motion_blur_switches(
+                            ec_id,
+                            |cmd, params| session.exec(cmd, params),
+                        )?;
+                    }
+                    None => {
+                        tracing::warn!(
+                            "three_d_layers entry '{name}' does not match any imported layer; 3D switches not enabled for it"
+                        );
+                    }
                 }
             }
         }
