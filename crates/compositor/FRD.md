@@ -230,9 +230,9 @@
 
 - Creates the `Main Camera` layer (`layer.newCamera` with the 50mm `preset` param; `cameraOptions/zoom` is set manually per keyframe) when the manifest has camera keyframes.
 - Maps each `camera_keyframes` entry (key times in seconds, `frame / fps`):
-  - `camera_position` `{x,y,z}` → `transform/position` `[540+x, 960+y, -z]` (comp 1080×1920 center; positive manifest z = distance into scene; negative z is negated, not collapsed).
+  - `camera_position` `{x,y,z}` → `transform/position` `[COMP_CENTER_X+x, COMP_CENTER_Y+y, -z]` (comp 1080×1920 center; positive manifest z = distance into scene; negative z is negated, not collapsed).
   - `camera_orientation` `{x,y,z}` (Euler angles in degrees; z = roll) → `transform/orientation` `[x, y, z]` verbatim.
-  - `camera_pointofinterest` `{x,y,z}` → `transform/poi` `[540+x, 960+y, z]`.
+  - `camera_pointofinterest` `{x,y,z}` → `transform/poi` `[COMP_CENTER_X+x, COMP_CENTER_Y+y, z]`.
   - `camera_zoom` (multiplier over the 50mm baseline) → `cameraOptions/zoom` `1500.0 × camera_zoom`.
 - A malformed camera manifest (unreadable file, broken JSON, or missing `camera_keyframes` array) logs a warning and skips camera keyframes instead of failing the run.
 - Creates no keyframes when the manifest is missing or has no `camera_keyframes`.

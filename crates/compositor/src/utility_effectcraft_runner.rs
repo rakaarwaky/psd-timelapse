@@ -316,10 +316,7 @@ pub fn session_apply_camera_manifest(
             session_apply_vec3_keyframe(session, camera_layer, "transform/poi", time, val)?;
         }
         if let Some(zoom) = entry.get("camera_zoom").and_then(|v| v.as_f64()) {
-            // 1500.0 = 50mm baseline at 1080 px comp width; camera_zoom is a multiplier over it.
-            // Warn-only when the multiplier leaves the animator's own clamp range
-            // (CAMERA_ZOOM_MIN..=CAMERA_ZOOM_MAX): a hand-written manifest could
-            // carry an out-of-range value, but the keyframe is written verbatim.
+            // 1500.0 = 50mm baseline at 1080 px comp width; out-of-range zooms (outside CAMERA_ZOOM_MIN..=CAMERA_ZOOM_MAX) warn but write the keyframe verbatim.
             let zoom_min = f64::from(CAMERA_ZOOM_MIN);
             let zoom_max = f64::from(CAMERA_ZOOM_MAX);
             if zoom < zoom_min || zoom > zoom_max {
