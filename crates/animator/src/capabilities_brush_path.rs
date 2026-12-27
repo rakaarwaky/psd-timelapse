@@ -7,12 +7,13 @@ use psd_shared::taxonomy_common_vo::Rect2D;
 
 use crate::contract_animator_protocol::IAnimateBrushProtocol;
 use crate::taxonomy_animator_constant::{
-    BRUSH_SIZE_BASE, BRUSH_SIZE_PROGRESS_SCALE, BRUSH_SIZE_PULSE_RATIO, BRUSH_WOBBLE_RATIO,
-    MIN_REVEAL_FRAME_SPAN, OPACITY_FULL,
+    BRUSH_ASSET_SIZE_PX, BRUSH_SIZE_BASE, BRUSH_SIZE_PROGRESS_SCALE, BRUSH_SIZE_PULSE_RATIO,
+    BRUSH_WOBBLE_RATIO, MIN_REVEAL_FRAME_SPAN, OPACITY_FULL,
 };
 use crate::taxonomy_animator_error::{AnimatorDomainError, BrushPathError};
 use crate::taxonomy_animator_vo::{
     AnimatorLayerManifestVO, BrushKeyframeVO, BrushManifestBuildVO, FrameRangeVO, MotionKeyframeVO,
+    SimpleKeyframeVO, SimpleLayerVO, SimplePositionVO,
 };
 use crate::utility_animator_lead_in::{
     build_lead_in_brush_keyframe, build_lead_in_motion_keyframe,
@@ -127,32 +128,24 @@ impl IAnimateBrushProtocol for BrushPathAnimator {
         layers_keyframes: &HashMap<String, AnimatorLayerManifestVO>,
     ) -> Option<BrushManifestBuildVO> {
         // End-to-end brush-manifest build: every layer carrying motion
-        // keyframes becomes one `brush_layers` entry in exactly the JSON
-        // shape `brush-manifest.json` carries. `None` when no layer has
+        // keyframes becomes one entry in the simplified `brush_layers`
+        // map (keyed by layer name). Each entry carries the layer's
+        // animation type, source direction and the sparse keyframe list
+        // (first and last motion keyframe only). `None` when no layer has
         // motion keyframes (nothing to write) — the writer converts that
         // into its domain error.
-        let mut has_brush = false;
-        let entries: Vec<serde_json::Value> = layers_keyframes
-            .values()
-            .filter_map(|layer| {
-                if layer.motion_keyframes.is_empty() {
-                    return None;
-                }
-                has_brush = true;
-                Some(serde_json::json!({
-                    "layer_id": layer.layer_id,
-                    "name": layer.name,
-                    "animation_type": layer.animation_type,
-                    "motion_keyframes": layer.motion_keyframes.iter().map(|k| serde_json::json!({
-                        "frame": k.frame,
-                        "x": k.x,
-                        "y": k.y,
-                        "opacity": k.opacity,
-                    })).collect::<Vec<_>>(),
-                }))
-            })
-            .collect();
-        has_brush.then(|| BrushManifestBuildVO { entries })
+        let mut entries: Vec<SimpleLayerVO> = Vec::new();
+        for layer in layers_keyframes.values() {
+            if layer.motion_keyframes.is_empty() {
+                continue;
+            }
+            entries.push(simple_layer_from_motion(layer));
+        }
+        if entries.is_empty() {
+            None
+        } else {
+            Some(BrushManifestBuildVO { entries })
+        }
     }
 }
 
@@ -164,4 +157,55 @@ impl BrushPathAnimator {
     pub const fn new() -> Self {
         Self
     }
+}
+
+/// Build the simplified [`SimpleLayerVO`] for a layer from its motion
+/// keyframes: only the first and last keyframe are kept.
+fn simple_layer_from_motion(layer: &AnimatorLayerManifestVO) -> SimpleLayerVO {
+    SimpleLayerVO {
+        name: layer.name.clone(),
+        layer_id: layer.layer_id.clone(),
+        animation_type: layer.animation_type.clone(),
+        direction: Some(layer.source_direction.value.clone()),
+        keyframes: sparse_motion_keyframes(layer),
+    }
+}
+
+/// Reduce a layer's motion keyframes to the sparse keyframe list (first and
+/// last only).
+fn sparse_motion_keyframes(layer: &AnimatorLayerManifestVO) -> Vec<SimpleKeyframeVO> {
+    let kfs = &layer.motion_keyframes;
+    if kfs.is_empty() {
+        return Vec::new();
+    }
+    let selected: Vec<&MotionKeyframeVO> = if kfs.len() > 1 {
+        vec![&kfs[0], &kfs[kfs.len() - 1]]
+    } else {
+        vec![&kfs[0]]
+    };
+    let scale = brush_layer_scale(layer);
+    selected
+        .into_iter()
+        .map(|mk| SimpleKeyframeVO {
+            frame: mk.frame,
+            opacity: mk.opacity,
+            scale,
+            position: SimplePositionVO {
+                x: mk.x,
+                y: mk.y,
+                z: 0.0,
+            },
+        })
+        .collect()
+}
+
+/// Brush ring scale for a layer: `cross_axis / BRUSH_ASSET_SIZE_PX * 100`
+/// where the cross-axis is the layer's perpendicular design dimension.
+fn brush_layer_scale(layer: &AnimatorLayerManifestVO) -> f64 {
+    let cross = if layer.bounds.width >= layer.bounds.height {
+        layer.bounds.height
+    } else {
+        layer.bounds.width
+    };
+    cross / BRUSH_ASSET_SIZE_PX * 100.0
 }

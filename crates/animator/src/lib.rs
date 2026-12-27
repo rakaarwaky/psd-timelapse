@@ -69,7 +69,7 @@ pub use taxonomy_animator_response::AnimatorResponseVO;
 pub use taxonomy_animator_vo::{
     AnimatorLayerManifestVO, AnimatorManifestVO, BrushKeyframeVO, BrushManifestBuildVO,
     DragKeyframeVO, DragManifestBuildVO, FrameNumber, FrameRangeVO, MotionKeyframeVO,
-    SourceDirectionVO,
+    SimpleKeyframeVO, SimpleLayerVO, SimplePositionVO, SourceDirectionVO,
 };
 pub use utility_animator_clip_warning::{
     clip_clamp_has_warned, reset_clip_clamp_warning, warn_clip_clamped,

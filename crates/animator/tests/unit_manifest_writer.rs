@@ -2,7 +2,7 @@
 
 use psd_animator::{
     AnimatorDomainError, AnimatorManifestVO, BrushManifestBuildVO, CameraTransformKeyframe,
-    DragManifestBuildVO, IManifestWriterProtocol, ManifestWriter,
+    DragManifestBuildVO, IManifestWriterProtocol, ManifestWriter, SimpleLayerVO,
 };
 use psd_shared::taxonomy_common_vo::FilePath;
 
@@ -177,19 +177,20 @@ fn unit_brush_and_drag_manifest_write_prebuilt_entries() {
     // End-to-end write path: the capability-built entries land in the
     // standalone JSON documents under their root keys.
     let dir = tempfile::tempdir().expect("tempdir");
-    let brush_entry = serde_json::json!({
-        "layer_id": "l1",
-        "name": "Layer 1",
-        "animation_type": "brush",
-        "motion_keyframes": [],
-    });
-    let drag_entry = serde_json::json!({
-        "layer_id": "l2",
-        "name": "Layer 2",
-        "animation_type": "drag",
-        "source_direction": "left",
-        "drag_keyframes": [],
-    });
+    let brush_entry = SimpleLayerVO {
+        name: "Layer 1".to_owned(),
+        layer_id: "l1".to_owned(),
+        animation_type: "brush".to_owned(),
+        direction: None,
+        keyframes: Vec::new(),
+    };
+    let drag_entry = SimpleLayerVO {
+        name: "Layer 2".to_owned(),
+        layer_id: "l2".to_owned(),
+        animation_type: "drag".to_owned(),
+        direction: Some("left".to_owned()),
+        keyframes: Vec::new(),
+    };
     let manifest = AnimatorManifestVO::new(6, 30.0, 0.2, std::collections::HashMap::new())
         .with_brush_manifest_build(Some(BrushManifestBuildVO {
             entries: vec![brush_entry],
@@ -207,13 +208,15 @@ fn unit_brush_and_drag_manifest_write_prebuilt_entries() {
     let brush_json: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&brush_path.value).expect("brush file"))
             .expect("brush json");
-    let brush_layers = brush_json["brush_layers"].as_array().expect("brush_layers");
-    assert_eq!(brush_layers[0]["layer_id"], "l1");
+    let brush_layers = brush_json["brush_layers"]
+        .as_object()
+        .expect("brush_layers");
+    assert!(brush_layers.contains_key("Layer 1"));
     let drag_json: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&drag_path.value).expect("drag file"))
             .expect("drag json");
-    let drag_layers = drag_json["drag_layers"].as_array().expect("drag_layers");
-    assert_eq!(drag_layers[0]["layer_id"], "l2");
+    let drag_layers = drag_json["drag_layers"].as_object().expect("drag_layers");
+    assert!(drag_layers.contains_key("Layer 2"));
 }
 
 #[test]

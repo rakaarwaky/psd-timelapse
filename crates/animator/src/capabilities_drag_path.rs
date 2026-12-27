@@ -13,7 +13,7 @@ use crate::taxonomy_animator_constant::{
 };
 use crate::taxonomy_animator_vo::{
     AnimatorLayerManifestVO, DragKeyframeVO, DragManifestBuildVO, FrameRangeVO, MotionKeyframeVO,
-    SourceDirectionVO,
+    SimpleKeyframeVO, SimpleLayerVO, SimplePositionVO, SourceDirectionVO,
 };
 use crate::utility_animator_lead_in::{build_lead_in_drag_keyframe, build_lead_in_motion_keyframe};
 use crate::utility_animator_silk_easing::natural_arc;
@@ -95,32 +95,24 @@ impl IDragPathGeneratorProtocol for DragPathAnimator {
         layers_keyframes: &HashMap<String, AnimatorLayerManifestVO>,
     ) -> Option<DragManifestBuildVO> {
         // End-to-end drag-manifest build: every layer carrying drag
-        // keyframes becomes one `drag_layers` entry in exactly the JSON
-        // shape `drag-manifest.json` carries. `None` when no layer has
+        // keyframes becomes one entry in the simplified `drag_layers`
+        // map (keyed by layer name). Each entry carries the layer's
+        // animation type, source direction and the sparse keyframe list
+        // (first and last drag keyframe only). `None` when no layer has
         // drag keyframes (nothing to write) — the writer converts that
         // into its domain error.
-        let mut has_drag = false;
-        let entries: Vec<serde_json::Value> = layers_keyframes
-            .values()
-            .filter_map(|layer| {
-                if layer.drag_keyframes.is_empty() {
-                    return None;
-                }
-                has_drag = true;
-                Some(serde_json::json!({
-                    "layer_id": layer.layer_id,
-                    "name": layer.name,
-                    "animation_type": layer.animation_type,
-                    "source_direction": layer.source_direction,
-                    "drag_keyframes": layer.drag_keyframes.iter().map(|k| serde_json::json!({
-                        "frame": k.frame,
-                        "x": k.x,
-                        "y": k.y,
-                    })).collect::<Vec<_>>(),
-                }))
-            })
-            .collect();
-        has_drag.then(|| DragManifestBuildVO { entries })
+        let mut entries: Vec<SimpleLayerVO> = Vec::new();
+        for layer in layers_keyframes.values() {
+            if layer.drag_keyframes.is_empty() {
+                continue;
+            }
+            entries.push(simple_layer_from_drag(layer));
+        }
+        if entries.is_empty() {
+            None
+        } else {
+            Some(DragManifestBuildVO { entries })
+        }
     }
 }
 
@@ -218,4 +210,43 @@ impl DragPathAnimator {
             (x, y)
         }
     }
+}
+
+/// Build the simplified [`SimpleLayerVO`] for a layer from its drag
+/// keyframes: only the first and last keyframe are kept.
+fn simple_layer_from_drag(layer: &AnimatorLayerManifestVO) -> SimpleLayerVO {
+    SimpleLayerVO {
+        name: layer.name.clone(),
+        layer_id: layer.layer_id.clone(),
+        animation_type: layer.animation_type.clone(),
+        direction: Some(layer.source_direction.value.clone()),
+        keyframes: sparse_drag_keyframes(layer),
+    }
+}
+
+/// Reduce a layer's drag keyframes to the sparse keyframe list (first and
+/// last only).
+fn sparse_drag_keyframes(layer: &AnimatorLayerManifestVO) -> Vec<SimpleKeyframeVO> {
+    let kfs = &layer.drag_keyframes;
+    if kfs.is_empty() {
+        return Vec::new();
+    }
+    let selected: Vec<&DragKeyframeVO> = if kfs.len() > 1 {
+        vec![&kfs[0], &kfs[kfs.len() - 1]]
+    } else {
+        vec![&kfs[0]]
+    };
+    selected
+        .into_iter()
+        .map(|kf| SimpleKeyframeVO {
+            frame: kf.frame,
+            opacity: 1.0,
+            scale: 0.0,
+            position: SimplePositionVO {
+                x: kf.x,
+                y: kf.y,
+                z: 0.0,
+            },
+        })
+        .collect()
 }

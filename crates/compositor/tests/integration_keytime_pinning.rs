@@ -283,16 +283,16 @@ fn drag_manifest_key_times_clamped_to_layer_active_range() {
     std::fs::write(
         &manifest_path,
         json!({
-            "drag_layers": [
-                {
+            "drag_layers": {
+                "layer_1": {
                     "layer_id": "layer_1",
-                    "drag_keyframes": [
-                        { "frame": 0,  "x": 10.0, "y": 20.0 },  // before range → clamp to in_sec
-                        { "frame": 30, "x": 50.0, "y": 60.0 },  // in range
-                        { "frame": 90, "x": 90.0, "y": 100.0 }  // after range → clamp to out_sec
+                    "keyframes": [
+                        { "frame": 0,  "opacity": 1.0, "scale": 0.0, "position": { "x": 10.0, "y": 20.0, "z": 0.0 } },
+                        { "frame": 30, "opacity": 1.0, "scale": 0.0, "position": { "x": 50.0, "y": 60.0, "z": 0.0 } },
+                        { "frame": 90, "opacity": 1.0, "scale": 0.0, "position": { "x": 90.0, "y": 100.0, "z": 0.0 } }
                     ]
                 }
-            ]
+            }
         })
         .to_string(),
     )
@@ -401,14 +401,14 @@ fn drag_manifest_key_times_identity_when_in_range_under_comp_duration_cap() {
     std::fs::write(
         &manifest_path,
         json!({
-            "drag_layers": [
-                {
+            "drag_layers": {
+                "layer_1": {
                     "layer_id": "layer_1",
-                    "drag_keyframes": [
-                        { "frame": 90, "x": 50.0, "y": 60.0 }  // 3.0 s, in range
+                    "keyframes": [
+                        { "frame": 90, "opacity": 1.0, "scale": 0.0, "position": { "x": 50.0, "y": 60.0, "z": 0.0 } }
                     ]
                 }
-            ]
+            }
         })
         .to_string(),
     )

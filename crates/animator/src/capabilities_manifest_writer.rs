@@ -19,7 +19,7 @@ use psd_shared::taxonomy_xdg_paths_vo::XDGPaths;
 use crate::contract_animator_protocol::IManifestWriterProtocol;
 use crate::taxonomy_animator_camera_vo::{CameraTimeline, CameraTransformKeyframe};
 use crate::taxonomy_animator_error::{AnimatorDomainError, AnimatorManifestError};
-use crate::taxonomy_animator_vo::AnimatorManifestVO;
+use crate::taxonomy_animator_vo::{AnimatorManifestVO, SimpleLayerVO};
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -325,11 +325,24 @@ impl ManifestWriter {
     /// Serialize a sub-manifest (brush or drag) into a pretty-printed JSON document.
     fn sub_manifest_json(
         root_key: &str,
-        entries: &[serde_json::Value],
+        entries: &[SimpleLayerVO],
     ) -> Result<String, AnimatorDomainError> {
+        // The simplified manifest maps layer name -> layer entry.
+        let mut map = serde_json::Map::new();
+        for entry in entries {
+            map.insert(
+                entry.name.clone(),
+                serde_json::to_value(entry).map_err(|error| {
+                    AnimatorDomainError::from(AnimatorManifestError::new(format!(
+                        "failed to serialize layer entry {name}: {error}",
+                        name = entry.name
+                    )))
+                })?,
+            );
+        }
         let value = serde_json::Value::Object(serde_json::Map::from_iter([(
             root_key.to_owned(),
-            serde_json::Value::Array(entries.to_vec()),
+            serde_json::Value::Object(map),
         )]));
         serde_json::to_string_pretty(&value).map_err(|error| {
             AnimatorDomainError::from(AnimatorManifestError::new(format!(

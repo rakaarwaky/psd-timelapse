@@ -540,12 +540,15 @@ fn parse_brush_manifest_defaults_omitted_opacity_size_opacity() {
     std::fs::write(
         &manifest_path,
         serde_json::json!({
-            "brush_layers": [{
-                "layer_id": "layer_1",
-                "name": "Layer 1",
-                "motion_keyframes": [{ "frame": 12, "x": 100.0, "y": 200.0 }],
-                "brush_keyframes": [{ "frame": 12 }]
-            }]
+            "brush_layers": {
+                "Layer 1": {
+                    "layer_id": "layer_1",
+                    "keyframes": [
+                        { "frame": 12, "opacity": 1.0, "scale": 0.0,
+                          "position": { "x": 100.0, "y": 200.0, "z": 0.0 } }
+                    ]
+                }
+            }
         })
         .to_string(),
     )
@@ -557,10 +560,7 @@ fn parse_brush_manifest_defaults_omitted_opacity_size_opacity() {
     assert_eq!(layers[0].layer_id, "layer_1");
     assert_eq!(layers[0].motion_keyframes.len(), 1);
     assert!((layers[0].motion_keyframes[0].opacity - 1.0).abs() < 1e-9);
-    assert_eq!(layers[0].brush_keyframes.len(), 1);
-    assert!((layers[0].brush_keyframes[0].pressure - 1.0).abs() < 1e-9);
-    assert!((layers[0].brush_keyframes[0].size - 100.0).abs() < 1e-9);
-    assert!((layers[0].brush_keyframes[0].opacity - 1.0).abs() < 1e-9);
+    assert_eq!(layers[0].brush_keyframes.len(), 0);
 }
 
 #[test]
@@ -572,11 +572,15 @@ fn parse_brush_manifest_defaults_omitted_motion_opacity_without_dropping_layer()
     std::fs::write(
         &manifest_path,
         serde_json::json!({
-            "brush_layers": [{
-                "layer_id": "layer_1",
-                "name": "Layer 1",
-                "motion_keyframes": [{ "frame": 12, "x": 100.0, "y": 200.0 }]
-            }]
+            "brush_layers": {
+                "Layer 1": {
+                    "layer_id": "layer_1",
+                    "keyframes": [
+                        { "frame": 12, "opacity": 1.0, "scale": 0.0,
+                          "position": { "x": 100.0, "y": 200.0, "z": 0.0 } }
+                    ]
+                }
+            }
         })
         .to_string(),
     )
@@ -704,26 +708,25 @@ fn parse_brush_manifest_value_handles_null_non_default_empty_and_missing_fields(
     );
 
     let parsed = EffectcraftKeyframes::parse_brush_manifest_value(&json!({
-        "brush_layers": [
-            {
-                "motion_keyframes": [
-                    { "frame": 5, "x": 10.0, "y": 20.0, "opacity": null },
-                    { "frame": 6, "x": 12.0, "y": 22.0, "opacity": 0.4 },
-                    { "frame": 7, "x": 14.0, "y": 24.0, "opacity": 1.8 },
-                    { "frame": 8, "x": 16.0, "y": 26.0, "opacity": "bad" }
-                ],
-                "brush_keyframes": null
-            },
-            {
-                "motion_keyframes": [],
-                "brush_keyframes": []
-            },
-            {
-                "brush_keyframes": [
-                    { "frame": 12, "opacity": null, "size": 50.0 }
+        "brush_layers": {
+            "layer_1": {
+                "layer_id": "layer_1",
+                "keyframes": [
+                    { "frame": 5, "opacity": null, "scale": 0.0, "position": { "x": 10.0, "y": 20.0, "z": 0.0 } },
+                    { "frame": 6, "opacity": 0.4, "scale": 0.0, "position": { "x": 12.0, "y": 22.0, "z": 0.0 } },
+                    { "frame": 7, "opacity": 1.8, "scale": 0.0, "position": { "x": 14.0, "y": 24.0, "z": 0.0 } },
+                    { "frame": 8, "opacity": "bad", "scale": 0.0, "position": { "x": 16.0, "y": 26.0, "z": 0.0 } }
                 ]
+            },
+            "layer_2": {
+                "layer_id": "layer_2",
+                "keyframes": []
+            },
+            "layer_3": {
+                "layer_id": "layer_3",
+                "keyframes": []
             }
-        ]
+        }
     }))
     .expect("parse_brush_manifest_value");
     assert_eq!(parsed.len(), 3);
@@ -738,9 +741,7 @@ fn parse_brush_manifest_value_handles_null_non_default_empty_and_missing_fields(
     assert!(parsed[1].brush_keyframes.is_empty());
 
     assert!(parsed[2].motion_keyframes.is_empty());
-    assert_eq!(parsed[2].brush_keyframes.len(), 1);
-    assert!((parsed[2].brush_keyframes[0].opacity - 1.0).abs() < 1e-9);
-    assert!((parsed[2].brush_keyframes[0].size - 50.0).abs() < 1e-9);
+    assert!(parsed[2].brush_keyframes.is_empty());
 }
 
 #[test]
@@ -1051,7 +1052,7 @@ fn mcp_stdio_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
 
     // 1) Empty brush_layers -> returns Ok(0) without importing brush.png or invoking runner
     let empty_manifest = dir.path().join("empty-brush.json");
-    std::fs::write(&empty_manifest, r#"{"brush_layers": []}"#).unwrap();
+    std::fs::write(&empty_manifest, r#"{"brush_layers": {}}"#).unwrap();
     let importer = MockImporter::default();
     let mut cmds: Vec<Vec<String>> = Vec::new();
     let layer_id = CapabilitiesCompositorEffectcraftBrushKeyframe::new()
@@ -1079,12 +1080,15 @@ fn mcp_stdio_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
     std::fs::write(
         &manifest,
         serde_json::json!({
-            "brush_layers": [{
-                "motion_keyframes": [
-                    { "frame": 10, "x": 100.0, "y": 200.0, "opacity": 0.8 },
-                    { "frame": 11, "x": 150.0, "y": 250.0 }
-                ]
-            }]
+            "brush_layers": {
+                "layer_1": {
+                    "layer_id": "layer_1",
+                    "keyframes": [
+                        { "frame": 10, "opacity": 0.8, "scale": 0.0, "position": { "x": 100.0, "y": 200.0, "z": 0.0 } },
+                        { "frame": 11, "opacity": 1.0, "scale": 0.0, "position": { "x": 150.0, "y": 250.0, "z": 0.0 } }
+                    ]
+                }
+            }
         })
         .to_string(),
     )
@@ -2376,9 +2380,12 @@ fn capabilities_importer_mask_reveal_and_brush_propagate_errors() {
     std::fs::write(
         &manifest_path,
         serde_json::json!({
-            "drag_layers": [
-                { "layer_id": "layer_1", "drag_keyframes": [{ "frame": 1, "x": 1.0, "y": 2.0 }] }
-            ]
+            "drag_layers": {
+                "layer_1": {
+                    "layer_id": "layer_1",
+                    "keyframes": [{ "frame": 1, "opacity": 1.0, "scale": 0.0, "position": { "x": 1.0, "y": 2.0, "z": 0.0 } }]
+                }
+            }
         })
         .to_string(),
     )
@@ -2721,25 +2728,21 @@ fn apply_drag_keyframes_imports_cursor_and_animates_position_and_opacity() {
     std::fs::write(
         &manifest_path,
         json!({
-            "drag_layers": [
-                {
+            "drag_layers": {
+                "Layer 1": {
                     "layer_id": "layer_1",
-                    "name": "Layer 1",
-                    "source_direction": "left",
-                    "drag_keyframes": [
-                        { "frame": 10, "x": 100.0, "y": 200.0 },
-                        { "frame": 20, "x": 300.0, "y": 400.0 }
+                    "keyframes": [
+                        { "frame": 10, "opacity": 1.0, "scale": 0.0, "position": { "x": 100.0, "y": 200.0, "z": 0.0 } },
+                        { "frame": 20, "opacity": 1.0, "scale": 0.0, "position": { "x": 300.0, "y": 400.0, "z": 0.0 } }
                     ]
                 },
-                {
+                "Layer 2": {
                     "layer_id": "layer_2",
-                    "name": "Layer 2",
-                    "source_direction": "right",
-                    "drag_keyframes": [
-                        { "frame": 30, "x": 500.0, "y": 600.0 }
+                    "keyframes": [
+                        { "frame": 30, "opacity": 1.0, "scale": 0.0, "position": { "x": 500.0, "y": 600.0, "z": 0.0 } }
                     ]
                 }
-            ]
+            }
         })
         .to_string(),
     )
@@ -2937,8 +2940,8 @@ fn apply_drag_keyframes_empty_manifest_skips_cursor_import() {
     layer_mapping.insert("layer_1".to_owned(), 5);
 
     for payload in [
-        json!({ "drag_layers": [] }),
-        json!({ "drag_layers": [{ "layer_id": "layer_1", "drag_keyframes": [] }] }),
+        json!({ "drag_layers": {} }),
+        json!({ "drag_layers": { "layer_1": { "layer_id": "layer_1", "keyframes": [] } } }),
     ] {
         let manifest_path = dir.path().join("drag-manifest.json");
         std::fs::write(&manifest_path, payload.to_string()).unwrap();
@@ -3016,22 +3019,22 @@ fn apply_drag_keyframes_coalesces_adjacent_and_zero_start_windows() {
     std::fs::write(
         &manifest_path,
         json!({
-            "drag_layers": [
-                {
+            "drag_layers": {
+                "layer_1": {
                     "layer_id": "layer_1",
-                    "drag_keyframes": [
-                        { "frame": 0, "x": 10.0, "y": 10.0 },
-                        { "frame": 5, "x": 20.0, "y": 20.0 }
+                    "keyframes": [
+                        { "frame": 0, "opacity": 1.0, "scale": 0.0, "position": { "x": 10.0, "y": 10.0, "z": 0.0 } },
+                        { "frame": 5, "opacity": 1.0, "scale": 0.0, "position": { "x": 20.0, "y": 20.0, "z": 0.0 } }
                     ]
                 },
-                {
+                "layer_2": {
                     "layer_id": "layer_2",
-                    "drag_keyframes": [
-                        { "frame": 6, "x": 30.0, "y": 30.0 },
-                        { "frame": 10, "x": 40.0, "y": 40.0 }
+                    "keyframes": [
+                        { "frame": 6, "opacity": 1.0, "scale": 0.0, "position": { "x": 30.0, "y": 30.0, "z": 0.0 } },
+                        { "frame": 10, "opacity": 1.0, "scale": 0.0, "position": { "x": 40.0, "y": 40.0, "z": 0.0 } }
                     ]
                 }
-            ]
+            }
         })
         .to_string(),
     )
@@ -3163,10 +3166,10 @@ fn apply_drag_keyframes_validates_unknown_layer_and_propagates_errors() {
     std::fs::write(
         &manifest_path,
         json!({
-            "drag_layers": [
-                { "layer_id": "layer_1", "drag_keyframes": [{ "frame": 1, "x": 1.0, "y": 2.0 }] },
-                { "layer_id": "missing_layer", "drag_keyframes": [{ "frame": 2, "x": 3.0, "y": 4.0 }] }
-            ]
+            "drag_layers": {
+                "layer_1": { "layer_id": "layer_1", "keyframes": [{ "frame": 1, "opacity": 1.0, "scale": 0.0, "position": { "x": 1.0, "y": 2.0, "z": 0.0 } }] },
+                "missing_layer": { "layer_id": "missing_layer", "keyframes": [{ "frame": 2, "opacity": 1.0, "scale": 0.0, "position": { "x": 3.0, "y": 4.0, "z": 0.0 } }] }
+            }
         })
         .to_string(),
     )
@@ -3192,7 +3195,7 @@ fn apply_drag_keyframes_validates_unknown_layer_and_propagates_errors() {
     std::fs::write(
         &manifest_path,
         json!({
-            "drag_layers": [{ "layer_id": "layer_1", "drag_keyframes": [{ "frame": 1, "x": 1.0, "y": 2.0 }] }]
+            "drag_layers": { "layer_1": { "layer_id": "layer_1", "keyframes": [{ "frame": 1, "opacity": 1.0, "scale": 0.0, "position": { "x": 1.0, "y": 2.0, "z": 0.0 } }] } }
         })
         .to_string(),
     )
@@ -3249,7 +3252,7 @@ fn apply_drag_keyframes_validates_unknown_layer_and_propagates_errors() {
     std::fs::write(
         &manifest_path,
         json!({
-            "drag_layers": [{ "layer_id": "layer_1", "drag_keyframes": [{ "frame": 1, "x": 1.0, "y": 2.0 }] }]
+            "drag_layers": { "layer_1": { "layer_id": "layer_1", "keyframes": [{ "frame": 1, "opacity": 1.0, "scale": 0.0, "position": { "x": 1.0, "y": 2.0, "z": 0.0 } }] } }
         })
         .to_string(),
     )
@@ -3335,21 +3338,21 @@ fn session_apply_drag_manifest_imports_cursor_and_animates_position_and_opacity(
     std::fs::write(
         &manifest_path,
         json!({
-            "drag_layers": [
-                {
+            "drag_layers": {
+                "layer_1": {
                     "layer_id": "layer_1",
-                    "drag_keyframes": [
-                        { "frame": 0, "x": 10.0, "y": 20.0 },
-                        { "frame": 5, "x": 50.0, "y": 60.0 }
+                    "keyframes": [
+                        { "frame": 0, "opacity": 1.0, "scale": 0.0, "position": { "x": 10.0, "y": 20.0, "z": 0.0 } },
+                        { "frame": 5, "opacity": 1.0, "scale": 0.0, "position": { "x": 50.0, "y": 60.0, "z": 0.0 } }
                     ]
                 },
-                {
+                "layer_2": {
                     "layer_id": "layer_2",
-                    "drag_keyframes": [
-                        { "frame": 10, "x": 100.0, "y": 120.0 }
+                    "keyframes": [
+                        { "frame": 10, "opacity": 1.0, "scale": 0.0, "position": { "x": 100.0, "y": 120.0, "z": 0.0 } }
                     ]
                 }
-            ]
+            }
         })
         .to_string(),
     )
@@ -3516,7 +3519,7 @@ fn session_apply_drag_manifest_handles_missing_empty_and_coalesced_windows() {
 
     // 2. Empty drag_layers -> no-op.
     let manifest_path = dir.path().join("drag-manifest.json");
-    std::fs::write(&manifest_path, json!({ "drag_layers": [] }).to_string()).unwrap();
+    std::fs::write(&manifest_path, json!({ "drag_layers": {} }).to_string()).unwrap();
     session_apply_drag_manifest(
         &mut session,
         &layer_mapping,
@@ -3532,22 +3535,22 @@ fn session_apply_drag_manifest_handles_missing_empty_and_coalesced_windows() {
     std::fs::write(
         &manifest_path,
         json!({
-            "drag_layers": [
-                {
+            "drag_layers": {
+                "layer_1": {
                     "layer_id": "layer_1",
-                    "drag_keyframes": [
-                        { "frame": 2, "x": 1.0, "y": 1.0 },
-                        { "frame": 6, "x": 2.0, "y": 2.0 }
+                    "keyframes": [
+                        { "frame": 2, "opacity": 1.0, "scale": 0.0, "position": { "x": 1.0, "y": 1.0, "z": 0.0 } },
+                        { "frame": 6, "opacity": 1.0, "scale": 0.0, "position": { "x": 2.0, "y": 2.0, "z": 0.0 } }
                     ]
                 },
-                {
+                "layer_2": {
                     "layer_id": "layer_2",
-                    "drag_keyframes": [
-                        { "frame": 4, "x": 3.0, "y": 3.0 },
-                        { "frame": 9, "x": 4.0, "y": 4.0 }
+                    "keyframes": [
+                        { "frame": 4, "opacity": 1.0, "scale": 0.0, "position": { "x": 3.0, "y": 3.0, "z": 0.0 } },
+                        { "frame": 9, "opacity": 1.0, "scale": 0.0, "position": { "x": 4.0, "y": 4.0, "z": 0.0 } }
                     ]
                 }
-            ]
+            }
         })
         .to_string(),
     )
@@ -3648,10 +3651,10 @@ fn session_apply_drag_manifest_validates_strictly_and_propagates_errors() {
     std::fs::write(
         &manifest_path,
         json!({
-            "drag_layers": [
-                { "layer_id": "layer_1", "drag_keyframes": [{ "frame": 1, "x": 1.0, "y": 2.0 }] },
-                { "layer_id": "unknown", "drag_keyframes": [{ "frame": 2, "x": 3.0, "y": 4.0 }] }
-            ]
+            "drag_layers": {
+                "layer_1": { "layer_id": "layer_1", "keyframes": [{ "frame": 1, "opacity": 1.0, "scale": 0.0, "position": { "x": 1.0, "y": 2.0, "z": 0.0 } }] },
+                "unknown": { "layer_id": "unknown", "keyframes": [{ "frame": 2, "opacity": 1.0, "scale": 0.0, "position": { "x": 3.0, "y": 4.0, "z": 0.0 } }] }
+            }
         })
         .to_string(),
     )
@@ -3676,9 +3679,12 @@ fn session_apply_drag_manifest_validates_strictly_and_propagates_errors() {
     std::fs::write(
         &manifest_path,
         json!({
-            "drag_layers": [
-                { "layer_id": "layer_1", "drag_keyframes": [{ "frame": 1, "x": "bad", "y": 2.0 }] }
-            ]
+            "drag_layers": {
+                "layer_1": {
+                    "layer_id": "layer_1",
+                    "keyframes": [{ "frame": 1, "opacity": 1.0, "scale": 0.0, "position": { "x": "bad", "y": 2.0, "z": 0.0 } }]
+                }
+            }
         })
         .to_string(),
     )
@@ -3699,9 +3705,12 @@ fn session_apply_drag_manifest_validates_strictly_and_propagates_errors() {
     std::fs::write(
         &manifest_path,
         json!({
-            "drag_layers": [
-                { "layer_id": "layer_1", "drag_keyframes": [{ "frame": 1, "x": 1.0, "y": 2.0 }] }
-            ]
+            "drag_layers": {
+                "layer_1": {
+                    "layer_id": "layer_1",
+                    "keyframes": [{ "frame": 1, "opacity": 1.0, "scale": 0.0, "position": { "x": 1.0, "y": 2.0, "z": 0.0 } }]
+                }
+            }
         })
         .to_string(),
     )

@@ -4,6 +4,7 @@
 pub const PATH_MARGIN: f64 = 80.0;
 
 // --- Brush ---
+pub const BRUSH_ASSET_SIZE_PX: f64 = 2000.0;
 pub const BRUSH_SIZE_BASE: f64 = 10.0;
 pub const BRUSH_SIZE_PROGRESS_SCALE: f64 = 10.0;
 pub const BRUSH_WOBBLE_RATIO: f64 = 0.018;
