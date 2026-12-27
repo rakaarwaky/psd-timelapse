@@ -725,3 +725,268 @@ fn drive_persistent_session_enables_3d_switches_for_camera_manifest_three_d_laye
         "matched three_d_layers entry must enable the motionBlur switch: {switches:?}"
     );
 }
+
+// S2: capsule-name binding path — a brush manifest with one motion-bearing
+// layer produces a `BrushReveal_layer_1` shape; a camera manifest listing
+// that shape name in `three_d_layers` must resolve the shape id and enable
+// the threeD/motionBlur switches on it end-to-end.
+#[test]
+fn drive_persistent_session_resolves_brush_capsule_shape_name_in_three_d_layers() {
+    use psd_compositor::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
+    use psd_compositor::taxonomy_compositor_vo::SessionPreparationParams;
+    use serde_json::json;
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let ecproj_path = dir.path().join("out.ecproj");
+    let source_path = dir.path().join("in.psd");
+    std::fs::write(&source_path, b"fake psd").unwrap();
+
+    // Camera manifest lists both the imported layer and the capsule shape name.
+    let camera_manifest = dir.path().join("camera-manifest.json");
+    std::fs::write(
+        &camera_manifest,
+        serde_json::to_string(&json!({
+            "camera_keyframes": [],
+            "three_d_layers": ["Layer 1", "BrushReveal_layer_1"]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+
+    // Brush manifest: one motion-bearing layer (id layer_1, name "Layer 1").
+    let brush_manifest = dir.path().join("brush-manifest.json");
+    std::fs::write(
+        &brush_manifest,
+        serde_json::to_string(&json!({
+            "brush_layers": [{
+                "layer_id": "layer_1",
+                "name": "Layer 1",
+                "motion_keyframes": [
+                    { "frame": 0, "x": 10.0, "y": 20.0 },
+                    { "frame": 30, "x": 200.0, "y": 200.0 }
+                ]
+            }]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+
+    // Drag manifest is intentionally absent: the reader's is_file() guard
+    // no-ops it, so the drag path is not exercised by this test.
+    let drag_manifest = dir.path().join("drag-manifest.json");
+    let manifest_layers: Vec<Value> = vec![json!({ "id": "layer_1", "name": "Layer 1" })];
+
+    let mut session = EffectcraftSession::with_fake_transport();
+    let drive = CapabilitiesCompositorEffectcraftSessionDrive::new();
+    let mask_reveal = CapabilitiesCompositorEffectcraftMaskReveal::new();
+    let camera =
+        psd_compositor::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera::new();
+
+    let params = SessionPreparationParams {
+        ecproj_path: &ecproj_path,
+        source_path: &source_path,
+        fps_f64: 30.0,
+        duration_sec: 2.0,
+        total_frames: 60,
+        manifest_layers: &manifest_layers,
+        manifest_canvas: None,
+        camera_manifest_path: &camera_manifest,
+        brush_manifest_path: &brush_manifest,
+        drag_manifest_path: &drag_manifest,
+    };
+
+    drive
+        .drive_session_preparation(
+            &mut session,
+            &|| Ok(()),
+            &mask_reveal,
+            &camera,
+            params,
+            true,
+        )
+        .expect("drive must succeed");
+
+    let saved_raw = std::fs::read_to_string(&ecproj_path).expect("read persisted .ecproj");
+    let saved: Value = serde_json::from_str(&saved_raw).expect("parse .ecproj");
+
+    // The fake transport assigns the first shape id 100.
+    let shape_id = 100u32;
+    let switches = saved["switches"].as_array().expect("switches recorded");
+    let matched: Vec<_> = switches.iter().filter(|s| s["layer"] == shape_id).collect();
+    assert!(
+        matched
+            .iter()
+            .any(|s| s["switch"] == "threeD" && s["value"] == true),
+        "capsule shape layer must have threeD switch enabled: {switches:?}"
+    );
+    assert!(
+        matched
+            .iter()
+            .any(|s| s["switch"] == "motionBlur" && s["value"] == true),
+        "capsule shape layer must have motionBlur switch enabled: {switches:?}"
+    );
+
+    // The shape layer is recorded by the fake transport under "shapes".
+    let shapes = saved["shapes"].as_array().expect("shapes recorded");
+    assert!(
+        shapes
+            .iter()
+            .any(|s| s["id"] == shape_id && s["name"] == "BrushReveal_layer_1"),
+        "capsule shape layer must be recorded as BrushReveal_layer_1: {shapes:?}"
+    );
+
+    // The capsule's motion-bearing property is keyframed transform/scale
+    // (driven by the brush layer's motion keyframes), not position: a
+    // regression that drops keyframes would leave a static shape.
+    let keyframes = saved["keyframes"].as_array().expect("keyframes recorded");
+    assert!(
+        keyframes.iter().any(|k| {
+            k["layer"] == shape_id
+                && k["path"].as_str() == Some("transform/scale")
+                && k["value"].as_array().is_some()
+        }),
+        "capsule shape must have transform/scale keyframes: {keyframes:?}"
+    );
+}
+
+// ─── S1: DF-001b guard warn-behavior test ───────────────────────────────────
+
+// Pins the DF-001b guard's warn behaviour (single aggregated warn with
+// resolved/total counts + missing name list) using a tracing subscriber
+// that records warn-level events.
+mod s1_three_d_guard_warn {
+    use psd_compositor::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera;
+    use psd_compositor::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
+    use psd_compositor::capabilities_compositor_session_drive::CapabilitiesCompositorEffectcraftSessionDrive;
+    use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionDriveProtocol;
+    use psd_compositor::taxonomy_compositor_vo::SessionPreparationParams;
+    use serde_json::json;
+    use std::sync::Mutex;
+
+    // Shared warn recorder: the subscriber writes every WARN-level event
+    // containing "three_d_layers" into this Mutex<Vec<String>>.
+    // Must be the only global-subscriber init in this binary.
+    fn warn_recorder() -> std::sync::Arc<Mutex<Vec<String>>> {
+        let shared: std::sync::Arc<Mutex<Vec<String>>> =
+            std::sync::Arc::new(Mutex::new(Vec::new()));
+
+        struct Recorder {
+            rec: std::sync::Arc<Mutex<Vec<String>>>,
+        }
+        struct RecorderWriter {
+            rec: std::sync::Arc<Mutex<Vec<String>>>,
+        }
+        impl std::io::Write for RecorderWriter {
+            fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+                let msg = String::from_utf8_lossy(buf).to_string();
+                if msg.contains("three_d_layers")
+                    && let Ok(mut g) = self.rec.lock()
+                {
+                    g.push(msg);
+                }
+                Ok(buf.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        // HRTB impl: `MakeWriter<'writer>` must hold for every lifetime.
+        impl<'writer> tracing_subscriber::fmt::MakeWriter<'writer> for Recorder {
+            type Writer = Box<dyn std::io::Write + Send + 'writer>;
+            fn make_writer(&'writer self) -> Self::Writer {
+                Box::new(RecorderWriter {
+                    rec: self.rec.clone(),
+                })
+            }
+        }
+
+        match tracing_subscriber::fmt()
+            .with_ansi(false)
+            .with_max_level(tracing::Level::WARN)
+            .with_writer(Recorder {
+                rec: shared.clone(),
+            })
+            .try_init()
+        {
+            Ok(()) => {}
+            Err(e) => {
+                eprintln!(
+                    "S1 recorder: global tracing subscriber already initialized ({e:?}); warn capture will see nothing"
+                );
+            }
+        }
+        shared
+    }
+
+    #[test]
+    fn drive_session_three_d_guard_warns_with_counts_on_missing_entries() {
+        let shared = warn_recorder();
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let ecproj_path = dir.path().join("out.ecproj");
+        let source_path = dir.path().join("in.psd");
+        std::fs::write(&source_path, b"fake psd").unwrap();
+        let camera_manifest = dir.path().join("camera-manifest.json");
+        std::fs::write(
+            &camera_manifest,
+            serde_json::to_string(&json!({
+                "camera_keyframes": [],
+                "three_d_layers": ["Layer 1", "GhostLayer"]
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let brush_manifest = dir.path().join("brush-manifest.json");
+        let drag_manifest = dir.path().join("drag-manifest.json");
+        let manifest_layers: Vec<serde_json::Value> =
+            vec![json!({ "id": "layer_1", "name": "Layer 1" })];
+
+        let mut session =
+            psd_compositor::capabilities_compositor_effectcraft_session::EffectcraftSession::with_fake_transport();
+        let drive = CapabilitiesCompositorEffectcraftSessionDrive::new();
+        let mask_reveal = CapabilitiesCompositorEffectcraftMaskReveal::new();
+        let camera = CapabilitiesCompositorEffectcraftCamera::new();
+
+        let params = SessionPreparationParams {
+            ecproj_path: &ecproj_path,
+            source_path: &source_path,
+            fps_f64: 30.0,
+            duration_sec: 2.0,
+            total_frames: 60,
+            manifest_layers: &manifest_layers,
+            manifest_canvas: None,
+            camera_manifest_path: &camera_manifest,
+            brush_manifest_path: &brush_manifest,
+            drag_manifest_path: &drag_manifest,
+        };
+
+        drive
+            .drive_session_preparation(
+                &mut session,
+                &|| Ok(()),
+                &mask_reveal,
+                &camera,
+                params,
+                true,
+            )
+            .expect("drive must succeed");
+
+        // The recorder already filters to "three_d_layers" lines at write
+        // time; no read-time filter needed.
+        let warns: Vec<String> = shared.lock().expect("warn lock").iter().cloned().collect();
+        assert_eq!(
+            warns.len(),
+            1,
+            "exactly one three_d_layers warn must be emitted: {warns:?}"
+        );
+        let msg = &warns[0];
+        assert!(
+            msg.contains("1/2"),
+            "warn must carry resolved/total counts '1/2': {msg}"
+        );
+        assert!(
+            msg.contains("GhostLayer"),
+            "warn must name the missing entry 'GhostLayer': {msg}"
+        );
+    }
+}

@@ -191,6 +191,7 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
                 layer_id,
                 |cmd, params| session.exec(cmd, params),
             )?;
+            // keep in sync with build_session_drive_layer_mapping below.
             let raw_name = &psd_layer_names[i];
             let layer_name = clean_imported_layer_name(raw_name);
             session.exec(
@@ -296,18 +297,28 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
                 &layer_active_ranges,
             )?;
             for (l, c) in layers.iter().zip(configs.iter()) {
+                // DF-001b: bind the capsule shape name so the animator's
+                // `three_d_layers` list resolves it end-to-end. Gated on
+                // motion_keyframes — motion-less layers create no capsule
+                // and are not expected in `three_d_layers`.
+                let Some(&ec_layer_id) = layer_mapping.get(&l.layer_id) else {
+                    continue;
+                };
                 if l.motion_keyframes.is_empty() {
                     continue;
                 }
-                if let Some(&ec_layer_id) = layer_mapping.get(&l.layer_id) {
-                    mask_reveal.apply_mask_reveal_session(
-                        session,
-                        &ec_layer_id.to_string(),
-                        &l.motion_keyframes,
-                        &l.brush_keyframes,
-                        c,
-                    )?;
-                }
+                let shape_id = mask_reveal.apply_mask_reveal_session(
+                    session,
+                    &ec_layer_id.to_string(),
+                    &l.motion_keyframes,
+                    &l.brush_keyframes,
+                    c,
+                )?;
+                // Capsule already carries threeD + motionBlur from
+                // `apply_mask_reveal_session`; re-issue below is
+                // idempotent (re-setting an already-true switch has no
+                // visible effect), kept for the authoritative-list contract.
+                layer_mapping.insert(c.shape_name.clone(), shape_id);
             }
         }
 
@@ -329,7 +340,11 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
         // logic live in the single shared `utility_effectcraft_three_d_camera`
         // and `utility_effectcraft_motion_blur` modules — no other file sets
         // these switches.
+        // DF-001b guard: warn (with resolved/total counts and the full
+        // missing list) when `three_d_layers` names resolve to no layer.
         if let Some(three_d_names) = read_camera_manifest_three_d_layers(camera_manifest_path) {
+            let mut missing_three_d: Vec<String> = Vec::new();
+            let mut resolved_three_d = 0usize;
             for name in &three_d_names {
                 match layer_mapping.get(name) {
                     Some(&ec_id) => {
@@ -341,13 +356,20 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
                             ec_id,
                             |cmd, params| session.exec(cmd, params),
                         )?;
+                        resolved_three_d += 1;
                     }
-                    None => {
-                        tracing::warn!(
-                            "three_d_layers entry '{name}' does not match any imported layer (manifest: {camera_manifest_path:?}); 3D switches not enabled for it"
-                        );
-                    }
+                    None => missing_three_d.push(name.clone()),
                 }
+            }
+            if !missing_three_d.is_empty() {
+                tracing::warn!(
+                    "three_d_layers entries without a matching layer in the \
+                     session-drive mapping ({resolved_three_d}/{} resolved): \
+                     missing [{}]; threeD and motionBlur switches not enabled \
+                     for the missing entries (manifest: {camera_manifest_path:?})",
+                    resolved_three_d + missing_three_d.len(),
+                    missing_three_d.join(", ")
+                );
             }
         }
         // Persist once at the end (plan d77e51ff: one save, not 39).
@@ -357,6 +379,52 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
 }
 
 // ─── Block 3: Module Helpers ─────────────────────────────────────────────────
+
+/// Test support, not API. Builds the session-drive `layer_mapping`
+/// (raw + cleaned + manifest-key + name bindings) for the DF-001b
+/// regression test. Mirrors the per-layer keying in
+/// `drive_session_preparation`'s drive loop; keep both in sync when
+/// keying changes. The capsule-name binding lives inline in that loop,
+/// not here; the fake-transport fallback is applied by this function
+/// when `bind_fake_fallback` is true.
+///
+/// `raw_names` and `layer_ids` must be the same length; a mismatch
+/// panics in debug builds.
+pub fn build_session_drive_layer_mapping(
+    raw_names: &[&str],
+    layer_ids: &[u32],
+    manifest_layers: &[Value],
+    bind_fake_fallback: bool,
+) -> std::collections::HashMap<String, u32> {
+    debug_assert_eq!(
+        raw_names.len(),
+        layer_ids.len(),
+        "raw_names and layer_ids must be the same length"
+    );
+    let mut layer_mapping: std::collections::HashMap<String, u32> =
+        std::collections::HashMap::new();
+    for (i, raw_name) in raw_names.iter().enumerate() {
+        let layer_id = layer_ids[i];
+        let layer_name = clean_imported_layer_name(raw_name);
+        layer_mapping.insert((*raw_name).to_owned(), layer_id);
+        layer_mapping.insert(layer_name.clone(), layer_id);
+        let manifest_key = layer_manifest_key(raw_name);
+        if !manifest_key.is_empty() {
+            layer_mapping.insert(manifest_key, layer_id);
+        }
+        bind_manifest_layer_by_name(
+            &mut layer_mapping,
+            manifest_layers,
+            raw_name,
+            &layer_name,
+            layer_id,
+        );
+    }
+    if bind_fake_fallback {
+        bind_fake_manifest_layer_fallback(&mut layer_mapping, manifest_layers);
+    }
+    layer_mapping
+}
 
 /// Read the `three_d_layers` array from a camera-manifest file.
 ///

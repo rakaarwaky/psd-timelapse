@@ -247,6 +247,7 @@
 - A missing or empty camera manifest is a no-op.
 - Omitted `camera_orientation` axes default to 0.0.
 - Out-of-range `camera_zoom` (outside the animator's `CAMERA_ZOOM_MIN`..=`CAMERA_ZOOM_MAX` clamp range, 1.0..=3.2) logs a warning.
+- A `three_d_layers` entry that matches no layer in the session-drive `layer_mapping` (DF-001b guard) is counted, and a `tracing::warn!` names every missing entry plus the resolved/total counts so the mismatch is visible instead of a silent no-op. Brush-reveal capsule shape names (`BrushReveal_{layer_id}`) are bound into the drive's `layer_mapping` after mask-reveal creation so the animator's authoritative list resolves end-to-end. Capsule shape layers already carry threeD + motionBlur switches from `apply_mask_reveal_session`; if their names appear in `three_d_layers`, the guard re-issues the same `layer.setSwitch` calls — idempotent on the engine, but the duplicated execs are intentional (the authoritative list is the source of truth, not a dedup filter). Non-string entries in the `three_d_layers` array are dropped silently by the manifest reader before the guard ever sees them; the guard's resolved/total counts therefore only reflect string-valued entries.
 
 #### Technical Specification
 

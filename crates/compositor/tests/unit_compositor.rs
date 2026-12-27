@@ -104,6 +104,97 @@ fn clean_imported_layer_name_strips_psd_suffix_and_preserves_slashes() {
 }
 
 #[test]
+fn clean_imported_layer_name_passes_bare_layer_names_through_unchanged() {
+    // DF-001b: bare names must survive clean_imported_layer_name
+    // byte-for-byte so three_d_layers entries keep matching the drive-loop keys.
+    use psd_compositor::utility_effectcraft_runner::clean_imported_layer_name;
+
+    assert_eq!(clean_imported_layer_name("Layer 3"), "Layer 3");
+    assert_eq!(clean_imported_layer_name("Layer 1"), "Layer 1");
+    assert_eq!(clean_imported_layer_name("Background"), "Background");
+    assert_eq!(clean_imported_layer_name("BG / Sky"), "BG / Sky");
+    // Only a trailing `.psd`/`.psb` filename component is stripped.
+    assert_eq!(clean_imported_layer_name("Layer 3/fixture.psd"), "Layer 3");
+}
+
+#[test]
+fn session_drive_layer_mapping_resolves_every_three_d_layer_name() {
+    // DF-001b regression guard: every name in a synthetic three_d_layers
+    // list must resolve in the drive-loop mapping.
+    use psd_compositor::capabilities_compositor_session_drive::build_session_drive_layer_mapping;
+    use psd_compositor::utility_effectcraft_runner::clean_imported_layer_name;
+    use psd_compositor::utility_effectcraft_runner::layer_manifest_key;
+    use serde_json::json;
+
+    let raw_names = ["Layer 1/fixture-simple.psd", "Layer 2", "Layer 3"];
+    let layer_ids = [11u32, 12, 13];
+    let manifest_layers: Vec<serde_json::Value> = vec![
+        json!({ "id": "layer_1", "name": "Layer 1" }),
+        json!({ "id": "layer_2", "name": "Layer 2" }),
+        json!({ "id": "layer_3", "name": "Layer 3" }),
+        json!({ "id": "unmapped", "name": "Unmapped" }),
+    ];
+    // Exercise the raw + cleaned + manifest-key binding paths only.
+    let mapping =
+        build_session_drive_layer_mapping(&raw_names, &layer_ids, &manifest_layers, false);
+
+    let three_d_layers: Vec<String> = vec![
+        clean_imported_layer_name(raw_names[0]),
+        "Layer 2".to_owned(),
+        "Layer 3".to_owned(),
+        layer_manifest_key(raw_names[0]),
+        layer_manifest_key(raw_names[1]),
+        layer_manifest_key(raw_names[2]),
+        "layer_3".to_owned(),
+    ];
+    for name in &three_d_layers {
+        let id = mapping.get(name).copied();
+        assert!(
+            id.is_some(),
+            "three_d_layers entry '{name}' must resolve to a layer id in the session-drive mapping"
+        );
+        let expected = match name.as_str() {
+            "Layer 1" | "layer_1" => 11,
+            "Layer 2" | "layer_2" => 12,
+            "Layer 3" | "layer_3" => 13,
+            _ => panic!("unexpected three_d_layers name: {name}"),
+        };
+        assert_eq!(id, Some(expected), "resolved id for '{name}'");
+    }
+
+    // Split-brain pin: the cleaned form and the manifest-key form of the
+    // same layer must land on one id, otherwise the guard would resolve
+    // the same layer to two different ids.
+    assert_eq!(
+        mapping.get("Layer 1"),
+        mapping.get(&layer_manifest_key(raw_names[0])),
+        "cleaned name and manifest key of the same layer must resolve to the same id"
+    );
+
+    // With the Fake fallback disabled the unmapped manifest id stays
+    // absent — the drive loop's fake-transport path is what binds it.
+    assert!(!mapping.contains_key("unmapped"));
+
+    // A name not in the manifest and not an imported layer stays absent
+    // from the mapping; the drive loop's `three_d_layers` guard would list
+    // it in `missing_three_d` and fire the DF-001b warn.
+    assert!(!mapping.contains_key("Layer 9"));
+
+    // bind_fake_fallback: true pins the fake-transport path — the unmapped
+    // manifest id gets bound to an existing layer id by
+    // bind_fake_manifest_layer_fallback.
+    let mapping_fallback =
+        build_session_drive_layer_mapping(&raw_names, &layer_ids, &manifest_layers, true);
+    assert!(
+        matches!(
+            mapping_fallback.get("unmapped"),
+            Some(11) | Some(12) | Some(13)
+        ),
+        "fake fallback must bind the unmapped manifest id to an existing layer id"
+    );
+}
+
+#[test]
 fn parse_effectcraft_layer_id_handles_flat_and_wrapped_shapes() {
     use psd_compositor::utility_effectcraft_runner::parse_effectcraft_layer_id;
 

@@ -51,6 +51,13 @@ Older releases are available as git tags.
 - Mask reveal pins to its corner and scales outward instead of sweeping misaligned (#692)
 - Help text: `job render --format` now advertises `png-sequence` and columns are aligned (#697)
 - Corrupt or empty PSDs are rejected at queue time instead of failing later at render (#700)
+- `three_d_layers` entries in the camera manifest that match no imported layer are no longer
+  skipped silently: the session drive counts every miss, logs a warning with the full missing
+  list and the resolved/total counts (DF-001b guard in `capabilities_compositor_session_drive`,
+  pinned by `session_drive_layer_mapping_resolves_every_three_d_layer_name` and
+  `clean_imported_layer_name_passes_bare_layer_names_through_unchanged`), and binds the
+  brush-reveal capsule shape names (`BrushReveal_{layer_id}`) into `layer_mapping` so the
+  animator's authoritative `three_d_layers` list resolves end-to-end
 
 ### Changed
 
@@ -66,8 +73,7 @@ Older releases are available as git tags.
   and injected into the session-drive capability. Malformed camera
   manifests now warn and skip instead of failing the run; an out-of-range
   `camera_zoom` (outside the animator's `CAMERA_ZOOM_MIN`..=`CAMERA_ZOOM_MAX`
-  clamp range) now logs a warning. Named-layer camera targeting is
-  available in the CLI path via `LayerTarget`.
+  clamp range) now logs a warning.
 - `job render` invokes `effectcraft-cli` on a prepared `.ecproj`; the standalone compositor
   rasterizer surface was retired and the EffectCraft transport collapsed to `mcp-stdio` (default)
   and `fake` (tests) (#719)
