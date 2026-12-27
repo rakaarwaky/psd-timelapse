@@ -6,7 +6,7 @@ Older releases are available as git tags.
 
 ### Added
 
-- `keytime_pinning` integration test pair (plan `80d801d3` PR 2):
+- `keytime_pinning` integration test pair:
   - `prop_addkey_param_shape_sends_seconds_not_ticks` — always runs (Fake
     transport); asserts `prop.addKey` `time` params carry seconds
     (`frame / fps`), not ticks or 1e9-scaled values.
@@ -18,6 +18,9 @@ Older releases are available as git tags.
   - `drag_manifest_key_times_clamped_to_layer_active_range` — asserts every
     `prop.addKey` time for a PSD layer falls inside its active range
     `[in_sec, out_sec]`; cursor-overlay keys are not clamped.
+  - `brush_manifest_key_times_clamped_to_layer_active_range` — same clamp
+    assertion for the brush overlay path; `brush_hide_opacity_frames`
+    opacity keys stay unclamped.
 
 ### Changed
 

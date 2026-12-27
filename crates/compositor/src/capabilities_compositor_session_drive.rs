@@ -245,7 +245,10 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
                 .unwrap_or(0);
             if let Some(ec_layer_id) = layer_mapping.get(layer_id) {
                 let in_sec = start_frame as f64 / fps_f64;
-                let out_sec = duration_sec.min(duration_sec);
+                // Reveal layers stay visible until the comp ends, so the
+                // clamp upper bound equals the comp duration (the same cap
+                // the `layer.timing` call below uses).
+                let out_sec = duration_sec;
                 layer_active_ranges.insert(layer_id.to_owned(), (in_sec, out_sec));
                 session.exec(
                     "layer.timing",
@@ -256,9 +259,7 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
 
         cancel_check()?;
 
-        // Keyframes: drag and brush manifests (times clamped to each layer's
-        // active range; the camera path is intentionally left unclamped — the
-        // Main Camera layer spans the whole comp).
+        // Keyframes: drag + brush manifests (times clamped to layer active range).
         session_apply_drag_manifest(
             session,
             &layer_mapping,

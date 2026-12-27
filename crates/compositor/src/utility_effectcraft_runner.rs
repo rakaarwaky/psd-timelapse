@@ -239,15 +239,18 @@ pub fn keyframe_scalar_params(layer: u32, prop_path: &str, time: f64, value: f64
     json!({"layer": layer, "path": prop_path, "time": time, "value": value})
 }
 
-/// Clamp a layer-time keyframe to a layer's active range `[in_sec, out_sec]`.
-///
-/// `in_sec < out_sec` must hold for real layers; an inverted or
-/// non-finite range is returned unchanged so a bad range never hides
-/// every key.
+/// Clamps `time` into `[in_sec, out_sec]`. If the range is inverted
+/// (`in_sec >= out_sec`) or either bound is non-finite, returns `time`
+/// unchanged — a bad range never hides every key.
 pub fn clamp_key_time(time: f64, in_sec: f64, out_sec: f64) -> f64 {
     if in_sec < out_sec {
         time.clamp(in_sec, out_sec)
     } else {
+        // Degenerate (inverted or non-finite) range: keep the key so a bad
+        // range never silently disables clamping for every key.
+        tracing::warn!(
+            "inverted or non-finite key-time range [{in_sec}, {out_sec}]; key time {time} left unclamped"
+        );
         time
     }
 }
@@ -270,10 +273,8 @@ pub fn session_apply_drag_manifest(
     let (fit_scale, offset_x, offset_y) = fit_transform;
     let drag_layers = EffectcraftKeyframes::parse_drag_manifest_layers(drag_manifest_path)?;
 
-    // Per-layer active range `[in_sec, out_sec]` (layer time), the same
-    // values the session drive loop's `layer.timing` call uses; keys
-    // outside the range are clamped so they stay inside the layer's
-    // active span.
+    // Per-layer active range `[in_sec, out_sec]` (layer time), the same values the
+    // `layer.timing` call uses; keys outside the range are clamped to stay in-span.
     let mut clamp_times = Vec::with_capacity(drag_layers.len());
     let mut resolved_targets = Vec::with_capacity(drag_layers.len());
     for entry in drag_layers {
@@ -319,10 +320,7 @@ pub fn session_apply_drag_manifest(
         for kf in &entry.drag_keyframes {
             let x = offset_x + kf.x * fit_scale;
             let y = offset_y + kf.y * fit_scale;
-            // Layer key: clamped into this layer's active range.
             let layer_time = clamp_key_time(kf.frame as f64 / fps_f64, in_sec, out_sec);
-            // Cursor overlay keys span the whole comp (no `layer.timing`),
-            // so they are not clamped.
             let time = kf.frame as f64 / fps_f64;
 
             session_apply_vec3_keyframe(
@@ -684,10 +682,7 @@ pub fn plan_brush_keyframes(
 
 /// Apply parsed brush manifest keyframes to a persistent EffectCraft session.
 ///
-/// `layer_active_ranges` maps each manifest layer id to its active range
-/// `[in_sec, out_sec]` (layer time), the same values the session drive
-/// loop's `layer.timing` call uses; `prop.addKey` times are clamped into
-/// that range so no brush key lands outside the layer's active span.
+/// `layer_active_ranges` clamps `prop.addKey` times into each layer's active span.
 pub fn session_apply_brush_manifest(
     session: &mut dyn crate::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol,
     layers: &[BrushLayerManifest],
@@ -709,6 +704,8 @@ pub fn session_apply_brush_manifest(
             .copied()
             .unwrap_or((0.0, f64::INFINITY));
         let clamp_to_frame = |frame: i64| -> i64 {
+            // Lossless frame round-trip for integer fps (the production case);
+            // at non-integer fps the engine snaps to frame boundaries anyway.
             (clamp_key_time(frame as f64 / fps_f64, in_sec, out_sec) * fps_f64).round() as i64
         };
         for mk in &mut layer.motion_keyframes {
@@ -745,4 +742,32 @@ pub fn session_apply_brush_manifest(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clamp_key_time;
+
+    #[test]
+    fn clamps_below_range_to_in_sec() {
+        assert!((clamp_key_time(0.5, 1.0, 2.0) - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn keeps_in_range_time_unchanged() {
+        assert!((clamp_key_time(1.5, 1.0, 2.0) - 1.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn clamps_above_range_to_out_sec() {
+        assert!((clamp_key_time(3.0, 1.0, 2.0) - 2.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn inverted_range_returns_time_unchanged() {
+        assert_eq!(clamp_key_time(1.5, 2.0, 1.0), 1.5);
+        // Zero-width and non-finite *bounds* are likewise inert.
+        assert_eq!(clamp_key_time(0.5, 2.0, 2.0), 0.5);
+        assert_eq!(clamp_key_time(0.5, f64::INFINITY, f64::INFINITY), 0.5);
+    }
 }

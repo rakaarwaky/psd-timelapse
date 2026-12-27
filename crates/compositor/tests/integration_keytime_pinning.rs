@@ -1,23 +1,15 @@
 //! Key-time unit regression tests (plan 80d801d3, PR 2 / Defect 2).
 //!
-//! Two tests pair up:
+//! Two tests pair up: a param-shape test that always runs (Fake transport,
+//! asserts `prop.addKey` times carry seconds, not ticks), and a
+//! tick-pinning test that runs only when `effectcraft-cli` is on PATH and
+//! asserts the raw on-disk tick value equals
+//! `round((frame / fps) * TICKS_PER_SECOND)`.
 //!
-//! 1. `param_shape_test` — always runs (Fake transport): asserts the
-//!    `prop.addKey` params carry `time` in **seconds** (`frame / fps`,
-//!    no 1e9 factor). Cheap but cannot observe the on-disk tick value.
-//!
-//! 2. `tick_pinning_test` — runs only when `effectcraft-cli` is on PATH:
-//!    creates a real comp, adds a key at a known frame via
-//!    `prop.addKey`, reads back the raw on-disk tick value and asserts
-//!    it equals `round((frame / fps) * TICKS_PER_SECOND)` **without**
-//!    a 1e9 multiplication. Marked with a CI-visible skip log line so
-//!    a gate that cannot install the CLI degrades loudly instead of
-//!    silently.
-//!
-//! `scripts/ci.sh` provides an `effectcraft-cli` availability step so
-//! the tick-pinning test actually executes in the gate; if the CLI
-//! cannot be installed, PR 2 does not meet its stated purpose and the
-//! gate must not pass.
+//! `RecordingSession` is the minimal fake (no camera/brush/failure
+//! injection) to distinguish it from the richer variants in
+//! `unit_compositor.rs`; it duplicates them because integration-test
+//! crates cannot share test helpers.
 
 use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
 use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
@@ -27,17 +19,9 @@ use psd_shared::EffectcraftTransportConfig;
 use serde_json::{Value, json};
 use std::path::Path;
 
-/// EffectCraft engine tick rate: 254_016_000_000 ticks per second.
-///
-/// Verified on-disk in the scratch `.ecproj` (plan 80d801d3 Defect 2
-/// step 1): a key added at `time = 0.1 s` via `prop.addKey` reads
-/// back as `25401600000` ticks in the raw `.ecproj` JSON, which equals
-/// `round(0.1 × 254_016_000_000)` exactly. The engine converts
-/// seconds → ticks internally (`Tick::from_seconds_f64` + `snap_nearest`
-/// at 30 fps); the Rust writer must **not** pre-multiply.
+/// EffectCraft engine tick rate (seconds → ticks conversion happens
+/// engine-side; the writer must send seconds).
 pub const TICKS_PER_SECOND: u64 = 254_016_000_000;
-
-// ─── Fake-transport recording session ───────────────────────────────────────
 
 #[derive(Default)]
 struct RecordingSession {
@@ -80,13 +64,8 @@ impl ICompositorEffectcraftSessionProtocol for RecordingSession {
     }
 }
 
-// ─── Test 1: param-shape (always runs) ──────────────────────────────────────
-
 /// Asserts that `session_apply_vec3_keyframe` emits `time` in seconds
 /// (`frame / fps`) — **not** in ticks or scaled by 1e9.
-///
-/// This is the always-runs guard: even when `effectcraft-cli` is not
-/// on PATH the gate still verifies the Rust writer's unit choice.
 #[test]
 fn prop_addkey_param_shape_sends_seconds_not_ticks() {
     let fps: f64 = 30.0;
@@ -126,8 +105,6 @@ fn prop_addkey_param_shape_sends_seconds_not_ticks() {
     );
 }
 
-// ─── Test 2: tick-pinning (hard requirement; CI-visible skip) ───────────────
-
 fn effectcraft_cli_on_path() -> bool {
     std::env::var_os("PATH")
         .map(|paths| std::env::split_paths(&paths).any(|dir| dir.join("effectcraft-cli").is_file()))
@@ -137,13 +114,10 @@ fn effectcraft_cli_on_path() -> bool {
 /// Pins the on-disk tick value written by the EffectCraft engine for a
 /// key added at a known frame via the Rust session pipeline.
 ///
-/// Asserts: `raw_ticks == round((frame / fps) * TICKS_PER_SECOND)`
-/// with **no** 1e9 multiplication on the Rust side.
-///
-/// Skips (with a CI-visible log line) when `effectcraft-cli` is not on
-/// PATH. `scripts/ci.sh` installs the CLI so this test executes in the
-/// gate; a silent skip in a gate where the CLI *could* be installed
-/// would mean PR 2's guard is degraded and the PR must not merge.
+/// Asserts `raw_ticks == round((frame / fps) * TICKS_PER_SECOND)` with no
+/// 1e9 multiplication. Skips with a CI-visible log line when
+/// `effectcraft-cli` is not on PATH — the tick-pinning guard is degraded
+/// and PR 2 must not merge without it.
 #[test]
 fn prop_addkey_tick_value_on_disk_matches_seconds_conversion() {
     if !effectcraft_cli_on_path() {
@@ -164,9 +138,6 @@ fn prop_addkey_tick_value_on_disk_matches_seconds_conversion() {
     let dir = tempfile::tempdir().expect("tempdir");
     let ecproj = dir.path().join("tick-pin.ecproj");
 
-    // Create a fresh project + comp + solid layer, then add a key at
-    // frame 30 (1.0 s) through the same `prop.addKey` pipeline the
-    // production drive loop uses.
     let mut session = EffectcraftSession::default();
     session
         .connect(EffectcraftTransportConfig::McpStdio)
@@ -175,6 +146,7 @@ fn prop_addkey_tick_value_on_disk_matches_seconds_conversion() {
     session
         .exec("file.newProject", json!({}))
         .expect("file.newProject");
+    // 10.0 s chosen for brevity; the key at 1.0 s is well within range regardless.
     session
         .exec(
             "comp.new",
@@ -197,7 +169,6 @@ fn prop_addkey_tick_value_on_disk_matches_seconds_conversion() {
         psd_compositor::utility_effectcraft_runner::parse_effectcraft_layer_id(&layer_res)
             .expect("layer id parsed");
 
-    // Enable stopwatch then add the key at frame 30 (1.0 s).
     session
         .exec(
             "prop.toggleAnimation",
@@ -223,77 +194,65 @@ fn prop_addkey_tick_value_on_disk_matches_seconds_conversion() {
     let raw = std::fs::read_to_string(&ecproj).expect("read .ecproj");
     let parsed: Value = serde_json::from_str(&raw).expect("parse .ecproj JSON");
 
+    let found_key = find_key_ticks(&parsed, "K1", json!([10.0, 20.0, 0.0]))
+        .expect("K1 transform/position must carry the key added at frame 30 (value [10,20,0])");
+
+    let expected_ticks = ((frame as f64 / fps as f64) * TICKS_PER_SECOND as f64).round() as u64;
+    assert_eq!(
+        found_key, expected_ticks,
+        "on-disk tick value must equal round((frame/fps) × TICKS_PER_SECOND) \
+         without a 1e9 multiplication: actual={found_key}, expected={expected_ticks}"
+    );
+}
+
+/// Walks the on-disk `.ecproj` schema to find the tick value of a
+/// `transform/position` key carrying `expected_value` on a layer named
+/// `layer_name`. Returns `None` when the schema shape has drifted
+/// (container rename, missing keys array, …) so callers can fail with
+/// a message naming the drift instead of a bare panic.
+fn find_key_ticks(doc: &Value, layer_name: &str, expected_value: Value) -> Option<u64> {
     // items is a JSON object keyed by item id; each item has a "kind"
     // object with a "type" field and (for Comps) a "layers" array.
-    let mut found_key: Option<u64> = None;
-    let items = parsed.get("items").expect("items present");
-    for (_item_id, item) in items.as_object().expect("items is an object") {
-        let kind = item.get("kind").and_then(Value::as_object).cloned();
-        let Some(kind) = kind else { continue };
+    let items = doc.get("items")?;
+    let items = items.as_object()?;
+    for item in items.values() {
+        let kind = item.get("kind").and_then(Value::as_object)?;
         if kind.get("type").and_then(Value::as_str) != Some("Comp") {
             continue;
         }
-        let Some(layers) = kind.get("layers").and_then(Value::as_array) else {
-            continue;
-        };
+        let layers = kind.get("layers").and_then(Value::as_array)?;
         for layer in layers {
-            if layer.get("name").and_then(Value::as_str) != Some("K1") {
+            if layer.get("name").and_then(Value::as_str) != Some(layer_name) {
                 continue;
             }
-            let Some(props) = layer
-                .get("props")
-                .and_then(|p| p.get("children"))
-                .and_then(Value::as_array)
-            else {
-                continue;
-            };
+            let props = layer.get("props")?.get("children")?.as_array()?;
             for prop in props {
                 if prop.get("match").and_then(Value::as_str) != Some("transform") {
                     continue;
                 }
-                let Some(children) = prop.get("children").and_then(Value::as_array) else {
-                    continue;
-                };
+                let children = prop.get("children")?.as_array()?;
                 for t in children {
                     if t.get("match").and_then(Value::as_str) != Some("position") {
                         continue;
                     }
                     let Some(keys) = t.get("keys").and_then(Value::as_array) else {
-                        panic!("K1 transform/position has no keys");
+                        continue;
                     };
                     for key in keys {
-                        let time_ticks = key.get("time").and_then(Value::as_u64);
                         let value = key.get("value").and_then(|v| v.get("v")).cloned();
-                        if value == Some(json!([10.0, 20.0, 0.0])) {
-                            found_key = time_ticks;
+                        if value == Some(expected_value.clone()) {
+                            return key.get("time").and_then(Value::as_u64);
                         }
                     }
                 }
             }
         }
     }
-
-    let actual_ticks = found_key.expect(
-        "K1 transform/position must carry the key added at frame 30 \
-         (value [10,20,0])",
-    );
-
-    let expected_ticks = ((frame as f64 / fps as f64) * TICKS_PER_SECOND as f64).round() as u64;
-    assert_eq!(
-        actual_ticks, expected_ticks,
-        "on-disk tick value must equal round((frame/fps) × TICKS_PER_SECOND) \
-         without a 1e9 multiplication: actual={actual_ticks}, expected={expected_ticks}"
-    );
+    None
 }
-
-// ─── Test 3: clamping test (captures layer ids, asserts range) ─────────────
 
 /// Drives `session_apply_drag_manifest` with a narrow active range and
 /// asserts every `prop.addKey` time falls inside `[in_sec, out_sec]`.
-///
-/// The layer id is captured from `layer.newSolid`'s return value (the
-/// Fake transport assigns it) and matched against the range map, so the
-/// test verifies the exact layer the production drive loop targets.
 #[test]
 fn drag_manifest_key_times_clamped_to_layer_active_range() {
     use psd_compositor::utility_effectcraft_runner::session_apply_drag_manifest;
@@ -341,8 +300,6 @@ fn drag_manifest_key_times_clamped_to_layer_active_range() {
     )
     .expect("session_apply_drag_manifest");
 
-    // Verify every prop.addKey targeting layer 3 (the dragged PSD layer,
-    // not the cursor overlay at layer 2) is inside [in_sec, out_sec].
     let layer_kfs: Vec<f64> = session
         .calls
         .iter()
@@ -360,10 +317,6 @@ fn drag_manifest_key_times_clamped_to_layer_active_range() {
         "three drag keyframes recorded for layer 3"
     );
     for &t in &layer_kfs {
-        assert!(
-            (t - in_sec).abs() < 1e-9 || (t - in_sec).abs() > 1e-9,
-            "time {t} must be within tolerance of the range boundary"
-        );
         assert!(
             t >= in_sec - 1e-9 && t <= out_sec + 1e-9,
             "key time {t} s outside layer active range [{in_sec}, {out_sec}]"
@@ -396,12 +349,166 @@ fn drag_manifest_key_times_clamped_to_layer_active_range() {
         })
         .map(|(_, p)| p.get("time").and_then(Value::as_f64).expect("time present"))
         .collect();
+    assert!(
+        !cursor_kfs.is_empty(),
+        "expected cursor overlay position keys"
+    );
     for &t in &cursor_kfs {
         assert!(
             (t - 0.0).abs() < 1e-9
                 || (t - 30.0 / fps).abs() < 1e-9
                 || (t - 90.0 / fps).abs() < 1e-9,
             "cursor overlay key times must be unclamped: {cursor_kfs:?}"
+        );
+    }
+}
+
+/// Pins the comp-duration-cap behavior: when the active range's upper
+/// bound is the comp duration (not a narrow window), a key inside the
+/// range is **not** clamped — the clamp is identity for in-range keys
+/// regardless of how wide the range is.
+#[test]
+fn drag_manifest_key_times_identity_when_in_range_under_comp_duration_cap() {
+    use psd_compositor::utility_effectcraft_runner::session_apply_drag_manifest;
+
+    let fps: f64 = 30.0;
+    // Comp-duration cap: the range spans the whole comp (10.7 s), so the
+    // frame-90 key (3.0 s) is in range and must pass through unchanged.
+    let in_sec = 0.0;
+    let out_sec = 10.7;
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let manifest_path = dir.path().join("drag-manifest.json");
+    std::fs::write(
+        &manifest_path,
+        json!({
+            "drag_layers": [
+                {
+                    "layer_id": "layer_1",
+                    "drag_keyframes": [
+                        { "frame": 90, "x": 50.0, "y": 60.0 }  // 3.0 s, in range
+                    ]
+                }
+            ]
+        })
+        .to_string(),
+    )
+    .expect("write manifest");
+
+    let mut layer_mapping = std::collections::HashMap::new();
+    layer_mapping.insert("layer_1".to_owned(), 3_u32);
+
+    let ranges: std::collections::HashMap<String, (f64, f64)> =
+        std::collections::HashMap::from([("layer_1".to_owned(), (in_sec, out_sec))]);
+
+    let mut session = RecordingSession::default();
+    session_apply_drag_manifest(
+        &mut session,
+        &layer_mapping,
+        &manifest_path,
+        fps,
+        (1.0, 0.0, 0.0),
+        &ranges,
+    )
+    .expect("session_apply_drag_manifest");
+
+    let layer_kfs: Vec<f64> = session
+        .calls
+        .iter()
+        .filter(|(cmd, p)| {
+            cmd == "prop.addKey"
+                && p.get("layer").and_then(Value::as_u64) == Some(3)
+                && p.get("path").and_then(Value::as_str) == Some("transform/position")
+        })
+        .map(|(_, p)| p.get("time").and_then(Value::as_f64).expect("time present"))
+        .collect();
+    assert_eq!(layer_kfs.len(), 1, "one drag keyframe recorded for layer 3");
+    // 3.0 s is in [0.0, 10.7], so the key must be unchanged.
+    assert!(
+        (layer_kfs[0] - 90.0 / fps).abs() < 1e-9,
+        "in-range key under the comp-duration cap must be unchanged: {layer_kfs:?}"
+    );
+}
+
+/// Drives `session_apply_brush_manifest` with a narrow active range and
+/// asserts every emitted `prop.addKey` time falls inside `[in_sec, out_sec]`.
+#[test]
+fn brush_manifest_key_times_clamped_to_layer_active_range() {
+    use psd_compositor::taxonomy_compositor_vo::{
+        BrushKeyframeVO, BrushLayerManifest, MotionKeyframeVO,
+    };
+    use psd_compositor::utility_effectcraft_runner::session_apply_brush_manifest;
+
+    let fps: f64 = 30.0;
+    // Layer active range: frames 30–60 → 1.0 s to 2.0 s at 30 fps.
+    let in_sec = 30.0 / fps;
+    let out_sec = 60.0 / fps;
+
+    let layers = vec![BrushLayerManifest {
+        layer_id: "layer_1".to_owned(),
+        motion_keyframes: vec![
+            MotionKeyframeVO::new(0, 10.0, 20.0, 0.5), // before range → clamps to frame 30
+            MotionKeyframeVO::new(30, 50.0, 60.0, 1.0), // in range
+        ],
+        brush_keyframes: vec![
+            BrushKeyframeVO::new(90, 0.5, 50.0, 1.0), // after range → clamps to frame 60
+        ],
+    }];
+
+    let ranges: std::collections::HashMap<String, (f64, f64)> =
+        std::collections::HashMap::from([("layer_1".to_owned(), (in_sec, out_sec))]);
+
+    let mut session = RecordingSession::default();
+    session_apply_brush_manifest(
+        &mut session,
+        &layers,
+        fps,
+        (1.0, 0.0, 0.0),
+        &std::collections::HashMap::new(),
+        &ranges,
+    )
+    .expect("session_apply_brush_manifest");
+
+    let brush_kfs: Vec<f64> = session
+        .calls
+        .iter()
+        .filter(|(cmd, p)| {
+            cmd == "prop.addKey"
+                && p.get("layer").and_then(Value::as_u64) == Some(1)
+                && p.get("path").and_then(Value::as_str) != Some("transform/opacity")
+        })
+        .map(|(_, p)| p.get("time").and_then(Value::as_f64).expect("time present"))
+        .collect();
+    assert!(!brush_kfs.is_empty(), "expected brush overlay keyframes");
+    for &t in &brush_kfs {
+        assert!(
+            t >= in_sec - 1e-9 && t <= out_sec + 1e-9,
+            "brush key time {t} s outside layer active range [{in_sec}, {out_sec}]"
+        );
+    }
+
+    // Opacity keys: hide-window frames [0, in_f - 1, out_f + 1] plus the
+    // clamped brush-key opacity at out_sec (bk.opacity 1.0 → 100.0).
+    let opacity_kfs: Vec<f64> = session
+        .calls
+        .iter()
+        .filter(|(cmd, p)| {
+            cmd == "prop.addKey"
+                && p.get("layer").and_then(Value::as_u64) == Some(1)
+                && p.get("path").and_then(Value::as_str) == Some("transform/opacity")
+        })
+        .map(|(_, p)| p.get("time").and_then(Value::as_f64).expect("time present"))
+        .collect();
+    let in_f = (in_sec * fps).round() as i64;
+    let out_f = (out_sec * fps).round() as i64;
+    for &t in &opacity_kfs {
+        assert!(
+            (t - 0.0).abs() < 1e-9
+                || (t - (in_f - 1) as f64 / fps).abs() < 1e-9
+                || (t - (out_f + 1) as f64 / fps).abs() < 1e-9
+                || (t - out_sec).abs() < 1e-9,
+            "opacity key time {t} s outside the clamped hide window \
+             [0, {in_f}..={out_f}] (in_f={in_f}, out_f={out_f})"
         );
     }
 }
