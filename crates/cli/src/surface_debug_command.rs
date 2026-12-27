@@ -12,6 +12,7 @@
 //! env var; see plan `d77e51ff` PR7).
 
 use psd_animator::{AnimatorAggregate, AnimatorContainer, AnimatorRequestVO};
+use psd_compositor::taxonomy_compositor_constant::ECPROJ_FILE_NAME;
 use psd_scripting::{ScriptingAggregate, ScriptingContainer, ScriptingRequestVO};
 use psd_shared::EffectcraftTransportConfig;
 use psd_shared::taxonomy_common_vo::FilePath;
@@ -309,7 +310,7 @@ fn debug_render(input_path: &str, frame: u32) -> i32 {
     let debug_dir = debug_work_dir_from_path(&psd_path);
 
     // The .ecproj file name written by the compositor into debug_dir
-    let ecproj_path = debug_dir.join("scene.ecproj");
+    let ecproj_path = debug_dir.join(ECPROJ_FILE_NAME);
     if !ecproj_path.exists() {
         eprintln!(
             "debug [render]: .ecproj not found at {}",

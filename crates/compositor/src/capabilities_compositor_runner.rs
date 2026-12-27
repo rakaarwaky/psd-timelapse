@@ -30,6 +30,7 @@ use crate::contract_compositor_protocol::{
     ICompositorEffectcraftCameraProtocol, ICompositorEffectcraftMaskRevealProtocol,
     ICompositorEffectcraftSessionProtocol, ICompositorProtocol,
 };
+use crate::taxonomy_compositor_constant::ECPROJ_FILE_NAME;
 use crate::taxonomy_compositor_error::{
     CompositorDomainError, CompositorError, RunReservationError,
 };
@@ -324,7 +325,7 @@ impl CompositorCapability {
         // subfolder) so the debug layout stays a single flat level:
         // <work_dir>/{scripting,camera,brush,drag,animator}-manifest.json.
         let manifest_dir = work_dir;
-        let ecproj_path = work_dir.join("psd-timelapse.ecproj");
+        let ecproj_path = work_dir.join(ECPROJ_FILE_NAME);
 
         let (
             scripting_manifest_path,
