@@ -103,6 +103,11 @@ impl IDragPathGeneratorProtocol for DragPathAnimator {
         // into its domain error.
         let mut entries: Vec<SimpleLayerVO> = Vec::new();
         for layer in layers_keyframes.values() {
+            // Only drag layers belong to the drag manifest; brush (and
+            // "none") layers are shaped by the brush manifest instead.
+            if layer.animation_type != "drag" {
+                continue;
+            }
             if layer.drag_keyframes.is_empty() {
                 continue;
             }

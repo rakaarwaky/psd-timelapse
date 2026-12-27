@@ -136,6 +136,11 @@ impl IAnimateBrushProtocol for BrushPathAnimator {
         // into its domain error.
         let mut entries: Vec<SimpleLayerVO> = Vec::new();
         for layer in layers_keyframes.values() {
+            // Only brush layers belong to the brush manifest; drag (and
+            // "none") layers are shaped by the drag manifest instead.
+            if layer.animation_type != "brush" {
+                continue;
+            }
             if layer.motion_keyframes.is_empty() {
                 continue;
             }
