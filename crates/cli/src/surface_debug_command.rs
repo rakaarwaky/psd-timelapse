@@ -333,12 +333,9 @@ fn debug_render(input_path: &str, frame: u32) -> i32 {
 
     let mut cmd = std::process::Command::new("effectcraft-cli");
     cmd.arg("--project").arg(&ecproj_path);
-    cmd.arg("render");
-    cmd.arg("--start").arg(frame.to_string());
-    cmd.arg("--end").arg(frame.to_string());
-    cmd.arg("--format").arg("png");
+    cmd.arg("render-frame");
+    cmd.arg("--frame").arg(frame.to_string());
     cmd.arg("--out").arg(&out_path);
-    cmd.arg("--progress");
     cmd.stdout(std::process::Stdio::piped());
     cmd.stderr(std::process::Stdio::piped());
 
