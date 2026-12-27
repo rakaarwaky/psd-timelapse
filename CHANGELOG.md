@@ -19,8 +19,9 @@ Older releases are available as git tags.
     `prop.addKey` time for a PSD layer falls inside its active range
     `[in_sec, out_sec]`; cursor-overlay keys are not clamped.
   - `brush_manifest_key_times_clamped_to_layer_active_range` — same clamp
-    assertion for the brush overlay path; `brush_hide_opacity_frames`
-    opacity keys stay unclamped.
+    assertion for the brush overlay path; the opacity hide-window keys
+    follow the clamped frame span (0, in_f−1, out_f+1) and the brush-key
+    opacity key sits at out_sec.
 
 ### Changed
 

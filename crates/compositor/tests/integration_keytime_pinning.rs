@@ -6,6 +6,9 @@
 //! asserts the raw on-disk tick value equals
 //! `round((frame / fps) * TICKS_PER_SECOND)`.
 //!
+//! Three clamping tests in this file drive `session_apply_drag_manifest` /
+//! `session_apply_brush_manifest` with narrow and comp-duration-cap ranges.
+//!
 //! `RecordingSession` is the minimal fake (no camera/brush/failure
 //! injection) to distinguish it from the richer variants in
 //! `unit_compositor.rs`; it duplicates them because integration-test
@@ -194,8 +197,13 @@ fn prop_addkey_tick_value_on_disk_matches_seconds_conversion() {
     let raw = std::fs::read_to_string(&ecproj).expect("read .ecproj");
     let parsed: Value = serde_json::from_str(&raw).expect("parse .ecproj JSON");
 
-    let found_key = find_key_ticks(&parsed, "K1", json!([10.0, 20.0, 0.0]))
-        .expect("K1 transform/position must carry the key added at frame 30 (value [10,20,0])");
+    let found_key = match find_key_ticks(&parsed, "K1", json!([10.0, 20.0, 0.0])) {
+        Some(ticks) => ticks,
+        None => panic!(
+            "no key with value [10,20,0] on K1 — on-disk schema may have drifted \
+             (item lacking kind/layers, container rename) or the key was not written"
+        ),
+    };
 
     let expected_ticks = ((frame as f64 / fps as f64) * TICKS_PER_SECOND as f64).round() as u64;
     assert_eq!(
@@ -216,11 +224,15 @@ fn find_key_ticks(doc: &Value, layer_name: &str, expected_value: Value) -> Optio
     let items = doc.get("items")?;
     let items = items.as_object()?;
     for item in items.values() {
-        let kind = item.get("kind").and_then(Value::as_object)?;
+        let Some(kind) = item.get("kind").and_then(Value::as_object) else {
+            continue;
+        };
         if kind.get("type").and_then(Value::as_str) != Some("Comp") {
             continue;
         }
-        let layers = kind.get("layers").and_then(Value::as_array)?;
+        let Some(layers) = kind.get("layers").and_then(Value::as_array) else {
+            continue;
+        };
         for layer in layers {
             if layer.get("name").and_then(Value::as_str) != Some(layer_name) {
                 continue;
@@ -241,7 +253,11 @@ fn find_key_ticks(doc: &Value, layer_name: &str, expected_value: Value) -> Optio
                     for key in keys {
                         let value = key.get("value").and_then(|v| v.get("v")).cloned();
                         if value == Some(expected_value.clone()) {
-                            return key.get("time").and_then(Value::as_u64);
+                            // Tolerate an integer or float JSON repr for the tick value;
+                            // genuine drift (missing `time` / `v` field) yields None.
+                            return key.get("time").and_then(|t| {
+                                t.as_u64().or_else(|| t.as_f64().map(|f| f.round() as u64))
+                            });
                         }
                     }
                 }
@@ -316,6 +332,9 @@ fn drag_manifest_key_times_clamped_to_layer_active_range() {
         3,
         "three drag keyframes recorded for layer 3"
     );
+    // The per-key boundary checks above are subsumed by the three exact
+    // clamped-value asserts that follow; the loop stays as a guard against
+    // a future 4th key escaping the range.
     for &t in &layer_kfs {
         assert!(
             t >= in_sec - 1e-9 && t <= out_sec + 1e-9,
@@ -511,4 +530,80 @@ fn brush_manifest_key_times_clamped_to_layer_active_range() {
              [0, {in_f}..={out_f}] (in_f={in_f}, out_f={out_f})"
         );
     }
+    // Exact clamped opacity bound: when brush keyframes exist, the motion
+    // keyframes contribute no opacity keys of their own (the code skips
+    // mk.opacity in that case), so the only non-zero opacity value is the
+    // bk key's, clamped from frame 90 to out_sec. Assert it carries 100.0
+    // (bk 90's opacity 1.0) — proving the clamped time out_sec, not the
+    // unclamped frame-90 → 3.0 s value.
+    let opacity_at = |t: f64| -> f64 {
+        session
+            .calls
+            .iter()
+            .find(|(cmd, p)| {
+                cmd == "prop.addKey"
+                    && p.get("layer").and_then(Value::as_u64) == Some(1)
+                    && p.get("path").and_then(Value::as_str) == Some("transform/opacity")
+                    && p.get("time")
+                        .and_then(Value::as_f64)
+                        .is_some_and(|x| (x - t).abs() < 1e-12)
+            })
+            .and_then(|(_, p)| p.get("value"))
+            .and_then(Value::as_f64)
+            .unwrap_or(f64::NAN)
+    };
+    let v_out = opacity_at(out_sec);
+    assert!(
+        (v_out - 100.0).abs() < 1e-9,
+        "brush-key opacity clamped to out_sec must carry 100.0 (bk 90's opacity 1.0): {v_out}"
+    );
+}
+
+/// Pins the `plan_brush_keyframes` ordering assumption: scale-key endpoints
+/// follow input order (`first()`/`last()` of each keyframe vec), not
+/// `min()`/`max()` — verified with out-of-ascending-order motion keyframes.
+#[test]
+fn brush_scale_key_endpoints_follow_input_order_not_min_max() {
+    use psd_compositor::taxonomy_compositor_vo::{BrushLayerManifest, MotionKeyframeVO};
+    use psd_compositor::utility_effectcraft_runner::session_apply_brush_manifest;
+
+    let fps: f64 = 30.0;
+    let layers = vec![BrushLayerManifest {
+        layer_id: "layer_1".to_owned(),
+        // Out-of-ascending-order motion keyframes: frames [30, 0].
+        motion_keyframes: vec![
+            MotionKeyframeVO::new(30, 50.0, 60.0, 1.0),
+            MotionKeyframeVO::new(0, 10.0, 20.0, 0.5),
+        ],
+        brush_keyframes: vec![],
+    }];
+
+    let mut session = RecordingSession::default();
+    session_apply_brush_manifest(
+        &mut session,
+        &layers,
+        fps,
+        (1.0, 0.0, 0.0),
+        &std::collections::HashMap::new(),
+        &std::collections::HashMap::new(),
+    )
+    .expect("session_apply_brush_manifest");
+
+    let scale_kfs: Vec<f64> = session
+        .calls
+        .iter()
+        .filter(|(cmd, p)| {
+            cmd == "prop.addKey"
+                && p.get("layer").and_then(Value::as_u64) == Some(1)
+                && p.get("path").and_then(Value::as_str) == Some("transform/scale")
+        })
+        .map(|(_, p)| p.get("time").and_then(Value::as_f64).expect("time present"))
+        .collect();
+    // first() = frame 30 (1.0 s) and last() = frame 0 (0.0 s) in input order,
+    // NOT min()=0 (0.0 s) and max()=30 (1.0 s) — same set, different order.
+    assert_eq!(
+        scale_kfs,
+        vec![30.0 / fps, 0.0],
+        "scale key endpoints must follow input order (first frame 30, then frame 0): {scale_kfs:?}"
+    );
 }

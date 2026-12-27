@@ -72,7 +72,9 @@ ensure_effectcraft_cli() {
   esac
 
   tmpdir="$(mktemp -d)"
-  local version="0.27.0"
+  # Pinned for reproducibility; override from the environment to test a newer
+  # CLI on a fresh runner without editing this file.
+  local version="${EFFECTCRAFT_CLI_VERSION:-0.27.0}"
   local asset=""
   case "$os-$arch" in
     linux-x86_64)  asset="effectcraft-${version}-linux-x86_64.tar.gz" ;;
@@ -85,9 +87,10 @@ ensure_effectcraft_cli() {
       ;;
   esac
   echo "  downloading https://github.com/storytold/effectcraft/releases/download/v${version}/${asset}"
+  local url="https://github.com/storytold/effectcraft/releases/download/v${version}/${asset}"
   if [ "$os-$arch" = "macos-aarch64" ]; then
     # macOS aarch64 ships a .zip; everything else is a .tar.gz.
-    if curl -fsSL --retry 3 -o "${tmpdir}/ec.zip" "https://github.com/storytold/effectcraft/releases/download/v${version}/${asset}" 2>/dev/null; then
+    if curl -fsSL --retry 3 -o "${tmpdir}/ec.zip" "$url"; then
       if command -v unzip >/dev/null 2>&1; then
         unzip -q "${tmpdir}/ec.zip" -d "$tmpdir"
       else
@@ -96,23 +99,32 @@ ensure_effectcraft_cli() {
         return 1
       fi
     else
+      echo "effectcraft-cli: curl failed for $os-$arch (exit $?), asset: $url" >&2
       rm -rf "$tmpdir"
       return 1
     fi
   else
-    curl -fsSL --retry 3 -o "${tmpdir}/ec.tar.gz" "https://github.com/storytold/effectcraft/releases/download/v${version}/${asset}" 2>/dev/null \
-      || { rm -rf "$tmpdir"; return 1; }
+    curl -fsSL --retry 3 -o "${tmpdir}/ec.tar.gz" "$url"
+    local rc=$?
+    if [ $rc -ne 0 ]; then
+      echo "effectcraft-cli: download failed (curl exit $rc) from $url" >&2
+      rm -rf "$tmpdir"
+      return 1
+    fi
     tar -C "$tmpdir" -xzf ec.tar.gz
   fi
   local cli
   cli="$(find "$tmpdir" -name 'effectcraft-cli' -type f | head -1)"
   if [ -n "$cli" ]; then
     # Install to ~/.local/bin if writable, else /usr/local/bin via sudo.
+    # -n keeps sudo non-interactive: an unavailable password prompt fails
+    # fast instead of hanging a self-hosted runner.
     local dest="${HOME}/.local/bin/effectcraft-cli"
     mkdir -p "${HOME}/.local/bin"
     install -m 755 "$cli" "$dest" 2>/dev/null \
-      || { sudo install -m 755 "$cli" /usr/local/bin/effectcraft-cli || { echo "effectcraft-cli: install failed (no writable dest and sudo unavailable)" >&2; rm -rf "$tmpdir"; return 1; }; dest="/usr/local/bin/effectcraft-cli"; }
+      || { sudo -n install -m 755 "$cli" /usr/local/bin/effectcraft-cli || { echo "effectcraft-cli: install failed (no writable dest and sudo unavailable)" >&2; rm -rf "$tmpdir"; return 1; }; dest="/usr/local/bin/effectcraft-cli"; }
     [ -x "$dest" ] || { echo "effectcraft-cli: install reported success but $dest is not executable" >&2; rm -rf "$tmpdir"; return 1; }
+    command -v effectcraft-cli >/dev/null 2>&1 || { echo "effectcraft-cli: installed but not on PATH" >&2; rm -rf "$tmpdir"; return 1; }
     case ":$PATH:" in
       *":${HOME}/.local/bin:"*) ;;
       *) export PATH="${HOME}/.local/bin:${PATH}" ;;
