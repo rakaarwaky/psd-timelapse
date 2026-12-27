@@ -263,7 +263,7 @@ impl ManifestWriter {
                     serde_json::json!({
                         "x": k.camera_position.x,
                         "y": k.camera_position.y,
-                        "z": k.camera_position.z,
+                        "z": -k.camera_position.z,
                     }),
                 );
                 serde_json::Value::Object(map)

@@ -104,7 +104,7 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
                 let val = [
                     COMP_CENTER_X + Self::read_axis(pos, "x"),
                     COMP_CENTER_Y + Self::read_axis(pos, "y"),
-                    -Self::read_axis(pos, "z"),
+                    Self::read_axis(pos, "z"),
                 ];
                 let params = keyframe_vec3_params(null_layer, "transform/position", time, val);
                 session.exec("prop.addKey", params)?;
