@@ -3,7 +3,7 @@
 //! Stateless helper function for invoking `effectcraft-cli` from compositor capabilities.
 //! All capabilities use this to avoid duplicate `run_effectcraft` implementations.
 
-use crate::taxonomy_compositor_constant::BRUSH_ASSET_SIZE_PX;
+use crate::taxonomy_compositor_constant::{BRUSH_ASSET_SIZE_PX, COMP_HEIGHT_PX, COMP_WIDTH_PX};
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{BrushKeyframeOp, BrushLayerManifest};
 use serde_json::{Value, json};
@@ -100,8 +100,8 @@ pub fn session_comp_new_params(name: &str, fps: f64, duration_sec: f64) -> Value
     let effective_fps = if fps > 0.0 { (fps as u32).max(1) } else { 30 };
     json!({
         "name": name,
-        "width": 1080,
-        "height": 1920,
+        "width": COMP_WIDTH_PX,
+        "height": COMP_HEIGHT_PX,
         "duration": duration_sec,
         "frameRate": effective_fps,
         "background": [0, 0, 0],
@@ -239,82 +239,22 @@ pub fn keyframe_scalar_params(layer: u32, prop_path: &str, time: f64, value: f64
     json!({"layer": layer, "path": prop_path, "time": time, "value": value})
 }
 
-/// Apply the camera-manifest keyframes to a persistent session: create the
-/// `Main Camera` layer, then add position/orientation/poi/zoom keyframes.
-pub fn session_apply_camera_manifest(
-    session: &mut dyn crate::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol,
-    camera_manifest_path: &Path,
-    fps_f64: f64,
-) -> Result<(), CompositorDomainError> {
-    if !camera_manifest_path.is_file() {
-        return Ok(());
+/// Clamps `time` into `[in_sec, out_sec]`. If the range is inverted
+/// (`in_sec >= out_sec`) or either bound is non-finite, returns `time`
+/// unchanged — a bad range never hides every key. The degenerate case logs
+/// one warning per layer (caller passes `Some(layer_id)`), not per key.
+pub fn clamp_key_time(time: f64, in_sec: f64, out_sec: f64, layer_id: Option<&str>) -> f64 {
+    if in_sec < out_sec {
+        time.clamp(in_sec, out_sec)
+    } else {
+        // Degenerate (inverted or non-finite) range: keep the key so a bad
+        // range never silently disables clamping for every key.
+        tracing::warn!(
+            ?layer_id,
+            "inverted or non-finite key-time range [{in_sec}, {out_sec}]; keys left unclamped"
+        );
+        time
     }
-    let content = std::fs::read_to_string(camera_manifest_path).map_err(|e| {
-        CompositorDomainError::Validation(format!("Failed to read camera manifest: {e}"))
-    })?;
-    let value: Value = serde_json::from_str(&content).map_err(|e| {
-        CompositorDomainError::Validation(format!("Invalid camera manifest JSON: {e}"))
-    })?;
-    let entries = value
-        .get("camera_keyframes")
-        .and_then(|v| v.as_array())
-        .ok_or_else(|| {
-            CompositorDomainError::Validation(
-                "camera_keyframes array not found in camera-manifest.json".to_owned(),
-            )
-        })?;
-    if entries.is_empty() {
-        return Ok(());
-    }
-    let cam_res = session.exec(
-        "layer.newCamera",
-        json!({"name": "Main Camera", "preset": "50mm"}),
-    )?;
-    let camera_layer = parse_effectcraft_layer_id(&cam_res).ok_or_else(|| {
-        CompositorDomainError::Validation(
-            "EffectCraft layer.newCamera returned no layer id".to_owned(),
-        )
-    })?;
-    for entry in entries {
-        let frame = entry.get("frame").and_then(|v| v.as_u64()).unwrap_or(0);
-        let time = frame as f64 / fps_f64;
-        if let Some(pos) = entry.get("position") {
-            let val = [
-                540.0 + pos.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0),
-                960.0 + pos.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0),
-                -pos.get("z").and_then(|v| v.as_f64()).unwrap_or(0.0).abs(),
-            ];
-            session_apply_vec3_keyframe(session, camera_layer, "transform/position", time, val)?;
-        }
-        if let Some(rot) = entry.get("rotation") {
-            // EffectCraft `transform/orientation` is an Angle property and
-            // expects degrees, so manifest degree values are passed verbatim.
-            let val = [
-                rot.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0),
-                rot.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0),
-                0.0,
-            ];
-            session_apply_vec3_keyframe(session, camera_layer, "transform/orientation", time, val)?;
-        }
-        if let Some(target) = entry.get("target") {
-            let val = [
-                540.0 + target.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0),
-                960.0 + target.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0),
-                target.get("z").and_then(|v| v.as_f64()).unwrap_or(0.0),
-            ];
-            session_apply_vec3_keyframe(session, camera_layer, "transform/poi", time, val)?;
-        }
-        if let Some(zoom) = entry.get("scale").and_then(|v| v.as_f64()) {
-            session_apply_scalar_keyframe(
-                session,
-                camera_layer,
-                "cameraOptions/zoom",
-                time,
-                1500.0 * zoom,
-            )?;
-        }
-    }
-    Ok(())
 }
 
 /// Apply the drag-manifest keyframes to a persistent session: animate each
@@ -327,6 +267,7 @@ pub fn session_apply_drag_manifest(
     drag_manifest_path: &Path,
     fps_f64: f64,
     fit_transform: (f64, f64, f64),
+    layer_active_ranges: &std::collections::HashMap<String, (f64, f64)>,
 ) -> Result<(), CompositorDomainError> {
     if !drag_manifest_path.is_file() {
         return Ok(());
@@ -334,6 +275,9 @@ pub fn session_apply_drag_manifest(
     let (fit_scale, offset_x, offset_y) = fit_transform;
     let drag_layers = EffectcraftKeyframes::parse_drag_manifest_layers(drag_manifest_path)?;
 
+    // Per-layer active range `[in_sec, out_sec]` (layer time), the same values the
+    // `layer.timing` call uses; keys outside the range are clamped to stay in-span.
+    let mut clamp_times = Vec::with_capacity(drag_layers.len());
     let mut resolved_targets = Vec::with_capacity(drag_layers.len());
     for entry in drag_layers {
         let Some(ec_layer) = layer_mapping.get(&entry.layer_id) else {
@@ -342,6 +286,11 @@ pub fn session_apply_drag_manifest(
                 entry.layer_id
             )));
         };
+        let range = layer_active_ranges
+            .get(&entry.layer_id)
+            .copied()
+            .unwrap_or((0.0, f64::INFINITY));
+        clamp_times.push(range);
         resolved_targets.push((*ec_layer, entry));
     }
 
@@ -361,23 +310,28 @@ pub fn session_apply_drag_manifest(
     })?;
 
     let mut raw_windows: Vec<(u64, u64)> = Vec::new();
-    for (ec_layer, entry) in resolved_targets {
+    for i in 0..resolved_targets.len() {
+        let (ec_layer, entry) = &resolved_targets[i];
+        let (in_sec, out_sec) = clamp_times[i];
+        let layer_ref = entry.layer_id.as_str();
         if entry.drag_keyframes.is_empty() {
             continue;
         }
         let mut min_frame = u64::MAX;
         let mut max_frame = 0_u64;
 
-        for kf in entry.drag_keyframes {
+        for kf in &entry.drag_keyframes {
             let x = offset_x + kf.x * fit_scale;
             let y = offset_y + kf.y * fit_scale;
+            let layer_time =
+                clamp_key_time(kf.frame as f64 / fps_f64, in_sec, out_sec, Some(layer_ref));
             let time = kf.frame as f64 / fps_f64;
 
             session_apply_vec3_keyframe(
                 session,
-                ec_layer,
+                *ec_layer,
                 "transform/position",
-                time,
+                layer_time,
                 [x, y, 0.0],
             )?;
             session_apply_vec3_keyframe(
@@ -731,17 +685,45 @@ pub fn plan_brush_keyframes(
 }
 
 /// Apply parsed brush manifest keyframes to a persistent EffectCraft session.
+///
+/// `layer_active_ranges` clamps `prop.addKey` times into each layer's active
+/// span. Scale-key endpoints follow input order (`first()`/`last()` of each
+/// keyframe vec); the opacity hide-window follows `min()`/`max()` across both.
 pub fn session_apply_brush_manifest(
     session: &mut dyn crate::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol,
     layers: &[BrushLayerManifest],
     fps_f64: f64,
     fit_transform: (f64, f64, f64),
     cross_axes: &std::collections::HashMap<String, f64>,
+    layer_active_ranges: &std::collections::HashMap<String, (f64, f64)>,
 ) -> Result<(), CompositorDomainError> {
     if layers.is_empty() {
         return Ok(());
     }
-    let ops = plan_brush_keyframes(layers, fps_f64, fit_transform, cross_axes);
+    let mut layer_ranged = layers.to_vec();
+    for layer in &mut layer_ranged {
+        if layer.motion_keyframes.is_empty() && layer.brush_keyframes.is_empty() {
+            continue;
+        }
+        let (in_sec, out_sec) = layer_active_ranges
+            .get(&layer.layer_id)
+            .copied()
+            .unwrap_or((0.0, f64::INFINITY));
+        let layer_ref = layer.layer_id.as_str();
+        let clamp_to_frame = |frame: i64| -> i64 {
+            // Lossless frame round-trip for integer fps (the production case);
+            // at non-integer fps the engine snaps to frame boundaries anyway.
+            (clamp_key_time(frame as f64 / fps_f64, in_sec, out_sec, Some(layer_ref)) * fps_f64)
+                .round() as i64
+        };
+        for mk in &mut layer.motion_keyframes {
+            mk.frame = clamp_to_frame(mk.frame);
+        }
+        for bk in &mut layer.brush_keyframes {
+            bk.frame = clamp_to_frame(bk.frame);
+        }
+    }
+    let ops = plan_brush_keyframes(&layer_ranged, fps_f64, fit_transform, cross_axes);
     if ops.is_empty() {
         tracing::warn!("Brush manifest has no keyframes; skipping brush overlay import");
         return Ok(());
@@ -768,4 +750,32 @@ pub fn session_apply_brush_manifest(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clamp_key_time;
+
+    #[test]
+    fn clamps_below_range_to_in_sec() {
+        assert_eq!(clamp_key_time(0.5, 1.0, 2.0, None), 1.0);
+    }
+
+    #[test]
+    fn keeps_in_range_time_unchanged() {
+        assert_eq!(clamp_key_time(1.5, 1.0, 2.0, None), 1.5);
+    }
+
+    #[test]
+    fn clamps_above_range_to_out_sec() {
+        assert_eq!(clamp_key_time(3.0, 1.0, 2.0, None), 2.0);
+    }
+
+    #[test]
+    fn inverted_range_returns_time_unchanged() {
+        assert_eq!(clamp_key_time(1.5, 2.0, 1.0, Some("layer_1")), 1.5);
+        // Zero-width and non-finite *bounds* are likewise inert.
+        assert_eq!(clamp_key_time(0.5, 2.0, 2.0, None), 0.5);
+        assert_eq!(clamp_key_time(0.5, f64::INFINITY, f64::INFINITY, None), 0.5);
+    }
 }

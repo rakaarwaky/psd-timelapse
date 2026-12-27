@@ -131,6 +131,12 @@ impl CompositorContainer {
         &self.effectcraft_timeline
     }
 
+    /// Return the EffectCraft camera capability.
+    #[must_use]
+    pub fn effectcraft_camera(&self) -> &Arc<dyn ICompositorEffectcraftCameraProtocol> {
+        &self.effectcraft_camera
+    }
+
     /// Return the EffectCraft mask reveal capability.
     #[must_use]
     pub fn effectcraft_mask_reveal(&self) -> &Arc<dyn ICompositorEffectcraftMaskRevealProtocol> {
@@ -151,12 +157,6 @@ impl CompositorContainer {
         &self,
     ) -> &Arc<dyn ICompositorEffectcraftDragKeyframeProtocol> {
         &self.effectcraft_drag_keyframe
-    }
-
-    /// Return the EffectCraft camera capability.
-    #[must_use]
-    pub fn effectcraft_camera(&self) -> &Arc<dyn ICompositorEffectcraftCameraProtocol> {
-        &self.effectcraft_camera
     }
 
     /// Return the persistent EffectCraft session.

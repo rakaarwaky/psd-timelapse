@@ -9,16 +9,16 @@
 use serde_json::{Value, json};
 
 use crate::contract_compositor_protocol::{
-    ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSessionDriveProtocol,
-    ICompositorEffectcraftSessionProtocol,
+    ICompositorEffectcraftCameraProtocol, ICompositorEffectcraftMaskRevealProtocol,
+    ICompositorEffectcraftSessionDriveProtocol, ICompositorEffectcraftSessionProtocol,
 };
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{EffectcraftKeyframes, SessionPreparationParams};
 use crate::utility_effectcraft_runner::{
     bind_fake_manifest_layer_fallback, bind_manifest_layer_by_name, clean_imported_layer_name,
     layer_manifest_key, mask_reveal_config_for_layer, parse_effectcraft_layer_id,
-    session_apply_brush_manifest, session_apply_camera_manifest, session_apply_drag_manifest,
-    session_comp_new_params, session_timing_params,
+    session_apply_brush_manifest, session_apply_drag_manifest, session_comp_new_params,
+    session_timing_params,
 };
 use crate::utility_fit_transform::compute_psd_fit_transform;
 
@@ -37,6 +37,7 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
         session: &mut dyn ICompositorEffectcraftSessionProtocol,
         cancel_check: &dyn Fn() -> Result<(), CompositorDomainError>,
         mask_reveal: &dyn ICompositorEffectcraftMaskRevealProtocol,
+        camera: &dyn ICompositorEffectcraftCameraProtocol,
         params: SessionPreparationParams<'_>,
         is_fake: bool,
     ) -> Result<(), CompositorDomainError> {
@@ -190,6 +191,7 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
                 layer_id,
                 |cmd, params| session.exec(cmd, params),
             )?;
+            // keep in sync with build_session_drive_layer_mapping below.
             let raw_name = &psd_layer_names[i];
             let layer_name = clean_imported_layer_name(raw_name);
             session.exec(
@@ -228,6 +230,10 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
         cancel_check()?;
 
         // Timeline: per-layer in/out points (revealed layers stay visible until comp end).
+        // Also records each layer's active range `[in_sec, out_sec]` (layer time)
+        // for keyframe clamping: the same values the `layer.timing` call uses.
+        let mut layer_active_ranges: std::collections::HashMap<String, (f64, f64)> =
+            std::collections::HashMap::new();
         for layer_value in manifest_layers {
             let layer_id = layer_value
                 .get("id")
@@ -239,27 +245,29 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
                 .and_then(|v| v.as_u64())
                 .unwrap_or(0);
             if let Some(ec_layer_id) = layer_mapping.get(layer_id) {
+                let in_sec = start_frame as f64 / fps_f64;
+                // Reveal layers stay visible until the comp ends, so the
+                // clamp upper bound equals the comp duration (the same cap
+                // the `layer.timing` call below uses).
+                let out_sec = duration_sec;
+                layer_active_ranges.insert(layer_id.to_owned(), (in_sec, out_sec));
                 session.exec(
                     "layer.timing",
-                    session_timing_params(
-                        *ec_layer_id,
-                        start_frame as f64 / fps_f64,
-                        duration_sec,
-                        duration_sec,
-                    ),
+                    session_timing_params(*ec_layer_id, in_sec, duration_sec, duration_sec),
                 )?;
             }
         }
 
         cancel_check()?;
 
-        // Keyframes: drag and brush manifests.
+        // Keyframes: drag + brush manifests (times clamped to layer active range).
         session_apply_drag_manifest(
             session,
             &layer_mapping,
             drag_manifest_path,
             fps_f64,
             (fit_scale, offset_x, offset_y),
+            &layer_active_ranges,
         )?;
         if brush_manifest_path.is_file() {
             let layers = EffectcraftKeyframes::parse_brush_manifest(brush_manifest_path)?;
@@ -286,27 +294,44 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
                 fps_f64,
                 (fit_scale, offset_x, offset_y),
                 &cross_axes,
+                &layer_active_ranges,
             )?;
             for (l, c) in layers.iter().zip(configs.iter()) {
+                // DF-001b: bind the capsule shape name so the animator's
+                // `three_d_layers` list resolves it end-to-end. Gated on
+                // motion_keyframes — motion-less layers create no capsule
+                // and are not expected in `three_d_layers`.
+                let Some(&ec_layer_id) = layer_mapping.get(&l.layer_id) else {
+                    continue;
+                };
                 if l.motion_keyframes.is_empty() {
                     continue;
                 }
-                if let Some(&ec_layer_id) = layer_mapping.get(&l.layer_id) {
-                    mask_reveal.apply_mask_reveal_session(
-                        session,
-                        &ec_layer_id.to_string(),
-                        &l.motion_keyframes,
-                        &l.brush_keyframes,
-                        c,
-                    )?;
-                }
+                let shape_id = mask_reveal.apply_mask_reveal_session(
+                    session,
+                    &ec_layer_id.to_string(),
+                    &l.motion_keyframes,
+                    &l.brush_keyframes,
+                    c,
+                )?;
+                // Capsule already carries threeD + motionBlur from
+                // `apply_mask_reveal_session`; re-issue below is
+                // idempotent (re-setting an already-true switch has no
+                // visible effect), kept for the authoritative-list contract.
+                layer_mapping.insert(c.shape_name.clone(), shape_id);
             }
         }
 
         cancel_check()?;
 
-        // Camera: 3D camera + manifest keyframes.
-        session_apply_camera_manifest(session, camera_manifest_path, fps_f64)?;
+        // Camera: 3D camera + manifest keyframes. The camera capability is a
+        // separate object from this drive capability, so its `&mut session`
+        // borrow while this call holds `&mut session` is safe (no aliasing).
+        camera.apply_camera_keyframes_from_manifest_session(
+            session,
+            camera_manifest_path,
+            fps_f64,
+        )?;
 
         // Enforce the animator's authoritative three_d_layers list from the
         // camera manifest. Every name in the list gets threeD + motionBlur.
@@ -315,18 +340,36 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
         // logic live in the single shared `utility_effectcraft_three_d_camera`
         // and `utility_effectcraft_motion_blur` modules — no other file sets
         // these switches.
+        // DF-001b guard: warn (with resolved/total counts and the full
+        // missing list) when `three_d_layers` names resolve to no layer.
         if let Some(three_d_names) = read_camera_manifest_three_d_layers(camera_manifest_path) {
+            let mut missing_three_d: Vec<String> = Vec::new();
+            let mut resolved_three_d = 0usize;
             for name in &three_d_names {
-                if let Some(&ec_id) = layer_mapping.get(name) {
-                    crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches(
-                        ec_id,
-                        |cmd, params| session.exec(cmd, params),
-                    )?;
-                    crate::utility_effectcraft_motion_blur::enable_motion_blur_switches(
-                        ec_id,
-                        |cmd, params| session.exec(cmd, params),
-                    )?;
+                match layer_mapping.get(name) {
+                    Some(&ec_id) => {
+                        crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches(
+                            ec_id,
+                            |cmd, params| session.exec(cmd, params),
+                        )?;
+                        crate::utility_effectcraft_motion_blur::enable_motion_blur_switches(
+                            ec_id,
+                            |cmd, params| session.exec(cmd, params),
+                        )?;
+                        resolved_three_d += 1;
+                    }
+                    None => missing_three_d.push(name.clone()),
                 }
+            }
+            if !missing_three_d.is_empty() {
+                tracing::warn!(
+                    "three_d_layers entries without a matching layer in the \
+                     session-drive mapping ({resolved_three_d}/{} resolved): \
+                     missing [{}]; threeD and motionBlur switches not enabled \
+                     for the missing entries (manifest: {camera_manifest_path:?})",
+                    resolved_three_d + missing_three_d.len(),
+                    missing_three_d.join(", ")
+                );
             }
         }
         // Persist once at the end (plan d77e51ff: one save, not 39).
@@ -336,6 +379,52 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
 }
 
 // ─── Block 3: Module Helpers ─────────────────────────────────────────────────
+
+/// Test support, not API. Builds the session-drive `layer_mapping`
+/// (raw + cleaned + manifest-key + name bindings) for the DF-001b
+/// regression test. Mirrors the per-layer keying in
+/// `drive_session_preparation`'s drive loop; keep both in sync when
+/// keying changes. The capsule-name binding lives inline in that loop,
+/// not here; the fake-transport fallback is applied by this function
+/// when `bind_fake_fallback` is true.
+///
+/// `raw_names` and `layer_ids` must be the same length; a mismatch
+/// panics in debug builds.
+pub fn build_session_drive_layer_mapping(
+    raw_names: &[&str],
+    layer_ids: &[u32],
+    manifest_layers: &[Value],
+    bind_fake_fallback: bool,
+) -> std::collections::HashMap<String, u32> {
+    debug_assert_eq!(
+        raw_names.len(),
+        layer_ids.len(),
+        "raw_names and layer_ids must be the same length"
+    );
+    let mut layer_mapping: std::collections::HashMap<String, u32> =
+        std::collections::HashMap::new();
+    for (i, raw_name) in raw_names.iter().enumerate() {
+        let layer_id = layer_ids[i];
+        let layer_name = clean_imported_layer_name(raw_name);
+        layer_mapping.insert((*raw_name).to_owned(), layer_id);
+        layer_mapping.insert(layer_name.clone(), layer_id);
+        let manifest_key = layer_manifest_key(raw_name);
+        if !manifest_key.is_empty() {
+            layer_mapping.insert(manifest_key, layer_id);
+        }
+        bind_manifest_layer_by_name(
+            &mut layer_mapping,
+            manifest_layers,
+            raw_name,
+            &layer_name,
+            layer_id,
+        );
+    }
+    if bind_fake_fallback {
+        bind_fake_manifest_layer_fallback(&mut layer_mapping, manifest_layers);
+    }
+    layer_mapping
+}
 
 /// Read the `three_d_layers` array from a camera-manifest file.
 ///

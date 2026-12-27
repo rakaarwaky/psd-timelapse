@@ -175,6 +175,11 @@
 
 - `prop.toggleAnimation` is called before the first key on each property.
 - `prop.addKey` is called for each keyframe at `frame_index / fps`.
+- Brush and drag layer keyframe times are clamped to the layer's active
+  range `[in_sec, out_sec]` (the same values the `layer.timing` call
+  uses). Cursor overlay keys are not clamped — they span the whole
+  comp. Camera keys are not clamped — the Main Camera layer spans the
+  whole comp.
 - Interpolation defaults to linear and uses ease-in-out when the manifest declares silk easing.
 - Opacity keys go to `opacity`; position keys go to `transform/position/X` and `transform/position/Y`; rotation keys to `transform/rotation`.
 - Brush keyframes map to opacity ramps (progress → opacity 0→100) on the brush overlay layer.
@@ -224,35 +229,37 @@
 
 ### FR-COMPOSITOR-EC-005: Camera 
 
-**Description:** Creates a 3D camera in the active composition and applies camera keyframes from the animator manifest: zoom in/out and follow-track motion that mirrors a target layer's path.
+**Description:** Creates a 3D camera in the active composition and applies camera keyframes from the camera manifest over the persistent EffectCraft session, via the `ICompositorEffectcraftCameraProtocol` capability (`capabilities_compositor_camera`), constructed and exposed by the composition root: `camera_position`/`camera_orientation`/`camera_pointofinterest`/`camera_zoom` entries become `transform/position`, `transform/orientation`, `transform/poi`, and `cameraOptions/zoom` keys.
 
 #### Business Logic
 
-- Creates a 3D camera at the start of the composition.
-- Derives camera keys from the animator's camera keyframe entries (follow-track plus independent zoom).
-- Animates `position`, `orientation/X`, `orientation/Y`, `orientation/Z`, and `zoom`.
-- Follow-track: camera position keys mirror the target layer's position keys with the manifest's offset.
-- Zoom keys are applied to the camera `zoom` property.
-- Creates no camera when the manifest has no camera keyframes.
+- Creates the `Main Camera` layer (`layer.newCamera` with the 50mm `preset` param; `cameraOptions/zoom` is set manually per keyframe) when the manifest has camera keyframes.
+- Maps each `camera_keyframes` entry (key times in seconds, `frame / fps`):
+  - `camera_position` `{x,y,z}` → `transform/position` `[COMP_CENTER_X+x, COMP_CENTER_Y+y, -z]` (comp 1080×1920 center; positive manifest z = distance into scene; negative z is negated, not collapsed).
+  - `camera_orientation` `{x,y,z}` (Euler angles in degrees; z = roll) → `transform/orientation` `[x, y, z]` verbatim.
+  - `camera_pointofinterest` `{x,y,z}` → `transform/poi` `[COMP_CENTER_X+x, COMP_CENTER_Y+y, z]`.
+  - `camera_zoom` (multiplier over the 50mm baseline) → `cameraOptions/zoom` `1500.0 × camera_zoom`.
+- A malformed camera manifest (unreadable file, broken JSON, or missing `camera_keyframes` array) logs a warning and skips camera keyframes instead of failing the run.
+- Creates no keyframes when the manifest is missing or has no `camera_keyframes`.
 
 #### Edge Cases
 
-- Keyframe times past `total_duration` are clamped.
-- A follow-track target missing from the import mapping returns a domain error naming it.
-- A zoom that would crop required content is clamped to the safe zone before applying.
+- A missing or empty camera manifest is a no-op.
+- Omitted `camera_orientation` axes default to 0.0.
+- Out-of-range `camera_zoom` (outside the animator's `CAMERA_ZOOM_MIN`..=`CAMERA_ZOOM_MAX` clamp range, 1.0..=3.2) logs a warning.
+- A `three_d_layers` entry that matches no layer in the session-drive `layer_mapping` (DF-001b guard) is counted, and a `tracing::warn!` names every missing entry plus the resolved/total counts so the mismatch is visible instead of a silent no-op. Brush-reveal capsule shape names (`BrushReveal_{layer_id}`) are bound into the drive's `layer_mapping` after mask-reveal creation so the animator's authoritative list resolves end-to-end. Capsule shape layers already carry threeD + motionBlur switches from `apply_mask_reveal_session`; if their names appear in `three_d_layers`, the guard re-issues the same `layer.setSwitch` calls — idempotent on the engine, but the duplicated execs are intentional (the authoritative list is the source of truth, not a dedup filter). Non-string entries in the `three_d_layers` array are dropped silently by the manifest reader before the guard ever sees them; the guard's resolved/total counts therefore only reflect string-valued entries.
 
 #### Technical Specification
 
 
 | Aspect               | Detail                                                                  |
 | -------------------- | ----------------------------------------------------------------------- |
-| Protocol             | `ICompositorEffectcraftCameraProtocol`                                  |
-| Method               | `apply_camera`                                                          |
-| Input                | Layer mapping, camera keyframes, fps, total duration, safe-zone config. |
-| Output               | Updated `.ecproj` with a 3D camera layer and its keys.                  |
-| EffectCraft Commands | `comp.addCamera`, `prop.toggleAnimation`, `prop.addKey`, `keys.move`    |
-| Error                | `CompositorDomainError` naming the camera or keyframe issue.            |
-| Event                | None                                                                    |
+| Capability           | `capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera` implementing `ICompositorEffectcraftCameraProtocol` (protocol seam; wired in `CompositorContainer`, injected into the session-drive capability). |
+| Input                | Persistent session, camera-manifest.json path, fps.                    |
+| Output               | Updated session with the `Main Camera` layer and its keyframes. Returns the number of keyframes applied (one per property present in each entry). |
+| EffectCraft Commands | `layer.newCamera`, `prop.addKey`                                        |
+| Error                | `CompositorDomainError::Validation` when `layer.newCamera` returns no layer id; malformed manifests warn and skip instead of failing. |
+| Event                | `tracing::warn!` on out-of-range zoom or malformed manifest.            |
 
 
 #### Test
@@ -260,10 +267,10 @@
 
 | Context                                | When Action         | Then Observable Result                                   |
 | -------------------------------------- | ------------------- | -------------------------------------------------------- |
-| Zoom-in over 60 frames                 | `apply_camera` runs | A camera exists with 2 zoom keys at start and end times. |
-| Follow-track camera targeting "hoodie" | `apply_camera` runs | Camera position keys mirror the hoodie's position keys.  |
-| No camera keyframes                    | `apply_camera` runs | No camera is created.                                    |
-| Follow-track target missing            | `apply_camera` runs | Domain error naming the missing layer.                   |
+| A `camera_zoom` entry at frame N       | `apply_camera_keyframes_from_manifest_session` runs | A camera exists with zoom key `1500.0 × camera_zoom` at N/fps. |
+| `camera_orientation` `{x: 15, y: -30, z: 7}` | `apply_camera_keyframes_from_manifest_session` runs | `transform/orientation` key carries `[15.0, -30.0, 7.0]` verbatim. |
+| No camera keyframes                    | `apply_camera_keyframes_from_manifest_session` runs | No camera layer is created and no keyframes are added.  |
+| Malformed camera manifest (broken JSON, missing `camera_keyframes`) | `apply_camera_keyframes_from_manifest_session` runs | A warning is logged and camera keyframes are skipped; the run continues. |
 
 
 #### Metric
@@ -405,7 +412,7 @@
 
 ## Public Interface
 
-`psd-compositor` exposes `CompositorContainer`, `CompositorOrchestrator` (`CompositorAggregate`), `CompositorCapability` (`ICompositorProtocol`), `CapabilitiesCompositorEffectcraftSetup`, `CapabilitiesCompositorEffectcraftImporter`, `CapabilitiesCompositorEffectcraftTimeline`, `CapabilitiesCompositorEffectcraftKeyframe`, `CapabilitiesCompositorEffectcraftMaskReveal`, `CapabilitiesCompositorEffectcraftCamera`, `EffectcraftSession` (`ICompositorEffectcraftSessionProtocol`, including the test-only `Fake` transport behind `with_fake_transport()`), plus the reusable overlay assets `cursor.png` and `brush.png`.
+`psd-compositor` exposes `CompositorContainer`, `CompositorOrchestrator` (`CompositorAggregate`), `CompositorCapability` (`ICompositorProtocol`), `CapabilitiesCompositorEffectcraftSetup`, `CapabilitiesCompositorEffectcraftImporter`, `CapabilitiesCompositorEffectcraftTimeline`, `CapabilitiesCompositorEffectcraftKeyframe`, `CapabilitiesCompositorEffectcraftMaskReveal`, `CapabilitiesCompositorEffectcraftCamera` (`ICompositorEffectcraftCameraProtocol`), `EffectcraftSession` (`ICompositorEffectcraftSessionProtocol`, including the test-only `Fake` transport behind `with_fake_transport()`), plus the reusable overlay assets `cursor.png` and `brush.png`.
 
 ## Reference
 
