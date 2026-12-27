@@ -41,7 +41,7 @@ where
         exec_fn(
             "layer.setSwitch",
             json!({
-                "layer": layer_id,
+                "layers": [layer_id],
                 "switch": switch,
                 "value": true,
             }),
@@ -51,9 +51,6 @@ where
 }
 
 /// Enable the motion-blur switch on a layer through a CLI `run_cmd` executor.
-///
-/// Errors are swallowed (best-effort) to match the pre-existing behaviour of
-/// `enable_brush_switches_with_runner` and `enable_cursor_switches` in the brush/drag capabilities.
 pub fn enable_motion_blur_switches_cli<F>(
     ecproj_path: &std::path::Path,
     layer_id: u32,
@@ -63,12 +60,11 @@ where
     F: FnMut(&std::path::Path, &[&str]) -> Result<Value, CompositorDomainError>,
 {
     for switch in MOTION_BLUR_SWITCHES {
-        let params =
-            format!("{{\"layer\": {layer_id}, \"switch\": \"{switch}\", \"value\": true}}");
-        let _ = run_cmd(
+        let params = json!({ "layers": [layer_id], "switch": switch, "value": true }).to_string();
+        run_cmd(
             ecproj_path,
             &["exec", "layer.setSwitch", "--params", &params],
-        );
+        )?;
     }
     Ok(())
 }

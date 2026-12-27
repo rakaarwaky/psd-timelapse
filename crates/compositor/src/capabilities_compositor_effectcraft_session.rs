@@ -124,7 +124,7 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
 
     fn exec(&mut self, command: &str, params: Value) -> Result<Value, CompositorDomainError> {
         match self.transport {
-            EffectcraftTransport::Fake => Ok(self.fake_exec(command, params)),
+            EffectcraftTransport::Fake => self.fake_exec(command, params),
             EffectcraftTransport::McpStdio => {
                 // 1:1 mapping: the engine command id and params feed
                 // the MCP `command_run` tool.
@@ -136,13 +136,13 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
 
     fn batch(&mut self, steps: Vec<(String, Value)>) -> Result<Vec<Value>, CompositorDomainError> {
         match self.transport {
-            EffectcraftTransport::Fake => steps
-                .into_iter()
-                .map(|(command, params)| self.fake_exec(&command, params))
-                .collect::<Vec<_>>()
-                .into_iter()
-                .map(Ok)
-                .collect(),
+            EffectcraftTransport::Fake => {
+                let mut results = Vec::with_capacity(steps.len());
+                for (command, params) in steps {
+                    results.push(self.fake_exec(&command, params)?);
+                }
+                Ok(results)
+            }
             EffectcraftTransport::McpStdio => {
                 // One MCP request carries every step; the server runs it
                 // as a single engine.batch undo step.
@@ -425,7 +425,13 @@ impl EffectcraftSession {
             layer_id,
             |cmd, params| self.exec(cmd, params),
         )?;
-        let _ = self.exec("layer.rename", json!({"layer": layer_id, "name": label}));
+        // Best-effort rename: a failing rename must not abort the overlay
+        // import (see `fake_rename_is_best_effort_in_overlay_import_path`).
+        if let Err(e) = self.exec("layer.rename", json!({ "layer": layer_id, "name": label })) {
+            tracing::warn!(
+                "overlay {label}: layer.rename failed (best-effort, import continues): {e}"
+            );
+        }
         Ok(crate::taxonomy_compositor_vo::LayerId::new(
             layer_id.to_string(),
         ))
@@ -524,11 +530,22 @@ impl EffectcraftSession {
         }
     }
 
+    /// Arm the fake's `layer.rename` handler to fail its next call, so the
+    /// production best-effort rename branch (warn + continue) in
+    /// `import_overlay_asset` can be exercised. Test-only.
+    pub fn arm_fake_rename_failure(&mut self) {
+        self.state
+            .insert("fake_rename_fail_armed".to_string(), json!(true));
+    }
+
     /// Fake dispatch: mutate `state` and return the step result.
     /// Stub shapes mirror the engine responses the persistent
-    /// preparation drive loop reads.
-    fn fake_exec(&mut self, command: &str, params: Value) -> Value {
-        match command {
+    /// preparation drive loop reads. A response carrying an `error` key
+    /// is mapped to `Err` on the protocol path (see `exec`), so the fake
+    /// can exercise production failure branches (e.g. the best-effort
+    /// rename path in `import_overlay_asset`).
+    fn fake_exec(&mut self, command: &str, params: Value) -> Result<Value, CompositorDomainError> {
+        let result: Value = match command {
             "comp.new" => {
                 self.state.insert(
                     "comp".to_string(),
@@ -611,6 +628,7 @@ impl EffectcraftSession {
             }
             "prop.toggleAnimation" => json!({"ok": true}),
             "layer.newShape" => {
+                // First shape id is always 100 (base + 0).
                 let next = self
                     .state
                     .get("shapes")
@@ -682,7 +700,75 @@ impl EffectcraftSession {
                 );
                 json!({"result": {"id": camera_id}})
             }
-            "layer.setSwitch" | "layer.rename" => json!({"ok": true}),
+            "layer.rename" => {
+                // Test-only escape hatch: when `arm_fake_rename_failure` has
+                // armed this call to fail once, so the production
+                // best-effort rename branch (warn + continue) can be exercised.
+                // `fake_exec` maps the `error` key to `Err` on the protocol
+                // path; the armed flag is consumed here (fail-once).
+                let armed = self
+                    .state
+                    .get("fake_rename_fail_armed")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                if armed {
+                    self.state.remove("fake_rename_fail_armed");
+                    self.state
+                        .insert("last_rename_failed".to_string(), json!(true));
+                    json!({
+                        "error": "fake layer.rename failure (armed via arm_fake_rename_failure)"
+                    })
+                } else {
+                    json!({
+                        "ok": true,
+                        "layer": params.get("layer").cloned().unwrap_or(Value::Null),
+                        "name": params.get("name").cloned().unwrap_or(Value::Null),
+                    })
+                }
+            }
+            // Accepts both `layers` (documented) and legacy singular `layer`; records shape for regression visibility
+            "layer.setSwitch" => {
+                // Recorded `shape` is one of: `"layers"` (plural),
+                // `"layer"` (legacy singular), or `"missing"` (neither
+                // target present — also covers a wrong param name).
+                let shape = if params
+                    .get("layers")
+                    .and_then(Value::as_array)
+                    .is_some_and(|a| !a.is_empty() && a.iter().all(Value::is_number))
+                {
+                    "layers"
+                } else if params.get("layer").is_some() {
+                    "layer"
+                } else {
+                    "missing"
+                };
+                let switch = params.get("switch").cloned().unwrap_or(Value::Null);
+                let value = params.get("value").cloned().unwrap_or(Value::Null);
+                self.push_list_entry(
+                    "switch_calls",
+                    json!({
+                        "shape": shape,
+                        "layer": params.get("layer").cloned().unwrap_or(Value::Null),
+                        "layers": params.get("layers").cloned().unwrap_or(Value::Null),
+                        "switch": switch,
+                        "value": value,
+                    }),
+                );
+                if shape == "missing" {
+                    // Test-diagnostic only: this warn emits only if the host
+                    // installs a `tracing` subscriber; the recorded `missing`
+                    // shape in state is the asserted regression marker.
+                    tracing::warn!(
+                        "layer.setSwitch received neither `layers` nor `layer` param; switch {switch} not applied"
+                    );
+                }
+                json!({
+                    "ok": true,
+                    "shape": shape,
+                    "switch": switch,
+                    "value": value,
+                })
+            }
             "layer.timing" => {
                 self.push_list_entry("timings", params);
                 json!({"ok": true})
@@ -691,6 +777,10 @@ impl EffectcraftSession {
                 json!({"ok": true})
             }
             _ => json!({}),
+        };
+        match result.get("error") {
+            Some(msg) => Err(CompositorDomainError::Validation(msg.to_string())),
+            None => Ok(result),
         }
     }
 

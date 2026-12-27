@@ -27,8 +27,8 @@ use psd_shared::taxonomy_pipeline_state_error::PipelineCancelledError;
 use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage};
 
 use crate::contract_compositor_protocol::{
-    ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSessionProtocol,
-    ICompositorProtocol,
+    ICompositorEffectcraftCameraProtocol, ICompositorEffectcraftMaskRevealProtocol,
+    ICompositorEffectcraftSessionProtocol, ICompositorProtocol,
 };
 use crate::taxonomy_compositor_error::{
     CompositorDomainError, CompositorError, RunReservationError,
@@ -69,6 +69,7 @@ pub struct CompositorCapability {
     scripting: Arc<dyn ScriptingAggregate>,
     animator: Arc<dyn AnimatorAggregate>,
     ec_mask_reveal: Arc<dyn ICompositorEffectcraftMaskRevealProtocol>,
+    ec_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
     /// Per-run persistent EffectCraft session (plan `d77e51ff` PR5/PR8).
     ///
     /// `Default` (not connected) keeps `new()` backwards-compatible; the
@@ -132,6 +133,7 @@ impl CompositorCapability {
             scripting: params.scripting,
             animator: params.animator,
             ec_mask_reveal: params.ec_mask_reveal,
+            ec_camera: params.ec_camera,
             session: Mutex::new(crate::EffectcraftSession::default()),
             state: Mutex::new(CompositorRunState::default()),
         }
@@ -439,6 +441,7 @@ impl CompositorCapability {
                 &mut *session,
                 &cancel_check,
                 &*self.ec_mask_reveal,
+                &*self.ec_camera,
                 params,
                 is_fake,
             )
