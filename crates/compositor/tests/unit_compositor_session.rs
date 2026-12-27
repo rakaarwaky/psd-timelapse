@@ -765,6 +765,8 @@ fn drive_persistent_session_resolves_brush_capsule_shape_name_in_three_d_layers(
     )
     .unwrap();
 
+    // Drag manifest is intentionally absent: the reader's is_file() guard
+    // no-ops it, so the drag path is not exercised by this test.
     let drag_manifest = dir.path().join("drag-manifest.json");
     let manifest_layers: Vec<Value> = vec![json!({ "id": "layer_1", "name": "Layer 1" })];
 
@@ -826,6 +828,19 @@ fn drive_persistent_session_resolves_brush_capsule_shape_name_in_three_d_layers(
             .any(|s| s["id"] == shape_id && s["name"] == "BrushReveal_layer_1"),
         "capsule shape layer must be recorded as BrushReveal_layer_1: {shapes:?}"
     );
+
+    // The capsule's motion-bearing property is keyframed transform/scale
+    // (driven by the brush layer's motion keyframes), not position: a
+    // regression that drops keyframes would leave a static shape.
+    let keyframes = saved["keyframes"].as_array().expect("keyframes recorded");
+    assert!(
+        keyframes.iter().any(|k| {
+            k["layer"] == shape_id
+                && k["path"].as_str() == Some("transform/scale")
+                && k["value"].as_array().is_some()
+        }),
+        "capsule shape must have transform/scale keyframes: {keyframes:?}"
+    );
 }
 
 // ─── S1: DF-001b guard warn-behavior test ───────────────────────────────────
@@ -844,6 +859,7 @@ mod s1_three_d_guard_warn {
 
     // Shared warn recorder: the subscriber writes every WARN-level event
     // containing "three_d_layers" into this Mutex<Vec<String>>.
+    // Must be the only global-subscriber init in this binary.
     fn warn_recorder() -> std::sync::Arc<Mutex<Vec<String>>> {
         let shared: std::sync::Arc<Mutex<Vec<String>>> =
             std::sync::Arc::new(Mutex::new(Vec::new()));
@@ -878,14 +894,21 @@ mod s1_three_d_guard_warn {
             }
         }
 
-        let _guard = tracing_subscriber::fmt()
+        match tracing_subscriber::fmt()
             .with_ansi(false)
             .with_max_level(tracing::Level::WARN)
             .with_writer(Recorder {
                 rec: shared.clone(),
             })
             .try_init()
-            .ok();
+        {
+            Ok(()) => {}
+            Err(e) => {
+                eprintln!(
+                    "S1 recorder: global tracing subscriber already initialized ({e:?}); warn capture will see nothing"
+                );
+            }
+        }
         shared
     }
 
@@ -942,13 +965,9 @@ mod s1_three_d_guard_warn {
             )
             .expect("drive must succeed");
 
-        let warns: Vec<String> = shared
-            .lock()
-            .expect("warn lock")
-            .iter()
-            .filter(|w| w.contains("three_d_layers"))
-            .cloned()
-            .collect();
+        // The recorder already filters to "three_d_layers" lines at write
+        // time; no read-time filter needed.
+        let warns: Vec<String> = shared.lock().expect("warn lock").iter().cloned().collect();
         assert_eq!(
             warns.len(),
             1,

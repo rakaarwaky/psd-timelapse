@@ -105,10 +105,8 @@ fn clean_imported_layer_name_strips_psd_suffix_and_preserves_slashes() {
 
 #[test]
 fn clean_imported_layer_name_passes_bare_layer_names_through_unchanged() {
-    // DF-001b: a bare PSD layer name (no `.psd`/`.psb` path suffix, no
-    // leading/trailing whitespace) must survive `clean_imported_layer_name`
-    // byte-for-byte, so the camera manifest's `three_d_layers` entry
-    // `"Layer 3"` keeps matching the key the session-drive loop recorded.
+    // DF-001b: bare names must survive clean_imported_layer_name
+    // byte-for-byte so three_d_layers entries keep matching the drive-loop keys.
     use psd_compositor::utility_effectcraft_runner::clean_imported_layer_name;
 
     assert_eq!(clean_imported_layer_name("Layer 3"), "Layer 3");
@@ -136,15 +134,10 @@ fn session_drive_layer_mapping_resolves_every_three_d_layer_name() {
         json!({ "id": "layer_3", "name": "Layer 3" }),
         json!({ "id": "unmapped", "name": "Unmapped" }),
     ];
-    let mapping = build_session_drive_layer_mapping(
-        &raw_names,
-        &layer_ids,
-        &manifest_layers,
-        false, // exercise the raw + cleaned + manifest-key binding paths only
-    );
+    // Exercise the raw + cleaned + manifest-key binding paths only.
+    let mapping =
+        build_session_drive_layer_mapping(&raw_names, &layer_ids, &manifest_layers, false);
 
-    // The session-drive loop keys every name the camera manifest may emit:
-    // the raw PSD name, the cleaned name, and the canonical manifest key.
     let three_d_layers: Vec<String> = vec![
         clean_imported_layer_name(raw_names[0]),
         "Layer 2".to_owned(),
@@ -154,15 +147,12 @@ fn session_drive_layer_mapping_resolves_every_three_d_layer_name() {
         layer_manifest_key(raw_names[2]),
         "layer_3".to_owned(),
     ];
-    let expected_ids: [u32; 3] = [11, 12, 13];
     for name in &three_d_layers {
         let id = mapping.get(name).copied();
         assert!(
             id.is_some(),
             "three_d_layers entry '{name}' must resolve to a layer id in the session-drive mapping"
         );
-        // Per-name expected id, so the resolved value is a real mapping
-        // outcome and not a loose bound.
         let expected = match name.as_str() {
             "Layer 1" | "layer_1" => 11,
             "Layer 2" | "layer_2" => 12,
@@ -170,10 +160,6 @@ fn session_drive_layer_mapping_resolves_every_three_d_layer_name() {
             _ => panic!("unexpected three_d_layers name: {name}"),
         };
         assert_eq!(id, Some(expected), "resolved id for '{name}'");
-        assert!(
-            expected_ids.contains(&expected),
-            "expected id {expected} must be one of the layer ids"
-        );
     }
 
     // Split-brain pin: the cleaned form and the manifest-key form of the
@@ -185,14 +171,27 @@ fn session_drive_layer_mapping_resolves_every_three_d_layer_name() {
         "cleaned name and manifest key of the same layer must resolve to the same id"
     );
 
-    // With the Fake fallback disabled the unmapped manifest id stays absent —
-    // the drive loop's fake-transport path is what binds it.
+    // With the Fake fallback disabled the unmapped manifest id stays
+    // absent — the drive loop's fake-transport path is what binds it.
     assert!(!mapping.contains_key("unmapped"));
 
-    // A genuinely unknown name stays absent — this absence is what makes
-    // the drive loop's `missing_three_d` list non-empty and fires the
-    // DF-001b warn (the input side of the guard).
+    // A name not in the manifest and not an imported layer stays absent
+    // from the mapping; the drive loop's `three_d_layers` guard would list
+    // it in `missing_three_d` and fire the DF-001b warn.
     assert!(!mapping.contains_key("Layer 9"));
+
+    // bind_fake_fallback: true pins the fake-transport path — the unmapped
+    // manifest id gets bound to an existing layer id by
+    // bind_fake_manifest_layer_fallback.
+    let mapping_fallback =
+        build_session_drive_layer_mapping(&raw_names, &layer_ids, &manifest_layers, true);
+    assert!(
+        matches!(
+            mapping_fallback.get("unmapped"),
+            Some(11) | Some(12) | Some(13)
+        ),
+        "fake fallback must bind the unmapped manifest id to an existing layer id"
+    );
 }
 
 #[test]

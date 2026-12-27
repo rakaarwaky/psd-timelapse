@@ -191,6 +191,7 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
                 layer_id,
                 |cmd, params| session.exec(cmd, params),
             )?;
+            // keep in sync with build_session_drive_layer_mapping below.
             let raw_name = &psd_layer_names[i];
             let layer_name = clean_imported_layer_name(raw_name);
             session.exec(
@@ -289,14 +290,10 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
                 &cross_axes,
             )?;
             for (l, c) in layers.iter().zip(configs.iter()) {
-                // DF-001b: bind the capsule shape name (`BrushReveal_{id}`,
-                // from `c.shape_name`) into `layer_mapping` so the animator's
-                // `three_d_layers` list resolves it end-to-end. Only
-                // motion-bearing layers create a capsule (via
-                // `apply_mask_reveal_session`), so the binding is gated on
-                // `motion_keyframes` — motion-less layers have no capsule
+                // DF-001b: bind the capsule shape name so the animator's
+                // `three_d_layers` list resolves it end-to-end. Gated on
+                // motion_keyframes — motion-less layers create no capsule
                 // and are not expected in `three_d_layers`.
-                let expected_shape_name = c.shape_name.clone();
                 let Some(&ec_layer_id) = layer_mapping.get(&l.layer_id) else {
                     continue;
                 };
@@ -310,12 +307,11 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
                     &l.brush_keyframes,
                     c,
                 )?;
-                // The capsule already carries threeD + motionBlur switches
-                // from `apply_mask_reveal_session`; re-enabling them via
-                // `three_d_layers` resolution below is an idempotent
-                // `layer.setSwitch` no-op on the engine, kept for the
-                // authoritative-list contract.
-                layer_mapping.insert(expected_shape_name, shape_id);
+                // Capsule already carries threeD + motionBlur from
+                // `apply_mask_reveal_session`; re-issue below is
+                // idempotent (re-setting an already-true switch has no
+                // visible effect), kept for the authoritative-list contract.
+                layer_mapping.insert(c.shape_name.clone(), shape_id);
             }
         }
 
@@ -335,10 +331,8 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
         // logic live in the single shared `utility_effectcraft_three_d_camera`
         // and `utility_effectcraft_motion_blur` modules — no other file sets
         // these switches.
-        // DF-001b guard: names that resolve to no layer in the session-drive
-        // mapping are a manifest/importer mismatch — warn with the full
-        // missing list and the resolved/total counts instead of a silent
-        // no-op.
+        // DF-001b guard: warn (with resolved/total counts and the full
+        // missing list) when `three_d_layers` names resolve to no layer.
         if let Some(three_d_names) = read_camera_manifest_three_d_layers(camera_manifest_path) {
             let mut missing_three_d: Vec<String> = Vec::new();
             let mut resolved_three_d = 0usize;
@@ -377,14 +371,16 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
 
 // ─── Block 3: Module Helpers ─────────────────────────────────────────────────
 
-/// Build the session-drive `layer_mapping` (raw + cleaned + manifest-key +
-/// name bindings) for the DF-001b regression test. Test support, not API.
+/// Test support, not API. Builds the session-drive `layer_mapping`
+/// (raw + cleaned + manifest-key + name bindings) for the DF-001b
+/// regression test. Mirrors the per-layer keying in
+/// `drive_session_preparation`'s drive loop; keep both in sync when
+/// keying changes. The capsule-name binding lives inline in that loop,
+/// not here; the fake-transport fallback is applied by this function
+/// when `bind_fake_fallback` is true.
 ///
-/// `raw_names` and `layer_ids` must be the same length; a mismatch panics
-/// in debug builds. The drive loop's per-layer keying is defined by the
-/// body of this function (keep in sync with `drive_session_preparation`'s
-/// drive loop); the capsule-name binding and the fake-transport fallback
-/// are applied by the caller.
+/// `raw_names` and `layer_ids` must be the same length; a mismatch
+/// panics in debug builds.
 pub fn build_session_drive_layer_mapping(
     raw_names: &[&str],
     layer_ids: &[u32],

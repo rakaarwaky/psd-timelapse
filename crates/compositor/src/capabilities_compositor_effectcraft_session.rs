@@ -611,6 +611,7 @@ impl EffectcraftSession {
             }
             "prop.toggleAnimation" => json!({"ok": true}),
             "layer.newShape" => {
+                // First shape id is always 100 (base + 0).
                 let next = self
                     .state
                     .get("shapes")
