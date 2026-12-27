@@ -24,6 +24,8 @@ psd-scripting.workspace = true
 psd-animator.workspace = true
 psd-shared.workspace = true
 tempfile.workspace = true
+# used only by the S1 DF-001b guard-warn test (unit_compositor_session.rs)
+tracing-subscriber.workspace = true
 
 [lints]
 workspace = true

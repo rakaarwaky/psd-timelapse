@@ -62,8 +62,9 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
     ///
     /// Imports `crates/shared/assets/cursor.png` once when any drag layer has
     /// keyframes, adds it to the active composition, enables 3D and motion-blur
-    /// switches, and keyframes both the dragged layer's `transform/position`
-    /// and the cursor overlay's `transform/position` + `transform/opacity`.
+    /// switches, renames the cursor layer to "cursor", and keyframes both the
+    /// dragged layer's `transform/position` and the cursor overlay's
+    /// `transform/position` + `transform/opacity`.
     ///
     /// # Errors
     ///
@@ -125,7 +126,7 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
                 "EffectCraft cursor layer.addItem returned no layer id".to_owned(),
             )
         })?;
-        Self::enable_cursor_switches(ecproj_path, cursor_layer_id, &mut run_ec);
+        Self::enable_cursor_switches(ecproj_path, cursor_layer_id, &mut run_ec)?;
 
         let mut raw_windows: Vec<(u64, u64)> = Vec::new();
         for (target_ec_layer, entry) in resolved_targets {
@@ -222,7 +223,7 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
         F: FnMut(&Path, &[&str]) -> Result<Value, CompositorDomainError>,
     {
         let params = keyframe_vec3_params(layer_id, prop_path, time_sec, *value).to_string();
-        let _ = run_ec(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
+        run_ec(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
         Ok(())
     }
 
@@ -238,31 +239,38 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
         F: FnMut(&Path, &[&str]) -> Result<Value, CompositorDomainError>,
     {
         let params = keyframe_scalar_params(layer_id, prop_path, time_sec, value).to_string();
-        let _ = run_ec(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
+        run_ec(ecproj_path, &["exec", "prop.addKey", "--params", &params])?;
         Ok(())
     }
 
-    fn enable_cursor_switches<F>(ecproj_path: &Path, layer_id: u32, run_ec: &mut F)
+    /// Enable the cursor layer's threeD + motionBlur switches and rename it
+    /// to "cursor", via the CLI runner.
+    fn enable_cursor_switches<F>(
+        ecproj_path: &Path,
+        layer_id: u32,
+        run_ec: &mut F,
+    ) -> Result<(), CompositorDomainError>
     where
         F: FnMut(&Path, &[&str]) -> Result<Value, CompositorDomainError>,
     {
         // 3D-camera switches go through the single shared module.
-        let _ = crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches_cli(
+        crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches_cli(
             ecproj_path,
             layer_id,
             run_ec,
-        );
+        )?;
         // motion-blur switch goes through the sibling module.
-        let _ = crate::utility_effectcraft_motion_blur::enable_motion_blur_switches_cli(
+        crate::utility_effectcraft_motion_blur::enable_motion_blur_switches_cli(
             ecproj_path,
             layer_id,
             run_ec,
-        );
+        )?;
         // Cursor-specific rename: the cursor layer becomes "cursor".
-        let rename_params = serde_json::json!({"layer": layer_id, "name": "cursor"}).to_string();
-        let _ = run_ec(
+        let rename_params = serde_json::json!({ "layer": layer_id, "name": "cursor" }).to_string();
+        run_ec(
             ecproj_path,
             &["exec", "layer.rename", "--params", &rename_params],
-        );
+        )?;
+        Ok(())
     }
 }

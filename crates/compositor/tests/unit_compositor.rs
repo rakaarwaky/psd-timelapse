@@ -104,6 +104,97 @@ fn clean_imported_layer_name_strips_psd_suffix_and_preserves_slashes() {
 }
 
 #[test]
+fn clean_imported_layer_name_passes_bare_layer_names_through_unchanged() {
+    // DF-001b: bare names must survive clean_imported_layer_name
+    // byte-for-byte so three_d_layers entries keep matching the drive-loop keys.
+    use psd_compositor::utility_effectcraft_runner::clean_imported_layer_name;
+
+    assert_eq!(clean_imported_layer_name("Layer 3"), "Layer 3");
+    assert_eq!(clean_imported_layer_name("Layer 1"), "Layer 1");
+    assert_eq!(clean_imported_layer_name("Background"), "Background");
+    assert_eq!(clean_imported_layer_name("BG / Sky"), "BG / Sky");
+    // Only a trailing `.psd`/`.psb` filename component is stripped.
+    assert_eq!(clean_imported_layer_name("Layer 3/fixture.psd"), "Layer 3");
+}
+
+#[test]
+fn session_drive_layer_mapping_resolves_every_three_d_layer_name() {
+    // DF-001b regression guard: every name in a synthetic three_d_layers
+    // list must resolve in the drive-loop mapping.
+    use psd_compositor::capabilities_compositor_session_drive::build_session_drive_layer_mapping;
+    use psd_compositor::utility_effectcraft_runner::clean_imported_layer_name;
+    use psd_compositor::utility_effectcraft_runner::layer_manifest_key;
+    use serde_json::json;
+
+    let raw_names = ["Layer 1/fixture-simple.psd", "Layer 2", "Layer 3"];
+    let layer_ids = [11u32, 12, 13];
+    let manifest_layers: Vec<serde_json::Value> = vec![
+        json!({ "id": "layer_1", "name": "Layer 1" }),
+        json!({ "id": "layer_2", "name": "Layer 2" }),
+        json!({ "id": "layer_3", "name": "Layer 3" }),
+        json!({ "id": "unmapped", "name": "Unmapped" }),
+    ];
+    // Exercise the raw + cleaned + manifest-key binding paths only.
+    let mapping =
+        build_session_drive_layer_mapping(&raw_names, &layer_ids, &manifest_layers, false);
+
+    let three_d_layers: Vec<String> = vec![
+        clean_imported_layer_name(raw_names[0]),
+        "Layer 2".to_owned(),
+        "Layer 3".to_owned(),
+        layer_manifest_key(raw_names[0]),
+        layer_manifest_key(raw_names[1]),
+        layer_manifest_key(raw_names[2]),
+        "layer_3".to_owned(),
+    ];
+    for name in &three_d_layers {
+        let id = mapping.get(name).copied();
+        assert!(
+            id.is_some(),
+            "three_d_layers entry '{name}' must resolve to a layer id in the session-drive mapping"
+        );
+        let expected = match name.as_str() {
+            "Layer 1" | "layer_1" => 11,
+            "Layer 2" | "layer_2" => 12,
+            "Layer 3" | "layer_3" => 13,
+            _ => panic!("unexpected three_d_layers name: {name}"),
+        };
+        assert_eq!(id, Some(expected), "resolved id for '{name}'");
+    }
+
+    // Split-brain pin: the cleaned form and the manifest-key form of the
+    // same layer must land on one id, otherwise the guard would resolve
+    // the same layer to two different ids.
+    assert_eq!(
+        mapping.get("Layer 1"),
+        mapping.get(&layer_manifest_key(raw_names[0])),
+        "cleaned name and manifest key of the same layer must resolve to the same id"
+    );
+
+    // With the Fake fallback disabled the unmapped manifest id stays
+    // absent — the drive loop's fake-transport path is what binds it.
+    assert!(!mapping.contains_key("unmapped"));
+
+    // A name not in the manifest and not an imported layer stays absent
+    // from the mapping; the drive loop's `three_d_layers` guard would list
+    // it in `missing_three_d` and fire the DF-001b warn.
+    assert!(!mapping.contains_key("Layer 9"));
+
+    // bind_fake_fallback: true pins the fake-transport path — the unmapped
+    // manifest id gets bound to an existing layer id by
+    // bind_fake_manifest_layer_fallback.
+    let mapping_fallback =
+        build_session_drive_layer_mapping(&raw_names, &layer_ids, &manifest_layers, true);
+    assert!(
+        matches!(
+            mapping_fallback.get("unmapped"),
+            Some(11) | Some(12) | Some(13)
+        ),
+        "fake fallback must bind the unmapped manifest id to an existing layer id"
+    );
+}
+
+#[test]
 fn parse_effectcraft_layer_id_handles_flat_and_wrapped_shapes() {
     use psd_compositor::utility_effectcraft_runner::parse_effectcraft_layer_id;
 
@@ -349,8 +440,9 @@ impl psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSession
 }
 
 #[test]
-fn session_apply_camera_manifest_maps_coordinates_and_skips_toggle_animation() {
-    use psd_compositor::utility_effectcraft_runner::session_apply_camera_manifest;
+fn camera_capability_maps_coordinates_and_zoom() {
+    use psd_compositor::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera;
+    use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftCameraProtocol;
     use serde_json::{Value, json};
 
     let dir = tempfile::tempdir().expect("tempdir");
@@ -361,9 +453,23 @@ fn session_apply_camera_manifest_maps_coordinates_and_skips_toggle_animation() {
             "camera_keyframes": [
                 {
                     "frame": 0,
-                    "position": {"x": 10.0, "y": -20.0, "z": 500.0},
-                    "target": {"x": 0.0, "y": 5.0, "z": 0.0},
-                    "scale": 1.2
+                    "camera_position": {"x": 10.0, "y": -20.0, "z": 500.0},
+                    "camera_pointofinterest": {"x": 0.0, "y": 5.0, "z": -100.0},
+                    "camera_zoom": 1.2
+                },
+                {
+                    "frame": 30,
+                    "camera_position": {"x": 0.0, "y": 0.0, "z": -500.0},
+                    "camera_orientation": {},
+                    "camera_zoom": 0.0
+                },
+                {
+                    "frame": 60,
+                    "camera_zoom": 11.0
+                },
+                {
+                    "frame": 90,
+                    "camera_zoom": 0.05
                 }
             ]
         }))
@@ -372,46 +478,59 @@ fn session_apply_camera_manifest_maps_coordinates_and_skips_toggle_animation() {
     .unwrap();
 
     let mut session = RecordingSession::with_camera_id(7);
-    session_apply_camera_manifest(&mut session, &manifest_path, 30.0).expect("camera manifest");
+    let applied = CapabilitiesCompositorEffectcraftCamera::new()
+        .apply_camera_keyframes_from_manifest_session(&mut session, &manifest_path, 30.0)
+        .expect("camera manifest");
+    // One keyframe per property present: 2 pos + 1 poi + 1 orient + 4 zoom = 8.
+    assert_eq!(applied, 8);
 
-    assert!(
-        !session
+    let find = |path: &str| {
+        session
             .calls
             .iter()
-            .any(|(cmd, _)| cmd == "prop.toggleAnimation"),
-        "prop.toggleAnimation must never be called"
-    );
-    let pos_call = session
-        .calls
-        .iter()
-        .find(|(cmd, p)| {
-            cmd == "prop.addKey"
-                && p.get("path").and_then(Value::as_str) == Some("transform/position")
-        })
-        .expect("transform/position keyframe");
+            .filter(|(cmd, p)| {
+                cmd == "prop.addKey" && p.get("path").and_then(Value::as_str) == Some(path)
+            })
+            .collect::<Vec<_>>()
+    };
+
+    let pos_calls = find("transform/position");
+    assert_eq!(pos_calls.len(), 2);
+    assert_eq!(pos_calls[0].1.get("time"), Some(&json!(0.0)));
     assert_eq!(
-        pos_call.1.get("value"),
+        pos_calls[0].1.get("value"),
         Some(&json!([550.0, 940.0, -500.0]))
     );
+    // Frame 30: negative z=-500 → +500 (plain negation, not negation+abs).
+    assert_eq!(pos_calls[1].1.get("time"), Some(&json!(1.0)));
+    assert_eq!(
+        pos_calls[1].1.get("value"),
+        Some(&json!([540.0, 960.0, 500.0]))
+    );
 
-    let poi_call = session
-        .calls
-        .iter()
-        .find(|(cmd, p)| {
-            cmd == "prop.addKey" && p.get("path").and_then(Value::as_str) == Some("transform/poi")
-        })
-        .expect("transform/poi keyframe");
-    assert_eq!(poi_call.1.get("value"), Some(&json!([540.0, 965.0, 0.0])));
+    let poi_calls = find("transform/poi");
+    assert_eq!(poi_calls.len(), 1);
+    assert_eq!(
+        poi_calls[0].1.get("value"),
+        Some(&json!([540.0, 965.0, -100.0]))
+    );
 
-    let zoom_call = session
-        .calls
-        .iter()
-        .find(|(cmd, p)| {
-            cmd == "prop.addKey"
-                && p.get("path").and_then(Value::as_str) == Some("cameraOptions/zoom")
-        })
-        .expect("cameraOptions/zoom keyframe");
-    assert_eq!(zoom_call.1.get("value"), Some(&json!(1800.0)));
+    let orient_calls = find("transform/orientation");
+    assert_eq!(orient_calls.len(), 1);
+    assert_eq!(
+        orient_calls[0].1.get("value"),
+        Some(&json!([0.0, 0.0, 0.0]))
+    );
+
+    let zoom_calls = find("cameraOptions/zoom");
+    assert_eq!(zoom_calls.len(), 4);
+    assert_eq!(zoom_calls[0].1.get("time"), Some(&json!(0.0)));
+    assert_eq!(zoom_calls[0].1.get("value"), Some(&json!(1800.0)));
+    assert_eq!(zoom_calls[1].1.get("value"), Some(&json!(0.0)));
+    assert_eq!(zoom_calls[2].1.get("time"), Some(&json!(2.0)));
+    assert_eq!(zoom_calls[2].1.get("value"), Some(&json!(16500.0)));
+    assert_eq!(zoom_calls[3].1.get("time"), Some(&json!(3.0)));
+    assert_eq!(zoom_calls[3].1.get("value"), Some(&json!(75.0)));
 }
 
 #[test]
@@ -646,6 +765,7 @@ fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_abse
         30.0,
         (0.72, 0.0, 420.0),
         &std::collections::HashMap::new(),
+        &std::collections::HashMap::new(),
     )
     .expect("apply brush manifest");
 
@@ -745,6 +865,7 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
         30.0,
         (1.0, 0.0, 0.0),
         &std::collections::HashMap::new(),
+        &std::collections::HashMap::new(),
     )
     .expect("empty layers is noop");
     assert_eq!(session.import_brush_calls, 0);
@@ -761,6 +882,7 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
         }],
         30.0,
         (1.0, 0.0, 0.0),
+        &std::collections::HashMap::new(),
         &std::collections::HashMap::new(),
     )
     .expect("empty keyframe arrays ok");
@@ -779,6 +901,7 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
         &bk_layers,
         30.0,
         (0.5, 10.0, 20.0),
+        &std::collections::HashMap::new(),
         &std::collections::HashMap::new(),
     )
     .expect("with brush_keyframes");
@@ -834,6 +957,7 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
         30.0,
         (0.5, 0.0, 0.0),
         &std::collections::HashMap::new(),
+        &std::collections::HashMap::new(),
     )
     .expect("mixed layers");
     let mixed_scales: Vec<(f64, Value)> = mixed_session
@@ -861,6 +985,7 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
             &bk_layers,
             30.0,
             (1.0, 0.0, 0.0),
+            &std::collections::HashMap::new(),
             &std::collections::HashMap::new(),
         )
         .is_err()
@@ -1867,6 +1992,31 @@ fn persistent_fake_transport_prepare_scene_applies_mask_reveal_for_brush_layers(
         (sx.abs() - 100.0).abs() < 1e-9 || (sy.abs() - 100.0).abs() < 1e-9,
         "final scale keyframe {last_scale:?} must reach ±100% on the swept axis"
     );
+
+    // Wired pipeline camera check: the fake session state must carry the
+    // `Main Camera` layer (id 1) and camera keyframes on that layer.
+    let cameras = saved["cameras"].as_array().expect("cameras recorded");
+    assert_eq!(
+        cameras.len(),
+        1,
+        "the fixture's animator emits camera keyframes, so exactly one camera layer must exist"
+    );
+    assert_eq!(cameras[0]["id"], 1);
+    assert_eq!(cameras[0]["name"], "Main Camera");
+    let cam_kfs: Vec<_> = kfs.iter().filter(|k| k["layer"] == 1).collect();
+    assert!(!cam_kfs.is_empty(), "camera layer must carry keyframes");
+    let cam_paths: Vec<&str> = cam_kfs
+        .iter()
+        .map(|k| k["path"].as_str().expect("path str"))
+        .collect();
+    for path in [
+        "transform/position",
+        "transform/orientation",
+        "transform/poi",
+        "cameraOptions/zoom",
+    ] {
+        assert!(cam_paths.contains(&path), "camera keyframe missing {path}");
+    }
 }
 
 #[test]
@@ -1929,9 +2079,10 @@ fn bind_fake_manifest_layer_fallback_handles_empty_preserves_existing_and_binds_
 }
 
 #[test]
-fn session_apply_camera_manifest_passes_orientation_in_degrees() {
+fn camera_capability_passes_orientation_in_degrees() {
+    use psd_compositor::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera;
+    use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftCameraProtocol;
     use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
-    use psd_compositor::utility_effectcraft_runner::session_apply_camera_manifest;
     use serde_json::{Value, json};
 
     let dir = tempfile::tempdir().expect("tempdir");
@@ -1942,11 +2093,11 @@ fn session_apply_camera_manifest_passes_orientation_in_degrees() {
             "camera_keyframes": [
                 {
                     "frame": 15,
-                    "rotation": {"x": 15.0, "y": -30.0}
+                    "camera_orientation": {"x": 15.0, "y": -30.0}
                 },
                 {
                     "frame": 30,
-                    "rotation": {"x": 45.0, "z": 90.0}
+                    "camera_orientation": {"x": 45.0, "z": 90.0}
                 }
             ]
         }))
@@ -1954,8 +2105,11 @@ fn session_apply_camera_manifest_passes_orientation_in_degrees() {
     )
     .unwrap();
 
+    let camera = CapabilitiesCompositorEffectcraftCamera::new();
     let mut session = RecordingSession::with_camera_id(9);
-    session_apply_camera_manifest(&mut session, &manifest_path, 30.0).expect("camera manifest");
+    camera
+        .apply_camera_keyframes_from_manifest_session(&mut session, &manifest_path, 30.0)
+        .expect("camera manifest");
 
     let orient_calls: Vec<_> = session
         .calls
@@ -1971,47 +2125,72 @@ fn session_apply_camera_manifest_passes_orientation_in_degrees() {
     assert_eq!(
         orient_calls[0].1.get("value"),
         Some(&json!([15.0, -30.0, 0.0])),
-        "orientation must be passed in degrees, not radians"
+        "orientation must be passed in degrees, not radians; omitted z defaults to 0.0"
     );
     assert_eq!(orient_calls[1].1.get("time"), Some(&json!(1.0)));
     assert_eq!(
         orient_calls[1].1.get("value"),
-        Some(&json!([45.0, 0.0, 0.0])),
-        "omitted y defaults to 0.0 and z is forced to 0.0"
+        Some(&json!([45.0, 0.0, 90.0])),
+        "omitted y defaults to 0.0 and manifest z is passed verbatim"
     );
 
     // Empty camera_keyframes succeeds without prop.addKey.
     let empty_manifest = dir.path().join("empty-camera.json");
     std::fs::write(&empty_manifest, r#"{"camera_keyframes": []}"#).unwrap();
     let mut empty_session = RecordingSession::with_camera_id(9);
-    session_apply_camera_manifest(&mut empty_session, &empty_manifest, 30.0)
+    CapabilitiesCompositorEffectcraftCamera::new()
+        .apply_camera_keyframes_from_manifest_session(&mut empty_session, &empty_manifest, 30.0)
         .expect("empty camera_keyframes");
     assert!(!empty_session.calls.iter().any(|(c, _)| c == "prop.addKey"));
 
     // Missing manifest is a no-op.
     let mut missing_session = RecordingSession::with_camera_id(9);
-    session_apply_camera_manifest(&mut missing_session, &dir.path().join("missing.json"), 30.0)
+    CapabilitiesCompositorEffectcraftCamera::new()
+        .apply_camera_keyframes_from_manifest_session(
+            &mut missing_session,
+            &dir.path().join("missing.json"),
+            30.0,
+        )
         .expect("missing manifest is skipped");
     assert!(missing_session.calls.is_empty());
 
+    // Malformed JSON degrades to a no-op with a warning (no Validation error).
+    let malformed = dir.path().join("malformed-camera.json");
+    std::fs::write(&malformed, r#"{"camera_keyframes": ["#).unwrap();
+    let mut malformed_session = RecordingSession::with_camera_id(9);
+    CapabilitiesCompositorEffectcraftCamera::new()
+        .apply_camera_keyframes_from_manifest_session(&mut malformed_session, &malformed, 30.0)
+        .expect("malformed manifest must not fail the run");
+    assert!(malformed_session.calls.is_empty());
+
+    // Missing camera_keyframes array also degrades to a no-op.
+    let no_array = dir.path().join("no-array-camera.json");
+    std::fs::write(&no_array, r#"{"camera_keyframes": "foo"}"#).unwrap();
+    let mut no_array_session = RecordingSession::with_camera_id(9);
+    CapabilitiesCompositorEffectcraftCamera::new()
+        .apply_camera_keyframes_from_manifest_session(&mut no_array_session, &no_array, 30.0)
+        .expect("missing camera_keyframes array must not fail the run");
+    assert!(no_array_session.calls.is_empty());
+
     // layer.newCamera missing id returns Validation error.
     let mut no_id_session = RecordingSession::without_camera_id();
-    let err = session_apply_camera_manifest(&mut no_id_session, &manifest_path, 30.0)
+    let err = CapabilitiesCompositorEffectcraftCamera::new()
+        .apply_camera_keyframes_from_manifest_session(&mut no_id_session, &manifest_path, 30.0)
         .expect_err("missing camera id must fail");
     assert!(matches!(err, CompositorDomainError::Validation(_)));
 
-    // prop.addKey failure propagates.
     let mut fail_key_session = RecordingSession::failing_on(9, "prop.addKey");
-    let err = session_apply_camera_manifest(&mut fail_key_session, &manifest_path, 30.0)
+    let err = CapabilitiesCompositorEffectcraftCamera::new()
+        .apply_camera_keyframes_from_manifest_session(&mut fail_key_session, &manifest_path, 30.0)
         .expect_err("prop.addKey failure must propagate");
     assert!(matches!(err, CompositorDomainError::Validation(msg) if msg.contains("prop.addKey")));
 }
 
 #[test]
-fn capabilities_camera_apply_keyframes_passes_orientation_in_degrees_and_propagates_errors() {
+fn camera_capability_applies_all_key_types_and_propagates_errors() {
     use psd_compositor::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera;
+    use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftCameraProtocol;
     use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
-    use psd_compositor::taxonomy_compositor_vo::LayerTarget;
     use serde_json::{Value, json};
 
     let dir = tempfile::tempdir().expect("tempdir");
@@ -2022,10 +2201,10 @@ fn capabilities_camera_apply_keyframes_passes_orientation_in_degrees_and_propaga
             "camera_keyframes": [
                 {
                     "frame": 15,
-                    "position": {"x": 10.0, "y": -20.0, "z": 500.0},
-                    "rotation": {"x": 15.0, "y": -30.0},
-                    "target": {"x": 1.0, "y": 2.0, "z": 3.0},
-                    "scale": 1.5
+                    "camera_position": {"x": 10.0, "y": -20.0, "z": 500.0},
+                    "camera_orientation": {"x": 15.0, "y": -30.0, "z": 7.0},
+                    "camera_pointofinterest": {"x": 1.0, "y": 2.0, "z": 3.0},
+                    "camera_zoom": 1.5
                 }
             ]
         }))
@@ -2033,62 +2212,47 @@ fn capabilities_camera_apply_keyframes_passes_orientation_in_degrees_and_propaga
     )
     .unwrap();
 
-    let mut recorded: Vec<(String, Value)> = Vec::new();
-    let applied = CapabilitiesCompositorEffectcraftCamera::apply_camera_keyframes_with(
-        LayerTarget::Id(9),
-        &manifest_path,
-        30.0,
-        |cmd, params| {
-            recorded.push((cmd.to_owned(), params));
-            Ok(json!({"ok": true}))
-        },
-    )
-    .expect("apply_camera_keyframes_with");
-    assert_eq!(applied, 1);
+    let mut session = RecordingSession::with_camera_id(9);
+    let applied = CapabilitiesCompositorEffectcraftCamera::new()
+        .apply_camera_keyframes_from_manifest_session(&mut session, &manifest_path, 30.0)
+        .expect("camera manifest");
+    // Single frame with all four properties: 4 keyframes applied.
+    assert_eq!(applied, 4);
 
-    let orient = recorded
-        .iter()
-        .find(|(_, p)| p.get("path").and_then(Value::as_str) == Some("transform/orientation"))
-        .expect("transform/orientation");
-    assert_eq!(orient.1.get("layer"), Some(&json!(9)));
-    assert_eq!(orient.1.get("time"), Some(&json!(0.5)));
-    assert_eq!(orient.1.get("value"), Some(&json!([15.0, -30.0, 0.0])));
+    let find = |path: &str| {
+        session
+            .calls
+            .iter()
+            .find(|(cmd, p)| {
+                cmd == "prop.addKey" && p.get("path").and_then(Value::as_str) == Some(path)
+            })
+            .expect(path)
+    };
 
-    let zoom = recorded
-        .iter()
-        .find(|(_, p)| p.get("path").and_then(Value::as_str) == Some("cameraOptions/zoom"))
-        .expect("cameraOptions/zoom");
+    let pos = find("transform/position");
+    assert_eq!(pos.1.get("layer"), Some(&json!(9)));
+    assert_eq!(pos.1.get("time"), Some(&json!(0.5)));
+    assert_eq!(pos.1.get("value"), Some(&json!([550.0, 940.0, -500.0])));
+
+    let orient = find("transform/orientation");
+    assert_eq!(
+        orient.1.get("value"),
+        Some(&json!([15.0, -30.0, 7.0])),
+        "orientation x/y/z must be passed verbatim"
+    );
+
+    let poi = find("transform/poi");
+    assert_eq!(poi.1.get("value"), Some(&json!([541.0, 962.0, 3.0])));
+
+    let zoom = find("cameraOptions/zoom");
     assert_eq!(zoom.1.get("value"), Some(&json!(2250.0)));
 
-    // Named camera target preserves numeric string names instead of coercing to u64.
-    let mut named_recorded: Vec<(String, Value)> = Vec::new();
-    CapabilitiesCompositorEffectcraftCamera::apply_camera_keyframes_with(
-        LayerTarget::Name("007"),
-        &manifest_path,
-        30.0,
-        |cmd, params| {
-            named_recorded.push((cmd.to_owned(), params));
-            Ok(json!({"ok": true}))
-        },
-    )
-    .expect("named camera target");
-    assert_eq!(named_recorded[0].1.get("layer"), Some(&json!("007")));
-
-    // Error propagation from executor.
-    let err = CapabilitiesCompositorEffectcraftCamera::apply_camera_keyframes_with(
-        LayerTarget::Id(9),
-        &manifest_path,
-        30.0,
-        |_, _| {
-            Err(CompositorDomainError::Validation(
-                "camera key failed".to_owned(),
-            ))
-        },
-    )
-    .expect_err("error must propagate");
-    assert!(
-        matches!(err, CompositorDomainError::Validation(msg) if msg.contains("camera key failed"))
-    );
+    // prop.addKey failure propagates.
+    let mut fail_key_session = RecordingSession::failing_on(9, "prop.addKey");
+    let err = CapabilitiesCompositorEffectcraftCamera::new()
+        .apply_camera_keyframes_from_manifest_session(&mut fail_key_session, &manifest_path, 30.0)
+        .expect_err("prop.addKey failure must propagate");
+    assert!(matches!(err, CompositorDomainError::Validation(msg) if msg.contains("prop.addKey")));
 }
 
 #[test]
@@ -2163,6 +2327,88 @@ fn capabilities_importer_mask_reveal_and_brush_propagate_errors() {
         matches!(err, CompositorDomainError::Validation(msg) if msg.contains("brush switch err"))
     );
 
+    // 3a. The drag path's new CLI `layer.rename` fatal propagation: a failing
+    // rename must fail the whole apply (the `?` in `enable_cursor_switches`).
+    use psd_compositor::capabilities_compositor_drag_keyframe::CapabilitiesCompositorEffectcraftDragKeyframe;
+    use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftImporterProtocol;
+
+    struct OkImporter;
+    impl ICompositorEffectcraftImporterProtocol for OkImporter {
+        fn import_media(
+            &self,
+            _: &Path,
+            _: &Path,
+            _: &str,
+            _: bool,
+        ) -> Result<u32, CompositorDomainError> {
+            Ok(42)
+        }
+        fn import_shared_assets(
+            &self,
+            _: &Path,
+            _: &Path,
+        ) -> Result<HashMap<String, u32>, CompositorDomainError> {
+            Ok(HashMap::new())
+        }
+        fn import_psd_with_shared_assets(
+            &self,
+            _: &Path,
+            _: &Path,
+            _: &Path,
+        ) -> Result<HashMap<String, u32>, CompositorDomainError> {
+            Ok(HashMap::new())
+        }
+        fn import_psd_layers(
+            &self,
+            _: &Path,
+            _: &Path,
+        ) -> Result<HashMap<String, u32>, CompositorDomainError> {
+            Ok(HashMap::new())
+        }
+        fn imported_comp_size(&self, _: &Path) -> Result<(f64, f64), CompositorDomainError> {
+            Ok((1080.0, 1920.0))
+        }
+    }
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let ecproj = dir.path().join("test.ecproj");
+    let manifest_path = dir.path().join("drag-manifest.json");
+    std::fs::write(
+        &manifest_path,
+        serde_json::json!({
+            "drag_layers": [
+                { "layer_id": "layer_1", "drag_keyframes": [{ "frame": 1, "x": 1.0, "y": 2.0 }] }
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let mut layer_mapping = HashMap::new();
+    layer_mapping.insert("layer_1".to_owned(), 5);
+    let err = CapabilitiesCompositorEffectcraftDragKeyframe::apply_drag_keyframes_with_runner(
+        &ecproj,
+        &OkImporter,
+        &layer_mapping,
+        &manifest_path,
+        30.0,
+        (1.0, 0.0, 0.0),
+        |_ecproj, args| {
+            let cmd = args.get(1).copied().unwrap_or_default();
+            match cmd {
+                "layer.addItem" => Ok(json!({ "result": { "id": 99 } })),
+                "layer.rename" => Err(CompositorDomainError::Validation(
+                    "rename failed".to_owned(),
+                )),
+                _ => Ok(json!({ "ok": true })),
+            }
+        },
+    )
+    .unwrap_err();
+    assert!(
+        err.to_string().contains("rename failed"),
+        "a failing CLI layer.rename must fail the whole drag apply: {err}"
+    );
+
     // 4. MaskReveal: prop.toggleAnimation is warn-and-continue; prop.addKey and layer.setMatte propagate.
     let motion = vec![MotionKeyframeVO {
         frame: 0,
@@ -2220,6 +2466,155 @@ fn capabilities_importer_mask_reveal_and_brush_propagate_errors() {
     )
     .expect_err("layer.setTrackMatte failure must propagate");
     assert!(matches!(err, CompositorDomainError::Validation(msg) if msg.contains("matte failed")));
+}
+
+// PR3: pin that all four `layer.setSwitch` call sites send the plural
+// `layers` param (distinct from the fake's dual-acceptance behaviour).
+#[test]
+fn all_layer_set_switch_call_sites_send_plural_layers_param() {
+    use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
+    use psd_compositor::utility_effectcraft_motion_blur::MOTION_BLUR_SWITCHES;
+    use psd_compositor::utility_effectcraft_motion_blur::enable_motion_blur_switches;
+    use psd_compositor::utility_effectcraft_motion_blur::enable_motion_blur_switches_cli;
+    use psd_compositor::utility_effectcraft_three_d_camera::THREE_D_CAMERA_SWITCHES;
+    use psd_compositor::utility_effectcraft_three_d_camera::enable_three_d_camera_switches;
+    use psd_compositor::utility_effectcraft_three_d_camera::enable_three_d_camera_switches_cli;
+    use serde_json::{Value, json};
+
+    fn assert_plural_layers(params: &Value, ctx: &str) {
+        let layers = params
+            .get("layers")
+            .and_then(Value::as_array)
+            .unwrap_or_else(|| {
+                panic!("{ctx}: params[\"layers\"] missing or not an array: {params}")
+            });
+        assert!(
+            !layers.is_empty(),
+            "{ctx}: params[\"layers\"] must be a non-empty array, got {layers:?}"
+        );
+        assert!(
+            !params.get("layer").is_some(),
+            "{ctx}: legacy singular `layer` param must not be sent alongside `layers`: {params}"
+        );
+    }
+
+    // Session-executor path: record every `layer.setSwitch` params value
+    // emitted by the production call sites.
+    let mut three_d_sent: Vec<Value> = Vec::new();
+    let three_d_recorder = |cmd: &str, params: Value| -> Result<Value, CompositorDomainError> {
+        if cmd == "layer.setSwitch" {
+            three_d_sent.push(params);
+        }
+        Ok(json!({ "ok": true }))
+    };
+    let mut mb_sent: Vec<Value> = Vec::new();
+    let mb_recorder = |cmd: &str, params: Value| -> Result<Value, CompositorDomainError> {
+        if cmd == "layer.setSwitch" {
+            mb_sent.push(params);
+        }
+        Ok(json!({ "ok": true }))
+    };
+
+    enable_three_d_camera_switches(5, three_d_recorder).expect("threeD session switches");
+    enable_motion_blur_switches(5, mb_recorder).expect("motionBlur session switches");
+
+    let sent: Vec<Value> = [three_d_sent, mb_sent].into_iter().flatten().collect();
+
+    assert_eq!(
+        sent.len(),
+        THREE_D_CAMERA_SWITCHES.len() + MOTION_BLUR_SWITCHES.len(),
+        "one setSwitch per switch-const entry (exactly the threeD + motionBlur kinds)"
+    );
+    for params in &sent {
+        assert_plural_layers(params, "session setSwitch");
+        assert_eq!(
+            params
+                .get("layers")
+                .and_then(Value::as_array)
+                .unwrap_or_else(|| {
+                    panic!(
+                        "session setSwitch: params[\"layers\"] missing or not an array: {params}"
+                    )
+                }),
+            &[json!(5)],
+            "session setSwitch must carry the numeric layer id: {params}"
+        );
+        assert_eq!(
+            params.get("value"),
+            Some(&json!(true)),
+            "setSwitch must enable (value=true): {params}"
+        );
+        let switch_kind = params.get("switch").and_then(Value::as_str);
+        assert!(
+            (THREE_D_CAMERA_SWITCHES
+                .iter()
+                .any(|&s| Some(s) == switch_kind)
+                || MOTION_BLUR_SWITCHES.iter().any(|&s| Some(s) == switch_kind)),
+            "unexpected switch kind (expected threeD or motionBlur): {params}"
+        );
+    }
+
+    // CLI `run_cmd` path: record the `--params` JSON strings. The CLI
+    // helpers take `run_cmd: &mut F` (a sized `F`), so the recorder is a
+    // sized closure owned directly (no `dyn` box).
+    let mut cli_sent: Vec<Value> = Vec::new();
+    let mut cli_recorder = |_path: &std::path::Path,
+                            args: &[&str]|
+     -> Result<Value, CompositorDomainError> {
+        assert_eq!(
+            args.first(),
+            Some(&"exec"),
+            "CLI runner arg layout: args[0]"
+        );
+        let cmd = args.get(1).copied().unwrap_or_default();
+        if cmd == "layer.setSwitch" {
+            // Find `--params` explicitly so a positional layout shift is
+            // caught instead of silently reading the wrong string.
+            let params_idx = args
+                .iter()
+                .position(|&a| a == "--params")
+                .unwrap_or_else(|| panic!("CLI setSwitch call is missing --params flag: {args:?}"));
+            let params_str = args
+                .get(params_idx + 1)
+                .copied()
+                .unwrap_or_else(|| panic!("CLI setSwitch --params flag has no value: {args:?}"));
+            let params: Value = serde_json::from_str(params_str).unwrap_or_else(|e| {
+                panic!("CLI setSwitch --params is not valid JSON: {params_str}: {e}")
+            });
+            cli_sent.push(params);
+        }
+        Ok(json!({ "ok": true }))
+    };
+
+    enable_three_d_camera_switches_cli(
+        std::path::Path::new("/tmp/whatever.ecproj"),
+        7,
+        &mut cli_recorder,
+    )
+    .expect("threeD CLI switches");
+    enable_motion_blur_switches_cli(
+        std::path::Path::new("/tmp/whatever.ecproj"),
+        7,
+        &mut cli_recorder,
+    )
+    .expect("motionBlur CLI switches");
+
+    assert_eq!(
+        cli_sent.len(),
+        THREE_D_CAMERA_SWITCHES.len() + MOTION_BLUR_SWITCHES.len(),
+        "CLI path emits one setSwitch per switch-const entry (exactly the threeD + motionBlur kinds)"
+    );
+    for params in &cli_sent {
+        assert_plural_layers(params, "CLI setSwitch");
+        assert_eq!(
+            params
+                .get("layers")
+                .and_then(Value::as_array)
+                .expect("layers array (already asserted non-empty by assert_plural_layers)"),
+            &[json!(7)],
+            "CLI layers array must carry the numeric layer id: {params}"
+        );
+    }
 }
 
 #[test]
@@ -2369,8 +2764,18 @@ fn apply_drag_keyframes_imports_cursor_and_animates_position_and_opacity() {
             (0.5, 10.0, 20.0),
             |_ecproj, args| {
                 let cmd = args.get(1).copied().unwrap_or_default().to_owned();
-                let params_str = args.get(3).copied().unwrap_or("{}");
-                let params: Value = serde_json::from_str(params_str).unwrap_or(Value::Null);
+                // Find `--params` explicitly so a positional layout shift is
+                // caught instead of silently reading the wrong string.
+                let params_idx = args
+                    .iter()
+                    .position(|&a| a == "--params")
+                    .unwrap_or_else(|| panic!("CLI call is missing --params flag: {args:?}"));
+                let params_str = args
+                    .get(params_idx + 1)
+                    .copied()
+                    .unwrap_or_else(|| panic!("CLI --params flag has no value: {args:?}"));
+                let params: Value = serde_json::from_str(params_str)
+                    .unwrap_or_else(|e| panic!("invalid --params JSON: {params_str}: {e}"));
                 commands.push((cmd.clone(), params));
                 if cmd == "layer.addItem" {
                     Ok(json!({"result": {"id": 99}}))
@@ -2394,13 +2799,17 @@ fn apply_drag_keyframes_imports_cursor_and_animates_position_and_opacity() {
     }));
     assert!(commands.iter().any(|(cmd, p)| {
         cmd == "layer.setSwitch"
-            && p.get("layer").and_then(Value::as_u64) == Some(99)
+            && p.get("layers")
+                .and_then(Value::as_array)
+                .is_some_and(|a| a.first() == Some(&json!(99)))
             && p.get("switch").and_then(Value::as_str) == Some("threeD")
             && p.get("value").and_then(Value::as_bool) == Some(true)
     }));
     assert!(commands.iter().any(|(cmd, p)| {
         cmd == "layer.setSwitch"
-            && p.get("layer").and_then(Value::as_u64) == Some(99)
+            && p.get("layers")
+                .and_then(Value::as_array)
+                .is_some_and(|a| a.first() == Some(&json!(99)))
             && p.get("switch").and_then(Value::as_str) == Some("motionBlur")
             && p.get("value").and_then(Value::as_bool) == Some(true)
     }));
@@ -2642,8 +3051,18 @@ fn apply_drag_keyframes_coalesces_adjacent_and_zero_start_windows() {
         (1.0, 0.0, 0.0),
         |_, args| {
             let cmd = args.get(1).copied().unwrap_or_default().to_owned();
-            let params: Value =
-                serde_json::from_str(args.get(3).copied().unwrap_or("{}")).unwrap_or(Value::Null);
+            // Find `--params` explicitly so a positional layout shift is
+            // caught instead of silently reading the wrong string.
+            let params_idx = args
+                .iter()
+                .position(|&a| a == "--params")
+                .unwrap_or_else(|| panic!("CLI call is missing --params flag: {args:?}"));
+            let params_str = args
+                .get(params_idx + 1)
+                .copied()
+                .unwrap_or_else(|| panic!("CLI --params flag has no value: {args:?}"));
+            let params: Value = serde_json::from_str(params_str)
+                .unwrap_or_else(|e| panic!("invalid --params JSON: {params_str}: {e}"));
             commands.push((cmd.clone(), params));
             if cmd == "layer.addItem" {
                 Ok(json!({"result": {"id": 99}}))
@@ -2824,6 +3243,40 @@ fn apply_drag_keyframes_validates_unknown_layer_and_propagates_errors() {
     )
     .unwrap_err();
     assert!(err.to_string().contains("Invalid drag manifest JSON"));
+
+    // 5. A failing `layer.setSwitch` mid-drag propagates (the `?` in
+    // `enable_cursor_switches`) instead of silently no-op'ing the switches.
+    std::fs::write(
+        &manifest_path,
+        json!({
+            "drag_layers": [{ "layer_id": "layer_1", "drag_keyframes": [{ "frame": 1, "x": 1.0, "y": 2.0 }] }]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let err = CapabilitiesCompositorEffectcraftDragKeyframe::apply_drag_keyframes_with_runner(
+        &ecproj,
+        &ok_importer,
+        &layer_mapping,
+        &manifest_path,
+        30.0,
+        (1.0, 0.0, 0.0),
+        |_ecproj, args| {
+            let cmd = args.get(1).copied().unwrap_or_default();
+            match cmd {
+                "layer.addItem" => Ok(json!({ "result": { "id": 99 } })),
+                "layer.setSwitch" => Err(CompositorDomainError::Validation(
+                    "switch failed".to_owned(),
+                )),
+                _ => Ok(json!({ "ok": true })),
+            }
+        },
+    )
+    .unwrap_err();
+    assert!(
+        err.to_string().contains("switch failed"),
+        "a failing layer.setSwitch must fail the whole drag apply: {err}"
+    );
 }
 
 #[test]
@@ -2913,6 +3366,7 @@ fn session_apply_drag_manifest_imports_cursor_and_animates_position_and_opacity(
         &manifest_path,
         30.0,
         (0.5, 10.0, 20.0),
+        &std::collections::HashMap::new(),
     )
     .expect("session_apply_drag_manifest");
 
@@ -3054,6 +3508,7 @@ fn session_apply_drag_manifest_handles_missing_empty_and_coalesced_windows() {
         &dir.path().join("does-not-exist.json"),
         30.0,
         (1.0, 0.0, 0.0),
+        &std::collections::HashMap::new(),
     )
     .expect("missing manifest succeeds");
     assert_eq!(session.cursor_imports, 0);
@@ -3068,6 +3523,7 @@ fn session_apply_drag_manifest_handles_missing_empty_and_coalesced_windows() {
         &manifest_path,
         30.0,
         (1.0, 0.0, 0.0),
+        &std::collections::HashMap::new(),
     )
     .expect("empty drag_layers succeeds");
     assert_eq!(session.cursor_imports, 0);
@@ -3102,6 +3558,7 @@ fn session_apply_drag_manifest_handles_missing_empty_and_coalesced_windows() {
         &manifest_path,
         30.0,
         (1.0, 0.0, 0.0),
+        &std::collections::HashMap::new(),
     )
     .expect("overlapping windows");
     let opacity_kfs: Vec<(f64, f64)> = session
@@ -3209,6 +3666,7 @@ fn session_apply_drag_manifest_validates_strictly_and_propagates_errors() {
         &manifest_path,
         30.0,
         (1.0, 0.0, 0.0),
+        &std::collections::HashMap::new(),
     )
     .unwrap_err();
     assert!(err.to_string().contains("unknown layer id: unknown"));
@@ -3231,6 +3689,7 @@ fn session_apply_drag_manifest_validates_strictly_and_propagates_errors() {
         &manifest_path,
         30.0,
         (1.0, 0.0, 0.0),
+        &std::collections::HashMap::new(),
     )
     .unwrap_err();
     assert!(err.to_string().contains("invalid drag keyframe x"));
@@ -3257,6 +3716,7 @@ fn session_apply_drag_manifest_validates_strictly_and_propagates_errors() {
         &manifest_path,
         30.0,
         (1.0, 0.0, 0.0),
+        &std::collections::HashMap::new(),
     )
     .unwrap_err();
     assert!(err.to_string().contains("cursor import failed"));
@@ -3272,6 +3732,7 @@ fn session_apply_drag_manifest_validates_strictly_and_propagates_errors() {
         &manifest_path,
         30.0,
         (1.0, 0.0, 0.0),
+        &std::collections::HashMap::new(),
     )
     .unwrap_err();
     assert!(err.to_string().contains("invalid cursor layer id"));
