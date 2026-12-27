@@ -673,6 +673,7 @@ fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_abse
         30.0,
         (0.72, 0.0, 420.0),
         &std::collections::HashMap::new(),
+        &std::collections::HashMap::new(),
     )
     .expect("apply brush manifest");
 
@@ -772,6 +773,7 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
         30.0,
         (1.0, 0.0, 0.0),
         &std::collections::HashMap::new(),
+        &std::collections::HashMap::new(),
     )
     .expect("empty layers is noop");
     assert_eq!(session.import_brush_calls, 0);
@@ -788,6 +790,7 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
         }],
         30.0,
         (1.0, 0.0, 0.0),
+        &std::collections::HashMap::new(),
         &std::collections::HashMap::new(),
     )
     .expect("empty keyframe arrays ok");
@@ -806,6 +809,7 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
         &bk_layers,
         30.0,
         (0.5, 10.0, 20.0),
+        &std::collections::HashMap::new(),
         &std::collections::HashMap::new(),
     )
     .expect("with brush_keyframes");
@@ -861,6 +865,7 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
         30.0,
         (0.5, 0.0, 0.0),
         &std::collections::HashMap::new(),
+        &std::collections::HashMap::new(),
     )
     .expect("mixed layers");
     let mixed_scales: Vec<(f64, Value)> = mixed_session
@@ -888,6 +893,7 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
             &bk_layers,
             30.0,
             (1.0, 0.0, 0.0),
+            &std::collections::HashMap::new(),
             &std::collections::HashMap::new(),
         )
         .is_err()
@@ -2977,6 +2983,7 @@ fn session_apply_drag_manifest_imports_cursor_and_animates_position_and_opacity(
         &manifest_path,
         30.0,
         (0.5, 10.0, 20.0),
+        &std::collections::HashMap::new(),
     )
     .expect("session_apply_drag_manifest");
 
@@ -3118,6 +3125,7 @@ fn session_apply_drag_manifest_handles_missing_empty_and_coalesced_windows() {
         &dir.path().join("does-not-exist.json"),
         30.0,
         (1.0, 0.0, 0.0),
+        &std::collections::HashMap::new(),
     )
     .expect("missing manifest succeeds");
     assert_eq!(session.cursor_imports, 0);
@@ -3132,6 +3140,7 @@ fn session_apply_drag_manifest_handles_missing_empty_and_coalesced_windows() {
         &manifest_path,
         30.0,
         (1.0, 0.0, 0.0),
+        &std::collections::HashMap::new(),
     )
     .expect("empty drag_layers succeeds");
     assert_eq!(session.cursor_imports, 0);
@@ -3166,6 +3175,7 @@ fn session_apply_drag_manifest_handles_missing_empty_and_coalesced_windows() {
         &manifest_path,
         30.0,
         (1.0, 0.0, 0.0),
+        &std::collections::HashMap::new(),
     )
     .expect("overlapping windows");
     let opacity_kfs: Vec<(f64, f64)> = session
@@ -3273,6 +3283,7 @@ fn session_apply_drag_manifest_validates_strictly_and_propagates_errors() {
         &manifest_path,
         30.0,
         (1.0, 0.0, 0.0),
+        &std::collections::HashMap::new(),
     )
     .unwrap_err();
     assert!(err.to_string().contains("unknown layer id: unknown"));
@@ -3295,6 +3306,7 @@ fn session_apply_drag_manifest_validates_strictly_and_propagates_errors() {
         &manifest_path,
         30.0,
         (1.0, 0.0, 0.0),
+        &std::collections::HashMap::new(),
     )
     .unwrap_err();
     assert!(err.to_string().contains("invalid drag keyframe x"));
@@ -3321,6 +3333,7 @@ fn session_apply_drag_manifest_validates_strictly_and_propagates_errors() {
         &manifest_path,
         30.0,
         (1.0, 0.0, 0.0),
+        &std::collections::HashMap::new(),
     )
     .unwrap_err();
     assert!(err.to_string().contains("cursor import failed"));
@@ -3336,6 +3349,7 @@ fn session_apply_drag_manifest_validates_strictly_and_propagates_errors() {
         &manifest_path,
         30.0,
         (1.0, 0.0, 0.0),
+        &std::collections::HashMap::new(),
     )
     .unwrap_err();
     assert!(err.to_string().contains("invalid cursor layer id"));

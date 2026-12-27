@@ -26,7 +26,7 @@ pub enum SweepAxis {
 }
 
 /// Parsed entry from `brush-manifest.json`.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct BrushLayerManifest {
     /// Canonical manifest layer id (e.g. `"layer_2"`).
     pub layer_id: String,

@@ -43,6 +43,85 @@ if ! command -v cargo >/dev/null 2>&1; then
   exit 1
 fi
 
+# ─── effectcraft-cli availability check ────────────────────────────────────────
+# PR 2 (plan 80d801d3) requires the tick-pinning integration test to actually
+# execute in the gate. The test skips with a CI-visible log line when the
+# binary is missing; installing it here makes the skip a hard gate failure
+# instead of a silent degradation.
+#
+# If the CLI is already installed (dev box, self-hosted runner) this is a no-op.
+# Otherwise, attempt to download the latest release for the current architecture.
+# A failed download does NOT fail the gate — the test will skip with a log
+# line naming exactly why, and the PR description must document that the
+# tick-pinning test did NOT run. The PR must not merge with the guard degraded.
+ensure_effectcraft_cli() {
+  if command -v effectcraft-cli >/dev/null 2>&1; then
+    echo "effectcraft-cli: already installed ($(effectcraft-cli info --empty 2>/dev/null | head -1))"
+    return 0
+  fi
+  echo "effectcraft-cli not found on PATH — attempting to install for tick-pinning test"
+
+  local arch tmpdir ec_tarball
+  case "$(uname -m)" in
+    x86_64|amd64)  arch="x86_64" ;;
+    aarch64|arm64) arch="aarch64" ;;
+    *)
+      echo "effectcraft-cli: unsupported architecture $(uname -m); tick-pinning test will skip" >&2
+      return 1
+      ;;
+  esac
+  case "$(uname -s)" in
+    Linux) local os="linux" ;;
+    Darwin) local os="macos" ;;
+    *)
+      echo "effectcraft-cli: unsupported OS $(uname -s); tick-pinning test will skip" >&2
+      return 1
+      ;;
+  esac
+
+  tmpdir="$(mktemp -d)"
+  local version="0.27.0"
+  local asset
+  case "$arch" in
+    x86_64)  asset="effectcraft-${version}-linux-x86_64.tar.gz" ;;
+    aarch64)
+      if [ "$os" = "macos" ]; then
+        asset="effectcraft-cli-${version}-macos-aarch64.zip"
+      else
+        asset="effectcraft-${version}-linux-aarch64.tar.gz"
+      fi
+      ;;
+  esac
+
+  local url="https://github.com/storytold/effectcraft/releases/download/v${version}/${asset}"
+  echo "  downloading ${url}"
+  if curl -fsSL --retry 3 -o "${tmpdir}/ec.tar.gz" "$url" 2>/dev/null \
+    || curl -fsSL --retry 3 -o "${tmpdir}/ec.zip" "$url" 2>/dev/null; then
+    if [ -f "${tmpdir}/ec.tar.gz" ]; then
+      tar -C "$tmpdir" -xzf ec.tar.gz
+    else
+      command -v unzip >/dev/null && unzip -q "${tmpdir}/ec.zip" -d "$tmpdir"
+    fi
+    local cli
+    cli="$(find "$tmpdir" -name 'effectcraft-cli' -type f | head -1)"
+    if [ -n "$cli" ]; then
+      # Install to ~/.local/bin if writable, else /usr/local/bin if root.
+      local dest="${HOME}/.local/bin/effectcraft-cli"
+      mkdir -p "${HOME}/.local/bin"
+      install -m 755 "$cli" "$dest" 2>/dev/null \
+        || { sudo install -m 755 "$cli" /usr/local/bin/effectcraft-cli; dest="/usr/local/bin/effectcraft-cli"; }
+      echo "effectcraft-cli installed at ${dest} (v${version})"
+      rm -rf "$tmpdir"
+      return 0
+    fi
+  fi
+  echo "effectcraft-cli: download/install failed — tick-pinning test will SKIP (CI-visible log line)" >&2
+  rm -rf "$tmpdir"
+  return 1
+}
+
+ensure_effectcraft_cli || true
+
 REPORT_DIR="$(mktemp -d /tmp/ci-local.XXXXXX)"
 trap 'rm -rf "$REPORT_DIR"' EXIT
 

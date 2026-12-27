@@ -175,6 +175,11 @@
 
 - `prop.toggleAnimation` is called before the first key on each property.
 - `prop.addKey` is called for each keyframe at `frame_index / fps`.
+- Brush and drag layer keyframe times are clamped to the layer's active
+  range `[in_sec, out_sec]` (the same values the `layer.timing` call
+  uses). Cursor overlay keys are not clamped — they span the whole
+  comp. Camera keys are not clamped — the Main Camera layer spans the
+  whole comp.
 - Interpolation defaults to linear and uses ease-in-out when the manifest declares silk easing.
 - Opacity keys go to `opacity`; position keys go to `transform/position/X` and `transform/position/Y`; rotation keys to `transform/rotation`.
 - Brush keyframes map to opacity ramps (progress → opacity 0→100) on the brush overlay layer.

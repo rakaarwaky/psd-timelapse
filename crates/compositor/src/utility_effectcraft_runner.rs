@@ -239,6 +239,19 @@ pub fn keyframe_scalar_params(layer: u32, prop_path: &str, time: f64, value: f64
     json!({"layer": layer, "path": prop_path, "time": time, "value": value})
 }
 
+/// Clamp a layer-time keyframe to a layer's active range `[in_sec, out_sec]`.
+///
+/// `in_sec < out_sec` must hold for real layers; an inverted or
+/// non-finite range is returned unchanged so a bad range never hides
+/// every key.
+pub fn clamp_key_time(time: f64, in_sec: f64, out_sec: f64) -> f64 {
+    if in_sec < out_sec {
+        time.clamp(in_sec, out_sec)
+    } else {
+        time
+    }
+}
+
 /// Apply the drag-manifest keyframes to a persistent session: animate each
 /// dragged PSD layer's `transform/position`, import `cursor.png` once when any
 /// drag entry has keyframes, and keyframe the cursor overlay's
@@ -249,6 +262,7 @@ pub fn session_apply_drag_manifest(
     drag_manifest_path: &Path,
     fps_f64: f64,
     fit_transform: (f64, f64, f64),
+    layer_active_ranges: &std::collections::HashMap<String, (f64, f64)>,
 ) -> Result<(), CompositorDomainError> {
     if !drag_manifest_path.is_file() {
         return Ok(());
@@ -256,6 +270,11 @@ pub fn session_apply_drag_manifest(
     let (fit_scale, offset_x, offset_y) = fit_transform;
     let drag_layers = EffectcraftKeyframes::parse_drag_manifest_layers(drag_manifest_path)?;
 
+    // Per-layer active range `[in_sec, out_sec]` (layer time), the same
+    // values the session drive loop's `layer.timing` call uses; keys
+    // outside the range are clamped so they stay inside the layer's
+    // active span.
+    let mut clamp_times = Vec::with_capacity(drag_layers.len());
     let mut resolved_targets = Vec::with_capacity(drag_layers.len());
     for entry in drag_layers {
         let Some(ec_layer) = layer_mapping.get(&entry.layer_id) else {
@@ -264,6 +283,11 @@ pub fn session_apply_drag_manifest(
                 entry.layer_id
             )));
         };
+        let range = layer_active_ranges
+            .get(&entry.layer_id)
+            .copied()
+            .unwrap_or((0.0, f64::INFINITY));
+        clamp_times.push(range);
         resolved_targets.push((*ec_layer, entry));
     }
 
@@ -283,23 +307,29 @@ pub fn session_apply_drag_manifest(
     })?;
 
     let mut raw_windows: Vec<(u64, u64)> = Vec::new();
-    for (ec_layer, entry) in resolved_targets {
+    for i in 0..resolved_targets.len() {
+        let (ec_layer, entry) = &resolved_targets[i];
+        let (in_sec, out_sec) = clamp_times[i];
         if entry.drag_keyframes.is_empty() {
             continue;
         }
         let mut min_frame = u64::MAX;
         let mut max_frame = 0_u64;
 
-        for kf in entry.drag_keyframes {
+        for kf in &entry.drag_keyframes {
             let x = offset_x + kf.x * fit_scale;
             let y = offset_y + kf.y * fit_scale;
+            // Layer key: clamped into this layer's active range.
+            let layer_time = clamp_key_time(kf.frame as f64 / fps_f64, in_sec, out_sec);
+            // Cursor overlay keys span the whole comp (no `layer.timing`),
+            // so they are not clamped.
             let time = kf.frame as f64 / fps_f64;
 
             session_apply_vec3_keyframe(
                 session,
-                ec_layer,
+                *ec_layer,
                 "transform/position",
-                time,
+                layer_time,
                 [x, y, 0.0],
             )?;
             session_apply_vec3_keyframe(
@@ -653,17 +683,42 @@ pub fn plan_brush_keyframes(
 }
 
 /// Apply parsed brush manifest keyframes to a persistent EffectCraft session.
+///
+/// `layer_active_ranges` maps each manifest layer id to its active range
+/// `[in_sec, out_sec]` (layer time), the same values the session drive
+/// loop's `layer.timing` call uses; `prop.addKey` times are clamped into
+/// that range so no brush key lands outside the layer's active span.
 pub fn session_apply_brush_manifest(
     session: &mut dyn crate::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol,
     layers: &[BrushLayerManifest],
     fps_f64: f64,
     fit_transform: (f64, f64, f64),
     cross_axes: &std::collections::HashMap<String, f64>,
+    layer_active_ranges: &std::collections::HashMap<String, (f64, f64)>,
 ) -> Result<(), CompositorDomainError> {
     if layers.is_empty() {
         return Ok(());
     }
-    let ops = plan_brush_keyframes(layers, fps_f64, fit_transform, cross_axes);
+    let mut layer_ranged = layers.to_vec();
+    for layer in &mut layer_ranged {
+        if layer.motion_keyframes.is_empty() && layer.brush_keyframes.is_empty() {
+            continue;
+        }
+        let (in_sec, out_sec) = layer_active_ranges
+            .get(&layer.layer_id)
+            .copied()
+            .unwrap_or((0.0, f64::INFINITY));
+        let clamp_to_frame = |frame: i64| -> i64 {
+            (clamp_key_time(frame as f64 / fps_f64, in_sec, out_sec) * fps_f64).round() as i64
+        };
+        for mk in &mut layer.motion_keyframes {
+            mk.frame = clamp_to_frame(mk.frame);
+        }
+        for bk in &mut layer.brush_keyframes {
+            bk.frame = clamp_to_frame(bk.frame);
+        }
+    }
+    let ops = plan_brush_keyframes(&layer_ranged, fps_f64, fit_transform, cross_axes);
     if ops.is_empty() {
         tracing::warn!("Brush manifest has no keyframes; skipping brush overlay import");
         return Ok(());
