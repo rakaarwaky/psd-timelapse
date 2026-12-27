@@ -245,8 +245,9 @@ impl ManifestWriter {
             .map(|k| {
                 // Build the object in the exact intended order (requires the
                 // serde_json `preserve_order` feature so keys are NOT re-sorted
-                // alphabetically): frame, camera_timeline, camera_zoom,
-                // camera_pointofinterest, camera_position, camera_orientation.
+                // alphabetically): frame, camera_timeline, position. The
+                // camera is parented to a 3D null object in EffectCraft;
+                // only the null's position (x/y/z) is animated.
                 let mut map = serde_json::Map::new();
                 map.insert("frame".to_owned(), serde_json::Value::from(k.frame_index));
                 if let Some(tl) = timeline {
@@ -258,31 +259,11 @@ impl ManifestWriter {
                     );
                 }
                 map.insert(
-                    "camera_zoom".to_owned(),
-                    serde_json::Value::from(k.camera_zoom),
-                );
-                map.insert(
-                    "camera_pointofinterest".to_owned(),
-                    serde_json::json!({
-                        "x": k.camera_pointofinterest.x,
-                        "y": k.camera_pointofinterest.y,
-                        "z": k.camera_pointofinterest.z,
-                    }),
-                );
-                map.insert(
-                    "camera_position".to_owned(),
+                    "position".to_owned(),
                     serde_json::json!({
                         "x": k.camera_position.x,
                         "y": k.camera_position.y,
                         "z": k.camera_position.z,
-                    }),
-                );
-                map.insert(
-                    "camera_orientation".to_owned(),
-                    serde_json::json!({
-                        "x": k.camera_orientation.x,
-                        "y": k.camera_orientation.y,
-                        "z": k.camera_orientation.z,
                     }),
                 );
                 serde_json::Value::Object(map)

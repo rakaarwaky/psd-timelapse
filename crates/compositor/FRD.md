@@ -229,24 +229,20 @@
 
 ### FR-COMPOSITOR-EC-005: Camera 
 
-**Description:** Creates a 3D camera in the active composition and applies camera keyframes from the camera manifest over the persistent EffectCraft session, via the `ICompositorEffectcraftCameraProtocol` capability (`capabilities_compositor_camera`), constructed and exposed by the composition root: `camera_position`/`camera_orientation`/`camera_pointofinterest`/`camera_zoom` entries become `transform/position`, `transform/orientation`, `transform/poi`, and `cameraOptions/zoom` keys.
+**Description:** Creates a 3D null object and a 3D camera in the active composition, links the camera to the null via `layer.setParent`, and applies camera keyframes from the camera manifest over the persistent EffectCraft session, via the `ICompositorEffectcraftCameraProtocol` capability (`capabilities_compositor_camera`), constructed and exposed by the composition root: each `camera_keyframes` entry carries only `position` `{x,y,z}`, applied to the null's `transform/position`.
 
 #### Business Logic
 
-- Creates the `Main Camera` layer (`layer.newCamera` with the 50mm `preset` param; `cameraOptions/zoom` is set manually per keyframe) when the manifest has camera keyframes.
+- Creates the null layer (`layer.newNull` with name `Camera Null`) and the `Main Camera` layer (`layer.newCamera` with the 50mm `preset` param) when the manifest has camera keyframes, then links the camera to the null with `layer.setParent`.
 - Maps each `camera_keyframes` entry (key times in seconds, `frame / fps`):
-  - `camera_position` `{x,y,z}` → `transform/position` `[COMP_CENTER_X+x, COMP_CENTER_Y+y, -z]` (comp 1080×1920 center; positive manifest z = distance into scene; negative z is negated, not collapsed).
-  - `camera_orientation` `{x,y,z}` (Euler angles in degrees; z = roll) → `transform/orientation` `[x, y, z]` verbatim.
-  - `camera_pointofinterest` `{x,y,z}` → `transform/poi` `[COMP_CENTER_X+x, COMP_CENTER_Y+y, z]`.
-  - `camera_zoom` (multiplier over the 50mm baseline) → `cameraOptions/zoom` `1500.0 × camera_zoom`.
+  - `position` `{x,y,z}` → `transform/position` `[COMP_CENTER_X+x, COMP_CENTER_Y+y, -z]` (comp 1080×1920 center; positive manifest z = distance into scene; negative z is negated, not collapsed).
+  - No zoom, point of interest, or orientation keys are read or applied.
 - A malformed camera manifest (unreadable file, broken JSON, or missing `camera_keyframes` array) logs a warning and skips camera keyframes instead of failing the run.
 - Creates no keyframes when the manifest is missing or has no `camera_keyframes`.
 
 #### Edge Cases
 
 - A missing or empty camera manifest is a no-op.
-- Omitted `camera_orientation` axes default to 0.0.
-- Out-of-range `camera_zoom` (outside the animator's `CAMERA_ZOOM_MIN`..=`CAMERA_ZOOM_MAX` clamp range, 1.0..=3.2) logs a warning.
 - A `three_d_layers` entry that matches no layer in the session-drive `layer_mapping` (DF-001b guard) is counted, and a `tracing::warn!` names every missing entry plus the resolved/total counts so the mismatch is visible instead of a silent no-op. Brush-reveal capsule shape names (`BrushReveal_{layer_id}`) are bound into the drive's `layer_mapping` after mask-reveal creation so the animator's authoritative list resolves end-to-end. Capsule shape layers already carry threeD + motionBlur switches from `apply_mask_reveal_session`; if their names appear in `three_d_layers`, the guard re-issues the same `layer.setSwitch` calls — idempotent on the engine, but the duplicated execs are intentional (the authoritative list is the source of truth, not a dedup filter). Non-string entries in the `three_d_layers` array are dropped silently by the manifest reader before the guard ever sees them; the guard's resolved/total counts therefore only reflect string-valued entries.
 
 #### Technical Specification
@@ -256,10 +252,10 @@
 | -------------------- | ----------------------------------------------------------------------- |
 | Capability           | `capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera` implementing `ICompositorEffectcraftCameraProtocol` (protocol seam; wired in `CompositorContainer`, injected into the session-drive capability). |
 | Input                | Persistent session, camera-manifest.json path, fps.                    |
-| Output               | Updated session with the `Main Camera` layer and its keyframes. Returns the number of keyframes applied (one per property present in each entry). |
-| EffectCraft Commands | `layer.newCamera`, `prop.addKey`                                        |
-| Error                | `CompositorDomainError::Validation` when `layer.newCamera` returns no layer id; malformed manifests warn and skip instead of failing. |
-| Event                | `tracing::warn!` on out-of-range zoom or malformed manifest.            |
+| Output               | Updated session with the `Camera Null` layer, the `Main Camera` layer (linked to the null), and the null's position keyframes. Returns the number of keyframes applied (one per entry carrying a `position`). |
+| EffectCraft Commands | `layer.newNull`, `layer.newCamera`, `layer.setParent`, `prop.addKey` |
+| Error                | `CompositorDomainError::Validation` when `layer.newNull`/`layer.newCamera` returns no layer id; malformed manifests warn and skip instead of failing. |
+| Event                | `tracing::warn!` on malformed manifest.            |
 
 
 #### Test
@@ -267,9 +263,8 @@
 
 | Context                                | When Action         | Then Observable Result                                   |
 | -------------------------------------- | ------------------- | -------------------------------------------------------- |
-| A `camera_zoom` entry at frame N       | `apply_camera_keyframes_from_manifest_session` runs | A camera exists with zoom key `1500.0 × camera_zoom` at N/fps. |
-| `camera_orientation` `{x: 15, y: -30, z: 7}` | `apply_camera_keyframes_from_manifest_session` runs | `transform/orientation` key carries `[15.0, -30.0, 7.0]` verbatim. |
-| No camera keyframes                    | `apply_camera_keyframes_from_manifest_session` runs | No camera layer is created and no keyframes are added.  |
+| A `position` entry at frame N         | `apply_camera_keyframes_from_manifest_session` runs | A null layer (`Camera Null`) gets a `transform/position` key carrying `[COMP_CENTER_X+x, COMP_CENTER_Y+y, -z]` at N/fps. |
+| A legacy entry (no `position`)        | `apply_camera_keyframes_from_manifest_session` runs | No keyframe is added for that entry.  |
 | Malformed camera manifest (broken JSON, missing `camera_keyframes`) | `apply_camera_keyframes_from_manifest_session` runs | A warning is logged and camera keyframes are skipped; the run continues. |
 
 

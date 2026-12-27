@@ -222,7 +222,7 @@ The orchestrator delegates read and write verbs to the manifest writer capabilit
 
 - The scripting manifest read validates the root object and every field: `total_frames` (u64), `fps` and `duration_seconds` (numeric), optional `psd_path`, a `layers` array of fully typed layer entries, and an optional `canvas` object.
 - Each layer entry requires `bounds` (x, y, width, height), a two-element `visible_range` of u64, `id`, `name`, `sequence_folder`, `animation_type`, `motion`, `source_direction`, `duration`, and `clip_duration`; `blend_mode` defaults to `"normal"` and `mask_texture_path` is optional.
-- The camera manifest serializes `camera_keyframes` in a fixed field order (`frame`, `camera_timeline` phase label, `camera_zoom`, `camera_pointofinterest`, `camera_position`, `camera_orientation`) plus the `three_d_layers` whitelist; a keyframe whose timeline is absent carries no phase label.
+- The camera manifest serializes `camera_keyframes` in a fixed field order (`frame`, `camera_timeline` phase label, `position`) plus the `three_d_layers` whitelist; each entry carries only the null object position (x/y/z) — no zoom, point of interest, or orientation. A keyframe whose timeline is absent carries no phase label.
 - The brush and drag sidecar manifests serialize the pre-built entry payloads under `brush_layers` / `drag_layers` root keys.
 - Output path resolution: an explicit file path renames the `animator-manifest` stem to the sidecar stem; a directory path appends `{stem}-{psd_stem}.json` (timestamp when no PSD stem is known); no path falls back to the XDG per-run manifest directory or the shared manifest directory with a timestamped file name.
 - Parent directories are created as needed before each write.

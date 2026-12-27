@@ -1,25 +1,26 @@
 //! Camera value objects owned by the Animator crate.
 //!
 //! Four core structs:
-//! - [`CameraTransformKeyframe`] — one keyframe carrying exactly 4 camera
-//!   properties: position, point-of-interest, orientation, zoom.
+//! - [`CameraTransformKeyframe`] — one keyframe carrying the camera
+//!   position (X/Y/Z) plus the framing values used internally to build
+//!   the position curve.
 //! - [`CameraPhase`] — a named timeline span (start/end frame + keyframes).
 //! - [`CameraTimeline`] — the full camera timeline composed of 5 phases.
-//! - [`CameraFramingConfig`] — scene geometry used to compute the 4 values
-//!   (lives in `taxonomy_animator_canvas_vo`).
+//! - [`CameraFramingConfig`] — scene geometry used to compute the position
+//!   curve (lives in `taxonomy_animator_canvas_vo`).
 //!
-//! The camera model is a **two-node camera**: Position (where it stands),
-//! Point of Interest (where it looks), Orientation (base rotation), and
-//! Zoom (focal distance in pixels). EffectCraft `prop.addKey` applies these
-//! four values per keyframe to `transform/position`, `transform/poi`,
-//! `transform/orientation`, and `cameraOptions/zoom`.
+//! The camera manifest is simplified: each `camera_keyframes` entry carries
+//! only `frame`, `camera_timeline`, and `position` (x/y/z). In EffectCraft
+//! the camera is parented (linked) to a 3D null object, and only the null's
+//! position is animated via `prop.addKey` on `transform/position` — no
+//! zoom, point of interest, or orientation.
 //!
 //! There is no separate "camera state" type: `compute_frame_camera_state`
-//! returns a `CameraTransformKeyframe` directly, carrying exactly the four
-//! properties above. World-space anchoring helpers that depended on the
-//! removed intermediate type (`world_anchor_for_output_point`,
-//! `plane_scale_for_full_frame`, `world_to_output_point`) had zero callers
-//! in the pipeline and were deleted.
+//! returns a `CameraTransformKeyframe` directly. World-space anchoring
+//! helpers that depended on the removed intermediate type
+//! (`world_anchor_for_output_point`, `plane_scale_for_full_frame`,
+//! `world_to_output_point`) had zero callers in the pipeline and were
+//! deleted.
 
 use psd_shared::{Vector3, as_float};
 use serde::{Deserialize, Serialize};
