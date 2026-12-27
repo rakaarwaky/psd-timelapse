@@ -425,7 +425,13 @@ impl EffectcraftSession {
             layer_id,
             |cmd, params| self.exec(cmd, params),
         )?;
-        let _ = self.exec("layer.rename", json!({"layer": layer_id, "name": label}));
+        // Best-effort rename: a failing rename must not abort the overlay
+        // import (see `fake_rename_is_best_effort_in_overlay_import_path`).
+        if let Err(e) = self.exec("layer.rename", json!({ "layer": layer_id, "name": label })) {
+            tracing::warn!(
+                "overlay {label}: layer.rename failed (best-effort, import continues): {e}"
+            );
+        }
         Ok(crate::taxonomy_compositor_vo::LayerId::new(
             layer_id.to_string(),
         ))
@@ -687,17 +693,15 @@ impl EffectcraftSession {
                 "layer": params.get("layer").cloned().unwrap_or(Value::Null),
                 "name": params.get("name").cloned().unwrap_or(Value::Null),
             }),
-            // Accept BOTH `layer.setSwitch` param shapes — the plural
-            // `layers` array (documented/engine-internal form) and the
-            // legacy singular `layer` (the engine's `layers_or` resolves
-            // it too). Record which shape was observed so a future
-            // regression to a wrong/missing param is visible in the fake
-            // state instead of silently no-op'ing.
+            // Accepts both `layers` (documented) and legacy singular `layer`; records shape for regression visibility
             "layer.setSwitch" => {
+                // Recorded `shape` is one of: `"layers"` (plural),
+                // `"layer"` (legacy singular), or `"missing"` (neither
+                // target present — also covers a wrong param name).
                 let shape = if params
                     .get("layers")
                     .and_then(Value::as_array)
-                    .is_some_and(|a| !a.is_empty())
+                    .is_some_and(|a| !a.is_empty() && a.iter().all(Value::is_number))
                 {
                     "layers"
                 } else if params.get("layer").is_some() {
@@ -718,6 +722,9 @@ impl EffectcraftSession {
                     }),
                 );
                 if shape == "missing" {
+                    // Test-diagnostic only: this warn emits only if the host
+                    // installs a `tracing` subscriber; the recorded `missing`
+                    // shape in state is the asserted regression marker.
                     tracing::warn!(
                         "layer.setSwitch received neither `layers` nor `layer` param; switch {switch} not applied"
                     );

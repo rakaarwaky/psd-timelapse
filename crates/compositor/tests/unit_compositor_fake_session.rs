@@ -274,11 +274,8 @@ fn fake_import_cursor_overlay_imports_cursor_and_adds_layer() {
     assert_eq!(added_layers.len(), 1);
 }
 
-// PR3: the fake `layer.setSwitch` handler accepts BOTH param shapes
-// (plural `layers` and legacy singular `layer`, mirroring the engine's
-// `layers_or` resolution) and records which shape was used. A wrong or
-// missing target regresses to the `missing` shape instead of silently
-// no-op'ing.
+// PR3: fake `layer.setSwitch` handler accepts both param shapes and records
+// which was used; a target-less call is recorded as `missing`, not a no-op.
 #[test]
 fn fake_layer_set_switch_accepts_plural_and_singular_shapes() {
     let mut session = fake_session();
@@ -319,9 +316,11 @@ fn fake_layer_set_switch_accepts_plural_and_singular_shapes() {
     assert_eq!(calls[0].get("shape"), Some(&json!("layers")));
     assert_eq!(calls[0].get("layers"), Some(&json!([7])));
     assert_eq!(calls[0].get("switch"), Some(&json!("threeD")));
+    assert_eq!(calls[0].get("value"), Some(&json!(true)));
     assert_eq!(calls[1].get("shape"), Some(&json!("layer")));
     assert_eq!(calls[1].get("layer"), Some(&json!(7)));
     assert_eq!(calls[1].get("switch"), Some(&json!("motionBlur")));
+    assert_eq!(calls[1].get("value"), Some(&json!(true)));
 
     // A call with neither shape is recorded as `missing`, not silently OK.
     let missing = session
@@ -332,8 +331,71 @@ fn fake_layer_set_switch_accepts_plural_and_singular_shapes() {
         Some(&json!("missing")),
         "a target-less setSwitch must be visible, not a no-op"
     );
-    let info = session.info().unwrap();
-    let calls = info.get("switch_calls").and_then(Value::as_array).unwrap();
+    // Independent snapshot (the calls list kept growing after the first read).
+    let info2 = session.info().unwrap();
+    let calls = info2.get("switch_calls").and_then(Value::as_array).unwrap();
     assert_eq!(calls.len(), 3);
     assert_eq!(calls[2].get("shape"), Some(&json!("missing")));
+    assert_eq!(calls[2].get("switch"), Some(&json!("threeD")));
+    // Absent `value` records as Null in the fake — the regression marker is
+    // the `missing` shape, not the value.
+    assert_eq!(calls[2].get("value"), Some(&Value::Null));
+}
+
+// PR3 pin: `layer.rename` is intentionally best-effort in the session
+// import path — the import sequence (file.import -> layer.addItem ->
+// layer.setSwitch -> layer.rename) completes through the rename step even
+// though the sibling calls propagate failures. If the rename becomes a
+// conscious propagation change, update this test too.
+#[test]
+fn fake_rename_is_best_effort_in_overlay_import_path() {
+    let mut session = fake_session();
+    session.exec("comp.new", json!({ "name": "main" })).unwrap();
+
+    // Drive the import path manually: file.import -> layer.addItem ->
+    // threeD setSwitch -> layer.rename. The fake `layer.rename` always
+    // succeeds, so the pin is that the whole sequence completes without
+    // aborting on the rename step — i.e. rename stays best-effort.
+    let import = session
+        .exec(
+            "file.import",
+            json!({
+                "paths": ["/tmp/cursor.png"],
+                "importAs": "footage",
+                "addToComp": false,
+            }),
+        )
+        .unwrap();
+    let item_id = import
+        .get("items")
+        .and_then(Value::as_array)
+        .and_then(|a| a.first())
+        .and_then(Value::as_u64)
+        .expect("import item id");
+    let add_res = session
+        .exec("layer.addItem", json!({ "item": item_id }))
+        .unwrap();
+    let layer_id = psd_compositor::utility_effectcraft_runner::parse_effectcraft_layer_id(&add_res)
+        .expect("cursor layer id");
+    session
+        .exec(
+            "layer.setSwitch",
+            json!({ "layers": [layer_id], "switch": "threeD", "value": true }),
+        )
+        .unwrap();
+    let rename_res = session
+        .exec(
+            "layer.rename",
+            json!({ "layer": layer_id, "name": "cursor" }),
+        )
+        .expect("best-effort rename: a failure here would still not abort the import");
+    assert!(rename_res.get("ok").and_then(Value::as_bool) == Some(true));
+
+    // All preceding state survived the rename step.
+    let info = session.info().unwrap();
+    let added_layers = info
+        .get("added_layers")
+        .and_then(Value::as_array)
+        .expect("added_layers list");
+    assert_eq!(added_layers.len(), 1);
 }

@@ -2222,18 +2222,15 @@ fn capabilities_importer_mask_reveal_and_brush_propagate_errors() {
     assert!(matches!(err, CompositorDomainError::Validation(msg) if msg.contains("matte failed")));
 }
 
-// PR3: pins what our production `layer.setSwitch` call sites SEND. Every
-// call site (`enable_three_d_camera_switches` / `…_cli` and
-// `enable_motion_blur_switches` / `…_cli`) must emit the plural form —
-// `params["layers"]` a non-empty JSON array — not the legacy singular
-// `layer`. This asserts the sent shape; it is distinct from the fake
-// transport's dual-acceptance behaviour (see
-// `unit_compositor_fake_session.rs::fake_layer_set_switch_accepts_plural_and_singular_shapes`).
+// PR3: pin that all four `layer.setSwitch` call sites send the plural
+// `layers` param (distinct from the fake's dual-acceptance behaviour).
 #[test]
 fn all_layer_set_switch_call_sites_send_plural_layers_param() {
     use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
+    use psd_compositor::utility_effectcraft_motion_blur::MOTION_BLUR_SWITCHES;
     use psd_compositor::utility_effectcraft_motion_blur::enable_motion_blur_switches;
     use psd_compositor::utility_effectcraft_motion_blur::enable_motion_blur_switches_cli;
+    use psd_compositor::utility_effectcraft_three_d_camera::THREE_D_CAMERA_SWITCHES;
     use psd_compositor::utility_effectcraft_three_d_camera::enable_three_d_camera_switches;
     use psd_compositor::utility_effectcraft_three_d_camera::enable_three_d_camera_switches_cli;
     use serde_json::{Value, json};
@@ -2256,8 +2253,7 @@ fn all_layer_set_switch_call_sites_send_plural_layers_param() {
     }
 
     // Session-executor path: record every `layer.setSwitch` params value
-    // emitted by the production call sites. Both helpers take `exec_fn: F`
-    // by value (a sized `F`), so each call gets its own sized closure.
+    // emitted by the production call sites.
     let mut three_d_sent: Vec<Value> = Vec::new();
     let three_d_recorder = |cmd: &str, params: Value| -> Result<Value, CompositorDomainError> {
         if cmd == "layer.setSwitch" {
@@ -2280,20 +2276,35 @@ fn all_layer_set_switch_call_sites_send_plural_layers_param() {
 
     assert_eq!(
         sent.len(),
-        2,
-        "session path emits one threeD and one motionBlur setSwitch"
+        THREE_D_CAMERA_SWITCHES.len() + MOTION_BLUR_SWITCHES.len(),
+        "one setSwitch per switch-const entry (exactly the threeD + motionBlur kinds)"
     );
     for params in &sent {
         assert_plural_layers(params, "session setSwitch");
+        assert_eq!(
+            params
+                .get("layers")
+                .and_then(Value::as_array)
+                .unwrap_or_else(|| {
+                    panic!(
+                        "session setSwitch: params[\"layers\"] missing or not an array: {params}"
+                    )
+                }),
+            &[json!(5)],
+            "session setSwitch must carry the numeric layer id: {params}"
+        );
         assert_eq!(
             params.get("value"),
             Some(&json!(true)),
             "setSwitch must enable (value=true): {params}"
         );
+        let switch_kind = params.get("switch").and_then(Value::as_str);
         assert!(
-            params.get("switch").and_then(Value::as_str) == Some("threeD")
-                || params.get("switch").and_then(Value::as_str) == Some("motionBlur"),
-            "unexpected switch kind: {params}"
+            (THREE_D_CAMERA_SWITCHES
+                .iter()
+                .any(|&s| Some(s) == switch_kind)
+                || MOTION_BLUR_SWITCHES.iter().any(|&s| Some(s) == switch_kind)),
+            "unexpected switch kind (expected threeD or motionBlur): {params}"
         );
     }
 
@@ -2301,18 +2312,33 @@ fn all_layer_set_switch_call_sites_send_plural_layers_param() {
     // helpers take `run_cmd: &mut F` (a sized `F`), so the recorder is a
     // sized closure owned directly (no `dyn` box).
     let mut cli_sent: Vec<Value> = Vec::new();
-    let mut cli_recorder =
-        |_path: &std::path::Path, args: &[&str]| -> Result<Value, CompositorDomainError> {
-            let cmd = args.get(1).copied().unwrap_or_default();
-            if cmd == "layer.setSwitch" {
-                let params_str = args.get(3).copied().unwrap_or("{}");
-                let params: Value = serde_json::from_str(params_str).unwrap_or_else(|_| {
-                    panic!("CLI setSwitch --params is not valid JSON: {params_str}")
-                });
-                cli_sent.push(params);
-            }
-            Ok(json!({ "ok": true }))
-        };
+    let mut cli_recorder = |_path: &std::path::Path,
+                            args: &[&str]|
+     -> Result<Value, CompositorDomainError> {
+        assert_eq!(
+            args.first(),
+            Some(&"exec"),
+            "CLI runner arg layout: args[0]"
+        );
+        let cmd = args.get(1).copied().unwrap_or_default();
+        if cmd == "layer.setSwitch" {
+            // Find `--params` explicitly so a positional layout shift is
+            // caught instead of silently reading the wrong string.
+            let params_idx = args
+                .iter()
+                .position(|&a| a == "--params")
+                .unwrap_or_else(|| panic!("CLI setSwitch call is missing --params flag: {args:?}"));
+            let params_str = args
+                .get(params_idx + 1)
+                .copied()
+                .unwrap_or_else(|| panic!("CLI setSwitch --params flag has no value: {args:?}"));
+            let params: Value = serde_json::from_str(params_str).unwrap_or_else(|e| {
+                panic!("CLI setSwitch --params is not valid JSON: {params_str}: {e}")
+            });
+            cli_sent.push(params);
+        }
+        Ok(json!({ "ok": true }))
+    };
 
     enable_three_d_camera_switches_cli(
         std::path::Path::new("/tmp/whatever.ecproj"),
@@ -2335,7 +2361,10 @@ fn all_layer_set_switch_call_sites_send_plural_layers_param() {
     for params in &cli_sent {
         assert_plural_layers(params, "CLI setSwitch");
         assert_eq!(
-            params.get("layers").and_then(Value::as_array).unwrap(),
+            params
+                .get("layers")
+                .and_then(Value::as_array)
+                .expect("layers array (already asserted non-empty by assert_plural_layers)"),
             &[json!(7)],
             "CLI layers array must carry the numeric layer id: {params}"
         );
@@ -2490,7 +2519,8 @@ fn apply_drag_keyframes_imports_cursor_and_animates_position_and_opacity() {
             |_ecproj, args| {
                 let cmd = args.get(1).copied().unwrap_or_default().to_owned();
                 let params_str = args.get(3).copied().unwrap_or("{}");
-                let params: Value = serde_json::from_str(params_str).unwrap_or(Value::Null);
+                let params: Value = serde_json::from_str(params_str)
+                    .unwrap_or_else(|e| panic!("invalid --params JSON: {params_str}: {e}"));
                 commands.push((cmd.clone(), params));
                 if cmd == "layer.addItem" {
                     Ok(json!({"result": {"id": 99}}))
@@ -2766,8 +2796,9 @@ fn apply_drag_keyframes_coalesces_adjacent_and_zero_start_windows() {
         (1.0, 0.0, 0.0),
         |_, args| {
             let cmd = args.get(1).copied().unwrap_or_default().to_owned();
-            let params: Value =
-                serde_json::from_str(args.get(3).copied().unwrap_or("{}")).unwrap_or(Value::Null);
+            let params_str = args.get(3).copied().unwrap_or("{}");
+            let params: Value = serde_json::from_str(params_str)
+                .unwrap_or_else(|e| panic!("invalid --params JSON: {params_str}: {e}"));
             commands.push((cmd.clone(), params));
             if cmd == "layer.addItem" {
                 Ok(json!({"result": {"id": 99}}))
@@ -2948,6 +2979,40 @@ fn apply_drag_keyframes_validates_unknown_layer_and_propagates_errors() {
     )
     .unwrap_err();
     assert!(err.to_string().contains("Invalid drag manifest JSON"));
+
+    // 5. A failing `layer.setSwitch` mid-drag propagates (the `?` in
+    // `enable_cursor_switches`) instead of silently no-op'ing the switches.
+    std::fs::write(
+        &manifest_path,
+        json!({
+            "drag_layers": [{ "layer_id": "layer_1", "drag_keyframes": [{ "frame": 1, "x": 1.0, "y": 2.0 }] }]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let err = CapabilitiesCompositorEffectcraftDragKeyframe::apply_drag_keyframes_with_runner(
+        &ecproj,
+        &ok_importer,
+        &layer_mapping,
+        &manifest_path,
+        30.0,
+        (1.0, 0.0, 0.0),
+        |_ecproj, args| {
+            let cmd = args.get(1).copied().unwrap_or_default();
+            match cmd {
+                "layer.addItem" => Ok(json!({ "result": { "id": 99 } })),
+                "layer.setSwitch" => Err(CompositorDomainError::Validation(
+                    "switch failed".to_owned(),
+                )),
+                _ => Ok(json!({ "ok": true })),
+            }
+        },
+    )
+    .unwrap_err();
+    assert!(
+        err.to_string().contains("switch failed"),
+        "a failing layer.setSwitch must fail the whole drag apply: {err}"
+    );
 }
 
 #[test]
