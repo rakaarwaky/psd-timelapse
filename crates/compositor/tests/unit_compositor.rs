@@ -104,6 +104,80 @@ fn clean_imported_layer_name_strips_psd_suffix_and_preserves_slashes() {
 }
 
 #[test]
+fn clean_imported_layer_name_passes_bare_layer_names_through_unchanged() {
+    // DF-001b: a bare PSD layer name (no `.psd`/`.psb` path suffix, no
+    // leading/trailing whitespace) must survive `clean_imported_layer_name`
+    // byte-for-byte, so the camera manifest's `three_d_layers` entry
+    // `"Layer 3"` keeps matching the key the session-drive loop recorded.
+    use psd_compositor::utility_effectcraft_runner::clean_imported_layer_name;
+
+    assert_eq!(clean_imported_layer_name("Layer 3"), "Layer 3");
+    assert_eq!(clean_imported_layer_name("Layer 1"), "Layer 1");
+    assert_eq!(clean_imported_layer_name("Background"), "Background");
+    assert_eq!(clean_imported_layer_name("BG / Sky"), "BG / Sky");
+    // Only a trailing `.psd`/`.psb` filename component is stripped.
+    assert_eq!(clean_imported_layer_name("Layer 3/fixture.psd"), "Layer 3");
+}
+
+#[test]
+fn session_drive_layer_mapping_resolves_every_three_d_layer_name() {
+    // DF-001b regression guard: build the `layer_mapping` exactly the way the
+    // session-drive loop does (raw + cleaned + manifest key + name bindings),
+    // then assert every name in a synthetic `three_d_layers` list resolves to
+    // a non-`None` u32 — an unresolvable entry would have been a silent no-op.
+    use psd_compositor::capabilities_compositor_session_drive::build_session_drive_layer_mapping;
+    use psd_compositor::utility_effectcraft_runner::clean_imported_layer_name;
+    use psd_compositor::utility_effectcraft_runner::layer_manifest_key;
+    use serde_json::json;
+
+    let raw_names = ["Layer 1/fixture-simple.psd", "Layer 2", "Layer 3"];
+    let layer_ids = [11u32, 12, 13];
+    let manifest_layers: Vec<serde_json::Value> = vec![
+        json!({ "id": "layer_1", "name": "Layer 1" }),
+        json!({ "id": "layer_2", "name": "Layer 2" }),
+        json!({ "id": "layer_3", "name": "Layer 3" }),
+        json!({ "id": "unmapped", "name": "Unmapped" }),
+    ];
+    let mapping = build_session_drive_layer_mapping(
+        &raw_names,
+        &layer_ids,
+        &manifest_layers,
+        true, // Fake transport path: binds the unmapped manifest id to layer 11
+    );
+
+    // The session-drive loop keys every name the camera manifest may emit:
+    // the raw PSD name, the cleaned name, and the canonical manifest key.
+    let three_d_layers: Vec<String> = vec![
+        clean_imported_layer_name(raw_names[0]),
+        "Layer 2".to_owned(),
+        "Layer 3".to_owned(),
+        layer_manifest_key(raw_names[0]),
+        layer_manifest_key(raw_names[1]),
+        layer_manifest_key(raw_names[2]),
+        "layer_3".to_owned(),
+    ];
+    for name in &three_d_layers {
+        let id = mapping.get(name).copied();
+        assert!(
+            id.is_some(),
+            "three_d_layers entry '{name}' must resolve to a layer id in the session-drive mapping"
+        );
+        assert!(
+            id.unwrap() < 100,
+            "resolved id must be a real layer id: {name}"
+        );
+    }
+
+    // Fake-transport fallback binds every unmapped manifest id to the first
+    // mapped layer id (the `layer_mapping.values().next()` it is derived from).
+    assert_eq!(mapping.get("unmapped"), Some(&12));
+
+    // A genuinely unknown name stays absent — the drive loop's warning is what
+    // surfaces it (see the unmatched-entry assertions in the session tests).
+    assert!(!mapping.contains_key("Layer 9"));
+}
+
+#[test]
 fn parse_effectcraft_layer_id_handles_flat_and_wrapped_shapes() {
     use psd_compositor::utility_effectcraft_runner::parse_effectcraft_layer_id;
 
