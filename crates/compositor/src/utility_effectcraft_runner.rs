@@ -3,10 +3,9 @@
 //! Stateless helper function for invoking `effectcraft-cli` from compositor capabilities.
 //! All capabilities use this to avoid duplicate `run_effectcraft` implementations.
 
-use crate::taxonomy_compositor_constant::{BRUSH_ASSET_SIZE_PX, COMP_CENTER_X, COMP_CENTER_Y};
+use crate::taxonomy_compositor_constant::BRUSH_ASSET_SIZE_PX;
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{BrushKeyframeOp, BrushLayerManifest};
-use psd_animator::{CAMERA_ZOOM_MAX, CAMERA_ZOOM_MIN};
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -238,107 +237,6 @@ pub fn session_apply_scalar_keyframe(
 /// Build a scalar keyframe param payload.
 pub fn keyframe_scalar_params(layer: u32, prop_path: &str, time: f64, value: f64) -> Value {
     json!({"layer": layer, "path": prop_path, "time": time, "value": value})
-}
-
-/// Apply the camera-manifest keyframes to a persistent session: create the
-/// `Main Camera` layer, then add position/orientation/poi/zoom keyframes.
-pub fn session_apply_camera_manifest(
-    session: &mut dyn crate::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol,
-    camera_manifest_path: &Path,
-    fps_f64: f64,
-) -> Result<(), CompositorDomainError> {
-    if !camera_manifest_path.is_file() {
-        return Ok(());
-    }
-    // Malformed camera manifest: degrade to a warning, mirroring the
-    // `read_camera_manifest_three_d_layers` pattern — a corrupt manifest must
-    // not block the whole render.
-    let Some(content) = std::fs::read_to_string(camera_manifest_path).ok() else {
-        tracing::warn!(
-            "Failed to read camera manifest {camera_manifest_path:?}; skipping camera keyframes"
-        );
-        return Ok(());
-    };
-    let Some(value) = serde_json::from_str::<Value>(&content).ok() else {
-        tracing::warn!(
-            "Invalid camera manifest JSON in {camera_manifest_path:?}; skipping camera keyframes"
-        );
-        return Ok(());
-    };
-    let Some(entries) = value.get("camera_keyframes").and_then(|v| v.as_array()) else {
-        tracing::warn!(
-            "camera_keyframes array not found in {camera_manifest_path:?}; skipping camera keyframes"
-        );
-        return Ok(());
-    };
-    if entries.is_empty() {
-        return Ok(());
-    }
-    let cam_res = session.exec(
-        "layer.newCamera",
-        json!({"name": "Main Camera", "preset": "50mm"}),
-    )?;
-    let camera_layer = parse_effectcraft_layer_id(&cam_res).ok_or_else(|| {
-        CompositorDomainError::Validation(
-            "EffectCraft layer.newCamera returned no layer id".to_owned(),
-        )
-    })?;
-    // Comp is 1080×1920 → center (COMP_CENTER_X, COMP_CENTER_Y). Manifest x/y
-    // are offsets from that center; positive manifest z = distance into the
-    // scene, so the camera position z is negated while the point-of-interest
-    // z is kept.
-    for entry in entries {
-        let frame = entry.get("frame").and_then(|v| v.as_u64()).unwrap_or(0);
-        let time = frame as f64 / fps_f64;
-        if let Some(pos) = entry.get("camera_position") {
-            let val = [
-                COMP_CENTER_X + read_axis(pos, "x"),
-                COMP_CENTER_Y + read_axis(pos, "y"),
-                -read_axis(pos, "z"),
-            ];
-            session_apply_vec3_keyframe(session, camera_layer, "transform/position", time, val)?;
-        }
-        if let Some(rot) = entry.get("camera_orientation") {
-            // EffectCraft transform/orientation is a vec3 of degrees.
-            let val = [
-                read_axis(rot, "x"),
-                read_axis(rot, "y"),
-                read_axis(rot, "z"),
-            ];
-            session_apply_vec3_keyframe(session, camera_layer, "transform/orientation", time, val)?;
-        }
-        if let Some(target) = entry.get("camera_pointofinterest") {
-            let val = [
-                COMP_CENTER_X + read_axis(target, "x"),
-                COMP_CENTER_Y + read_axis(target, "y"),
-                read_axis(target, "z"),
-            ];
-            session_apply_vec3_keyframe(session, camera_layer, "transform/poi", time, val)?;
-        }
-        if let Some(zoom) = entry.get("camera_zoom").and_then(|v| v.as_f64()) {
-            // 1500.0 = 50mm baseline at 1080 px comp width; out-of-range zooms (outside CAMERA_ZOOM_MIN..=CAMERA_ZOOM_MAX) warn but write the keyframe verbatim.
-            let zoom_min = f64::from(CAMERA_ZOOM_MIN);
-            let zoom_max = f64::from(CAMERA_ZOOM_MAX);
-            if zoom < zoom_min || zoom > zoom_max {
-                tracing::warn!(
-                    "camera_zoom {zoom} is outside the animator's {zoom_min}..={zoom_max} clamp range; camera framing may be off"
-                );
-            }
-            session_apply_scalar_keyframe(
-                session,
-                camera_layer,
-                "cameraOptions/zoom",
-                time,
-                1500.0 * zoom,
-            )?;
-        }
-    }
-    Ok(())
-}
-
-/// Read a scalar axis from a manifest coordinate object, defaulting to 0.0.
-fn read_axis(obj: &Value, axis: &str) -> f64 {
-    obj.get(axis).and_then(|v| v.as_f64()).unwrap_or(0.0)
 }
 
 /// Apply the drag-manifest keyframes to a persistent session: animate each

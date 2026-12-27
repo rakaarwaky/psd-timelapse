@@ -22,6 +22,17 @@ Older releases are available as git tags.
 
 ### Changed
 
+- The camera business logic moved out of the `utility_effectcraft_runner`
+  utility layer back into its home: `CapabilitiesCompositorEffectcraftCamera`
+  (`capabilities_compositor_camera`) implements the restored
+  `ICompositorEffectcraftCameraProtocol` and owns the camera-manifest key
+  mapping (`camera_position`/`camera_orientation`/`camera_pointofinterest`/
+  `camera_zoom` → `transform/position`, `transform/orientation`,
+  `transform/poi`, `cameraOptions/zoom`) per ARCHITECTURE.md — camera is
+  business-domain logic and belongs in the capability, not a stateless
+  utility. The capability is constructed and exposed by `CompositorContainer`
+  and injected into the session-drive capability; malformed camera manifests
+  still warn and skip instead of failing the run.
 - `job render` invokes `effectcraft-cli` on a prepared `.ecproj`; the standalone compositor
   rasterizer surface was retired and the EffectCraft transport collapsed to `mcp-stdio` (default)
   and `fake` (tests) (#719)

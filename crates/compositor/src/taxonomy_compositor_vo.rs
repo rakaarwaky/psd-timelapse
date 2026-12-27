@@ -358,6 +358,10 @@ pub struct CompositorCapabilityParams {
     pub ec_mask_reveal: std::sync::Arc<
         dyn crate::contract_compositor_protocol::ICompositorEffectcraftMaskRevealProtocol,
     >,
+    /// EffectCraft camera protocol.
+    pub ec_camera: std::sync::Arc<
+        dyn crate::contract_compositor_protocol::ICompositorEffectcraftCameraProtocol,
+    >,
 }
 
 /// Planned EffectCraft keyframe operation for the shared brush overlay layer.

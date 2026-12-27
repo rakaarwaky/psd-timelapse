@@ -224,7 +224,7 @@
 
 ### FR-COMPOSITOR-EC-005: Camera 
 
-**Description:** Creates a 3D camera in the active composition and applies camera keyframes from the camera manifest over the persistent EffectCraft session (utility free function `session_apply_camera_manifest`; no protocol trait): `camera_position`/`camera_orientation`/`camera_pointofinterest`/`camera_zoom` entries become `transform/position`, `transform/orientation`, `transform/poi`, and `cameraOptions/zoom` keys.
+**Description:** Creates a 3D camera in the active composition and applies camera keyframes from the camera manifest over the persistent EffectCraft session, via the `ICompositorEffectcraftCameraProtocol` capability (`capabilities_compositor_camera`), constructed and exposed by the composition root: `camera_position`/`camera_orientation`/`camera_pointofinterest`/`camera_zoom` entries become `transform/position`, `transform/orientation`, `transform/poi`, and `cameraOptions/zoom` keys.
 
 #### Business Logic
 
@@ -248,7 +248,7 @@
 
 | Aspect               | Detail                                                                  |
 | -------------------- | ----------------------------------------------------------------------- |
-| Utility function     | `utility_effectcraft_runner::session_apply_camera_manifest` (utility free function; no protocol trait). |
+| Capability           | `capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera` implementing `ICompositorEffectcraftCameraProtocol` (protocol seam; wired in `CompositorContainer`, injected into the session-drive capability). |
 | Input                | Persistent session, camera-manifest.json path, fps.                    |
 | Output               | Updated session with the `Main Camera` layer and its keyframes.        |
 | EffectCraft Commands | `layer.newCamera`, `prop.addKey`                                        |
@@ -261,10 +261,10 @@
 
 | Context                                | When Action         | Then Observable Result                                   |
 | -------------------------------------- | ------------------- | -------------------------------------------------------- |
-| A `camera_zoom` entry at frame N       | `session_apply_camera_manifest` runs | A camera exists with zoom key `1500.0 × camera_zoom` at N/fps. |
-| `camera_orientation` `{x: 15, y: -30, z: 7}` | `session_apply_camera_manifest` runs | `transform/orientation` key carries `[15.0, -30.0, 7.0]` verbatim. |
-| No camera keyframes                    | `session_apply_camera_manifest` runs | No camera layer is created and no keyframes are added.  |
-| Malformed camera manifest (broken JSON, missing `camera_keyframes`) | `session_apply_camera_manifest` runs | A warning is logged and camera keyframes are skipped; the run continues. |
+| A `camera_zoom` entry at frame N       | `apply_camera_keyframes_from_manifest_session` runs | A camera exists with zoom key `1500.0 × camera_zoom` at N/fps. |
+| `camera_orientation` `{x: 15, y: -30, z: 7}` | `apply_camera_keyframes_from_manifest_session` runs | `transform/orientation` key carries `[15.0, -30.0, 7.0]` verbatim. |
+| No camera keyframes                    | `apply_camera_keyframes_from_manifest_session` runs | No camera layer is created and no keyframes are added.  |
+| Malformed camera manifest (broken JSON, missing `camera_keyframes`) | `apply_camera_keyframes_from_manifest_session` runs | A warning is logged and camera keyframes are skipped; the run continues. |
 
 
 #### Metric
@@ -406,7 +406,7 @@
 
 ## Public Interface
 
-`psd-compositor` exposes `CompositorContainer`, `CompositorOrchestrator` (`CompositorAggregate`), `CompositorCapability` (`ICompositorProtocol`), `CapabilitiesCompositorEffectcraftSetup`, `CapabilitiesCompositorEffectcraftImporter`, `CapabilitiesCompositorEffectcraftTimeline`, `CapabilitiesCompositorEffectcraftKeyframe`, `CapabilitiesCompositorEffectcraftMaskReveal`, `EffectcraftSession` (`ICompositorEffectcraftSessionProtocol`, including the test-only `Fake` transport behind `with_fake_transport()`), plus the reusable overlay assets `cursor.png` and `brush.png`.
+`psd-compositor` exposes `CompositorContainer`, `CompositorOrchestrator` (`CompositorAggregate`), `CompositorCapability` (`ICompositorProtocol`), `CapabilitiesCompositorEffectcraftSetup`, `CapabilitiesCompositorEffectcraftImporter`, `CapabilitiesCompositorEffectcraftTimeline`, `CapabilitiesCompositorEffectcraftKeyframe`, `CapabilitiesCompositorEffectcraftMaskReveal`, `CapabilitiesCompositorEffectcraftCamera` (`ICompositorEffectcraftCameraProtocol`), `EffectcraftSession` (`ICompositorEffectcraftSessionProtocol`, including the test-only `Fake` transport behind `with_fake_transport()`), plus the reusable overlay assets `cursor.png` and `brush.png`.
 
 ## Reference
 

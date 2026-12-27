@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use crate::agent_compositor_orchestrator::CompositorOrchestrator;
 use crate::capabilities_compositor_brush_keyframe::CapabilitiesCompositorEffectcraftBrushKeyframe;
+use crate::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera;
 use crate::capabilities_compositor_drag_keyframe::CapabilitiesCompositorEffectcraftDragKeyframe;
 use crate::capabilities_compositor_effectcraft_session::EffectcraftSession;
 use crate::capabilities_compositor_importer::CapabilitiesCompositorEffectcraftImporter;
@@ -18,9 +19,10 @@ use crate::capabilities_compositor_setup::CapabilitiesCompositorEffectcraftSetup
 use crate::capabilities_compositor_timeline::CapabilitiesCompositorEffectcraftTimeline;
 use crate::contract_compositor_aggregate::{CompositorAggregate, CompositorDependencies};
 use crate::contract_compositor_protocol::{
-    ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftDragKeyframeProtocol,
-    ICompositorEffectcraftImporterProtocol, ICompositorEffectcraftMaskRevealProtocol,
-    ICompositorEffectcraftSetupProtocol, ICompositorEffectcraftTimelineProtocol,
+    ICompositorEffectcraftBrushKeyframeProtocol, ICompositorEffectcraftCameraProtocol,
+    ICompositorEffectcraftDragKeyframeProtocol, ICompositorEffectcraftImporterProtocol,
+    ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSetupProtocol,
+    ICompositorEffectcraftTimelineProtocol,
 };
 
 /// Own the concrete EffectCraft compositor dependencies.
@@ -31,6 +33,7 @@ pub struct CompositorContainer {
     effectcraft_mask_reveal: Arc<dyn ICompositorEffectcraftMaskRevealProtocol>,
     effectcraft_brush_keyframe: Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol>,
     effectcraft_drag_keyframe: Arc<dyn ICompositorEffectcraftDragKeyframeProtocol>,
+    effectcraft_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
     effectcraft_session: EffectcraftSession,
     orchestrator: Option<Arc<dyn CompositorAggregate>>,
 }
@@ -50,6 +53,7 @@ impl CompositorContainer {
             effectcraft_drag_keyframe: Arc::new(
                 CapabilitiesCompositorEffectcraftDragKeyframe::new(),
             ),
+            effectcraft_camera: Arc::new(CapabilitiesCompositorEffectcraftCamera::new()),
             effectcraft_session: EffectcraftSession::default(),
             orchestrator: None,
         }
@@ -92,6 +96,7 @@ impl CompositorContainer {
                         ec_brush: Arc::clone(&self.effectcraft_brush_keyframe),
                         ec_drag: Arc::clone(&self.effectcraft_drag_keyframe),
                         ec_mask_reveal: Arc::clone(&self.effectcraft_mask_reveal),
+                        ec_camera: Arc::clone(&self.effectcraft_camera),
                     },
                 )
                 .with_session(session),
@@ -99,6 +104,7 @@ impl CompositorContainer {
             effectcraft_setup: Arc::clone(&self.effectcraft_setup),
             effectcraft_importer: Arc::clone(&self.effectcraft_importer),
             effectcraft_timeline: Arc::clone(&self.effectcraft_timeline),
+            effectcraft_camera: Arc::clone(&self.effectcraft_camera),
         };
         self.orchestrator = Some(Arc::new(CompositorOrchestrator::new(
             deps.capability.clone(),
@@ -123,6 +129,12 @@ impl CompositorContainer {
     #[must_use]
     pub fn effectcraft_timeline(&self) -> &Arc<dyn ICompositorEffectcraftTimelineProtocol> {
         &self.effectcraft_timeline
+    }
+
+    /// Return the EffectCraft camera capability.
+    #[must_use]
+    pub fn effectcraft_camera(&self) -> &Arc<dyn ICompositorEffectcraftCameraProtocol> {
+        &self.effectcraft_camera
     }
 
     /// Return the EffectCraft mask reveal capability.
@@ -174,6 +186,7 @@ impl CompositorContainer {
             effectcraft_setup: Arc::clone(&self.effectcraft_setup),
             effectcraft_importer: Arc::clone(&self.effectcraft_importer),
             effectcraft_timeline: Arc::clone(&self.effectcraft_timeline),
+            effectcraft_camera: Arc::clone(&self.effectcraft_camera),
         }
     }
 }

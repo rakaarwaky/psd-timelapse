@@ -9,16 +9,16 @@
 use serde_json::{Value, json};
 
 use crate::contract_compositor_protocol::{
-    ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSessionDriveProtocol,
-    ICompositorEffectcraftSessionProtocol,
+    ICompositorEffectcraftCameraProtocol, ICompositorEffectcraftMaskRevealProtocol,
+    ICompositorEffectcraftSessionDriveProtocol, ICompositorEffectcraftSessionProtocol,
 };
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{EffectcraftKeyframes, SessionPreparationParams};
 use crate::utility_effectcraft_runner::{
     bind_fake_manifest_layer_fallback, bind_manifest_layer_by_name, clean_imported_layer_name,
     layer_manifest_key, mask_reveal_config_for_layer, parse_effectcraft_layer_id,
-    session_apply_brush_manifest, session_apply_camera_manifest, session_apply_drag_manifest,
-    session_comp_new_params, session_timing_params,
+    session_apply_brush_manifest, session_apply_drag_manifest, session_comp_new_params,
+    session_timing_params,
 };
 use crate::utility_fit_transform::compute_psd_fit_transform;
 
@@ -37,6 +37,7 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
         session: &mut dyn ICompositorEffectcraftSessionProtocol,
         cancel_check: &dyn Fn() -> Result<(), CompositorDomainError>,
         mask_reveal: &dyn ICompositorEffectcraftMaskRevealProtocol,
+        camera: &dyn ICompositorEffectcraftCameraProtocol,
         params: SessionPreparationParams<'_>,
         is_fake: bool,
     ) -> Result<(), CompositorDomainError> {
@@ -306,7 +307,11 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
         cancel_check()?;
 
         // Camera: 3D camera + manifest keyframes.
-        session_apply_camera_manifest(session, camera_manifest_path, fps_f64)?;
+        camera.apply_camera_keyframes_from_manifest_session(
+            session,
+            camera_manifest_path,
+            fps_f64,
+        )?;
 
         // Enforce the animator's authoritative three_d_layers list from the
         // camera manifest. Every name in the list gets threeD + motionBlur.

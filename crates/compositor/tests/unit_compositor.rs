@@ -349,8 +349,9 @@ impl psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSession
 }
 
 #[test]
-fn session_apply_camera_manifest_maps_coordinates_and_zoom() {
-    use psd_compositor::utility_effectcraft_runner::session_apply_camera_manifest;
+fn camera_capability_maps_coordinates_and_zoom() {
+    use psd_compositor::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera;
+    use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftCameraProtocol;
     use serde_json::{Value, json};
 
     let dir = tempfile::tempdir().expect("tempdir");
@@ -386,7 +387,9 @@ fn session_apply_camera_manifest_maps_coordinates_and_zoom() {
     .unwrap();
 
     let mut session = RecordingSession::with_camera_id(7);
-    session_apply_camera_manifest(&mut session, &manifest_path, 30.0).expect("camera manifest");
+    CapabilitiesCompositorEffectcraftCamera::new()
+        .apply_camera_keyframes_from_manifest_session(&mut session, &manifest_path, 30.0)
+        .expect("camera manifest");
 
     let find = |path: &str| {
         session
@@ -1978,9 +1981,10 @@ fn bind_fake_manifest_layer_fallback_handles_empty_preserves_existing_and_binds_
 }
 
 #[test]
-fn session_apply_camera_manifest_passes_orientation_in_degrees() {
+fn camera_capability_passes_orientation_in_degrees() {
+    use psd_compositor::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera;
+    use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftCameraProtocol;
     use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
-    use psd_compositor::utility_effectcraft_runner::session_apply_camera_manifest;
     use serde_json::{Value, json};
 
     let dir = tempfile::tempdir().expect("tempdir");
@@ -2003,8 +2007,11 @@ fn session_apply_camera_manifest_passes_orientation_in_degrees() {
     )
     .unwrap();
 
+    let camera = CapabilitiesCompositorEffectcraftCamera::new();
     let mut session = RecordingSession::with_camera_id(9);
-    session_apply_camera_manifest(&mut session, &manifest_path, 30.0).expect("camera manifest");
+    camera
+        .apply_camera_keyframes_from_manifest_session(&mut session, &manifest_path, 30.0)
+        .expect("camera manifest");
 
     let orient_calls: Vec<_> = session
         .calls
@@ -2033,13 +2040,19 @@ fn session_apply_camera_manifest_passes_orientation_in_degrees() {
     let empty_manifest = dir.path().join("empty-camera.json");
     std::fs::write(&empty_manifest, r#"{"camera_keyframes": []}"#).unwrap();
     let mut empty_session = RecordingSession::with_camera_id(9);
-    session_apply_camera_manifest(&mut empty_session, &empty_manifest, 30.0)
+    CapabilitiesCompositorEffectcraftCamera::new()
+        .apply_camera_keyframes_from_manifest_session(&mut empty_session, &empty_manifest, 30.0)
         .expect("empty camera_keyframes");
     assert!(!empty_session.calls.iter().any(|(c, _)| c == "prop.addKey"));
 
     // Missing manifest is a no-op.
     let mut missing_session = RecordingSession::with_camera_id(9);
-    session_apply_camera_manifest(&mut missing_session, &dir.path().join("missing.json"), 30.0)
+    CapabilitiesCompositorEffectcraftCamera::new()
+        .apply_camera_keyframes_from_manifest_session(
+            &mut missing_session,
+            &dir.path().join("missing.json"),
+            30.0,
+        )
         .expect("missing manifest is skipped");
     assert!(missing_session.calls.is_empty());
 
@@ -2047,7 +2060,8 @@ fn session_apply_camera_manifest_passes_orientation_in_degrees() {
     let malformed = dir.path().join("malformed-camera.json");
     std::fs::write(&malformed, r#"{"camera_keyframes": ["#).unwrap();
     let mut malformed_session = RecordingSession::with_camera_id(9);
-    session_apply_camera_manifest(&mut malformed_session, &malformed, 30.0)
+    CapabilitiesCompositorEffectcraftCamera::new()
+        .apply_camera_keyframes_from_manifest_session(&mut malformed_session, &malformed, 30.0)
         .expect("malformed manifest must not fail the run");
     assert!(malformed_session.calls.is_empty());
 
@@ -2055,26 +2069,30 @@ fn session_apply_camera_manifest_passes_orientation_in_degrees() {
     let no_array = dir.path().join("no-array-camera.json");
     std::fs::write(&no_array, r#"{"camera_keyframes": "foo"}"#).unwrap();
     let mut no_array_session = RecordingSession::with_camera_id(9);
-    session_apply_camera_manifest(&mut no_array_session, &no_array, 30.0)
+    CapabilitiesCompositorEffectcraftCamera::new()
+        .apply_camera_keyframes_from_manifest_session(&mut no_array_session, &no_array, 30.0)
         .expect("missing camera_keyframes array must not fail the run");
     assert!(no_array_session.calls.is_empty());
 
     // layer.newCamera missing id returns Validation error.
     let mut no_id_session = RecordingSession::without_camera_id();
-    let err = session_apply_camera_manifest(&mut no_id_session, &manifest_path, 30.0)
+    let err = CapabilitiesCompositorEffectcraftCamera::new()
+        .apply_camera_keyframes_from_manifest_session(&mut no_id_session, &manifest_path, 30.0)
         .expect_err("missing camera id must fail");
     assert!(matches!(err, CompositorDomainError::Validation(_)));
 
     let mut fail_key_session = RecordingSession::failing_on(9, "prop.addKey");
-    let err = session_apply_camera_manifest(&mut fail_key_session, &manifest_path, 30.0)
+    let err = CapabilitiesCompositorEffectcraftCamera::new()
+        .apply_camera_keyframes_from_manifest_session(&mut fail_key_session, &manifest_path, 30.0)
         .expect_err("prop.addKey failure must propagate");
     assert!(matches!(err, CompositorDomainError::Validation(msg) if msg.contains("prop.addKey")));
 }
 
 #[test]
-fn session_apply_camera_manifest_applies_all_key_types_and_propagates_errors() {
+fn camera_capability_applies_all_key_types_and_propagates_errors() {
+    use psd_compositor::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera;
+    use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftCameraProtocol;
     use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
-    use psd_compositor::utility_effectcraft_runner::session_apply_camera_manifest;
     use serde_json::{Value, json};
 
     let dir = tempfile::tempdir().expect("tempdir");
@@ -2097,7 +2115,9 @@ fn session_apply_camera_manifest_applies_all_key_types_and_propagates_errors() {
     .unwrap();
 
     let mut session = RecordingSession::with_camera_id(9);
-    session_apply_camera_manifest(&mut session, &manifest_path, 30.0).expect("camera manifest");
+    CapabilitiesCompositorEffectcraftCamera::new()
+        .apply_camera_keyframes_from_manifest_session(&mut session, &manifest_path, 30.0)
+        .expect("camera manifest");
 
     let find = |path: &str| {
         session
@@ -2129,7 +2149,8 @@ fn session_apply_camera_manifest_applies_all_key_types_and_propagates_errors() {
 
     // prop.addKey failure propagates.
     let mut fail_key_session = RecordingSession::failing_on(9, "prop.addKey");
-    let err = session_apply_camera_manifest(&mut fail_key_session, &manifest_path, 30.0)
+    let err = CapabilitiesCompositorEffectcraftCamera::new()
+        .apply_camera_keyframes_from_manifest_session(&mut fail_key_session, &manifest_path, 30.0)
         .expect_err("prop.addKey failure must propagate");
     assert!(matches!(err, CompositorDomainError::Validation(msg) if msg.contains("prop.addKey")));
 }

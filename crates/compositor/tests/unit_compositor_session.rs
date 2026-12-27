@@ -669,6 +669,7 @@ fn drive_persistent_session_enables_3d_switches_for_camera_manifest_three_d_laye
     let mut session = EffectcraftSession::with_fake_transport();
     let drive = CapabilitiesCompositorEffectcraftSessionDrive::new();
     let mask_reveal = CapabilitiesCompositorEffectcraftMaskReveal::new();
+    let camera = psd_compositor::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera::new();
 
     let params = SessionPreparationParams {
         ecproj_path: &ecproj_path,
@@ -684,7 +685,14 @@ fn drive_persistent_session_enables_3d_switches_for_camera_manifest_three_d_laye
     };
 
     drive
-        .drive_session_preparation(&mut session, &|| Ok(()), &mask_reveal, params, true)
+        .drive_session_preparation(
+            &mut session,
+            &|| Ok(()),
+            &mask_reveal,
+            &camera,
+            params,
+            true,
+        )
         .expect("drive must succeed");
 
     // The persisted .ecproj must carry the matched "Layer 1" switch-on:
