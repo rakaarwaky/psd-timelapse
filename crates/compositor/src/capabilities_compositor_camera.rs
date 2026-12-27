@@ -112,8 +112,7 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
             }
             if let Some(zoom_value) = entry.get("camera_zoom").and_then(Value::as_f64) {
                 // 1500.0 = 50mm baseline at 1080 px comp width; out-of-range
-                // zooms (outside CAMERA_ZOOM_MIN..=CAMERA_ZOOM_MAX) warn but
-                // write the keyframe verbatim.
+                // zooms (outside CAMERA_ZOOM_MIN..=CAMERA_ZOOM_MAX) warn.
                 let zoom_min = f64::from(CAMERA_ZOOM_MIN);
                 let zoom_max = f64::from(CAMERA_ZOOM_MAX);
                 if zoom_value < zoom_min || zoom_value > zoom_max {

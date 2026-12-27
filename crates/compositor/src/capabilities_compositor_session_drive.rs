@@ -306,7 +306,9 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
 
         cancel_check()?;
 
-        // Camera: 3D camera + manifest keyframes.
+        // Camera: 3D camera + manifest keyframes. The camera capability is a
+        // separate object from this drive capability, so its `&mut session`
+        // borrow while this call holds `&mut session` is safe (no aliasing).
         camera.apply_camera_keyframes_from_manifest_session(
             session,
             camera_manifest_path,
