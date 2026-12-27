@@ -8,6 +8,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 
+use psd_compositor::taxonomy_compositor_constant::ECPROJ_FILE_NAME;
 use psd_job::taxonomy_job_request::JobRequestVO;
 use psd_job::taxonomy_job_response::JobResponseVO;
 use psd_job::taxonomy_job_vo::{JobId, JobStatusVO, RenderFormatVO};
@@ -213,7 +214,7 @@ fn prepare_and_render(
         .ok_or_else(|| format!("job {job_id} not found"))?;
     let input_path = PathBuf::from(&item.input_path.0);
     let work_dir = work_dir_for(&item.output_path.0, &input_path);
-    if !work_dir.join("psd-timelapse.ecproj").is_file() {
+    if !work_dir.join(ECPROJ_FILE_NAME).is_file() {
         crate::surface_pipeline_action::prepare_scene(&input_path, &work_dir, dependencies)?;
     }
     let rendered = dependencies
