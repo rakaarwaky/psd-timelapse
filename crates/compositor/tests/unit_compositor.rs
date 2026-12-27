@@ -121,10 +121,8 @@ fn clean_imported_layer_name_passes_bare_layer_names_through_unchanged() {
 
 #[test]
 fn session_drive_layer_mapping_resolves_every_three_d_layer_name() {
-    // DF-001b regression guard: build the `layer_mapping` exactly the way the
-    // session-drive loop does (raw + cleaned + manifest key + name bindings),
-    // then assert every name in a synthetic `three_d_layers` list resolves to
-    // a non-`None` u32 — an unresolvable entry would have been a silent no-op.
+    // DF-001b regression guard: every name in a synthetic three_d_layers
+    // list must resolve in the drive-loop mapping.
     use psd_compositor::capabilities_compositor_session_drive::build_session_drive_layer_mapping;
     use psd_compositor::utility_effectcraft_runner::clean_imported_layer_name;
     use psd_compositor::utility_effectcraft_runner::layer_manifest_key;
@@ -156,24 +154,44 @@ fn session_drive_layer_mapping_resolves_every_three_d_layer_name() {
         layer_manifest_key(raw_names[2]),
         "layer_3".to_owned(),
     ];
+    let expected_ids: [u32; 3] = [11, 12, 13];
     for name in &three_d_layers {
         let id = mapping.get(name).copied();
         assert!(
             id.is_some(),
             "three_d_layers entry '{name}' must resolve to a layer id in the session-drive mapping"
         );
+        // Per-name expected id, so the resolved value is a real mapping
+        // outcome and not a loose bound.
+        let expected = match name.as_str() {
+            "Layer 1" | "layer_1" => 11,
+            "Layer 2" | "layer_2" => 12,
+            "Layer 3" | "layer_3" => 13,
+            _ => panic!("unexpected three_d_layers name: {name}"),
+        };
+        assert_eq!(id, Some(expected), "resolved id for '{name}'");
         assert!(
-            id.unwrap() < 100,
-            "resolved id must be a real layer id: {name}"
+            expected_ids.contains(&expected),
+            "expected id {expected} must be one of the layer ids"
         );
     }
+
+    // Split-brain pin: the cleaned form and the manifest-key form of the
+    // same layer must land on one id, otherwise the guard would resolve
+    // the same layer to two different ids.
+    assert_eq!(
+        mapping.get("Layer 1"),
+        mapping.get(&layer_manifest_key(raw_names[0])),
+        "cleaned name and manifest key of the same layer must resolve to the same id"
+    );
 
     // With the Fake fallback disabled the unmapped manifest id stays absent —
     // the drive loop's fake-transport path is what binds it.
     assert!(!mapping.contains_key("unmapped"));
 
-    // A genuinely unknown name stays absent — the drive loop's warning is what
-    // surfaces it (see the unmatched-entry assertions in the session tests).
+    // A genuinely unknown name stays absent — this absence is what makes
+    // the drive loop's `missing_three_d` list non-empty and fires the
+    // DF-001b warn (the input side of the guard).
     assert!(!mapping.contains_key("Layer 9"));
 }
 
