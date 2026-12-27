@@ -15,6 +15,7 @@ use crate::contract_compositor_protocol::{
 use crate::taxonomy_compositor_constant::{COMP_CENTER_X, COMP_CENTER_Y};
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::utility_effectcraft_runner::{keyframe_vec3_params, parse_effectcraft_layer_id};
+use crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -86,6 +87,13 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
             "layer.setParent",
             json!({"layers": [camera_layer], "parent": null_layer}),
         )?;
+
+        // The null and the camera must participate in the 3D camera: no
+        // other file may set the threeD switch directly (see
+        // `utility_effectcraft_three_d_camera`).
+        for layer_id in [null_layer, camera_layer] {
+            enable_three_d_camera_switches(layer_id, |cmd, params| session.exec(cmd, params))?;
+        }
 
         let mut applied = 0usize;
         for entry in entries {

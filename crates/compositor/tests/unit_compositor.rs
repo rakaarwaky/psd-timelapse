@@ -555,6 +555,25 @@ fn camera_capability_applies_null_position_only() {
     assert!(find("transform/orientation").is_empty());
     assert!(find("transform/poi").is_empty());
     assert!(find("cameraOptions/zoom").is_empty());
+
+    // The null and the camera are switched to threeD via the shared
+    // `utility_effectcraft_three_d_camera` switch-on logic.
+    let three_d_calls: Vec<_> = session
+        .calls
+        .iter()
+        .filter(|(cmd, p)| {
+            cmd == "layer.setSwitch" && p.get("switch").and_then(Value::as_str) == Some("threeD")
+        })
+        .collect();
+    assert_eq!(
+        three_d_calls.len(),
+        2,
+        "null and camera must be threeD: {three_d_calls:?}"
+    );
+    for call in &three_d_calls {
+        assert_eq!(call.1.get("layers"), Some(&json!([7])));
+        assert_eq!(call.1.get("value"), Some(&json!(true)));
+    }
 }
 
 #[test]

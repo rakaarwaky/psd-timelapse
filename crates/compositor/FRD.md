@@ -233,7 +233,7 @@
 
 #### Business Logic
 
-- Creates the null layer (`layer.newNull` with name `Camera Null`) and the `Main Camera` layer (`layer.newCamera` with the 50mm `preset` param) when the manifest has camera keyframes, then links the camera to the null with `layer.setParent`.
+- Creates the null layer (`layer.newNull` with name `Camera Null`) and the `Main Camera` layer (`layer.newCamera` with the 50mm `preset` param) when the manifest has camera keyframes, then links the camera to the null with `layer.setParent`, and enables the `threeD` switch on both the null and the camera via the shared `utility_effectcraft_three_d_camera` switch-on logic (the only place a threeD switch may be set).
 - Maps each `camera_keyframes` entry (key times in seconds, `frame / fps`):
   - `position` `{x,y,z}` → `transform/position` `[COMP_CENTER_X+x, COMP_CENTER_Y+y, -z]` (comp 1080×1920 center; positive manifest z = distance into scene; negative z is negated, not collapsed).
   - No zoom, point of interest, or orientation keys are read or applied.
@@ -253,7 +253,7 @@
 | Capability           | `capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera` implementing `ICompositorEffectcraftCameraProtocol` (protocol seam; wired in `CompositorContainer`, injected into the session-drive capability). |
 | Input                | Persistent session, camera-manifest.json path, fps.                    |
 | Output               | Updated session with the `Camera Null` layer, the `Main Camera` layer (linked to the null), and the null's position keyframes. Returns the number of keyframes applied (one per entry carrying a `position`). |
-| EffectCraft Commands | `layer.newNull`, `layer.newCamera`, `layer.setParent`, `prop.addKey` |
+| EffectCraft Commands | `layer.newNull`, `layer.newCamera`, `layer.setParent`, `layer.setSwitch` (threeD on null + camera), `prop.addKey` |
 | Error                | `CompositorDomainError::Validation` when `layer.newNull`/`layer.newCamera` returns no layer id; malformed manifests warn and skip instead of failing. |
 | Event                | `tracing::warn!` on malformed manifest.            |
 
