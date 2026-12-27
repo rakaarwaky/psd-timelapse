@@ -62,9 +62,8 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
     ///
     /// Imports `crates/shared/assets/cursor.png` once when any drag layer has
     /// keyframes, adds it to the active composition, enables 3D and motion-blur
-    /// switches, renames the cursor layer to "cursor" (the rename propagates —
-    /// a failing `layer.rename` aborts the whole drag apply), and keyframes
-    /// both the dragged layer's `transform/position` and the cursor overlay's
+    /// switches, renames the cursor layer to "cursor", and keyframes both the
+    /// dragged layer's `transform/position` and the cursor overlay's
     /// `transform/position` + `transform/opacity`.
     ///
     /// # Errors

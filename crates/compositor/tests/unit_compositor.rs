@@ -2163,6 +2163,88 @@ fn capabilities_importer_mask_reveal_and_brush_propagate_errors() {
         matches!(err, CompositorDomainError::Validation(msg) if msg.contains("brush switch err"))
     );
 
+    // 3a. The drag path's new CLI `layer.rename` fatal propagation: a failing
+    // rename must fail the whole apply (the `?` in `enable_cursor_switches`).
+    use psd_compositor::capabilities_compositor_drag_keyframe::CapabilitiesCompositorEffectcraftDragKeyframe;
+    use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftImporterProtocol;
+
+    struct OkImporter;
+    impl ICompositorEffectcraftImporterProtocol for OkImporter {
+        fn import_media(
+            &self,
+            _: &Path,
+            _: &Path,
+            _: &str,
+            _: bool,
+        ) -> Result<u32, CompositorDomainError> {
+            Ok(42)
+        }
+        fn import_shared_assets(
+            &self,
+            _: &Path,
+            _: &Path,
+        ) -> Result<HashMap<String, u32>, CompositorDomainError> {
+            Ok(HashMap::new())
+        }
+        fn import_psd_with_shared_assets(
+            &self,
+            _: &Path,
+            _: &Path,
+            _: &Path,
+        ) -> Result<HashMap<String, u32>, CompositorDomainError> {
+            Ok(HashMap::new())
+        }
+        fn import_psd_layers(
+            &self,
+            _: &Path,
+            _: &Path,
+        ) -> Result<HashMap<String, u32>, CompositorDomainError> {
+            Ok(HashMap::new())
+        }
+        fn imported_comp_size(&self, _: &Path) -> Result<(f64, f64), CompositorDomainError> {
+            Ok((1080.0, 1920.0))
+        }
+    }
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let ecproj = dir.path().join("test.ecproj");
+    let manifest_path = dir.path().join("drag-manifest.json");
+    std::fs::write(
+        &manifest_path,
+        serde_json::json!({
+            "drag_layers": [
+                { "layer_id": "layer_1", "drag_keyframes": [{ "frame": 1, "x": 1.0, "y": 2.0 }] }
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let mut layer_mapping = HashMap::new();
+    layer_mapping.insert("layer_1".to_owned(), 5);
+    let err = CapabilitiesCompositorEffectcraftDragKeyframe::apply_drag_keyframes_with_runner(
+        &ecproj,
+        &OkImporter,
+        &layer_mapping,
+        &manifest_path,
+        30.0,
+        (1.0, 0.0, 0.0),
+        |_ecproj, args| {
+            let cmd = args.get(1).copied().unwrap_or_default();
+            match cmd {
+                "layer.addItem" => Ok(json!({ "result": { "id": 99 } })),
+                "layer.rename" => Err(CompositorDomainError::Validation(
+                    "rename failed".to_owned(),
+                )),
+                _ => Ok(json!({ "ok": true })),
+            }
+        },
+    )
+    .unwrap_err();
+    assert!(
+        err.to_string().contains("rename failed"),
+        "a failing CLI layer.rename must fail the whole drag apply: {err}"
+    );
+
     // 4. MaskReveal: prop.toggleAnimation is warn-and-continue; prop.addKey and layer.setMatte propagate.
     let motion = vec![MotionKeyframeVO {
         frame: 0,
@@ -2355,8 +2437,8 @@ fn all_layer_set_switch_call_sites_send_plural_layers_param() {
 
     assert_eq!(
         cli_sent.len(),
-        2,
-        "CLI path emits one threeD and one motionBlur setSwitch"
+        THREE_D_CAMERA_SWITCHES.len() + MOTION_BLUR_SWITCHES.len(),
+        "CLI path emits one setSwitch per switch-const entry (exactly the threeD + motionBlur kinds)"
     );
     for params in &cli_sent {
         assert_plural_layers(params, "CLI setSwitch");
@@ -2518,7 +2600,16 @@ fn apply_drag_keyframes_imports_cursor_and_animates_position_and_opacity() {
             (0.5, 10.0, 20.0),
             |_ecproj, args| {
                 let cmd = args.get(1).copied().unwrap_or_default().to_owned();
-                let params_str = args.get(3).copied().unwrap_or("{}");
+                // Find `--params` explicitly so a positional layout shift is
+                // caught instead of silently reading the wrong string.
+                let params_idx = args
+                    .iter()
+                    .position(|&a| a == "--params")
+                    .unwrap_or_else(|| panic!("CLI call is missing --params flag: {args:?}"));
+                let params_str = args
+                    .get(params_idx + 1)
+                    .copied()
+                    .unwrap_or_else(|| panic!("CLI --params flag has no value: {args:?}"));
                 let params: Value = serde_json::from_str(params_str)
                     .unwrap_or_else(|e| panic!("invalid --params JSON: {params_str}: {e}"));
                 commands.push((cmd.clone(), params));
@@ -2796,7 +2887,16 @@ fn apply_drag_keyframes_coalesces_adjacent_and_zero_start_windows() {
         (1.0, 0.0, 0.0),
         |_, args| {
             let cmd = args.get(1).copied().unwrap_or_default().to_owned();
-            let params_str = args.get(3).copied().unwrap_or("{}");
+            // Find `--params` explicitly so a positional layout shift is
+            // caught instead of silently reading the wrong string.
+            let params_idx = args
+                .iter()
+                .position(|&a| a == "--params")
+                .unwrap_or_else(|| panic!("CLI call is missing --params flag: {args:?}"));
+            let params_str = args
+                .get(params_idx + 1)
+                .copied()
+                .unwrap_or_else(|| panic!("CLI --params flag has no value: {args:?}"));
             let params: Value = serde_json::from_str(params_str)
                 .unwrap_or_else(|e| panic!("invalid --params JSON: {params_str}: {e}"));
             commands.push((cmd.clone(), params));
