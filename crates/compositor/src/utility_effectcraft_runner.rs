@@ -275,10 +275,13 @@ pub fn session_apply_camera_manifest(
             "EffectCraft layer.newCamera returned no layer id".to_owned(),
         )
     })?;
+    // Comp is 1080×1920 → center (540, 960). Manifest x/y are offsets from
+    // that center; positive manifest z is "distance into the scene", so the
+    // camera position z is negated+abs while the point-of-interest z is kept.
     for entry in entries {
         let frame = entry.get("frame").and_then(|v| v.as_u64()).unwrap_or(0);
         let time = frame as f64 / fps_f64;
-        if let Some(pos) = entry.get("position") {
+        if let Some(pos) = entry.get("camera_position") {
             let val = [
                 540.0 + pos.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0),
                 960.0 + pos.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0),
@@ -286,17 +289,17 @@ pub fn session_apply_camera_manifest(
             ];
             session_apply_vec3_keyframe(session, camera_layer, "transform/position", time, val)?;
         }
-        if let Some(rot) = entry.get("rotation") {
-            // EffectCraft `transform/orientation` is an Angle property and
-            // expects degrees, so manifest degree values are passed verbatim.
+        if let Some(rot) = entry.get("camera_orientation") {
+            // EffectCraft `transform/orientation` is a vec3 of degrees; all
+            // three axes (x/y/z) are passed verbatim from the manifest.
             let val = [
                 rot.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0),
                 rot.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0),
-                0.0,
+                rot.get("z").and_then(|v| v.as_f64()).unwrap_or(0.0),
             ];
             session_apply_vec3_keyframe(session, camera_layer, "transform/orientation", time, val)?;
         }
-        if let Some(target) = entry.get("target") {
+        if let Some(target) = entry.get("camera_pointofinterest") {
             let val = [
                 540.0 + target.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0),
                 960.0 + target.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0),
@@ -304,7 +307,9 @@ pub fn session_apply_camera_manifest(
             ];
             session_apply_vec3_keyframe(session, camera_layer, "transform/poi", time, val)?;
         }
-        if let Some(zoom) = entry.get("scale").and_then(|v| v.as_f64()) {
+        if let Some(zoom) = entry.get("camera_zoom").and_then(|v| v.as_f64()) {
+            // 1500.0 is the 50mm baseline zoom at 1080 px comp width
+            // (1080 × 50 / 36 = 1500); camera_zoom is a multiplier over it.
             session_apply_scalar_keyframe(
                 session,
                 camera_layer,

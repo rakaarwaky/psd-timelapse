@@ -224,33 +224,33 @@
 
 ### FR-COMPOSITOR-EC-005: Camera 
 
-**Description:** Creates a 3D camera in the active composition and applies camera keyframes from the animator manifest: zoom in/out and follow-track motion that mirrors a target layer's path.
+**Description:** Creates a 3D camera in the active composition and applies camera keyframes from the camera manifest over the persistent EffectCraft session (`session_apply_camera_manifest`): `camera_position`/`camera_orientation`/`camera_pointofinterest`/`camera_zoom` entries become `transform/position`, `transform/orientation`, `transform/poi`, and `cameraOptions/zoom` keys.
 
 #### Business Logic
 
-- Creates a 3D camera at the start of the composition.
-- Derives camera keys from the animator's camera keyframe entries (follow-track plus independent zoom).
-- Animates `position`, `orientation/X`, `orientation/Y`, `orientation/Z`, and `zoom`.
-- Follow-track: camera position keys mirror the target layer's position keys with the manifest's offset.
-- Zoom keys are applied to the camera `zoom` property.
-- Creates no camera when the manifest has no camera keyframes.
+- Creates the `Main Camera` layer (`layer.newCamera`, 50mm preset) when the manifest has camera keyframes.
+- Maps each `camera_keyframes` entry (key times in seconds, `frame / fps`):
+  - `camera_position` `{x,y,z}` → `transform/position` `[540+x, 960+y, -|z|]` (comp 1080×1920 center; positive manifest z = distance into scene).
+  - `camera_orientation` `{x,y,z}` (degrees) → `transform/orientation` `[x, y, z]` verbatim.
+  - `camera_pointofinterest` `{x,y,z}` → `transform/poi` `[540+x, 960+y, z]`.
+  - `camera_zoom` (multiplier) → `cameraOptions/zoom` `1500.0 × camera_zoom` (50mm baseline at 1080 px comp width).
+- Creates no keyframes when the manifest is missing or has no `camera_keyframes`.
 
 #### Edge Cases
 
-- Keyframe times past `total_duration` are clamped.
-- A follow-track target missing from the import mapping returns a domain error naming it.
-- A zoom that would crop required content is clamped to the safe zone before applying.
+- A missing or empty camera manifest is a no-op.
+- `layer.newCamera` returning no layer id returns a domain error.
+- `camera_orientation` axes omitted in the manifest default to 0.0.
 
 #### Technical Specification
 
 
 | Aspect               | Detail                                                                  |
 | -------------------- | ----------------------------------------------------------------------- |
-| Protocol             | `ICompositorEffectcraftCameraProtocol`                                  |
-| Method               | `apply_camera`                                                          |
-| Input                | Layer mapping, camera keyframes, fps, total duration, safe-zone config. |
-| Output               | Updated `.ecproj` with a 3D camera layer and its keys.                  |
-| EffectCraft Commands | `comp.addCamera`, `prop.toggleAnimation`, `prop.addKey`, `keys.move`    |
+| Function             | `utility_effectcraft_runner::session_apply_camera_manifest`            |
+| Input                | Persistent session, camera-manifest.json path, fps.                    |
+| Output               | Updated session with the `Main Camera` layer and its keyframes.        |
+| EffectCraft Commands | `layer.newCamera`, `prop.addKey`                                        |
 | Error                | `CompositorDomainError` naming the camera or keyframe issue.            |
 | Event                | None                                                                    |
 
@@ -260,10 +260,10 @@
 
 | Context                                | When Action         | Then Observable Result                                   |
 | -------------------------------------- | ------------------- | -------------------------------------------------------- |
-| Zoom-in over 60 frames                 | `apply_camera` runs | A camera exists with 2 zoom keys at start and end times. |
-| Follow-track camera targeting "hoodie" | `apply_camera` runs | Camera position keys mirror the hoodie's position keys.  |
-| No camera keyframes                    | `apply_camera` runs | No camera is created.                                    |
-| Follow-track target missing            | `apply_camera` runs | Domain error naming the missing layer.                   |
+| `camera_zoom` 1.0 over 60 frames      | `session_apply_camera_manifest` runs | A camera exists with zoom keys `1500.0 × 1.0` at entry times. |
+| `camera_orientation` `{x: 15, y: -30, z: 7}` | `session_apply_camera_manifest` runs | `transform/orientation` key carries `[15.0, -30.0, 7.0]` verbatim. |
+| No camera keyframes                    | `session_apply_camera_manifest` runs | No keyframes are added.                                    |
+| `layer.newCamera` returns no layer id  | `session_apply_camera_manifest` runs | Domain error naming the missing layer id.                  |
 
 
 #### Metric
@@ -405,7 +405,7 @@
 
 ## Public Interface
 
-`psd-compositor` exposes `CompositorContainer`, `CompositorOrchestrator` (`CompositorAggregate`), `CompositorCapability` (`ICompositorProtocol`), `CapabilitiesCompositorEffectcraftSetup`, `CapabilitiesCompositorEffectcraftImporter`, `CapabilitiesCompositorEffectcraftTimeline`, `CapabilitiesCompositorEffectcraftKeyframe`, `CapabilitiesCompositorEffectcraftMaskReveal`, `CapabilitiesCompositorEffectcraftCamera`, `EffectcraftSession` (`ICompositorEffectcraftSessionProtocol`, including the test-only `Fake` transport behind `with_fake_transport()`), plus the reusable overlay assets `cursor.png` and `brush.png`.
+`psd-compositor` exposes `CompositorContainer`, `CompositorOrchestrator` (`CompositorAggregate`), `CompositorCapability` (`ICompositorProtocol`), `CapabilitiesCompositorEffectcraftSetup`, `CapabilitiesCompositorEffectcraftImporter`, `CapabilitiesCompositorEffectcraftTimeline`, `CapabilitiesCompositorEffectcraftKeyframe`, `CapabilitiesCompositorEffectcraftMaskReveal`, `EffectcraftSession` (`ICompositorEffectcraftSessionProtocol`, including the test-only `Fake` transport behind `with_fake_transport()`), plus the reusable overlay assets `cursor.png` and `brush.png`.
 
 ## Reference
 

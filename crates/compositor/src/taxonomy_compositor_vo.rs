@@ -346,10 +346,6 @@ pub struct CompositorCapabilityParams {
     pub ec_timeline: std::sync::Arc<
         dyn crate::contract_compositor_protocol::ICompositorEffectcraftTimelineProtocol,
     >,
-    /// EffectCraft camera protocol.
-    pub ec_camera: std::sync::Arc<
-        dyn crate::contract_compositor_protocol::ICompositorEffectcraftCameraProtocol,
-    >,
     /// EffectCraft brush keyframe protocol.
     pub ec_brush: std::sync::Arc<
         dyn crate::contract_compositor_protocol::ICompositorEffectcraftBrushKeyframeProtocol,

@@ -9,7 +9,6 @@
 
 pub mod agent_compositor_orchestrator;
 pub mod capabilities_compositor_brush_keyframe;
-pub mod capabilities_compositor_camera;
 pub mod capabilities_compositor_drag_keyframe;
 pub mod capabilities_compositor_effectcraft_session;
 pub mod capabilities_compositor_importer;

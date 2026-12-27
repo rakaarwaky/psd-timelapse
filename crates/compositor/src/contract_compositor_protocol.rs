@@ -13,7 +13,7 @@
 //! a fresh process.
 
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use crate::taxonomy_compositor_vo::{CompositedSceneVO, LayerId, SessionPreparationParams};
+use crate::taxonomy_compositor_vo::{CompositedSceneVO, SessionPreparationParams};
 use psd_shared::{EffectcraftTransportConfig, taxonomy_pipeline_state_vo::PipelineStage};
 
 /// Per-stage verbs the Compositor aggregate dispatches onto.
@@ -204,44 +204,6 @@ pub trait ICompositorEffectcraftBrushKeyframeProtocol: Send + Sync {
         fit_transform: (f64, f64, f64),
         cross_axes: &std::collections::HashMap<String, f64>,
     ) -> Result<u32, CompositorDomainError>;
-}
-
-/// EffectCraft camera: create a 3D camera and apply camera keyframes.
-pub trait ICompositorEffectcraftCameraProtocol: Send + Sync {
-    /// Create a 3D camera in the active composition and return its layer id.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
-    fn add_camera(&self, ecproj_path: &std::path::Path) -> Result<LayerId, CompositorDomainError>;
-
-    /// Apply one camera keyframe (position/orientation/zoom).
-    ///
-    /// # Errors
-    ///
-    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
-    fn apply_camera_keyframe(
-        &self,
-        ecproj_path: &std::path::Path,
-        layer: crate::taxonomy_compositor_vo::LayerTarget<'_>,
-        prop_path: &str,
-        time_sec: f64,
-        value: [f64; 3],
-    ) -> Result<(), CompositorDomainError>;
-
-    /// Apply every keyframe entry in `camera-manifest.json` to a camera layer.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`CompositorDomainError`] when the manifest is invalid or a CLI
-    /// invocation fails.
-    fn apply_camera_keyframes_from_manifest(
-        &self,
-        ecproj_path: &std::path::Path,
-        camera_layer_id: LayerId,
-        manifest_path: &std::path::Path,
-        fps: f64,
-    ) -> Result<usize, CompositorDomainError>;
 }
 
 /// Persistent EffectCraft session seam.

@@ -361,9 +361,9 @@ fn session_apply_camera_manifest_maps_coordinates_and_skips_toggle_animation() {
             "camera_keyframes": [
                 {
                     "frame": 0,
-                    "position": {"x": 10.0, "y": -20.0, "z": 500.0},
-                    "target": {"x": 0.0, "y": 5.0, "z": 0.0},
-                    "scale": 1.2
+                    "camera_position": {"x": 10.0, "y": -20.0, "z": 500.0},
+                    "camera_pointofinterest": {"x": 0.0, "y": 5.0, "z": 0.0},
+                    "camera_zoom": 1.2
                 }
             ]
         }))
@@ -1942,11 +1942,11 @@ fn session_apply_camera_manifest_passes_orientation_in_degrees() {
             "camera_keyframes": [
                 {
                     "frame": 15,
-                    "rotation": {"x": 15.0, "y": -30.0}
+                    "camera_orientation": {"x": 15.0, "y": -30.0}
                 },
                 {
                     "frame": 30,
-                    "rotation": {"x": 45.0, "z": 90.0}
+                    "camera_orientation": {"x": 45.0, "z": 90.0}
                 }
             ]
         }))
@@ -1971,13 +1971,13 @@ fn session_apply_camera_manifest_passes_orientation_in_degrees() {
     assert_eq!(
         orient_calls[0].1.get("value"),
         Some(&json!([15.0, -30.0, 0.0])),
-        "orientation must be passed in degrees, not radians"
+        "orientation must be passed in degrees, not radians; omitted z defaults to 0.0"
     );
     assert_eq!(orient_calls[1].1.get("time"), Some(&json!(1.0)));
     assert_eq!(
         orient_calls[1].1.get("value"),
-        Some(&json!([45.0, 0.0, 0.0])),
-        "omitted y defaults to 0.0 and z is forced to 0.0"
+        Some(&json!([45.0, 0.0, 90.0])),
+        "omitted y defaults to 0.0 and manifest z is passed verbatim"
     );
 
     // Empty camera_keyframes succeeds without prop.addKey.
@@ -2008,10 +2008,10 @@ fn session_apply_camera_manifest_passes_orientation_in_degrees() {
 }
 
 #[test]
-fn capabilities_camera_apply_keyframes_passes_orientation_in_degrees_and_propagates_errors() {
-    use psd_compositor::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera;
+fn session_apply_camera_manifest_applies_camera_zoom_and_orientation_verbatim_and_propagates_errors()
+ {
     use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
-    use psd_compositor::taxonomy_compositor_vo::LayerTarget;
+    use psd_compositor::utility_effectcraft_runner::session_apply_camera_manifest;
     use serde_json::{Value, json};
 
     let dir = tempfile::tempdir().expect("tempdir");
@@ -2022,10 +2022,10 @@ fn capabilities_camera_apply_keyframes_passes_orientation_in_degrees_and_propaga
             "camera_keyframes": [
                 {
                     "frame": 15,
-                    "position": {"x": 10.0, "y": -20.0, "z": 500.0},
-                    "rotation": {"x": 15.0, "y": -30.0},
-                    "target": {"x": 1.0, "y": 2.0, "z": 3.0},
-                    "scale": 1.5
+                    "camera_position": {"x": 10.0, "y": -20.0, "z": 500.0},
+                    "camera_orientation": {"x": 15.0, "y": -30.0, "z": 7.0},
+                    "camera_pointofinterest": {"x": 1.0, "y": 2.0, "z": 3.0},
+                    "camera_zoom": 1.5
                 }
             ]
         }))
@@ -2033,62 +2033,42 @@ fn capabilities_camera_apply_keyframes_passes_orientation_in_degrees_and_propaga
     )
     .unwrap();
 
-    let mut recorded: Vec<(String, Value)> = Vec::new();
-    let applied = CapabilitiesCompositorEffectcraftCamera::apply_camera_keyframes_with(
-        LayerTarget::Id(9),
-        &manifest_path,
-        30.0,
-        |cmd, params| {
-            recorded.push((cmd.to_owned(), params));
-            Ok(json!({"ok": true}))
-        },
-    )
-    .expect("apply_camera_keyframes_with");
-    assert_eq!(applied, 1);
+    let mut session = RecordingSession::with_camera_id(9);
+    session_apply_camera_manifest(&mut session, &manifest_path, 30.0).expect("camera manifest");
 
-    let orient = recorded
-        .iter()
-        .find(|(_, p)| p.get("path").and_then(Value::as_str) == Some("transform/orientation"))
-        .expect("transform/orientation");
-    assert_eq!(orient.1.get("layer"), Some(&json!(9)));
-    assert_eq!(orient.1.get("time"), Some(&json!(0.5)));
-    assert_eq!(orient.1.get("value"), Some(&json!([15.0, -30.0, 0.0])));
+    let find = |path: &str| {
+        session
+            .calls
+            .iter()
+            .find(|(cmd, p)| {
+                cmd == "prop.addKey" && p.get("path").and_then(Value::as_str) == Some(path)
+            })
+            .expect(path)
+    };
 
-    let zoom = recorded
-        .iter()
-        .find(|(_, p)| p.get("path").and_then(Value::as_str) == Some("cameraOptions/zoom"))
-        .expect("cameraOptions/zoom");
+    let pos = find("transform/position");
+    assert_eq!(pos.1.get("layer"), Some(&json!(9)));
+    assert_eq!(pos.1.get("time"), Some(&json!(0.5)));
+    assert_eq!(pos.1.get("value"), Some(&json!([550.0, 940.0, -500.0])));
+
+    let orient = find("transform/orientation");
+    assert_eq!(
+        orient.1.get("value"),
+        Some(&json!([15.0, -30.0, 7.0])),
+        "orientation x/y/z must be passed verbatim"
+    );
+
+    let poi = find("transform/poi");
+    assert_eq!(poi.1.get("value"), Some(&json!([541.0, 962.0, 3.0])));
+
+    let zoom = find("cameraOptions/zoom");
     assert_eq!(zoom.1.get("value"), Some(&json!(2250.0)));
 
-    // Named camera target preserves numeric string names instead of coercing to u64.
-    let mut named_recorded: Vec<(String, Value)> = Vec::new();
-    CapabilitiesCompositorEffectcraftCamera::apply_camera_keyframes_with(
-        LayerTarget::Name("007"),
-        &manifest_path,
-        30.0,
-        |cmd, params| {
-            named_recorded.push((cmd.to_owned(), params));
-            Ok(json!({"ok": true}))
-        },
-    )
-    .expect("named camera target");
-    assert_eq!(named_recorded[0].1.get("layer"), Some(&json!("007")));
-
-    // Error propagation from executor.
-    let err = CapabilitiesCompositorEffectcraftCamera::apply_camera_keyframes_with(
-        LayerTarget::Id(9),
-        &manifest_path,
-        30.0,
-        |_, _| {
-            Err(CompositorDomainError::Validation(
-                "camera key failed".to_owned(),
-            ))
-        },
-    )
-    .expect_err("error must propagate");
-    assert!(
-        matches!(err, CompositorDomainError::Validation(msg) if msg.contains("camera key failed"))
-    );
+    // prop.addKey failure propagates.
+    let mut fail_key_session = RecordingSession::failing_on(9, "prop.addKey");
+    let err = session_apply_camera_manifest(&mut fail_key_session, &manifest_path, 30.0)
+        .expect_err("prop.addKey failure must propagate");
+    assert!(matches!(err, CompositorDomainError::Validation(msg) if msg.contains("prop.addKey")));
 }
 
 #[test]
