@@ -225,7 +225,7 @@ impl ManifestWriter {
     /// Serialize the camera keyframes into a pretty-printed JSON document.
     ///
     /// Each keyframe in `camera_keyframes` carries a `camera_timeline` label
-    /// (one of `camera_intro`, `camera_orbit_start`, `camera_orbit_end`,
+    /// (one of `camera_intro`, `camera_motion_track_start`, `camera_motion_track_end`,
     /// `camera_transition`, `camera_outro`) so a reader can immediately see
     /// which `CameraTimeline` phase owns the keyframe. Also emits a
     /// `three_d_layers` list — the authoritative set of layer names that MUST
@@ -315,8 +315,8 @@ impl ManifestWriter {
     fn classify_phase_name(timeline: &CameraTimeline, frame_index: usize) -> &'static str {
         match timeline.classify_frame_to_phase(frame_index) {
             0 => "camera_intro",
-            1 => "camera_orbit_start",
-            2 => "camera_orbit_end",
+            1 => "camera_motion_track_start",
+            2 => "camera_motion_track_end",
             3 => "camera_transition",
             _ => "camera_outro",
         }

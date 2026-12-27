@@ -153,23 +153,23 @@ impl CameraPhase {
 ///
 /// Phase order in the video:
 /// 1. `camera_intro`       — static full-frame hold, then zoom into target 1.
-/// 2. `camera_orbit_start` — camera starts orbiting / following target 1.
-/// 3. `camera_orbit_end`   — camera ends orbiting target 1.
-/// 4. `camera_transition`  — camera hands off to the next orbit target.
+/// 2. `camera_motion_track_start` — camera starts tracking / following target 1.
+/// 3. `camera_motion_track_end`   — camera ends tracking target 1.
+/// 4. `camera_transition`  — camera hands off to the next motion track target.
 /// 5. `camera_outro`       — camera pulls back / zooms out after all targets.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct CameraTimeline {
     /// Phase where the camera holds the full frame and zooms into the first
     /// target layer.
     pub camera_intro: CameraPhase,
-    /// Phase where the camera starts orbiting the current target.
-    pub camera_orbit_start: CameraPhase,
-    /// Phase where the camera ends orbiting the current target.
-    pub camera_orbit_end: CameraPhase,
-    /// Phase where the camera changes its orbit target (hand-off between
+    /// Phase where the camera starts tracking the current target.
+    pub camera_motion_track_start: CameraPhase,
+    /// Phase where the camera ends tracking the current target.
+    pub camera_motion_track_end: CameraPhase,
+    /// Phase where the camera changes its motion track target (hand-off between
     /// targets).
     pub camera_transition: CameraPhase,
-    /// Phase where the camera has finished orbiting all targets and starts
+    /// Phase where the camera has finished motion tracking all targets and starts
     /// zooming out.
     pub camera_outro: CameraPhase,
     /// Internal per-layer animated ranges used by the projection utilities
@@ -197,8 +197,8 @@ impl CameraTimeline {
     pub fn all_keyframes(&self) -> Vec<CameraTransformKeyframe> {
         let mut all: Vec<CameraTransformKeyframe> = Vec::new();
         all.extend_from_slice(&self.camera_intro.keyframes);
-        all.extend_from_slice(&self.camera_orbit_start.keyframes);
-        all.extend_from_slice(&self.camera_orbit_end.keyframes);
+        all.extend_from_slice(&self.camera_motion_track_start.keyframes);
+        all.extend_from_slice(&self.camera_motion_track_end.keyframes);
         all.extend_from_slice(&self.camera_transition.keyframes);
         all.extend_from_slice(&self.camera_outro.keyframes);
         all.sort_by_key(|k| k.frame_index);
@@ -206,8 +206,8 @@ impl CameraTimeline {
     }
 
     /// Classify a frame index into one of the five phase slots and return
-    /// the corresponding phase slot index (0=intro, 1=orbit_start,
-    /// 2=orbit_end, 3=transition, 4=outro).
+    /// the corresponding phase slot index (0=intro, 1=motion_track_start,
+    /// 2=motion_track_end, 3=transition, 4=outro).
     ///
     /// Rules:
     /// 1. Find every phase whose `[start_frame, end_frame]` contains the
@@ -221,8 +221,8 @@ impl CameraTimeline {
     pub fn classify_frame_to_phase(&self, frame_index: usize) -> usize {
         let phases = [
             &self.camera_intro,
-            &self.camera_orbit_start,
-            &self.camera_orbit_end,
+            &self.camera_motion_track_start,
+            &self.camera_motion_track_end,
             &self.camera_transition,
             &self.camera_outro,
         ];
@@ -265,16 +265,16 @@ impl CameraTimeline {
     /// deterministic per-phase ordering.
     pub fn populate_phases(&mut self, keyframes: &[CameraTransformKeyframe]) {
         self.camera_intro.keyframes.clear();
-        self.camera_orbit_start.keyframes.clear();
-        self.camera_orbit_end.keyframes.clear();
+        self.camera_motion_track_start.keyframes.clear();
+        self.camera_motion_track_end.keyframes.clear();
         self.camera_transition.keyframes.clear();
         self.camera_outro.keyframes.clear();
         for kf in keyframes {
             let phase = self.classify_frame_to_phase(kf.frame_index);
             match phase {
                 0 => self.camera_intro.keyframes.push(*kf),
-                1 => self.camera_orbit_start.keyframes.push(*kf),
-                2 => self.camera_orbit_end.keyframes.push(*kf),
+                1 => self.camera_motion_track_start.keyframes.push(*kf),
+                2 => self.camera_motion_track_end.keyframes.push(*kf),
                 3 => self.camera_transition.keyframes.push(*kf),
                 _ => self.camera_outro.keyframes.push(*kf),
             }
@@ -325,12 +325,12 @@ impl CameraTimeline {
                 end_frame: first_start.saturating_add(1),
                 keyframes: Vec::new(),
             },
-            camera_orbit_start: CameraPhase {
+            camera_motion_track_start: CameraPhase {
                 start_frame: first_start,
                 end_frame: last_end.saturating_sub(1).max(first_start),
                 keyframes: Vec::new(),
             },
-            camera_orbit_end: CameraPhase {
+            camera_motion_track_end: CameraPhase {
                 start_frame: last_end.saturating_sub(1).max(last_end),
                 end_frame: last_end,
                 keyframes: Vec::new(),
