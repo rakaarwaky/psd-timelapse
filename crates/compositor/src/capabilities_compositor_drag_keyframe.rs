@@ -125,7 +125,7 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
                 "EffectCraft cursor layer.addItem returned no layer id".to_owned(),
             )
         })?;
-        Self::enable_cursor_switches(ecproj_path, cursor_layer_id, &mut run_ec);
+        Self::enable_cursor_switches(ecproj_path, cursor_layer_id, &mut run_ec)?;
 
         let mut raw_windows: Vec<(u64, u64)> = Vec::new();
         for (target_ec_layer, entry) in resolved_targets {
@@ -242,27 +242,41 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
         Ok(())
     }
 
-    fn enable_cursor_switches<F>(ecproj_path: &Path, layer_id: u32, run_ec: &mut F)
+    /// Enable `threeD` and `motionBlur` switches for the cursor layer and
+    /// rename it, through the CLI runner. Switch failures propagate — a
+    /// wrong param shape or a failing `exec` must fail the whole drag apply,
+    /// not no-op silently.
+    ///
+    /// # Errors
+    ///
+    /// Returns the `CompositorDomainError` produced by any failing EffectCraft
+    /// invocation.
+    fn enable_cursor_switches<F>(
+        ecproj_path: &Path,
+        layer_id: u32,
+        run_ec: &mut F,
+    ) -> Result<(), CompositorDomainError>
     where
         F: FnMut(&Path, &[&str]) -> Result<Value, CompositorDomainError>,
     {
         // 3D-camera switches go through the single shared module.
-        let _ = crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches_cli(
+        crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches_cli(
             ecproj_path,
             layer_id,
             run_ec,
-        );
+        )?;
         // motion-blur switch goes through the sibling module.
-        let _ = crate::utility_effectcraft_motion_blur::enable_motion_blur_switches_cli(
+        crate::utility_effectcraft_motion_blur::enable_motion_blur_switches_cli(
             ecproj_path,
             layer_id,
             run_ec,
-        );
+        )?;
         // Cursor-specific rename: the cursor layer becomes "cursor".
         let rename_params = serde_json::json!({"layer": layer_id, "name": "cursor"}).to_string();
         let _ = run_ec(
             ecproj_path,
             &["exec", "layer.rename", "--params", &rename_params],
         );
+        Ok(())
     }
 }

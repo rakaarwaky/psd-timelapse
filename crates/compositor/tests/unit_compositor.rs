@@ -2222,6 +2222,126 @@ fn capabilities_importer_mask_reveal_and_brush_propagate_errors() {
     assert!(matches!(err, CompositorDomainError::Validation(msg) if msg.contains("matte failed")));
 }
 
+// PR3: pins what our production `layer.setSwitch` call sites SEND. Every
+// call site (`enable_three_d_camera_switches` / `…_cli` and
+// `enable_motion_blur_switches` / `…_cli`) must emit the plural form —
+// `params["layers"]` a non-empty JSON array — not the legacy singular
+// `layer`. This asserts the sent shape; it is distinct from the fake
+// transport's dual-acceptance behaviour (see
+// `unit_compositor_fake_session.rs::fake_layer_set_switch_accepts_plural_and_singular_shapes`).
+#[test]
+fn all_layer_set_switch_call_sites_send_plural_layers_param() {
+    use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
+    use psd_compositor::utility_effectcraft_motion_blur::enable_motion_blur_switches;
+    use psd_compositor::utility_effectcraft_motion_blur::enable_motion_blur_switches_cli;
+    use psd_compositor::utility_effectcraft_three_d_camera::enable_three_d_camera_switches;
+    use psd_compositor::utility_effectcraft_three_d_camera::enable_three_d_camera_switches_cli;
+    use serde_json::{Value, json};
+
+    fn assert_plural_layers(params: &Value, ctx: &str) {
+        let layers = params
+            .get("layers")
+            .and_then(Value::as_array)
+            .unwrap_or_else(|| {
+                panic!("{ctx}: params[\"layers\"] missing or not an array: {params}")
+            });
+        assert!(
+            !layers.is_empty(),
+            "{ctx}: params[\"layers\"] must be a non-empty array, got {layers:?}"
+        );
+        assert!(
+            !params.get("layer").is_some(),
+            "{ctx}: legacy singular `layer` param must not be sent alongside `layers`: {params}"
+        );
+    }
+
+    // Session-executor path: record every `layer.setSwitch` params value
+    // emitted by the production call sites. Both helpers take `exec_fn: F`
+    // by value (a sized `F`), so each call gets its own sized closure.
+    let mut three_d_sent: Vec<Value> = Vec::new();
+    let three_d_recorder = |cmd: &str, params: Value| -> Result<Value, CompositorDomainError> {
+        if cmd == "layer.setSwitch" {
+            three_d_sent.push(params);
+        }
+        Ok(json!({ "ok": true }))
+    };
+    let mut mb_sent: Vec<Value> = Vec::new();
+    let mb_recorder = |cmd: &str, params: Value| -> Result<Value, CompositorDomainError> {
+        if cmd == "layer.setSwitch" {
+            mb_sent.push(params);
+        }
+        Ok(json!({ "ok": true }))
+    };
+
+    enable_three_d_camera_switches(5, three_d_recorder).expect("threeD session switches");
+    enable_motion_blur_switches(5, mb_recorder).expect("motionBlur session switches");
+
+    let sent: Vec<Value> = [three_d_sent, mb_sent].into_iter().flatten().collect();
+
+    assert_eq!(
+        sent.len(),
+        2,
+        "session path emits one threeD and one motionBlur setSwitch"
+    );
+    for params in &sent {
+        assert_plural_layers(params, "session setSwitch");
+        assert_eq!(
+            params.get("value"),
+            Some(&json!(true)),
+            "setSwitch must enable (value=true): {params}"
+        );
+        assert!(
+            params.get("switch").and_then(Value::as_str) == Some("threeD")
+                || params.get("switch").and_then(Value::as_str) == Some("motionBlur"),
+            "unexpected switch kind: {params}"
+        );
+    }
+
+    // CLI `run_cmd` path: record the `--params` JSON strings. The CLI
+    // helpers take `run_cmd: &mut F` (a sized `F`), so the recorder is a
+    // sized closure owned directly (no `dyn` box).
+    let mut cli_sent: Vec<Value> = Vec::new();
+    let mut cli_recorder =
+        |_path: &std::path::Path, args: &[&str]| -> Result<Value, CompositorDomainError> {
+            let cmd = args.get(1).copied().unwrap_or_default();
+            if cmd == "layer.setSwitch" {
+                let params_str = args.get(3).copied().unwrap_or("{}");
+                let params: Value = serde_json::from_str(params_str).unwrap_or_else(|_| {
+                    panic!("CLI setSwitch --params is not valid JSON: {params_str}")
+                });
+                cli_sent.push(params);
+            }
+            Ok(json!({ "ok": true }))
+        };
+
+    enable_three_d_camera_switches_cli(
+        std::path::Path::new("/tmp/whatever.ecproj"),
+        7,
+        &mut cli_recorder,
+    )
+    .expect("threeD CLI switches");
+    enable_motion_blur_switches_cli(
+        std::path::Path::new("/tmp/whatever.ecproj"),
+        7,
+        &mut cli_recorder,
+    )
+    .expect("motionBlur CLI switches");
+
+    assert_eq!(
+        cli_sent.len(),
+        2,
+        "CLI path emits one threeD and one motionBlur setSwitch"
+    );
+    for params in &cli_sent {
+        assert_plural_layers(params, "CLI setSwitch");
+        assert_eq!(
+            params.get("layers").and_then(Value::as_array).unwrap(),
+            &[json!(7)],
+            "CLI layers array must carry the numeric layer id: {params}"
+        );
+    }
+}
+
 #[test]
 fn layer_target_and_payload_builders_preserve_numeric_names_and_escape_special_chars() {
     use psd_compositor::taxonomy_compositor_vo::LayerTarget;
@@ -2394,13 +2514,17 @@ fn apply_drag_keyframes_imports_cursor_and_animates_position_and_opacity() {
     }));
     assert!(commands.iter().any(|(cmd, p)| {
         cmd == "layer.setSwitch"
-            && p.get("layer").and_then(Value::as_u64) == Some(99)
+            && p.get("layers")
+                .and_then(Value::as_array)
+                .is_some_and(|a| a.first() == Some(&json!(99)))
             && p.get("switch").and_then(Value::as_str) == Some("threeD")
             && p.get("value").and_then(Value::as_bool) == Some(true)
     }));
     assert!(commands.iter().any(|(cmd, p)| {
         cmd == "layer.setSwitch"
-            && p.get("layer").and_then(Value::as_u64) == Some(99)
+            && p.get("layers")
+                .and_then(Value::as_array)
+                .is_some_and(|a| a.first() == Some(&json!(99)))
             && p.get("switch").and_then(Value::as_str) == Some("motionBlur")
             && p.get("value").and_then(Value::as_bool) == Some(true)
     }));

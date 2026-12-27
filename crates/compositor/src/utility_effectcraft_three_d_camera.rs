@@ -44,7 +44,7 @@ where
         exec_fn(
             "layer.setSwitch",
             json!({
-                "layer": layer_id,
+                "layers": [layer_id],
                 "switch": switch,
                 "value": true,
             }),
@@ -55,8 +55,9 @@ where
 
 /// Enable the 3D-camera switch on a layer through a CLI `run_cmd` executor.
 ///
-/// Errors are swallowed (best-effort) to match the pre-existing behaviour of
-/// `enable_brush_switches_with_runner` and `enable_cursor_switches` in the brush/drag capabilities.
+/// Errors are propagated to the caller (a wrong param shape or a failing
+/// `exec` must fail loudly, matching the "propagates errors" contract of
+/// the session path).
 pub fn enable_three_d_camera_switches_cli<F>(
     ecproj_path: &std::path::Path,
     layer_id: u32,
@@ -67,11 +68,11 @@ where
 {
     for switch in THREE_D_CAMERA_SWITCHES {
         let params =
-            format!("{{\"layer\": {layer_id}, \"switch\": \"{switch}\", \"value\": true}}");
-        let _ = run_cmd(
+            format!("{{\"layers\": [{layer_id}], \"switch\": \"{switch}\", \"value\": true}}");
+        run_cmd(
             ecproj_path,
             &["exec", "layer.setSwitch", "--params", &params],
-        );
+        )?;
     }
     Ok(())
 }

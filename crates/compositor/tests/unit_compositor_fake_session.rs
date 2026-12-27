@@ -273,3 +273,67 @@ fn fake_import_cursor_overlay_imports_cursor_and_adds_layer() {
         .expect("added_layers list");
     assert_eq!(added_layers.len(), 1);
 }
+
+// PR3: the fake `layer.setSwitch` handler accepts BOTH param shapes
+// (plural `layers` and legacy singular `layer`, mirroring the engine's
+// `layers_or` resolution) and records which shape was used. A wrong or
+// missing target regresses to the `missing` shape instead of silently
+// no-op'ing.
+#[test]
+fn fake_layer_set_switch_accepts_plural_and_singular_shapes() {
+    let mut session = fake_session();
+
+    // Plural shape (documented/engine-internal form).
+    let plural = session
+        .exec(
+            "layer.setSwitch",
+            json!({"layers": [7], "switch": "threeD", "value": true}),
+        )
+        .unwrap();
+    assert_eq!(
+        plural.get("shape"),
+        Some(&json!("layers")),
+        "plural `layers` array must be recognised"
+    );
+
+    // Legacy singular shape (still accepted, as the engine resolves it too).
+    let singular = session
+        .exec(
+            "layer.setSwitch",
+            json!({"layer": 7, "switch": "motionBlur", "value": true}),
+        )
+        .unwrap();
+    assert_eq!(
+        singular.get("shape"),
+        Some(&json!("layer")),
+        "legacy singular `layer` must be recognised"
+    );
+
+    // Both calls are recorded so a shape regression is visible in state.
+    let info = session.info().unwrap();
+    let calls = info
+        .get("switch_calls")
+        .and_then(Value::as_array)
+        .expect("switch_calls recorded");
+    assert_eq!(calls.len(), 2);
+    assert_eq!(calls[0].get("shape"), Some(&json!("layers")));
+    assert_eq!(calls[0].get("layers"), Some(&json!([7])));
+    assert_eq!(calls[0].get("switch"), Some(&json!("threeD")));
+    assert_eq!(calls[1].get("shape"), Some(&json!("layer")));
+    assert_eq!(calls[1].get("layer"), Some(&json!(7)));
+    assert_eq!(calls[1].get("switch"), Some(&json!("motionBlur")));
+
+    // A call with neither shape is recorded as `missing`, not silently OK.
+    let missing = session
+        .exec("layer.setSwitch", json!({"switch": "threeD"}))
+        .unwrap();
+    assert_eq!(
+        missing.get("shape"),
+        Some(&json!("missing")),
+        "a target-less setSwitch must be visible, not a no-op"
+    );
+    let info = session.info().unwrap();
+    let calls = info.get("switch_calls").and_then(Value::as_array).unwrap();
+    assert_eq!(calls.len(), 3);
+    assert_eq!(calls[2].get("shape"), Some(&json!("missing")));
+}

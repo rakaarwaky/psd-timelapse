@@ -682,7 +682,53 @@ impl EffectcraftSession {
                 );
                 json!({"result": {"id": camera_id}})
             }
-            "layer.setSwitch" | "layer.rename" => json!({"ok": true}),
+            "layer.rename" => json!({
+                "ok": true,
+                "layer": params.get("layer").cloned().unwrap_or(Value::Null),
+                "name": params.get("name").cloned().unwrap_or(Value::Null),
+            }),
+            // Accept BOTH `layer.setSwitch` param shapes — the plural
+            // `layers` array (documented/engine-internal form) and the
+            // legacy singular `layer` (the engine's `layers_or` resolves
+            // it too). Record which shape was observed so a future
+            // regression to a wrong/missing param is visible in the fake
+            // state instead of silently no-op'ing.
+            "layer.setSwitch" => {
+                let shape = if params
+                    .get("layers")
+                    .and_then(Value::as_array)
+                    .is_some_and(|a| !a.is_empty())
+                {
+                    "layers"
+                } else if params.get("layer").is_some() {
+                    "layer"
+                } else {
+                    "missing"
+                };
+                let switch = params.get("switch").cloned().unwrap_or(Value::Null);
+                let value = params.get("value").cloned().unwrap_or(Value::Null);
+                self.push_list_entry(
+                    "switch_calls",
+                    json!({
+                        "shape": shape,
+                        "layer": params.get("layer").cloned().unwrap_or(Value::Null),
+                        "layers": params.get("layers").cloned().unwrap_or(Value::Null),
+                        "switch": switch,
+                        "value": value,
+                    }),
+                );
+                if shape == "missing" {
+                    tracing::warn!(
+                        "layer.setSwitch received neither `layers` nor `layer` param; switch {switch} not applied"
+                    );
+                }
+                json!({
+                    "ok": true,
+                    "shape": shape,
+                    "switch": switch,
+                    "value": value,
+                })
+            }
             "layer.timing" => {
                 self.push_list_entry("timings", params);
                 json!({"ok": true})
