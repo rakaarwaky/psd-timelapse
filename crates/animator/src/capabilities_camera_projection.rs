@@ -351,10 +351,25 @@ fn camera_target_for_layer(
         return (center_x, center_y, 1.0);
     }
 
+    // Reveal start of the manifest layer's visible range: the lead-in
+    // hold keyframe (the `frame <= reveal_start - 1` hold emitted before
+    // the reveal window) pins the layer at its off-screen source point,
+    // which would pull the camera far away from the layer during the
+    // intro/hold. Track a lead-in hold keyframe at the layer bounds
+    // center instead, so the camera frames the layer's target position
+    // while the reveal glides in.
+    let raw_vr = manifest_layer.get("visible_range");
+    let reveal_start = raw_vr
+        .and_then(Value::as_array)
+        .filter(|vr| vr.len() == 2)
+        .map(|vr| as_float(vr.first(), 0.0) as i64)
+        .unwrap_or(0);
     if anim_type == "brush" {
         let empty = Value::Object(Default::default());
         let animator_layer = animator_layers.get(&layer_id).unwrap_or(&empty);
-        if let Some(keyframe) = manifest_motion_keyframe(animator_layer, frame_index) {
+        if let Some(keyframe) = manifest_motion_keyframe(animator_layer, frame_index)
+            && as_float(keyframe.get("frame"), 0.0) as i64 > reveal_start.saturating_sub(1)
+        {
             center_x = as_float(keyframe.get("x"), center_x);
             center_y = as_float(keyframe.get("y"), center_y);
         }
