@@ -2,6 +2,38 @@
 
 This changelog shows the current release in full plus a summary of the previous release.
 Older releases are available as git tags.
+## [Unreleased]
+
+### Added
+
+- `keytime_pinning` integration test pair:
+  - `prop_addkey_param_shape_sends_seconds_not_ticks` — always runs (Fake
+    transport); asserts `prop.addKey` `time` params carry seconds
+    (`frame / fps`), not ticks or 1e9-scaled values.
+  - `prop_addkey_tick_value_on_disk_matches_seconds_conversion` — runs when
+    `effectcraft-cli` is on PATH; pins the on-disk tick value to
+    `round((frame / fps) × 254_016_000_000)`. Skips with a CI-visible log
+    line when the CLI is unavailable; `scripts/ci.sh` installs the CLI so
+    the test executes in the gate.
+  - `drag_manifest_key_times_clamped_to_layer_active_range` — asserts every
+    `prop.addKey` time for a PSD layer falls inside its active range
+    `[in_sec, out_sec]`; cursor-overlay keys are not clamped.
+  - `brush_manifest_key_times_clamped_to_layer_active_range` — same clamp
+    assertion for the brush overlay path; the opacity hide-window keys
+    follow the clamped frame span (0, in_f−1, out_f+1) and the brush-key
+    opacity key sits at out_sec.
+
+### Changed
+
+- `session_apply_drag_manifest` and `session_apply_brush_manifest` now
+  accept a `layer_active_ranges: &HashMap<String, (f64, f64)>` parameter;
+  each `prop.addKey` time is clamped into that layer's `[in_sec, out_sec]`
+  range before it is sent to the CLI. The cursor overlay (no
+  `layer.timing`) and camera keys (Main Camera spans the whole comp) are
+  intentionally unclamped.
+- `scripts/ci.sh` installs `effectcraft-cli` (v0.27.0) when it is not on
+  PATH, so the tick-pinning test runs in the gate.
+
 ## [1.14.0] - 2026-12-26
 
 ### Added

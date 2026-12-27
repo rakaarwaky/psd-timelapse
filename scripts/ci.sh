@@ -43,6 +43,103 @@ if ! command -v cargo >/dev/null 2>&1; then
   exit 1
 fi
 
+# Install effectcraft-cli so the tick-pinning test runs in the gate; skip on
+# a missing architecture. A failed download degrades the test (CI-visible
+# skip marker), not the gate.
+ensure_effectcraft_cli() {
+  if command -v effectcraft-cli >/dev/null 2>&1; then
+    echo "effectcraft-cli: already installed ($(effectcraft-cli info --empty 2>/dev/null | head -1))"
+    return 0
+  fi
+  echo "effectcraft-cli not found on PATH — attempting to install for tick-pinning test"
+
+  local arch tmpdir os=""
+  case "$(uname -m)" in
+    x86_64|amd64)  arch="x86_64" ;;
+    aarch64|arm64) arch="aarch64" ;;
+    *)
+      echo "effectcraft-cli: unsupported architecture $(uname -m); tick-pinning test will skip" >&2
+      return 1
+      ;;
+  esac
+  case "$(uname -s)" in
+    Linux)  os="linux" ;;
+    Darwin) os="macos" ;;
+    *)
+      echo "effectcraft-cli: unsupported OS $(uname -s); tick-pinning test will skip" >&2
+      return 1
+      ;;
+  esac
+
+  tmpdir="$(mktemp -d)"
+  # Pinned for reproducibility; override from the environment to test a newer
+  # CLI on a fresh runner without editing this file.
+  local version="${EFFECTCRAFT_CLI_VERSION:-0.27.0}"
+  local asset=""
+  case "$os-$arch" in
+    linux-x86_64)  asset="effectcraft-${version}-linux-x86_64.tar.gz" ;;
+    linux-aarch64) asset="effectcraft-${version}-linux-aarch64.tar.gz" ;;
+    macos-aarch64) asset="effectcraft-cli-${version}-macos-aarch64.zip" ;;
+    *)
+      echo "effectcraft-cli: no release asset for $os-$arch; tick-pinning test will skip" >&2
+      rm -rf "$tmpdir"
+      return 1
+      ;;
+  esac
+  echo "  downloading https://github.com/storytold/effectcraft/releases/download/v${version}/${asset}"
+  local url="https://github.com/storytold/effectcraft/releases/download/v${version}/${asset}"
+  if [ "$os-$arch" = "macos-aarch64" ]; then
+    # macOS aarch64 ships a .zip; everything else is a .tar.gz.
+    if curl -fsSL --retry 3 -o "${tmpdir}/ec.zip" "$url"; then
+      if command -v unzip >/dev/null 2>&1; then
+        unzip -q "${tmpdir}/ec.zip" -d "$tmpdir"
+      else
+        echo "effectcraft-cli: unzip not available — cannot install macOS aarch64 asset" >&2
+        rm -rf "$tmpdir"
+        return 1
+      fi
+    else
+      echo "effectcraft-cli: curl failed for $os-$arch (exit $?), asset: $url" >&2
+      rm -rf "$tmpdir"
+      return 1
+    fi
+  else
+    curl -fsSL --retry 3 -o "${tmpdir}/ec.tar.gz" "$url"
+    local rc=$?
+    if [ $rc -ne 0 ]; then
+      echo "effectcraft-cli: download failed (curl exit $rc) from $url" >&2
+      rm -rf "$tmpdir"
+      return 1
+    fi
+    tar -C "$tmpdir" -xzf ec.tar.gz
+  fi
+  local cli
+  cli="$(find "$tmpdir" -name 'effectcraft-cli' -type f | head -1)"
+  if [ -n "$cli" ]; then
+    # Install to ~/.local/bin if writable, else /usr/local/bin via sudo.
+    # -n keeps sudo non-interactive: an unavailable password prompt fails
+    # fast instead of hanging a self-hosted runner.
+    local dest="${HOME}/.local/bin/effectcraft-cli"
+    mkdir -p "${HOME}/.local/bin"
+    install -m 755 "$cli" "$dest" 2>/dev/null \
+      || { sudo -n install -m 755 "$cli" /usr/local/bin/effectcraft-cli || { echo "effectcraft-cli: install failed (no writable dest and sudo unavailable)" >&2; rm -rf "$tmpdir"; return 1; }; dest="/usr/local/bin/effectcraft-cli"; }
+    [ -x "$dest" ] || { echo "effectcraft-cli: install reported success but $dest is not executable" >&2; rm -rf "$tmpdir"; return 1; }
+    command -v effectcraft-cli >/dev/null 2>&1 || { echo "effectcraft-cli: installed but not on PATH" >&2; rm -rf "$tmpdir"; return 1; }
+    case ":$PATH:" in
+      *":${HOME}/.local/bin:"*) ;;
+      *) export PATH="${HOME}/.local/bin:${PATH}" ;;
+    esac
+    echo "effectcraft-cli installed at ${dest} (v${version})"
+    rm -rf "$tmpdir"
+    return 0
+  fi
+  echo "effectcraft-cli: download/install failed — tick-pinning test will SKIP (CI-visible log line)" >&2
+  rm -rf "$tmpdir"
+  return 1
+}
+
+ensure_effectcraft_cli || true
+
 REPORT_DIR="$(mktemp -d /tmp/ci-local.XXXXXX)"
 trap 'rm -rf "$REPORT_DIR"' EXIT
 

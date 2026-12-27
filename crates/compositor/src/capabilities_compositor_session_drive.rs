@@ -229,6 +229,10 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
         cancel_check()?;
 
         // Timeline: per-layer in/out points (revealed layers stay visible until comp end).
+        // Also records each layer's active range `[in_sec, out_sec]` (layer time)
+        // for keyframe clamping: the same values the `layer.timing` call uses.
+        let mut layer_active_ranges: std::collections::HashMap<String, (f64, f64)> =
+            std::collections::HashMap::new();
         for layer_value in manifest_layers {
             let layer_id = layer_value
                 .get("id")
@@ -240,27 +244,29 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
                 .and_then(|v| v.as_u64())
                 .unwrap_or(0);
             if let Some(ec_layer_id) = layer_mapping.get(layer_id) {
+                let in_sec = start_frame as f64 / fps_f64;
+                // Reveal layers stay visible until the comp ends, so the
+                // clamp upper bound equals the comp duration (the same cap
+                // the `layer.timing` call below uses).
+                let out_sec = duration_sec;
+                layer_active_ranges.insert(layer_id.to_owned(), (in_sec, out_sec));
                 session.exec(
                     "layer.timing",
-                    session_timing_params(
-                        *ec_layer_id,
-                        start_frame as f64 / fps_f64,
-                        duration_sec,
-                        duration_sec,
-                    ),
+                    session_timing_params(*ec_layer_id, in_sec, duration_sec, duration_sec),
                 )?;
             }
         }
 
         cancel_check()?;
 
-        // Keyframes: drag and brush manifests.
+        // Keyframes: drag + brush manifests (times clamped to layer active range).
         session_apply_drag_manifest(
             session,
             &layer_mapping,
             drag_manifest_path,
             fps_f64,
             (fit_scale, offset_x, offset_y),
+            &layer_active_ranges,
         )?;
         if brush_manifest_path.is_file() {
             let layers = EffectcraftKeyframes::parse_brush_manifest(brush_manifest_path)?;
@@ -287,6 +293,7 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
                 fps_f64,
                 (fit_scale, offset_x, offset_y),
                 &cross_axes,
+                &layer_active_ranges,
             )?;
             for (l, c) in layers.iter().zip(configs.iter()) {
                 if l.motion_keyframes.is_empty() {
