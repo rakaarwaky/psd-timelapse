@@ -701,11 +701,15 @@ fn drive_persistent_session_enables_3d_switches_for_camera_manifest_three_d_laye
     // three_d_layers enforcement is a no-op duplicate.
     let saved_raw = std::fs::read_to_string(&ecproj_path).expect("read persisted .ecproj");
     let saved: serde_json::Value = serde_json::from_str(&saved_raw).expect("parse .ecproj");
-    let switches = saved["switches"].as_array().expect("switches recorded");
+    let switches = saved["switch_calls"]
+        .as_array()
+        .expect("switch_calls recorded");
     // Every recorded switch must be on layer 1; no unmatched entry may
     // add switches on any other layer.
     assert!(
-        switches.iter().all(|s| s["layer"] == 1u32),
+        switches
+            .iter()
+            .all(|s| s["layers"] == serde_json::json!([1])),
         "unmatched three_d_layers entries must not enable switches on other layers: {switches:?}"
     );
     let three_d: Vec<_> = switches
@@ -811,8 +815,13 @@ fn drive_persistent_session_resolves_brush_capsule_shape_name_in_three_d_layers(
 
     // The fake transport assigns the first shape id 100.
     let shape_id = 100u32;
-    let switches = saved["switches"].as_array().expect("switches recorded");
-    let matched: Vec<_> = switches.iter().filter(|s| s["layer"] == shape_id).collect();
+    let switches = saved["switch_calls"]
+        .as_array()
+        .expect("switch_calls recorded");
+    let matched: Vec<_> = switches
+        .iter()
+        .filter(|s| s["layers"] == serde_json::json!([shape_id]))
+        .collect();
     assert!(
         matched
             .iter()
