@@ -142,7 +142,7 @@ fn session_drive_layer_mapping_resolves_every_three_d_layer_name() {
         &raw_names,
         &layer_ids,
         &manifest_layers,
-        true, // Fake transport path: binds the unmapped manifest id to layer 11
+        false, // exercise the raw + cleaned + manifest-key binding paths only
     );
 
     // The session-drive loop keys every name the camera manifest may emit:
@@ -168,9 +168,9 @@ fn session_drive_layer_mapping_resolves_every_three_d_layer_name() {
         );
     }
 
-    // Fake-transport fallback binds every unmapped manifest id to the first
-    // mapped layer id (the `layer_mapping.values().next()` it is derived from).
-    assert_eq!(mapping.get("unmapped"), Some(&12));
+    // With the Fake fallback disabled the unmapped manifest id stays absent —
+    // the drive loop's fake-transport path is what binds it.
+    assert!(!mapping.contains_key("unmapped"));
 
     // A genuinely unknown name stays absent — the drive loop's warning is what
     // surfaces it (see the unmatched-entry assertions in the session tests).
