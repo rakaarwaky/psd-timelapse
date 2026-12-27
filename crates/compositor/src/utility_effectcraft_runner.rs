@@ -3,7 +3,7 @@
 //! Stateless helper function for invoking `effectcraft-cli` from compositor capabilities.
 //! All capabilities use this to avoid duplicate `run_effectcraft` implementations.
 
-use crate::taxonomy_compositor_constant::BRUSH_ASSET_SIZE_PX;
+use crate::taxonomy_compositor_constant::{BRUSH_ASSET_SIZE_PX, COMP_HEIGHT_PX, COMP_WIDTH_PX};
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{BrushKeyframeOp, BrushLayerManifest};
 use serde_json::{Value, json};
@@ -100,8 +100,8 @@ pub fn session_comp_new_params(name: &str, fps: f64, duration_sec: f64) -> Value
     let effective_fps = if fps > 0.0 { (fps as u32).max(1) } else { 30 };
     json!({
         "name": name,
-        "width": 1080,
-        "height": 1920,
+        "width": COMP_WIDTH_PX,
+        "height": COMP_HEIGHT_PX,
         "duration": duration_sec,
         "frameRate": effective_fps,
         "background": [0, 0, 0],

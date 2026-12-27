@@ -250,9 +250,9 @@
 | -------------------- | ----------------------------------------------------------------------- |
 | Capability           | `capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera` implementing `ICompositorEffectcraftCameraProtocol` (protocol seam; wired in `CompositorContainer`, injected into the session-drive capability). |
 | Input                | Persistent session, camera-manifest.json path, fps.                    |
-| Output               | Updated session with the `Main Camera` layer and its keyframes.        |
+| Output               | Updated session with the `Main Camera` layer and its keyframes. Returns the number of keyframes applied (one per property present in each entry). |
 | EffectCraft Commands | `layer.newCamera`, `prop.addKey`                                        |
-| Error                | `CompositorDomainError` naming the camera or keyframe issue.            |
+| Error                | `CompositorDomainError::Validation` when `layer.newCamera` returns no layer id; malformed manifests warn and skip instead of failing. |
 | Event                | `tracing::warn!` on out-of-range zoom or malformed manifest.            |
 
 

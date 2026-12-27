@@ -30,10 +30,10 @@ pub struct CompositorContainer {
     effectcraft_setup: Arc<dyn ICompositorEffectcraftSetupProtocol>,
     effectcraft_importer: Arc<dyn ICompositorEffectcraftImporterProtocol>,
     effectcraft_timeline: Arc<dyn ICompositorEffectcraftTimelineProtocol>,
+    effectcraft_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
     effectcraft_mask_reveal: Arc<dyn ICompositorEffectcraftMaskRevealProtocol>,
     effectcraft_brush_keyframe: Arc<dyn ICompositorEffectcraftBrushKeyframeProtocol>,
     effectcraft_drag_keyframe: Arc<dyn ICompositorEffectcraftDragKeyframeProtocol>,
-    effectcraft_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
     effectcraft_session: EffectcraftSession,
     orchestrator: Option<Arc<dyn CompositorAggregate>>,
 }
@@ -46,6 +46,7 @@ impl CompositorContainer {
             effectcraft_setup: Arc::new(CapabilitiesCompositorEffectcraftSetup::new()),
             effectcraft_importer: Arc::new(CapabilitiesCompositorEffectcraftImporter::new()),
             effectcraft_timeline: Arc::new(CapabilitiesCompositorEffectcraftTimeline::new()),
+            effectcraft_camera: Arc::new(CapabilitiesCompositorEffectcraftCamera::new()),
             effectcraft_mask_reveal: Arc::new(CapabilitiesCompositorEffectcraftMaskReveal::new()),
             effectcraft_brush_keyframe: Arc::new(
                 CapabilitiesCompositorEffectcraftBrushKeyframe::new(),
@@ -53,7 +54,6 @@ impl CompositorContainer {
             effectcraft_drag_keyframe: Arc::new(
                 CapabilitiesCompositorEffectcraftDragKeyframe::new(),
             ),
-            effectcraft_camera: Arc::new(CapabilitiesCompositorEffectcraftCamera::new()),
             effectcraft_session: EffectcraftSession::default(),
             orchestrator: None,
         }
@@ -93,10 +93,10 @@ impl CompositorContainer {
                         ec_setup: Arc::clone(&self.effectcraft_setup),
                         ec_importer: Arc::clone(&self.effectcraft_importer),
                         ec_timeline: Arc::clone(&self.effectcraft_timeline),
+                        ec_camera: Arc::clone(&self.effectcraft_camera),
                         ec_brush: Arc::clone(&self.effectcraft_brush_keyframe),
                         ec_drag: Arc::clone(&self.effectcraft_drag_keyframe),
                         ec_mask_reveal: Arc::clone(&self.effectcraft_mask_reveal),
-                        ec_camera: Arc::clone(&self.effectcraft_camera),
                     },
                 )
                 .with_session(session),

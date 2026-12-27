@@ -695,27 +695,33 @@ fn drive_persistent_session_enables_3d_switches_for_camera_manifest_three_d_laye
         )
         .expect("drive must succeed");
 
-    // The persisted .ecproj must carry the matched "Layer 1" switch-on:
-    // threeD + motionBlur, both true, on the fake layer 1.
+    // The matched "Layer 1" entry got threeD + motionBlur (both true) on
+    // the fake layer 1; "GhostLayer" is unmatched and adds no switches.
+    // The import loop records the two switch-on calls; the drive's
+    // three_d_layers enforcement is a no-op duplicate.
     let saved_raw = std::fs::read_to_string(&ecproj_path).expect("read persisted .ecproj");
     let saved: serde_json::Value = serde_json::from_str(&saved_raw).expect("parse .ecproj");
     let switches = saved["switches"].as_array().expect("switches recorded");
-    let matched: Vec<_> = switches.iter().filter(|s| s["layer"] == 1u32).collect();
+    // Every recorded switch must be on layer 1; no unmatched entry may
+    // add switches on any other layer.
     assert!(
-        matched
-            .iter()
-            .any(|s| s["switch"] == "threeD" && s["value"] == true),
+        switches.iter().all(|s| s["layer"] == 1u32),
+        "unmatched three_d_layers entries must not enable switches on other layers: {switches:?}"
+    );
+    let three_d: Vec<_> = switches
+        .iter()
+        .filter(|s| s["switch"] == "threeD" && s["value"] == true)
+        .collect();
+    let motion_blur: Vec<_> = switches
+        .iter()
+        .filter(|s| s["switch"] == "motionBlur" && s["value"] == true)
+        .collect();
+    assert!(
+        !three_d.is_empty(),
         "matched three_d_layers entry must enable the threeD switch: {switches:?}"
     );
     assert!(
-        matched
-            .iter()
-            .any(|s| s["switch"] == "motionBlur" && s["value"] == true),
+        !motion_blur.is_empty(),
         "matched three_d_layers entry must enable the motionBlur switch: {switches:?}"
-    );
-    // "GhostLayer" is unmatched: it warns by name and must not add switches.
-    assert!(
-        !matched.iter().any(|s| s["layer"] != 1u32),
-        "unmatched three_d_layers entries must not enable switches on other layers"
     );
 }

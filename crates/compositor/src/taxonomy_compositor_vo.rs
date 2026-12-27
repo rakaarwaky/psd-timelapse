@@ -346,6 +346,10 @@ pub struct CompositorCapabilityParams {
     pub ec_timeline: std::sync::Arc<
         dyn crate::contract_compositor_protocol::ICompositorEffectcraftTimelineProtocol,
     >,
+    /// EffectCraft camera protocol.
+    pub ec_camera: std::sync::Arc<
+        dyn crate::contract_compositor_protocol::ICompositorEffectcraftCameraProtocol,
+    >,
     /// EffectCraft brush keyframe protocol.
     pub ec_brush: std::sync::Arc<
         dyn crate::contract_compositor_protocol::ICompositorEffectcraftBrushKeyframeProtocol,
@@ -357,10 +361,6 @@ pub struct CompositorCapabilityParams {
     /// EffectCraft mask reveal protocol.
     pub ec_mask_reveal: std::sync::Arc<
         dyn crate::contract_compositor_protocol::ICompositorEffectcraftMaskRevealProtocol,
-    >,
-    /// EffectCraft camera protocol.
-    pub ec_camera: std::sync::Arc<
-        dyn crate::contract_compositor_protocol::ICompositorEffectcraftCameraProtocol,
     >,
 }
 

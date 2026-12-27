@@ -222,7 +222,7 @@ fn fake_batch_applies_steps_in_order() {
         Some(1)
     );
 
-    // Two consecutive `layer.newCamera` calls must return incrementing ids.
+    // `layer.newCamera` returns deterministic incrementing camera ids.
     let first = session.exec("layer.newCamera", json!({})).unwrap();
     let second = session.exec("layer.newCamera", json!({})).unwrap();
     assert_eq!(first["result"]["id"], 2);
@@ -230,6 +230,19 @@ fn fake_batch_applies_steps_in_order() {
     assert_eq!(
         session.info().unwrap()["cameras"].as_array().map(Vec::len),
         Some(3)
+    );
+}
+
+#[test]
+fn fake_new_camera_ids_increment() {
+    let mut session = fake_session();
+    let first = session.exec("layer.newCamera", json!({})).unwrap();
+    let second = session.exec("layer.newCamera", json!({})).unwrap();
+    assert_eq!(first["result"]["id"], 1);
+    assert_eq!(second["result"]["id"], 2);
+    assert_eq!(
+        session.info().unwrap()["cameras"].as_array().map(Vec::len),
+        Some(2)
     );
 }
 

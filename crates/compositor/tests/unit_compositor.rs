@@ -387,9 +387,11 @@ fn camera_capability_maps_coordinates_and_zoom() {
     .unwrap();
 
     let mut session = RecordingSession::with_camera_id(7);
-    CapabilitiesCompositorEffectcraftCamera::new()
+    let applied = CapabilitiesCompositorEffectcraftCamera::new()
         .apply_camera_keyframes_from_manifest_session(&mut session, &manifest_path, 30.0)
         .expect("camera manifest");
+    // One keyframe per property present: 2 pos + 1 poi + 1 orient + 4 zoom = 8.
+    assert_eq!(applied, 8);
 
     let find = |path: &str| {
         session
@@ -403,18 +405,18 @@ fn camera_capability_maps_coordinates_and_zoom() {
 
     let pos_calls = find("transform/position");
     assert_eq!(pos_calls.len(), 2);
-    // Frame 0: z=500 → -500.
+    assert_eq!(pos_calls[0].1.get("time"), Some(&json!(0.0)));
     assert_eq!(
         pos_calls[0].1.get("value"),
         Some(&json!([550.0, 940.0, -500.0]))
     );
     // Frame 30: negative z=-500 → +500 (plain negation, not negation+abs).
+    assert_eq!(pos_calls[1].1.get("time"), Some(&json!(1.0)));
     assert_eq!(
         pos_calls[1].1.get("value"),
         Some(&json!([540.0, 960.0, 500.0]))
     );
 
-    // POI z is passed verbatim: frame 0 z=-100 stays -100.
     let poi_calls = find("transform/poi");
     assert_eq!(poi_calls.len(), 1);
     assert_eq!(
@@ -422,7 +424,6 @@ fn camera_capability_maps_coordinates_and_zoom() {
         Some(&json!([540.0, 965.0, -100.0]))
     );
 
-    // Empty orientation object defaults all axes to 0.0.
     let orient_calls = find("transform/orientation");
     assert_eq!(orient_calls.len(), 1);
     assert_eq!(
@@ -430,14 +431,14 @@ fn camera_capability_maps_coordinates_and_zoom() {
         Some(&json!([0.0, 0.0, 0.0]))
     );
 
-    // camera_zoom 0.0 produces a 0.0 keyframe value; out-of-range zoom
-    // (11.0 > CAMERA_ZOOM_MAX, 0.05 < CAMERA_ZOOM_MIN) warns but is
-    // written verbatim — the guard never clamps or skips a keyframe.
     let zoom_calls = find("cameraOptions/zoom");
     assert_eq!(zoom_calls.len(), 4);
+    assert_eq!(zoom_calls[0].1.get("time"), Some(&json!(0.0)));
     assert_eq!(zoom_calls[0].1.get("value"), Some(&json!(1800.0)));
     assert_eq!(zoom_calls[1].1.get("value"), Some(&json!(0.0)));
+    assert_eq!(zoom_calls[2].1.get("time"), Some(&json!(2.0)));
     assert_eq!(zoom_calls[2].1.get("value"), Some(&json!(16500.0)));
+    assert_eq!(zoom_calls[3].1.get("time"), Some(&json!(3.0)));
     assert_eq!(zoom_calls[3].1.get("value"), Some(&json!(75.0)));
 }
 
@@ -2115,9 +2116,11 @@ fn camera_capability_applies_all_key_types_and_propagates_errors() {
     .unwrap();
 
     let mut session = RecordingSession::with_camera_id(9);
-    CapabilitiesCompositorEffectcraftCamera::new()
+    let applied = CapabilitiesCompositorEffectcraftCamera::new()
         .apply_camera_keyframes_from_manifest_session(&mut session, &manifest_path, 30.0)
         .expect("camera manifest");
+    // Single frame with all four properties: 4 keyframes applied.
+    assert_eq!(applied, 4);
 
     let find = |path: &str| {
         session
