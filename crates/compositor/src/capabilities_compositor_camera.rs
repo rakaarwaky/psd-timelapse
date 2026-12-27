@@ -80,6 +80,12 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
                 "EffectCraft layer.newCamera returned no layer id".to_owned(),
             )
         })?;
+        // A centered shutter samples before frame 0. Keep the camera active
+        // for those samples so EffectCraft does not use the default camera.
+        session.exec(
+            "layer.timing",
+            json!({"layers": [camera_layer], "in": -1.0 / fps}),
+        )?;
         // Link the camera to the null. The response is not parsed: the
         // link is best-effort and the null's position keyframes drive the
         // camera transform.

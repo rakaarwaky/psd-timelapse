@@ -357,7 +357,7 @@ fn drag_manifest_key_times_clamped_to_layer_active_range() {
         "frame 90 clamped to out_sec: {layer_kfs:?}"
     );
 
-    // Cursor overlay keys (layer 2) are NOT clamped — they span the comp.
+    // The cursor follows the same position timeline as the dragged layer.
     let cursor_kfs: Vec<f64> = session
         .calls
         .iter()
@@ -368,18 +368,10 @@ fn drag_manifest_key_times_clamped_to_layer_active_range() {
         })
         .map(|(_, p)| p.get("time").and_then(Value::as_f64).expect("time present"))
         .collect();
-    assert!(
-        !cursor_kfs.is_empty(),
-        "expected cursor overlay position keys"
+    assert_eq!(
+        cursor_kfs, layer_kfs,
+        "cursor and dragged layer share key times"
     );
-    for &t in &cursor_kfs {
-        assert!(
-            (t - 0.0).abs() < 1e-9
-                || (t - 30.0 / fps).abs() < 1e-9
-                || (t - 90.0 / fps).abs() < 1e-9,
-            "cursor overlay key times must be unclamped: {cursor_kfs:?}"
-        );
-    }
 }
 
 /// Pins the comp-duration-cap behavior: when the active range's upper

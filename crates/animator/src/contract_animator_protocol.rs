@@ -198,7 +198,7 @@ pub trait ICameraProjectionProtocol: Send + Sync {
     /// manifest and the runner's per-layer keyframes.
     ///
     /// Owns every camera concern the previously-scattered runner helpers
-    /// carried: scene bounds → framing config, sparse target-frame sampling
+    /// carried: PSD canvas → framing config, sparse target-frame sampling
     /// of per-frame camera state, `CameraTimeline` derivation + phase
     /// population, and the 3D-layer whitelist. The runner (and everything
     /// above it) stays agnostic to how any of it is computed.

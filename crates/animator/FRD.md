@@ -173,9 +173,9 @@ The orchestrator delegates read and write verbs to the manifest writer capabilit
 #### Business Logic
 
 - Scene size and origin are the bounding box of all layer bounds; an empty layer set yields a 1×1 scene at the origin.
-- Framing uses the canonical animator output size (1920×1080) and a safe-zone scene-fit scale; zoom is clamped to `[CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX]`.
-- Camera keyframes are sampled at frame 0, each animated layer's start/end frames, and the final frame — no per-frame enumeration.
-- Frames before the first animated layer blend from the stationary camera into the intro zoom; animated frames track the active layer with critically-damped cross-layer transition weights; frames after the final layer settle with drift and residual-zoom outro behavior.
+- Framing fits the PSD canvas into the 1080×1920 composition using the same centered scale as the compositor. Zoom is clamped to `[CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX]`.
+- Camera keyframes are sampled at timeline boundaries and at the first and last rendered motion frames of every brush or drag layer. The camera follows the same linear path as the compositor between these motion keys.
+- Frames before the first animated layer blend from the stationary camera into the intro zoom; animated frames track the active layer. Cross-layer blends use the available hold, and the outro starts after the final motion key.
 - Brush layers are tracked through their motion keyframes; drag layers are tracked from the source-edge focus toward the layer center following reveal progress.
 - The 3D-layer whitelist includes every manifest layer plus a brush-reveal capsule shape (`BrushReveal_{layer_id}`) for each layer that carries motion — the single authoritative source for 3D enablement.
 - Equal inputs produce byte-for-byte equivalent serialized camera builds.
@@ -204,7 +204,7 @@ The orchestrator delegates read and write verbs to the manifest writer capabilit
 |---------|-------------|------------------------|
 | Animated target layer with valid motion | Build the camera manifest | Follow keys track the target deterministically and keyframes sample the sparse target frames only |
 | No animated layers | Build the camera manifest | A canonical stationary camera track is emitted |
-| The 3D whitelist request | Build the camera manifest | Every manifest layer and every animated layer's `BrushReveal_{layer_id}` shape appear exactly once |
+| The 3D whitelist request | Build the camera manifest | Every manifest layer and every brush layer's `BrushReveal_{layer_id}` shape appear exactly once |
 | Equal manifests and inputs | Build the camera manifest twice | Both builds are byte-for-byte equivalent after serialization |
 
 #### Metric

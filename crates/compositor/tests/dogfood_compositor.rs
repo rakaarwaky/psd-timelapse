@@ -158,9 +158,15 @@ fn dogfood_prepare_scene_over_fake_transport_without_cli() {
         .and_then(serde_json::Value::as_array)
         .expect(".ecproj must record layer.timing steps");
     assert!(!timings.is_empty(), "timings must not be empty: {parsed}");
-    let expected_duration = f64::from(scene.as_ref().expect("scene in response").total_frames)
-        / f64::from(scene.as_ref().expect("scene in response").fps);
-    for timing in timings {
+    let prepared_scene = scene.as_ref().expect("scene in response");
+    let fps = f64::from(prepared_scene.fps);
+    let expected_duration = f64::from(prepared_scene.total_frames) / fps;
+    let camera_id = parsed["cameras"][0]["id"]
+        .as_u64()
+        .expect("camera layer id");
+    let camera_timing = serde_json::json!({"layers": [camera_id], "in": -1.0 / fps});
+    assert!(timings.contains(&camera_timing), "camera must have preroll");
+    for timing in timings.iter().filter(|timing| **timing != camera_timing) {
         let out = timing
             .get("out")
             .and_then(serde_json::Value::as_f64)
@@ -170,10 +176,7 @@ fn dogfood_prepare_scene_over_fake_transport_without_cli() {
             "revealed layer out_point ({out}) must equal comp duration ({expected_duration})"
         );
     }
-    assert_eq!(
-        scene.as_ref().expect("scene in response").ecproj_path,
-        ecproj
-    );
+    assert_eq!(prepared_scene.ecproj_path, ecproj);
 }
 
 #[test]

@@ -372,6 +372,9 @@ impl psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSession
         }
         if command == "layer.newCamera" || command == "layer.newNull" {
             return Ok(match self.camera_id {
+                Some(id) if command == "layer.newNull" => {
+                    serde_json::json!({"result": {"id": id + 1}})
+                }
                 Some(id) => serde_json::json!({"result": {"id": id}}),
                 None => serde_json::json!({"result": {}}),
             });
@@ -453,7 +456,7 @@ fn camera_capability_applies_null_position_only() {
             "camera_keyframes": [
                 {
                     "frame": 0,
-                    "position": {"x": 10.0, "y": -20.0, "z": 500.0}
+                    "position": {"x": 10.0, "y": -20.0, "z": -500.0}
                 },
                 {
                     "frame": 30,
@@ -516,9 +519,16 @@ fn camera_capability_applies_null_position_only() {
     );
     assert_eq!(
         link_call.1.get("parent"),
-        Some(&json!(7)),
-        "link parent must be the null id (7)"
+        Some(&json!(8)),
+        "link parent must be the null id (8)"
     );
+
+    let timing = session
+        .calls
+        .iter()
+        .find(|(cmd, _)| cmd == "layer.timing")
+        .expect("camera preroll");
+    assert_eq!(timing.1, json!({"layers": [7], "in": -1.0 / 30.0}));
 
     // Position keyframes are applied to the null layer only.
     let find = |path: &str| {
@@ -533,17 +543,17 @@ fn camera_capability_applies_null_position_only() {
 
     let pos_calls = find("transform/position");
     assert_eq!(pos_calls.len(), 3);
-    assert_eq!(pos_calls[0].1.get("layer"), Some(&json!(7)));
+    assert_eq!(pos_calls[0].1.get("layer"), Some(&json!(8)));
     assert_eq!(pos_calls[0].1.get("time"), Some(&json!(0.0)));
     assert_eq!(
         pos_calls[0].1.get("value"),
         Some(&json!([550.0, 940.0, -500.0]))
     );
-    // Frame 30: negative z=-500 → +500 (plain negation, not negation+abs).
+    // Frame 30: z=-500 passes through unchanged (no negation).
     assert_eq!(pos_calls[1].1.get("time"), Some(&json!(1.0)));
     assert_eq!(
         pos_calls[1].1.get("value"),
-        Some(&json!([540.0, 960.0, 500.0]))
+        Some(&json!([540.0, 960.0, -500.0]))
     );
     assert_eq!(pos_calls[2].1.get("time"), Some(&json!(3.0)));
     assert_eq!(
@@ -570,8 +580,9 @@ fn camera_capability_applies_null_position_only() {
         2,
         "null and camera must be threeD: {three_d_calls:?}"
     );
+    assert_eq!(three_d_calls[0].1.get("layers"), Some(&json!([8])));
+    assert_eq!(three_d_calls[1].1.get("layers"), Some(&json!([7])));
     for call in &three_d_calls {
-        assert_eq!(call.1.get("layers"), Some(&json!([7])));
         assert_eq!(call.1.get("value"), Some(&json!(true)));
     }
 }

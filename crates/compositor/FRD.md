@@ -177,9 +177,8 @@
 - `prop.addKey` is called for each keyframe at `frame_index / fps`.
 - Brush and drag layer keyframe times are clamped to the layer's active
   range `[in_sec, out_sec]` (the same values the `layer.timing` call
-  uses). Cursor overlay keys are not clamped — they span the whole
-  comp. Camera keys are not clamped — the Main Camera layer spans the
-  whole comp.
+  uses). Cursor position keys share the dragged layer's clamped times. Cursor
+  opacity uses the original drag windows. The Main Camera spans the full comp.
 - Interpolation defaults to linear and uses ease-in-out when the manifest declares silk easing.
 - Opacity keys go to `opacity`; position keys go to `transform/position/X` and `transform/position/Y`; rotation keys to `transform/rotation`.
 - Brush keyframes map to opacity ramps (progress → opacity 0→100) on the brush overlay layer.
@@ -234,6 +233,7 @@
 #### Business Logic
 
 - Creates the null layer (`layer.newNull` with name `Camera Null`) and the `Main Camera` layer (`layer.newCamera` with the 50mm `preset` param) when the manifest has camera keyframes, then links the camera to the null with `layer.setParent`, and enables the `threeD` switch on both the null and the camera via the shared `utility_effectcraft_three_d_camera` switch-on logic (the only place a threeD switch may be set).
+- Sets the Main Camera's in-point one frame before frame 0 so motion-blur samples at the start use the same camera throughout the shutter interval.
 - Maps each `camera_keyframes` entry (key times in seconds, `frame / fps`):
   - `position` `{x,y,z}` → `transform/position` `[COMP_CENTER_X+x, COMP_CENTER_Y+y, -z]` (comp 1080×1920 center; positive manifest z = distance into scene; negative z is negated, not collapsed).
   - No zoom, point of interest, or orientation keys are read or applied.
@@ -253,7 +253,7 @@
 | Capability           | `capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera` implementing `ICompositorEffectcraftCameraProtocol` (protocol seam; wired in `CompositorContainer`, injected into the session-drive capability). |
 | Input                | Persistent session, camera-manifest.json path, fps.                    |
 | Output               | Updated session with the `Camera Null` layer, the `Main Camera` layer (linked to the null), and the null's position keyframes. Returns the number of keyframes applied (one per entry carrying a `position`). |
-| EffectCraft Commands | `layer.newNull`, `layer.newCamera`, `layer.setParent`, `layer.setSwitch` (threeD on null + camera), `prop.addKey` |
+| EffectCraft Commands | `layer.newNull`, `layer.newCamera`, `layer.timing`, `layer.setParent`, `layer.setSwitch` (threeD on null + camera), `prop.addKey` |
 | Error                | `CompositorDomainError::Validation` when `layer.newNull`/`layer.newCamera` returns no layer id; malformed manifests warn and skip instead of failing. |
 | Event                | `tracing::warn!` on malformed manifest.            |
 
