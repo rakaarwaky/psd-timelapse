@@ -3,19 +3,11 @@
 //! AES406 Smart surface: maps CLI args to `JobRequestVO`, delegates to
 //! the job aggregate, renders results to stderr. No business logic.
 
-use std::path::PathBuf;
-
-use psd_animator::AnimatorContainer;
-use psd_compositor::taxonomy_compositor_constant::ECPROJ_FILE_NAME;
 use psd_job::{
-    JobContainer,
-    taxonomy_job_request::JobRequestVO,
-    taxonomy_job_response::JobResponseVO,
-    taxonomy_job_vo::{JobId, JobOperationVO},
+    JobContainer, execute_request, taxonomy_job_request::JobRequestVO,
+    taxonomy_job_response::JobResponseVO, taxonomy_job_vo::JobId,
 };
-use psd_scripting::{ScriptingAggregate, ScriptingContainer, ScriptingRequestVO};
 use psd_shared::taxonomy_common_vo::{ErrorMessage, Uuid as SharedUuid};
-use psd_shared::taxonomy_path_vo::PsdFilePathVO;
 use uuid::Uuid;
 
 use crate::taxonomy_cli_error::CliError;
@@ -28,123 +20,9 @@ pub fn run_job(args: &[String]) -> i32 {
     let as_str: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
     match parse_job_args(&as_str) {
         Ok(request) => {
-            // Validate PSD at queue time: reject corrupt/empty files before creating
-            // a job so users never queue jobs that are guaranteed to fail later.
-            if let Some(input_path) = request.input_path.clone() {
-                let psd_file_vvo = PsdFilePathVO::from(input_path.clone());
-                let scripting_container = ScriptingContainer::new();
-                let orchestrator = scripting_container.into_orchestrator();
-                let scripting_request = ScriptingRequestVO::validate_psd(psd_file_vvo);
-                if let Err(e) = orchestrator.execute(scripting_request) {
-                    eprintln!("job run: rejected PSD '{input_path}': {e}");
-                    return 1;
-                }
-            }
             let container = JobContainer::new();
             let aggregate = container.orchestrator();
-
-            // Handle `render` specially: auto-generate the `.ecproj` when
-            // missing, then delegate to the normal render verb.
-            if request.operation == JobOperationVO::Render {
-                let job_id = match request.job_id {
-                    Some(id) => id,
-                    None => {
-                        eprintln!("job error: Render request requires job_id");
-                        return 1;
-                    }
-                };
-                let format = request.render_format.clone();
-
-                // Look up job details via list request.
-                let list_request = JobRequestVO::list();
-                let list_response = match aggregate.execute(list_request) {
-                    Ok(resp) => resp,
-                    Err(err) => {
-                        eprintln!("job error: {err}");
-                        return 1;
-                    }
-                };
-                let items = if let JobResponseVO::JobList(items) = list_response {
-                    items
-                } else {
-                    eprintln!("job error: unexpected response when listing jobs");
-                    return 1;
-                };
-
-                let item = match items.iter().find(|it| it.job_id == job_id) {
-                    Some(it) => it,
-                    None => {
-                        eprintln!("job error: job {} not found", job_id);
-                        return 1;
-                    }
-                };
-
-                let input_path = PathBuf::from(&item.input_path.0);
-                let output_path = PathBuf::from(&item.output_path.0);
-
-                let work_dir = match output_path.parent() {
-                    Some(p) => p.to_path_buf(),
-                    None => {
-                        eprintln!("job error: output path has no parent directory");
-                        return 1;
-                    }
-                };
-                let ecproj_path = work_dir.join(ECPROJ_FILE_NAME);
-
-                if !ecproj_path.is_file() {
-                    // Generate .ecproj via compositor's prepare_scene pipeline.
-                    let scripting_container = ScriptingContainer::new();
-                    let animator_container = AnimatorContainer::new();
-
-                    let compositor_container = psd_compositor::CompositorContainer::new()
-                        .with_aggregates(
-                        std::sync::Arc::new(scripting_container.into_orchestrator())
-                            as std::sync::Arc<
-                                dyn psd_scripting::contract_scripting_aggregate::ScriptingAggregate,
-                            >,
-                        std::sync::Arc::new(animator_container.into_orchestrator())
-                            as std::sync::Arc<
-                                dyn psd_animator::contract_animator_aggregate::AnimatorAggregate,
-                            >,
-                    );
-
-                    let orchestrator = match compositor_container.orchestrator() {
-                        Some(o) => o,
-                        None => {
-                            eprintln!("job error: compositor orchestrator not available");
-                            return 1;
-                        }
-                    };
-
-                    let prepare_request = psd_compositor::CompositorRequestVO::prepare_scene(
-                        input_path.clone(),
-                        work_dir.clone(),
-                    );
-
-                    match orchestrator.execute(prepare_request) {
-                        Ok(_) => {}
-                        Err(err) => {
-                            eprintln!("job error: compositor prepare_scene failed: {err}");
-                            return 1;
-                        }
-                    }
-                }
-
-                // Proceed with the original render request.
-                let render_request = JobRequestVO::render(job_id, format).with_frame(request.frame);
-                match aggregate.execute(render_request) {
-                    Ok(response) => {
-                        render_response(response);
-                        return 0;
-                    }
-                    Err(err) => {
-                        eprintln!("job error: {err}");
-                        return 1;
-                    }
-                }
-            }
-
-            match aggregate.execute(request) {
+            match execute_request(aggregate.as_ref(), request) {
                 Ok(response) => {
                     render_response(response);
                     0

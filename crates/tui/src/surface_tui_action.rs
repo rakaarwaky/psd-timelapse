@@ -5,10 +5,8 @@
 //! naming a container. Long calls run on a worker thread and report back through
 //! the channel, which is what keeps the screen responsive while a render runs.
 
-use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 
-use psd_compositor::taxonomy_compositor_constant::ECPROJ_FILE_NAME;
 use psd_job::taxonomy_job_request::JobRequestVO;
 use psd_job::taxonomy_job_response::JobResponseVO;
 use psd_job::taxonomy_job_vo::{JobId, JobStatusVO, RenderFormatVO};
@@ -195,30 +193,16 @@ fn render_job_worker(
     }
 }
 
-/// Prepare-then-render body: find the job, ensure the `.ecproj`, then render.
+/// Prepare-then-render body: ensure the `.ecproj`, then render.
 fn prepare_and_render(
     job_id: JobId,
     format: RenderFormatVO,
     dependencies: &TuiDependencyAggregate,
 ) -> Result<String, String> {
-    let response = dependencies
-        .job()
-        .execute(JobRequestVO::list())
+    let job = dependencies.job();
+    psd_job::ensure_job_scene(job.as_ref(), &job_id, Some(dependencies.transport()))
         .map_err(|err| err.to_string())?;
-    let JobResponseVO::JobList(items) = response else {
-        return Err("unexpected response when listing jobs".to_string());
-    };
-    let item = items
-        .into_iter()
-        .find(|item| item.job_id == job_id)
-        .ok_or_else(|| format!("job {job_id} not found"))?;
-    let input_path = PathBuf::from(&item.input_path.0);
-    let work_dir = work_dir_for(&item.output_path.0, &input_path);
-    if !work_dir.join(ECPROJ_FILE_NAME).is_file() {
-        crate::surface_pipeline_action::prepare_scene(&input_path, &work_dir, dependencies)?;
-    }
-    let rendered = dependencies
-        .job()
+    let rendered = job
         .execute(JobRequestVO::render(
             job_id,
             Some(format.label().to_string()),
@@ -228,19 +212,4 @@ fn prepare_and_render(
         JobResponseVO::Rendered(run) => Ok(run.output_path.0),
         _ => Err("unexpected response when rendering a job".to_string()),
     }
-}
-
-/// Directory holding the `.ecproj`: the output's parent, else the input's.
-fn work_dir_for(output_path: &str, input_path: &Path) -> PathBuf {
-    let from_output = Path::new(output_path)
-        .parent()
-        .filter(|dir| !dir.as_os_str().is_empty())
-        .map(Path::to_path_buf);
-    let from_input = input_path
-        .parent()
-        .filter(|dir| !dir.as_os_str().is_empty())
-        .map(Path::to_path_buf);
-    from_output
-        .or(from_input)
-        .unwrap_or_else(|| PathBuf::from("."))
 }

@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::mpsc::Sender;
 
 use psd_animator::taxonomy_animator_request::AnimatorRequestVO;
-use psd_compositor::taxonomy_compositor_request::CompositorRequestVO;
+use psd_job::utility_job_paths::{manifest_path_for, work_dir_for_psd};
 use psd_scripting::taxonomy_scripting_request::ScriptingRequestVO;
 use psd_shared::taxonomy_common_vo::FilePath;
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
@@ -21,7 +21,6 @@ use crate::taxonomy_tui_report_event::TuiWorkerReport;
 use crate::taxonomy_tui_stage_vo::{TuiStageIndexVO, TuiStageState};
 use crate::taxonomy_tui_state_vo::InteractiveTuiState;
 use crate::taxonomy_tui_toast_vo::TuiToast;
-use crate::utility_tui_pipeline_paths::{manifest_path_for, pipeline_work_dir};
 use crate::utility_tui_report_channel::send_report;
 
 /// One stage of the run: it consumes the bundle plus the PSD path and returns
@@ -99,7 +98,7 @@ fn scripting_step(dependencies: &TuiDependencyAggregate, psd_path: &str) -> Resu
 
 /// Stage 2 — animator: turn the manifest into motion keyframes.
 fn animator_step(dependencies: &TuiDependencyAggregate, psd_path: &str) -> Result<String, String> {
-    let work_dir = pipeline_work_dir(psd_path);
+    let work_dir = work_dir_for_psd(Path::new(psd_path));
     std::fs::create_dir_all(&work_dir)
         .map_err(|err| format!("cannot create {}: {err}", work_dir.display()))?;
     let request = AnimatorRequestVO::orchestrate(FilePath::new(manifest_path_for(psd_path)))
@@ -122,32 +121,20 @@ fn compositor_step(
     dependencies: &TuiDependencyAggregate,
     psd_path: &str,
 ) -> Result<String, String> {
-    let work_dir = pipeline_work_dir(psd_path);
+    let work_dir = work_dir_for_psd(Path::new(psd_path));
     prepare_scene(Path::new(psd_path), &work_dir, dependencies)
 }
 
 /// Build the `.ecproj` for one PSD in one work directory and return its path.
 ///
-/// Shared with the render worker's auto-prepare, so a render started from the
-/// TUI prepares exactly the project a pipeline run would.
+/// Thin wrapper over the shared Job prepare-scene use-case; passes the TUI's
+/// selected transport explicitly.
 pub fn prepare_scene(
     psd_path: &Path,
     work_dir: &Path,
     dependencies: &TuiDependencyAggregate,
 ) -> Result<String, String> {
-    let orchestrator = dependencies
-        .compositor()
-        .ok_or_else(|| "compositor aggregate is not wired in this build".to_string())?;
-    std::fs::create_dir_all(work_dir)
-        .map_err(|err| format!("cannot create {}: {err}", work_dir.display()))?;
-    let request =
-        CompositorRequestVO::prepare_scene(psd_path.to_path_buf(), work_dir.to_path_buf())
-            .with_effectcraft_transport(dependencies.transport());
-    let response = orchestrator
-        .execute(request)
+    let scene = psd_job::prepare_scene(psd_path, work_dir, Some(dependencies.transport()))
         .map_err(|err| format!("compositor prepare_scene failed: {err}"))?;
-    match response.into_scene() {
-        Some(scene) => Ok(scene.ecproj_path.to_string_lossy().into_owned()),
-        None => Err("compositor returned no scene".to_string()),
-    }
+    Ok(scene.ecproj_path.to_string_lossy().into_owned())
 }
