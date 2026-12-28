@@ -91,8 +91,12 @@ impl IManifestWriterProtocol for ManifestWriter {
         // projection capability (see `three_d_layer_names`), carried on the
         // manifest by the runner — no scattered recomputation here.
         let psd_value: Option<String> = psd_path.map(|p| p.value.clone());
-        let file_path =
-            Self::resolve_camera_output_file(output_path, psd_value.as_deref(), run_timestamp);
+        let file_path = Self::resolve_sub_manifest_output_file(
+            output_path,
+            psd_value.as_deref(),
+            run_timestamp,
+            "camera-manifest",
+        );
         let json = Self::camera_manifest_json(
             transforms,
             &manifest.camera_three_d_layers,
@@ -238,21 +242,6 @@ impl ManifestWriter {
                 "failed to serialize {root_key} manifest: {error}"
             )))
         })
-    }
-
-    /// Resolve the camera manifest output path.
-    #[must_use]
-    fn resolve_camera_output_file(
-        output_path: Option<&FilePath>,
-        psd_value: Option<&str>,
-        run_timestamp: Option<&str>,
-    ) -> PathBuf {
-        Self::resolve_sub_manifest_output_file(
-            output_path,
-            psd_value,
-            run_timestamp,
-            "camera-manifest",
-        )
     }
 
     /// Resolve a sub-manifest output file path, honoring the `animator-manifest`

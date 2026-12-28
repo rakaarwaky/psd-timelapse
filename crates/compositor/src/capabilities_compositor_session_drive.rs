@@ -22,8 +22,8 @@ use crate::utility_effectcraft_runner::{
     session_apply_drag_manifest, session_apply_ranged_brush_manifest, session_comp_new_params,
     session_timing_params,
 };
-use crate::utility_fit_transform::compute_psd_fit_transform;
 use psd_shared::taxonomy_effectcraft_constant::MAIN_COMP_ID;
+use psd_shared::utility_common_canvas::fit_canvas;
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
 
@@ -207,7 +207,7 @@ fn drive_phase_import_psd_layers(
             .unwrap_or((COMP_WIDTH_F64, COMP_HEIGHT_F64)),
     };
     let (fit_scale, offset_x, offset_y) =
-        compute_psd_fit_transform(canvas_w, canvas_h, COMP_WIDTH_F64, COMP_HEIGHT_F64);
+        fit_canvas((canvas_w, canvas_h), (COMP_WIDTH_F64, COMP_HEIGHT_F64));
     let psd_layer_names: Vec<String> = imported_comp
         .and_then(|v| v.get("layers"))
         .and_then(|v| v.as_array())

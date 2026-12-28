@@ -5,9 +5,9 @@ use std::path::Path;
 
 #[test]
 fn psd_fit_transform_scales_and_centers_1500x1500_in_1080x1920() {
-    use psd_compositor::utility_fit_transform::compute_psd_fit_transform;
+    use psd_shared::utility_common_canvas::fit_canvas;
 
-    let (scale, off_x, off_y) = compute_psd_fit_transform(1500.0, 1500.0, 1080.0, 1920.0);
+    let (scale, off_x, off_y) = fit_canvas((1500.0, 1500.0), (1080.0, 1920.0));
     assert!((scale - 0.72).abs() < 1e-6);
     assert!(off_x.abs() < 1e-6);
     assert!((off_y - 420.0).abs() < 1e-6);
@@ -19,19 +19,19 @@ fn psd_fit_transform_scales_and_centers_1500x1500_in_1080x1920() {
     assert!((fitted_y - 988.44).abs() < 1e-6);
 
     // Matching dimensions yield identity transform.
-    let (id_scale, id_x, id_y) = compute_psd_fit_transform(1080.0, 1920.0, 1080.0, 1920.0);
+    let (id_scale, id_x, id_y) = fit_canvas((1080.0, 1920.0), (1080.0, 1920.0));
     assert!((id_scale - 1.0).abs() < 1e-6);
     assert!(id_x.abs() < 1e-6);
     assert!(id_y.abs() < 1e-6);
 
     // Landscape 1920x1080 in 1080x1920 -> scale 0.5625, offset (0.0, 656.25).
-    let (ls_scale, ls_x, ls_y) = compute_psd_fit_transform(1920.0, 1080.0, 1080.0, 1920.0);
+    let (ls_scale, ls_x, ls_y) = fit_canvas((1920.0, 1080.0), (1080.0, 1920.0));
     assert!((ls_scale - 0.5625).abs() < 1e-6);
     assert!(ls_x.abs() < 1e-6);
     assert!((ls_y - 656.25).abs() < 1e-6);
 
     // Tall portrait 1000x3000 in 1080x1920 -> scale 0.64, offset (220.0, 0.0).
-    let (tp_scale, tp_x, tp_y) = compute_psd_fit_transform(1000.0, 3000.0, 1080.0, 1920.0);
+    let (tp_scale, tp_x, tp_y) = fit_canvas((1000.0, 3000.0), (1080.0, 1920.0));
     assert!((tp_scale - 0.64).abs() < 1e-6);
     assert!((tp_x - 220.0).abs() < 1e-6);
     assert!(tp_y.abs() < 1e-6);
@@ -43,7 +43,7 @@ fn psd_fit_transform_scales_and_centers_1500x1500_in_1080x1920() {
         (f64::NAN, 100.0, 1080.0, 1920.0),
         (100.0, f64::INFINITY, 1080.0, 1920.0),
     ] {
-        assert_eq!(compute_psd_fit_transform(pw, ph, cw, ch), (1.0, 0.0, 0.0));
+        assert_eq!(fit_canvas((pw, ph), (cw, ch)), (1.0, 0.0, 0.0));
     }
 }
 

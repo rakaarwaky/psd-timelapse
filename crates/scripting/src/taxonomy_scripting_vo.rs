@@ -532,9 +532,9 @@ impl LayerManifest {
 ///
 /// Written into the manifest's `canvas` field by the manifest writer when the
 /// orchestrator resolves the PSD header, so the compositor's fit-transform
-/// fallback (the manifest-canvas `compute_psd_fit_transform(psd_w, psd_h, 1080,
-/// 1920)`) scales identically to the imported-comp fit the importer actually
-/// used to place the footage layers.
+/// fallback (the manifest-canvas `fit_canvas((psd_w, psd_h), (1080, 1920))`)
+/// scales identically to the imported-comp fit the importer actually used to
+/// place the footage layers.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct CanvasVO {
     /// Canvas width in pixels.

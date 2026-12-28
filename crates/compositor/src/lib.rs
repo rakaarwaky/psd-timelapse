@@ -28,7 +28,6 @@ pub mod utility_effectcraft_runner;
 pub mod utility_effectcraft_spawn;
 pub mod utility_effectcraft_three_d_camera;
 pub mod utility_effectcraft_transport;
-pub mod utility_fit_transform;
 
 pub use agent_compositor_orchestrator::CompositorOrchestrator;
 pub use capabilities_compositor_effectcraft_session::EffectcraftSession;

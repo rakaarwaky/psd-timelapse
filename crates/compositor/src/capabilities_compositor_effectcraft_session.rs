@@ -244,13 +244,10 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
             .and_then(|v| v.get("height"))
             .and_then(|v| v.as_f64())
             .unwrap_or(COMP_HEIGHT_F64);
-        let (fit_scale, offset_x, offset_y) =
-            crate::utility_fit_transform::compute_psd_fit_transform(
-                psd_w,
-                psd_h,
-                COMP_WIDTH_F64,
-                COMP_HEIGHT_F64,
-            );
+        let (fit_scale, offset_x, offset_y) = psd_shared::utility_common_canvas::fit_canvas(
+            (psd_w, psd_h),
+            (COMP_WIDTH_F64, COMP_HEIGHT_F64),
+        );
         let imported_layer_id = active_comp
             .and_then(|v| v.get("layers"))
             .and_then(|v| v.get(layer_index))
