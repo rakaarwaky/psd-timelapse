@@ -17,10 +17,10 @@ use crate::taxonomy_compositor_constant::{COMP_HEIGHT_F64, COMP_WIDTH_F64};
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{EffectcraftKeyframes, SessionPreparationParams};
 use crate::utility_effectcraft_runner::{
-    bind_fake_manifest_layer_fallback, bind_manifest_layer_by_name, clamp_brush_keyframes,
-    clean_imported_layer_name, layer_manifest_key, mask_reveal_config_for_stroke,
-    parse_effectcraft_layer_id, session_apply_drag_manifest, session_apply_ranged_brush_manifest,
-    session_comp_new_params, session_timing_params,
+    bind_manifest_layer_by_name, clamp_brush_keyframes, clean_imported_layer_name,
+    layer_manifest_key, mask_reveal_config_for_stroke, parse_effectcraft_layer_id,
+    session_apply_drag_manifest, session_apply_ranged_brush_manifest, session_comp_new_params,
+    session_timing_params,
 };
 use crate::utility_fit_transform::compute_psd_fit_transform;
 use psd_shared::taxonomy_effectcraft_constant::MAIN_COMP_ID;
@@ -356,9 +356,6 @@ fn drive_phase_bind_layers(
         }
         cancel_check()?;
     }
-    if session.is_fake() {
-        bind_fake_manifest_layer_fallback(&mut layer_mapping, manifest_layers);
-    }
     Ok(layer_mapping)
 }
 
@@ -566,7 +563,7 @@ fn bind_imported_layer(
     bind_manifest_layer_by_name(mapping, manifest_layers, raw_name, layer_name, layer_id);
 }
 
-/// Build the session's layer mapping for tests with optional fake bindings.
+/// Build the session's layer mapping for tests.
 ///
 /// `raw_names` and `layer_ids` must be the same length; a mismatch
 /// panics in debug builds.
@@ -574,7 +571,6 @@ pub fn build_session_drive_layer_mapping(
     raw_names: &[&str],
     layer_ids: &[u32],
     manifest_layers: &[Value],
-    bind_fake_fallback: bool,
 ) -> std::collections::HashMap<String, u32> {
     debug_assert_eq!(
         raw_names.len(),
@@ -593,9 +589,6 @@ pub fn build_session_drive_layer_mapping(
             &layer_name,
             layer_id,
         );
-    }
-    if bind_fake_fallback {
-        bind_fake_manifest_layer_fallback(&mut layer_mapping, manifest_layers);
     }
     layer_mapping
 }

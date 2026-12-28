@@ -96,8 +96,7 @@ fn session_drive_layer_mapping_resolves_every_three_d_layer_name() {
         json!({ "id": "unmapped", "name": "Unmapped" }),
     ];
     // Exercise the raw + cleaned + manifest-key binding paths only.
-    let mapping =
-        build_session_drive_layer_mapping(&raw_names, &layer_ids, &manifest_layers, false);
+    let mapping = build_session_drive_layer_mapping(&raw_names, &layer_ids, &manifest_layers);
 
     let three_d_layers: Vec<String> = vec![
         clean_imported_layer_name(raw_names[0]),
@@ -134,27 +133,13 @@ fn session_drive_layer_mapping_resolves_every_three_d_layer_name() {
         "cleaned name and manifest key of the same layer must resolve to the same id"
     );
 
-    // With the Fake fallback disabled the unmapped manifest id stays
-    // absent — the drive loop's fake-transport path is what binds it.
+    // Unmapped manifest IDs must stay absent.
     assert!(!mapping.contains_key("unmapped"));
 
     // A name not in the manifest and not an imported layer stays absent
     // from the mapping; the drive loop's `three_d_layers` guard would list
     // it in `missing_three_d` and fire the DF-001b warn.
     assert!(!mapping.contains_key("Layer 9"));
-
-    // bind_fake_fallback: true pins the fake-transport path — the unmapped
-    // manifest id gets bound to an existing layer id by
-    // bind_fake_manifest_layer_fallback.
-    let mapping_fallback =
-        build_session_drive_layer_mapping(&raw_names, &layer_ids, &manifest_layers, true);
-    assert!(
-        matches!(
-            mapping_fallback.get("unmapped"),
-            Some(11) | Some(12) | Some(13)
-        ),
-        "fake fallback must bind the unmapped manifest id to an existing layer id"
-    );
 }
 
 #[test]
@@ -176,7 +161,7 @@ fn session_drive_layer_mapping_prefers_psd_ids_over_numbers_in_layer_names() {
     assert!(layer_manifest_key(raw_names[0]).is_none());
     let layer_ids = [11, 13, 42];
 
-    let mapping = build_session_drive_layer_mapping(&raw_names, &layer_ids, &manifest, false);
+    let mapping = build_session_drive_layer_mapping(&raw_names, &layer_ids, &manifest);
     assert_eq!(mapping.get("layer_1"), Some(&11));
     assert_eq!(mapping.get("layer_3"), Some(&13));
     assert_eq!(mapping.get("layer_42"), Some(&42));
@@ -447,31 +432,6 @@ fn bind_manifest_layer_by_name_matches_layer_or_raw_name_and_preserves_existing(
     bind_manifest_layer_by_name(&mut mapping, &manifest_layers, "EmptyId", "EmptyId", 3);
     assert!(!mapping.contains_key(""));
     assert!(!mapping.contains_key("unmatched"));
-    assert_eq!(mapping.len(), 2);
-}
-
-#[test]
-fn bind_fake_manifest_layer_fallback_handles_empty_preserves_existing_and_binds_unmapped() {
-    use psd_compositor::utility_effectcraft_runner::bind_fake_manifest_layer_fallback;
-
-    let manifest_layers = vec![
-        serde_json::json!({ "id": "bg", "name": "Background" }),
-        serde_json::json!({ "id": "ink", "name": "Ink" }),
-        serde_json::json!({ "id": "", "name": "EmptyId" }),
-    ];
-
-    // No-op when `layer_mapping` is empty.
-    let mut empty_mapping = HashMap::new();
-    bind_fake_manifest_layer_fallback(&mut empty_mapping, &manifest_layers);
-    assert!(empty_mapping.is_empty());
-
-    // Preserves existing mapping and binds unmapped non-empty IDs to the existing layer id.
-    let mut mapping = HashMap::new();
-    mapping.insert("bg".to_owned(), 7);
-    bind_fake_manifest_layer_fallback(&mut mapping, &manifest_layers);
-    assert_eq!(mapping.get("bg"), Some(&7));
-    assert_eq!(mapping.get("ink"), Some(&7));
-    assert!(!mapping.contains_key(""));
     assert_eq!(mapping.len(), 2);
 }
 

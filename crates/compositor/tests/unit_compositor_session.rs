@@ -548,24 +548,24 @@ fn prepare_scene_mcp_stdio_errors_when_cli_absent() {
         .join("fixture-simple.psd");
     let dir = tempfile::tempdir().expect("tempdir");
 
-    let container = CompositorContainer::new().with_aggregates(
-        Arc::new(build_scripting_orchestrator(
-            Arc::new(CapabilitiesPsdAdapter::new()),
-            Arc::new(CapabilitiesLayerClassifier::new()),
-            Arc::new(CapabilitiesTimelineCalculator::new()),
-            Arc::new(CapabilitiesManifestWriter::new()),
-        )),
-        Arc::new(build_animator_orchestrator(None, None, None, None)),
-    );
+    let container = CompositorContainer::new()
+        .with_fake_transport()
+        .with_aggregates(
+            Arc::new(build_scripting_orchestrator(
+                Arc::new(CapabilitiesPsdAdapter::new()),
+                Arc::new(CapabilitiesLayerClassifier::new()),
+                Arc::new(CapabilitiesTimelineCalculator::new()),
+                Arc::new(CapabilitiesManifestWriter::new()),
+            )),
+            Arc::new(build_animator_orchestrator(None, None, None, None)),
+        );
     let agg = Arc::clone(container.orchestrator().expect("orchestrator wired"));
     let err = agg
         .execute(
             CompositorRequestVO::prepare_scene(fixture, dir.path().to_path_buf())
                 .with_effectcraft_transport(EffectcraftTransportConfig::McpStdio),
         )
-        .expect_err(
-            "without effectcraft-cli on PATH, missing CLI must fail with an actionable Io error",
-        );
+        .expect_err("explicit MCP must override injected fake and fail when CLI is absent");
     assert!(
         matches!(
             err,
@@ -617,6 +617,30 @@ fn request_vo_with_effectcraft_transport_fake_drives_prepare_scene() {
         "Fake transport via CompositorRequestVO must persist .ecproj: {:?}",
         scene.ecproj_path
     );
+
+    // Each manifest layer is imported separately by the simulator, so keyframes
+    // cannot silently collapse onto one synthetic EffectCraft layer.
+    let manifest: Value =
+        serde_json::from_slice(&std::fs::read(&scene.scripting_manifest_path).unwrap()).unwrap();
+    let layers = manifest["layers"].as_array().unwrap();
+    assert!(
+        layers.len() >= 2,
+        "fixture must exercise distinct layer bindings"
+    );
+    let saved: Value = serde_json::from_slice(&std::fs::read(&scene.ecproj_path).unwrap()).unwrap();
+    let names = saved["manifest_layer_names"].as_array().unwrap();
+    assert_eq!(names.len(), layers.len());
+    let added = saved["added_layers"].as_array().unwrap();
+    assert!(added.len() >= layers.len());
+    let ids: std::collections::HashSet<_> = added
+        .iter()
+        .take(layers.len())
+        .map(|layer| layer["id"].as_u64().unwrap())
+        .collect();
+    assert_eq!(ids.len(), layers.len());
+    for (name, layer) in names.iter().zip(layers) {
+        assert_eq!(name, &layer["name"]);
+    }
 
     // Flat work-dir layout invariant: prepare_scene writes all manifests
     // (scripting, camera, brush, drag, animator) directly into the work dir

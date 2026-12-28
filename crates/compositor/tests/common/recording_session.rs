@@ -71,10 +71,6 @@ impl RecordingSession {
 impl psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol
     for RecordingSession
 {
-    fn is_fake(&self) -> bool {
-        false
-    }
-
     fn connect(
         &mut self,
         _: psd_shared::EffectcraftTransportConfig,

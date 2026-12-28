@@ -167,10 +167,6 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
         }
     }
 
-    fn is_fake(&self) -> bool {
-        self.transport == EffectcraftTransport::Fake
-    }
-
     fn info(&mut self) -> Result<Value, CompositorDomainError> {
         match self.transport {
             EffectcraftTransport::Fake => {
@@ -517,6 +513,16 @@ impl EffectcraftSession {
             transport: EffectcraftTransport::Fake,
             ..Self::default()
         }
+    }
+
+    /// Seed the fake importer from the manifest rather than fabricating bindings in the drive.
+    pub(crate) fn configure_fake_layers(&mut self, layers: &[Value]) {
+        let names: Vec<&str> = layers
+            .iter()
+            .filter_map(|layer| layer.get("name").and_then(Value::as_str))
+            .collect();
+        self.state
+            .insert("manifest_layer_names".to_owned(), json!(names));
     }
 
     /// Arm the fake's `layer.rename` handler to fail its next call, so the
