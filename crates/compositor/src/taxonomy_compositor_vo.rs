@@ -188,40 +188,6 @@ impl LayerId {
     }
 }
 
-/// Human-readable layer name value object.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
-pub struct LayerName {
-    /// Raw layer name.
-    pub value: String,
-}
-
-impl LayerName {
-    /// Construct a layer name (empty / whitespace names become `"Unnamed"`).
-    #[must_use]
-    pub fn new(value: impl Into<String>) -> Self {
-        let value: String = value.into();
-        if value.trim().is_empty() {
-            Self {
-                value: "Unnamed".to_owned(),
-            }
-        } else {
-            Self { value }
-        }
-    }
-
-    /// Strip null-suffixed PSD layer names to their display form.
-    #[must_use]
-    pub fn clean(raw: &str) -> String {
-        raw.split('\0').next().unwrap_or_default().to_owned()
-    }
-
-    /// The name whitespace-trimmed; the row owns the display cut.
-    #[must_use]
-    pub fn display_name(&self) -> String {
-        self.value.trim().to_owned()
-    }
-}
-
 // ── Visual & UI VOs ─────────────────────────────────────────────────────────
 
 /// Immutable run-static scene description produced by `prepare_scene`.
@@ -424,47 +390,6 @@ pub struct ParsedDragLayer {
     pub layer_id: String,
     /// Ordered drag keyframes for the layer.
     pub drag_keyframes: Vec<ParsedDragKeyframe>,
-}
-
-// ── Run-preparation VOs (moved from the legacy preparation module) ─────────
-
-use std::collections::HashMap;
-
-/// Paths one preparation run reserves for itself under its work directory.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CompositorRunPathsVO {
-    /// Validated absolute PSD source path.
-    pub source_path: PathBuf,
-    /// Run work directory.
-    pub work_dir: PathBuf,
-    /// Path the Scripting manifest is written to.
-    pub scripting_manifest_path: PathBuf,
-}
-
-/// Layer payloads of both generated manifests and the declared timeline.
-///
-/// `declared_total_frames` and `declared_fps` are the animator manifest's own
-/// numbers, coerced while reading so the timing check has primitives to judge
-/// rather than an unvalidated JSON member.
-#[derive(Debug, Clone, PartialEq)]
-pub struct CompositorManifestsVO {
-    /// Scripting manifest layers.
-    pub scripting_layers: Vec<Value>,
-    /// Animator layer payloads keyed by layer id.
-    pub animator_layers: HashMap<String, Value>,
-    /// Declared total frames from the scripting manifest.
-    pub declared_total_frames: u32,
-    /// Declared FPS from the scripting manifest.
-    pub declared_fps: f32,
-}
-
-/// Validated timeline of one run, read from the scripting manifest.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct CompositorTimingVO {
-    /// Total frames in the run.
-    pub total_frames: u32,
-    /// Frames per second.
-    pub fps: f32,
 }
 
 // ── EffectCraft keyframe helpers ────────────────────────────────────────────

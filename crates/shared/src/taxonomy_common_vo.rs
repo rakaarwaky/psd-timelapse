@@ -445,50 +445,6 @@ impl Default for Opacity {
     }
 }
 
-/// Opaque restoration token returned when binding a request correlation ID.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RequestIdToken {
-    /// Previous request identifier to restore on reset.
-    pub previous: String,
-    /// Bound request identifier.
-    pub current: String,
-}
-
-/// RAII guard that automatically restores the previous thread-local request ID on drop.
-#[derive(Debug)]
-pub struct RequestIdGuard {
-    token: Option<RequestIdToken>,
-    restore: fn(RequestIdToken),
-}
-
-impl RequestIdGuard {
-    /// Wrap a `RequestIdToken` with its restoration callback.
-    #[must_use]
-    pub fn new(token: RequestIdToken, restore: fn(RequestIdToken)) -> Self {
-        Self {
-            token: Some(token),
-            restore,
-        }
-    }
-
-    /// Return the request identifier currently bound by this guard.
-    #[must_use]
-    pub fn current(&self) -> &str {
-        self.token
-            .as_ref()
-            .map(|token| token.current.as_str())
-            .unwrap_or_default()
-    }
-}
-
-impl Drop for RequestIdGuard {
-    fn drop(&mut self) {
-        if let Some(token) = self.token.take() {
-            (self.restore)(token);
-        }
-    }
-}
-
 /// Domain error message value object used by error envelopes (AES401).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ErrorMessage {
