@@ -822,13 +822,14 @@ impl EffectcraftSession {
     /// Spawn the headless `effectcraft-cli mcp` child and arm the MCP
     /// pipe state (`child`, `stdin`, `reader`, `next_id`).
     fn connect_mcp_stdio(&mut self) -> Result<(), EffectcraftError> {
-        let mut child = Command::new(crate::utility_effectcraft_spawn::EFFECTCRAFT_CLI)
-            .args(mcp_spawn_args())
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(EffectcraftError::Spawn)?;
+        let mut child = crate::utility_effectcraft_spawn::spawn_effectcraft(
+            Command::new(crate::utility_effectcraft_spawn::EFFECTCRAFT_CLI)
+                .args(mcp_spawn_args())
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null()),
+        )
+        .map_err(EffectcraftError::Spawn)?;
         let stdin = child
             .stdin
             .take()

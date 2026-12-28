@@ -337,16 +337,16 @@ fn debug_render(input_path: &str, frame: u32) -> i32 {
     cmd.arg("render-frame");
     cmd.arg("--frame").arg(frame.to_string());
     cmd.arg("--out").arg(&out_path);
+    cmd.stdin(std::process::Stdio::null());
     cmd.stdout(std::process::Stdio::piped());
     cmd.stderr(std::process::Stdio::piped());
 
-    let output = match cmd.output() {
+    let output = match psd_compositor::utility_effectcraft_spawn::spawn_effectcraft(&mut cmd)
+        .and_then(std::process::Child::wait_with_output)
+    {
         Ok(o) => o,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            eprintln!(
-                "debug [render]: {}",
-                psd_compositor::utility_effectcraft_spawn::EFFECTCRAFT_CLI_NOT_FOUND
-            );
+            eprintln!("debug [render]: {}", e);
             return 1;
         }
         Err(e) => {

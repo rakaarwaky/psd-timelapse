@@ -265,19 +265,18 @@ impl CapabilitiesJobRender {
         }
         cmd.arg("--progress");
 
-        let mut child = cmd
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|err| {
-                if err.kind() == std::io::ErrorKind::NotFound {
-                    let hint = psd_compositor::utility_effectcraft_spawn::EFFECTCRAFT_CLI_NOT_FOUND;
-                    JobError::new(format!("{executable} not found on PATH: {hint} ({err})"))
-                } else {
-                    JobError::new(format!("failed to spawn {executable}: {err}"))
-                }
-            })?;
+        let mut child = psd_compositor::utility_effectcraft_spawn::spawn_effectcraft(
+            cmd.stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::piped()),
+        )
+        .map_err(|err| {
+            if err.kind() == std::io::ErrorKind::NotFound {
+                JobError::new(format!("{executable} not found on PATH: {err}"))
+            } else {
+                JobError::new(format!("failed to spawn {executable}: {err}"))
+            }
+        })?;
         let stderr = child.stderr.take();
         let persist = self.persist;
 

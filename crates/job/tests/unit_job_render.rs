@@ -209,7 +209,15 @@ fn render_maps_not_found_executable_to_path_error_and_marks_failed() {
             None,
         )
         .unwrap_err();
-    assert!(err.to_string().contains("not found on PATH"), "got: {err}");
+    let message = err.to_string();
+    assert!(
+        message.contains("nonexistent-effectcraft-cli-binary"),
+        "got: {err}"
+    );
+    assert!(
+        message.contains(psd_compositor::utility_effectcraft_spawn::EFFECTCRAFT_CLI_NOT_FOUND),
+        "got: {err}"
+    );
 
     let updated = registry.get(&job_id).expect("job still in registry");
     assert_eq!(updated.status, JobStatusVO::Failed);
