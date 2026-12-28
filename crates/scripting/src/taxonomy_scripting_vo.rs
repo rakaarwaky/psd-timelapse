@@ -451,7 +451,7 @@ pub struct LayerManifest {
     /// Tight content bounds in document coordinates.
     pub bounds: Rect2D,
     /// PSD visibility eye-toggle state.
-    #[serde(default = "default_visible")]
+    #[serde(default = "default_visible", deserialize_with = "deserialize_visible")]
     pub visible: bool,
     /// Filesystem-safe relative sequence folder (e.g. `"layer_1/"`).
     pub sequence_folder: String,
@@ -468,7 +468,10 @@ pub struct LayerManifest {
     /// Post-reveal silhouette clip duration in seconds (rounded to 3 decimal places).
     pub clip_duration: f64,
     /// Canonical snake_case blend mode string.
-    #[serde(default = "default_blend_mode")]
+    #[serde(
+        default = "default_blend_mode",
+        deserialize_with = "deserialize_blend_mode"
+    )]
     pub blend_mode: String,
     /// Optional sidecar mask filename for FX layers with real masks.
     #[serde(default)]
@@ -483,6 +486,23 @@ const fn default_visible() -> bool {
 /// `"normal"` — the default EffectCraft blend mode.
 fn default_blend_mode() -> String {
     "normal".to_owned()
+}
+
+// Older manifests treated a malformed visibility as visible.
+fn deserialize_visible<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<bool, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(value.as_bool().unwrap_or(true))
+}
+
+// Missing, null and empty blend modes all resolve to the default mode.
+fn deserialize_blend_mode<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<String, D::Error> {
+    Ok(Option::<String>::deserialize(deserializer)?
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(default_blend_mode))
 }
 
 impl LayerManifest {

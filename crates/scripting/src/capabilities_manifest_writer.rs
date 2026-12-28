@@ -3,6 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use psd_shared::taxonomy_common_constant::SCRIPTING_MANIFEST_FILE;
 use psd_shared::taxonomy_common_vo::{FilePath, FrameRate};
 use psd_shared::taxonomy_path_vo::ManifestPathVO;
 use psd_shared::taxonomy_xdg_paths_vo::XDGPaths;
@@ -243,7 +244,7 @@ impl CapabilitiesManifestWriter {
             if let Some(stem) = file_stem {
                 return XDGPaths::psd_output_dir(stem, None)
                     .join("manifest")
-                    .join("scripting-manifest.json");
+                    .join(SCRIPTING_MANIFEST_FILE);
             }
             return XDGPaths::manifest_dir()
                 .join(format!("scripting-manifest-{}.json", manifest_timestamp()));

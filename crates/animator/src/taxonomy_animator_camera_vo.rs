@@ -22,9 +22,9 @@
 //! `world_to_output_point`) had zero callers in the pipeline and were
 //! deleted.
 
-use psd_shared::{Vector3, as_float};
+use psd_scripting::LayerManifest;
+use psd_shared::Vector3;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 /// Identifies one of the five camera timeline phase slots.
 ///
@@ -363,33 +363,20 @@ impl CameraTimeline {
     /// Parse animation types and visible ranges once for a whole scene,
     /// populating the five phase slots and the internal `animated` ranges.
     #[must_use]
-    pub fn from_manifest_layers(manifest_layers: &[Value]) -> Self {
+    pub fn from_manifest_layers(manifest_layers: &[LayerManifest]) -> Self {
         let animated: Vec<(usize, usize, usize)> = manifest_layers
             .iter()
             .enumerate()
             .filter_map(|(idx, layer)| {
-                let animation_type = layer
-                    .get("animation_type")
-                    .and_then(Value::as_str)
-                    .unwrap_or("none")
-                    .to_lowercase();
-                if animation_type == "none" {
+                if layer.animation_type.eq_ignore_ascii_case("none") {
                     return None;
                 }
-                let range = layer
-                    .get("visible_range")
-                    .cloned()
-                    .unwrap_or(serde_json::json!([0, 999999]));
-                let mut pair = (0usize, 999999usize);
-                if let Some(arr) = range.as_array()
-                    && arr.len() == 2
-                {
-                    pair = (
-                        as_float(arr.first(), 0.0) as usize,
-                        as_float(arr.get(1), 999999.0) as usize,
-                    );
-                }
-                Some((idx, pair.0, pair.1))
+                // Preserve the existing f32 conversion used by camera frame math.
+                Some((
+                    idx,
+                    layer.visible_range.0 as f32 as usize,
+                    layer.visible_range.1 as f32 as usize,
+                ))
             })
             .collect();
 
