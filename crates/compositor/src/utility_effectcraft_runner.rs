@@ -125,23 +125,17 @@ pub fn parse_effectcraft_layer_id(v: &Value) -> Option<u32> {
 /// in `layer_mapping`.
 pub fn bind_manifest_layer_by_name(
     layer_mapping: &mut std::collections::HashMap<String, u32>,
-    manifest_layers: &[serde_json::Value],
+    manifest_layers: &[psd_scripting::taxonomy_scripting_vo::LayerManifest],
     raw_name: &str,
     layer_name: &str,
     layer_id: u32,
 ) {
     for manifest_layer in manifest_layers {
-        let name_matches = manifest_layer
-            .get("name")
-            .and_then(|v| v.as_str())
-            .is_some_and(|n| n == layer_name || n == raw_name);
-        if name_matches
-            && let Some(mid) = manifest_layer
-                .get("id")
-                .and_then(|v| v.as_str())
-                .filter(|mid| !mid.is_empty())
-        {
-            layer_mapping.entry(mid.to_owned()).or_insert(layer_id);
+        let name_matches = manifest_layer.name == layer_name || manifest_layer.name == raw_name;
+        if name_matches && !manifest_layer.id.is_empty() {
+            layer_mapping
+                .entry(manifest_layer.id.clone())
+                .or_insert(layer_id);
         }
     }
 }

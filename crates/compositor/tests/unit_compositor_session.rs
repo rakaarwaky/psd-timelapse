@@ -11,6 +11,7 @@ use psd_compositor::contract_compositor_protocol::{
 };
 use psd_compositor::root_compositor_container::CompositorContainer;
 use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
+use psd_scripting::LayerManifest;
 use psd_scripting::build_scripting_orchestrator;
 use psd_scripting::{
     CapabilitiesLayerClassifier, CapabilitiesManifestWriter, CapabilitiesPsdAdapter,
@@ -20,6 +21,25 @@ use psd_shared::EffectcraftTransportConfig;
 use serde_json::Value;
 use std::path::Path;
 use std::sync::Arc;
+
+/// Minimal typed scripting-manifest layer entry for unit tests.
+fn test_manifest_layer(id: &str, name: &str) -> LayerManifest {
+    LayerManifest {
+        id: id.to_owned(),
+        name: name.to_owned(),
+        bounds: psd_shared::taxonomy_common_vo::Rect2D::default(),
+        visible: true,
+        sequence_folder: String::new(),
+        animation_type: psd_shared::taxonomy_common_vo::AnimationTypeVO::None,
+        motion: String::new(),
+        source_direction: String::new(),
+        visible_range: (0, 0),
+        duration: 0.0,
+        clip_duration: 0.0,
+        blend_mode: "normal".to_owned(),
+        mask_texture_path: None,
+    }
+}
 
 // PR2: McpStdio connect now spawns `effectcraft-cli mcp`. Gate on PATH so
 // the CI gate passes without the binary; the spawn path is exercised by
@@ -689,7 +709,7 @@ fn drive_persistent_session_enables_3d_switches_for_camera_manifest_three_d_laye
     let brush_manifest = dir.path().join("brush-manifest.json");
     let drag_manifest = dir.path().join("drag-manifest.json");
 
-    let manifest_layers: Vec<serde_json::Value> = vec![json!({"id": "layer_1", "name": "Layer 1"})];
+    let manifest_layers: Vec<LayerManifest> = vec![test_manifest_layer("layer_1", "Layer 1")];
 
     let mut session = EffectcraftSession::with_fake_transport();
     let drive = CapabilitiesCompositorEffectcraftSessionDrive::new();
@@ -809,8 +829,10 @@ fn drive_persistent_session_resolves_brush_capsule_shape_name_in_three_d_layers(
     // Drag manifest is intentionally absent: the reader's is_file() guard
     // no-ops it, so the drag path is not exercised by this test.
     let drag_manifest = dir.path().join("drag-manifest.json");
-    let manifest_layers: Vec<Value> =
-        vec![json!({ "id": "layer_1", "name": "Layer 1", "visible_range": [1, 60] })];
+    let manifest_layers: Vec<LayerManifest> = vec![LayerManifest {
+        visible_range: (1, 60),
+        ..test_manifest_layer("layer_1", "Layer 1")
+    }];
 
     let mut session = EffectcraftSession::with_fake_transport();
     let drive = CapabilitiesCompositorEffectcraftSessionDrive::new();
@@ -937,11 +959,14 @@ fn drive_persistent_session_applies_manifest_blend_modes_to_main_comp_layers() {
     // driven. The drive loop resolves `Layer 1` to `layer_1`, which carries
     // a non-normal manifest blend mode; `layer_2`..`layer_4` are normal and
     // must not receive `layer.setBlendMode` calls.
-    let manifest_layers: Vec<serde_json::Value> = vec![
-        json!({"id": "layer_1", "name": "Layer 1", "blend_mode": "multiply"}),
-        json!({"id": "layer_2", "name": "Layer 2", "blend_mode": "normal"}),
-        json!({"id": "layer_3", "name": "Layer 3", "blend_mode": "normal"}),
-        json!({"id": "layer_4", "name": "Layer 4", "blend_mode": "normal"}),
+    let manifest_layers: Vec<LayerManifest> = vec![
+        LayerManifest {
+            blend_mode: "multiply".to_owned(),
+            ..test_manifest_layer("layer_1", "Layer 1")
+        },
+        test_manifest_layer("layer_2", "Layer 2"),
+        test_manifest_layer("layer_3", "Layer 3"),
+        test_manifest_layer("layer_4", "Layer 4"),
     ];
 
     let mut session = EffectcraftSession::with_fake_transport();

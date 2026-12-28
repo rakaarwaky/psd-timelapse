@@ -3,6 +3,25 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+/// Minimal typed scripting-manifest layer entry for unit tests.
+fn manifest_layer(id: &str, name: &str) -> psd_scripting::LayerManifest {
+    psd_scripting::LayerManifest {
+        id: id.to_owned(),
+        name: name.to_owned(),
+        bounds: psd_shared::taxonomy_common_vo::Rect2D::default(),
+        visible: true,
+        sequence_folder: String::new(),
+        animation_type: psd_shared::taxonomy_common_vo::AnimationTypeVO::None,
+        motion: String::new(),
+        source_direction: String::new(),
+        visible_range: (0, 0),
+        duration: 0.0,
+        clip_duration: 0.0,
+        blend_mode: "normal".to_owned(),
+        mask_texture_path: None,
+    }
+}
+
 #[test]
 fn psd_fit_transform_scales_and_centers_1500x1500_in_1080x1920() {
     use psd_shared::utility_common_canvas::fit_canvas;
@@ -85,15 +104,14 @@ fn session_drive_layer_mapping_resolves_every_three_d_layer_name() {
     use psd_compositor::capabilities_compositor_session_drive::build_session_drive_layer_mapping;
     use psd_compositor::utility_effectcraft_runner::clean_imported_layer_name;
     use psd_compositor::utility_effectcraft_runner::layer_manifest_key;
-    use serde_json::json;
 
     let raw_names = ["Layer 1/fixture-simple.psd", "Layer 2", "Layer 3"];
     let layer_ids = [11u32, 12, 13];
-    let manifest_layers: Vec<serde_json::Value> = vec![
-        json!({ "id": "layer_1", "name": "Layer 1" }),
-        json!({ "id": "layer_2", "name": "Layer 2" }),
-        json!({ "id": "layer_3", "name": "Layer 3" }),
-        json!({ "id": "unmapped", "name": "Unmapped" }),
+    let manifest_layers = vec![
+        manifest_layer("layer_1", "Layer 1"),
+        manifest_layer("layer_2", "Layer 2"),
+        manifest_layer("layer_3", "Layer 3"),
+        manifest_layer("unmapped", "Unmapped"),
     ];
     // Exercise the raw + cleaned + manifest-key binding paths only.
     let mapping = build_session_drive_layer_mapping(&raw_names, &layer_ids, &manifest_layers);
@@ -146,12 +164,11 @@ fn session_drive_layer_mapping_resolves_every_three_d_layer_name() {
 fn session_drive_layer_mapping_prefers_psd_ids_over_numbers_in_layer_names() {
     use psd_compositor::capabilities_compositor_session_drive::build_session_drive_layer_mapping;
     use psd_compositor::utility_effectcraft_runner::layer_manifest_key;
-    use serde_json::json;
 
     let manifest = [
-        json!({"id": "layer_1", "name": "grunge copy 3"}),
-        json!({"id": "layer_3", "name": "Pally right"}),
-        json!({"id": "layer_42", "name": "Layer 3"}),
+        manifest_layer("layer_1", "grunge copy 3"),
+        manifest_layer("layer_3", "Pally right"),
+        manifest_layer("layer_42", "Layer 3"),
     ];
     let raw_names = [
         "grunge copy 3/fixture-complex.psd",
@@ -406,10 +423,10 @@ fn bind_manifest_layer_by_name_matches_layer_or_raw_name_and_preserves_existing(
     use psd_compositor::utility_effectcraft_runner::bind_manifest_layer_by_name;
 
     let manifest_layers = vec![
-        serde_json::json!({ "id": "bg", "name": "Background" }),
-        serde_json::json!({ "id": "ink", "name": "Ink_01" }),
-        serde_json::json!({ "id": "", "name": "EmptyId" }),
-        serde_json::json!({ "id": "unmatched", "name": "Other" }),
+        manifest_layer("bg", "Background"),
+        manifest_layer("ink", "Ink_01"),
+        manifest_layer("", "EmptyId"),
+        manifest_layer("unmatched", "Other"),
     ];
     let mut mapping = HashMap::new();
     mapping.insert("ink".to_owned(), 99);

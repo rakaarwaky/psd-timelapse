@@ -20,6 +20,7 @@ use psd_animator::contract_animator_aggregate::AnimatorAggregate;
 use psd_animator::taxonomy_animator_request::AnimatorRequestVO;
 use psd_scripting::contract_scripting_aggregate::ScriptingAggregate;
 use psd_scripting::taxonomy_scripting_request::{ScriptingOperationVO, ScriptingRequestVO};
+use psd_scripting::taxonomy_scripting_vo::ScriptingManifest;
 use psd_shared::taxonomy_common_constant::{
     BRUSH_MANIFEST_FILE, CAMERA_MANIFEST_FILE, DRAG_MANIFEST_FILE, SCRIPTING_MANIFEST_FILE,
 };
@@ -35,7 +36,7 @@ use crate::contract_compositor_protocol::{
     ICompositorEffectcraftSessionProtocol, ICompositorProtocol,
 };
 use crate::taxonomy_compositor_constant::{
-    COMP_FPS, COMP_HEIGHT_F32, COMP_HEIGHT_PX, COMP_WIDTH_F32, COMP_WIDTH_PX, ECPROJ_FILE_NAME,
+    COMP_HEIGHT_F32, COMP_HEIGHT_PX, COMP_WIDTH_F32, COMP_WIDTH_PX, ECPROJ_FILE_NAME,
 };
 use crate::taxonomy_compositor_error::{
     CompositorDomainError, CompositorError, RunReservationError,
@@ -355,32 +356,28 @@ impl CompositorCapability {
                 scripting_manifest_path.display()
             ))
         })?;
-        let scripting_json: serde_json::Value =
+        let scripting_manifest: ScriptingManifest =
             serde_json::from_str(&scripting_raw).map_err(|e| {
                 CompositorDomainError::Validation(format!("invalid scripting manifest JSON: {e}"))
             })?;
 
-        let fps_f64 = scripting_json
-            .get("fps")
-            .and_then(|v| v.as_f64())
-            .filter(|f| *f > 0.0)
-            .unwrap_or(COMP_FPS);
-        let total_frames_u64 = scripting_json
-            .get("total_frames")
-            .and_then(|v| v.as_u64())
-            .filter(|n| *n > 0)
-            .unwrap_or(1);
+        let fps_f64 = scripting_manifest.fps;
+        if !fps_f64.is_finite() || fps_f64 <= 0.0 {
+            return Err(CompositorDomainError::Validation(format!(
+                "scripting manifest fps must be finite and positive, got {fps_f64}"
+            )));
+        }
+        let total_frames_u64 = scripting_manifest.total_frames;
+        if total_frames_u64 == 0 {
+            return Err(CompositorDomainError::Validation(
+                "scripting manifest total_frames must be positive".to_owned(),
+            ));
+        }
         let duration_sec = total_frames_u64 as f64 / fps_f64;
-        let manifest_layers = scripting_json
-            .get("layers")
-            .and_then(|v| v.as_array())
-            .cloned()
-            .unwrap_or_default();
-        let manifest_canvas = scripting_json.get("canvas").and_then(|canvas| {
-            let width = canvas.get("width").and_then(|v| v.as_f64())?;
-            let height = canvas.get("height").and_then(|v| v.as_f64())?;
-            Some((width, height))
-        });
+        let manifest_layers = scripting_manifest.layers;
+        let manifest_canvas = scripting_manifest
+            .canvas
+            .map(|canvas| (canvas.width, canvas.height));
 
         self.emit_progress(
             PipelineStage::Compositing,

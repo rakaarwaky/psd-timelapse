@@ -430,11 +430,11 @@ impl EffectcraftSession {
 
     /// Seed the fake importer from the manifest rather than fabricating bindings in the drive.
     #[cfg(any(test, feature = "fake"))]
-    pub(crate) fn configure_fake_layers(&mut self, layers: &[Value]) {
-        let names: Vec<&str> = layers
-            .iter()
-            .filter_map(|layer| layer.get("name").and_then(Value::as_str))
-            .collect();
+    pub(crate) fn configure_fake_layers(
+        &mut self,
+        layers: &[psd_scripting::taxonomy_scripting_vo::LayerManifest],
+    ) {
+        let names: Vec<&str> = layers.iter().map(|layer| layer.name.as_str()).collect();
         self.state
             .insert("manifest_layer_names".to_owned(), json!(names));
     }

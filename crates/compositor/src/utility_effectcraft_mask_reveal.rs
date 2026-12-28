@@ -12,9 +12,9 @@
 //! and the `capabilities_compositor_mask_reveal` capability can use it without
 //! creating a forbidden capability→utility import cycle (AES201/AES205).
 
+use psd_scripting::taxonomy_scripting_vo::LayerManifest;
 use psd_shared::taxonomy_common_constant::{BRUSH_MATTE_CROSS_SCALE, BRUSH_RING_CROSS_SCALE};
 use psd_shared::taxonomy_effectcraft_constant::BRUSH_REVEAL_NAME_PREFIX;
-use serde_json::Value;
 
 use crate::taxonomy_compositor_constant::BRUSH_REVEAL_CAP_LAG_RATIO;
 use crate::taxonomy_compositor_vo::{MotionKeyframeVO, RoundedRectRevealConfig, SweepAxis};
@@ -38,7 +38,7 @@ pub fn sweep_runs_forward(sweep_axis: &SweepAxis, motion_kfs: &[MotionKeyframeVO
 #[must_use]
 pub fn mask_reveal_config_for_layer(
     layer_id: &str,
-    manifest_layers: &[Value],
+    manifest_layers: &[LayerManifest],
     motion_kfs: &[MotionKeyframeVO],
     fps: f64,
     fit_transform: (f64, f64, f64),
@@ -55,7 +55,7 @@ pub fn mask_reveal_config_for_layer(
 
 pub(crate) fn mask_reveal_config_for_stroke(
     layer_id: &str,
-    manifest_layers: &[Value],
+    manifest_layers: &[LayerManifest],
     motion_kfs: &[MotionKeyframeVO],
     fps: f64,
     fit_transform: (f64, f64, f64),
@@ -65,8 +65,8 @@ pub(crate) fn mask_reveal_config_for_stroke(
     let offset_y = fit_transform.2;
     let bounds = manifest_layers
         .iter()
-        .find(|l| l.get("id").and_then(|v| v.as_str()) == Some(layer_id))
-        .and_then(|l| l.get("bounds"));
+        .find(|layer| layer.id == layer_id)
+        .map(|layer| layer.bounds);
     let offset_x = fit_transform.1;
     let (sweep_axis, cross_axis_size) = if let Some(stroke) = stroke {
         (
@@ -74,8 +74,8 @@ pub(crate) fn mask_reveal_config_for_stroke(
             stroke.diameter_psd * fit_scale * BRUSH_MATTE_CROSS_SCALE / BRUSH_RING_CROSS_SCALE,
         )
     } else if let Some(b) = bounds {
-        let w = b.get("width").and_then(|v| v.as_f64()).unwrap_or(0.0);
-        let h = b.get("height").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let w = b.width;
+        let h = b.height;
         let axis = if w >= h {
             SweepAxis::Horizontal
         } else {
@@ -101,55 +101,37 @@ pub(crate) fn mask_reveal_config_for_stroke(
     let forward = sweep_runs_forward(&sweep_axis, motion_kfs);
 
     let mut position_y_anchor = if let Some(b) = bounds {
-        let y = b.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0);
-        let h = b.get("height").and_then(|v| v.as_f64()).unwrap_or(0.0);
         if sweep_axis == SweepAxis::Horizontal {
             // Horizontal: capsule centered vertically on the layer.
-            (y + h / 2.0) * fit_scale + offset_y
+            (b.y + b.height / 2.0) * fit_scale + offset_y
         } else if forward {
             // Vertical forward: capsule pinned to the layer's top edge.
-            y * fit_scale + offset_y
+            b.y * fit_scale + offset_y
         } else {
             // Vertical reverse: capsule pinned to the layer's bottom edge.
-            (y + h) * fit_scale + offset_y
+            (b.y + b.height) * fit_scale + offset_y
         }
     } else {
         0.0
     };
     let mut position_x_anchor = if let Some(b) = bounds {
-        let x = b.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0);
-        let w = b.get("width").and_then(|v| v.as_f64()).unwrap_or(0.0);
         if sweep_axis == SweepAxis::Vertical {
             // Vertical: capsule centered horizontally on the layer.
-            (x + w / 2.0) * fit_scale + offset_x
+            (b.x + b.width / 2.0) * fit_scale + offset_x
         } else if forward {
             // Horizontal forward: capsule pinned to the layer's left edge.
-            x * fit_scale + offset_x
+            b.x * fit_scale + offset_x
         } else {
             // Horizontal reverse: capsule pinned to the layer's right edge.
-            (x + w) * fit_scale + offset_x
+            (b.x + b.width) * fit_scale + offset_x
         }
     } else {
         0.0
     };
     if let (Some(first), Some(last)) = (motion_kfs.first(), motion_kfs.last()) {
-        let (anchor, start, end, origin_key, length_key, offset) = match sweep_axis {
-            SweepAxis::Horizontal => (
-                &mut position_x_anchor,
-                first.x,
-                last.x,
-                "x",
-                "width",
-                offset_x,
-            ),
-            SweepAxis::Vertical => (
-                &mut position_y_anchor,
-                first.y,
-                last.y,
-                "y",
-                "height",
-                offset_y,
-            ),
+        let (anchor, start, end, offset) = match sweep_axis {
+            SweepAxis::Horizontal => (&mut position_x_anchor, first.x, last.x, offset_x),
+            SweepAxis::Vertical => (&mut position_y_anchor, first.y, last.y, offset_y),
         };
         let start = offset + start * fit_scale;
         let end = offset + end * fit_scale;
@@ -158,14 +140,10 @@ pub(crate) fn mask_reveal_config_for_stroke(
             *anchor = start;
         }
         if let Some(bounds) = bounds {
-            let origin = bounds
-                .get(origin_key)
-                .and_then(Value::as_f64)
-                .unwrap_or(0.0);
-            let length = bounds
-                .get(length_key)
-                .and_then(Value::as_f64)
-                .unwrap_or(0.0);
+            let (origin, length) = match sweep_axis {
+                SweepAxis::Horizontal => (bounds.x, bounds.width),
+                SweepAxis::Vertical => (bounds.y, bounds.height),
+            };
             let exit_edge = offset + (origin + if forward { length } else { 0.0 }) * fit_scale;
             // Inset the rounded cap inside the brush ring. For strokes with
             // less clearance, keep the design inside the capsule at the end.

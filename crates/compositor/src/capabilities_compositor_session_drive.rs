@@ -24,6 +24,7 @@ use crate::utility_effectcraft_runner::{
     bind_manifest_layer_by_name, clean_imported_layer_name, layer_manifest_key,
     parse_effectcraft_layer_id, session_comp_new_params, session_timing_params,
 };
+use psd_scripting::taxonomy_scripting_vo::LayerManifest;
 use psd_shared::taxonomy_effectcraft_constant::MAIN_COMP_ID;
 use psd_shared::utility_common_canvas::fit_canvas;
 
@@ -287,7 +288,7 @@ fn drive_phase_bind_layers(
     session: &mut dyn ICompositorEffectcraftSessionProtocol,
     cancel_check: &dyn Fn() -> Result<(), CompositorDomainError>,
     import: &PsdImport,
-    manifest_layers: &[Value],
+    manifest_layers: &[LayerManifest],
 ) -> Result<std::collections::HashMap<String, u32>, CompositorDomainError> {
     let mut layer_mapping: std::collections::HashMap<String, u32> =
         std::collections::HashMap::new();
@@ -336,21 +337,18 @@ fn drive_phase_bind_layers(
         // vs. raw / cleaned import name), not by canonical `id`, which is
         // `layer_<n>` in the scripting manifest and never the import name.
         // A non-Normal mode is applied; Normal is the default and skipped.
-        let manifest_blend_mode = manifest_layers.iter().find_map(|layer_value| {
-            let name = layer_value.get("name").and_then(|v| v.as_str())?;
-            if name == raw_name || name == layer_name.as_str() {
-                layer_value
-                    .get("blend_mode")
-                    .and_then(|v| v.as_str())
-                    .map(str::to_owned)
-            } else {
-                None
-            }
-        });
+        let manifest_blend_mode = manifest_layers
+            .iter()
+            .find(|layer| layer.name == raw_name.as_str() || layer.name == layer_name.as_str())
+            .map(|layer| layer.blend_mode_or_default().to_owned());
         if let Some(blend_mode) = manifest_blend_mode {
             // Parse through the shared VO so the snake_case → PascalCase
             // mapping lives in exactly one place (`BlendMode`).
-            let blend = psd_shared::BlendMode::from_str(&blend_mode).unwrap_or_default();
+            let blend = psd_shared::BlendMode::from_str(&blend_mode).map_err(|e| {
+                CompositorDomainError::Validation(format!(
+                    "invalid scripting manifest blend_mode '{blend_mode}': {e:?}"
+                ))
+            })?;
             let ec_mode = blend.effectcraft_name();
             if !matches!(blend, psd_shared::BlendMode::Normal) {
                 session.exec(
@@ -369,23 +367,16 @@ fn drive_phase_bind_layers(
 /// `[in_sec, out_sec]` for keyframe clamping.
 fn drive_phase_apply_layer_timings(
     session: &mut dyn ICompositorEffectcraftSessionProtocol,
-    manifest_layers: &[Value],
+    manifest_layers: &[LayerManifest],
     layer_mapping: &std::collections::HashMap<String, u32>,
     fps_f64: f64,
     duration_sec: f64,
 ) -> Result<std::collections::HashMap<String, (f64, f64)>, CompositorDomainError> {
     let mut layer_active_ranges: std::collections::HashMap<String, (f64, f64)> =
         std::collections::HashMap::new();
-    for layer_value in manifest_layers {
-        let layer_id = layer_value
-            .get("id")
-            .and_then(|v| v.as_str())
-            .unwrap_or_default();
-        let visible_range = layer_value.get("visible_range").and_then(|v| v.as_array());
-        let start_frame = visible_range
-            .and_then(|r| r.first())
-            .and_then(|v| v.as_u64())
-            .unwrap_or(0);
+    for layer in manifest_layers {
+        let layer_id = layer.id.as_str();
+        let start_frame = layer.visible_range.0;
         if let Some(ec_layer_id) = layer_mapping.get(layer_id) {
             let in_sec = start_frame as f64 / fps_f64;
             // Reveal layers stay visible until the comp ends, so the
@@ -408,7 +399,7 @@ struct KeyframePhaseParams<'a> {
     layer_active_ranges: &'a std::collections::HashMap<String, (f64, f64)>,
     drag_manifest_path: &'a std::path::Path,
     brush_manifest_path: &'a std::path::Path,
-    manifest_layers: &'a [Value],
+    manifest_layers: &'a [LayerManifest],
     fps_f64: f64,
     fit_transform: (f64, f64, f64),
 }
@@ -542,16 +533,12 @@ fn drive_phase_enable_three_d_layers(
 /// Record display names and the corresponding canonical manifest ID.
 fn bind_imported_layer(
     mapping: &mut std::collections::HashMap<String, u32>,
-    manifest_layers: &[Value],
+    manifest_layers: &[LayerManifest],
     raw_name: &str,
     layer_name: &str,
     layer_id: u32,
 ) {
-    let manifest_entry = |key: &str| {
-        manifest_layers
-            .iter()
-            .find(|layer| layer.get("id").and_then(Value::as_str) == Some(key))
-    };
+    let manifest_entry = |key: &str| manifest_layers.iter().find(|layer| layer.id == key);
     for name in [raw_name, layer_name] {
         if manifest_entry(name).is_none() {
             mapping.insert(name.to_owned(), layer_id);
@@ -560,10 +547,7 @@ fn bind_imported_layer(
     // A generated display name is only a fallback when the manifest has no
     // name for that ID. It must never claim a different named PSD layer's ID.
     if let Some(fallback) = layer_manifest_key(raw_name)
-        && manifest_entry(&fallback)
-            .and_then(|layer| layer.get("name"))
-            .and_then(Value::as_str)
-            .is_none_or(str::is_empty)
+        && manifest_entry(&fallback).is_none_or(|layer| layer.name.is_empty())
     {
         mapping.entry(fallback).or_insert(layer_id);
     }
@@ -577,7 +561,7 @@ fn bind_imported_layer(
 pub fn build_session_drive_layer_mapping(
     raw_names: &[&str],
     layer_ids: &[u32],
-    manifest_layers: &[Value],
+    manifest_layers: &[LayerManifest],
 ) -> std::collections::HashMap<String, u32> {
     debug_assert_eq!(
         raw_names.len(),

@@ -1,5 +1,35 @@
 //! Unit tests for mask reveal planning and rendering.
 
+/// Minimal typed scripting-manifest layer entry with explicit bounds.
+fn layer_with_bounds(
+    id: &str,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+) -> psd_scripting::LayerManifest {
+    psd_scripting::LayerManifest {
+        id: id.to_owned(),
+        name: id.to_owned(),
+        bounds: psd_shared::taxonomy_common_vo::Rect2D {
+            x,
+            y,
+            width,
+            height,
+        },
+        visible: true,
+        sequence_folder: String::new(),
+        animation_type: psd_shared::taxonomy_common_vo::AnimationTypeVO::None,
+        motion: String::new(),
+        source_direction: String::new(),
+        visible_range: (0, 0),
+        duration: 0.0,
+        clip_duration: 0.0,
+        blend_mode: "normal".to_owned(),
+        mask_texture_path: None,
+    }
+}
+
 #[test]
 fn mask_reveal_plan_derives_sweep_from_motion_keyframes_when_brush_kfs_empty() {
     use psd_compositor::capabilities_compositor_mask_reveal::build_mask_reveal_plan;
@@ -180,13 +210,12 @@ fn mask_reveal_plan_reverse_sweeps_grow_the_running_envelope() {
 fn mask_reveal_config_for_layer_picks_sweep_axis_from_bounds() {
     use psd_compositor::taxonomy_compositor_vo::{MotionKeyframeVO, SweepAxis};
     use psd_compositor::utility_effectcraft_mask_reveal::mask_reveal_config_for_layer;
-    use serde_json::json;
 
     let motion_kfs = vec![
         MotionKeyframeVO::new(0, 0.0, 0.0, 1.0),
         MotionKeyframeVO::new(30, 100.0, 0.0, 1.0),
     ];
-    let layers = vec![json!({"id": "layer_7", "bounds": {"width": 800.0, "height": 200.0}})];
+    let layers = vec![layer_with_bounds("layer_7", 0.0, 0.0, 800.0, 200.0)];
 
     // Wide bounds (w >= h): horizontal sweep, cross = h * scale * 1.2.
     let cfg =
@@ -198,14 +227,14 @@ fn mask_reveal_config_for_layer_picks_sweep_axis_from_bounds() {
     assert_eq!(cfg.fit_transform, (0.5, 10.0, 20.0));
 
     // Tall bounds (w < h): vertical sweep, cross = w * scale * 1.2.
-    let layers = vec![json!({"id": "layer_7", "bounds": {"width": 200.0, "height": 800.0}})];
+    let layers = vec![layer_with_bounds("layer_7", 0.0, 0.0, 200.0, 800.0)];
     let cfg =
         mask_reveal_config_for_layer("layer_7", &layers, &motion_kfs, 30.0, (0.5, 10.0, 20.0));
     assert_eq!(cfg.sweep_axis, SweepAxis::Vertical);
     assert!((cfg.cross_axis_size - 200.0 * 0.5 * 1.2).abs() < 1e-9);
 
     // Tiny designs retain their proportional brush diameter.
-    let layers = vec![json!({"id": "layer_7", "bounds": {"width": 1.0, "height": 2.0}})];
+    let layers = vec![layer_with_bounds("layer_7", 0.0, 0.0, 1.0, 2.0)];
     let cfg =
         mask_reveal_config_for_layer("layer_7", &layers, &motion_kfs, 30.0, (0.5, 10.0, 20.0));
     assert!((cfg.cross_axis_size - 0.6).abs() < 1e-9);
@@ -354,13 +383,9 @@ fn mask_reveal_config_covers_full_layer_height_for_horizontal_sweep() {
     // ever left un-revealed. The old bug pinned the capsule to the layer's *bottom*
     // edge, leaving the top ~53 comp-px permanently hidden.
     use psd_compositor::utility_effectcraft_mask_reveal::mask_reveal_config_for_layer;
-    use serde_json::json;
 
     let fit_transform = (0.72, 0.0, 420.0);
-    let layers = vec![json!({
-        "id": "layer_3",
-        "bounds": { "x": 707.0, "y": 243.0, "width": 287.0, "height": 124.0 }
-    })];
+    let layers = vec![layer_with_bounds("layer_3", 707.0, 243.0, 287.0, 124.0)];
     let cfg = mask_reveal_config_for_layer("layer_3", &layers, &[], 30.0, fit_transform);
 
     let layer_y0 = 243.0 * 0.72 + 420.0;
@@ -806,9 +831,7 @@ fn emitted_rounded_reveal_cap_fits_inside_brush_in_all_directions_and_transports
             } else {
                 (100.0, 300.0)
             };
-            let layers = [serde_json::json!({"id": "layer_1", "bounds": {
-                "x": 0.0, "y": 0.0, "width": width, "height": height
-            }})];
+            let layers = [layer_with_bounds("layer_1", 0.0, 0.0, width, height)];
             let fit = 2.0;
             let cfg =
                 mask_reveal_config_for_layer("layer_1", &layers, &motion, 30.0, (fit, 0.0, 0.0));

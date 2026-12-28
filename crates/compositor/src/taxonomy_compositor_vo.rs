@@ -6,8 +6,8 @@
 
 use std::path::{Path, PathBuf};
 
+use psd_scripting::taxonomy_scripting_vo::LayerManifest;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 pub use psd_animator::{
     BrushKeyframeVO, CameraFramingConfig, CameraTimeline, MotionKeyframeVO, ScreenSpaceTransform,
@@ -223,8 +223,8 @@ pub struct CompositedSceneVO {
     pub fps: f32,
     /// Output frame size in pixels.
     pub output_size: (u32, u32),
-    /// Scripting manifest layers.
-    pub manifest_layers: Vec<Value>,
+    /// Parsed scripting manifest layers.
+    pub manifest_layers: Vec<LayerManifest>,
     /// Document rect in float canvas units.
     pub doc_canvas_rect: CanvasRect,
     /// Native-scene to output transform.
@@ -266,8 +266,8 @@ pub struct BuildSceneVoParams {
     pub total_frames: u32,
     /// Frames per second.
     pub fps: f32,
-    /// Scripting manifest layers.
-    pub manifest_layers: Vec<serde_json::Value>,
+    /// Parsed scripting manifest layers.
+    pub manifest_layers: Vec<LayerManifest>,
 }
 
 /// Parameters for one persistent-session preparation run.
@@ -283,8 +283,8 @@ pub struct SessionPreparationParams<'a> {
     /// Total frame count (used to default a missing `visible_range` end
     /// to the last frame, mirroring the McpStdio timeline path).
     pub total_frames: u64,
-    /// Scripting manifest layer entries.
-    pub manifest_layers: &'a [serde_json::Value],
+    /// Parsed scripting manifest layer entries.
+    pub manifest_layers: &'a [LayerManifest],
     /// PSD document canvas size in pixels, if the scripting manifest
     /// carries one. Used as the fit-transform fallback when the imported
     /// composition exposes no width/height (the Fake transport, or a

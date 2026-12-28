@@ -11,6 +11,7 @@ mod s1_three_d_guard_warn {
     use psd_compositor::capabilities_compositor_session_drive::CapabilitiesCompositorEffectcraftSessionDrive;
     use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionDriveProtocol;
     use psd_compositor::taxonomy_compositor_vo::SessionPreparationParams;
+    use psd_scripting::LayerManifest;
     use serde_json::json;
     use std::sync::Mutex;
 
@@ -89,8 +90,21 @@ mod s1_three_d_guard_warn {
         .unwrap();
         let brush_manifest = dir.path().join("brush-manifest.json");
         let drag_manifest = dir.path().join("drag-manifest.json");
-        let manifest_layers: Vec<serde_json::Value> =
-            vec![json!({ "id": "layer_1", "name": "Layer 1" })];
+        let manifest_layers: Vec<LayerManifest> = vec![LayerManifest {
+            id: "layer_1".to_owned(),
+            name: "Layer 1".to_owned(),
+            bounds: psd_shared::taxonomy_common_vo::Rect2D::default(),
+            visible: true,
+            sequence_folder: String::new(),
+            animation_type: psd_shared::taxonomy_common_vo::AnimationTypeVO::None,
+            motion: String::new(),
+            source_direction: String::new(),
+            visible_range: (0, 0),
+            duration: 0.0,
+            clip_duration: 0.0,
+            blend_mode: "normal".to_owned(),
+            mask_texture_path: None,
+        }];
 
         let mut session =
             psd_compositor::capabilities_compositor_effectcraft_session::EffectcraftSession::with_fake_transport();
