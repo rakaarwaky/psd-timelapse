@@ -10,8 +10,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use psd_shared::taxonomy_xdg_paths_vo::XDGPaths;
 
-use crate::taxonomy_job_vo::{JobId, JobRunVO};
 use crate::taxonomy_job_entity::JobRegistry;
+use crate::taxonomy_job_vo::{JobId, JobRunVO};
 
 const JOB_REGISTRY_FILE: &str = "jobs.json";
 static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);

@@ -3,9 +3,9 @@
 //! Implements `IJobListProtocol` for the Job feature.
 
 use crate::contract_job_protocol::IJobListProtocol;
+use crate::taxonomy_job_entity::JobRegistry;
 use crate::taxonomy_job_error::JobError;
 use crate::taxonomy_job_vo::JobListItemVO;
-use crate::taxonomy_job_entity::JobRegistry;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 

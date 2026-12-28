@@ -18,9 +18,9 @@ use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{EffectcraftKeyframes, SessionPreparationParams};
 use crate::utility_effectcraft_runner::{
     bind_fake_manifest_layer_fallback, bind_manifest_layer_by_name, clamp_brush_keyframes,
-    clean_imported_layer_name, layer_manifest_key,
-    mask_reveal_config_for_stroke, parse_effectcraft_layer_id, session_apply_drag_manifest,
-    session_apply_ranged_brush_manifest, session_comp_new_params, session_timing_params,
+    clean_imported_layer_name, layer_manifest_key, mask_reveal_config_for_stroke,
+    parse_effectcraft_layer_id, session_apply_drag_manifest, session_apply_ranged_brush_manifest,
+    session_comp_new_params, session_timing_params,
 };
 use crate::utility_fit_transform::compute_psd_fit_transform;
 use psd_shared::taxonomy_effectcraft_constant::MAIN_COMP_ID;
@@ -233,8 +233,7 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
             if let Some(blend_mode) = manifest_blend_mode {
                 // Parse through the shared VO so the snake_case → PascalCase
                 // mapping lives in exactly one place (`BlendMode`).
-                let blend = psd_shared::BlendMode::from_str(&blend_mode)
-                    .unwrap_or_default();
+                let blend = psd_shared::BlendMode::from_str(&blend_mode).unwrap_or_default();
                 let ec_mode = blend.effectcraft_name();
                 if !matches!(blend, psd_shared::BlendMode::Normal) {
                     session.exec(

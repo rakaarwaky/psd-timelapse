@@ -227,8 +227,6 @@ pub fn keyframe_scalar_params(layer: u32, prop_path: &str, time: f64, value: f64
     json!({"layer": layer, "path": prop_path, "time": time, "value": value})
 }
 
-
-
 /// Clamps `time` into `[in_sec, out_sec]`. If the range is inverted
 /// (`in_sec >= out_sec`) or either bound is non-finite, returns `time`
 /// unchanged — a bad range never hides every key. The degenerate case logs

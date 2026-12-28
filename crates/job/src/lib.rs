@@ -43,6 +43,5 @@ pub use taxonomy_job_request::{JobRequest, JobRequestVO};
 pub use taxonomy_job_response::{JobResponse, JobResponseVO};
 pub use taxonomy_job_vo::{
     InputPathVO, JobConfigVO, JobDurationVO, JobErrorDetailVO, JobId, JobListItemVO,
-    JobOperationVO, JobProgressVO, JobRunVO, JobStageVO, JobStatusVO, OutputPathVO,
-    RenderFormatVO,
+    JobOperationVO, JobProgressVO, JobRunVO, JobStageVO, JobStatusVO, OutputPathVO, RenderFormatVO,
 };

@@ -350,17 +350,7 @@ impl Bounds {
 /// EffectCraft PascalCase `layer.setBlendMode` names, and round-trip
 /// parsing: `as_str`, `effectcraft_name`, and `FromStr` are the only
 /// places the strings are written.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    Default,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BlendMode {
     /// Standard alpha compositing.

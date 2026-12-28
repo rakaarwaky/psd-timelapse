@@ -11,8 +11,8 @@ use psd_shared::taxonomy_common_vo::Uuid as SharedUuid;
 use std::sync::Mutex;
 
 use crate::taxonomy_job_vo::{
-    InputPathVO, JobConfigVO, JobErrorDetailVO, JobId, JobListItemVO, JobProgressVO,
-    JobRunVO, JobStatusVO, OutputPathVO,
+    InputPathVO, JobConfigVO, JobErrorDetailVO, JobId, JobListItemVO, JobProgressVO, JobRunVO,
+    JobStatusVO, OutputPathVO,
 };
 
 /// A Job entity: the central domain object representing a single job execution.
