@@ -195,6 +195,32 @@ fn session_drive_layer_mapping_resolves_every_three_d_layer_name() {
 }
 
 #[test]
+fn session_drive_layer_mapping_prefers_psd_ids_over_numbers_in_layer_names() {
+    use psd_compositor::capabilities_compositor_session_drive::build_session_drive_layer_mapping;
+    use psd_compositor::utility_effectcraft_runner::layer_manifest_key;
+    use serde_json::json;
+
+    let manifest = [
+        json!({"id": "layer_1", "name": "grunge copy 3"}),
+        json!({"id": "layer_3", "name": "Pally right"}),
+        json!({"id": "layer_42", "name": "Layer 3"}),
+    ];
+    let raw_names = [
+        "grunge copy 3/fixture-complex.psd",
+        "Pally right/fixture-complex.psd",
+        "Layer 3/fixture-complex.psd",
+    ];
+    assert!(layer_manifest_key(raw_names[0]).is_empty());
+    let layer_ids = [11, 13, 42];
+
+    let mapping = build_session_drive_layer_mapping(&raw_names, &layer_ids, &manifest, false);
+    assert_eq!(mapping.get("layer_1"), Some(&11));
+    assert_eq!(mapping.get("layer_3"), Some(&13));
+    assert_eq!(mapping.get("layer_42"), Some(&42));
+    assert_eq!(mapping.get("Layer 3"), Some(&42));
+}
+
+#[test]
 fn parse_effectcraft_layer_id_handles_flat_and_wrapped_shapes() {
     use psd_compositor::utility_effectcraft_runner::parse_effectcraft_layer_id;
 

@@ -191,20 +191,13 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
                 layer_id,
                 |cmd, params| session.exec(cmd, params),
             )?;
-            // keep in sync with build_session_drive_layer_mapping below.
             let raw_name = &psd_layer_names[i];
             let layer_name = clean_imported_layer_name(raw_name);
             session.exec(
                 "layer.rename",
                 json!({"layer": layer_id, "name": layer_name}),
             )?;
-            layer_mapping.insert(raw_name.clone(), layer_id);
-            layer_mapping.insert(layer_name.clone(), layer_id);
-            let manifest_key = layer_manifest_key(raw_name);
-            if !manifest_key.is_empty() {
-                layer_mapping.insert(manifest_key, layer_id);
-            }
-            bind_manifest_layer_by_name(
+            bind_imported_layer(
                 &mut layer_mapping,
                 manifest_layers,
                 raw_name,
@@ -407,13 +400,39 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
 
 // ─── Block 3: Module Helpers ─────────────────────────────────────────────────
 
-/// Test support, not API. Builds the session-drive `layer_mapping`
-/// (raw + cleaned + manifest-key + name bindings) for the DF-001b
-/// regression test. Mirrors the per-layer keying in
-/// `drive_session_preparation`'s drive loop; keep both in sync when
-/// keying changes. The capsule-name binding lives inline in that loop,
-/// not here; the fake-transport fallback is applied by this function
-/// when `bind_fake_fallback` is true.
+/// Record display names and the corresponding canonical manifest ID.
+fn bind_imported_layer(
+    mapping: &mut std::collections::HashMap<String, u32>,
+    manifest_layers: &[Value],
+    raw_name: &str,
+    layer_name: &str,
+    layer_id: u32,
+) {
+    let manifest_entry = |key: &str| {
+        manifest_layers
+            .iter()
+            .find(|layer| layer.get("id").and_then(Value::as_str) == Some(key))
+    };
+    for name in [raw_name, layer_name] {
+        if manifest_entry(name).is_none() {
+            mapping.insert(name.to_owned(), layer_id);
+        }
+    }
+    let fallback = layer_manifest_key(raw_name);
+    // A generated display name is only a fallback when the manifest has no
+    // name for that ID. It must never claim a different named PSD layer's ID.
+    if !fallback.is_empty()
+        && manifest_entry(&fallback)
+            .and_then(|layer| layer.get("name"))
+            .and_then(Value::as_str)
+            .is_none_or(str::is_empty)
+    {
+        mapping.entry(fallback).or_insert(layer_id);
+    }
+    bind_manifest_layer_by_name(mapping, manifest_layers, raw_name, layer_name, layer_id);
+}
+
+/// Build the session's layer mapping for tests with optional fake bindings.
 ///
 /// `raw_names` and `layer_ids` must be the same length; a mismatch
 /// panics in debug builds.
@@ -433,13 +452,7 @@ pub fn build_session_drive_layer_mapping(
     for (i, raw_name) in raw_names.iter().enumerate() {
         let layer_id = layer_ids[i];
         let layer_name = clean_imported_layer_name(raw_name);
-        layer_mapping.insert((*raw_name).to_owned(), layer_id);
-        layer_mapping.insert(layer_name.clone(), layer_id);
-        let manifest_key = layer_manifest_key(raw_name);
-        if !manifest_key.is_empty() {
-            layer_mapping.insert(manifest_key, layer_id);
-        }
-        bind_manifest_layer_by_name(
+        bind_imported_layer(
             &mut layer_mapping,
             manifest_layers,
             raw_name,

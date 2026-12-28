@@ -89,8 +89,8 @@ pub fn clean_imported_layer_name(name: &str) -> String {
 pub fn layer_manifest_key(name: &str) -> String {
     let base = clean_imported_layer_name(name);
     let Some(num) = base
-        .rsplit_once(' ')
-        .and_then(|(_, rest)| rest.parse::<usize>().ok())
+        .strip_prefix("Layer ")
+        .and_then(|rest| rest.parse::<usize>().ok())
     else {
         return String::new();
     };
