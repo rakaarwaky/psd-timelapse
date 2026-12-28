@@ -1,7 +1,7 @@
 //! Unit tests for drag manifest application.
 
 use std::collections::HashMap;
-#[path = "common/recording_session.rs"]
+#[path = "fixture_recording_session.rs"]
 pub mod recording_session;
 
 use recording_session::RecordingSession;

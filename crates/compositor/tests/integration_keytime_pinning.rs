@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 /// engine-side; the writer must send seconds).
 pub const TICKS_PER_SECOND: u64 = 254_016_000_000;
 
-#[path = "common/recording_session.rs"]
+#[path = "fixture_recording_session.rs"]
 pub mod recording_session;
 
 use recording_session::RecordingSession;

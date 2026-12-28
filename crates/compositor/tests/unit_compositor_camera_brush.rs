@@ -1,6 +1,6 @@
 //! Unit tests for camera and brush manifest capabilities.
 
-#[path = "common/recording_session.rs"]
+#[path = "fixture_recording_session.rs"]
 pub mod recording_session;
 
 use recording_session::RecordingSession;
