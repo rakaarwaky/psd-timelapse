@@ -266,7 +266,11 @@ impl FrameRate {
     #[must_use]
     pub fn new(fps: f64) -> Self {
         Self {
-            fps: if fps > 0.0 { fps } else { crate::taxonomy_common_constant::DEFAULT_FRAME_RATE },
+            fps: if fps > 0.0 {
+                fps
+            } else {
+                crate::taxonomy_common_constant::DEFAULT_FRAME_RATE
+            },
         }
     }
 }

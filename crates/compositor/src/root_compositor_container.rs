@@ -45,6 +45,16 @@ impl CompositorContainer {
         self.orchestrator.as_ref()
     }
 
+    /// Swap in a `Fake`-transport EffectCraft session so the persistent
+    /// preparation path runs in-memory with no `effectcraft-cli` on PATH.
+    /// Call before `with_aggregates`; the session is moved into the wired
+    /// `CompositorCapability`.
+    #[must_use]
+    pub fn with_fake_transport(mut self) -> Self {
+        self.effectcraft_session = EffectcraftSession::with_fake_transport();
+        self
+    }
+
     /// Inject the upstream scripting and animator aggregates and build the
     /// wired `CompositorOrchestrator`. Must be called before `orchestrator()`
     /// returns a value.
@@ -94,16 +104,15 @@ impl CompositorContainer {
 
     /// Build a `CompositorDependencies` for direct injection (testing).
     ///
-    /// # Panics
-    ///
-    /// Panics only if `self` were mutable-taken twice; `&self` borrow keeps a
-    /// fresh clone of the session.
+    /// Consumes the container (a clone of the wired session state is
+    /// embedded in the returned dependencies); call at most once.
     #[must_use]
-    pub fn dependencies(
-        &self,
+    pub fn into_dependencies(
+        mut self,
         scripting: Arc<dyn psd_scripting::contract_scripting_aggregate::ScriptingAggregate>,
         animator: Arc<dyn psd_animator::contract_animator_aggregate::AnimatorAggregate>,
     ) -> CompositorDependencies {
+        let session = std::mem::take(&mut self.effectcraft_session);
         CompositorDependencies {
             capability: Arc::new(
                 CompositorCapability::new(
@@ -114,7 +123,7 @@ impl CompositorContainer {
                         ec_mask_reveal: Arc::clone(&self.effectcraft_mask_reveal),
                     },
                 )
-                .with_session(self.effectcraft_session.clone()),
+                .with_session(session),
             ),
         }
     }

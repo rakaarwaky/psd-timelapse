@@ -53,16 +53,6 @@ pub trait ICompositorProtocol: Send + Sync {
 // and persists the same `.ecproj` because every `effectcraft-cli exec` runs as
 // a fresh process.
 
-
-
-
-
-
-
-
-
-
-
 /// Persistent EffectCraft session seam.
 ///
 /// Signature types are taxonomy-only (`EffectcraftTransportConfig` VO,

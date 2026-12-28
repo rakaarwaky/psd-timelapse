@@ -331,7 +331,8 @@ fn debug_render(input_path: &str, frame: u32) -> i32 {
         out_path.display()
     );
 
-    let mut cmd = std::process::Command::new(psd_compositor::utility_effectcraft_spawn::EFFECTCRAFT_CLI);
+    let mut cmd =
+        std::process::Command::new(psd_compositor::utility_effectcraft_spawn::EFFECTCRAFT_CLI);
     cmd.arg("--project").arg(&ecproj_path);
     cmd.arg("render-frame");
     cmd.arg("--frame").arg(frame.to_string());
