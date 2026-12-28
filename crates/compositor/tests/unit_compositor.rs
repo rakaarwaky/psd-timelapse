@@ -341,6 +341,10 @@ impl RecordingSession {
 impl psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol
     for RecordingSession
 {
+    fn is_fake(&self) -> bool {
+        false
+    }
+
     fn connect(
         &mut self,
         _: psd_shared::EffectcraftTransportConfig,
@@ -2249,6 +2253,9 @@ fn session_apply_drag_manifest_imports_cursor_and_animates_position_and_opacity(
         calls: Vec<(String, Value)>,
     }
     impl ICompositorEffectcraftSessionProtocol for RecordingDragSession {
+        fn is_fake(&self) -> bool {
+            false
+        }
         fn connect(&mut self, _: EffectcraftTransportConfig) -> Result<(), CompositorDomainError> {
             Ok(())
         }
@@ -2418,6 +2425,9 @@ fn session_apply_drag_manifest_handles_missing_empty_and_coalesced_windows() {
         calls: Vec<(String, Value)>,
     }
     impl ICompositorEffectcraftSessionProtocol for RecordingDragSession {
+        fn is_fake(&self) -> bool {
+            false
+        }
         fn connect(&mut self, _: EffectcraftTransportConfig) -> Result<(), CompositorDomainError> {
             Ok(())
         }
@@ -2564,6 +2574,9 @@ fn session_apply_drag_manifest_validates_strictly_and_propagates_errors() {
         cursor_id: Result<String, String>,
     }
     impl ICompositorEffectcraftSessionProtocol for ConfigurableSession {
+        fn is_fake(&self) -> bool {
+            false
+        }
         fn connect(&mut self, _: EffectcraftTransportConfig) -> Result<(), CompositorDomainError> {
             Ok(())
         }

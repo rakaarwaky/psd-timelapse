@@ -345,8 +345,22 @@ impl Bounds {
 }
 
 /// Photoshop layer blend modes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+///
+/// Single source of truth for the snake_case manifest names, the
+/// EffectCraft PascalCase `layer.setBlendMode` names, and round-trip
+/// parsing: `as_str`, `effectcraft_name`, and `FromStr` are the only
+/// places the strings are written.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    Default,
+    Serialize,
+    Deserialize,
+)]
 pub enum BlendMode {
     /// Standard alpha compositing.
     #[default]
@@ -418,6 +432,37 @@ impl BlendMode {
             Self::Luminosity => "luminosity",
         }
     }
+
+    /// Return the EffectCraft `layer.setBlendMode` name (PascalCase,
+    /// e.g. `ColorBurn`).
+    ///
+    /// This is the single home for the snake_case → PascalCase mapping;
+    /// the compositor no longer re-derives it from the manifest string.
+    #[must_use]
+    pub const fn effectcraft_name(&self) -> &'static str {
+        match self {
+            Self::Normal => "Normal",
+            Self::Dissolve => "Dissolve",
+            Self::Darken => "Darken",
+            Self::Multiply => "Multiply",
+            Self::ColorBurn => "ColorBurn",
+            Self::LinearBurn => "LinearBurn",
+            Self::Lighten => "Lighten",
+            Self::Screen => "Screen",
+            Self::ColorDodge => "ColorDodge",
+            Self::LinearDodge => "LinearDodge",
+            Self::Overlay => "Overlay",
+            Self::SoftLight => "SoftLight",
+            Self::HardLight => "HardLight",
+            Self::VividLight => "VividLight",
+            Self::Difference => "Difference",
+            Self::Exclusion => "Exclusion",
+            Self::Hue => "Hue",
+            Self::Saturation => "Saturation",
+            Self::Color => "Color",
+            Self::Luminosity => "Luminosity",
+        }
+    }
 }
 
 impl fmt::Display for BlendMode {
@@ -426,33 +471,42 @@ impl fmt::Display for BlendMode {
     }
 }
 
+/// `BlendMode` parse error.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BlendModeParseError(pub String);
+
 impl FromStr for BlendMode {
-    type Err = String;
+    type Err = BlendModeParseError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "normal" => Ok(Self::Normal),
-            "dissolve" => Ok(Self::Dissolve),
-            "darken" => Ok(Self::Darken),
-            "multiply" => Ok(Self::Multiply),
-            "color_burn" => Ok(Self::ColorBurn),
-            "linear_burn" => Ok(Self::LinearBurn),
-            "lighten" => Ok(Self::Lighten),
-            "screen" => Ok(Self::Screen),
-            "color_dodge" => Ok(Self::ColorDodge),
-            "linear_dodge" => Ok(Self::LinearDodge),
-            "overlay" => Ok(Self::Overlay),
-            "soft_light" => Ok(Self::SoftLight),
-            "hard_light" => Ok(Self::HardLight),
-            "vivid_light" => Ok(Self::VividLight),
-            "difference" => Ok(Self::Difference),
-            "exclusion" => Ok(Self::Exclusion),
-            "hue" => Ok(Self::Hue),
-            "saturation" => Ok(Self::Saturation),
-            "color" => Ok(Self::Color),
-            "luminosity" => Ok(Self::Luminosity),
-            other => Err(format!("unknown blend mode: {other}")),
-        }
+        let normalized = s.trim().to_ascii_lowercase();
+        // Accept both the snake_case manifest form and the EffectCraft
+        // PascalCase form, collapsing `_` so `color_burn` and `ColorBurn`
+        // both resolve to the same variant.
+        let compact = normalized.replace('_', "");
+        Ok(match compact.as_str() {
+            "normal" => Self::Normal,
+            "dissolve" => Self::Dissolve,
+            "darken" => Self::Darken,
+            "multiply" => Self::Multiply,
+            "colorburn" => Self::ColorBurn,
+            "linearburn" => Self::LinearBurn,
+            "lighten" => Self::Lighten,
+            "screen" => Self::Screen,
+            "colordodge" => Self::ColorDodge,
+            "lineardodge" => Self::LinearDodge,
+            "overlay" => Self::Overlay,
+            "softlight" => Self::SoftLight,
+            "hardlight" => Self::HardLight,
+            "vividlight" => Self::VividLight,
+            "difference" => Self::Difference,
+            "exclusion" => Self::Exclusion,
+            "hue" => Self::Hue,
+            "saturation" => Self::Saturation,
+            "color" => Self::Color,
+            "luminosity" => Self::Luminosity,
+            other => return Err(BlendModeParseError(other.to_owned())),
+        })
     }
 }
 
