@@ -374,15 +374,9 @@ fn camera_tracks_rendered_brush_and_drag_segments() {
                 .expect("frame transform")
                 .camera_position;
             let t = (frame - start) as f32 / (end - start) as f32;
-            let dx: f32 = (to.0 - from.0) * t;
-            let dy: f32 = (to.1 - from.1) * t;
-            let factor = if start == 156 {
-                (200.0 / dx.hypot(dy).max(200.0)).min(1.0)
-            } else {
-                1.0
-            };
-            let x = (from.0 + dx * factor - 750.0) * 0.72;
-            let y = (from.1 + dy * factor - 750.0) * 0.72;
+            let camera_t = if start == 156 { t.max(0.6) } else { t };
+            let x = (from.0 + (to.0 - from.0) * camera_t - 750.0) * 0.72;
+            let y = (from.1 + (to.1 - from.1) * camera_t - 750.0) * 0.72;
             for actual in [position, sampled] {
                 assert!((actual.x - x).abs() < 0.001, "frame {frame}: {actual:?}");
                 assert!((actual.y - y).abs() < 0.001, "frame {frame}: {actual:?}");
@@ -405,6 +399,81 @@ fn camera_tracks_rendered_brush_and_drag_segments() {
         position_at(246).z,
         "start the outro after drag motion"
     );
+}
+
+#[test]
+fn drag_camera_waits_at_forty_percent_then_follows_to_destination() {
+    // These are PSD coordinates: y=100 -> 0 must wait at 40, then
+    // follow y=20 and finally y=0. Exercise both travel directions and
+    // the exact sparse camera track sent to the compositor.
+    for (from, to) in [(100.0_f32, 0.0_f32), (0.0, 100.0)] {
+        let mut manifest = test_manifest_with_total(
+            vec![test_layer(
+                "drag",
+                "drag",
+                Rect2D {
+                    x: 0.0,
+                    y: 0.0,
+                    width: 100.0,
+                    height: 100.0,
+                },
+                (10, 110),
+            )],
+            200,
+        );
+        manifest.canvas = Some(CanvasVO {
+            width: 1500.0,
+            height: 1500.0,
+        });
+        let mut drag = layer_vo("drag", "drag", Vec::new());
+        drag.drag_keyframes = vec![
+            DragKeyframeVO::new(10, 50.0, from.into()),
+            DragKeyframeVO::new(110, 50.0, to.into()),
+        ];
+        let entries = HashMap::from([("drag".to_owned(), drag)]);
+        let cap = CapabilitiesCameraProjection;
+        let build = cap.compute_build(&manifest, &entries).unwrap();
+        let layers = manifest_to_json_layers(&manifest);
+        let json = entries
+            .iter()
+            .map(|(id, layer)| (id.clone(), serde_json::to_value(layer).unwrap()))
+            .collect();
+        let keys = &build.camera_transform_keyframes;
+        assert!(
+            keys.iter().any(|k| k.frame_index == 70),
+            "wait/follow boundary must be exported"
+        );
+        for (frame, expected) in [
+            (10, to + (from - to) * 0.4),
+            (40, to + (from - to) * 0.4),
+            (70, to + (from - to) * 0.4),
+            (90, to + (from - to) * 0.2),
+            (110, to),
+        ] {
+            let before = keys.iter().rev().find(|k| k.frame_index <= frame).unwrap();
+            let after = keys.iter().find(|k| k.frame_index >= frame).unwrap();
+            let emitted = psd_animator::CameraTransformKeyframe::lerp_between(before, after, frame)
+                .camera_position;
+            let sampled = cap
+                .compute_frame_camera_transform(
+                    &layers,
+                    &HashMap::new(),
+                    &json,
+                    frame,
+                    &build.framing,
+                    Some(&build.camera_timeline),
+                )
+                .unwrap()
+                .camera_position;
+            let expected_y = (expected - 750.0) * 0.72;
+            for actual in [emitted, sampled] {
+                assert!(
+                    (actual.y - expected_y).abs() < 0.001,
+                    "frame {frame}, expected {expected_y}, actual {actual:?}"
+                );
+            }
+        }
+    }
 }
 
 #[test]

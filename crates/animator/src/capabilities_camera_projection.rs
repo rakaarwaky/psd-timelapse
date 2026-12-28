@@ -28,7 +28,7 @@ use crate::taxonomy_animator_constant::{
     CAMERA_ZOOM_BASE, CAMERA_ZOOM_MAX, CAMERA_ZOOM_MIN, CAMERA_ZOOM_REL_SIZE_REF,
     CAMERA_ZOOM_REL_SIZE_SPAN, CANONICAL_ANIMATOR_HEIGHT, CANONICAL_ANIMATOR_WIDTH,
     CANVAS_CENTER_X, CANVAS_CENTER_Y, DEFAULT_CAMERA_DISTANCE, DEFAULT_FOCAL_LENGTH,
-    DRAG_CAMERA_MAX_TRAVEL, OUTRO_CAMERA_DRIFT_MAX, OUTRO_CAMERA_RESIDUAL_ZOOM,
+    DRAG_CAMERA_FOLLOW_FRACTION, OUTRO_CAMERA_DRIFT_MAX, OUTRO_CAMERA_RESIDUAL_ZOOM,
     OUTRO_CAMERA_SETTLE_FRAMES, OUTRO_DRIFT_FALLBACK_RATIO_X, OUTRO_DRIFT_FALLBACK_RATIO_Y,
     OUTRO_DRIFT_GAIN_X, OUTRO_DRIFT_GAIN_Y, SENSOR_HEIGHT_MM, SPRING_RESPONSE,
     TRANSITION_EXTRA_FRAMES, TRANSITION_FRAME_SPAN,
@@ -377,17 +377,17 @@ fn camera_target_for_layer(
         };
         let start_x = as_float(first.get("x"), center_x);
         let start_y = as_float(first.get("y"), center_y);
-        center_x = start_x + (as_float(last.get("x"), start_x) - start_x) * progress;
-        center_y = start_y + (as_float(last.get("y"), start_y) - start_y) * progress;
-        if anim_type == "drag" {
-            let dx = center_x - start_x;
-            let dy = center_y - start_y;
-            let distance = dx.hypot(dy);
-            if distance > DRAG_CAMERA_MAX_TRAVEL {
-                center_x = start_x + dx * DRAG_CAMERA_MAX_TRAVEL / distance;
-                center_y = start_y + dy * DRAG_CAMERA_MAX_TRAVEL / distance;
-            }
-        }
+        let end_x = as_float(last.get("x"), start_x);
+        let end_y = as_float(last.get("y"), start_y);
+        // The camera waits at 40% of the path from the destination until
+        // the dragged layer reaches it, then follows the remaining path.
+        let camera_progress = if anim_type == "drag" {
+            progress.max(1.0 - DRAG_CAMERA_FOLLOW_FRACTION)
+        } else {
+            progress
+        };
+        center_x = start_x + (end_x - start_x) * camera_progress;
+        center_y = start_y + (end_y - start_y) * camera_progress;
     }
 
     let diag = layer_w.hypot(layer_h);
@@ -504,14 +504,9 @@ fn sparse_target_frames(
             let (motion_start, motion_end) = motion_frames(first, last, start);
             frames.extend([motion_start, motion_end]);
             if animation_type_of(&manifest_layers[idx]) == "drag" {
-                let dx = as_float(last.get("x"), 0.0) - as_float(first.get("x"), 0.0);
-                let dy = as_float(last.get("y"), 0.0) - as_float(first.get("y"), 0.0);
-                let distance = dx.hypot(dy);
-                if distance > DRAG_CAMERA_MAX_TRAVEL {
-                    let crossing = motion_start as f32
-                        + (motion_end - motion_start) as f32 * DRAG_CAMERA_MAX_TRAVEL / distance;
-                    frames.extend([crossing.floor() as usize, crossing.ceil() as usize]);
-                }
+                let crossing = motion_start as f32
+                    + (motion_end - motion_start) as f32 * (1.0 - DRAG_CAMERA_FOLLOW_FRACTION);
+                frames.extend([crossing.floor() as usize, crossing.ceil() as usize]);
             }
         }
         if i == 0 {
