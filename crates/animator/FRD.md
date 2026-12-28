@@ -85,7 +85,7 @@ The orchestrator delegates read and write verbs to the manifest writer capabilit
 - Wobble amplitude is `max(width, height) * BRUSH_WOBBLE_RATIO`, shaped by a sine envelope so it is zero at both sweep endpoints and strongest mid-stroke.
 - Brush size grows with reveal progress and pulses once with the wobble envelope; reveal opacity is constant full.
 - A lead-in frame holds the layer at rest one frame before the reveal starts when the reveal starts past frame 0.
-- The brush-manifest build includes one entry per layer that carries motion keyframes, in the `brush_layers` JSON shape; no participating layers yields an empty build (nothing to write).
+- The brush manifest includes only brush layers with motion keyframes under `brush_layers`. Each entry carries the first and last motion keyframes, layer identity, direction, opacity, position, and brush scale.
 
 #### Edge Cases
 
@@ -131,7 +131,7 @@ The orchestrator delegates read and write verbs to the manifest writer capabilit
 - Travel follows a minimum-jerk quintic; the final settle portion rides one positive sine lobe that starts and ends exactly at the destination.
 - A lead-in frame holds the layer at its off-screen source point one frame before the drag starts when the reveal starts past frame 0.
 - Invalid bounds are sanitized to finite, minimum-dimension coordinates and the path degrades to the linear form — no error is raised.
-- The drag-manifest build includes one entry per layer that carries drag keyframes, in the `drag_layers` JSON shape (including each layer's `source_direction`); no participating layers yields an empty build.
+- The drag manifest includes only drag layers with drag keyframes under `drag_layers`. Each entry carries the first and last drag keyframes, layer identity, direction, opacity, position, and scale.
 
 #### Edge Cases
 
@@ -172,12 +172,12 @@ The orchestrator delegates read and write verbs to the manifest writer capabilit
 
 #### Business Logic
 
-- Scene size and origin are the bounding box of all layer bounds; an empty layer set yields a 1×1 scene at the origin.
+- Scene size and origin use the PSD canvas when its dimensions are valid. Otherwise, the scene uses the bounding box of layer bounds, or a 1×1 scene at the origin when no layers exist.
 - Framing fits the PSD canvas into the 1080×1920 composition using the same centered scale as the compositor. Zoom is clamped to `[CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX]`.
 - Camera keyframes are sampled at timeline boundaries and at the first and last rendered motion frames of every brush or drag layer. The camera follows the same linear path as the compositor between these motion keys.
 - Frames before the first animated layer blend from the stationary camera into the intro zoom; animated frames track the active layer. Cross-layer blends use the available hold, and the outro starts after the final motion key.
-- Brush layers are tracked through their motion keyframes; drag layers are tracked from the source-edge focus toward the layer center following reveal progress.
-- The 3D-layer whitelist includes every manifest layer plus a brush-reveal capsule shape (`BrushReveal_{layer_id}`) for each layer that carries motion — the single authoritative source for 3D enablement.
+- Brush and drag targets interpolate between the same endpoint positions and frame times emitted in their sidecar manifests. The start time is clamped to the layer’s first visible frame.
+- The 3D-layer whitelist includes every manifest layer plus a brush-reveal capsule shape (`BrushReveal_{layer_id}`) for each brush layer that carries motion — the single authoritative source for 3D enablement.
 - Equal inputs produce byte-for-byte equivalent serialized camera builds.
 
 #### Edge Cases
@@ -222,7 +222,7 @@ The orchestrator delegates read and write verbs to the manifest writer capabilit
 
 - The scripting manifest read validates the root object and every field: `total_frames` (u64), `fps` and `duration_seconds` (numeric), optional `psd_path`, a `layers` array of fully typed layer entries, and an optional `canvas` object.
 - Each layer entry requires `bounds` (x, y, width, height), a two-element `visible_range` of u64, `id`, `name`, `sequence_folder`, `animation_type`, `motion`, `source_direction`, `duration`, and `clip_duration`; `blend_mode` defaults to `"normal"` and `mask_texture_path` is optional.
-- The camera manifest serializes `camera_keyframes` in a fixed field order (`frame`, `camera_timeline` phase label, `position`) plus the `three_d_layers` whitelist; each entry carries only the null object position (x/y/z) — no zoom, point of interest, or orientation. A keyframe whose timeline is absent carries no phase label.
+- The camera manifest serializes `camera_keyframes` in a fixed field order (`frame`, `camera_timeline` phase label, `position`) plus the `three_d_layers` whitelist; each entry carries only the null object position (x/y/z). The serialized z is the negation of the computed camera distance. A keyframe whose timeline is absent carries no phase label.
 - The brush and drag sidecar manifests serialize the pre-built entry payloads under `brush_layers` / `drag_layers` root keys.
 - Output path resolution: an explicit file path renames the `animator-manifest` stem to the sidecar stem; a directory path appends `{stem}-{psd_stem}.json` (timestamp when no PSD stem is known); no path falls back to the XDG per-run manifest directory or the shared manifest directory with a timestamped file name.
 - Parent directories are created as needed before each write.

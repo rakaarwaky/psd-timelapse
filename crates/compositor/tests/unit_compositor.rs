@@ -529,6 +529,10 @@ fn camera_capability_applies_null_position_only() {
         .find(|(cmd, _)| cmd == "layer.timing")
         .expect("camera preroll");
     assert_eq!(timing.1, json!({"layers": [7], "in": -1.0 / 30.0}));
+    assert!(session.calls.iter().any(|(cmd, params)| {
+        cmd == "prop.set"
+            && *params == json!({"layer": 7, "path": "cameraOptions/zoom", "value": 3000.0})
+    }));
 
     // Position keyframes are applied to the null layer only.
     let find = |path: &str| {

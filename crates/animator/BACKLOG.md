@@ -54,10 +54,10 @@ In Progress: None. Blocked: None.
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | `CapabilitiesCameraProjection` implements `ICameraProjectionProtocol` (`build_camera_manifest`, `compute_frame_camera_transform`): scene-bounds framing on the canonical 1920×1080 output, sparse target-frame sampling, intro/hold/track/transition/outro camera state math, populated `CameraTimeline`, and the authoritative 3D-layer whitelist. Verified at `f8c284c9` with `cargo test -p psd-animator`. |
+| Done | `CapabilitiesCameraProjection` implements `ICameraProjectionProtocol` (`build_camera_manifest`, `compute_frame_camera_transform`): PSD-canvas framing on the 1080×1920 output, motion-endpoint sampling, synchronized brush/drag tracking, intro/hold/transition/outro camera state math, populated `CameraTimeline`, and the 3D-layer whitelist. Verified with `cargo test -p psd-animator`. |
 | In Progress | None |
 | Risk | None |
-| Updated | 2026-12-16 |
+| Updated | 2026-12-28 |
 
 ### FR-ANIMATOR-005: Read and write manifest files
 

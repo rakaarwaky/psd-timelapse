@@ -80,6 +80,12 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
                 "EffectCraft layer.newCamera returned no layer id".to_owned(),
             )
         })?;
+        // The 50mm preset uses a 1500px zoom. Double it for a 2x close-up
+        // while keeping the existing camera tracking and dolly motion.
+        session.exec(
+            "prop.set",
+            json!({"layer": camera_layer, "path": "cameraOptions/zoom", "value": 3000.0}),
+        )?;
         // A centered shutter samples before frame 0. Keep the camera active
         // for those samples so EffectCraft does not use the default camera.
         session.exec(
