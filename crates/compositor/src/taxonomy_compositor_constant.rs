@@ -24,10 +24,10 @@ pub const PROGRESS_REPORT_INTERVAL: usize = 10;
 /// (compositor runner, job render, CLI debug render).
 pub const ECPROJ_FILE_NAME: &str = "psd-timelapse.ecproj";
 /// EffectCraft composition width (px) — canonical 1080 px comp.
-pub const COMP_WIDTH_PX: u32 = 1080;
+pub const COMP_WIDTH_PX: u32 = psd_shared::taxonomy_common_constant::DEFAULT_WIDTH;
 /// EffectCraft composition height (px) — canonical 1920 px comp.
-pub const COMP_HEIGHT_PX: u32 = 1920;
+pub const COMP_HEIGHT_PX: u32 = psd_shared::taxonomy_common_constant::DEFAULT_HEIGHT;
 /// EffectCraft composition center x (px) — `COMP_WIDTH_PX / 2`.
-pub const COMP_CENTER_X: f64 = 540.0;
+pub const COMP_CENTER_X: f64 = COMP_WIDTH_PX as f64 / 2.0;
 /// EffectCraft composition center y (px) — `COMP_HEIGHT_PX / 2`.
-pub const COMP_CENTER_Y: f64 = 960.0;
+pub const COMP_CENTER_Y: f64 = COMP_HEIGHT_PX as f64 / 2.0;

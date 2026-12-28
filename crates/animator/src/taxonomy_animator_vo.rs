@@ -476,5 +476,7 @@ pub struct SimpleLayerVO {
     pub layer_id: String,
     pub animation_type: String,
     pub direction: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brush_stroke: Option<psd_shared::taxonomy_common_vo::BrushStrokeVO>,
     pub keyframes: Vec<SimpleKeyframeVO>,
 }

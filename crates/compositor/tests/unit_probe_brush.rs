@@ -6,6 +6,7 @@ fn probe_brush_keyframes_debug() {
     use psd_compositor::utility_effectcraft_runner::plan_brush_keyframes;
 
     let layers = vec![BrushLayerManifest {
+        brush_stroke: None,
         layer_id: "layer_1".to_string(),
         motion_keyframes: vec![MotionKeyframeVO::new(10, 10.0, 20.0, 0.25)],
         brush_keyframes: vec![BrushKeyframeVO::new(10, 1.0, 50.0, 0.6)],

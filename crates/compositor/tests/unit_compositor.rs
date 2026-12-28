@@ -258,7 +258,9 @@ fn session_comp_new_and_timing_params_match_306_frames_at_30fps() {
     let comp = session_comp_new_params("PSD Timelapse", 30.0, duration_sec);
     assert_eq!(comp.get("width").and_then(|v| v.as_u64()), Some(1080));
     assert_eq!(comp.get("height").and_then(|v| v.as_u64()), Some(1920));
-    assert_eq!(comp.get("frameRate").and_then(|v| v.as_u64()), Some(30));
+    assert_eq!(comp.get("frameRate").and_then(|v| v.as_f64()), Some(30.0));
+    let fractional = session_comp_new_params("NTSC", 29.97, 10.0);
+    assert_eq!(fractional["frameRate"].as_f64(), Some(29.97));
     assert!(
         (comp.get("duration").and_then(|v| v.as_f64()).unwrap_or(0.0) - 10.2).abs() < 1e-9,
         "comp duration must be 10.2s for 306 frames @ 30fps"
@@ -757,6 +759,7 @@ fn brush_hidden_outside_stroke_windows() {
     // Stroke window [5, 15]: brush must be hidden (opacity 0) outside it,
     // i.e. at frames 0 and 16 (and the pre-window frame 4).
     let layers = vec![BrushLayerManifest {
+        brush_stroke: None,
         layer_id: "brush_layer".to_string(),
         motion_keyframes: vec![
             MotionKeyframeVO::new(5, 100.0, 200.0, 1.0),
@@ -835,6 +838,10 @@ fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_abse
     use serde_json::{Value, json};
 
     let layers = vec![BrushLayerManifest {
+        brush_stroke: Some(psd_shared::taxonomy_common_vo::BrushStrokeVO {
+            axis: psd_shared::taxonomy_common_vo::SweepAxis::Horizontal,
+            diameter_psd: 240.0,
+        }),
         layer_id: "layer_1".to_string(),
         motion_keyframes: vec![
             MotionKeyframeVO::new(10, 100.0, 200.0, 0.8),
@@ -849,7 +856,7 @@ fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_abse
         &layers,
         30.0,
         (0.72, 0.0, 420.0),
-        &std::collections::HashMap::from([("layer_1".to_owned(), 144.0)]),
+        &std::collections::HashMap::from([("layer_1".to_owned(), 500.0)]),
         &std::collections::HashMap::new(),
     )
     .expect("apply brush manifest");
@@ -873,7 +880,7 @@ fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_abse
         .collect();
     // Scale keyframes at first and last frame of each layer.
     assert_eq!(scale_calls.len(), 2);
-    // A 120 px design gets a 144 px matte and 172.8 px brush footage.
+    // The authored 240 PSD px diameter fits to 172.8 comp px even with conflicting legacy bounds.
     for sc in &scale_calls {
         let v = sc.get("value").unwrap();
         let arr = v.as_array().unwrap();
@@ -969,6 +976,7 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
     session_apply_brush_manifest(
         &mut session2,
         &[BrushLayerManifest {
+            brush_stroke: None,
             layer_id: "l".to_string(),
             motion_keyframes: vec![],
             brush_keyframes: vec![],
@@ -984,6 +992,7 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
 
     // 3) brush_keyframes present: bk.size no longer modulates scale; bk.opacity is emitted
     let bk_layers = vec![BrushLayerManifest {
+        brush_stroke: None,
         layer_id: "layer_1".to_string(),
         motion_keyframes: vec![MotionKeyframeVO::new(10, 10.0, 20.0, 0.25)],
         brush_keyframes: vec![BrushKeyframeVO::new(10, 1.0, 50.0, 0.6)],
@@ -1033,11 +1042,13 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
     // 4) Mixed layers: layer without brush_keyframes gets transform/scale at first/last frame
     let mixed_layers = vec![
         BrushLayerManifest {
+            brush_stroke: None,
             layer_id: "a".to_string(),
             motion_keyframes: vec![MotionKeyframeVO::new(5, 1.0, 2.0, 0.5)],
             brush_keyframes: vec![],
         },
         BrushLayerManifest {
+            brush_stroke: None,
             layer_id: "b".to_string(),
             motion_keyframes: vec![MotionKeyframeVO::new(20, 3.0, 4.0, 1.0)],
             brush_keyframes: vec![BrushKeyframeVO::new(20, 1.0, 40.0, 0.9)],

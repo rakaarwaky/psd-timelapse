@@ -385,6 +385,14 @@ fn camera_tracks_rendered_brush_and_drag_segments() {
                 // The drag and camera meet at (100, -100) at frame 228.
                 let approach = (frame - 132) as f32 / (228.0 - 132.0);
                 (450.0 - 350.0 * approach, 300.0 - 400.0 * approach)
+            } else if start == 36 {
+                if frame <= 60 {
+                    let phase = (frame - 36) as f32 / 24.0;
+                    (450.0 + 75.0 * phase, 200.0 + 10.0 * phase)
+                } else {
+                    let phase = (frame - 60) as f32 / 51.0;
+                    (525.0 - 75.0 * phase, 210.0 + 90.0 * phase)
+                }
             } else {
                 (from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t)
             };
@@ -417,7 +425,7 @@ fn camera_tracks_rendered_brush_and_drag_segments() {
 #[test]
 fn drag_camera_arrives_at_twenty_percent_with_layer_then_follows() {
     // These are PSD coordinates: y=100 -> 0 must meet the camera at 20,
-    // then follow y=10 and finally y=0. Exercise both travel directions and
+    // then follow y=8 and finally y=0. Exercise both travel directions and
     // the exact sparse camera track sent to the compositor.
     for (from, to) in [(100.0_f32, 0.0_f32), (0.0, 100.0)] {
         let mut manifest = test_manifest_with_total(
@@ -441,6 +449,7 @@ fn drag_camera_arrives_at_twenty_percent_with_layer_then_follows() {
         let mut drag = layer_vo("drag", "drag", Vec::new());
         drag.drag_keyframes = vec![
             DragKeyframeVO::new(10, 50.0, from.into()),
+            DragKeyframeVO::new(60, 50.0, f64::from(to + (from - to) * 0.4)),
             DragKeyframeVO::new(110, 50.0, to.into()),
         ];
         let entries = HashMap::from([("drag".to_owned(), drag)]);
@@ -453,19 +462,19 @@ fn drag_camera_arrives_at_twenty_percent_with_layer_then_follows() {
             .collect();
         let keys = &build.camera_transform_keyframes;
         assert!(
-            keys.iter().any(|k| k.frame_index == 90),
+            keys.iter().any(|k| k.frame_index == 85),
             "the meeting frame must be exported"
         );
         let meeting = to + (from - to) * 0.2;
         // The intro begins its approach at frame 2 from the canvas center.
-        let approach = |frame: f32| 750.0 + (meeting - 750.0) * (frame - 2.0) / 88.0;
+        let approach = |frame: f32| 750.0 + (meeting - 750.0) * (frame - 2.0) / 83.0;
         for (frame, expected) in [
             (10, approach(10.0)),
             (40, approach(40.0)),
-            (89, approach(89.0)),
-            (90, meeting),
-            (91, to + (from - to) * 0.19),
-            (100, to + (from - to) * 0.1),
+            (84, approach(84.0)),
+            (85, meeting),
+            (86, to + (from - to) * 0.192),
+            (100, to + (from - to) * 0.08),
             (110, to),
         ] {
             let before = keys.iter().rev().find(|k| k.frame_index <= frame).unwrap();

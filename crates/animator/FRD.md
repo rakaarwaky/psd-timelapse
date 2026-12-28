@@ -76,16 +76,15 @@ The orchestrator delegates read and write verbs to the manifest writer capabilit
 
 ### FR-ANIMATOR-002: Generate brush reveal keyframes
 
-**Description:** For layers with `animation_type = "brush"`, the crate shall generate motion + brush keyframe pairs, sweeping along the longest layer axis with silk-ease progress and a perpendicular stroke wobble (AN-17). The same capability owns the end-to-end brush-manifest payload build: which layers participate and the per-layer entry shape of `brush-manifest.json`.
+**Description:** For layers with `animation_type = "brush"`, the crate shall generate motion + brush keyframe pairs, sweeping along the longest layer axis with silk-ease progress along a straight center line. The same capability owns the end-to-end brush-manifest payload build: which layers participate and the per-layer entry shape of `brush-manifest.json`.
 
 #### Business Logic
 
 - The sweep axis is horizontal when `width >= height`, vertical otherwise. The brush starts and ends outside opposite edges on the layer's center line. The clearance is 20% of the sweep length, or 67% of the perpendicular dimension if the ring needs more room.
 - The reveal duration is clamped to a minimum frame span so short reveals still resolve.
-- Wobble amplitude is `max(width, height) * BRUSH_WOBBLE_RATIO`, shaped by a sine envelope so it is zero at both sweep endpoints and strongest mid-stroke.
-- Brush size grows with reveal progress and pulses once with the wobble envelope; reveal opacity is constant full.
+- Brush diameter is proportional to the cross-axis dimension. The stroke stays straight and the diameter is constant during a reveal.
 - A lead-in frame holds the layer at rest one frame before the reveal starts when the reveal starts past frame 0.
-- The brush manifest includes only brush layers with motion keyframes under `brush_layers`. Each entry carries the first and last motion keyframes, layer identity, direction, opacity, position, and brush scale.
+- The brush manifest includes only brush layers with motion keyframes under `brush_layers`. Each entry carries the full motion track, layer identity, sweep axis, and brush diameter in PSD pixels. Position is interpolated linearly between samples.
 
 #### Edge Cases
 
@@ -131,7 +130,7 @@ The orchestrator delegates read and write verbs to the manifest writer capabilit
 - Travel follows a minimum-jerk quintic; the final settle portion rides one positive sine lobe that starts and ends exactly at the destination.
 - A lead-in frame holds the layer at its off-screen source point one frame before the drag starts when the reveal starts past frame 0.
 - Invalid bounds are sanitized to finite, minimum-dimension coordinates and the path degrades to the linear form — no error is raised.
-- The drag manifest includes only drag layers with drag keyframes under `drag_layers`. Each entry carries the first and last drag keyframes, layer identity, direction, opacity, position, and scale.
+- The drag manifest includes only drag layers with drag keyframes under `drag_layers`. Each entry carries the full drag track including intermediate easing, the arc, and the final settle.
 
 #### Edge Cases
 
@@ -174,9 +173,9 @@ The orchestrator delegates read and write verbs to the manifest writer capabilit
 
 - Scene size and origin use the PSD canvas when its dimensions are valid. Otherwise, the scene uses the bounding box of layer bounds, or a 1×1 scene at the origin when no layers exist.
 - Framing fits the PSD canvas into the 1080×1920 composition using the same centered scale as the compositor. Zoom is clamped to `[CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX]`.
-- Camera keyframes are sampled at timeline boundaries and at the first and last rendered motion frames of every brush or drag layer. The camera follows the same linear path as the compositor between these motion keys.
+- Camera keyframes are sampled at timeline boundaries and at every rendered brush or drag motion key. The camera follows the same piecewise-linear path sent to the compositor.
 - Frames before the first animated layer blend from the stationary camera into the intro zoom; animated frames track the active layer. Cross-layer blends use the available hold, and the outro starts after the final clip and configured hold. For a drag, the camera approaches from its current framing and meets the layer 20% of the path from the destination, then follows it the rest of the way.
-- Brush and drag targets interpolate between the same endpoint positions and frame times emitted in their sidecar manifests. The start time is clamped to the layer’s first visible frame.
+- Brush and drag targets interpolate between the same positions and frame times emitted in their sidecar manifests. The start time is clamped to the layer’s first visible frame.
 - The 3D-layer whitelist includes every manifest layer plus a brush-reveal capsule shape (`BrushReveal_{layer_id}`) for each brush layer that carries motion — the single authoritative source for 3D enablement.
 - Equal inputs produce byte-for-byte equivalent serialized camera builds.
 

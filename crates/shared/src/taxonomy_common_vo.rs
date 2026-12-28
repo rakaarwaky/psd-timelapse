@@ -523,3 +523,19 @@ impl From<String> for ErrorMessage {
         Self::new(value)
     }
 }
+
+/// Axis along which a brush stroke sweeps in PSD coordinates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SweepAxis {
+    #[default]
+    Horizontal,
+    Vertical,
+}
+
+/// Animator-owned brush geometry passed to the compositor in PSD pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct BrushStrokeVO {
+    pub axis: SweepAxis,
+    pub diameter_psd: f64,
+}

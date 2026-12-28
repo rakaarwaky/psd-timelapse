@@ -22,6 +22,7 @@ pub mod taxonomy_transport_constant;
 pub mod taxonomy_xdg_paths_vo;
 pub mod utility_common_account;
 pub mod utility_common_auth;
+pub mod utility_common_canvas;
 pub mod utility_common_filesystem;
 pub mod utility_common_layer_name;
 pub mod utility_common_network;

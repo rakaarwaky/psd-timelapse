@@ -100,7 +100,11 @@ pub fn layer_manifest_key(name: &str) -> String {
 
 /// Build the `comp.new` params JSON for a PSD timelapse composition.
 pub fn session_comp_new_params(name: &str, fps: f64, duration_sec: f64) -> Value {
-    let effective_fps = if fps > 0.0 { (fps as u32).max(1) } else { 30 };
+    let effective_fps = if fps.is_finite() && fps > 0.0 {
+        fps
+    } else {
+        30.0
+    };
     json!({
         "name": name,
         "width": COMP_WIDTH_PX,
@@ -350,6 +354,7 @@ pub fn session_apply_drag_manifest(
     })?;
 
     let mut raw_windows: Vec<(u64, u64)> = Vec::new();
+    let mut cursor_times = Vec::new();
     for i in 0..resolved_targets.len() {
         let (ec_layer, entry) = &resolved_targets[i];
         let (in_sec, out_sec) = clamp_times[i];
@@ -360,6 +365,7 @@ pub fn session_apply_drag_manifest(
         let mut min_frame = u64::MAX;
         let mut max_frame = 0_u64;
 
+        let mut target_times = Vec::new();
         for kf in &entry.drag_keyframes {
             let x = offset_x + kf.x * fit_scale;
             let y = offset_y + kf.y * fit_scale;
@@ -381,11 +387,23 @@ pub fn session_apply_drag_manifest(
                 [x, y, 0.0],
             )?;
 
-            min_frame = min_frame.min(kf.frame);
-            max_frame = max_frame.max(kf.frame);
+            target_times.push(layer_time);
+            let frame = (layer_time * fps_f64).round() as u64;
+            min_frame = min_frame.min(frame);
+            max_frame = max_frame.max(frame);
         }
+        session.exec(
+            "keys.interpolation",
+            linear_position_keys(*ec_layer, target_times.iter().copied()),
+        )?;
+        cursor_times.extend(target_times);
         raw_windows.push((min_frame, max_frame));
     }
+
+    session.exec(
+        "keys.interpolation",
+        linear_position_keys(cursor_layer, cursor_times),
+    )?;
 
     for (first_frame, last_frame) in EffectcraftKeyframes::coalesce_drag_windows(&raw_windows) {
         if first_frame > 0 {
@@ -435,6 +453,24 @@ pub fn mask_reveal_config_for_layer(
     fps: f64,
     fit_transform: (f64, f64, f64),
 ) -> crate::taxonomy_compositor_vo::RoundedRectRevealConfig {
+    mask_reveal_config_for_stroke(
+        layer_id,
+        manifest_layers,
+        motion_kfs,
+        fps,
+        fit_transform,
+        None,
+    )
+}
+
+pub(crate) fn mask_reveal_config_for_stroke(
+    layer_id: &str,
+    manifest_layers: &[Value],
+    motion_kfs: &[crate::taxonomy_compositor_vo::MotionKeyframeVO],
+    fps: f64,
+    fit_transform: (f64, f64, f64),
+    stroke: Option<psd_shared::taxonomy_common_vo::BrushStrokeVO>,
+) -> crate::taxonomy_compositor_vo::RoundedRectRevealConfig {
     use crate::taxonomy_compositor_vo::{RoundedRectRevealConfig, SweepAxis};
 
     let fit_scale = fit_transform.0;
@@ -444,7 +480,12 @@ pub fn mask_reveal_config_for_layer(
         .find(|l| l.get("id").and_then(|v| v.as_str()) == Some(layer_id))
         .and_then(|l| l.get("bounds"));
     let offset_x = fit_transform.1;
-    let (sweep_axis, cross_axis_size) = if let Some(b) = bounds {
+    let (sweep_axis, cross_axis_size) = if let Some(stroke) = stroke {
+        (
+            stroke.axis,
+            stroke.diameter_psd * fit_scale * BRUSH_MATTE_CROSS_SCALE / BRUSH_RING_CROSS_SCALE,
+        )
+    } else if let Some(b) = bounds {
         let w = b.get("width").and_then(|v| v.as_f64()).unwrap_or(0.0);
         let h = b.get("height").and_then(|v| v.as_f64()).unwrap_or(0.0);
         let axis = if w >= h {
@@ -671,9 +712,14 @@ pub fn plan_brush_keyframes(
 
     for layer in layers {
         // Per-layer cross-axis: prefer the design bounds, fall back to default.
-        let ring_width = cross_axes
-            .get(&layer.layer_id)
-            .map(|cross| cross / BRUSH_MATTE_CROSS_SCALE * BRUSH_RING_CROSS_SCALE)
+        let ring_width = layer
+            .brush_stroke
+            .map(|stroke| stroke.diameter_psd * fit_scale)
+            .or_else(|| {
+                cross_axes
+                    .get(&layer.layer_id)
+                    .map(|cross| cross / BRUSH_MATTE_CROSS_SCALE * BRUSH_RING_CROSS_SCALE)
+            })
             .unwrap_or(default_cross);
         let layer_scale = [
             scale_for_cross(ring_width),

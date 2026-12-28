@@ -8,7 +8,7 @@
 //! agnostic to how the numbers are produced.
 //!
 //! Use the same linear segments as the brush and drag sidecars. Include their
-//! endpoints in the sparse camera track so EffectCraft's interpolation
+//! motion keys in the camera track so EffectCraft's interpolation
 //! follows the target during motion and holds at its final position.
 
 use std::borrow::Cow;
@@ -111,15 +111,15 @@ impl CapabilitiesCameraProjection {
             (CANONICAL_ANIMATOR_WIDTH.round() as u32).max(1),
             (CANONICAL_ANIMATOR_HEIGHT.round() as u32).max(1),
         );
-        let doc_width = output_size.0.max(1) as f32;
-        let doc_height = output_size.1.max(1) as f32;
-        let scene_fit_scale =
-            (doc_width / scene_size.0.max(1) as f32).min(doc_height / scene_size.1.max(1) as f32);
+        let (scene_fit_scale, _, _) = psd_shared::utility_common_canvas::fit_canvas(
+            (f64::from(scene_size.0), f64::from(scene_size.1)),
+            (f64::from(output_size.0), f64::from(output_size.1)),
+        );
 
         let framing = CameraFramingConfig {
             scene_size,
             scene_origin,
-            scene_scale: scene_fit_scale,
+            scene_scale: scene_fit_scale as f32,
             camera_distance: DEFAULT_CAMERA_DISTANCE,
             target_center: (CANVAS_CENTER_X, CANVAS_CENTER_Y),
             output_size,
@@ -266,11 +266,11 @@ fn animation_type_of(layer: &Value) -> String {
         .to_lowercase()
 }
 
-/// Resolve the endpoint pair exported by the brush or drag manifest builder.
-fn motion_endpoints<'a>(
+/// The same track exported to the compositor, sampled linearly between keys.
+fn motion_keys<'a>(
     layer: &Value,
     animator_layers: &'a HashMap<String, Value>,
-) -> Option<(&'a Value, &'a Value)> {
+) -> Option<&'a [Value]> {
     let animator_layer = animator_layers.get(layer.get("id")?.as_str()?)?;
     let key = match animation_type_of(layer).as_str() {
         "brush" => "motion_keyframes",
@@ -278,14 +278,50 @@ fn motion_endpoints<'a>(
         _ => return None,
     };
     let keys = animator_layer.get(key)?.as_array()?;
+    (!keys.is_empty()).then_some(keys)
+}
+
+fn motion_endpoints<'a>(
+    layer: &Value,
+    animator_layers: &'a HashMap<String, Value>,
+) -> Option<(&'a Value, &'a Value)> {
+    let keys = motion_keys(layer, animator_layers)?;
     Some((keys.first()?, keys.last()?))
 }
 
-/// EffectCraft clamps the lead-in key to the layer's first visible frame.
+fn motion_frame(key: &Value, reveal_start: usize) -> usize {
+    (as_float(key.get("frame"), 0.0) as usize).max(reveal_start)
+}
+
 fn motion_frames(first: &Value, last: &Value, reveal_start: usize) -> (usize, usize) {
-    let start = (as_float(first.get("frame"), 0.0) as usize).max(reveal_start);
-    let end = (as_float(last.get("frame"), 0.0) as usize).max(start);
-    (start, end)
+    (
+        motion_frame(first, reveal_start),
+        motion_frame(last, reveal_start),
+    )
+}
+
+fn motion_point(key: &Value, fallback: (f32, f32)) -> (f32, f32) {
+    (
+        as_float(key.get("x"), fallback.0),
+        as_float(key.get("y"), fallback.1),
+    )
+}
+
+fn motion_at(keys: &[Value], reveal_start: usize, frame: f32, fallback: (f32, f32)) -> (f32, f32) {
+    let next = keys.partition_point(|key| motion_frame(key, reveal_start) as f32 <= frame);
+    let left = &keys[next.saturating_sub(1)];
+    let from = motion_point(left, fallback);
+    let Some(right) = keys.get(next).filter(|_| next > 0) else {
+        return from;
+    };
+    let to = motion_point(right, from);
+    let start = motion_frame(left, reveal_start) as f32;
+    let end = motion_frame(right, reveal_start) as f32;
+    let progress = (frame - start) / (end - start);
+    (
+        from.0 + (to.0 - from.0) * progress,
+        from.1 + (to.1 - from.1) * progress,
+    )
 }
 
 fn drag_rendezvous_frame(
@@ -296,9 +332,34 @@ fn drag_rendezvous_frame(
     if animation_type_of(layer) != "drag" {
         return None;
     }
-    let (first, last) = motion_endpoints(layer, animator_layers)?;
+    let keys = motion_keys(layer, animator_layers)?;
+    let first = keys.first()?;
+    let last = keys.last()?;
     let (start, end) = motion_frames(first, last, reveal_start);
-    (end > start).then(|| start as f32 + (end - start) as f32 * (1.0 - DRAG_CAMERA_FOLLOW_FRACTION))
+    if end <= start {
+        return None;
+    }
+    let origin = motion_point(first, (0.0, 0.0));
+    let target = motion_point(last, origin);
+    let (dx, dy) = (target.0 - origin.0, target.1 - origin.1);
+    let distance_squared = dx * dx + dy * dy;
+    let threshold = 1.0 - DRAG_CAMERA_FOLLOW_FRACTION;
+    if distance_squared == 0.0 {
+        return Some(start as f32 + (end - start) as f32 * threshold);
+    }
+    let progress = |key| {
+        let point = motion_point(key, origin);
+        ((point.0 - origin.0) * dx + (point.1 - origin.1) * dy) / distance_squared
+    };
+    keys.windows(2).find_map(|segment| {
+        let (a, b) = (progress(&segment[0]), progress(&segment[1]));
+        if a < threshold && b >= threshold {
+            let (lo, hi) = motion_frames(&segment[0], &segment[1], reveal_start);
+            Some(lo as f32 + (hi - lo) as f32 * (threshold - a) / (b - a))
+        } else {
+            None
+        }
+    })
 }
 
 fn outro_start(
@@ -377,30 +438,16 @@ fn camera_target_for_layer(
         return (center_x, center_y, 1.0);
     }
 
-    if let Some((first, last)) = motion_endpoints(manifest_layer, animator_layers) {
+    if let Some(keys) = motion_keys(manifest_layer, animator_layers) {
         let reveal_start = manifest_layer
             .get("visible_range")
             .and_then(Value::as_array)
             .map_or(0, |range| as_float(range.first(), 0.0) as usize);
-        let (start, end) = motion_frames(first, last, reveal_start);
-        let progress = if frame_index >= end {
-            1.0
-        } else {
-            frame_index.saturating_sub(start) as f32 / (end - start) as f32
-        };
-        let start_x = as_float(first.get("x"), center_x);
-        let start_y = as_float(first.get("y"), center_y);
-        let end_x = as_float(last.get("x"), start_x);
-        let end_y = as_float(last.get("y"), start_y);
-        // Use the meeting point as the approach target, then track the layer
-        // along the rest of the path after it gets there.
-        let camera_progress = if anim_type == "drag" {
-            progress.max(1.0 - DRAG_CAMERA_FOLLOW_FRACTION)
-        } else {
-            progress
-        };
-        center_x = start_x + (end_x - start_x) * camera_progress;
-        center_y = start_y + (end_y - start_y) * camera_progress;
+        let frame = drag_rendezvous_frame(manifest_layer, animator_layers, reveal_start)
+            .map_or(frame_index as f32, |meeting| {
+                (frame_index as f32).max(meeting)
+            });
+        (center_x, center_y) = motion_at(keys, reveal_start, frame, bounds_center);
     }
 
     let diag = layer_w.hypot(layer_h);
@@ -502,7 +549,7 @@ fn manifest_to_json_layers(manifest: &ScriptingManifest) -> Vec<Value> {
         .collect()
 }
 
-/// Sample the timeline boundaries and every endpoint of the rendered motion.
+/// Sample the timeline boundaries and every key of the rendered motion.
 fn sparse_target_frames(
     timeline: &CameraTimeline,
     manifest_layers: &[Value],
@@ -513,9 +560,8 @@ fn sparse_target_frames(
     let final_frame = total_frames.saturating_sub(1) as usize;
     for (i, &(idx, start, end)) in timeline.animated.iter().enumerate() {
         frames.extend([start, end]);
-        if let Some((first, last)) = motion_endpoints(&manifest_layers[idx], animator_layers) {
-            let (motion_start, motion_end) = motion_frames(first, last, start);
-            frames.extend([motion_start, motion_end]);
+        if let Some(keys) = motion_keys(&manifest_layers[idx], animator_layers) {
+            frames.extend(keys.iter().map(|key| motion_frame(key, start)));
         }
         if let Some(meeting) = drag_rendezvous_frame(&manifest_layers[idx], animator_layers, start)
         {

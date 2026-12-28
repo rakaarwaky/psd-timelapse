@@ -7,6 +7,7 @@
 
 use std::path::Path;
 
+use psd_shared::taxonomy_common_constant::STAGE_CAMERA_LENS_PX;
 use serde_json::{Value, json};
 
 use crate::contract_compositor_protocol::{
@@ -14,7 +15,9 @@ use crate::contract_compositor_protocol::{
 };
 use crate::taxonomy_compositor_constant::{COMP_CENTER_X, COMP_CENTER_Y};
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use crate::utility_effectcraft_runner::{keyframe_vec3_params, parse_effectcraft_layer_id};
+use crate::utility_effectcraft_runner::{
+    keyframe_vec3_params, linear_position_keys, parse_effectcraft_layer_id,
+};
 use crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
@@ -84,7 +87,7 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
         // while keeping the existing camera tracking and dolly motion.
         session.exec(
             "prop.set",
-            json!({"layer": camera_layer, "path": "cameraOptions/zoom", "value": 3000.0}),
+            json!({"layer": camera_layer, "path": "cameraOptions/zoom", "value": STAGE_CAMERA_LENS_PX}),
         )?;
         // A centered shutter samples before frame 0. Keep the camera active
         // for those samples so EffectCraft does not use the default camera.
@@ -107,7 +110,7 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
             enable_three_d_camera_switches(layer_id, |cmd, params| session.exec(cmd, params))?;
         }
 
-        let mut applied = 0usize;
+        let mut position_times = Vec::new();
         for entry in entries {
             let frame = entry.get("frame").and_then(Value::as_u64).unwrap_or(0);
             let time = frame as f64 / fps;
@@ -120,10 +123,17 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
                 ];
                 let params = keyframe_vec3_params(null_layer, "transform/position", time, val);
                 session.exec("prop.addKey", params)?;
-                applied += 1;
+                position_times.push(time);
             }
         }
 
+        let applied = position_times.len();
+        if applied > 0 {
+            session.exec(
+                "keys.interpolation",
+                linear_position_keys(null_layer, position_times),
+            )?;
+        }
         Ok(applied)
     }
 }

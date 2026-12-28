@@ -97,8 +97,7 @@ impl IDragPathGeneratorProtocol for DragPathAnimator {
         // End-to-end drag-manifest build: every layer carrying drag
         // keyframes becomes one entry in the simplified `drag_layers`
         // map (keyed by layer name). Each entry carries the layer's
-        // animation type, source direction and the sparse keyframe list
-        // (first and last drag keyframe only). `None` when no layer has
+        // animation type, source direction and the rendered drag track. `None` when no layer has
         // drag keyframes (nothing to write) — the writer converts that
         // into its domain error.
         let mut entries: Vec<SimpleLayerVO> = Vec::new();
@@ -218,40 +217,27 @@ impl DragPathAnimator {
 }
 
 /// Build the simplified [`SimpleLayerVO`] for a layer from its drag
-/// keyframes: only the first and last keyframe are kept.
+/// keyframes, preserving easing, arcs, and the final settle.
 fn simple_layer_from_drag(layer: &AnimatorLayerManifestVO) -> SimpleLayerVO {
     SimpleLayerVO {
         name: layer.name.clone(),
         layer_id: layer.layer_id.clone(),
         animation_type: layer.animation_type.clone(),
         direction: Some(layer.source_direction.value.clone()),
-        keyframes: sparse_drag_keyframes(layer),
+        brush_stroke: None,
+        keyframes: layer
+            .drag_keyframes
+            .iter()
+            .map(|kf| SimpleKeyframeVO {
+                frame: kf.frame,
+                opacity: OPACITY_FULL,
+                scale: 0.0,
+                position: SimplePositionVO {
+                    x: kf.x,
+                    y: kf.y,
+                    z: 0.0,
+                },
+            })
+            .collect(),
     }
-}
-
-/// Reduce a layer's drag keyframes to the sparse keyframe list (first and
-/// last only).
-fn sparse_drag_keyframes(layer: &AnimatorLayerManifestVO) -> Vec<SimpleKeyframeVO> {
-    let kfs = &layer.drag_keyframes;
-    if kfs.is_empty() {
-        return Vec::new();
-    }
-    let selected: Vec<&DragKeyframeVO> = if kfs.len() > 1 {
-        vec![&kfs[0], &kfs[kfs.len() - 1]]
-    } else {
-        vec![&kfs[0]]
-    };
-    selected
-        .into_iter()
-        .map(|kf| SimpleKeyframeVO {
-            frame: kf.frame,
-            opacity: 1.0,
-            scale: 0.0,
-            position: SimplePositionVO {
-                x: kf.x,
-                y: kf.y,
-                z: 0.0,
-            },
-        })
-        .collect()
 }
