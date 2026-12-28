@@ -2,6 +2,109 @@
 
 This changelog shows the current release in full plus a summary of the previous release.
 Older releases are available as git tags.
+## [1.14.2] - 2026-12-28
+
+### Added
+
+- *(compositor)* Camera capability restoration, key-time pinning, three_d_layers guard (plan 80d801d3) (#741)
+
+### Other
+
+- Fix camera z inversion and align camera manifests (#744)
+
+* Move uncommitted changes into new worktree
+
+* refactor: centralize ECPROJ_FILE_NAME in compositor constant
+
+Replace all hard-coded 'psd-timelapse.ecproj' strings in production code with
+the centralized ECPROJ_FILE_NAME constant from taxonomy_compositor_constant.
+This ensures single source of truth for the EffectCraft project filename.
+
+Files changed:
+- Add psd-compositor dependency to psd-job
+- Use ECPROJ_FILE_NAME in job render, cli job command, and tui action
+- Removed duplicate magic string literals
+
+* fix(cli): use render-frame for single-frame debug render
+
+The debug_render command previously spawned ,
+which effectcraft-cli rejects (end must be after start). Use
+ instead, which renders a single frame.
+
+* Fix debug render help text
+
+* refactor: simplify brush/drag manifests to sparse key points
+
+- Add SimplePositionVO/SimpleKeyframeVO/SimpleLayerVO in animator VOs
+- build_brush_manifest/build_drag_manifest now emit sparse keyframes (first/last only)
+- manifest writer emits brush_layers/drag_layers as map keyed by layer name
+- compositor parsers read the new shape (layer_id + keyframes[{frame,opacity,scale,position:{x,y,z}}])
+
+* Fix camera pull-off during brush reveal lead-in
+
+- Pin the lead-in hold keyframe at the layer bounds center instead of
+  its off-screen source point, which was dragging the camera far away
+  during the intro/hold.
+- Track reveal_start from the manifest layer's visible_range and only
+  adopt brush motion keyframes that fall at or after reveal_start - 1.
+
+* fix(animator): brush-manifest must contain only brush layers
+
+Filter build_brush_manifest by animation_type == "brush" (and
+build_drag_manifest by "drag") so drag layers no longer leak into the
+brush manifest (they were duplicated as motion keyframes). Add
+regression test unit_build_brush_manifest_filter.
+
+* refactor(camera): rename orbit phases to motion_track
+
+The camera timeline phase names camera_orbit_start/camera_orbit_end are
+renamed to camera_motion_track_start/camera_motion_track_end, matching
+the motion track terminology. The camera manifest writer now emits the
+new phase labels in each keyframe's camera_timeline field.
+
+* refactor(camera): manifest carries only position; camera parented to 3D null
+
+The camera manifest now emits each keyframe with only frame, camera_timeline
+and position {x,y,z} — no zoom, point of interest, or orientation. The
+compositor camera capability creates a 3D null (layer.newNull), creates
+the Main Camera (layer.newCamera), links the camera to the null via
+layer.setParent, and applies only position keyframes (transform/position)
+on the null. The fake session learns layer.newNull and layer.setParent.
+FRD docs updated to match.
+
+* fix(camera): enable threeD switch on the null and camera layers
+
+The camera capability now switches the created null and Main Camera
+layers to threeD via the shared utility_effectcraft_three_d_camera
+switch-on logic, so the 3D camera frames the design.
+
+* Fix camera z-axis sign flip in manifest and compositor
+
+- Negate z only when writing the animator capabilities manifest
+- Pass compositor z value through unchanged instead of negating
+- Update unit test expectations to match the corrected sign behavior
+
+* Align camera projection with compositor's canvas fit and motion paths
+
+- Frame the PSD canvas instead of layer bounds, matching the compositor's centered scale
+- Track brush and drag motion via endpoint interpolation, replacing silk easing and per-layer drag geometry
+- Add camera preroll timing and pass negative z through for shutter-interval consistency
+- Clamp cursor position keys to the dragged layer's active range
+- Update 3D whitelist to brush-only capsule layers and refresh FRD docs and tests
+
+* z-invert: pass through manifest z and double camera zoom
+
+- Compositor no longer negates the camera manifest z value before writing
+  the null-layer position; z is applied as authored.
+- Set Main Camera zoom to 3000 (2x the 50mm preset) for a closer framing.
+- Animator serializes camera z as the negation of the computed distance.
+- Add `debug render` command that builds the project and renders one frame.
+- Update FRD, BACKLOG, DEBUGGING, and unit tests to match new behavior.
+
+---------
+
+Co-authored-by: Agent <agent@localhost>
+Co-authored-by: raka <raka@local>
 ## [Unreleased]
 
 ### Added
@@ -274,51 +377,4 @@ are produced:
 
 All 15 review findings (camera projection + manifest writer) are now
 addressed; local CI and arch scan are green.
-
-## [1.14.0] - 2026-12-26
-
-### Added
-
-- New `psd-tui` interactive terminal surface for working with timelapse jobs (#709)
-- Camera follow brush: the camera can now track the brush while it reveals a layer (#721, #725)
-- Mask-reveal capsules now anchor to the design edge, with support for reverse sweeps (#724)
-- Single-frame render option for job and debug commands (#728)
-- `job render` auto-generates the `.ecproj` project file when it is missing (#704)
-
-### Fixed
-
-- Job progress now preserves the last known percentage when a render fails (#701)
-- Job status output no longer carries a trailing annotation (DS-CLI-005, #691)
-- Mask reveal pins to its corner and scales outward instead of sweeping misaligned (#692)
-- Help text: `job render --format` now advertises `png-sequence` and columns are aligned (#697)
-- Corrupt or empty PSDs are rejected at queue time instead of failing later at render (#700)
-- `three_d_layers` entries in the camera manifest that match no imported layer are no longer
-  skipped silently: the session drive counts every miss, logs a warning with the full missing
-  list and the resolved/total counts (DF-001b guard in `capabilities_compositor_session_drive`,
-  pinned by `session_drive_layer_mapping_resolves_every_three_d_layer_name` and
-  `clean_imported_layer_name_passes_bare_layer_names_through_unchanged`), and binds the
-  brush-reveal capsule shape names (`BrushReveal_{layer_id}`) into `layer_mapping` so the
-  animator's authoritative `three_d_layers` list resolves end-to-end
-
-### Changed
-
-- The camera business logic moved out of the `utility_effectcraft_runner`
-  utility layer back into its home: `CapabilitiesCompositorEffectcraftCamera`
-  (`capabilities_compositor_camera`) implements the restored
-  `ICompositorEffectcraftCameraProtocol` and owns the camera-manifest key
-  mapping (`camera_position`/`camera_orientation`/`camera_pointofinterest`/
-  `camera_zoom` → `transform/position`, `transform/orientation`,
-  `transform/poi`, `cameraOptions/zoom`) per ARCHITECTURE.md — camera is
-  business-domain logic and belongs in the capability, not a stateless
-  utility. The capability is constructed and exposed by `CompositorContainer`
-  and injected into the session-drive capability. Malformed camera
-  manifests now warn and skip instead of failing the run; an out-of-range
-  `camera_zoom` (outside the animator's `CAMERA_ZOOM_MIN`..=`CAMERA_ZOOM_MAX`
-  clamp range) now logs a warning.
-- `job render` invokes `effectcraft-cli` on a prepared `.ecproj`; the standalone compositor
-  rasterizer surface was retired and the EffectCraft transport collapsed to `mcp-stdio` (default)
-  and `fake` (tests) (#719)
-- EffectCraft transport: `Subprocess` and `bridge-tcp` fallbacks removed; unrecognized values
-  warn and fall back to `mcp-stdio`
-- The CLI download step in CI now verifies the downloaded binary is a Linux ELF (#661)
 
