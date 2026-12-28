@@ -13,8 +13,8 @@ use crate::contract_compositor_protocol::{
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::EffectcraftKeyframes;
 use crate::utility_effectcraft_runner::{
-    keyframe_scalar_params, keyframe_vec3_params, locate_cursor_asset, parse_effectcraft_layer_id,
-    run_effectcraft,
+    keyframe_scalar_params, keyframe_vec3_params, linear_position_keys, locate_cursor_asset,
+    parse_effectcraft_layer_id, run_effectcraft,
 };
 use serde_json::Value;
 
@@ -129,6 +129,7 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
         Self::enable_cursor_switches(ecproj_path, cursor_layer_id, &mut run_ec)?;
 
         let mut raw_windows: Vec<(u64, u64)> = Vec::new();
+        let mut cursor_times = Vec::new();
         for (target_ec_layer, entry) in resolved_targets {
             if entry.drag_keyframes.is_empty() {
                 continue;
@@ -136,6 +137,7 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
             let mut min_frame = u64::MAX;
             let mut max_frame = 0_u64;
 
+            let mut times = Vec::new();
             for kf in &entry.drag_keyframes {
                 let time = kf.frame as f64 / fps;
                 let pos = [
@@ -161,12 +163,27 @@ impl CapabilitiesCompositorEffectcraftDragKeyframe {
                     &pos,
                     &mut run_ec,
                 )?;
+                times.push(time);
                 min_frame = min_frame.min(kf.frame);
                 max_frame = max_frame.max(kf.frame);
             }
 
+            let params = linear_position_keys(target_ec_layer, times.iter().copied()).to_string();
+            run_ec(
+                ecproj_path,
+                &["exec", "keys.interpolation", "--params", &params],
+            )?;
+            cursor_times.extend(times);
             raw_windows.push((min_frame, max_frame));
             cursor_layer_ids.insert(entry.layer_id, cursor_layer_id);
+        }
+
+        for times in cursor_times.chunks(256) {
+            let params = linear_position_keys(cursor_layer_id, times.iter().copied()).to_string();
+            run_ec(
+                ecproj_path,
+                &["exec", "keys.interpolation", "--params", &params],
+            )?;
         }
 
         for (first_frame, last_frame) in EffectcraftKeyframes::coalesce_drag_windows(&raw_windows) {

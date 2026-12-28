@@ -8,14 +8,16 @@
 //! agnostic to how the numbers are produced.
 //!
 //! Use the same linear segments as the brush and drag sidecars. Include their
-//! endpoints in the sparse camera track so EffectCraft's interpolation
+//! motion keys in the camera track so EffectCraft's interpolation
 //! follows the target during motion and holds at its final position.
 
 use std::borrow::Cow;
 use std::collections::HashMap;
 
 use psd_scripting::ScriptingManifest;
-use psd_scripting::taxonomy_scripting_constant::{INTRO_DURATION, INTRO_ZOOM_DURATION};
+use psd_scripting::taxonomy_scripting_constant::{
+    INTRO_DURATION, INTRO_ZOOM_DURATION, OUTRO_DURATION,
+};
 use psd_shared::{Vector3, as_float};
 use serde_json::Value;
 
@@ -26,10 +28,10 @@ use crate::taxonomy_animator_constant::{
     CAMERA_ZOOM_BASE, CAMERA_ZOOM_MAX, CAMERA_ZOOM_MIN, CAMERA_ZOOM_REL_SIZE_REF,
     CAMERA_ZOOM_REL_SIZE_SPAN, CANONICAL_ANIMATOR_HEIGHT, CANONICAL_ANIMATOR_WIDTH,
     CANVAS_CENTER_X, CANVAS_CENTER_Y, DEFAULT_CAMERA_DISTANCE, DEFAULT_FOCAL_LENGTH,
-    OUTRO_CAMERA_DRIFT_MAX, OUTRO_CAMERA_LEAD_FRAMES, OUTRO_CAMERA_RESIDUAL_ZOOM,
+    DRAG_CAMERA_FOLLOW_FRACTION, OUTRO_CAMERA_DRIFT_MAX, OUTRO_CAMERA_RESIDUAL_ZOOM,
     OUTRO_CAMERA_SETTLE_FRAMES, OUTRO_DRIFT_FALLBACK_RATIO_X, OUTRO_DRIFT_FALLBACK_RATIO_Y,
-    OUTRO_DRIFT_GAIN_X, OUTRO_DRIFT_GAIN_Y, SENSOR_HEIGHT_MM, SPRING_RESPONSE,
-    TRANSITION_EXTRA_FRAMES, TRANSITION_FRAME_SPAN,
+    OUTRO_DRIFT_GAIN_X, OUTRO_DRIFT_GAIN_Y, OVERVIEW_CAMERA_DISTANCE, SENSOR_HEIGHT_MM,
+    SPRING_RESPONSE, TRANSITION_EXTRA_FRAMES, TRANSITION_FRAME_SPAN,
 };
 use crate::taxonomy_animator_error::AnimatorDomainError;
 use crate::taxonomy_animator_vo::{AnimatorLayerManifestVO, CameraManifestBuildVO, LayerImageMap};
@@ -109,15 +111,15 @@ impl CapabilitiesCameraProjection {
             (CANONICAL_ANIMATOR_WIDTH.round() as u32).max(1),
             (CANONICAL_ANIMATOR_HEIGHT.round() as u32).max(1),
         );
-        let doc_width = output_size.0.max(1) as f32;
-        let doc_height = output_size.1.max(1) as f32;
-        let scene_fit_scale =
-            (doc_width / scene_size.0.max(1) as f32).min(doc_height / scene_size.1.max(1) as f32);
+        let (scene_fit_scale, _, _) = psd_shared::utility_common_canvas::fit_canvas(
+            (f64::from(scene_size.0), f64::from(scene_size.1)),
+            (f64::from(output_size.0), f64::from(output_size.1)),
+        );
 
         let framing = CameraFramingConfig {
             scene_size,
             scene_origin,
-            scene_scale: scene_fit_scale,
+            scene_scale: scene_fit_scale as f32,
             camera_distance: DEFAULT_CAMERA_DISTANCE,
             target_center: (CANVAS_CENTER_X, CANVAS_CENTER_Y),
             output_size,
@@ -139,7 +141,13 @@ impl CapabilitiesCameraProjection {
             animator_layers_json.insert(id.clone(), value);
         }
 
-        let timeline = CameraTimeline::from_manifest_layers(&manifest_layers_json);
+        let mut timeline = CameraTimeline::from_manifest_layers(&manifest_layers_json);
+        let pre_outro_frames = ((manifest.duration_seconds - OUTRO_DURATION) * manifest.fps)
+            .round_ties_even()
+            .max(0.0) as usize;
+        timeline.camera_outro.start_frame =
+            pre_outro_frames.max(timeline.final_end_frame.unwrap_or(0));
+        timeline.camera_outro.end_frame = (manifest.total_frames as usize).saturating_sub(1);
         let target_frames = sparse_target_frames(
             &timeline,
             &manifest_layers_json,
@@ -258,11 +266,11 @@ fn animation_type_of(layer: &Value) -> String {
         .to_lowercase()
 }
 
-/// Resolve the endpoint pair exported by the brush or drag manifest builder.
-fn motion_endpoints<'a>(
+/// The same track exported to the compositor, sampled linearly between keys.
+fn motion_keys<'a>(
     layer: &Value,
     animator_layers: &'a HashMap<String, Value>,
-) -> Option<(&'a Value, &'a Value)> {
+) -> Option<&'a [Value]> {
     let animator_layer = animator_layers.get(layer.get("id")?.as_str()?)?;
     let key = match animation_type_of(layer).as_str() {
         "brush" => "motion_keyframes",
@@ -270,14 +278,88 @@ fn motion_endpoints<'a>(
         _ => return None,
     };
     let keys = animator_layer.get(key)?.as_array()?;
+    (!keys.is_empty()).then_some(keys)
+}
+
+fn motion_endpoints<'a>(
+    layer: &Value,
+    animator_layers: &'a HashMap<String, Value>,
+) -> Option<(&'a Value, &'a Value)> {
+    let keys = motion_keys(layer, animator_layers)?;
     Some((keys.first()?, keys.last()?))
 }
 
-/// EffectCraft clamps the lead-in key to the layer's first visible frame.
+fn motion_frame(key: &Value, reveal_start: usize) -> usize {
+    (as_float(key.get("frame"), 0.0) as usize).max(reveal_start)
+}
+
 fn motion_frames(first: &Value, last: &Value, reveal_start: usize) -> (usize, usize) {
-    let start = (as_float(first.get("frame"), 0.0) as usize).max(reveal_start);
-    let end = (as_float(last.get("frame"), 0.0) as usize).max(start);
-    (start, end)
+    (
+        motion_frame(first, reveal_start),
+        motion_frame(last, reveal_start),
+    )
+}
+
+fn motion_point(key: &Value, fallback: (f32, f32)) -> (f32, f32) {
+    (
+        as_float(key.get("x"), fallback.0),
+        as_float(key.get("y"), fallback.1),
+    )
+}
+
+fn motion_at(keys: &[Value], reveal_start: usize, frame: f32, fallback: (f32, f32)) -> (f32, f32) {
+    let next = keys.partition_point(|key| motion_frame(key, reveal_start) as f32 <= frame);
+    let left = &keys[next.saturating_sub(1)];
+    let from = motion_point(left, fallback);
+    let Some(right) = keys.get(next).filter(|_| next > 0) else {
+        return from;
+    };
+    let to = motion_point(right, from);
+    let start = motion_frame(left, reveal_start) as f32;
+    let end = motion_frame(right, reveal_start) as f32;
+    let progress = (frame - start) / (end - start);
+    (
+        from.0 + (to.0 - from.0) * progress,
+        from.1 + (to.1 - from.1) * progress,
+    )
+}
+
+fn drag_rendezvous_frame(
+    layer: &Value,
+    animator_layers: &HashMap<String, Value>,
+    reveal_start: usize,
+) -> Option<f32> {
+    if animation_type_of(layer) != "drag" {
+        return None;
+    }
+    let keys = motion_keys(layer, animator_layers)?;
+    let first = keys.first()?;
+    let last = keys.last()?;
+    let (start, end) = motion_frames(first, last, reveal_start);
+    if end <= start {
+        return None;
+    }
+    let origin = motion_point(first, (0.0, 0.0));
+    let target = motion_point(last, origin);
+    let (dx, dy) = (target.0 - origin.0, target.1 - origin.1);
+    let distance_squared = dx * dx + dy * dy;
+    let threshold = 1.0 - DRAG_CAMERA_FOLLOW_FRACTION;
+    if distance_squared == 0.0 {
+        return Some(start as f32 + (end - start) as f32 * threshold);
+    }
+    let progress = |key| {
+        let point = motion_point(key, origin);
+        ((point.0 - origin.0) * dx + (point.1 - origin.1) * dy) / distance_squared
+    };
+    keys.windows(2).find_map(|segment| {
+        let (a, b) = (progress(&segment[0]), progress(&segment[1]));
+        if a < threshold && b >= threshold {
+            let (lo, hi) = motion_frames(&segment[0], &segment[1], reveal_start);
+            Some(lo as f32 + (hi - lo) as f32 * (threshold - a) / (b - a))
+        } else {
+            None
+        }
+    })
 }
 
 fn outro_start(
@@ -292,7 +374,7 @@ fn outro_start(
     }
     let motion_end = motion_endpoints(&manifest_layers[idx], animator_layers)
         .map_or(start, |(first, last)| motion_frames(first, last, start).1);
-    Some(end.saturating_sub(OUTRO_CAMERA_LEAD_FRAMES).max(motion_end))
+    Some(timeline.camera_outro.start_frame.max(end).max(motion_end))
 }
 
 /// Compute a camera target from native layer geometry and active motion.
@@ -356,21 +438,16 @@ fn camera_target_for_layer(
         return (center_x, center_y, 1.0);
     }
 
-    if let Some((first, last)) = motion_endpoints(manifest_layer, animator_layers) {
+    if let Some(keys) = motion_keys(manifest_layer, animator_layers) {
         let reveal_start = manifest_layer
             .get("visible_range")
             .and_then(Value::as_array)
             .map_or(0, |range| as_float(range.first(), 0.0) as usize);
-        let (start, end) = motion_frames(first, last, reveal_start);
-        let progress = if frame_index >= end {
-            1.0
-        } else {
-            frame_index.saturating_sub(start) as f32 / (end - start) as f32
-        };
-        let start_x = as_float(first.get("x"), center_x);
-        let start_y = as_float(first.get("y"), center_y);
-        center_x = start_x + (as_float(last.get("x"), start_x) - start_x) * progress;
-        center_y = start_y + (as_float(last.get("y"), start_y) - start_y) * progress;
+        let frame = drag_rendezvous_frame(manifest_layer, animator_layers, reveal_start)
+            .map_or(frame_index as f32, |meeting| {
+                (frame_index as f32).max(meeting)
+            });
+        (center_x, center_y) = motion_at(keys, reveal_start, frame, bounds_center);
     }
 
     let diag = layer_w.hypot(layer_h);
@@ -472,7 +549,7 @@ fn manifest_to_json_layers(manifest: &ScriptingManifest) -> Vec<Value> {
         .collect()
 }
 
-/// Sample the timeline boundaries and every endpoint of the rendered motion.
+/// Sample the timeline boundaries and every key of the rendered motion.
 fn sparse_target_frames(
     timeline: &CameraTimeline,
     manifest_layers: &[Value],
@@ -483,9 +560,12 @@ fn sparse_target_frames(
     let final_frame = total_frames.saturating_sub(1) as usize;
     for (i, &(idx, start, end)) in timeline.animated.iter().enumerate() {
         frames.extend([start, end]);
-        if let Some((first, last)) = motion_endpoints(&manifest_layers[idx], animator_layers) {
-            let (motion_start, motion_end) = motion_frames(first, last, start);
-            frames.extend([motion_start, motion_end]);
+        if let Some(keys) = motion_keys(&manifest_layers[idx], animator_layers) {
+            frames.extend(keys.iter().map(|key| motion_frame(key, start)));
+        }
+        if let Some(meeting) = drag_rendezvous_frame(&manifest_layers[idx], animator_layers, start)
+        {
+            frames.extend([meeting.floor() as usize, meeting.ceil() as usize]);
         }
         if i == 0 {
             frames.push(intro_hold_frames(start));
@@ -502,7 +582,12 @@ fn sparse_target_frames(
         });
     }
     if let Some(start) = outro_start(timeline, manifest_layers, animator_layers) {
-        frames.extend([start, start.saturating_add(OUTRO_CAMERA_SETTLE_FRAMES)]);
+        frames.extend([
+            start,
+            start
+                .saturating_add(OUTRO_CAMERA_SETTLE_FRAMES)
+                .min(final_frame),
+        ]);
     }
     frames.push(final_frame);
     frames.retain(|&frame| frame <= final_frame);
@@ -539,7 +624,12 @@ fn spring_progress(progress: f32) -> f32 {
 /// deterministic order: with a randomly-seeded hasher the weighted f32
 /// sums would vary in last bits between runs, breaking byte-level
 /// reproducibility of serialized camera manifests.
-fn layer_transition_weights(timeline: &CameraTimeline, frame_index: usize) -> Vec<(usize, f32)> {
+fn layer_transition_weights(
+    timeline: &CameraTimeline,
+    manifest_layers: &[Value],
+    animator_layers: &HashMap<String, Value>,
+    frame_index: usize,
+) -> Vec<(usize, f32)> {
     let animated = &timeline.animated;
     if animated.is_empty() {
         return Vec::new();
@@ -548,9 +638,16 @@ fn layer_transition_weights(timeline: &CameraTimeline, frame_index: usize) -> Ve
         let (curr_idx, _, current_end) = pair[0];
         let (next_idx, next_start, _) = pair[1];
         let trans_start = transition_start(current_end, next_start);
-        if trans_start <= frame_index && frame_index < next_start {
-            let t = (frame_index - trans_start) as f32 / (next_start - trans_start) as f32;
-            let w_next = spring_progress(t);
+        let meeting =
+            drag_rendezvous_frame(&manifest_layers[next_idx], animator_layers, next_start);
+        let trans_end = meeting.unwrap_or(next_start as f32);
+        if trans_start <= frame_index && (frame_index as f32) < trans_end {
+            let t = (frame_index - trans_start) as f32 / (trans_end - trans_start as f32);
+            let w_next = if meeting.is_some() {
+                t
+            } else {
+                spring_progress(t)
+            };
             return vec![(curr_idx, 1.0 - w_next), (next_idx, w_next)];
         }
     }
@@ -578,55 +675,48 @@ fn compute_frame_camera_state(
     let scene_origin = framing.scene_origin;
     let scene_scale = framing.scene_scale;
     let camera_distance = framing.camera_distance;
+    let overview_distance = camera_distance.max(OVERVIEW_CAMERA_DISTANCE);
     let target_center = framing.target_center;
     let output_size = framing.output_size;
     let focal_length = framing.focal_length;
     let timeline = timeline.map_or_else(
-        || Cow::Owned(CameraTimeline::from_manifest_layers(manifest_layers)),
+        || {
+            let mut inferred = CameraTimeline::from_manifest_layers(manifest_layers);
+            inferred.camera_outro.end_frame = inferred
+                .camera_outro
+                .start_frame
+                .saturating_add(OUTRO_CAMERA_SETTLE_FRAMES);
+            Cow::Owned(inferred)
+        },
         Cow::Borrowed,
     );
-    let animated = &timeline.animated;
-
-    if let Some(&(_, first_start, _)) = animated.first()
-        && frame_index < first_start
-        && first_start > 0
-    {
-        let still_frames = intro_hold_frames(first_start);
-        let target_cam = compute_frame_camera_state(
-            manifest_layers,
-            layer_images,
-            animator_layers,
-            first_start,
-            framing,
-            Some(&timeline),
-        );
-        let zoom_frames = std::cmp::max(1, first_start.saturating_sub(still_frames));
-        let t = if frame_index < still_frames {
-            0.0
-        } else {
-            (frame_index - still_frames) as f32 / zoom_frames as f32
+    let mut target_frame = frame_index;
+    let mut intro_blend = None;
+    if let Some(&(idx, first_start, _)) = timeline.animated.first() {
+        let meeting = drag_rendezvous_frame(&manifest_layers[idx], animator_layers, first_start);
+        let intro_end = meeting.unwrap_or(first_start as f32);
+        if (frame_index as f32) < intro_end {
+            let still_frames = intro_hold_frames(first_start);
+            let t =
+                frame_index.saturating_sub(still_frames) as f32 / (intro_end - still_frames as f32);
+            if meeting.is_none() {
+                target_frame = first_start;
+            }
+            intro_blend = Some(if meeting.is_some() {
+                t
+            } else {
+                spring_progress(t)
+            });
         }
-        .clamp(0.0, 1.0);
-        let blend = spring_progress(t);
-        let cur_x = target_cam.camera_position.x * blend;
-        let cur_y = target_cam.camera_position.y * blend;
-        let cur_z = camera_distance * (1.0 - blend) + target_cam.camera_position.z * blend;
-        let zoom = camera_distance / cur_z.max(1e-6);
-        return CameraTransformKeyframe {
-            frame_index,
-            camera_position: Vector3::new(cur_x, cur_y, cur_z),
-            camera_pointofinterest: Vector3::new(cur_x, cur_y, 0.0),
-            camera_orientation: Vector3::new(0.0, 0.0, 0.0),
-            camera_zoom: zoom.clamp(1e-6, f32::MAX),
-        };
     }
 
-    let weights = layer_transition_weights(&timeline, frame_index);
+    let weights =
+        layer_transition_weights(&timeline, manifest_layers, animator_layers, target_frame);
     if weights.is_empty() {
         let zoom = 1.0;
         return CameraTransformKeyframe {
             frame_index,
-            camera_position: Vector3::new(0.0, 0.0, camera_distance),
+            camera_position: Vector3::new(0.0, 0.0, overview_distance),
             camera_pointofinterest: Vector3::default(),
             camera_orientation: Vector3::new(0.0, 0.0, 0.0),
             camera_zoom: zoom,
@@ -635,7 +725,11 @@ fn compute_frame_camera_state(
 
     let outro_progress = outro_start(&timeline, manifest_layers, animator_layers)
         .filter(|&start| frame_index > start)
-        .map(|start| ((frame_index - start) as f32 / OUTRO_CAMERA_SETTLE_FRAMES as f32).min(1.0));
+        .map(|start| {
+            let available = timeline.camera_outro.end_frame.saturating_sub(start);
+            let settle = available.clamp(1, OUTRO_CAMERA_SETTLE_FRAMES);
+            ((frame_index - start) as f32 / settle as f32).min(1.0)
+        });
     let mut total_focus_x = 0.0;
     let mut total_focus_y = 0.0;
     let mut total_zoom = 0.0;
@@ -644,7 +738,7 @@ fn compute_frame_camera_state(
             &manifest_layers[*idx],
             layer_images,
             animator_layers,
-            frame_index,
+            target_frame,
             scene_size,
             outro_progress,
         );
@@ -653,7 +747,9 @@ fn compute_frame_camera_state(
         total_zoom += zoom * weight;
     }
     let limited_zoom = total_zoom.clamp(CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX);
-    let cz = camera_distance / limited_zoom;
+    let outro_distance =
+        camera_distance + (overview_distance - camera_distance) * outro_progress.unwrap_or(0.0);
+    let cz = outro_distance / limited_zoom;
     let focal_px = (focal_length / SENSOR_HEIGHT_MM) * output_size.1 as f32;
 
     let dx = total_focus_x - scene_origin.0 as f32 - scene_size.0 as f32 / 2.0;
@@ -669,9 +765,15 @@ fn compute_frame_camera_state(
     let target_cy = layer_world_y - (target_center.1 - output_size.1 as f32 / 2.0) * cz / focal_px;
 
     let pan_scale = 1.0 - outro_progress.unwrap_or(0.0);
-    let pan_x = target_cx * pan_scale;
-    let pan_y = target_cy * pan_scale;
-    let zoom = limited_zoom;
+    let blend = intro_blend.unwrap_or(1.0);
+    let pan_x = target_cx * pan_scale * blend;
+    let pan_y = target_cy * pan_scale * blend;
+    let cz = overview_distance * (1.0 - blend) + cz * blend;
+    let zoom = if intro_blend.is_some() {
+        (overview_distance * (1.0 - blend) + camera_distance * blend) / cz.max(1e-6)
+    } else {
+        limited_zoom
+    };
 
     CameraTransformKeyframe {
         frame_index,

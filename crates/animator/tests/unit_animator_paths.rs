@@ -49,33 +49,31 @@ fn unit_natural_arc_zero_at_endpoints() {
 }
 
 #[test]
-fn unit_brush_sweep_axis_selection() {
+fn unit_brush_sweep_clears_both_edges_on_the_longest_axis() {
     let animator = BrushPathAnimator::new();
-    let wide = Rect2D {
-        x: 0.0,
-        y: 0.0,
-        width: 400.0,
-        height: 100.0,
-    };
-    let range = FrameRangeVO::new(FrameNumber::new(0), FrameNumber::new(10));
-    let (motion, _) = animator
-        .generate_brush_path(wide, range)
-        .expect("generate_brush_path");
-    assert!(!motion.is_empty());
-    // Horizontal sweep: x increases, y stays constant except wobble (small).
-    assert!(motion.last().expect("last").x > motion.first().expect("first").x);
-
-    let tall = Rect2D {
-        x: 0.0,
-        y: 0.0,
-        width: 100.0,
-        height: 400.0,
-    };
-    let range2 = FrameRangeVO::new(FrameNumber::new(0), FrameNumber::new(10));
-    let (motion2, _) = animator
-        .generate_brush_path(tall, range2)
-        .expect("generate_brush_path");
-    assert!(motion2.last().expect("last").y > motion2.first().expect("first").y);
+    for (width, height, start, end) in [
+        // A 100 px sweep runs from 80 to 220 around bounds of 100 to 200.
+        (100.0, 25.0, (80.0, 112.5), (220.0, 112.5)),
+        // The clearance scales with the stroke length rather than using pixels.
+        (50.0, 200.0, (125.0, 60.0), (125.0, 340.0)),
+        // A square needs more room to clear the ring's full radius.
+        (100.0, 100.0, (33.0, 150.0), (267.0, 150.0)),
+    ] {
+        let bounds = Rect2D {
+            x: 100.0,
+            y: 100.0,
+            width,
+            height,
+        };
+        let range = FrameRangeVO::new(FrameNumber::new(2), FrameNumber::new(12));
+        let (motion, _) = animator.generate_brush_path(bounds, range).unwrap();
+        assert_eq!(motion[0].frame, 1);
+        for key in &motion[..2] {
+            assert_eq!((key.x, key.y), start);
+        }
+        let last = motion.last().unwrap();
+        assert_eq!((last.x, last.y), end);
+    }
 }
 
 /// Extracts the `BrushPathError` display text from a failed `generate_brush_path` call.

@@ -60,7 +60,7 @@ impl IManifestWriterProtocol for CapabilitiesManifestWriter {
             psd_path: effective_psd_path.map(str::to_owned),
             total_frames,
             fps: fps_val,
-            duration_seconds: round_3(total_duration),
+            duration_seconds: total_duration,
             layers,
         })
     }

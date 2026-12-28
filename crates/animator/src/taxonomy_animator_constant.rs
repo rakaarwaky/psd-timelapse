@@ -8,6 +8,10 @@ pub const BRUSH_ASSET_SIZE_PX: f64 = 2000.0;
 pub const BRUSH_SIZE_BASE: f64 = 10.0;
 pub const BRUSH_SIZE_PROGRESS_SCALE: f64 = 10.0;
 pub const BRUSH_WOBBLE_RATIO: f64 = 0.018;
+/// Extra travel before and after the design, relative to the sweep length.
+pub const BRUSH_SWEEP_OVERSHOOT_RATIO: f64 = 0.2;
+/// Allow for the ring's radius when the sweep and cross-axis lengths are close.
+pub const BRUSH_RING_CLEARANCE_RATIO: f64 = 0.67;
 pub const BRUSH_SIZE_PULSE_RATIO: f64 = 0.12;
 
 // --- Opacity ---
@@ -15,6 +19,11 @@ pub const OPACITY_FULL: f64 = 1.0;
 pub const LEADIN_FRAME_OPACITY: f64 = 1.0;
 
 // --- Drag Path Geometry ---
+/// Legacy drag camera travel limit, in PSD pixels.
+pub const DRAG_CAMERA_MAX_TRAVEL: f32 = 200.0;
+
+/// Fraction of a drag path that the camera follows nearest its destination.
+pub const DRAG_CAMERA_FOLLOW_FRACTION: f32 = 0.2;
 pub const DRAG_ARC_DISTANCE_RATIO: f64 = 0.1;
 pub const DRAG_MIN_SANITIZED_DIMENSION: f64 = 1.0;
 pub const DRAG_SETTLE_PORTION: f64 = 0.18;
@@ -32,27 +41,36 @@ pub const ANIMATION_TYPE_NONE: &str = "none";
 
 // --- Canvas/Camera projection (moved from compositor) ---
 /// Canonical animator width (px) — used for scene-to-output scaling.
-pub const CANONICAL_ANIMATOR_WIDTH: f32 = 1080.0;
+pub const CANONICAL_ANIMATOR_WIDTH: f32 =
+    psd_shared::taxonomy_common_constant::DEFAULT_WIDTH as f32;
 /// Canonical animator height (px) — used for scene-to-output scaling.
-pub const CANONICAL_ANIMATOR_HEIGHT: f32 = 1920.0;
+pub const CANONICAL_ANIMATOR_HEIGHT: f32 =
+    psd_shared::taxonomy_common_constant::DEFAULT_HEIGHT as f32;
 /// Safe-zone fit factor (0.92).
 pub const SAFE_ZONE_FIT_FACTOR: f32 = 0.92;
 /// Document-safe inset in pixels.
 pub const DOCUMENT_SAFE_INSET_PX: usize = 12;
-/// Default camera distance (world units).
-pub const DEFAULT_CAMERA_DISTANCE: f32 = 600.0;
+/// Default camera distance in world units.
+pub const DEFAULT_CAMERA_DISTANCE: f32 = 1000.0;
+/// Distance for a full-canvas overview with padding under EffectCraft's camera optics.
+pub(crate) const OVERVIEW_CAMERA_DISTANCE: f32 =
+    psd_shared::taxonomy_common_constant::STAGE_CAMERA_LENS_PX
+        + psd_shared::taxonomy_common_constant::STAGE_CAMERA_LENS_PX / 20.0
+        - psd_shared::taxonomy_common_constant::STAGE_CAMERA_LOCAL_DISTANCE;
 /// Scene depth step between planes.
 pub const SCENE_DEPTH_STEP: f32 = 1.0;
 /// Sensor height in millimetres (full-frame 36 mm).
 pub const SENSOR_HEIGHT_MM: f32 = 36.0;
 /// Default focal length (mm).
-pub const DEFAULT_FOCAL_LENGTH: f32 = 52.0;
+pub const DEFAULT_FOCAL_LENGTH: f32 = psd_shared::taxonomy_common_constant::STAGE_CAMERA_LENS_PX
+    * SENSOR_HEIGHT_MM
+    / CANONICAL_ANIMATOR_HEIGHT;
 /// Message emitted when an output size is not positive.
 pub const OUTPUT_SIZE_ERROR: &str = "Output size must be positive";
 /// Canvas centre x (shared constant re-export).
-pub const CANVAS_CENTER_X: f32 = 540.0;
+pub const CANVAS_CENTER_X: f32 = CANONICAL_ANIMATOR_WIDTH / 2.0;
 /// Canvas centre y (shared constant re-export).
-pub const CANVAS_CENTER_Y: f32 = 960.0;
+pub const CANVAS_CENTER_Y: f32 = CANONICAL_ANIMATOR_HEIGHT / 2.0;
 /// Camera zoom minimum.
 pub const CAMERA_ZOOM_MIN: f32 = 1.0;
 /// Camera zoom maximum.

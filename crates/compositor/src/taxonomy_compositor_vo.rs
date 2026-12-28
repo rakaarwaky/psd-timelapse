@@ -15,19 +15,14 @@ pub use psd_animator::{
 
 // ── Mask reveal (rounded-rectangle capsule brush) VOs ───────────────────────
 
-/// Axis along which a brush mask reveal sweeps.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum SweepAxis {
-    /// Sweep along the X axis (grow `width`).
-    #[default]
-    Horizontal,
-    /// Sweep along the Y axis (grow `height`).
-    Vertical,
-}
+use psd_shared::taxonomy_common_vo::BrushStrokeVO;
+pub use psd_shared::taxonomy_common_vo::SweepAxis;
 
 /// Parsed entry from `brush-manifest.json`.
 #[derive(Debug, Clone)]
 pub struct BrushLayerManifest {
+    /// The geometry exported by Animator, absent in older sidecars.
+    pub brush_stroke: Option<BrushStrokeVO>,
     /// Canonical manifest layer id (e.g. `"layer_2"`).
     pub layer_id: String,
     /// Motion keyframes (`frame`, `x`, `y`, `pressure`).
@@ -699,7 +694,28 @@ impl EffectcraftKeyframes {
                     Some(MotionKeyframeVO::new(frame, x, y, opacity))
                 })
                 .collect();
+            let brush_stroke = layer
+                .get("brush_stroke")
+                .map(|value| {
+                    serde_json::from_value::<BrushStrokeVO>(value.clone())
+                        .map_err(|err| {
+                            CompositorDomainError::Validation(format!(
+                                "Invalid brush geometry for {layer_id}: {err}"
+                            ))
+                        })
+                        .and_then(|stroke| {
+                            if stroke.diameter_psd.is_finite() && stroke.diameter_psd > 0.0 {
+                                Ok(stroke)
+                            } else {
+                                Err(CompositorDomainError::Validation(format!(
+                                    "Invalid brush diameter for {layer_id}"
+                                )))
+                            }
+                        })
+                })
+                .transpose()?;
             parsed.push(BrushLayerManifest {
+                brush_stroke,
                 layer_id,
                 motion_keyframes: motion_kfs,
                 brush_keyframes: Vec::new(),

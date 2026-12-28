@@ -3,12 +3,13 @@
 
 use std::collections::HashMap;
 
-use psd_shared::taxonomy_common_vo::Rect2D;
+use psd_shared::taxonomy_common_constant::BRUSH_RING_CROSS_SCALE;
+use psd_shared::taxonomy_common_vo::{BrushStrokeVO, Rect2D, SweepAxis};
 
 use crate::contract_animator_protocol::IAnimateBrushProtocol;
 use crate::taxonomy_animator_constant::{
-    BRUSH_ASSET_SIZE_PX, BRUSH_SIZE_BASE, BRUSH_SIZE_PROGRESS_SCALE, BRUSH_SIZE_PULSE_RATIO,
-    BRUSH_WOBBLE_RATIO, MIN_REVEAL_FRAME_SPAN, OPACITY_FULL,
+    BRUSH_ASSET_SIZE_PX, BRUSH_RING_CLEARANCE_RATIO, BRUSH_SWEEP_OVERSHOOT_RATIO,
+    MIN_REVEAL_FRAME_SPAN, OPACITY_FULL,
 };
 use crate::taxonomy_animator_error::{AnimatorDomainError, BrushPathError};
 use crate::taxonomy_animator_vo::{
@@ -22,7 +23,7 @@ use crate::utility_animator_silk_easing::silk_ease;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
-/// Generate a longest-axis brush sweep within PSD-native layer bounds.
+/// Generate a longest-axis brush sweep across and beyond PSD-native layer bounds.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct BrushPathAnimator;
 
@@ -57,19 +58,25 @@ impl IAnimateBrushProtocol for BrushPathAnimator {
         }
         let center_x = layer_bounds.x + layer_bounds.width / 2.0;
         let center_y = layer_bounds.y + layer_bounds.height / 2.0;
-        let (start_x, start_y, end_x, end_y) = if layer_bounds.width >= layer_bounds.height {
+        let stroke = brush_stroke(layer_bounds);
+        let horizontal = stroke.axis == SweepAxis::Horizontal;
+        let sweep_length = layer_bounds.width.max(layer_bounds.height);
+        let cross_length = layer_bounds.width.min(layer_bounds.height);
+        let overshoot = (sweep_length * BRUSH_SWEEP_OVERSHOOT_RATIO)
+            .max(cross_length * BRUSH_RING_CLEARANCE_RATIO);
+        let (start_x, start_y, end_x, end_y) = if horizontal {
             (
-                layer_bounds.x,
+                layer_bounds.x - overshoot,
                 center_y,
-                layer_bounds.x + layer_bounds.width,
+                layer_bounds.x + layer_bounds.width + overshoot,
                 center_y,
             )
         } else {
             (
                 center_x,
-                layer_bounds.y,
+                layer_bounds.y - overshoot,
                 center_x,
-                layer_bounds.y + layer_bounds.height,
+                layer_bounds.y + layer_bounds.height + overshoot,
             )
         };
         let duration = MIN_REVEAL_FRAME_SPAN.max(frame_range.end.value - frame_range.start.value);
@@ -77,14 +84,13 @@ impl IAnimateBrushProtocol for BrushPathAnimator {
         let mut brush_keyframes: Vec<BrushKeyframeVO> = Vec::new();
 
         // Lead-in frame: hold the layer at rest (zero pressure) one frame
-        // before the reveal starts so the first visible frame glides in from
-        // the layer's native position instead of teleporting onto screen.
+        // before the reveal starts so the brush glides in from outside the design.
         if let Some(motion_keyframe) = build_lead_in_motion_keyframe(&frame_range, start_x, start_y)
         {
             motion_keyframes.push(motion_keyframe);
         }
         if let Some(brush_keyframe) =
-            build_lead_in_brush_keyframe(&frame_range, start_x, start_y, BRUSH_SIZE_BASE)
+            build_lead_in_brush_keyframe(&frame_range, start_x, start_y, stroke.diameter_psd)
         {
             brush_keyframes.push(brush_keyframe);
         }
@@ -96,26 +102,12 @@ impl IAnimateBrushProtocol for BrushPathAnimator {
                 (frame - frame_range.start.value) as f64 / duration as f64
             };
             let eased = silk_ease(progress);
-            let mut x = start_x + (end_x - start_x) * eased;
-            let mut y = start_y + (end_y - start_y) * eased;
-            // AN-17: a deterministic perpendicular stroke wobble is strongest
-            // mid-stroke and exactly zero at both endpoints. Brush size breathes
-            // once with the gesture while reveal pressure remains monotonic.
-            let envelope = (std::f64::consts::PI * progress).sin();
-            let wobble = (2.0 * std::f64::consts::PI * progress).sin()
-                * envelope
-                * layer_bounds.width.max(layer_bounds.height)
-                * BRUSH_WOBBLE_RATIO;
-            if layer_bounds.width >= layer_bounds.height {
-                y += wobble;
-            } else {
-                x += wobble;
-            }
-            let size_pulse = 1.0 + BRUSH_SIZE_PULSE_RATIO * envelope;
+            let x = start_x + (end_x - start_x) * eased;
+            let y = start_y + (end_y - start_y) * eased;
             brush_keyframes.push(BrushKeyframeVO::new(
                 frame,
                 eased,
-                (BRUSH_SIZE_BASE + eased * BRUSH_SIZE_PROGRESS_SCALE) * size_pulse,
+                stroke.diameter_psd,
                 OPACITY_FULL,
             ));
             motion_keyframes.push(MotionKeyframeVO::new(frame, x, y, OPACITY_FULL));
@@ -130,8 +122,7 @@ impl IAnimateBrushProtocol for BrushPathAnimator {
         // End-to-end brush-manifest build: every layer carrying motion
         // keyframes becomes one entry in the simplified `brush_layers`
         // map (keyed by layer name). Each entry carries the layer's
-        // animation type, source direction and the sparse keyframe list
-        // (first and last motion keyframe only). `None` when no layer has
+        // animation type, source direction and the rendered motion track. `None` when no layer has
         // motion keyframes (nothing to write) — the writer converts that
         // into its domain error.
         let mut entries: Vec<SimpleLayerVO> = Vec::new();
@@ -164,53 +155,40 @@ impl BrushPathAnimator {
     }
 }
 
-/// Build the simplified [`SimpleLayerVO`] for a layer from its motion
-/// keyframes: only the first and last keyframe are kept.
+/// Shape the exact brush track used for rendering.
 fn simple_layer_from_motion(layer: &AnimatorLayerManifestVO) -> SimpleLayerVO {
+    let stroke = brush_stroke(layer.bounds);
+    let scale = stroke.diameter_psd / BRUSH_ASSET_SIZE_PX * 100.0;
     SimpleLayerVO {
         name: layer.name.clone(),
         layer_id: layer.layer_id.clone(),
         animation_type: layer.animation_type.clone(),
         direction: Some(layer.source_direction.value.clone()),
-        keyframes: sparse_motion_keyframes(layer),
+        brush_stroke: Some(stroke),
+        keyframes: layer
+            .motion_keyframes
+            .iter()
+            .map(|mk| SimpleKeyframeVO {
+                frame: mk.frame,
+                opacity: mk.opacity,
+                scale,
+                position: SimplePositionVO {
+                    x: mk.x,
+                    y: mk.y,
+                    z: 0.0,
+                },
+            })
+            .collect(),
     }
 }
 
-/// Reduce a layer's motion keyframes to the sparse keyframe list (first and
-/// last only).
-fn sparse_motion_keyframes(layer: &AnimatorLayerManifestVO) -> Vec<SimpleKeyframeVO> {
-    let kfs = &layer.motion_keyframes;
-    if kfs.is_empty() {
-        return Vec::new();
+fn brush_stroke(bounds: Rect2D) -> BrushStrokeVO {
+    BrushStrokeVO {
+        axis: if bounds.width >= bounds.height {
+            SweepAxis::Horizontal
+        } else {
+            SweepAxis::Vertical
+        },
+        diameter_psd: bounds.width.min(bounds.height) * BRUSH_RING_CROSS_SCALE,
     }
-    let selected: Vec<&MotionKeyframeVO> = if kfs.len() > 1 {
-        vec![&kfs[0], &kfs[kfs.len() - 1]]
-    } else {
-        vec![&kfs[0]]
-    };
-    let scale = brush_layer_scale(layer);
-    selected
-        .into_iter()
-        .map(|mk| SimpleKeyframeVO {
-            frame: mk.frame,
-            opacity: mk.opacity,
-            scale,
-            position: SimplePositionVO {
-                x: mk.x,
-                y: mk.y,
-                z: 0.0,
-            },
-        })
-        .collect()
-}
-
-/// Brush ring scale for a layer: `cross_axis / BRUSH_ASSET_SIZE_PX * 100`
-/// where the cross-axis is the layer's perpendicular design dimension.
-fn brush_layer_scale(layer: &AnimatorLayerManifestVO) -> f64 {
-    let cross = if layer.bounds.width >= layer.bounds.height {
-        layer.bounds.height
-    } else {
-        layer.bounds.width
-    };
-    cross / BRUSH_ASSET_SIZE_PX * 100.0
 }

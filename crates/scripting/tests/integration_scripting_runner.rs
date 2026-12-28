@@ -410,3 +410,43 @@ fn integration_manifest_writer_edge_cases_and_manifest_io_helpers() {
         Err(ScriptingError::ScriptingManifest { .. })
     ));
 }
+
+#[test]
+fn final_animated_layer_gets_configured_hold_before_outro() {
+    let layers = vec![
+        make_layer("background", "bg", ZLayer::Bottom),
+        make_layer("design", "fg", ZLayer::Topmost),
+    ];
+    let classes = CapabilitiesLayerClassifier::new()
+        .classify_layers(&layers)
+        .unwrap();
+    let calc = CapabilitiesTimelineCalculator::new();
+    for hold in [0.0, 1.75] {
+        let timeline = calc
+            .build_timeline(
+                &layers,
+                &classes,
+                Some(TimelineConfigVO {
+                    fps: 30.0,
+                    hold_after_reveal: hold,
+                }),
+            )
+            .unwrap();
+        let last = timeline
+            .actions()
+            .iter()
+            .rev()
+            .find(|a| a.reveal_style != RevealStyleVO::None)
+            .unwrap();
+        assert!(
+            (timeline.duration()
+                - (last.start_time
+                    + last.duration
+                    + last.clip_duration
+                    + hold
+                    + psd_scripting::OUTRO_DURATION))
+                .abs()
+                < 1e-9
+        );
+    }
+}
