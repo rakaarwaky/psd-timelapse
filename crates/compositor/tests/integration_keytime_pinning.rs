@@ -135,8 +135,8 @@ fn prop_addkey_tick_value_on_disk_matches_seconds_conversion() {
 
     use psd_compositor::capabilities_compositor_effectcraft_session::EffectcraftSession;
 
-    let fps: u64 = 30;
-    let frame: u64 = 30; // 1.0 s at 30 fps
+    let fps = 29.97;
+    let frame: u64 = 30;
 
     let dir = tempfile::tempdir().expect("tempdir");
     let ecproj = dir.path().join("tick-pin.ecproj");
@@ -153,13 +153,9 @@ fn prop_addkey_tick_value_on_disk_matches_seconds_conversion() {
     session
         .exec(
             "comp.new",
-            json!({
-                "name": "TickPin",
-                "width": 1080,
-                "height": 1920,
-                "frameRate": fps,
-                "duration": 10.0
-            }),
+            psd_compositor::utility_effectcraft_runner::session_comp_new_params(
+                "TickPin", fps, 10.0,
+            ),
         )
         .expect("comp.new");
     session
@@ -184,7 +180,7 @@ fn prop_addkey_tick_value_on_disk_matches_seconds_conversion() {
             json!({
                 "layer": layer_id,
                 "path": "transform/position",
-                "time": frame as f64 / fps as f64,
+                "time": frame as f64 / fps,
                 "value": [10.0, 20.0, 0.0]
             }),
         )
@@ -205,7 +201,9 @@ fn prop_addkey_tick_value_on_disk_matches_seconds_conversion() {
         ),
     };
 
-    let expected_ticks = ((frame as f64 / fps as f64) * TICKS_PER_SECOND as f64).round() as u64;
+    let comp = &parsed["items"]["1"]["kind"];
+    assert_eq!(comp["frame_rate"], json!({"num": 30000, "den": 1001}));
+    let expected_ticks = frame * TICKS_PER_SECOND * 1001 / 30000;
     assert_eq!(
         found_key, expected_ticks,
         "on-disk tick value must equal round((frame/fps) × TICKS_PER_SECOND) \
@@ -456,6 +454,7 @@ fn brush_manifest_key_times_clamped_to_layer_active_range() {
     let out_sec = 60.0 / fps;
 
     let layers = vec![BrushLayerManifest {
+        brush_stroke: None,
         layer_id: "layer_1".to_owned(),
         motion_keyframes: vec![
             MotionKeyframeVO::new(0, 10.0, 20.0, 0.5), // before range → clamps to frame 30
@@ -561,6 +560,7 @@ fn brush_scale_key_endpoints_follow_input_order_not_min_max() {
 
     let fps: f64 = 30.0;
     let layers = vec![BrushLayerManifest {
+        brush_stroke: None,
         layer_id: "layer_1".to_owned(),
         // Out-of-ascending-order motion keyframes: frames [30, 0].
         motion_keyframes: vec![

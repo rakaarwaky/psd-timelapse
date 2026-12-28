@@ -181,7 +181,10 @@ pub trait ICameraProjectionProtocol: Send + Sync {
     /// * `animator_layers` - Animator-generated keyframes keyed by layer id.
     /// * `frame_index` - Zero-based frame index to compute.
     /// * `framing` - Camera framing configuration for the scene.
-    /// * `timeline` - Pre-built scene-scoped camera timeline (optional; builds inline if omitted).
+    /// * `timeline` - Optional scene-scoped timeline built from the complete manifest.
+    ///   When omitted, the final animated layer's visible end starts the outro,
+    ///   which settles over the default frame span. Manifest duration, fps and
+    ///   any subsequent hold are unavailable, so this may differ from a full build.
     ///
     /// Returns the sampled `CameraTransformKeyframe` for the frame.
     fn compute_frame_camera_transform(

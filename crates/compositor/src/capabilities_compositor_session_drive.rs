@@ -15,10 +15,10 @@ use crate::contract_compositor_protocol::{
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{EffectcraftKeyframes, SessionPreparationParams};
 use crate::utility_effectcraft_runner::{
-    bind_fake_manifest_layer_fallback, bind_manifest_layer_by_name, clean_imported_layer_name,
-    layer_manifest_key, mask_reveal_config_for_layer, parse_effectcraft_layer_id,
-    session_apply_brush_manifest, session_apply_drag_manifest, session_comp_new_params,
-    session_timing_params,
+    bind_fake_manifest_layer_fallback, bind_manifest_layer_by_name, clamp_brush_keyframes,
+    clean_imported_layer_name, effectcraft_blend_mode_name, layer_manifest_key,
+    mask_reveal_config_for_stroke, parse_effectcraft_layer_id, session_apply_drag_manifest,
+    session_apply_ranged_brush_manifest, session_comp_new_params, session_timing_params,
 };
 use crate::utility_fit_transform::compute_psd_fit_transform;
 
@@ -191,20 +191,13 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
                 layer_id,
                 |cmd, params| session.exec(cmd, params),
             )?;
-            // keep in sync with build_session_drive_layer_mapping below.
             let raw_name = &psd_layer_names[i];
             let layer_name = clean_imported_layer_name(raw_name);
             session.exec(
                 "layer.rename",
                 json!({"layer": layer_id, "name": layer_name}),
             )?;
-            layer_mapping.insert(raw_name.clone(), layer_id);
-            layer_mapping.insert(layer_name.clone(), layer_id);
-            let manifest_key = layer_manifest_key(raw_name);
-            if !manifest_key.is_empty() {
-                layer_mapping.insert(manifest_key, layer_id);
-            }
-            bind_manifest_layer_by_name(
+            bind_imported_layer(
                 &mut layer_mapping,
                 manifest_layers,
                 raw_name,
@@ -215,6 +208,33 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
             // composition (mirrors `set_layer_anchor_from_imported` in the
             // importer; unresolvable ids skipped, command errors propagate).
             session.restore_layer_anchor(comp_id, i, layer_id)?;
+            // Apply the PSD blend mode from the scripting manifest. The layer is
+            // re-created in the main comp via layer.addItem (which defaults to
+            // Normal), so the imported PSD comp's blend does NOT carry over.
+            // Match by the same name key `layer_mapping` uses (manifest name
+            // vs. raw / cleaned import name), not by canonical `id`, which is
+            // `layer_<n>` in the scripting manifest and never the import name.
+            // A non-Normal mode is applied; Normal is the default and skipped.
+            let manifest_blend_mode = manifest_layers.iter().find_map(|layer_value| {
+                let name = layer_value.get("name").and_then(|v| v.as_str())?;
+                if name == raw_name || name == layer_name.as_str() {
+                    layer_value
+                        .get("blend_mode")
+                        .and_then(|v| v.as_str())
+                        .map(str::to_owned)
+                } else {
+                    None
+                }
+            });
+            if let Some(blend_mode) = manifest_blend_mode {
+                let ec_mode = effectcraft_blend_mode_name(&blend_mode);
+                if ec_mode != "Normal" {
+                    session.exec(
+                        "layer.setBlendMode",
+                        json!({"layers": [layer_id], "mode": ec_mode}),
+                    )?;
+                }
+            }
         }
         if is_fake {
             bind_fake_manifest_layer_fallback(&mut layer_mapping, manifest_layers);
@@ -270,16 +290,18 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
             &layer_active_ranges,
         )?;
         if brush_manifest_path.is_file() {
-            let layers = EffectcraftKeyframes::parse_brush_manifest(brush_manifest_path)?;
+            let mut layers = EffectcraftKeyframes::parse_brush_manifest(brush_manifest_path)?;
+            clamp_brush_keyframes(&mut layers, fps_f64, &layer_active_ranges);
             let configs: Vec<_> = layers
                 .iter()
                 .map(|l| {
-                    mask_reveal_config_for_layer(
+                    mask_reveal_config_for_stroke(
                         &l.layer_id,
                         manifest_layers,
                         &l.motion_keyframes,
                         fps_f64,
                         (fit_scale, offset_x, offset_y),
+                        l.brush_stroke,
                     )
                 })
                 .collect();
@@ -288,13 +310,12 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
                 .zip(configs.iter())
                 .map(|(l, c)| (l.layer_id.clone(), c.cross_axis_size))
                 .collect();
-            session_apply_brush_manifest(
+            session_apply_ranged_brush_manifest(
                 session,
                 &layers,
                 fps_f64,
                 (fit_scale, offset_x, offset_y),
                 &cross_axes,
-                &layer_active_ranges,
             )?;
             for (l, c) in layers.iter().zip(configs.iter()) {
                 // DF-001b: bind the capsule shape name so the animator's
@@ -380,13 +401,39 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
 
 // ─── Block 3: Module Helpers ─────────────────────────────────────────────────
 
-/// Test support, not API. Builds the session-drive `layer_mapping`
-/// (raw + cleaned + manifest-key + name bindings) for the DF-001b
-/// regression test. Mirrors the per-layer keying in
-/// `drive_session_preparation`'s drive loop; keep both in sync when
-/// keying changes. The capsule-name binding lives inline in that loop,
-/// not here; the fake-transport fallback is applied by this function
-/// when `bind_fake_fallback` is true.
+/// Record display names and the corresponding canonical manifest ID.
+fn bind_imported_layer(
+    mapping: &mut std::collections::HashMap<String, u32>,
+    manifest_layers: &[Value],
+    raw_name: &str,
+    layer_name: &str,
+    layer_id: u32,
+) {
+    let manifest_entry = |key: &str| {
+        manifest_layers
+            .iter()
+            .find(|layer| layer.get("id").and_then(Value::as_str) == Some(key))
+    };
+    for name in [raw_name, layer_name] {
+        if manifest_entry(name).is_none() {
+            mapping.insert(name.to_owned(), layer_id);
+        }
+    }
+    let fallback = layer_manifest_key(raw_name);
+    // A generated display name is only a fallback when the manifest has no
+    // name for that ID. It must never claim a different named PSD layer's ID.
+    if !fallback.is_empty()
+        && manifest_entry(&fallback)
+            .and_then(|layer| layer.get("name"))
+            .and_then(Value::as_str)
+            .is_none_or(str::is_empty)
+    {
+        mapping.entry(fallback).or_insert(layer_id);
+    }
+    bind_manifest_layer_by_name(mapping, manifest_layers, raw_name, layer_name, layer_id);
+}
+
+/// Build the session's layer mapping for tests with optional fake bindings.
 ///
 /// `raw_names` and `layer_ids` must be the same length; a mismatch
 /// panics in debug builds.
@@ -406,13 +453,7 @@ pub fn build_session_drive_layer_mapping(
     for (i, raw_name) in raw_names.iter().enumerate() {
         let layer_id = layer_ids[i];
         let layer_name = clean_imported_layer_name(raw_name);
-        layer_mapping.insert((*raw_name).to_owned(), layer_id);
-        layer_mapping.insert(layer_name.clone(), layer_id);
-        let manifest_key = layer_manifest_key(raw_name);
-        if !manifest_key.is_empty() {
-            layer_mapping.insert(manifest_key, layer_id);
-        }
-        bind_manifest_layer_by_name(
+        bind_imported_layer(
             &mut layer_mapping,
             manifest_layers,
             raw_name,

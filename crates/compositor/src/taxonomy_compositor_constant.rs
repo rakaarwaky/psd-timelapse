@@ -9,10 +9,12 @@
 ///
 /// Master asset size of `brush.png` in pixels. The ring's visible content is
 /// ≈ 88 % of this (content bbox 1760×1760 inside a 2000×2000 canvas), so a
-/// scale of `cross_axis / 20` percent produces a ring that is roughly the
-/// same width as the swept layer's cross-axis — the brush tracks design size
-/// instead of being fixed.
+/// footage width larger than the layer's cross-axis leaves room for the
+/// transparent padding and the ring's stroke.
 pub const BRUSH_ASSET_SIZE_PX: f64 = 2000.0;
+/// Offset the capsule center by 32% of its diameter behind the brush center.
+/// Its visible front then fits inside the inner rim of the brush ring.
+pub const BRUSH_REVEAL_CAP_LAG_RATIO: f64 = 0.32;
 /// Frame-interval between progress reports while streaming.
 /// Re-homed from `render` per §5 step 4 (`PROGRESS_REPORT_INTERVAL = 10`).
 pub const PROGRESS_REPORT_INTERVAL: usize = 10;
@@ -22,10 +24,10 @@ pub const PROGRESS_REPORT_INTERVAL: usize = 10;
 /// (compositor runner, job render, CLI debug render).
 pub const ECPROJ_FILE_NAME: &str = "psd-timelapse.ecproj";
 /// EffectCraft composition width (px) — canonical 1080 px comp.
-pub const COMP_WIDTH_PX: u32 = 1080;
+pub const COMP_WIDTH_PX: u32 = psd_shared::taxonomy_common_constant::DEFAULT_WIDTH;
 /// EffectCraft composition height (px) — canonical 1920 px comp.
-pub const COMP_HEIGHT_PX: u32 = 1920;
+pub const COMP_HEIGHT_PX: u32 = psd_shared::taxonomy_common_constant::DEFAULT_HEIGHT;
 /// EffectCraft composition center x (px) — `COMP_WIDTH_PX / 2`.
-pub const COMP_CENTER_X: f64 = 540.0;
+pub const COMP_CENTER_X: f64 = COMP_WIDTH_PX as f64 / 2.0;
 /// EffectCraft composition center y (px) — `COMP_HEIGHT_PX / 2`.
-pub const COMP_CENTER_Y: f64 = 960.0;
+pub const COMP_CENTER_Y: f64 = COMP_HEIGHT_PX as f64 / 2.0;

@@ -178,6 +178,7 @@ fn unit_brush_and_drag_manifest_write_prebuilt_entries() {
     // standalone JSON documents under their root keys.
     let dir = tempfile::tempdir().expect("tempdir");
     let brush_entry = SimpleLayerVO {
+        brush_stroke: None,
         name: "Layer 1".to_owned(),
         layer_id: "l1".to_owned(),
         animation_type: "brush".to_owned(),
@@ -185,6 +186,7 @@ fn unit_brush_and_drag_manifest_write_prebuilt_entries() {
         keyframes: Vec::new(),
     };
     let drag_entry = SimpleLayerVO {
+        brush_stroke: None,
         name: "Layer 2".to_owned(),
         layer_id: "l2".to_owned(),
         animation_type: "drag".to_owned(),

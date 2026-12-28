@@ -195,6 +195,32 @@ fn session_drive_layer_mapping_resolves_every_three_d_layer_name() {
 }
 
 #[test]
+fn session_drive_layer_mapping_prefers_psd_ids_over_numbers_in_layer_names() {
+    use psd_compositor::capabilities_compositor_session_drive::build_session_drive_layer_mapping;
+    use psd_compositor::utility_effectcraft_runner::layer_manifest_key;
+    use serde_json::json;
+
+    let manifest = [
+        json!({"id": "layer_1", "name": "grunge copy 3"}),
+        json!({"id": "layer_3", "name": "Pally right"}),
+        json!({"id": "layer_42", "name": "Layer 3"}),
+    ];
+    let raw_names = [
+        "grunge copy 3/fixture-complex.psd",
+        "Pally right/fixture-complex.psd",
+        "Layer 3/fixture-complex.psd",
+    ];
+    assert!(layer_manifest_key(raw_names[0]).is_empty());
+    let layer_ids = [11, 13, 42];
+
+    let mapping = build_session_drive_layer_mapping(&raw_names, &layer_ids, &manifest, false);
+    assert_eq!(mapping.get("layer_1"), Some(&11));
+    assert_eq!(mapping.get("layer_3"), Some(&13));
+    assert_eq!(mapping.get("layer_42"), Some(&42));
+    assert_eq!(mapping.get("Layer 3"), Some(&42));
+}
+
+#[test]
 fn parse_effectcraft_layer_id_handles_flat_and_wrapped_shapes() {
     use psd_compositor::utility_effectcraft_runner::parse_effectcraft_layer_id;
 
@@ -232,7 +258,9 @@ fn session_comp_new_and_timing_params_match_306_frames_at_30fps() {
     let comp = session_comp_new_params("PSD Timelapse", 30.0, duration_sec);
     assert_eq!(comp.get("width").and_then(|v| v.as_u64()), Some(1080));
     assert_eq!(comp.get("height").and_then(|v| v.as_u64()), Some(1920));
-    assert_eq!(comp.get("frameRate").and_then(|v| v.as_u64()), Some(30));
+    assert_eq!(comp.get("frameRate").and_then(|v| v.as_f64()), Some(30.0));
+    let fractional = session_comp_new_params("NTSC", 29.97, 10.0);
+    assert_eq!(fractional["frameRate"].as_f64(), Some(29.97));
     assert!(
         (comp.get("duration").and_then(|v| v.as_f64()).unwrap_or(0.0) - 10.2).abs() < 1e-9,
         "comp duration must be 10.2s for 306 frames @ 30fps"
@@ -731,6 +759,7 @@ fn brush_hidden_outside_stroke_windows() {
     // Stroke window [5, 15]: brush must be hidden (opacity 0) outside it,
     // i.e. at frames 0 and 16 (and the pre-window frame 4).
     let layers = vec![BrushLayerManifest {
+        brush_stroke: None,
         layer_id: "brush_layer".to_string(),
         motion_keyframes: vec![
             MotionKeyframeVO::new(5, 100.0, 200.0, 1.0),
@@ -809,6 +838,10 @@ fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_abse
     use serde_json::{Value, json};
 
     let layers = vec![BrushLayerManifest {
+        brush_stroke: Some(psd_shared::taxonomy_common_vo::BrushStrokeVO {
+            axis: psd_shared::taxonomy_common_vo::SweepAxis::Horizontal,
+            diameter_psd: 240.0,
+        }),
         layer_id: "layer_1".to_string(),
         motion_keyframes: vec![
             MotionKeyframeVO::new(10, 100.0, 200.0, 0.8),
@@ -823,7 +856,7 @@ fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_abse
         &layers,
         30.0,
         (0.72, 0.0, 420.0),
-        &std::collections::HashMap::new(),
+        &std::collections::HashMap::from([("layer_1".to_owned(), 500.0)]),
         &std::collections::HashMap::new(),
     )
     .expect("apply brush manifest");
@@ -847,12 +880,12 @@ fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_abse
         .collect();
     // Scale keyframes at first and last frame of each layer.
     assert_eq!(scale_calls.len(), 2);
-    // default cross = 200 * fit_scale(0.72) = 144; scale = 144 / 2000 * 100 ≈ 7.2
+    // The authored 240 PSD px diameter fits to 172.8 comp px even with conflicting legacy bounds.
     for sc in &scale_calls {
         let v = sc.get("value").unwrap();
         let arr = v.as_array().unwrap();
-        assert!((arr[0].as_f64().unwrap() - 144.0 / 2000.0 * 100.0).abs() < 1e-9);
-        assert!((arr[1].as_f64().unwrap() - 144.0 / 2000.0 * 100.0).abs() < 1e-9);
+        assert!((arr[0].as_f64().unwrap() - 8.64).abs() < 1e-9);
+        assert!((arr[1].as_f64().unwrap() - 8.64).abs() < 1e-9);
         assert_eq!(arr[2].as_f64(), Some(100.0));
     }
 
@@ -875,6 +908,14 @@ fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_abse
     assert_eq!(pos_calls[0].1, json!([72.0, 564.0, 0.0]));
     assert!((pos_calls[1].0 - 11.0 / 30.0).abs() < 1e-9);
     assert_eq!(pos_calls[1].1, json!([108.0, 600.0, 0.0]));
+    assert!(session.calls.iter().any(|(cmd, params)| {
+        cmd == "keys.interpolation"
+            && *params
+                == json!({"spatial": "linear", "keys": [
+                    {"layer": 42, "path": "transform/position", "time": 10.0 / 30.0},
+                    {"layer": 42, "path": "transform/position", "time": 11.0 / 30.0}
+                ]})
+    }));
 
     let opacity_calls: Vec<(f64, f64)> = session
         .calls
@@ -935,6 +976,7 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
     session_apply_brush_manifest(
         &mut session2,
         &[BrushLayerManifest {
+            brush_stroke: None,
             layer_id: "l".to_string(),
             motion_keyframes: vec![],
             brush_keyframes: vec![],
@@ -950,6 +992,7 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
 
     // 3) brush_keyframes present: bk.size no longer modulates scale; bk.opacity is emitted
     let bk_layers = vec![BrushLayerManifest {
+        brush_stroke: None,
         layer_id: "layer_1".to_string(),
         motion_keyframes: vec![MotionKeyframeVO::new(10, 10.0, 20.0, 0.25)],
         brush_keyframes: vec![BrushKeyframeVO::new(10, 1.0, 50.0, 0.6)],
@@ -999,11 +1042,13 @@ fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() 
     // 4) Mixed layers: layer without brush_keyframes gets transform/scale at first/last frame
     let mixed_layers = vec![
         BrushLayerManifest {
+            brush_stroke: None,
             layer_id: "a".to_string(),
             motion_keyframes: vec![MotionKeyframeVO::new(5, 1.0, 2.0, 0.5)],
             brush_keyframes: vec![],
         },
         BrushLayerManifest {
+            brush_stroke: None,
             layer_id: "b".to_string(),
             motion_keyframes: vec![MotionKeyframeVO::new(20, 3.0, 4.0, 1.0)],
             brush_keyframes: vec![BrushKeyframeVO::new(20, 1.0, 40.0, 0.9)],
@@ -1172,6 +1217,13 @@ fn mcp_stdio_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
         .expect("subprocess brush keyframes");
     assert_eq!(layer_id, 77);
     assert_eq!(importer.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+    let spatial = cmds
+        .iter()
+        .find(|cmd| cmd.get(1).map(String::as_str) == Some("keys.interpolation"))
+        .expect("the brush position must use linear spatial interpolation");
+    let spatial_params: serde_json::Value = serde_json::from_str(&spatial[3]).unwrap();
+    assert_eq!(spatial_params["spatial"], "linear");
+    assert_eq!(spatial_params["keys"].as_array().unwrap().len(), 2);
     let key_params: Vec<serde_json::Value> = cmds
         .iter()
         .filter(|c| c.get(1).map(String::as_str) == Some("prop.addKey"))
@@ -1222,10 +1274,10 @@ fn mask_reveal_plan_derives_sweep_from_motion_keyframes_when_brush_kfs_empty() {
     // No position or rect-size keyframes: the capsule is static and scale-driven.
     // Static position: pinned to the design corner via position_x_anchor /
     // position_y_anchor (both 0.0 in this test config).
-    assert!((plan.static_pos[0] - 0.0).abs() < 1e-6);
+    assert!((plan.static_pos[0] - (-60.0)).abs() < 1e-6);
     assert!((plan.static_pos[1] - 0.0).abs() < 1e-6);
     // Static size: full sweep width (40 + 500*0.5 - 90 = 200) × cross 120.
-    assert!((plan.static_size[0] - 200.0).abs() < 1e-6);
+    assert!((plan.static_size[0] - 320.0).abs() < 1e-6);
     assert!((plan.static_size[1] - 120.0).abs() < 1e-6);
     // Scale keys: sweep axis (x) grows 0 -> 100 across the envelope; y stays 100.
     assert_eq!(plan.scale_keys.len(), 3);
@@ -1287,7 +1339,7 @@ fn mask_reveal_plan_brush_keyframes_modulate_cross_axis_size() {
     );
     // Static position x = position_x_anchor (0.0 in this test config).
     assert!(
-        (plan.static_pos[0] - 0.0).abs() < 1e-6,
+        (plan.static_pos[0] - (-60.0)).abs() < 1e-6,
         "static left edge = position_x_anchor"
     );
     // Scale keys: one per motion keyframe; sweep axis (x) grows 0 -> 100.
@@ -1339,10 +1391,7 @@ fn mask_reveal_plan_reverse_sweeps_grow_the_running_envelope() {
     );
     // Static position: left edge = position_x_anchor (0.0 in this test config),
     // top edge = position_y_anchor.
-    assert!(
-        (plan.static_pos[0] - 0.0).abs() < 1e-6,
-        "static left edge = position_x_anchor"
-    );
+    assert!((plan.static_pos[0] - (-50.0)).abs() < 1e-6, "padded pivot");
     assert!(
         (plan.static_pos[1] - 0.0).abs() < 1e-6,
         "static top edge = position_y_anchor"
@@ -1400,11 +1449,11 @@ fn mask_reveal_config_for_layer_picks_sweep_axis_from_bounds() {
     assert_eq!(cfg.sweep_axis, SweepAxis::Vertical);
     assert!((cfg.cross_axis_size - 200.0 * 0.5 * 1.2).abs() < 1e-9);
 
-    // Tiny bounds clamp to the 20.0 minimum.
+    // Tiny designs retain their proportional brush diameter.
     let layers = vec![json!({"id": "layer_7", "bounds": {"width": 1.0, "height": 2.0}})];
     let cfg =
         mask_reveal_config_for_layer("layer_7", &layers, &motion_kfs, 30.0, (0.5, 10.0, 20.0));
-    assert!((cfg.cross_axis_size - 20.0).abs() < 1e-9);
+    assert!((cfg.cross_axis_size - 0.6).abs() < 1e-9);
 }
 
 #[test]
@@ -1481,10 +1530,10 @@ fn mask_reveal_plan_is_scale_based_with_static_position() {
 
     // Static position: pinned to the design corner via position_x_anchor (0.0)
     // and position_y_anchor (60.0). No moving position keyframes are emitted.
-    assert!((plan.static_pos[0] - 0.0).abs() < 1e-6);
+    assert!((plan.static_pos[0] - (-60.0)).abs() < 1e-6);
     assert!((plan.static_pos[1] - 60.0).abs() < 1e-6);
     // Static capsule size: full sweep width (290 - 90 = 200) and cross-axis 120.
-    assert!((plan.static_size[0] - 200.0).abs() < 1e-6);
+    assert!((plan.static_size[0] - 320.0).abs() < 1e-6);
     assert!((plan.static_size[1] - 120.0).abs() < 1e-6);
     // Scale keys: one per motion keyframe; the sweep axis (x) grows 0 -> 100,
     // the other axis (y) stays 100.
@@ -1522,10 +1571,10 @@ fn mask_reveal_plan_is_scale_based_with_static_position() {
     // Static position: pinned to the design corner via position_x_anchor (80.0)
     // and position_y_anchor (0.0).
     assert!((vplan.static_pos[0] - 80.0).abs() < 1e-6);
-    assert!((vplan.static_pos[1] - 0.0).abs() < 1e-6);
+    assert!((vplan.static_pos[1] - (-60.0)).abs() < 1e-6);
     // Static size: cross-axis width 120, full sweep height (310 - 110 = 200).
     assert!((vplan.static_size[0] - 120.0).abs() < 1e-6);
-    assert!((vplan.static_size[1] - 200.0).abs() < 1e-6);
+    assert!((vplan.static_size[1] - 320.0).abs() < 1e-6);
     assert_eq!(vplan.scale_keys.len(), vkfs.len());
     assert!(
         (vplan.scale_keys[0].1[0] - 100.0).abs() < 1e-9,
@@ -1611,7 +1660,7 @@ fn mask_reveal_plan_vertical_axis_preserves_nonzero_width() {
         "static cross-axis width"
     );
     assert!(
-        (plan.static_size[1] - 400.0).abs() < 1e-6,
+        (plan.static_size[1] - 480.0).abs() < 1e-6,
         "static sweep extent"
     );
     assert!(
@@ -1875,8 +1924,8 @@ fn mask_reveal_session_applies_shape_keyframes_and_track_matte_on_fake_transport
     // With position_x_anchor = 0.0 and position_y_anchor = 0.0, the pivot
     // sits at the comp-space origin; the anchor shifts the capsule's centre
     // to the interior so the shape's corner aligns with the pivot.
-    assert_eq!(shapes[0]["size"], serde_json::json!([216.0, 150.0]));
-    assert_eq!(shapes[0]["position"], serde_json::json!([0.0, 0.0]));
+    assert_eq!(shapes[0]["size"], serde_json::json!([366.0, 150.0]));
+    assert_eq!(shapes[0]["position"], serde_json::json!([-75.0, 0.0]));
 
     let mattes = info["track_mattes"]
         .as_array()
@@ -1887,39 +1936,14 @@ fn mask_reveal_session_applies_shape_keyframes_and_track_matte_on_fake_transport
     assert_eq!(mattes[0]["kind"], "alpha");
 
     let kfs = info["keyframes"].as_array().expect("keyframes recorded");
-    // 1 roundness + 2 scale = 3 keyframes. No position or rect-size keyframes.
-    assert_eq!(kfs.len(), 3);
-    assert!(
-        kfs.iter()
-            .all(|k| k["path"] != "contents/group/contents/rect/size"
-                && k["path"] != "transform/position"),
-        "scale-based reveal must not keyframe size or position"
-    );
-    // roundness keyframe at t=0 with value 100.0.
-    let roundness = kfs
-        .iter()
-        .find(|k| k["path"] == "contents/group/contents/rect/roundness")
-        .expect("roundness keyframe");
-    assert_eq!(roundness["time"], 0.0);
-    assert_eq!(roundness["value"], 100.0);
-    // Scale keyframes: t=0 -> [0, 100, 100] (sweep axis 0); t=0.5 -> [100, 100, 100]
-    // (front reached max swept x = 288, progress = (288-72)/216 = 1.0).
-    let scale_at_zero = kfs
-        .iter()
-        .find(|k| k["path"] == "transform/scale" && k["time"] == 0.0)
-        .expect("scale keyframe at t=0");
-    assert_eq!(
-        scale_at_zero["value"],
-        serde_json::json!([0.0, 100.0, 100.0])
-    );
-    let scale_at_half = kfs
-        .iter()
-        .find(|k| k["path"] == "transform/scale" && k["time"] == 0.5)
-        .expect("scale keyframe at t=0.5");
-    assert_eq!(
-        scale_at_half["value"],
-        serde_json::json!([100.0, 100.0, 100.0])
-    );
+    assert_eq!(kfs.len(), 5);
+    for path in [
+        "contents/group/contents/rect/roundness",
+        "contents/group/contents/rect/size",
+        "transform/position",
+    ] {
+        assert!(kfs.iter().any(|key| key["path"] == path));
+    }
 
     // Error propagation: an unconnected (McpStdio) session fails with
     // NotConnected instead of panicking.
@@ -2013,48 +2037,16 @@ fn persistent_fake_transport_prepare_scene_applies_mask_reveal_for_brush_layers(
         !kfs.is_empty(),
         "Fake persistent path must record brush keyframes"
     );
-    // Scale-based reveal: roundness + transform/scale keyframes; the capsule
-    // keeps a static size and position, so no rect/size keyframes are emitted.
-    let mask_reveal_paths = ["contents/group/contents/rect/roundness", "transform/scale"];
+    // The reveal emits animated rectangle geometry.
+    let mask_reveal_paths = [
+        "contents/group/contents/rect/roundness",
+        "contents/group/contents/rect/size",
+        "transform/position",
+    ];
     for path in mask_reveal_paths {
         let entries = kfs.iter().filter(|k| k["path"] == path).collect::<Vec<_>>();
         assert!(!entries.is_empty(), "no keyframes recorded for {path}");
     }
-    for entry in kfs.iter().filter(|k| k["path"] == "transform/scale") {
-        let value = entry["value"].as_array().expect("scale keyframe value");
-        assert!(
-            value.len() == 3,
-            "scale keyframe {entry:?} must be a 3-component vec3"
-        );
-        // Components stay within -100..=100; the last component (z / cross
-        // thickness axis) is a constant 100, while the sweep axis can go
-        // negative (0 → -100) or positive (0 → +100) depending on the
-        // sweep direction.
-        let sx = value[0].as_f64().unwrap_or(0.0);
-        let sy = value[1].as_f64().unwrap_or(0.0);
-        let sz = value[2].as_f64().unwrap_or(0.0);
-        assert!(
-            (-100.0..=100.0).contains(&sx)
-                && (-100.0..=100.0).contains(&sy)
-                && (-100.0..=100.0).contains(&sz),
-            "scale keyframe {entry:?} must stay within -100..=100%"
-        );
-    }
-    // The final scale keyframe reaches ±100% on the swept axis: either
-    // scale.x or scale.y must be ±100 at the last recorded keyframe.
-    let scale_entries: Vec<_> = kfs
-        .iter()
-        .filter(|k| k["path"] == "transform/scale")
-        .collect();
-    let last_scale = scale_entries.last().expect("at least one scale keyframe");
-    let last_val = last_scale["value"].as_array().expect("scale value");
-    let sx = last_val[0].as_f64().expect("sx is f64");
-    let sy = last_val[1].as_f64().expect("sy is f64");
-    assert!(
-        (sx.abs() - 100.0).abs() < 1e-9 || (sy.abs() - 100.0).abs() < 1e-9,
-        "final scale keyframe {last_scale:?} must reach ±100% on the swept axis"
-    );
-
     // Wired pipeline camera check: the fake session state must carry the
     // `Camera Null` layer (id 1) and the null's position keyframes.
     let cameras = saved["cameras"].as_array().expect("cameras recorded");
@@ -3756,4 +3748,161 @@ fn session_apply_drag_manifest_validates_strictly_and_propagates_errors() {
     )
     .unwrap_err();
     assert!(err.to_string().contains("invalid cursor layer id"));
+}
+
+#[test]
+fn padded_capsule_covers_rectangular_and_square_corners_in_both_directions() {
+    use psd_compositor::capabilities_compositor_mask_reveal::build_mask_reveal_plan;
+    use psd_compositor::taxonomy_compositor_vo::{
+        MotionKeyframeVO, RoundedRectRevealConfig, SweepAxis,
+    };
+    for (width, height) in [(400.0_f64, 100.0_f64), (100.0, 400.0), (100.0, 100.0)] {
+        let horizontal = width >= height;
+        let axis = if horizontal {
+            SweepAxis::Horizontal
+        } else {
+            SweepAxis::Vertical
+        };
+        let extent = if horizontal { width } else { height };
+        let cross = if horizontal { height } else { width } * 1.2;
+        for forward in [true, false] {
+            let (first, last) = if forward {
+                (0.0, extent)
+            } else {
+                (extent, 0.0)
+            };
+            let point = |frame, v| {
+                if horizontal {
+                    MotionKeyframeVO::new(frame, v, height / 2.0, 1.0)
+                } else {
+                    MotionKeyframeVO::new(frame, width / 2.0, v, 1.0)
+                }
+            };
+            let config = RoundedRectRevealConfig {
+                sweep_axis: axis,
+                cross_axis_size: cross,
+                position_x_anchor: if horizontal { first } else { width / 2.0 },
+                position_y_anchor: if horizontal { height / 2.0 } else { first },
+                ..Default::default()
+            };
+            let plan =
+                build_mask_reveal_plan(&[point(0, first), point(30, last)], &[], &config).unwrap();
+            let sweep_size = if horizontal {
+                plan.static_size[0]
+            } else {
+                plan.static_size[1]
+            };
+            let pivot = if horizontal {
+                plan.static_pos[0]
+            } else {
+                plan.static_pos[1]
+            };
+            // The straight central section of a capsule contains the full bounds,
+            // including all corners, regardless of its roundness radius.
+            let low = if forward { pivot } else { pivot - sweep_size };
+            assert!(low + cross / 2.0 <= 0.0 + 1e-9);
+            assert!(low + sweep_size - cross / 2.0 >= extent - 1e-9);
+            assert!(cross >= if horizontal { height } else { width });
+        }
+    }
+}
+
+#[test]
+fn emitted_rounded_reveal_cap_fits_inside_brush_in_all_directions_and_transports() {
+    use psd_compositor::capabilities_compositor_effectcraft_session::EffectcraftSession;
+    use psd_compositor::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal as Reveal;
+    use psd_compositor::contract_compositor_protocol::{
+        ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSessionProtocol,
+    };
+    use psd_compositor::taxonomy_compositor_vo::{LayerTarget, MotionKeyframeVO};
+    use psd_compositor::utility_effectcraft_runner::mask_reveal_config_for_layer;
+    for horizontal in [true, false] {
+        for forward in [true, false] {
+            let (start, end) = if forward {
+                (-60.0, 360.0)
+            } else {
+                (360.0, -60.0)
+            };
+            let point = |frame, v| {
+                if horizontal {
+                    MotionKeyframeVO::new(frame, v, 50.0, 1.0)
+                } else {
+                    MotionKeyframeVO::new(frame, 50.0, v, 1.0)
+                }
+            };
+            let motion = [
+                point(0, start),
+                point(15, (start + end) / 2.0),
+                point(30, end),
+            ];
+            let (width, height) = if horizontal {
+                (300.0, 100.0)
+            } else {
+                (100.0, 300.0)
+            };
+            let layers = [serde_json::json!({"id": "layer_1", "bounds": {
+                "x": 0.0, "y": 0.0, "width": width, "height": height
+            }})];
+            let fit = 2.0;
+            let cfg =
+                mask_reveal_config_for_layer("layer_1", &layers, &motion, 30.0, (fit, 0.0, 0.0));
+            let mut commands = Vec::new();
+            Reveal::apply_mask_reveal_with(
+                LayerTarget::Id(12),
+                &motion,
+                &[],
+                &cfg,
+                |cmd, params| {
+                    if cmd == "prop.addKey" {
+                        commands.push(params);
+                    }
+                    Ok(serde_json::json!({"layer": 100}))
+                },
+            )
+            .unwrap();
+            let mut session = EffectcraftSession::with_fake_transport();
+            Reveal::new()
+                .apply_mask_reveal_session(&mut session, "12", &motion, &[], &cfg)
+                .unwrap();
+            let info = session.info().unwrap();
+            let session_keys = info["keyframes"].as_array().unwrap();
+            for keys in [&commands, session_keys] {
+                let roundness = keys
+                    .iter()
+                    .find(|key| key["path"] == "contents/group/contents/rect/roundness")
+                    .unwrap();
+                assert_eq!(roundness["value"].as_f64(), Some(120.0));
+            }
+            for (i, brush) in [start, (start + end) / 2.0, end].into_iter().enumerate() {
+                for keys in [&commands, session_keys] {
+                    let size = &keys
+                        .iter()
+                        .filter(|v| v["path"] == "contents/group/contents/rect/size")
+                        .nth(i)
+                        .unwrap()["value"];
+                    let pos = &keys
+                        .iter()
+                        .filter(|v| v["path"] == "transform/position")
+                        .nth(i)
+                        .unwrap()["value"];
+                    let axis = usize::from(!horizontal);
+                    let length = size[axis].as_f64().unwrap();
+                    let width = size[1 - axis].as_f64().unwrap();
+                    let center = pos[axis].as_f64().unwrap();
+                    let sign = if forward { 1.0 } else { -1.0 };
+                    let tip = center + sign * length / 2.0;
+                    let trailing_edge = center - sign * length / 2.0;
+                    assert!((sign * (tip - brush * fit) - 0.18 * width).abs() < 1e-8);
+                    assert!((trailing_edge - (start * fit - sign * 0.82 * width)).abs() < 1e-8);
+                    assert_eq!(width, 240.0);
+                    if i == 2 {
+                        let low = center - length / 2.0;
+                        let high = center + length / 2.0;
+                        assert!(low + width / 2.0 <= 0.0);
+                        assert!(high - width / 2.0 >= 300.0 * fit);
+                    }
+                }
+            }
+        }
+    }
 }

@@ -574,6 +574,9 @@ impl EffectcraftSession {
                 // The engine returns one composition plus one image item;
                 // the active imported comp exposes synthetic layer names so
                 // the drive loop can resolve layer ids from `info`.
+                // Blend modes come from the `paths` import hint when present;
+                // the drive loop reads `blend_mode` off the same layer objects
+                // that it later re-creates via `layer.addItem`.
                 let layers = (0..item_id)
                     .map(|i| {
                         json!({
@@ -800,6 +803,10 @@ impl EffectcraftSession {
             }
             "layer.timing" => {
                 self.push_list_entry("timings", params);
+                json!({"ok": true})
+            }
+            "layer.setBlendMode" => {
+                self.push_list_entry("blend_calls", params);
                 json!({"ok": true})
             }
             "comp.open" => {

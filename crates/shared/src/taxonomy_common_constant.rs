@@ -20,3 +20,13 @@ pub const DEFAULT_ENCODER_PRESET: &str = "veryfast";
 
 /// Default video codec identifier.
 pub const DEFAULT_VIDEO_CODEC: &str = "libx264";
+
+/// Matte width relative to the PSD layer's dimension across the sweep.
+pub const BRUSH_MATTE_CROSS_SCALE: f64 = 1.2;
+/// Footage width relative to the swept layer so the inner ring clears the design.
+pub const BRUSH_RING_CROSS_SCALE: f64 = 1.44;
+
+/// Fixed lens zoom of the rendered camera, in composition pixels.
+pub const STAGE_CAMERA_LENS_PX: f32 = 3000.0;
+/// Distance of the 50 mm camera from its parent in the rendered rig.
+pub const STAGE_CAMERA_LOCAL_DISTANCE: f32 = 1500.0;
