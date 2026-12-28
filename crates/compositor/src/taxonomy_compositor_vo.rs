@@ -15,8 +15,8 @@ pub use psd_animator::{
 
 // ── Mask reveal (rounded-rectangle capsule brush) VOs ───────────────────────
 
-use psd_shared::taxonomy_common_vo::BrushStrokeVO;
 use crate::taxonomy_compositor_constant::COMP_FPS;
+use psd_shared::taxonomy_common_vo::BrushStrokeVO;
 pub use psd_shared::taxonomy_common_vo::SweepAxis;
 
 /// Parsed entry from `brush-manifest.json`.
@@ -397,6 +397,23 @@ pub struct ParsedDragLayer {
 
 /// Pure frame-window and manifest-parsing helpers shared across the
 /// EffectCraft runner utilities.
+/// Paths of the four manifest files written by the compositor's manifest
+/// generation step (`scripting`, `camera`, `brush`, `drag`).
+///
+/// Replaces the previous unnamed 4-tuple returned by `generate_manifests`
+/// so that call sites read by field name instead of positional destructure.
+#[derive(Debug, Clone)]
+pub struct ManifestPaths {
+    /// `scripting-manifest.json`
+    pub scripting: std::path::PathBuf,
+    /// `camera-manifest.json`
+    pub camera: std::path::PathBuf,
+    /// `brush-manifest.json`
+    pub brush: std::path::PathBuf,
+    /// `drag-manifest.json`
+    pub drag: std::path::PathBuf,
+}
+
 pub struct EffectcraftKeyframes;
 
 impl EffectcraftKeyframes {
@@ -424,59 +441,34 @@ impl EffectcraftKeyframes {
     }
 
     /// Parse `drag-manifest.json` with strict field validation.
+    ///
+    /// Deserialises the file into [`psd_animator::DragManifestVO`] (the typed
+    /// contract that `animator::ManifestWriter` wrote it) and converts each
+    /// `SimpleLayerVO` keyframe to a `ParsedDragKeyframe`.
     pub(crate) fn parse_drag_manifest_layers(
         path: &Path,
     ) -> Result<Vec<ParsedDragLayer>, crate::taxonomy_compositor_error::CompositorDomainError> {
         use crate::taxonomy_compositor_error::CompositorDomainError;
+        use psd_animator::DragManifestVO;
         let content = std::fs::read_to_string(path).map_err(|e| {
             CompositorDomainError::Validation(format!("Failed to read drag manifest: {e}"))
         })?;
-        let value: Value = serde_json::from_str(&content).map_err(|e| {
-            CompositorDomainError::Validation(format!("Invalid drag manifest JSON: {e}"))
-        })?;
-        // Simplified shape: `drag_layers` is an object keyed by layer
-        // name; each entry carries `layer_id` and a `keyframes` array.
-        let drag_layers = value.get("drag_layers").ok_or_else(|| {
-            CompositorDomainError::Validation("drag_layers object not found".to_owned())
-        })?;
-        let drag_map = drag_layers.as_object().ok_or_else(|| {
-            CompositorDomainError::Validation("drag_layers must be an object".to_owned())
-        })?;
-        let mut parsed = Vec::with_capacity(drag_map.len());
-        for layer in drag_map.values() {
-            let layer_id = layer
-                .get("layer_id")
-                .and_then(|v| v.as_str())
-                .ok_or_else(|| {
-                    CompositorDomainError::Validation("drag layer missing layer_id".to_owned())
-                })?
-                .to_owned();
-            let keyframes_arr = layer
-                .get("keyframes")
-                .and_then(|v| v.as_array())
-                .ok_or_else(|| {
-                    CompositorDomainError::Validation("keyframes array not found".to_owned())
-                })?;
-            let drag_keyframes = keyframes_arr
+        let value: DragManifestVO =
+            serde_json::from_str(&content).map_err(|e| {
+                CompositorDomainError::Validation(format!("Invalid drag manifest JSON: {e}"))
+            })?;
+        let mut parsed = Vec::with_capacity(value.drag_layers.len());
+        for (name, layer) in &value.drag_layers {
+            let layer_id = layer.layer_id.clone();
+            let drag_keyframes: Vec<ParsedDragKeyframe> = layer
+                .keyframes
                 .iter()
-                .map(|kf| {
-                    let frame = kf.get("frame").and_then(|v| v.as_u64()).ok_or_else(|| {
-                        CompositorDomainError::Validation("invalid drag keyframe frame".to_owned())
-                    })?;
-                    let position = kf.get("position").ok_or_else(|| {
-                        CompositorDomainError::Validation(
-                            "drag keyframe missing position".to_owned(),
-                        )
-                    })?;
-                    let x = position.get("x").and_then(|v| v.as_f64()).ok_or_else(|| {
-                        CompositorDomainError::Validation("invalid drag keyframe x".to_owned())
-                    })?;
-                    let y = position.get("y").and_then(|v| v.as_f64()).ok_or_else(|| {
-                        CompositorDomainError::Validation("invalid drag keyframe y".to_owned())
-                    })?;
-                    Ok(ParsedDragKeyframe { frame, x, y })
+                .map(|kf| ParsedDragKeyframe {
+                    frame: kf.frame.unsigned_abs(),
+                    x: kf.position.x,
+                    y: kf.position.y,
                 })
-                .collect::<Result<Vec<_>, CompositorDomainError>>()?;
+                .collect();
             parsed.push(ParsedDragLayer {
                 layer_id,
                 drag_keyframes,
@@ -508,17 +500,23 @@ impl EffectcraftKeyframes {
     }
 
     /// Parse `brush-manifest.json` into typed layer entries.
+    ///
+    /// Deserialises the file into [`psd_animator::BrushManifestVO`] (the typed
+    /// contract that `animator::ManifestWriter` wrote it) and converts each
+    /// `SimpleLayerVO` to a compositor `BrushLayerManifest`.
     pub fn parse_brush_manifest(
         path: &Path,
     ) -> Result<Vec<BrushLayerManifest>, crate::taxonomy_compositor_error::CompositorDomainError>
     {
         use crate::taxonomy_compositor_error::CompositorDomainError;
+        use psd_animator::BrushManifestVO;
         let content = std::fs::read_to_string(path).map_err(|e| {
             CompositorDomainError::Validation(format!("Failed to read brush manifest: {e}"))
         })?;
-        let value: Value = serde_json::from_str(&content).map_err(|e| {
-            CompositorDomainError::Validation(format!("Invalid brush manifest JSON: {e}"))
-        })?;
+        let value: BrushManifestVO =
+            serde_json::from_str(&content).map_err(|e| {
+                CompositorDomainError::Validation(format!("Invalid brush manifest JSON: {e}"))
+            })?;
         Self::parse_brush_manifest_value(&value)
     }
 
@@ -568,78 +566,43 @@ impl EffectcraftKeyframes {
         }
     }
 
-    /// Parse `brush-manifest.json` `Value` into typed layer entries.
+    /// Parse a typed `BrushManifestVO` (deserialised from
+    /// `brush-manifest.json`) into compositor `BrushLayerManifest` entries.
     ///
-    /// Simplified shape: `brush_layers` is an object keyed by layer name;
-    /// each entry carries `layer_id` and a `keyframes` array of
-    /// `{frame, opacity, scale, position:{x,y,z}}`.
+    /// The per-layer `SimpleLayerVO` keyframes are converted to
+    /// `MotionKeyframeVO` (x/y from `position`, opacity clamped to `0..=1`).
     pub fn parse_brush_manifest_value(
-        value: &Value,
+        value: &psd_animator::BrushManifestVO,
     ) -> Result<Vec<BrushLayerManifest>, crate::taxonomy_compositor_error::CompositorDomainError>
     {
         use crate::taxonomy_compositor_error::CompositorDomainError;
-        let layers = value.get("brush_layers").ok_or_else(|| {
-            CompositorDomainError::Validation("brush_layers object not found".to_owned())
-        })?;
-        let layer_map = layers.as_object().ok_or_else(|| {
-            CompositorDomainError::Validation("brush_layers must be an object".to_owned())
-        })?;
-        let mut parsed = Vec::with_capacity(layer_map.len());
-        for layer in layer_map.values() {
-            let layer_id = layer
-                .get("layer_id")
-                .and_then(|v| v.as_str())
-                .unwrap_or_default()
-                .to_owned();
-            let Some(keyframes) = layer.get("keyframes").and_then(|v| v.as_array()) else {
-                tracing::warn!("Skipping brush_layers layer {layer_id}: keyframes is not an array");
-                continue;
-            };
-            let motion_kfs = keyframes
+        let mut parsed = Vec::with_capacity(value.brush_layers.len());
+        for (name, layer) in &value.brush_layers {
+            let layer_id = layer.layer_id.clone();
+            let motion_kfs: Vec<MotionKeyframeVO> = layer
+                .keyframes
                 .iter()
                 .enumerate()
                 .filter_map(|(kf_idx, kf)| {
-                    let position = kf.get("position");
-                    let frame = kf.get("frame").and_then(|v| v.as_i64());
-                    let x = position
-                        .and_then(|p| p.get("x"))
-                        .and_then(|v| v.as_f64());
-                    let y = position
-                        .and_then(|p| p.get("y"))
-                        .and_then(|v| v.as_f64());
-                    let (Some(frame), Some(x), Some(y)) = (frame, x, y) else {
+                    if !kf.position.x.is_finite() || !kf.position.y.is_finite() {
                         tracing::warn!(
-                            "Skipping layer {layer_id} keyframes[{kf_idx}]: missing or invalid frame/position.x/position.y"
+                            "Skipping layer {layer_id} keyframes[{kf_idx}]: non-finite position"
                         );
                         return None;
-                    };
-                    let opacity = Self::parse_unit_opacity(
-                        kf,
-                        &format!("layer {layer_id} keyframes[{kf_idx}]"),
-                    );
-                    Some(MotionKeyframeVO::new(frame, x, y, opacity))
+                    }
+                    Some(MotionKeyframeVO::new(
+                        kf.frame,
+                        kf.position.x,
+                        kf.position.y,
+                        kf.opacity.clamp(0.0, 1.0),
+                    ))
                 })
                 .collect();
             let brush_stroke = layer
-                .get("brush_stroke")
-                .map(|value| {
-                    serde_json::from_value::<BrushStrokeVO>(value.clone())
-                        .map_err(|err| {
-                            CompositorDomainError::Validation(format!(
-                                "Invalid brush geometry for {layer_id}: {err}"
-                            ))
-                        })
-                        .and_then(|stroke| {
-                            if stroke.diameter_psd.is_finite() && stroke.diameter_psd > 0.0 {
-                                Ok(stroke)
-                            } else {
-                                Err(CompositorDomainError::Validation(format!(
-                                    "Invalid brush diameter for {layer_id}"
-                                )))
-                            }
-                        })
-                })
-                .transpose()?;
+                .brush_stroke
+                .as_ref()
+                .filter(|s| s.diameter_psd.is_finite() && s.diameter_psd > 0.0)
+                .cloned();
             parsed.push(BrushLayerManifest {
                 brush_stroke,
                 layer_id,

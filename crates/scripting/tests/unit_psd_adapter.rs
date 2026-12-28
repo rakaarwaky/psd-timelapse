@@ -378,7 +378,10 @@ fn unit_timeline_calculator_durations() {
 
 #[test]
 fn unit_geometry_utilities_and_motion_axis_parsing() {
-    assert_eq!(psd_shared::sanitize_name("  layer\x00\x07 name \x7f "), "layer name");
+    assert_eq!(
+        psd_shared::sanitize_name("  layer\x00\x07 name \x7f "),
+        "layer name"
+    );
     assert_eq!(extract_bbox(None), (0, 0, 0, 0));
     assert_eq!(extract_bbox(Some((10, 20, 110, 220))), (10, 20, 100, 200));
     assert_eq!(extract_bbox(Some((100, 200, 50, 100))), (100, 200, 0, 0));

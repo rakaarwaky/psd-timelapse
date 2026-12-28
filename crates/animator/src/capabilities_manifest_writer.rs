@@ -421,8 +421,6 @@ impl ManifestWriter {
         })?;
         Ok(FilePath::from(file_path.clone()))
     }
-
-    /// Deserialize one layer entry of a scripting manifest into a `LayerManifest`.
     fn deserialize_layer(payload: &serde_json::Value) -> Result<LayerManifest, String> {
         let obj = payload
             .as_object()

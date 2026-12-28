@@ -480,3 +480,22 @@ pub struct SimpleLayerVO {
     pub brush_stroke: Option<psd_shared::taxonomy_common_vo::BrushStrokeVO>,
     pub keyframes: Vec<SimpleKeyframeVO>,
 }
+
+/// Typed root of `brush-manifest.json` (written by `ManifestWriter::create_brush_manifest`).
+///
+/// Deserialise the file directly with `serde_json::from_reader` /
+/// `from_str` instead of re-parsing it field-by-field downstream.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BrushManifestVO {
+    /// Map keyed by layer `name` (the PSD layer display name).
+    #[serde(default)]
+    pub brush_layers: std::collections::BTreeMap<String, SimpleLayerVO>,
+}
+
+/// Typed root of `drag-manifest.json` (written by `ManifestWriter::create_drag_manifest`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DragManifestVO {
+    /// Map keyed by layer `name` (the PSD layer display name).
+    #[serde(default)]
+    pub drag_layers: std::collections::BTreeMap<String, SimpleLayerVO>,
+}

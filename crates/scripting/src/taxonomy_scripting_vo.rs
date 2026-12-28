@@ -445,6 +445,11 @@ impl fmt::Debug for StageProgressCallback {
 }
 
 /// Individual layer manifest entry within a [`ScriptingManifest`].
+///
+/// `visible`, `blend_mode`, and `mask_texture_path` carry `#[serde(default)]`
+/// so that a manifest written by an older scripting version (or a hand-edited
+/// file) still deserialises with the documented defaults: `visible = true`,
+/// `blend_mode = "normal"`, `mask_texture_path = None`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LayerManifest {
     /// Canonical layer identifier (e.g. `"layer_1"`).
@@ -454,6 +459,7 @@ pub struct LayerManifest {
     /// Tight content bounds in document coordinates.
     pub bounds: Rect2D,
     /// PSD visibility eye-toggle state.
+    #[serde(default = "default_visible")]
     pub visible: bool,
     /// Filesystem-safe relative sequence folder (e.g. `"layer_1/"`).
     pub sequence_folder: String,
@@ -470,9 +476,34 @@ pub struct LayerManifest {
     /// Post-reveal silhouette clip duration in seconds (rounded to 3 decimal places).
     pub clip_duration: f64,
     /// Canonical snake_case blend mode string.
+    #[serde(default = "default_blend_mode")]
     pub blend_mode: String,
     /// Optional sidecar mask filename for FX layers with real masks.
+    #[serde(default)]
     pub mask_texture_path: Option<String>,
+}
+
+/// `true` — PSD layers are visible unless the manifest says otherwise.
+const fn default_visible() -> bool {
+    true
+}
+
+/// `"normal"` — the default EffectCraft blend mode.
+fn default_blend_mode() -> String {
+    "normal".to_owned()
+}
+
+impl LayerManifest {
+    /// Return the blend mode, falling back to `"normal"` when the stored value
+    /// is empty (i.e. the field was absent from the manifest).
+    #[must_use]
+    pub fn blend_mode_or_default(&self) -> &str {
+        if self.blend_mode.is_empty() {
+            "normal"
+        } else {
+            &self.blend_mode
+        }
+    }
 }
 
 /// PSD document canvas dimensions in pixels.

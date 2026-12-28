@@ -18,10 +18,10 @@
 use crate::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
 use crate::taxonomy_compositor_constant::{COMP_HEIGHT_F64, COMP_WIDTH_F64};
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use psd_shared::taxonomy_effectcraft_names::MAIN_COMP_ID;
 use crate::utility_effectcraft_transport::{
     build_mcp_request_line, mcp_spawn_args, parse_mcp_tool_payload,
 };
+use psd_shared::taxonomy_effectcraft_names::MAIN_COMP_ID;
 use psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -258,7 +258,12 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
             .and_then(|v| v.as_f64())
             .unwrap_or(COMP_HEIGHT_F64);
         let (fit_scale, offset_x, offset_y) =
-            crate::utility_fit_transform::compute_psd_fit_transform(psd_w, psd_h, COMP_WIDTH_F64, COMP_HEIGHT_F64);
+            crate::utility_fit_transform::compute_psd_fit_transform(
+                psd_w,
+                psd_h,
+                COMP_WIDTH_F64,
+                COMP_HEIGHT_F64,
+            );
         let imported_layer_id = active_comp
             .and_then(|v| v.get("layers"))
             .and_then(|v| v.get(layer_index))

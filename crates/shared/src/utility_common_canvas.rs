@@ -25,18 +25,27 @@ mod tests {
 
     #[test]
     fn equal_canvases_yield_identity() {
-        assert_eq!(fit_canvas((1080.0, 1920.0), (1080.0, 1920.0)), (1.0, 0.0, 0.0));
+        assert_eq!(
+            fit_canvas((1080.0, 1920.0), (1080.0, 1920.0)),
+            (1.0, 0.0, 0.0)
+        );
     }
 
     #[test]
     fn non_positive_input_falls_back_to_identity() {
         assert_eq!(fit_canvas((0.0, 1920.0), (1080.0, 1920.0)), (1.0, 0.0, 0.0));
-        assert_eq!(fit_canvas((1080.0, 1920.0), (-1.0, 1920.0)), (1.0, 0.0, 0.0));
+        assert_eq!(
+            fit_canvas((1080.0, 1920.0), (-1.0, 1920.0)),
+            (1.0, 0.0, 0.0)
+        );
     }
 
     #[test]
     fn scale_is_min_ratio_and_offsets_center_the_source() {
-        assert_eq!(fit_canvas((540.0, 960.0), (1080.0, 1920.0)), (2.0, 0.0, 0.0));
+        assert_eq!(
+            fit_canvas((540.0, 960.0), (1080.0, 1920.0)),
+            (2.0, 0.0, 0.0)
+        );
         let (scale, dx, dy) = fit_canvas((2160.0, 960.0), (1080.0, 1920.0));
         assert_eq!(scale, 1080.0 / 2160.0);
         assert_eq!(dx, 0.0);

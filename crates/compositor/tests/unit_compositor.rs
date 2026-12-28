@@ -126,7 +126,8 @@ fn session_drive_layer_mapping_resolves_every_three_d_layer_name() {
     // Split-brain pin: the cleaned form and the manifest-key form of the
     // same layer must land on one id, otherwise the guard would resolve
     // the same layer to two different ids.
-    let manifest_key_0 = layer_manifest_key(raw_names[0]).expect("Layer 1 must be manifest-keyable");
+    let manifest_key_0 =
+        layer_manifest_key(raw_names[0]).expect("Layer 1 must be manifest-keyable");
     assert_eq!(
         mapping.get("Layer 1"),
         mapping.get(&manifest_key_0),

@@ -38,7 +38,7 @@ use crate::taxonomy_compositor_error::{
 };
 use crate::taxonomy_compositor_request::ProgressCallback;
 use crate::taxonomy_compositor_vo::{
-    BuildSceneVoParams, CanvasRect, CompositedSceneVO, CompositorCapabilityParams,
+    BuildSceneVoParams, CanvasRect, CompositedSceneVO, CompositorCapabilityParams, ManifestPaths,
     ScreenSpaceTransform, SessionPreparationParams,
 };
 
@@ -242,7 +242,7 @@ impl CompositorCapability {
         &self,
         source_path: &Path,
         manifest_dir: &Path,
-    ) -> Result<(PathBuf, PathBuf, PathBuf, PathBuf), CompositorDomainError> {
+    ) -> Result<ManifestPaths, CompositorDomainError> {
         let scripting_manifest_path = manifest_dir.join("scripting-manifest.json");
         let camera_manifest_path = manifest_dir.join("camera-manifest.json");
         let brush_manifest_path = manifest_dir.join("brush-manifest.json");
@@ -281,12 +281,12 @@ impl CompositorCapability {
         })?;
         self.ensure_not_cancelled()?;
 
-        Ok((
-            scripting_manifest_path,
-            camera_manifest_path,
-            brush_manifest_path,
-            drag_manifest_path,
-        ))
+        Ok(ManifestPaths {
+            scripting: scripting_manifest_path,
+            camera: camera_manifest_path,
+            brush: brush_manifest_path,
+            drag: drag_manifest_path,
+        })
     }
 
     fn build_scene_vo(params: BuildSceneVoParams) -> CompositedSceneVO {
@@ -300,20 +300,14 @@ impl CompositorCapability {
             output_size: (COMP_WIDTH_PX, COMP_HEIGHT_PX),
             manifest_layers: params.manifest_layers,
             doc_canvas_rect: CanvasRect::new(0.0, 0.0, COMP_WIDTH_F32, COMP_HEIGHT_F32),
-            // `from_source_bounds` with a degenerate (zero-area) source can only
-            // fail when the source bounds are non-positive, which the manifest
-            // canvas invariant prevents; the fallback below therefore mirrors
-            // the happy path rather than hiding a real mismatch.
+            // The canonical canvas bounds are always valid for `from_source_bounds`
+            // (positive extents, fit factor 1.0), so the `Result` cannot fail.
             screen_transform: ScreenSpaceTransform::from_source_bounds(
                 (0.0, 0.0, COMP_WIDTH_F32, COMP_HEIGHT_F32),
                 (0.0, 0.0, COMP_WIDTH_F32, COMP_HEIGHT_F32),
                 1.0,
             )
-            .unwrap_or_else(|_| ScreenSpaceTransform {
-                source_bounds: (0.0, 0.0, COMP_WIDTH_F32, COMP_HEIGHT_F32),
-                safe_rect: (0.0, 0.0, COMP_WIDTH_F32, COMP_HEIGHT_F32),
-                pixels_per_scene: 1.0,
-            }),
+            .expect("canonical 1080x1920 bounds are valid"),
         }
     }
     /// Drive the full EffectCraft pipeline over the persistent session:
@@ -333,12 +327,12 @@ impl CompositorCapability {
         let manifest_dir = work_dir;
         let ecproj_path = work_dir.join(ECPROJ_FILE_NAME);
 
-        let (
-            scripting_manifest_path,
-            camera_manifest_path,
-            brush_manifest_path,
-            drag_manifest_path,
-        ) = self.generate_manifests(&source_path, manifest_dir)?;
+        let ManifestPaths {
+            scripting: scripting_manifest_path,
+            camera: camera_manifest_path,
+            brush: brush_manifest_path,
+            drag: drag_manifest_path,
+        } = self.generate_manifests(&source_path, manifest_dir)?;
 
         let scripting_raw = std::fs::read_to_string(&scripting_manifest_path).map_err(|e| {
             CompositorDomainError::Io(format!(

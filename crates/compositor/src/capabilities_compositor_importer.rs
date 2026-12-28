@@ -9,8 +9,13 @@ use std::path::Path;
 use crate::contract_compositor_protocol::ICompositorEffectcraftImporterProtocol;
 use crate::taxonomy_compositor_constant::{COMP_HEIGHT_F64, COMP_WIDTH_F64};
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use psd_shared::taxonomy_effectcraft_names::MAIN_COMP_ID;
 use crate::utility_effectcraft_runner::run_effectcraft;
+use psd_shared::taxonomy_effectcraft_names::MAIN_COMP_ID;
+
+/// `--params` payload for `comp.open` on the main composition.
+fn main_comp_open_params() -> String {
+    format!(r#"{{"comp": {MAIN_COMP_ID}}}"#)
+}
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
 
@@ -163,10 +168,15 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
             }
         }
 
-        // Switch back to the main composition (id 1, created by setup).
+        // Switch back to the main composition (created by setup).
         run_effectcraft(
             ecproj_path,
-            &["exec", "comp.open", "--params", "{\"comp\": 1}"],
+            &[
+                "exec",
+                "comp.open",
+                "--params",
+                main_comp_open_params().as_str(),
+            ],
         )?;
 
         // Add image items to main comp in reverse order so top-most layer ends up on top.
@@ -247,7 +257,12 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
         }
         run_effectcraft(
             ecproj_path,
-            &["exec", "comp.open", "--params", "{\"comp\": 1}"],
+            &[
+                "exec",
+                "comp.open",
+                "--params",
+                main_comp_open_params().as_str(),
+            ],
         )?;
 
         Ok(mapping)
@@ -427,7 +442,12 @@ impl CapabilitiesCompositorEffectcraftImporter {
             .and_then(|v| v.as_f64())
             .unwrap_or(COMP_HEIGHT_F64);
         let (fit_scale, offset_x, offset_y) =
-            crate::utility_fit_transform::compute_psd_fit_transform(psd_w, psd_h, COMP_WIDTH_F64, COMP_HEIGHT_F64);
+            crate::utility_fit_transform::compute_psd_fit_transform(
+                psd_w,
+                psd_h,
+                COMP_WIDTH_F64,
+                COMP_HEIGHT_F64,
+            );
         let imported_layer_id: u64 = active_comp
             .and_then(|v| v.get("layers"))
             .and_then(|v| v.get(layer_index))
@@ -436,7 +456,7 @@ impl CapabilitiesCompositorEffectcraftImporter {
             .unwrap_or(0);
         if imported_layer_id == 0 {
             // Could not resolve the layer; switch back and bail out.
-            exec_fn(&["exec", "comp.open", "--params", "{\"comp\": 1}"]).map_err(|e| {
+            exec_fn(&["exec", "comp.open", "--params", main_comp_open_params().as_str()]).map_err(|e| {
                 CompositorDomainError::Validation(format!(
                     "failed to reopen main comp {MAIN_COMP_ID} after unresolved layer {layer_index} (\"{layer_name}\"; active composition may no longer be main comp {MAIN_COMP_ID}): {e}"
                 ))
@@ -469,7 +489,7 @@ impl CapabilitiesCompositorEffectcraftImporter {
             .cloned();
 
         // Switch back to the main comp.
-        exec_fn(&["exec", "comp.open", "--params", "{\"comp\": 1}"]).map_err(|e| {
+        exec_fn(&["exec", "comp.open", "--params", main_comp_open_params().as_str()]).map_err(|e| {
             CompositorDomainError::Validation(format!(
                 "failed to reopen main comp {MAIN_COMP_ID} before restoring transform for layer \"{layer_name}\" ({main_layer_id}; active composition may no longer be main comp {MAIN_COMP_ID}): {e}"
             ))

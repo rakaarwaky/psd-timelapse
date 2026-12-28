@@ -77,7 +77,6 @@ impl CameraPhaseKind {
     }
 }
 
-
 // ── CameraTransformKeyframe ─────────────────────────────────────────────────
 
 /// One camera keyframe carrying exactly four EffectCraft camera properties.
@@ -314,7 +313,9 @@ impl CameraTimeline {
                 _ => {}
             }
         }
-        nearest.map(|(_, i)| kind_for(i)).unwrap_or_else(CameraPhaseKind::intro_default)
+        nearest
+            .map(|(_, i)| kind_for(i))
+            .unwrap_or_else(CameraPhaseKind::intro_default)
     }
 
     /// Classify a frame index into one of the five phase slots and return

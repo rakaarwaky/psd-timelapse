@@ -96,14 +96,14 @@ mod tests {
         let dir = XDGPaths::psd_output_dir("hoodie", None);
         assert!(dir.starts_with(XDGPaths::data_dir()));
         let leaf = dir.file_name().expect("leaf dir");
-        assert!(leaf
-            .to_str()
-            .expect("utf-8 leaf")
-            .starts_with("hoodie-"));
+        assert!(leaf.to_str().expect("utf-8 leaf").starts_with("hoodie-"));
     }
 
     #[test]
     fn manifest_dir_sits_under_data_dir() {
-        assert_eq!(XDGPaths::manifest_dir(), XDGPaths::data_dir().join("manifest"));
+        assert_eq!(
+            XDGPaths::manifest_dir(),
+            XDGPaths::data_dir().join("manifest")
+        );
     }
 }

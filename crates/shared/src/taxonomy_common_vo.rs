@@ -266,7 +266,9 @@ impl FrameRate {
 
 impl Default for FrameRate {
     fn default() -> Self {
-        Self { fps: 30.0 }
+        Self {
+            fps: crate::taxonomy_common_constant::DEFAULT_FRAME_RATE,
+        }
     }
 }
 

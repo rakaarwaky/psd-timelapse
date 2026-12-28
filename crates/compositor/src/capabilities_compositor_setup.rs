@@ -8,7 +8,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 use crate::contract_compositor_protocol::ICompositorEffectcraftSetupProtocol;
-use crate::taxonomy_compositor_constant::{COMP_WIDTH_PX, COMP_HEIGHT_PX};
+use crate::taxonomy_compositor_constant::{COMP_HEIGHT_PX, COMP_WIDTH_PX};
 use crate::taxonomy_compositor_error::CompositorDomainError;
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────

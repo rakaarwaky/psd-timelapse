@@ -14,7 +14,6 @@ use crate::contract_compositor_protocol::{
 };
 use crate::taxonomy_compositor_constant::{COMP_HEIGHT_F64, COMP_WIDTH_F64};
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use psd_shared::taxonomy_effectcraft_names::MAIN_COMP_ID;
 use crate::taxonomy_compositor_vo::{EffectcraftKeyframes, SessionPreparationParams};
 use crate::utility_effectcraft_runner::{
     bind_fake_manifest_layer_fallback, bind_manifest_layer_by_name, clamp_brush_keyframes,
@@ -23,6 +22,7 @@ use crate::utility_effectcraft_runner::{
     session_apply_ranged_brush_manifest, session_comp_new_params, session_timing_params,
 };
 use crate::utility_fit_transform::compute_psd_fit_transform;
+use psd_shared::taxonomy_effectcraft_names::MAIN_COMP_ID;
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
 
@@ -118,7 +118,9 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
             .and_then(|v| v.as_f64());
         let (canvas_w, canvas_h) = match (imported_w, imported_h) {
             (Some(w), Some(h)) if w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0 => (w, h),
-            _ => params.manifest_canvas.unwrap_or((COMP_WIDTH_F64, COMP_HEIGHT_F64)),
+            _ => params
+                .manifest_canvas
+                .unwrap_or((COMP_WIDTH_F64, COMP_HEIGHT_F64)),
         };
         let (fit_scale, offset_x, offset_y) =
             compute_psd_fit_transform(canvas_w, canvas_h, COMP_WIDTH_F64, COMP_HEIGHT_F64);
