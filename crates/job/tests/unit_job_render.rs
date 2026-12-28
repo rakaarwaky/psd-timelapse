@@ -72,7 +72,7 @@ impl StubRenderProtocol {
 impl IJobRenderProtocol for StubRenderProtocol {
     fn render_job(
         &self,
-        registry: &JobRegistry,
+        registry: &dyn psd_job::contract_job_protocol::IJobRegistryProtocol,
         job_id: JobId,
         format: Option<&str>,
         frame: Option<u32>,
@@ -209,7 +209,15 @@ fn render_maps_not_found_executable_to_path_error_and_marks_failed() {
             None,
         )
         .unwrap_err();
-    assert!(err.to_string().contains("not found on PATH"), "got: {err}");
+    let message = err.to_string();
+    assert!(
+        message.contains("nonexistent-effectcraft-cli-binary"),
+        "got: {err}"
+    );
+    assert!(
+        message.contains(psd_compositor::utility_effectcraft_spawn::EFFECTCRAFT_CLI_NOT_FOUND),
+        "got: {err}"
+    );
 
     let updated = registry.get(&job_id).expect("job still in registry");
     assert_eq!(updated.status, JobStatusVO::Failed);
@@ -913,7 +921,13 @@ fn render_updates_live_progress_in_registry_during_encode() {
     let reg_bg = Arc::clone(&registry);
     let exe = script_path.to_str().expect("utf8 path").to_owned();
     let handle = std::thread::spawn(move || {
-        CapabilitiesJobRender::new().render_with_executable(&reg_bg, job_id, &exe, None, None)
+        CapabilitiesJobRender::new().render_with_executable(
+            reg_bg.as_ref(),
+            job_id,
+            &exe,
+            None,
+            None,
+        )
     });
 
     // Poll until live progress reflects `rendering` at exact scaled 54% while child is running.
@@ -975,7 +989,13 @@ fn render_progress_handles_zero_total_clamping_and_non_monotonic_lines() {
     let reg_bg = Arc::clone(&registry);
     let exe = script_path.to_str().expect("utf8 path").to_owned();
     let handle = std::thread::spawn(move || {
-        CapabilitiesJobRender::new().render_with_executable(&reg_bg, job_id, &exe, None, None)
+        CapabilitiesJobRender::new().render_with_executable(
+            reg_bg.as_ref(),
+            job_id,
+            &exe,
+            None,
+            None,
+        )
     });
 
     let mut observed: Option<JobProgressVO> = None;
@@ -1037,7 +1057,13 @@ fn render_failure_preserves_last_known_progress_instead_of_resetting_to_zero() {
     let reg_bg = Arc::clone(&registry);
     let exe = script_path.to_str().expect("utf8 path").to_owned();
     let handle = std::thread::spawn(move || {
-        CapabilitiesJobRender::new().render_with_executable(&reg_bg, job_id, &exe, None, None)
+        CapabilitiesJobRender::new().render_with_executable(
+            reg_bg.as_ref(),
+            job_id,
+            &exe,
+            None,
+            None,
+        )
     });
 
     // Wait until the live progress snapshot reaches 65% before releasing the

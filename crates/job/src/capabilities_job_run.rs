@@ -4,13 +4,12 @@
 
 use std::path::Path;
 
+use crate::contract_job_protocol::IJobRegistryProtocol;
 use crate::contract_job_protocol::IJobRunProtocol;
 use crate::taxonomy_job_error::JobError;
 use crate::taxonomy_job_request::JobRequestVO;
 use crate::taxonomy_job_vo::JobId;
-use crate::taxonomy_job_vo::{
-    JobConfigVO, JobOperationVO, JobProgressVO, JobRegistry, JobRunVO, JobStatusVO,
-};
+use crate::taxonomy_job_vo::{JobConfigVO, JobOperationVO, JobProgressVO, JobRunVO, JobStatusVO};
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -27,7 +26,7 @@ impl IJobRunProtocol for CapabilitiesJobRun {
     /// or does not have a `.psd` extension.
     fn run_job(
         &self,
-        registry: &JobRegistry,
+        registry: &dyn IJobRegistryProtocol,
         request: &JobRequestVO,
         config: &JobConfigVO,
     ) -> Result<JobRunVO, JobError> {

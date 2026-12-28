@@ -225,10 +225,14 @@ pub struct Duration {
 }
 
 impl Duration {
-    /// Construct a `Duration` in seconds.
+    /// Construct a [`Duration`] in seconds.
+    ///
+    /// Negative values are clamped to `0.0`.
     #[must_use]
-    pub const fn from_seconds(seconds: f64) -> Self {
-        Self { seconds }
+    pub fn from_seconds(seconds: f64) -> Self {
+        Self {
+            seconds: seconds.max(0.0),
+        }
     }
 }
 
@@ -257,16 +261,25 @@ pub struct FrameRate {
 }
 
 impl FrameRate {
-    /// Construct a `FrameRate`.
+    /// Construct a [`FrameRate`], clamping `fps` to a positive value (default
+    /// [`crate::taxonomy_common_constant::DEFAULT_FRAME_RATE`] when `fps <= 0`).
     #[must_use]
-    pub const fn new(fps: f64) -> Self {
-        Self { fps }
+    pub fn new(fps: f64) -> Self {
+        Self {
+            fps: if fps > 0.0 {
+                fps
+            } else {
+                crate::taxonomy_common_constant::DEFAULT_FRAME_RATE
+            },
+        }
     }
 }
 
 impl Default for FrameRate {
     fn default() -> Self {
-        Self { fps: 30.0 }
+        Self {
+            fps: crate::taxonomy_common_constant::DEFAULT_FRAME_RATE,
+        }
     }
 }
 
@@ -298,15 +311,70 @@ pub struct Bounds {
     pub angle_degrees: f64,
 }
 
+impl From<Rect2D> for Bounds {
+    /// Convert a [`Rect2D`] to a [`Bounds`] with zero rotation.
+    fn from(rect: Rect2D) -> Self {
+        Self {
+            x: rect.x,
+            y: rect.y,
+            width: rect.width,
+            height: rect.height,
+            angle_degrees: 0.0,
+        }
+    }
+}
+
+impl From<Bounds> for Rect2D {
+    /// Convert a [`Bounds`] to a [`Rect2D`], discarding the rotation angle.
+    fn from(bounds: Bounds) -> Self {
+        Self {
+            x: bounds.x,
+            y: bounds.y,
+            width: bounds.width,
+            height: bounds.height,
+        }
+    }
+}
+
+impl Rect2D {
+    /// Construct a rectangle from four scalar fields.
+    #[must_use]
+    pub const fn new(x: f64, y: f64, width: f64, height: f64) -> Self {
+        Self {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+
+    /// Return the centre point (`x + width / 2`, `y + height / 2`).
+    #[must_use]
+    pub const fn center(&self) -> (f64, f64) {
+        (self.x + self.width / 2.0, self.y + self.height / 2.0)
+    }
+}
+
 impl Bounds {
     /// Return the planar area (`width * height`).
     #[must_use]
     pub fn area(&self) -> f64 {
         self.width * self.height
     }
+
+    /// Return the centre point (`x + width / 2`, `y + height / 2`).
+    #[must_use]
+    pub const fn center(&self) -> (f64, f64) {
+        (self.x + self.width / 2.0, self.y + self.height / 2.0)
+    }
 }
 
 /// Photoshop layer blend modes.
+///
+/// Single source of truth for the snake_case manifest names, the
+/// EffectCraft PascalCase `layer.setBlendMode` names, and round-trip
+/// parsing: `as_str`, `effectcraft_name`, and `FromStr` are the only
+/// places the strings are written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BlendMode {
@@ -380,6 +448,37 @@ impl BlendMode {
             Self::Luminosity => "luminosity",
         }
     }
+
+    /// Return the EffectCraft `layer.setBlendMode` name (PascalCase,
+    /// e.g. `ColorBurn`).
+    ///
+    /// This is the single home for the snake_case → PascalCase mapping;
+    /// the compositor no longer re-derives it from the manifest string.
+    #[must_use]
+    pub const fn effectcraft_name(&self) -> &'static str {
+        match self {
+            Self::Normal => "Normal",
+            Self::Dissolve => "Dissolve",
+            Self::Darken => "Darken",
+            Self::Multiply => "Multiply",
+            Self::ColorBurn => "ColorBurn",
+            Self::LinearBurn => "LinearBurn",
+            Self::Lighten => "Lighten",
+            Self::Screen => "Screen",
+            Self::ColorDodge => "ColorDodge",
+            Self::LinearDodge => "LinearDodge",
+            Self::Overlay => "Overlay",
+            Self::SoftLight => "SoftLight",
+            Self::HardLight => "HardLight",
+            Self::VividLight => "VividLight",
+            Self::Difference => "Difference",
+            Self::Exclusion => "Exclusion",
+            Self::Hue => "Hue",
+            Self::Saturation => "Saturation",
+            Self::Color => "Color",
+            Self::Luminosity => "Luminosity",
+        }
+    }
 }
 
 impl fmt::Display for BlendMode {
@@ -388,33 +487,42 @@ impl fmt::Display for BlendMode {
     }
 }
 
+/// `BlendMode` parse error.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BlendModeParseError(pub String);
+
 impl FromStr for BlendMode {
-    type Err = String;
+    type Err = BlendModeParseError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "normal" => Ok(Self::Normal),
-            "dissolve" => Ok(Self::Dissolve),
-            "darken" => Ok(Self::Darken),
-            "multiply" => Ok(Self::Multiply),
-            "color_burn" => Ok(Self::ColorBurn),
-            "linear_burn" => Ok(Self::LinearBurn),
-            "lighten" => Ok(Self::Lighten),
-            "screen" => Ok(Self::Screen),
-            "color_dodge" => Ok(Self::ColorDodge),
-            "linear_dodge" => Ok(Self::LinearDodge),
-            "overlay" => Ok(Self::Overlay),
-            "soft_light" => Ok(Self::SoftLight),
-            "hard_light" => Ok(Self::HardLight),
-            "vivid_light" => Ok(Self::VividLight),
-            "difference" => Ok(Self::Difference),
-            "exclusion" => Ok(Self::Exclusion),
-            "hue" => Ok(Self::Hue),
-            "saturation" => Ok(Self::Saturation),
-            "color" => Ok(Self::Color),
-            "luminosity" => Ok(Self::Luminosity),
-            other => Err(format!("unknown blend mode: {other}")),
-        }
+        let normalized = s.trim().to_ascii_lowercase();
+        // Accept both the snake_case manifest form and the EffectCraft
+        // PascalCase form, collapsing `_` so `color_burn` and `ColorBurn`
+        // both resolve to the same variant.
+        let compact = normalized.replace('_', "");
+        Ok(match compact.as_str() {
+            "normal" => Self::Normal,
+            "dissolve" => Self::Dissolve,
+            "darken" => Self::Darken,
+            "multiply" => Self::Multiply,
+            "colorburn" => Self::ColorBurn,
+            "linearburn" => Self::LinearBurn,
+            "lighten" => Self::Lighten,
+            "screen" => Self::Screen,
+            "colordodge" => Self::ColorDodge,
+            "lineardodge" => Self::LinearDodge,
+            "overlay" => Self::Overlay,
+            "softlight" => Self::SoftLight,
+            "hardlight" => Self::HardLight,
+            "vividlight" => Self::VividLight,
+            "difference" => Self::Difference,
+            "exclusion" => Self::Exclusion,
+            "hue" => Self::Hue,
+            "saturation" => Self::Saturation,
+            "color" => Self::Color,
+            "luminosity" => Self::Luminosity,
+            other => return Err(BlendModeParseError(other.to_owned())),
+        })
     }
 }
 
@@ -426,10 +534,15 @@ pub struct Opacity {
 }
 
 impl Opacity {
-    /// Construct an `Opacity` value.
+    /// Construct an [`Opacity`] value, clamping `value` into `[0.0, 1.0]`.
+    ///
+    /// Callers no longer need to clamp defensively; out-of-range input is
+    /// silently saturated to the nearest boundary.
     #[must_use]
-    pub const fn new(value: f64) -> Self {
-        Self { value }
+    pub fn new(value: f64) -> Self {
+        Self {
+            value: value.clamp(0.0, 1.0),
+        }
     }
 
     /// Return full (`1.0`) opacity.
@@ -437,55 +550,17 @@ impl Opacity {
     pub const fn full() -> Self {
         Self { value: 1.0 }
     }
+
+    /// Return the underlying scalar in `[0.0, 1.0]`.
+    #[must_use]
+    pub const fn value(&self) -> f64 {
+        self.value
+    }
 }
 
 impl Default for Opacity {
     fn default() -> Self {
         Self::full()
-    }
-}
-
-/// Opaque restoration token returned when binding a request correlation ID.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RequestIdToken {
-    /// Previous request identifier to restore on reset.
-    pub previous: String,
-    /// Bound request identifier.
-    pub current: String,
-}
-
-/// RAII guard that automatically restores the previous thread-local request ID on drop.
-#[derive(Debug)]
-pub struct RequestIdGuard {
-    token: Option<RequestIdToken>,
-    restore: fn(RequestIdToken),
-}
-
-impl RequestIdGuard {
-    /// Wrap a `RequestIdToken` with its restoration callback.
-    #[must_use]
-    pub fn new(token: RequestIdToken, restore: fn(RequestIdToken)) -> Self {
-        Self {
-            token: Some(token),
-            restore,
-        }
-    }
-
-    /// Return the request identifier currently bound by this guard.
-    #[must_use]
-    pub fn current(&self) -> &str {
-        self.token
-            .as_ref()
-            .map(|token| token.current.as_str())
-            .unwrap_or_default()
-    }
-}
-
-impl Drop for RequestIdGuard {
-    fn drop(&mut self) {
-        if let Some(token) = self.token.take() {
-            (self.restore)(token);
-        }
     }
 }
 

@@ -24,23 +24,9 @@ pub trait CompositorAggregate: Send + Sync {
 
 /// Dependencies bundle the composition root assembles into an orchestrator.
 ///
-/// `effectcraft_session` and the brush/drag keyframe seams are intentionally
-/// absent: the session is a per-run object owned by `CompositorCapability`
-/// (PR5, wired via `CompositorContainer::with_aggregates()` / `with_session`);
-/// brush/drag keyframe seams join the bundle in a follow-up.
+/// The `capability` seam owns the per-run `EffectcraftSession`; camera and
+/// mask-reveal run through that session, so they do not join the bundle.
 pub struct CompositorDependencies {
-    /// Capability seam for the legacy Compositor aggregate.
+    /// Capability seam for the Compositor aggregate.
     pub capability: Arc<dyn ICompositorProtocol>,
-    /// EffectCraft composition setup capability.
-    pub effectcraft_setup:
-        Arc<dyn crate::contract_compositor_protocol::ICompositorEffectcraftSetupProtocol>,
-    /// EffectCraft media importer capability.
-    pub effectcraft_importer:
-        Arc<dyn crate::contract_compositor_protocol::ICompositorEffectcraftImporterProtocol>,
-    /// EffectCraft timeline capability.
-    pub effectcraft_timeline:
-        Arc<dyn crate::contract_compositor_protocol::ICompositorEffectcraftTimelineProtocol>,
-    /// EffectCraft camera capability.
-    pub effectcraft_camera:
-        Arc<dyn crate::contract_compositor_protocol::ICompositorEffectcraftCameraProtocol>,
 }

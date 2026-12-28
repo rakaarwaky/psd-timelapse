@@ -43,17 +43,12 @@ crossterm = "0.28"
 
 # Core external dependencies
 rayon = "1.8"
-base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
-getrandom = "0.2"
 hex = "0.4"
-hmac = "0.12"
-pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
 signal-hook = "0.3"
-subtle = "2"
 tempfile = "3"
 thiserror = "2"
 tracing = "0.1"

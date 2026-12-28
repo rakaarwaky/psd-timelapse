@@ -9,7 +9,6 @@ use std::collections::HashMap;
 
 use psd_scripting::ScriptingManifest;
 use psd_shared::taxonomy_common_vo::{FilePath, Rect2D};
-use serde_json::Value;
 
 use crate::taxonomy_animator_camera_vo::{CameraTimeline, CameraTransformKeyframe};
 use crate::taxonomy_animator_canvas_vo::CameraFramingConfig;
@@ -189,9 +188,9 @@ pub trait ICameraProjectionProtocol: Send + Sync {
     /// Returns the sampled `CameraTransformKeyframe` for the frame.
     fn compute_frame_camera_transform(
         &self,
-        manifest_layers: &[Value],
+        manifest_layers: &[psd_scripting::LayerManifest],
         layer_images: &LayerImageMap,
-        animator_layers: &HashMap<String, Value>,
+        animator_layers: &HashMap<String, crate::taxonomy_animator_vo::AnimatorLayerManifestVO>,
         frame_index: usize,
         framing: &CameraFramingConfig,
         timeline: Option<&CameraTimeline>,
@@ -210,7 +209,7 @@ pub trait ICameraProjectionProtocol: Send + Sync {
     /// * `manifest` - the validated scripting manifest (canvas, layers,
     ///   total_frames, fps).
     /// * `layers_keyframes` - runner-generated per-layer keyframes, keyed by
-    ///   layer id; their serialised form feeds the camera-tracking math.
+    ///   layer id; their typed keyframes feed the camera-tracking math.
     fn build_camera_manifest(
         &self,
         manifest: &ScriptingManifest,

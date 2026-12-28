@@ -9,63 +9,19 @@
 //! Three clamping tests in this file drive `session_apply_drag_manifest` /
 //! `session_apply_brush_manifest` with narrow and comp-duration-cap ranges.
 //!
-//! `RecordingSession` is the minimal fake (no camera/brush/failure
-//! injection) to distinguish it from the richer variants in
-//! `unit_compositor.rs`; it duplicates them because integration-test
-//! crates cannot share test helpers.
-
 use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
-use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
-use psd_compositor::taxonomy_compositor_vo::LayerId;
 use psd_compositor::utility_effectcraft_runner::session_apply_vec3_keyframe;
 use psd_shared::EffectcraftTransportConfig;
 use serde_json::{Value, json};
-use std::path::Path;
 
 /// EffectCraft engine tick rate (seconds → ticks conversion happens
 /// engine-side; the writer must send seconds).
 pub const TICKS_PER_SECOND: u64 = 254_016_000_000;
 
-#[derive(Default)]
-struct RecordingSession {
-    calls: Vec<(String, Value)>,
-}
+#[path = "fixture_recording_session.rs"]
+pub mod recording_session;
 
-impl ICompositorEffectcraftSessionProtocol for RecordingSession {
-    fn connect(&mut self, _: EffectcraftTransportConfig) -> Result<(), CompositorDomainError> {
-        Ok(())
-    }
-    fn exec(&mut self, command: &str, params: Value) -> Result<Value, CompositorDomainError> {
-        self.calls.push((command.to_owned(), params));
-        Ok(json!({"ok": true}))
-    }
-    fn batch(&mut self, _: Vec<(String, Value)>) -> Result<Vec<Value>, CompositorDomainError> {
-        Ok(vec![])
-    }
-    fn info(&mut self) -> Result<Value, CompositorDomainError> {
-        Ok(json!({}))
-    }
-    fn save(&mut self, _: &Path) -> Result<(), CompositorDomainError> {
-        Ok(())
-    }
-    fn close(&mut self) -> Result<(), CompositorDomainError> {
-        Ok(())
-    }
-    fn restore_layer_anchor(
-        &mut self,
-        _: u64,
-        _: usize,
-        _: u32,
-    ) -> Result<(), CompositorDomainError> {
-        Ok(())
-    }
-    fn import_brush_overlay(&mut self) -> Result<LayerId, CompositorDomainError> {
-        Ok(LayerId::new("1".to_owned()))
-    }
-    fn import_cursor_overlay(&mut self) -> Result<LayerId, CompositorDomainError> {
-        Ok(LayerId::new("2".to_owned()))
-    }
-}
+use recording_session::RecordingSession;
 
 /// Asserts that `session_apply_vec3_keyframe` emits `time` in seconds
 /// (`frame / fps`) — **not** in ticks or scaled by 1e9.
@@ -283,7 +239,9 @@ fn drag_manifest_key_times_clamped_to_layer_active_range() {
         json!({
             "drag_layers": {
                 "layer_1": {
+                    "name": "layer_1",
                     "layer_id": "layer_1",
+                    "animation_type": "drag",
                     "keyframes": [
                         { "frame": 0,  "opacity": 1.0, "scale": 0.0, "position": { "x": 10.0, "y": 20.0, "z": 0.0 } },
                         { "frame": 30, "opacity": 1.0, "scale": 0.0, "position": { "x": 50.0, "y": 60.0, "z": 0.0 } },
@@ -393,7 +351,9 @@ fn drag_manifest_key_times_identity_when_in_range_under_comp_duration_cap() {
         json!({
             "drag_layers": {
                 "layer_1": {
+                    "name": "layer_1",
                     "layer_id": "layer_1",
+                    "animation_type": "drag",
                     "keyframes": [
                         { "frame": 90, "opacity": 1.0, "scale": 0.0, "position": { "x": 50.0, "y": 60.0, "z": 0.0 } }
                     ]

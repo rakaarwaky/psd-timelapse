@@ -9,8 +9,8 @@ use psd_scripting::{
     CapabilitiesPsdAdapter, CapabilitiesTimelineCalculator, DRAG_DURATION,
     ILayerClassifierProtocol, IPsdInputProtocol, ITimelineCalculatorProtocol, LayerId, LayerVO,
     MAX_LAYER_RASTER_PIXELS, MotionAxis, RevealStyleVO, ScriptingError, SourceDirection, ZLayer,
-    exceeds_raster_budget, extract_bbox, oriented_extent_from_alpha, sanitize_name,
-    slugify_layer_id, tight_content_bbox_from_alpha,
+    exceeds_raster_budget, extract_bbox, oriented_extent_from_alpha, slugify_layer_id,
+    tight_content_bbox_from_alpha,
 };
 use psd_shared::taxonomy_common_vo::{BlendMode, Bounds, Opacity};
 use psd_shared::taxonomy_path_vo::PsdFilePathVO;
@@ -378,7 +378,10 @@ fn unit_timeline_calculator_durations() {
 
 #[test]
 fn unit_geometry_utilities_and_motion_axis_parsing() {
-    assert_eq!(sanitize_name("  layer\x00\x07 name \x7f "), "layer name");
+    assert_eq!(
+        psd_shared::sanitize_name("  layer\x00\x07 name \x7f "),
+        "layer name"
+    );
     assert_eq!(extract_bbox(None), (0, 0, 0, 0));
     assert_eq!(extract_bbox(Some((10, 20, 110, 220))), (10, 20, 100, 200));
     assert_eq!(extract_bbox(Some((100, 200, 50, 100))), (100, 200, 0, 0));
