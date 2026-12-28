@@ -43,18 +43,14 @@ impl IAnimateBrushProtocol for BrushPathAnimator {
             layer_bounds.height,
         ];
         if !values.iter().all(|v| v.is_finite()) {
-            return Err(AnimatorDomainError::from(BrushPathError::new(format!(
-                "Unresolvable brush path: non-finite bound values \
-                 ({}, {}, {}, {}).",
-                layer_bounds.x, layer_bounds.y, layer_bounds.width, layer_bounds.height
-            ))));
+            return Err(AnimatorDomainError::from(
+                BrushPathError::non_finite_bounds(layer_bounds),
+            ));
         }
         if layer_bounds.width <= 0.0 || layer_bounds.height <= 0.0 {
-            return Err(AnimatorDomainError::from(BrushPathError::new(format!(
-                "Unresolvable brush path: zero-dimension bounds \
-                 ({}x{}); cannot determine sweep axis.",
-                layer_bounds.width, layer_bounds.height
-            ))));
+            return Err(AnimatorDomainError::from(
+                BrushPathError::zero_dimension_bounds(layer_bounds),
+            ));
         }
         let center_x = layer_bounds.x + layer_bounds.width / 2.0;
         let center_y = layer_bounds.y + layer_bounds.height / 2.0;

@@ -43,34 +43,33 @@ impl IManifestWriterProtocol for ManifestWriter {
         let path_value = file_path.value.clone();
         let raw = fs::read_to_string(&path_value).map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound {
-                AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                    "Scripting manifest not found at {path_value}"
-                )))
+                AnimatorDomainError::from(AnimatorManifestError::not_found(&path_value))
             } else {
-                AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                    "failed to read scripting manifest '{path_value}': {error}"
-                )))
+                AnimatorDomainError::from(AnimatorManifestError::io(
+                    &path_value,
+                    &error.to_string(),
+                ))
             }
         })?;
         let value: serde_json::Value = serde_json::from_str(&raw).map_err(|error| {
-            AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                "Scripting manifest is not valid JSON: {path_value} ({error})"
-            )))
+            AnimatorDomainError::from(AnimatorManifestError::invalid_json(
+                &path_value,
+                &error.to_string(),
+            ))
         })?;
         if !value.is_object() {
-            return Err(AnimatorDomainError::from(AnimatorManifestError::new(
-                format!(
-                    "Scripting manifest schema mismatch in {path_value}: root is not an object"
-                ),
-            )));
+            return Err(AnimatorDomainError::from(
+                AnimatorManifestError::schema_mismatch(&path_value, "root is not an object"),
+            ));
         }
         serde_path_to_error::deserialize(value).map_err(|error| {
             let path = error.path().to_string();
             let field = path.rsplit('.').next().unwrap_or(&path);
-            AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                "Scripting manifest schema mismatch in {path_value}: missing or malformed field '{field}' at {path}: {}",
+            let detail = format!(
+                "missing or malformed field '{field}' at {path}: {}",
                 error.inner().to_string().replace('`', "'")
-            )))
+            );
+            AnimatorDomainError::from(AnimatorManifestError::schema_mismatch(&path_value, &detail))
         })
     }
 
@@ -281,19 +280,21 @@ impl ManifestWriter {
         stem: &str,
     ) -> Result<FilePath, AnimatorDomainError> {
         write_json_artifact(file_path, json).map_err(|(stage, error)| {
-            let message = if stage == "create_dir" {
+            let reason = error.to_string();
+            if stage == "create_dir" {
                 let parent = file_path.parent().unwrap_or_else(|| Path::new(""));
-                format!(
-                    "failed to create {stem} manifest directory '{}': {error}",
-                    parent.display()
-                )
+                AnimatorDomainError::from(AnimatorManifestError::create_dir_failed(
+                    stem,
+                    &parent.display().to_string(),
+                    &reason,
+                ))
             } else {
-                format!(
-                    "failed to write {stem} manifest '{}': {error}",
-                    file_path.display()
-                )
-            };
-            AnimatorDomainError::from(AnimatorManifestError::new(message))
+                AnimatorDomainError::from(AnimatorManifestError::write_failed(
+                    stem,
+                    &file_path.display().to_string(),
+                    &reason,
+                ))
+            }
         })?;
         Ok(FilePath::from(file_path.to_path_buf()))
     }

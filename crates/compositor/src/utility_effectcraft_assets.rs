@@ -1,60 +1,62 @@
-//! Shared overlay asset lookup for EffectCraft sessions.
+//! Embedded overlay assets for EffectCraft sessions.
 //!
-//! Resolves the canonical filesystem path of `brush.png` / `cursor.png`.
+//! `brush.png` / `cursor.png` are compiled into the binary with
+//! `include_bytes!` (they are small, checked-in repo assets) so asset
+//! lookup no longer depends on the process working directory, executable
+//! location, or build-tree paths. Each lookup materializes the bytes to a
+//! deterministic file under the OS temp directory and returns that path,
+//! because EffectCraft's `file.import` expects a real filesystem path.
+
+use std::path::PathBuf;
 
 use crate::taxonomy_compositor_error::CompositorDomainError;
 
-/// Locate a shared asset file in `crates/shared/assets`.
+/// Embedded master brush overlay asset.
+const BRUSH_PNG: &[u8] = include_bytes!("../../shared/assets/brush.png");
+/// Embedded cursor overlay asset.
+const CURSOR_PNG: &[u8] = include_bytes!("../../shared/assets/cursor.png");
+
+/// Materialize embedded asset bytes to a deterministic path under the OS
+/// temp directory and return it.
 ///
-/// Searches CWD-relative repo paths, the executable's directory tree, and the
-/// build-tree `CARGO_MANIFEST_DIR` fallback; returns the canonicalized path
-/// of the first existing candidate.
-fn locate_shared_asset(file_name: &str) -> Result<std::path::PathBuf, CompositorDomainError> {
-    let mut candidates: Vec<std::path::PathBuf> = [
-        format!("crates/shared/assets/{file_name}"),
-        format!("../../shared/assets/{file_name}"),
-        format!("../shared/assets/{file_name}"),
-        format!("./crates/shared/assets/{file_name}"),
-    ]
-    .into_iter()
-    .map(std::path::PathBuf::from)
-    .collect();
-    if let Ok(exe) = std::env::current_exe()
-        && let Some(dir) = exe.parent()
-    {
-        candidates.push(dir.join("crates/shared/assets").join(file_name));
-        candidates.push(dir.join("assets").join(file_name));
+/// Existing identical bytes are reused; otherwise the bytes are written to a
+/// process-unique temp file and atomically renamed over the target so
+/// concurrent readers never observe a partially written file.
+fn materialize_asset(file_name: &str, bytes: &[u8]) -> Result<PathBuf, CompositorDomainError> {
+    let dir = std::env::temp_dir().join("psd-timelapse-assets");
+    std::fs::create_dir_all(&dir).map_err(|error| {
+        CompositorDomainError::Io(format!(
+            "failed to create asset directory '{}': {error}",
+            dir.display()
+        ))
+    })?;
+    let path = dir.join(file_name);
+    if std::fs::read(&path).is_ok_and(|existing| existing == bytes) {
+        return Ok(path);
     }
-    candidates.push(
-        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../shared/assets")
-            .join(file_name),
-    );
-
-    for candidate in &candidates {
-        if candidate.exists() {
-            return candidate
-                .canonicalize()
-                .map_err(|e| CompositorDomainError::Io(e.to_string()));
-        }
-    }
-
-    let searched = candidates
-        .iter()
-        .map(|p| p.display().to_string())
-        .collect::<Vec<_>>()
-        .join(", ");
-    Err(CompositorDomainError::Validation(format!(
-        "{file_name} not found in shared assets (searched: {searched}; place {file_name} in <exe_dir>/assets/{file_name} or crates/shared/assets/{file_name})"
-    )))
+    let tmp = dir.join(format!(".{file_name}.{}.tmp", std::process::id()));
+    std::fs::write(&tmp, bytes).map_err(|error| {
+        CompositorDomainError::Io(format!(
+            "failed to materialize embedded asset '{file_name}' at '{}': {error}",
+            tmp.display()
+        ))
+    })?;
+    std::fs::rename(&tmp, &path).map_err(|error| {
+        let _ = std::fs::remove_file(&tmp);
+        CompositorDomainError::Io(format!(
+            "failed to place embedded asset '{file_name}' at '{}': {error}",
+            path.display()
+        ))
+    })?;
+    Ok(path)
 }
 
-/// Locate `brush.png` in shared assets.
-pub fn locate_brush_asset() -> Result<std::path::PathBuf, CompositorDomainError> {
-    locate_shared_asset("brush.png")
+/// Locate (materialize) the embedded `brush.png` asset.
+pub fn locate_brush_asset() -> Result<PathBuf, CompositorDomainError> {
+    materialize_asset("brush.png", BRUSH_PNG)
 }
 
-/// Locate `cursor.png` in shared assets.
-pub fn locate_cursor_asset() -> Result<std::path::PathBuf, CompositorDomainError> {
-    locate_shared_asset("cursor.png")
+/// Locate (materialize) the embedded `cursor.png` asset.
+pub fn locate_cursor_asset() -> Result<PathBuf, CompositorDomainError> {
+    materialize_asset("cursor.png", CURSOR_PNG)
 }

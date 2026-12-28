@@ -42,8 +42,9 @@ impl AnimatorAggregate for AnimatorOrchestrator {
         match request.operation {
             AnimatorOperationVO::ReadManifest => {
                 let manifest_path = request.manifest_path.clone().ok_or_else(|| {
-                    AnimatorDomainError::from(AnimatorError::new(
-                        "read_manifest requires manifest_path",
+                    AnimatorDomainError::from(AnimatorError::missing_field(
+                        "read_manifest",
+                        "manifest_path",
                     ))
                 })?;
                 let read_value = self
@@ -54,8 +55,9 @@ impl AnimatorAggregate for AnimatorOrchestrator {
             }
             AnimatorOperationVO::CalculateTimeline => {
                 let manifest = request.scripting_manifest.clone().ok_or_else(|| {
-                    AnimatorDomainError::from(AnimatorError::new(
-                        "calculate_timeline requires scripting_manifest",
+                    AnimatorDomainError::from(AnimatorError::missing_field(
+                        "calculate_timeline",
+                        "scripting_manifest",
                     ))
                 })?;
                 let build = self
@@ -68,8 +70,9 @@ impl AnimatorAggregate for AnimatorOrchestrator {
             }
             AnimatorOperationVO::Orchestrate => {
                 let manifest_path = request.manifest_path.clone().ok_or_else(|| {
-                    AnimatorDomainError::from(AnimatorError::new(
-                        "orchestrate requires manifest_path",
+                    AnimatorDomainError::from(AnimatorError::missing_field(
+                        "orchestrate",
+                        "manifest_path",
                     ))
                 })?;
                 let orch_path = self.capability.orchestrate(
