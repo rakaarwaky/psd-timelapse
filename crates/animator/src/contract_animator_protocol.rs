@@ -189,7 +189,7 @@ pub trait ICameraProjectionProtocol: Send + Sync {
     /// Returns the sampled `CameraTransformKeyframe` for the frame.
     fn compute_frame_camera_transform(
         &self,
-        manifest_layers: &[Value],
+        manifest_layers: &[psd_scripting::LayerManifest],
         layer_images: &LayerImageMap,
         animator_layers: &HashMap<String, Value>,
         frame_index: usize,

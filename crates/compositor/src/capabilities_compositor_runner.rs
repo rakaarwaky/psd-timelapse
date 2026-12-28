@@ -20,6 +20,9 @@ use psd_animator::contract_animator_aggregate::AnimatorAggregate;
 use psd_animator::taxonomy_animator_request::AnimatorRequestVO;
 use psd_scripting::contract_scripting_aggregate::ScriptingAggregate;
 use psd_scripting::taxonomy_scripting_request::{ScriptingOperationVO, ScriptingRequestVO};
+use psd_shared::taxonomy_common_constant::{
+    BRUSH_MANIFEST_FILE, CAMERA_MANIFEST_FILE, DRAG_MANIFEST_FILE, SCRIPTING_MANIFEST_FILE,
+};
 use psd_shared::taxonomy_common_vo::FilePath;
 use psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig;
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
@@ -244,10 +247,10 @@ impl CompositorCapability {
         source_path: &Path,
         manifest_dir: &Path,
     ) -> Result<ManifestPaths, CompositorDomainError> {
-        let scripting_manifest_path = manifest_dir.join("scripting-manifest.json");
-        let camera_manifest_path = manifest_dir.join("camera-manifest.json");
-        let brush_manifest_path = manifest_dir.join("brush-manifest.json");
-        let drag_manifest_path = manifest_dir.join("drag-manifest.json");
+        let scripting_manifest_path = manifest_dir.join(SCRIPTING_MANIFEST_FILE);
+        let camera_manifest_path = manifest_dir.join(CAMERA_MANIFEST_FILE);
+        let brush_manifest_path = manifest_dir.join(BRUSH_MANIFEST_FILE);
+        let drag_manifest_path = manifest_dir.join(DRAG_MANIFEST_FILE);
 
         let psd_str = source_path.to_string_lossy().into_owned();
         let scripting_out = scripting_manifest_path.to_string_lossy().into_owned();

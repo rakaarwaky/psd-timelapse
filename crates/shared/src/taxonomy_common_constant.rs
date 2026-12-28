@@ -30,3 +30,12 @@ pub const BRUSH_RING_CROSS_SCALE: f64 = 1.44;
 pub const STAGE_CAMERA_LENS_PX: f32 = 3000.0;
 /// Distance of the 50 mm camera from its parent in the rendered rig.
 pub const STAGE_CAMERA_LOCAL_DISTANCE: f32 = 1500.0;
+
+/// Scripting manifest filename within a render's manifest directory.
+pub const SCRIPTING_MANIFEST_FILE: &str = "scripting-manifest.json";
+/// Camera manifest filename within a render's manifest directory.
+pub const CAMERA_MANIFEST_FILE: &str = "camera-manifest.json";
+/// Brush manifest filename within a render's manifest directory.
+pub const BRUSH_MANIFEST_FILE: &str = "brush-manifest.json";
+/// Drag manifest filename within a render's manifest directory.
+pub const DRAG_MANIFEST_FILE: &str = "drag-manifest.json";

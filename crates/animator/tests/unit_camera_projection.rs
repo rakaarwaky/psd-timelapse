@@ -20,29 +20,8 @@ use psd_scripting::{CanvasVO, LayerManifest, ScriptingManifest};
 use psd_shared::taxonomy_common_vo::Rect2D;
 use serde_json::Value;
 
-/// Reproduce the capability's private layer→JSON shape used by the camera
-/// math (reads `animation_type`, `visible_range`, `bounds`,
-/// `source_direction`, `name`).
-fn manifest_to_json_layers(manifest: &ScriptingManifest) -> Vec<Value> {
-    manifest
-        .layers
-        .iter()
-        .map(|layer| {
-            serde_json::json!({
-                "id": layer.id,
-                "name": layer.name,
-                "animation_type": layer.animation_type,
-                "source_direction": layer.source_direction,
-                "visible_range": [layer.visible_range.0, layer.visible_range.1],
-                "bounds": {
-                    "x": layer.bounds.x,
-                    "y": layer.bounds.y,
-                    "width": layer.bounds.width,
-                    "height": layer.bounds.height
-                }
-            })
-        })
-        .collect()
+fn manifest_layers(manifest: &ScriptingManifest) -> Vec<LayerManifest> {
+    manifest.layers.clone()
 }
 
 fn test_layer(
@@ -105,7 +84,7 @@ fn layer_vo(
 /// `BrushReveal_{id}` whitelist entry; drag and none layers must not.
 #[test]
 fn brush_layer_emits_brush_reveal_whitelist_entry() {
-    let layers = manifest_to_json_layers(&test_manifest(vec![
+    let layers = manifest_layers(&test_manifest(vec![
         test_layer("layer_0", "brush", Rect2D::default(), (0, 6)),
         test_layer("layer_1", "drag", Rect2D::default(), (0, 6)),
         test_layer("layer_2", "none", Rect2D::default(), (0, 6)),
@@ -344,7 +323,7 @@ fn camera_tracks_rendered_brush_and_drag_segments() {
         .iter()
         .map(|(id, layer)| (id.clone(), serde_json::to_value(layer).unwrap()))
         .collect();
-    let layers = manifest_to_json_layers(&manifest);
+    let layers = manifest_layers(&manifest);
 
     // Exercise the serialized track's linear interpolation and the frame API.
     let keys = &build.camera_transform_keyframes;
@@ -455,7 +434,7 @@ fn drag_camera_arrives_at_twenty_percent_with_layer_then_follows() {
         let entries = HashMap::from([("drag".to_owned(), drag)]);
         let cap = CapabilitiesCameraProjection;
         let build = cap.compute_build(&manifest, &entries).unwrap();
-        let layers = manifest_to_json_layers(&manifest);
+        let layers = manifest_layers(&manifest);
         let json = entries
             .iter()
             .map(|(id, layer)| (id.clone(), serde_json::to_value(layer).unwrap()))
@@ -601,7 +580,7 @@ fn fractional_frame_rate_preserves_scripted_hold_through_manifest_roundtrip() {
             .iter()
             .map(|(id, layer)| (id.clone(), serde_json::to_value(layer).unwrap()))
             .collect();
-        let manifest_layers = manifest_to_json_layers(&manifest);
+        let manifest_layers = manifest_layers(&manifest);
         let sample = |frame| {
             cap.compute_frame_camera_transform(
                 &manifest_layers,
@@ -649,7 +628,7 @@ fn outro_settles_on_rendered_frame_and_frame_api_accepts_missing_context() {
         let animator = HashMap::from([("design".to_owned(), layer)]);
         let cap = CapabilitiesCameraProjection;
         let build = cap.compute_build(&manifest, &animator).unwrap();
-        let layers = manifest_to_json_layers(&manifest);
+        let layers = manifest_layers(&manifest);
         let json = animator
             .iter()
             .map(|(id, layer)| (id.clone(), serde_json::to_value(layer).unwrap()))

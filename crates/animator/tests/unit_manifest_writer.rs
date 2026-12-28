@@ -339,3 +339,28 @@ fn unit_manifest_reader_layer_schema_errors() {
         );
     }
 }
+
+#[test]
+fn scripting_manifest_legacy_defaults_and_roundtrip() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("legacy.json");
+    let layer = serde_json::json!({
+        "id":"l0", "name":"Layer", "bounds":{"x":-2,"y":3,"width":10,"height":8},
+        "sequence_folder":"l0/", "animation_type":"brush", "motion":"m",
+        "source_direction":"top", "visible_range":[0,6], "duration":0.2,
+        "clip_duration":0.0, "visible":null, "blend_mode":null
+    });
+    let manifest = serde_json::json!({"total_frames":6,"fps":30,"duration_seconds":0.2,
+        "layers":[layer]});
+    std::fs::write(&path, manifest.to_string()).expect("write");
+    let parsed = ManifestWriter::new()
+        .read_scripting_manifest(FilePath::from(path))
+        .expect("parse");
+    assert!(parsed.layers[0].visible);
+    assert_eq!(parsed.layers[0].blend_mode, "normal");
+    assert_eq!(parsed.layers[0].bounds.x, -2.0);
+    assert_eq!(
+        psd_scripting::ScriptingManifest::from_json(&parsed.to_json().unwrap()).unwrap(),
+        parsed
+    );
+}
