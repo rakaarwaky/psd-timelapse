@@ -700,6 +700,35 @@ impl EffectcraftSession {
                 );
                 json!({"result": {"id": camera_id}})
             }
+            // Mirrors the `layer.newCamera` shape for null layer ids.
+            "layer.newNull" => {
+                let next = self
+                    .state
+                    .get("nulls")
+                    .and_then(|v| v.as_array().map(|a| a.len()))
+                    .unwrap_or(0);
+                let null_id = next as u64 + 1;
+                self.push_list_entry(
+                    "nulls",
+                    json!({
+                        "id": null_id,
+                        "name": params.get("name").cloned().unwrap_or(Value::Null),
+                    }),
+                );
+                json!({"result": {"id": null_id}})
+            }
+            // Parent & link: attach the listed layers to the given parent
+            // layer. Records the link for regression visibility.
+            "layer.setParent" => {
+                let layers = params
+                    .get("layers")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default();
+                let parent = params.get("parent").cloned().unwrap_or(Value::Null);
+                self.push_list_entry("parent_links", json!({"layers": layers, "parent": parent}));
+                json!({"ok": true})
+            }
             "layer.rename" => {
                 // Test-only escape hatch: when `arm_fake_rename_failure` has
                 // armed this call to fail once, so the production

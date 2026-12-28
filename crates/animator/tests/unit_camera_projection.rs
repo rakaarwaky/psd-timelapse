@@ -6,18 +6,19 @@
 //! - BE-S3-002: negative layer bounds preserve the scene origin
 //! - BE-S3-004: byte-identical builds across runs
 //! - BE-S3-006: sparse sampling includes curve kinks
-//! - BE-S3-007: floor/hold motion keyframe selection
+//! - BE-S3-007: synchronized brush and drag tracking
 
 use std::collections::HashMap;
 
 use psd_animator::CapabilitiesCameraProjection;
 use psd_animator::contract_animator_protocol::ICameraProjectionProtocol;
 use psd_animator::taxonomy_animator_vo::{
-    AnimatorLayerManifestVO, FrameNumber, FrameRangeVO, MotionKeyframeVO, SourceDirectionVO,
+    AnimatorLayerManifestVO, DragKeyframeVO, FrameNumber, FrameRangeVO, MotionKeyframeVO,
+    SourceDirectionVO,
 };
-use psd_scripting::{LayerManifest, ScriptingManifest};
+use psd_scripting::{CanvasVO, LayerManifest, ScriptingManifest};
 use psd_shared::taxonomy_common_vo::Rect2D;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 /// Reproduce the capability's private layer→JSON shape used by the camera
 /// math (reads `animation_type`, `visible_range`, `bounds`,
@@ -118,18 +119,14 @@ fn brush_layer_emits_brush_reveal_whitelist_entry() {
             ))
             .expect("serialize"),
         ),
-        // Drag layers carry no motion keyframes in the runner's
-        // AnimatorLayerManifestVO for camera purposes: their tracking
-        // comes from the manifest geometry + source direction, so no
-        // capsule is whitelisted for them.
         (
             "layer_1".to_owned(),
-            json!({
-                "layer_id": "layer_1",
-                "name": "layer_1",
-                "animation_type": "drag",
-                "motion_keyframes": []
-            }),
+            serde_json::to_value(layer_vo(
+                "layer_1",
+                "drag",
+                vec![MotionKeyframeVO::new(0, 10.0, 10.0, 1.0)],
+            ))
+            .expect("serialize"),
         ),
         (
             "layer_2".to_owned(),
@@ -234,7 +231,7 @@ fn sparse_target_frames_include_curve_kinks() {
     assert!(frames.contains(&60), "layer 0 end expected: {frames:?}");
     assert!(frames.contains(&90), "layer 1 start expected: {frames:?}");
     assert!(frames.contains(&119), "final frame expected: {frames:?}");
-    // Directed transition window: min(15+9, max(12, hold=30)) = 24 →
+    // Directed transition window: min(15+9, hold=30) = 24 →
     // start at 90 - 24 = 66 (distinct kink inside the 60..90 hold).
     assert!(
         frames.contains(&66),
@@ -302,82 +299,100 @@ fn three_d_layer_names_dedup_by_name() {
     assert_eq!(names.iter().filter(|n| *n == "layer_b").count(), 1);
 }
 
-/// BE-S3-007: manifest_motion_keyframe applies floor-hold selection — the
-/// last keyframe at or before `frame_index` — and is resolved through the
-/// per-frame transform path. Keyframes are resolved at
-/// `tracking_frame = frame_index - CAMERA_FOLLOW_THROUGH_FRAMES`, so
-/// floor-hold boundaries shift by the follow-through lag.
 #[test]
-fn brush_keyframe_floor_hold_selection() {
-    // Brush layer with keyframes at frames 0 (x=0) and 10 (x=500).
-    //   frame_index 12 -> tracking_frame 9  -> picks kf at frame 0 (x=0)
-    //   frame_index 13 -> tracking_frame 10 -> picks kf at frame 10 (x=500)
-    // Floor-hold camera targets must therefore differ between frames 12
-    // and 13.
-    let mut manifest = test_manifest(vec![test_layer(
-        "l0",
+fn camera_tracks_rendered_brush_and_drag_segments() {
+    let bounds = Rect2D {
+        x: 400.0,
+        y: 200.0,
+        width: 100.0,
+        height: 100.0,
+    };
+    let mut manifest = test_manifest_with_total(
+        vec![
+            test_layer("brush", "brush", bounds, (36, 126)),
+            test_layer("drag", "drag", bounds, (156, 261)),
+        ],
+        321,
+    );
+    manifest.canvas = Some(CanvasVO {
+        width: 1500.0,
+        height: 1500.0,
+    });
+    let brush = layer_vo(
         "brush",
-        Rect2D {
-            x: 0.0,
-            y: 0.0,
-            width: 100.0,
-            height: 100.0,
-        },
-        (0, 60),
-    )]);
-    manifest.total_frames = 60;
+        "brush",
+        vec![
+            MotionKeyframeVO::new(35, 450.0, 200.0, 1.0),
+            MotionKeyframeVO::new(60, 525.0, 210.0, 1.0),
+            MotionKeyframeVO::new(111, 450.0, 300.0, 1.0),
+        ],
+    );
+    let mut drag = layer_vo("drag", "drag", Vec::new());
+    drag.drag_keyframes = vec![
+        DragKeyframeVO::new(155, -1300.0, -1500.0),
+        DragKeyframeVO::new(246, 450.0, 250.0),
+    ];
+    let keyframes = HashMap::from([("brush".to_owned(), brush), ("drag".to_owned(), drag)]);
     let capability = CapabilitiesCameraProjection;
     let build = capability
-        .compute_build(&manifest, &HashMap::new())
+        .compute_build(&manifest, &keyframes)
         .expect("build");
-    let framing = build.framing;
+    let animator_json = keyframes
+        .iter()
+        .map(|(id, layer)| (id.clone(), serde_json::to_value(layer).unwrap()))
+        .collect();
     let layers = manifest_to_json_layers(&manifest);
 
-    let mut animator_layers: HashMap<String, Value> = HashMap::new();
-    animator_layers.insert(
-        "l0".to_owned(),
-        serde_json::to_value(AnimatorLayerManifestVO {
-            layer_id: "l0".to_owned(),
-            name: "l0".to_owned(),
-            animation_type: "brush".to_owned(),
-            source_direction: SourceDirectionVO::new("top"),
-            frame_range: FrameRangeVO::new(FrameNumber::new(0), FrameNumber::new(11)),
-            bounds: Rect2D::default(),
-            visible: true,
-            motion_keyframes: vec![
-                MotionKeyframeVO::new(0, 0.0, 0.0, 0.0),
-                MotionKeyframeVO::new(10, 500.0, 0.0, 0.0),
-            ],
-            brush_keyframes: Vec::new(),
-            drag_keyframes: Vec::new(),
-        })
-        .expect("serialize"),
+    // Exercise the serialized track's linear interpolation and the frame API.
+    let keys = &build.camera_transform_keyframes;
+    for (start, end, from, to) in [
+        (36, 111, (450.0, 200.0), (450.0, 300.0)),
+        (156, 246, (-1300.0, -1500.0), (450.0, 250.0)),
+    ] {
+        for frame in [start, (start + end) / 2, end] {
+            let before = keys
+                .iter()
+                .rev()
+                .find(|key| key.frame_index <= frame)
+                .unwrap();
+            let after = keys.iter().find(|key| key.frame_index >= frame).unwrap();
+            let position =
+                psd_animator::CameraTransformKeyframe::lerp_between(before, after, frame)
+                    .camera_position;
+            let sampled = capability
+                .compute_frame_camera_transform(
+                    &layers,
+                    &HashMap::new(),
+                    &animator_json,
+                    frame,
+                    &build.framing,
+                    None,
+                )
+                .expect("frame transform")
+                .camera_position;
+            let t = (frame - start) as f32 / (end - start) as f32;
+            let x = (from.0 + (to.0 - from.0) * t - 750.0) * 0.72;
+            let y = (from.1 + (to.1 - from.1) * t - 750.0) * 0.72;
+            for actual in [position, sampled] {
+                assert!((actual.x - x).abs() < 0.001, "frame {frame}: {actual:?}");
+                assert!((actual.y - y).abs() < 0.001, "frame {frame}: {actual:?}");
+            }
+        }
+    }
+    let position_at = |frame| {
+        keys.iter()
+            .find(|key| key.frame_index == frame)
+            .unwrap()
+            .camera_position
+    };
+    assert_eq!(
+        position_at(111),
+        position_at(126),
+        "hold the brush endpoint"
     );
-
-    let pos_12 = capability
-        .compute_frame_camera_transform(
-            &layers,
-            &HashMap::new(),
-            &animator_layers,
-            12,
-            &framing,
-            None,
-        )
-        .expect("frame 12 transform")
-        .camera_position;
-    let pos_13 = capability
-        .compute_frame_camera_transform(
-            &layers,
-            &HashMap::new(),
-            &animator_layers,
-            13,
-            &framing,
-            None,
-        )
-        .expect("frame 13 transform")
-        .camera_position;
-    assert_ne!(
-        pos_12, pos_13,
-        "floor-hold must switch keyframes between tracking frames 9 and 10"
+    assert_eq!(
+        position_at(156).z,
+        position_at(246).z,
+        "start the outro after drag motion"
     );
 }

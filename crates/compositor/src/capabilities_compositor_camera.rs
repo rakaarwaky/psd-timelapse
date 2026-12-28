@@ -7,7 +7,6 @@
 
 use std::path::Path;
 
-use psd_animator::{CAMERA_ZOOM_MAX, CAMERA_ZOOM_MIN};
 use serde_json::{Value, json};
 
 use crate::contract_compositor_protocol::{
@@ -15,9 +14,8 @@ use crate::contract_compositor_protocol::{
 };
 use crate::taxonomy_compositor_constant::{COMP_CENTER_X, COMP_CENTER_Y};
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use crate::utility_effectcraft_runner::{
-    keyframe_scalar_params, keyframe_vec3_params, parse_effectcraft_layer_id,
-};
+use crate::utility_effectcraft_runner::{keyframe_vec3_params, parse_effectcraft_layer_id};
+use crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -62,6 +60,17 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
             return Ok(0);
         }
 
+        // Create the 3D null object that owns the camera transform: the
+        // camera is parented (linked) to the null, so only the null's
+        // position (x/y/z) is animated.
+        let null_res = session.exec("layer.newNull", json!({"name": "Camera Null"}))?;
+        let null_layer = parse_effectcraft_layer_id(&null_res).ok_or_else(|| {
+            CompositorDomainError::Validation(
+                "EffectCraft layer.newNull returned no layer id".to_owned(),
+            )
+        })?;
+
+        // Create the camera, then link it to the null via `layer.setParent`.
         let cam_res = session.exec(
             "layer.newCamera",
             json!({"name": "Main Camera", "preset": "50mm"}),
@@ -71,61 +80,45 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
                 "EffectCraft layer.newCamera returned no layer id".to_owned(),
             )
         })?;
+        // The 50mm preset uses a 1500px zoom. Double it for a 2x close-up
+        // while keeping the existing camera tracking and dolly motion.
+        session.exec(
+            "prop.set",
+            json!({"layer": camera_layer, "path": "cameraOptions/zoom", "value": 3000.0}),
+        )?;
+        // A centered shutter samples before frame 0. Keep the camera active
+        // for those samples so EffectCraft does not use the default camera.
+        session.exec(
+            "layer.timing",
+            json!({"layers": [camera_layer], "in": -1.0 / fps}),
+        )?;
+        // Link the camera to the null. The response is not parsed: the
+        // link is best-effort and the null's position keyframes drive the
+        // camera transform.
+        session.exec(
+            "layer.setParent",
+            json!({"layers": [camera_layer], "parent": null_layer}),
+        )?;
+
+        // The null and the camera must participate in the 3D camera: no
+        // other file may set the threeD switch directly (see
+        // `utility_effectcraft_three_d_camera`).
+        for layer_id in [null_layer, camera_layer] {
+            enable_three_d_camera_switches(layer_id, |cmd, params| session.exec(cmd, params))?;
+        }
 
         let mut applied = 0usize;
         for entry in entries {
             let frame = entry.get("frame").and_then(Value::as_u64).unwrap_or(0);
             let time = frame as f64 / fps;
 
-            if let Some(pos) = entry.get("camera_position") {
+            if let Some(pos) = entry.get("position") {
                 let val = [
                     COMP_CENTER_X + Self::read_axis(pos, "x"),
                     COMP_CENTER_Y + Self::read_axis(pos, "y"),
-                    -Self::read_axis(pos, "z"),
+                    Self::read_axis(pos, "z"),
                 ];
-                let params = keyframe_vec3_params(camera_layer, "transform/position", time, val);
-                session.exec("prop.addKey", params)?;
-                applied += 1;
-            }
-            if let Some(rot) = entry.get("camera_orientation") {
-                // EffectCraft `transform/orientation` is an Angle vec3 of
-                // degrees; manifest degrees are passed through verbatim
-                // (no radians conversion, no X/Y Rotation split).
-                let val = [
-                    Self::read_axis(rot, "x"),
-                    Self::read_axis(rot, "y"),
-                    Self::read_axis(rot, "z"),
-                ];
-                let params = keyframe_vec3_params(camera_layer, "transform/orientation", time, val);
-                session.exec("prop.addKey", params)?;
-                applied += 1;
-            }
-            if let Some(target) = entry.get("camera_pointofinterest") {
-                let val = [
-                    COMP_CENTER_X + Self::read_axis(target, "x"),
-                    COMP_CENTER_Y + Self::read_axis(target, "y"),
-                    Self::read_axis(target, "z"),
-                ];
-                let params = keyframe_vec3_params(camera_layer, "transform/poi", time, val);
-                session.exec("prop.addKey", params)?;
-                applied += 1;
-            }
-            if let Some(zoom_value) = entry.get("camera_zoom").and_then(Value::as_f64) {
-                // 1500.0 = 50mm baseline at 1080 px comp width; out-of-range
-                // zooms (outside CAMERA_ZOOM_MIN..=CAMERA_ZOOM_MAX) warn.
-                let zoom_min = f64::from(CAMERA_ZOOM_MIN);
-                let zoom_max = f64::from(CAMERA_ZOOM_MAX);
-                if zoom_value < zoom_min || zoom_value > zoom_max {
-                    tracing::warn!(
-                        "camera_zoom {zoom_value} is outside the animator's {zoom_min}..={zoom_max} clamp range; camera framing may be off"
-                    );
-                }
-                let params = keyframe_scalar_params(
-                    camera_layer,
-                    "cameraOptions/zoom",
-                    time,
-                    1500.0 * zoom_value,
-                );
+                let params = keyframe_vec3_params(null_layer, "transform/position", time, val);
                 session.exec("prop.addKey", params)?;
                 applied += 1;
             }

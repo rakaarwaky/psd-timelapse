@@ -16,6 +16,11 @@ pub const BRUSH_ASSET_SIZE_PX: f64 = 2000.0;
 /// Frame-interval between progress reports while streaming.
 /// Re-homed from `render` per §5 step 4 (`PROGRESS_REPORT_INTERVAL = 10`).
 pub const PROGRESS_REPORT_INTERVAL: usize = 10;
+/// Filename of the EffectCraft project written into a render work dir.
+///
+/// Single source of truth for every writer and reader of the prepared scene
+/// (compositor runner, job render, CLI debug render).
+pub const ECPROJ_FILE_NAME: &str = "psd-timelapse.ecproj";
 /// EffectCraft composition width (px) — canonical 1080 px comp.
 pub const COMP_WIDTH_PX: u32 = 1080;
 /// EffectCraft composition height (px) — canonical 1920 px comp.

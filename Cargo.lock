@@ -1226,6 +1226,7 @@ dependencies = [
 name = "psd-job"
 version = "1.14.1"
 dependencies = [
+ "psd-compositor",
  "psd-shared",
  "serde",
  "serde_json",

@@ -19,7 +19,7 @@ use psd_shared::taxonomy_xdg_paths_vo::XDGPaths;
 use crate::contract_animator_protocol::IManifestWriterProtocol;
 use crate::taxonomy_animator_camera_vo::{CameraTimeline, CameraTransformKeyframe};
 use crate::taxonomy_animator_error::{AnimatorDomainError, AnimatorManifestError};
-use crate::taxonomy_animator_vo::AnimatorManifestVO;
+use crate::taxonomy_animator_vo::{AnimatorManifestVO, SimpleLayerVO};
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -225,7 +225,7 @@ impl ManifestWriter {
     /// Serialize the camera keyframes into a pretty-printed JSON document.
     ///
     /// Each keyframe in `camera_keyframes` carries a `camera_timeline` label
-    /// (one of `camera_intro`, `camera_orbit_start`, `camera_orbit_end`,
+    /// (one of `camera_intro`, `camera_motion_track_start`, `camera_motion_track_end`,
     /// `camera_transition`, `camera_outro`) so a reader can immediately see
     /// which `CameraTimeline` phase owns the keyframe. Also emits a
     /// `three_d_layers` list — the authoritative set of layer names that MUST
@@ -245,8 +245,9 @@ impl ManifestWriter {
             .map(|k| {
                 // Build the object in the exact intended order (requires the
                 // serde_json `preserve_order` feature so keys are NOT re-sorted
-                // alphabetically): frame, camera_timeline, camera_zoom,
-                // camera_pointofinterest, camera_position, camera_orientation.
+                // alphabetically): frame, camera_timeline, position. The
+                // camera is parented to a 3D null object in EffectCraft;
+                // only the null's position (x/y/z) is animated.
                 let mut map = serde_json::Map::new();
                 map.insert("frame".to_owned(), serde_json::Value::from(k.frame_index));
                 if let Some(tl) = timeline {
@@ -258,31 +259,11 @@ impl ManifestWriter {
                     );
                 }
                 map.insert(
-                    "camera_zoom".to_owned(),
-                    serde_json::Value::from(k.camera_zoom),
-                );
-                map.insert(
-                    "camera_pointofinterest".to_owned(),
-                    serde_json::json!({
-                        "x": k.camera_pointofinterest.x,
-                        "y": k.camera_pointofinterest.y,
-                        "z": k.camera_pointofinterest.z,
-                    }),
-                );
-                map.insert(
-                    "camera_position".to_owned(),
+                    "position".to_owned(),
                     serde_json::json!({
                         "x": k.camera_position.x,
                         "y": k.camera_position.y,
-                        "z": k.camera_position.z,
-                    }),
-                );
-                map.insert(
-                    "camera_orientation".to_owned(),
-                    serde_json::json!({
-                        "x": k.camera_orientation.x,
-                        "y": k.camera_orientation.y,
-                        "z": k.camera_orientation.z,
+                        "z": -k.camera_position.z,
                     }),
                 );
                 serde_json::Value::Object(map)
@@ -315,8 +296,8 @@ impl ManifestWriter {
     fn classify_phase_name(timeline: &CameraTimeline, frame_index: usize) -> &'static str {
         match timeline.classify_frame_to_phase(frame_index) {
             0 => "camera_intro",
-            1 => "camera_orbit_start",
-            2 => "camera_orbit_end",
+            1 => "camera_motion_track_start",
+            2 => "camera_motion_track_end",
             3 => "camera_transition",
             _ => "camera_outro",
         }
@@ -325,11 +306,24 @@ impl ManifestWriter {
     /// Serialize a sub-manifest (brush or drag) into a pretty-printed JSON document.
     fn sub_manifest_json(
         root_key: &str,
-        entries: &[serde_json::Value],
+        entries: &[SimpleLayerVO],
     ) -> Result<String, AnimatorDomainError> {
+        // The simplified manifest maps layer name -> layer entry.
+        let mut map = serde_json::Map::new();
+        for entry in entries {
+            map.insert(
+                entry.name.clone(),
+                serde_json::to_value(entry).map_err(|error| {
+                    AnimatorDomainError::from(AnimatorManifestError::new(format!(
+                        "failed to serialize layer entry {name}: {error}",
+                        name = entry.name
+                    )))
+                })?,
+            );
+        }
         let value = serde_json::Value::Object(serde_json::Map::from_iter([(
             root_key.to_owned(),
-            serde_json::Value::Array(entries.to_vec()),
+            serde_json::Value::Object(map),
         )]));
         serde_json::to_string_pretty(&value).map_err(|error| {
             AnimatorDomainError::from(AnimatorManifestError::new(format!(
