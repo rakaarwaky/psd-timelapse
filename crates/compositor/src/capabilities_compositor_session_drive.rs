@@ -60,12 +60,8 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
         // Bind: re-create PSD layers in the main comp (reverse so the
         // top-most lands on top), restoring names, 3D/motion-blur
         // switches, and anchors, and record the name → layer-id mapping.
-        let mut layer_mapping = drive_phase_bind_layers(
-            session,
-            cancel_check,
-            &import,
-            params.manifest_layers,
-        )?;
+        let mut layer_mapping =
+            drive_phase_bind_layers(session, cancel_check, &import, params.manifest_layers)?;
         cancel_check()?;
 
         // Timeline: per-layer in/out points (revealed layers stay visible
