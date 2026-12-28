@@ -349,42 +349,20 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
         &mut self,
     ) -> Result<crate::taxonomy_compositor_vo::LayerId, CompositorDomainError> {
         let asset = crate::utility_effectcraft_runner::locate_brush_asset()?;
-        let res = self.exec(
-            "file.import",
-            json!({
-                "paths": [asset.display().to_string()],
-                "importAs": "footage",
-                "addToComp": false,
-            }),
-        )?;
-        let item_id = res
-            .get("items")
-            .and_then(|v| v.as_array())
-            .and_then(|a| a.first())
-            .and_then(|v| v.as_u64())
-            .ok_or_else(|| {
-                CompositorDomainError::Validation(
-                    "EffectCraft brush import returned no item id".to_owned(),
-                )
-            })?;
-        let add_res = self.exec("layer.addItem", json!({"item": item_id}))?;
-        let layer_id = crate::utility_effectcraft_runner::parse_effectcraft_layer_id(&add_res)
-            .ok_or_else(|| {
-                CompositorDomainError::Validation(
-                    "EffectCraft brush layer.addItem returned no layer id".to_owned(),
-                )
-            })?;
-        crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches(
-            layer_id,
-            |cmd, params| self.exec(cmd, params),
-        )?;
+        // The brush overlay needs its motion-blur switches enabled (unlike the
+        // cursor overlay), so delegate the import and then enable them.
+        let layer_id = self.import_overlay_asset(&asset, "brush")?;
+        let layer: u32 = layer_id.value.parse().map_err(|e| {
+            CompositorDomainError::Validation(format!(
+                "invalid brush layer id '{}': {e}",
+                layer_id.value
+            ))
+        })?;
         crate::utility_effectcraft_motion_blur::enable_motion_blur_switches(
-            layer_id,
+            layer,
             |cmd, params| self.exec(cmd, params),
         )?;
-        Ok(crate::taxonomy_compositor_vo::LayerId::new(
-            layer_id.to_string(),
-        ))
+        Ok(layer_id)
     }
 
     fn import_cursor_overlay(
