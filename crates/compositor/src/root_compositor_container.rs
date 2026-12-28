@@ -56,6 +56,7 @@ impl CompositorContainer {
     /// preparation path runs in-memory with no `effectcraft-cli` on PATH.
     /// Call before `with_aggregates`; the session is moved into the wired
     /// `CompositorCapability`.
+    #[cfg(any(test, feature = "fake"))]
     #[must_use]
     pub fn with_fake_transport(mut self) -> Self {
         self.effectcraft_session = EffectcraftSession::with_fake_transport();

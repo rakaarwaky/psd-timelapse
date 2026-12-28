@@ -12,7 +12,7 @@
 //! persisting the same `.ecproj` on every call because every CLI exec runs as
 //! a fresh process.
 
-use crate::taxonomy_compositor_error::CompositorDomainError;
+use crate::taxonomy_compositor_error::{CompositorDomainError, EffectcraftError};
 use crate::taxonomy_compositor_vo::{
     CompositedSceneVO, EffectcraftManifestApplySeams, SessionPreparationParams,
 };
@@ -132,6 +132,39 @@ pub trait ICompositorEffectcraftCameraProtocol: Send + Sync {
         manifest_path: &std::path::Path,
         fps: f64,
     ) -> Result<usize, CompositorDomainError>;
+}
+
+/// EffectCraft MCP stdio transport: spawn the `effectcraft-cli mcp` child,
+/// frame JSON-RPC 2.0 requests/responses, and enforce the read deadline.
+pub trait ICompositorEffectcraftMcpTransportProtocol: Send {
+    /// Spawn the headless `effectcraft-cli mcp` child and arm the pipes.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EffectcraftError`] when the child process cannot be spawned
+    /// or its pipes are unavailable.
+    fn spawn(&mut self) -> Result<(), EffectcraftError>;
+
+    /// Kill and reap the child process, dropping the pipe handles.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EffectcraftError`] when killing or waiting on the child fails.
+    fn close(&mut self) -> Result<(), EffectcraftError>;
+
+    /// Send one `tools/call` JSON-RPC request and return the parsed engine
+    /// result.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the session is not connected,
+    /// the child dies, the response cannot be parsed, or the 65 s deadline
+    /// elapses.
+    fn call(
+        &mut self,
+        tool: &str,
+        args: serde_json::Value,
+    ) -> Result<serde_json::Value, CompositorDomainError>;
 }
 
 /// EffectCraft drag apply: animate dragged PSD layers and the cursor overlay

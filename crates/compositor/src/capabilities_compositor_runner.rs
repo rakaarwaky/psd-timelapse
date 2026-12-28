@@ -394,7 +394,7 @@ impl CompositorCapability {
         let transport = if cli_transport.is_none() && !env_selected && self.injected_fake {
             EffectcraftTransportConfig::Fake
         } else {
-            crate::EffectcraftSession::resolve_transport_override(cli_transport)
+            crate::EffectcraftSession::resolve_transport(cli_transport.map(|c| c.as_cli_value()))
         };
         self.drive_persistent_session(
             transport,
@@ -443,8 +443,15 @@ impl CompositorCapability {
         })?;
         match transport {
             EffectcraftTransportConfig::Fake => {
-                *session = crate::EffectcraftSession::with_fake_transport();
-                session.configure_fake_layers(params.manifest_layers);
+                #[cfg(any(test, feature = "fake"))]
+                {
+                    *session = crate::EffectcraftSession::with_fake_transport();
+                    session.configure_fake_layers(params.manifest_layers);
+                }
+                #[cfg(not(any(test, feature = "fake")))]
+                {
+                    session.connect(transport)?;
+                }
             }
             EffectcraftTransportConfig::McpStdio => session.connect(transport)?,
         }

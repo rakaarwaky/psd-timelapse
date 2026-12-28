@@ -99,3 +99,26 @@ impl From<serde_json::Error> for CompositorDomainError {
         Self::Validation(err.to_string())
     }
 }
+
+/// Effect type unifying McpStdio and test-transport failures.
+///
+/// Carries infrastructure payloads (`io::Error`, `serde_json::Error`,
+/// `String`). Mapped to `CompositorDomainError` at the protocol
+/// boundary. `Spawn`/`Io` from McpStdio pipes; `Mcp`/`Timeout` from
+/// the JSON-RPC loop; `NotConnected`
+/// when a command runs before `connect`.
+#[derive(Debug, thiserror::Error)]
+pub enum EffectcraftError {
+    #[error("spawn failed: {0}")]
+    Spawn(std::io::Error),
+    #[error("transport not connected")]
+    NotConnected,
+    #[error("MCP error: {0}")]
+    Mcp(String),
+    #[error("JSON parse: {0}")]
+    Json(serde_json::Error),
+    #[error("IO: {0}")]
+    Io(std::io::Error),
+    #[error("{0}")]
+    Timeout(String),
+}

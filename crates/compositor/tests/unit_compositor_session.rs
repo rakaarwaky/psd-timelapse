@@ -180,7 +180,7 @@ fn from_mapping_other_variants_land_in_validation_variant() {
         CompositorDomainError::Validation("transport not connected".to_string())
     );
     assert_eq!(
-        CompositorDomainError::from(EffectcraftError::Timeout { secs: 5 }),
+        CompositorDomainError::from(EffectcraftError::Timeout("timeout after 5s".to_string())),
         CompositorDomainError::Validation("timeout after 5s".to_string())
     );
     let json_err = serde_json::from_str::<serde_json::Value>("not json").expect_err("bad json");
@@ -205,11 +205,11 @@ fn from_mapping_other_variants_land_in_validation_variant() {
 // and Edition 2024 makes `std::env::set_var`/`remove_var` unsafe — so the
 // matrix cannot mutate the process env. Instead it observes the value the
 // env already carries: in a clean test environment (CI and local) the
-// variable is unset, so `resolve_transport()` must return `McpStdio`
+// variable is unset, so `resolve_transport(None)` must return `McpStdio`
 // for the unset value, while every other documented value resolves to
 // its variant.
 //
-// PR8 note: `resolve_transport_cli(cli_value)` with a valid CLI value
+// PR8 note: `resolve_transport(cli_value)` with a valid CLI value
 // returns that value regardless of env; with an invalid CLI value it
 // warns and falls back to the env/default path (`McpStdio`).
 #[test]
@@ -220,25 +220,25 @@ fn resolve_transport_cli_precedence() {
         // Clean env: CLI flag value wins over the default.
         None | Some("") => {
             assert_eq!(
-                EffectcraftSession::resolve_transport_cli(Some("mcp-stdio")),
+                EffectcraftSession::resolve_transport(Some("mcp-stdio")),
                 EffectcraftTransportConfig::McpStdio,
                 "CLI flag must resolve to McpStdio"
             );
             // Unrecognized CLI value falls back to the default (McpStdio).
             assert_eq!(
-                EffectcraftSession::resolve_transport_cli(Some("bogus")),
+                EffectcraftSession::resolve_transport(Some("bogus")),
                 default,
                 "unrecognized CLI value must fall back to the default (McpStdio)"
             );
             // `fake` resolves to EffectcraftTransportConfig::Fake.
             assert_eq!(
-                EffectcraftSession::resolve_transport_cli(Some("fake")),
+                EffectcraftSession::resolve_transport(Some("fake")),
                 EffectcraftTransportConfig::Fake,
             );
         }
         Some(env_value) => {
             // No CLI value: env value wins.
-            let env_resolved = EffectcraftSession::resolve_transport_cli(None);
+            let env_resolved = EffectcraftSession::resolve_transport(None);
             match env_value {
                 "mcp-stdio" => assert_eq!(env_resolved, EffectcraftTransportConfig::McpStdio),
                 "fake" => assert_eq!(env_resolved, EffectcraftTransportConfig::Fake),
@@ -257,14 +257,14 @@ fn resolve_transport_override_precedence() {
         EffectcraftTransportConfig::Fake,
     ] {
         assert_eq!(
-            EffectcraftSession::resolve_transport_override(Some(config)),
+            EffectcraftSession::resolve_transport(Some(config.as_cli_value())),
             config,
             "CLI override {config:?} must win regardless of env or feature default"
         );
     }
     assert_eq!(
-        EffectcraftSession::resolve_transport_override(None),
-        EffectcraftSession::resolve_transport(),
+        EffectcraftSession::resolve_transport(None),
+        EffectcraftSession::resolve_transport(None),
     );
 }
 
@@ -278,7 +278,7 @@ fn resolve_transport_env_matrix() {
         // Unset or empty: resolves to McpStdio.
         None | Some("") => {
             assert_eq!(
-                EffectcraftSession::resolve_transport(),
+                EffectcraftSession::resolve_transport(None),
                 default,
                 "unset/empty EFFECTCRAFT_TRANSPORT must default to McpStdio"
             );
@@ -289,14 +289,14 @@ fn resolve_transport_env_matrix() {
         }
         Some(value) if value == "mcp-stdio" || value == r#""mcp-stdio""# => {
             assert_eq!(
-                EffectcraftSession::resolve_transport(),
+                EffectcraftSession::resolve_transport(None),
                 EffectcraftTransportConfig::McpStdio,
                 "EFFECTCRAFT_TRANSPORT={value:?} must resolve to McpStdio"
             );
         }
         Some(value) if value == "fake" || value == r#""fake""# => {
             assert_eq!(
-                EffectcraftSession::resolve_transport(),
+                EffectcraftSession::resolve_transport(None),
                 EffectcraftTransportConfig::Fake,
                 "EFFECTCRAFT_TRANSPORT=fake must resolve to Fake"
             );
@@ -309,7 +309,7 @@ fn resolve_transport_env_matrix() {
             // Unrecognized non-empty values warn and fall back to the
             // feature default (typo tolerance, G1 general#4b).
             assert_eq!(
-                EffectcraftSession::resolve_transport(),
+                EffectcraftSession::resolve_transport(None),
                 default,
                 "unrecognized EFFECTCRAFT_TRANSPORT={value:?} must fall back to the feature default"
             );
@@ -329,7 +329,7 @@ fn resolve_transport_bare_value_from_env() {
     match bare {
         "fake" => {
             assert_eq!(
-                EffectcraftSession::resolve_transport(),
+                EffectcraftSession::resolve_transport(None),
                 EffectcraftTransportConfig::Fake,
                 "EFFECTCRAFT_TRANSPORT={raw:?} must resolve to Fake"
             );
@@ -337,14 +337,14 @@ fn resolve_transport_bare_value_from_env() {
         }
         "mcp-stdio" => {
             assert_eq!(
-                EffectcraftSession::resolve_transport(),
+                EffectcraftSession::resolve_transport(None),
                 EffectcraftTransportConfig::McpStdio
             );
         }
         _ => {
             assert!(
                 matches!(
-                    EffectcraftSession::resolve_transport(),
+                    EffectcraftSession::resolve_transport(None),
                     EffectcraftTransportConfig::McpStdio | EffectcraftTransportConfig::Fake
                 ),
                 "any documented EFFECTCRAFT_TRANSPORT value must resolve to a known variant"
@@ -516,7 +516,8 @@ fn malformed_mcp_stdout_maps_to_json_error() {
 
 #[test]
 fn mcp_timeout_maps_to_validation() {
-    let err = CompositorDomainError::from(EffectcraftError::Timeout { secs: 65 });
+    let err =
+        CompositorDomainError::from(EffectcraftError::Timeout("timeout after 65s".to_string()));
     assert_eq!(
         err,
         CompositorDomainError::Validation("timeout after 65s".to_string())

@@ -11,6 +11,7 @@ pub mod agent_compositor_orchestrator;
 pub mod capabilities_compositor_camera;
 pub mod capabilities_compositor_effectcraft_brush_apply;
 pub mod capabilities_compositor_effectcraft_drag_apply;
+pub mod capabilities_compositor_effectcraft_mcp_transport;
 pub mod capabilities_compositor_effectcraft_session;
 pub mod capabilities_compositor_mask_reveal;
 pub mod capabilities_compositor_runner;
@@ -24,6 +25,7 @@ pub mod taxonomy_compositor_request;
 pub mod taxonomy_compositor_response;
 pub mod taxonomy_compositor_vo;
 pub mod utility_effectcraft_assets;
+#[cfg(any(test, feature = "fake"))]
 mod utility_effectcraft_fake;
 pub mod utility_effectcraft_mask_reveal;
 pub mod utility_effectcraft_motion_blur;
