@@ -3,7 +3,7 @@
 use psd_animator::build_animator_orchestrator;
 use psd_compositor::CompositorRequestVO;
 use psd_compositor::capabilities_compositor_effectcraft_session::{
-    EffectcraftError, EffectcraftSession, EffectcraftTransport,
+    EffectcraftError, EffectcraftSession,
 };
 use psd_compositor::capabilities_compositor_session_drive::CapabilitiesCompositorEffectcraftSessionDrive;
 use psd_compositor::contract_compositor_protocol::{
@@ -46,7 +46,7 @@ fn connect_resolves_mcp_stdio_transport() {
     session
         .connect(EffectcraftTransportConfig::McpStdio)
         .unwrap();
-    assert_eq!(session.transport(), EffectcraftTransport::McpStdio);
+    assert_eq!(session.transport(), EffectcraftTransportConfig::McpStdio);
     session.close().unwrap();
 }
 
@@ -62,7 +62,7 @@ fn container_wires_effectcraft_session_default_state() {
     let container = CompositorContainer::new();
     assert_eq!(
         container.effectcraft_session().transport(),
-        EffectcraftTransport::McpStdio
+        EffectcraftTransportConfig::McpStdio
     );
 }
 
@@ -195,7 +195,7 @@ fn from_mapping_other_variants_land_in_validation_variant() {
     );
 }
 
-// `EffectcraftTransport::default()` is compile-verified by the `#[default]`
+// `EffectcraftTransportConfig::default()` is compile-verified by the `#[default]`
 // attribute and pinned consumer-side by `default_resolves_to_mcp_stdio` in
 // `crates/shared/src/taxonomy_effectcraft_transport_vo.rs`.
 
@@ -371,7 +371,7 @@ fn connect_after_close_rearms_transport() {
     session.connect(EffectcraftTransportConfig::Fake).unwrap();
     session.close().unwrap();
     session.connect(EffectcraftTransportConfig::Fake).unwrap();
-    assert_eq!(session.transport(), EffectcraftTransport::Fake);
+    assert_eq!(session.transport(), EffectcraftTransportConfig::Fake);
 }
 
 // `#[ignore]`: spawns a real `effectcraft-cli mcp` child; run explicitly
@@ -387,7 +387,7 @@ fn mcp_stdio_exec_batch_info_round_trip() {
     session
         .connect(EffectcraftTransportConfig::McpStdio)
         .expect("McpStdio spawn");
-    assert_eq!(session.transport(), EffectcraftTransport::McpStdio);
+    assert_eq!(session.transport(), EffectcraftTransportConfig::McpStdio);
 
     // info() → MCP get_project + get_comp → project overview + activeComp JSON.
     let info = session.info().expect("info");

@@ -7,11 +7,10 @@
 //! (`id`/`comps`/`items`) so the persistent preparation drive loop can
 //! resolve comp ids and layer names from `info`.
 
-use psd_compositor::capabilities_compositor_effectcraft_session::{
-    EffectcraftSession, EffectcraftTransport,
-};
+use psd_compositor::capabilities_compositor_effectcraft_session::EffectcraftSession;
 use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
 use psd_compositor::root_compositor_container::CompositorContainer;
+use psd_shared::EffectcraftTransportConfig;
 use serde_json::{Value, json};
 
 fn fake_session() -> EffectcraftSession {
@@ -21,7 +20,7 @@ fn fake_session() -> EffectcraftSession {
 #[test]
 fn fake_session_reports_fake_transport() {
     let mut session = fake_session();
-    assert_eq!(session.transport(), EffectcraftTransport::Fake);
+    assert_eq!(session.transport(), EffectcraftTransportConfig::Fake);
     assert!(session.close().is_ok());
 }
 
@@ -39,12 +38,12 @@ fn fake_builder_orders_before_aggregates_pin_container_state() {
             .with_fake_transport()
             .effectcraft_session()
             .transport(),
-        EffectcraftTransport::Fake,
+        EffectcraftTransportConfig::Fake,
         "with_fake_transport() must install the Fake session on the container"
     );
     assert_eq!(
         CompositorContainer::new().effectcraft_session().transport(),
-        EffectcraftTransport::McpStdio,
+        EffectcraftTransportConfig::McpStdio,
         "the default container session is McpStdio (not connected)"
     );
 }

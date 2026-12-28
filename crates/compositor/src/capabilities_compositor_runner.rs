@@ -153,7 +153,7 @@ impl CompositorCapability {
     /// unconnected here; `execute_preparation` connects and closes it per
     /// run when the resolved transport is persistent.
     pub fn with_session(mut self, session: crate::EffectcraftSession) -> Self {
-        self.injected_fake = session.transport() == crate::EffectcraftTransport::Fake;
+        self.injected_fake = session.transport() == EffectcraftTransportConfig::Fake;
         if let Ok(mut guard) = self.session.lock() {
             *guard = session;
         }

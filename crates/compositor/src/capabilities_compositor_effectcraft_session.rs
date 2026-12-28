@@ -33,30 +33,17 @@ use std::time::{Duration, Instant};
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
 
-/// Internal runtime transport enum (owned by `EffectcraftSession`).
-///
-/// `Fake` is an explicitly selected in-memory simulator.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum EffectcraftTransport {
-    /// Persistent `effectcraft-cli mcp` over stdio (headless).
-    #[default]
-    McpStdio,
-    /// In-memory transport for tests; no process, no network.
-    Fake,
-}
-
 /// Persistent EffectCraft session.
 ///
 /// Implements `ICompositorEffectcraftSessionProtocol`. `connect`
-/// resolves `EffectcraftTransportConfig` to `EffectcraftTransport`
-/// and, for `McpStdio`, spawns the child MCP process. `Fake` keeps
-/// an in-memory `state` map; other transports keep it empty.
-/// `Default` means not connected; command methods report
+/// installs the `EffectcraftTransportConfig` selection: for `McpStdio`
+/// it spawns the child MCP process, for `Fake` it keeps an in-memory
+/// `state` map. `Default` means not connected; command methods report
 /// not-connected until `connect` is called.
 #[derive(Debug, Default)]
 pub struct EffectcraftSession {
     /// Selected transport kind; read by every command method.
-    transport: EffectcraftTransport,
+    transport: EffectcraftTransportConfig,
     /// Child `effectcraft-cli mcp` process (McpStdio only).
     child: Option<Child>,
     /// Child stdin pipe for writing JSON-RPC requests (McpStdio only).
@@ -118,7 +105,7 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
                 self.connect_mcp_stdio()?;
             }
             EffectcraftTransportConfig::Fake => {
-                self.transport = EffectcraftTransport::Fake;
+                self.transport = EffectcraftTransportConfig::Fake;
             }
         }
         Ok(())
@@ -126,8 +113,8 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
 
     fn exec(&mut self, command: &str, params: Value) -> Result<Value, CompositorDomainError> {
         match self.transport {
-            EffectcraftTransport::Fake => fake_exec(&mut self.state, command, params),
-            EffectcraftTransport::McpStdio => {
+            EffectcraftTransportConfig::Fake => fake_exec(&mut self.state, command, params),
+            EffectcraftTransportConfig::McpStdio => {
                 // 1:1 mapping: the engine command id and params feed
                 // the MCP `command_run` tool.
                 let args = json!({ "id": command, "params": params });
@@ -138,14 +125,14 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
 
     fn batch(&mut self, steps: Vec<(String, Value)>) -> Result<Vec<Value>, CompositorDomainError> {
         match self.transport {
-            EffectcraftTransport::Fake => {
+            EffectcraftTransportConfig::Fake => {
                 let mut results = Vec::with_capacity(steps.len());
                 for (command, params) in steps {
                     results.push(fake_exec(&mut self.state, &command, params)?);
                 }
                 Ok(results)
             }
-            EffectcraftTransport::McpStdio => {
+            EffectcraftTransportConfig::McpStdio => {
                 // One MCP request carries every step; the server runs it
                 // as a single engine.batch undo step.
                 let step_objs: Vec<Value> = steps
@@ -169,10 +156,10 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
 
     fn info(&mut self) -> Result<Value, CompositorDomainError> {
         match self.transport {
-            EffectcraftTransport::Fake => {
+            EffectcraftTransportConfig::Fake => {
                 Ok(Value::Object(self.state.clone().into_iter().collect()))
             }
-            EffectcraftTransport::McpStdio => {
+            EffectcraftTransportConfig::McpStdio => {
                 let project = mcp_tool_result(self, "get_project", json!({}))?;
                 let active_comp = match project.get("activeComp") {
                     Some(Value::Number(id)) => match id.as_u64() {
@@ -194,7 +181,7 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
 
     fn save(&mut self, ecproj_path: &Path) -> Result<(), CompositorDomainError> {
         match self.transport {
-            EffectcraftTransport::Fake => {
+            EffectcraftTransportConfig::Fake => {
                 let json = serde_json::to_string_pretty(&Value::Object(
                     self.state.clone().into_iter().collect(),
                 ))
@@ -204,7 +191,7 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
                     .map_err(EffectcraftError::Io)?;
                 Ok(())
             }
-            EffectcraftTransport::McpStdio => {
+            EffectcraftTransportConfig::McpStdio => {
                 let args = json!({ "path": ecproj_path.display().to_string() });
                 mcp_tool_result(self, "save_project", args)?;
                 Ok(())
@@ -219,8 +206,8 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
         }
         self.stdin = None;
         self.reader = None;
-        if self.transport != EffectcraftTransport::Fake {
-            self.transport = EffectcraftTransport::McpStdio;
+        if self.transport != EffectcraftTransportConfig::Fake {
+            self.transport = EffectcraftTransportConfig::McpStdio;
         }
         Ok(())
     }
@@ -499,18 +486,18 @@ impl EffectcraftSession {
 
     /// Return the resolved transport kind (observable after `connect`).
     #[must_use]
-    pub fn transport(&self) -> EffectcraftTransport {
+    pub fn transport(&self) -> EffectcraftTransportConfig {
         self.transport
     }
 
     /// Return a ready-to-use session backed by
-    /// `EffectcraftTransport::Fake`. Bypasses the public `connect`
+    /// `EffectcraftTransportConfig::Fake`. Bypasses the public `connect`
     /// entry point and needs no `effectcraft-cli` on PATH; production
     /// callers use `connect(EffectcraftTransportConfig, ...)` only.
     #[must_use]
     pub fn with_fake_transport() -> Self {
         Self {
-            transport: EffectcraftTransport::Fake,
+            transport: EffectcraftTransportConfig::Fake,
             ..Self::default()
         }
     }
@@ -556,7 +543,7 @@ impl EffectcraftSession {
         self.stdin = Some(stdin);
         self.reader = Some(BufReader::new(stdout));
         self.next_id = 0;
-        self.transport = EffectcraftTransport::McpStdio;
+        self.transport = EffectcraftTransportConfig::McpStdio;
         Ok(())
     }
 }
