@@ -16,9 +16,9 @@ use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{EffectcraftKeyframes, SessionPreparationParams};
 use crate::utility_effectcraft_runner::{
     bind_fake_manifest_layer_fallback, bind_manifest_layer_by_name, clamp_brush_keyframes,
-    clean_imported_layer_name, layer_manifest_key, mask_reveal_config_for_layer,
-    parse_effectcraft_layer_id, session_apply_drag_manifest, session_apply_ranged_brush_manifest,
-    session_comp_new_params, session_timing_params,
+    clean_imported_layer_name, effectcraft_blend_mode_name, layer_manifest_key,
+    mask_reveal_config_for_layer, parse_effectcraft_layer_id, session_apply_drag_manifest,
+    session_apply_ranged_brush_manifest, session_comp_new_params, session_timing_params,
 };
 use crate::utility_fit_transform::compute_psd_fit_transform;
 
@@ -215,6 +215,33 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
             // composition (mirrors `set_layer_anchor_from_imported` in the
             // importer; unresolvable ids skipped, command errors propagate).
             session.restore_layer_anchor(comp_id, i, layer_id)?;
+            // Apply the PSD blend mode from the scripting manifest. The layer is
+            // re-created in the main comp via layer.addItem (which defaults to
+            // Normal), so the imported PSD comp's blend does NOT carry over.
+            // Match by the same name key `layer_mapping` uses (manifest name
+            // vs. raw / cleaned import name), not by canonical `id`, which is
+            // `layer_<n>` in the scripting manifest and never the import name.
+            // A non-Normal mode is applied; Normal is the default and skipped.
+            let manifest_blend_mode = manifest_layers.iter().find_map(|layer_value| {
+                let name = layer_value.get("name").and_then(|v| v.as_str())?;
+                if name == raw_name || name == layer_name.as_str() {
+                    layer_value
+                        .get("blend_mode")
+                        .and_then(|v| v.as_str())
+                        .map(str::to_owned)
+                } else {
+                    None
+                }
+            });
+            if let Some(blend_mode) = manifest_blend_mode {
+                let ec_mode = effectcraft_blend_mode_name(&blend_mode);
+                if ec_mode != "Normal" {
+                    session.exec(
+                        "layer.setBlendMode",
+                        json!({"layers": [layer_id], "mode": ec_mode}),
+                    )?;
+                }
+            }
         }
         if is_fake {
             bind_fake_manifest_layer_fallback(&mut layer_mapping, manifest_layers);

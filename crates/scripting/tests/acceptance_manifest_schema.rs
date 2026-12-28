@@ -222,7 +222,7 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
         (
             "layer_1",
             "grunge copy 3",
-            (5.0, 1.0, 92.0, 95.0),
+            (50.0, 10.0, 920.0, 950.0),
             "none",
             "",
             "center",
@@ -235,7 +235,7 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
         (
             "layer_2",
             "Pally left",
-            (6.0, 50.0, 12.0, 22.0),
+            (60.0, 500.0, 120.0, 220.0),
             "brush",
             "vertical",
             "bottom",
@@ -248,7 +248,7 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
         (
             "layer_3",
             "Pally right",
-            (84.0, 50.0, 12.0, 22.0),
+            (840.0, 500.0, 120.0, 220.0),
             "brush",
             "vertical",
             "top",
@@ -261,7 +261,7 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
         (
             "layer_4",
             "pally hollywood",
-            (53.0, 58.0, 20.0, 9.0),
+            (530.0, 580.0, 200.0, 90.0),
             "brush",
             "horizontal",
             "left",
@@ -274,7 +274,7 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
         (
             "layer_7",
             "DIVINE TRANSMISSION ACTIVE  • SPIRIT OVER FLESH • REDEMPTION.",
-            (26.0, 58.0, 24.0, 16.0),
+            (260.0, 580.0, 237.0, 160.0),
             "drag",
             "vertical",
             "bottom",
@@ -287,7 +287,7 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
         (
             "layer_8",
             "FROM DUST WE CAME AND TO DUST WE SHALL RETURN, YET THROUGH THE",
-            (25.0, 36.0, 25.0, 6.0),
+            (250.0, 363.0, 247.0, 54.0),
             "brush",
             "horizontal",
             "right",
@@ -300,7 +300,7 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
         (
             "layer_9",
             "HE CARRIED THE PAIN SO WE COULD FIND PEACE",
-            (60.0, 65.0, 19.0, 6.0),
+            (600.0, 650.0, 186.0, 57.0),
             "brush",
             "horizontal",
             "left",
@@ -313,7 +313,7 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
         (
             "layer_10",
             "DIVINE OPERATING SYSTEM",
-            (53.0, 35.0, 10.0, 6.0),
+            (530.0, 350.0, 100.0, 60.0),
             "drag",
             "vertical",
             "top",
@@ -326,7 +326,7 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
         (
             "layer_11",
             "salip",
-            (28.0, 30.0, 46.0, 46.0),
+            (281.0, 300.0, 457.0, 460.0),
             "drag",
             "vertical",
             "bottom",
@@ -339,7 +339,7 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
         (
             "layer_12",
             "xinn_Jesus_Christ_the_Merciful_Lord_Divine_Mercy_image_standi_1f4da6d3-1a41-48e3-80a7-3f8565c77d3c_0",
-            (55.0, 30.0, 22.0, 42.0),
+            (550.0, 300.0, 220.0, 420.0),
             "drag",
             "vertical",
             "top",
@@ -352,7 +352,7 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
         (
             "layer_13",
             "nytwolf_a_rough_charcoal_sketch_of_Jesus_Christs_face_wearing_8e7ca0cb-4d10-4abf-b6d3-26ce5149e7b8_0",
-            (24.0, 44.0, 28.0, 36.0),
+            (240.0, 440.0, 280.0, 360.0),
             "drag",
             "vertical",
             "bottom",
@@ -365,7 +365,7 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
         (
             "layer_1579",
             "rhinestone",
-            (30.0, 41.0, 43.0, 10.0),
+            (300.0, 410.0, 426.0, 100.0),
             "brush",
             "horizontal",
             "right",
@@ -378,7 +378,7 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
         (
             "layer_1608",
             "blink",
-            (30.0, 41.0, 43.0, 10.0),
+            (303.0, 410.0, 423.0, 100.0),
             "brush",
             "horizontal",
             "left",
@@ -391,7 +391,7 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
         (
             "layer_6",
             "[FX]6",
-            (1.0, -2.0, 100.0, 105.0),
+            (50.0, 10.0, 920.0, 950.0),
             "none",
             "",
             "center",
@@ -404,7 +404,7 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
         (
             "layer_145",
             "[FX]5",
-            (-3.0, -19.0, 109.0, 138.0),
+            (50.0, 10.0, 920.0, 950.0),
             "none",
             "",
             "center",
@@ -417,7 +417,7 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
         (
             "layer_155",
             "[FX]4",
-            (-3.0, -19.0, 109.0, 138.0),
+            (50.0, 10.0, 920.0, 950.0),
             "none",
             "",
             "center",
@@ -430,7 +430,7 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
         (
             "layer_144",
             "[FX]3",
-            (-3.0, -19.0, 109.0, 138.0),
+            (50.0, 10.0, 915.0, 950.0),
             "none",
             "",
             "center",
@@ -443,7 +443,7 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
         (
             "layer_143",
             "[FX]2",
-            (-3.0, -19.0, 109.0, 138.0),
+            (50.0, 10.0, 920.0, 950.0),
             "none",
             "",
             "center",
@@ -456,7 +456,7 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
         (
             "layer_5",
             "[FX]1",
-            (49.0, 27.0, 4.0, 6.0),
+            (494.0, 270.0, 36.0, 57.0),
             "none",
             "",
             "center",

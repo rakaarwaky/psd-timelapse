@@ -1017,3 +1017,80 @@ mod s1_three_d_guard_warn {
         );
     }
 }
+
+#[test]
+fn drive_persistent_session_applies_manifest_blend_modes_to_main_comp_layers() {
+    use psd_compositor::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
+    use psd_compositor::taxonomy_compositor_vo::SessionPreparationParams;
+    use serde_json::json;
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let ecproj_path = dir.path().join("out.ecproj");
+    let source_path = dir.path().join("in.psd");
+    std::fs::write(&source_path, b"fake psd").unwrap();
+    let camera_manifest = dir.path().join("camera-manifest.json");
+    std::fs::write(
+        &camera_manifest,
+        serde_json::to_string(&json!({
+            "camera_manifest": [],
+            "three_d_layers": []
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let brush_manifest = dir.path().join("brush-manifest.json");
+    let drag_manifest = dir.path().join("drag-manifest.json");
+
+    // The fake transport synthesizes one imported PSD layer named `Layer 1`
+    // on the first `file.import` call, so only the first manifest layer is
+    // driven. The drive loop resolves `Layer 1` to `layer_1`, which carries
+    // a non-normal manifest blend mode; `layer_2`..`layer_4` are normal and
+    // must not receive `layer.setBlendMode` calls.
+    let manifest_layers: Vec<serde_json::Value> = vec![
+        json!({"id": "layer_1", "name": "Layer 1", "blend_mode": "multiply"}),
+        json!({"id": "layer_2", "name": "Layer 2", "blend_mode": "normal"}),
+        json!({"id": "layer_3", "name": "Layer 3", "blend_mode": "normal"}),
+        json!({"id": "layer_4", "name": "Layer 4", "blend_mode": "normal"}),
+    ];
+
+    let mut session = EffectcraftSession::with_fake_transport();
+    let drive = CapabilitiesCompositorEffectcraftSessionDrive::new();
+    let mask_reveal = CapabilitiesCompositorEffectcraftMaskReveal::new();
+    let camera = psd_compositor::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera::new();
+
+    let params = SessionPreparationParams {
+        ecproj_path: &ecproj_path,
+        source_path: &source_path,
+        fps_f64: 30.0,
+        duration_sec: 2.0,
+        total_frames: 60,
+        manifest_layers: &manifest_layers,
+        manifest_canvas: None,
+        camera_manifest_path: &camera_manifest,
+        brush_manifest_path: &brush_manifest,
+        drag_manifest_path: &drag_manifest,
+    };
+
+    drive
+        .drive_session_preparation(
+            &mut session,
+            &|| Ok(()),
+            &mask_reveal,
+            &camera,
+            params,
+            true,
+        )
+        .expect("drive must succeed");
+
+    let saved_raw = std::fs::read_to_string(&ecproj_path).expect("read persisted .ecproj");
+    let saved: serde_json::Value = serde_json::from_str(&saved_raw).expect("parse .ecproj");
+    let blend_calls = saved.get("blend_calls").and_then(Value::as_array);
+
+    // The non-normal manifest layer must receive a `layer.setBlendMode`
+    // call mapped to EffectCraft's `Multiply` mode, targeting the single
+    // fake layer id (1). Normal manifest layers must not add any calls.
+    assert_eq!(
+        blend_calls,
+        Some(&vec![json!({"layers": [1], "mode": "Multiply"})])
+    );
+}
