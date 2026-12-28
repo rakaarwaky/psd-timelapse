@@ -18,7 +18,6 @@ use psd_animator::taxonomy_animator_vo::{
 };
 use psd_scripting::{CanvasVO, LayerManifest, ScriptingManifest};
 use psd_shared::taxonomy_common_vo::Rect2D;
-use serde_json::Value;
 
 fn manifest_layers(manifest: &ScriptingManifest) -> Vec<LayerManifest> {
     manifest.layers.clone()
@@ -89,28 +88,26 @@ fn brush_layer_emits_brush_reveal_whitelist_entry() {
         test_layer("layer_1", "drag", Rect2D::default(), (0, 6)),
         test_layer("layer_2", "none", Rect2D::default(), (0, 6)),
     ]));
-    let animator_layers: HashMap<String, Value> = [
+    let animator_layers: HashMap<String, AnimatorLayerManifestVO> = [
         (
             "layer_0".to_owned(),
-            serde_json::to_value(layer_vo(
+            layer_vo(
                 "layer_0",
                 "brush",
                 vec![MotionKeyframeVO::new(0, 10.0, 10.0, 1.0)],
-            ))
-            .expect("serialize"),
+            ),
         ),
         (
             "layer_1".to_owned(),
-            serde_json::to_value(layer_vo(
+            layer_vo(
                 "layer_1",
                 "drag",
                 vec![MotionKeyframeVO::new(0, 10.0, 10.0, 1.0)],
-            ))
-            .expect("serialize"),
+            ),
         ),
         (
             "layer_2".to_owned(),
-            serde_json::to_value(layer_vo("layer_2", "none", Vec::new())).expect("serialize"),
+            layer_vo("layer_2", "none", Vec::new()),
         ),
     ]
     .into_iter()
@@ -319,10 +316,7 @@ fn camera_tracks_rendered_brush_and_drag_segments() {
     let build = capability
         .compute_build(&manifest, &keyframes)
         .expect("build");
-    let animator_json = keyframes
-        .iter()
-        .map(|(id, layer)| (id.clone(), serde_json::to_value(layer).unwrap()))
-        .collect();
+    let animator_json = keyframes.clone();
     let layers = manifest_layers(&manifest);
 
     // Exercise the serialized track's linear interpolation and the frame API.
@@ -435,10 +429,7 @@ fn drag_camera_arrives_at_twenty_percent_with_layer_then_follows() {
         let cap = CapabilitiesCameraProjection;
         let build = cap.compute_build(&manifest, &entries).unwrap();
         let layers = manifest_layers(&manifest);
-        let json = entries
-            .iter()
-            .map(|(id, layer)| (id.clone(), serde_json::to_value(layer).unwrap()))
-            .collect();
+        let json = entries.clone();
         let keys = &build.camera_transform_keyframes;
         assert!(
             keys.iter().any(|k| k.frame_index == 85),
@@ -576,10 +567,7 @@ fn fractional_frame_rate_preserves_scripted_hold_through_manifest_roundtrip() {
         let cap = CapabilitiesCameraProjection;
         let build = cap.compute_build(&manifest, &animator).unwrap();
         assert_eq!(build.camera_timeline.camera_outro.start_frame, 151);
-        let json = animator
-            .iter()
-            .map(|(id, layer)| (id.clone(), serde_json::to_value(layer).unwrap()))
-            .collect();
+        let json = animator.clone();
         let manifest_layers = manifest_layers(&manifest);
         let sample = |frame| {
             cap.compute_frame_camera_transform(
@@ -629,10 +617,7 @@ fn outro_settles_on_rendered_frame_and_frame_api_accepts_missing_context() {
         let cap = CapabilitiesCameraProjection;
         let build = cap.compute_build(&manifest, &animator).unwrap();
         let layers = manifest_layers(&manifest);
-        let json = animator
-            .iter()
-            .map(|(id, layer)| (id.clone(), serde_json::to_value(layer).unwrap()))
-            .collect();
+        let json = animator.clone();
         let start = build.camera_timeline.camera_outro.start_frame;
         let end = manifest.total_frames as usize - 1;
         let sample = |frame| {

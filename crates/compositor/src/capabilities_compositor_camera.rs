@@ -7,8 +7,9 @@
 
 use std::path::Path;
 
+use psd_animator::taxonomy_animator_vo::CameraManifestVO;
 use psd_shared::taxonomy_common_constant::STAGE_CAMERA_LENS_PX;
-use serde_json::{Value, json};
+use serde_json::json;
 
 use crate::contract_compositor_protocol::{
     ICompositorEffectcraftCameraProtocol, ICompositorEffectcraftSessionProtocol,
@@ -47,13 +48,13 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
             );
             return Ok(0);
         };
-        let Ok(value) = serde_json::from_str::<Value>(&content) else {
+        let Ok(value) = serde_json::from_str::<CameraManifestVO>(&content) else {
             tracing::warn!(
                 "Invalid camera manifest JSON in {manifest_path:?}; skipping camera keyframes"
             );
             return Ok(0);
         };
-        let Some(entries) = value.get("camera_keyframes").and_then(Value::as_array) else {
+        let Some(entries) = value.camera_keyframes else {
             tracing::warn!(
                 "camera_keyframes array not found in {manifest_path:?}; skipping camera keyframes"
             );
@@ -112,15 +113,11 @@ impl ICompositorEffectcraftCameraProtocol for CapabilitiesCompositorEffectcraftC
 
         let mut position_times = Vec::new();
         for entry in entries {
-            let frame = entry.get("frame").and_then(Value::as_u64).unwrap_or(0);
+            let frame = entry.frame;
             let time = frame as f64 / fps;
 
-            if let Some(pos) = entry.get("position") {
-                let val = [
-                    COMP_CENTER_X + Self::read_axis(pos, "x"),
-                    COMP_CENTER_Y + Self::read_axis(pos, "y"),
-                    Self::read_axis(pos, "z"),
-                ];
+            if let Some(pos) = entry.position {
+                let val = [COMP_CENTER_X + pos.x, COMP_CENTER_Y + pos.y, pos.z];
                 let params = keyframe_vec3_params(null_layer, "transform/position", time, val);
                 session.exec("prop.addKey", params)?;
                 position_times.push(time);
@@ -145,10 +142,5 @@ impl CapabilitiesCompositorEffectcraftCamera {
     #[must_use]
     pub const fn new() -> Self {
         Self
-    }
-
-    /// Read a scalar axis from a manifest coordinate object, defaulting to 0.0.
-    fn read_axis(obj: &Value, axis: &str) -> f64 {
-        obj.get(axis).and_then(Value::as_f64).unwrap_or(0.0)
     }
 }
