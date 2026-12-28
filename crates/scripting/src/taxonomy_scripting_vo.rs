@@ -230,7 +230,10 @@ pub struct TimelineConfigVO {
     /// Target frames per second.
     pub fps: f64,
     /// Shot-transition hold inserted after an animated layer's reveal + clip
-    /// when another animated layer follows (FR-SCRIPTING-003).
+    /// when another animated layer follows (FR-SCRIPTING-003). An explicit
+    /// override is already final seconds and is NOT divided by
+    /// `TIMELINE_SPEED_FACTOR`; the default comes from the scaled
+    /// `HOLD_AFTER_REVEAL_SECONDS`.
     pub hold_after_reveal: f64,
 }
 
