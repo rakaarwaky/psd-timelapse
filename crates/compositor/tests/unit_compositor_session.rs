@@ -764,6 +764,8 @@ fn drive_persistent_session_resolves_brush_capsule_shape_name_in_three_d_layers(
         serde_json::to_string(&json!({
             "brush_layers": {
                 "Layer 1": {
+                    "name": "layer_1",
+                    "animation_type": "brush",
                     "layer_id": "layer_1",
                     "keyframes": [
                         { "frame": 0, "opacity": 1.0, "scale": 0.0, "position": { "x": 10.0, "y": 20.0, "z": 0.0 } },

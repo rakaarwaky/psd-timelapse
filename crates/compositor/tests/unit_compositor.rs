@@ -591,6 +591,8 @@ fn parse_brush_manifest_defaults_omitted_opacity_size_opacity() {
         serde_json::json!({
             "brush_layers": {
                 "Layer 1": {
+                    "name": "layer_1",
+                    "animation_type": "drag",
                     "layer_id": "layer_1",
                     "keyframes": [
                         { "frame": 12, "opacity": 1.0, "scale": 0.0,
@@ -623,6 +625,8 @@ fn parse_brush_manifest_defaults_omitted_motion_opacity_without_dropping_layer()
         serde_json::json!({
             "brush_layers": {
                 "Layer 1": {
+                    "name": "layer_1",
+                    "animation_type": "drag",
                     "layer_id": "layer_1",
                     "keyframes": [
                         { "frame": 12, "opacity": 1.0, "scale": 0.0,
@@ -766,6 +770,7 @@ fn parse_brush_manifest_value_handles_null_non_default_empty_and_missing_fields(
         "brush_layers": {
             "layer_1": {
                 "name": "layer_1",
+                "animation_type": "drag",
                 "layer_id": "layer_1",
                 "animation_type": "brush",
                 "keyframes": [
@@ -775,6 +780,7 @@ fn parse_brush_manifest_value_handles_null_non_default_empty_and_missing_fields(
             },
             "layer_2": {
                 "name": "layer_2",
+                "animation_type": "drag",
                 "layer_id": "layer_2",
                 "animation_type": "drag",
                 "keyframes": []
@@ -1147,6 +1153,8 @@ fn mcp_stdio_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
         serde_json::json!({
             "brush_layers": {
                 "layer_1": {
+                    "name": "layer_1",
+                    "animation_type": "drag",
                     "layer_id": "layer_1",
                     "keyframes": [
                         { "frame": 10, "opacity": 0.8, "scale": 0.0, "position": { "x": 100.0, "y": 200.0, "z": 0.0 } },
@@ -2347,6 +2355,8 @@ fn capabilities_importer_mask_reveal_and_brush_propagate_errors() {
         serde_json::json!({
             "drag_layers": {
                 "layer_1": {
+                    "name": "layer_1",
+                    "animation_type": "drag",
                     "layer_id": "layer_1",
                     "keyframes": [{ "frame": 1, "opacity": 1.0, "scale": 0.0, "position": { "x": 1.0, "y": 2.0, "z": 0.0 } }]
                 }
@@ -2695,6 +2705,8 @@ fn apply_drag_keyframes_imports_cursor_and_animates_position_and_opacity() {
         json!({
             "drag_layers": {
                 "Layer 1": {
+                    "name": "layer_1",
+                    "animation_type": "drag",
                     "layer_id": "layer_1",
                     "keyframes": [
                         { "frame": 10, "opacity": 1.0, "scale": 0.0, "position": { "x": 100.0, "y": 200.0, "z": 0.0 } },
@@ -2702,6 +2714,8 @@ fn apply_drag_keyframes_imports_cursor_and_animates_position_and_opacity() {
                     ]
                 },
                 "Layer 2": {
+                    "name": "layer_2",
+                    "animation_type": "drag",
                     "layer_id": "layer_2",
                     "keyframes": [
                         { "frame": 30, "opacity": 1.0, "scale": 0.0, "position": { "x": 500.0, "y": 600.0, "z": 0.0 } }
@@ -2906,7 +2920,7 @@ fn apply_drag_keyframes_empty_manifest_skips_cursor_import() {
 
     for payload in [
         json!({ "drag_layers": {} }),
-        json!({ "drag_layers": { "layer_1": { "layer_id": "layer_1", "keyframes": [] } } }),
+        json!({ "drag_layers": { "layer_1": { "name": "layer_1", "layer_id": "layer_1", "animation_type": "drag", "keyframes": [] } } }),
     ] {
         let manifest_path = dir.path().join("drag-manifest.json");
         std::fs::write(&manifest_path, payload.to_string()).unwrap();
@@ -2986,6 +3000,8 @@ fn apply_drag_keyframes_coalesces_adjacent_and_zero_start_windows() {
         json!({
             "drag_layers": {
                 "layer_1": {
+                    "name": "layer_1",
+                    "animation_type": "drag",
                     "layer_id": "layer_1",
                     "keyframes": [
                         { "frame": 0, "opacity": 1.0, "scale": 0.0, "position": { "x": 10.0, "y": 10.0, "z": 0.0 } },
@@ -2993,6 +3009,8 @@ fn apply_drag_keyframes_coalesces_adjacent_and_zero_start_windows() {
                     ]
                 },
                 "layer_2": {
+                    "name": "layer_2",
+                    "animation_type": "drag",
                     "layer_id": "layer_2",
                     "keyframes": [
                         { "frame": 6, "opacity": 1.0, "scale": 0.0, "position": { "x": 30.0, "y": 30.0, "z": 0.0 } },
@@ -3132,8 +3150,8 @@ fn apply_drag_keyframes_validates_unknown_layer_and_propagates_errors() {
         &manifest_path,
         json!({
             "drag_layers": {
-                "layer_1": { "layer_id": "layer_1", "keyframes": [{ "frame": 1, "opacity": 1.0, "scale": 0.0, "position": { "x": 1.0, "y": 2.0, "z": 0.0 } }] },
-                "missing_layer": { "layer_id": "missing_layer", "keyframes": [{ "frame": 2, "opacity": 1.0, "scale": 0.0, "position": { "x": 3.0, "y": 4.0, "z": 0.0 } }] }
+                "layer_1": { "name": "layer_1", "layer_id": "layer_1", "animation_type": "drag", "keyframes": [{ "frame": 1, "opacity": 1.0, "scale": 0.0, "position": { "x": 1.0, "y": 2.0, "z": 0.0 } }] },
+                "missing_layer": { "name": "missing_layer", "layer_id": "missing_layer", "animation_type": "drag", "keyframes": [{ "frame": 2, "opacity": 1.0, "scale": 0.0, "position": { "x": 3.0, "y": 4.0, "z": 0.0 } }] }
             }
         })
         .to_string(),
@@ -3160,7 +3178,7 @@ fn apply_drag_keyframes_validates_unknown_layer_and_propagates_errors() {
     std::fs::write(
         &manifest_path,
         json!({
-            "drag_layers": { "layer_1": { "layer_id": "layer_1", "keyframes": [{ "frame": 1, "opacity": 1.0, "scale": 0.0, "position": { "x": 1.0, "y": 2.0, "z": 0.0 } }] } }
+            "drag_layers": { "layer_1": { "name": "layer_1", "layer_id": "layer_1", "animation_type": "drag", "keyframes": [{ "frame": 1, "opacity": 1.0, "scale": 0.0, "position": { "x": 1.0, "y": 2.0, "z": 0.0 } }] } }
         })
         .to_string(),
     )
@@ -3217,7 +3235,7 @@ fn apply_drag_keyframes_validates_unknown_layer_and_propagates_errors() {
     std::fs::write(
         &manifest_path,
         json!({
-            "drag_layers": { "layer_1": { "layer_id": "layer_1", "keyframes": [{ "frame": 1, "opacity": 1.0, "scale": 0.0, "position": { "x": 1.0, "y": 2.0, "z": 0.0 } }] } }
+            "drag_layers": { "layer_1": { "name": "layer_1", "layer_id": "layer_1", "animation_type": "drag", "keyframes": [{ "frame": 1, "opacity": 1.0, "scale": 0.0, "position": { "x": 1.0, "y": 2.0, "z": 0.0 } }] } }
         })
         .to_string(),
     )
@@ -3305,6 +3323,8 @@ fn session_apply_drag_manifest_imports_cursor_and_animates_position_and_opacity(
         json!({
             "drag_layers": {
                 "layer_1": {
+                    "name": "layer_1",
+                    "animation_type": "drag",
                     "layer_id": "layer_1",
                     "keyframes": [
                         { "frame": 0, "opacity": 1.0, "scale": 0.0, "position": { "x": 10.0, "y": 20.0, "z": 0.0 } },
@@ -3312,6 +3332,8 @@ fn session_apply_drag_manifest_imports_cursor_and_animates_position_and_opacity(
                     ]
                 },
                 "layer_2": {
+                    "name": "layer_2",
+                    "animation_type": "drag",
                     "layer_id": "layer_2",
                     "keyframes": [
                         { "frame": 10, "opacity": 1.0, "scale": 0.0, "position": { "x": 100.0, "y": 120.0, "z": 0.0 } }
@@ -3502,6 +3524,8 @@ fn session_apply_drag_manifest_handles_missing_empty_and_coalesced_windows() {
         json!({
             "drag_layers": {
                 "layer_1": {
+                    "name": "layer_1",
+                    "animation_type": "drag",
                     "layer_id": "layer_1",
                     "keyframes": [
                         { "frame": 2, "opacity": 1.0, "scale": 0.0, "position": { "x": 1.0, "y": 1.0, "z": 0.0 } },
@@ -3509,6 +3533,8 @@ fn session_apply_drag_manifest_handles_missing_empty_and_coalesced_windows() {
                     ]
                 },
                 "layer_2": {
+                    "name": "layer_2",
+                    "animation_type": "drag",
                     "layer_id": "layer_2",
                     "keyframes": [
                         { "frame": 4, "opacity": 1.0, "scale": 0.0, "position": { "x": 3.0, "y": 3.0, "z": 0.0 } },
@@ -3617,8 +3643,8 @@ fn session_apply_drag_manifest_validates_strictly_and_propagates_errors() {
         &manifest_path,
         json!({
             "drag_layers": {
-                "layer_1": { "layer_id": "layer_1", "keyframes": [{ "frame": 1, "opacity": 1.0, "scale": 0.0, "position": { "x": 1.0, "y": 2.0, "z": 0.0 } }] },
-                "unknown": { "layer_id": "unknown", "keyframes": [{ "frame": 2, "opacity": 1.0, "scale": 0.0, "position": { "x": 3.0, "y": 4.0, "z": 0.0 } }] }
+                "layer_1": { "name": "layer_1", "layer_id": "layer_1", "animation_type": "drag", "keyframes": [{ "frame": 1, "opacity": 1.0, "scale": 0.0, "position": { "x": 1.0, "y": 2.0, "z": 0.0 } }] },
+                "unknown": { "name": "unknown", "layer_id": "unknown", "animation_type": "drag", "keyframes": [{ "frame": 2, "opacity": 1.0, "scale": 0.0, "position": { "x": 3.0, "y": 4.0, "z": 0.0 } }] }
             }
         })
         .to_string(),
@@ -3646,6 +3672,8 @@ fn session_apply_drag_manifest_validates_strictly_and_propagates_errors() {
         json!({
             "drag_layers": {
                 "layer_1": {
+                    "name": "layer_1",
+                    "animation_type": "drag",
                     "layer_id": "layer_1",
                     "keyframes": [{ "frame": 1, "opacity": 1.0, "scale": 0.0, "position": { "x": "bad", "y": 2.0, "z": 0.0 } }]
                 }
@@ -3663,7 +3691,7 @@ fn session_apply_drag_manifest_validates_strictly_and_propagates_errors() {
         &std::collections::HashMap::new(),
     )
     .unwrap_err();
-    assert!(err.to_string().contains("invalid drag keyframe x"));
+    assert!(err.to_string().contains("Invalid drag manifest JSON"));
     assert_eq!(session.cursor_imports, 0);
 
     // 3. import_cursor_overlay failure propagates.
@@ -3672,6 +3700,8 @@ fn session_apply_drag_manifest_validates_strictly_and_propagates_errors() {
         json!({
             "drag_layers": {
                 "layer_1": {
+                    "name": "layer_1",
+                    "animation_type": "drag",
                     "layer_id": "layer_1",
                     "keyframes": [{ "frame": 1, "opacity": 1.0, "scale": 0.0, "position": { "x": 1.0, "y": 2.0, "z": 0.0 } }]
                 }

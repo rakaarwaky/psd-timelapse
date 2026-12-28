@@ -283,7 +283,9 @@ fn drag_manifest_key_times_clamped_to_layer_active_range() {
         json!({
             "drag_layers": {
                 "layer_1": {
+                    "name": "layer_1",
                     "layer_id": "layer_1",
+                    "animation_type": "drag",
                     "keyframes": [
                         { "frame": 0,  "opacity": 1.0, "scale": 0.0, "position": { "x": 10.0, "y": 20.0, "z": 0.0 } },
                         { "frame": 30, "opacity": 1.0, "scale": 0.0, "position": { "x": 50.0, "y": 60.0, "z": 0.0 } },
@@ -393,7 +395,9 @@ fn drag_manifest_key_times_identity_when_in_range_under_comp_duration_cap() {
         json!({
             "drag_layers": {
                 "layer_1": {
+                    "name": "layer_1",
                     "layer_id": "layer_1",
+                    "animation_type": "drag",
                     "keyframes": [
                         { "frame": 90, "opacity": 1.0, "scale": 0.0, "position": { "x": 50.0, "y": 60.0, "z": 0.0 } }
                     ]
