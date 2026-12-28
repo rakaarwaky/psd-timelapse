@@ -466,12 +466,7 @@ impl ManifestWriter {
         Ok(LayerManifest {
             id,
             name,
-            bounds: Rect2D {
-                x,
-                y,
-                width,
-                height,
-            },
+            bounds: Rect2D::new(x, y, width, height),
             visible,
             sequence_folder,
             animation_type,

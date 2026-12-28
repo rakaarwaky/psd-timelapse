@@ -139,12 +139,12 @@ impl DragPathAnimator {
         fn finite_or_zero(value: f64) -> f64 {
             if value.is_finite() { value } else { 0.0 }
         }
-        Rect2D {
-            x: finite_or_zero(bounds.x),
-            y: finite_or_zero(bounds.y),
-            width: (finite_or_zero(bounds.width)).max(DRAG_MIN_SANITIZED_DIMENSION),
-            height: (finite_or_zero(bounds.height)).max(DRAG_MIN_SANITIZED_DIMENSION),
-        }
+        Rect2D::new(
+            finite_or_zero(bounds.x),
+            finite_or_zero(bounds.y),
+            finite_or_zero(bounds.width).max(DRAG_MIN_SANITIZED_DIMENSION),
+            finite_or_zero(bounds.height).max(DRAG_MIN_SANITIZED_DIMENSION),
+        )
     }
 
     fn center(bounds: Rect2D) -> (f64, f64) {

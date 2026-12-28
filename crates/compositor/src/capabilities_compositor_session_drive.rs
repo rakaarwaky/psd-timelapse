@@ -80,12 +80,14 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
             session,
             mask_reveal,
             &mut layer_mapping,
-            &layer_active_ranges,
-            params.drag_manifest_path,
-            params.brush_manifest_path,
-            params.manifest_layers,
-            params.fps_f64,
-            (import.fit_scale, import.offset_x, import.offset_y),
+            KeyframePhaseParams {
+                layer_active_ranges: &layer_active_ranges,
+                drag_manifest_path: params.drag_manifest_path,
+                brush_manifest_path: params.brush_manifest_path,
+                manifest_layers: params.manifest_layers,
+                fps_f64: params.fps_f64,
+                fit_transform: (import.fit_scale, import.offset_x, import.offset_y),
+            },
         )?;
         cancel_check()?;
 
@@ -112,8 +114,6 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
         session.close()
     }
 }
-
-// ─── Drive Phases ─────────────────────────────────────────────────────────────
 
 /// Result of the PSD-import phase: comp id, image item ids, layer
 /// names, and the canvas-space fit transform the later phases use.
@@ -400,22 +400,32 @@ fn drive_phase_apply_layer_timings(
     Ok(layer_active_ranges)
 }
 
+/// Bundled keyframe-phase inputs: manifest paths, timing, and the
+/// canvas-space fit transform the phase reads.
+struct KeyframePhaseParams<'a> {
+    layer_active_ranges: &'a std::collections::HashMap<String, (f64, f64)>,
+    drag_manifest_path: &'a std::path::Path,
+    brush_manifest_path: &'a std::path::Path,
+    manifest_layers: &'a [Value],
+    fps_f64: f64,
+    fit_transform: (f64, f64, f64),
+}
+
 /// Keyframe phase: apply the drag manifest, then — when present — the
 /// brush manifest (clamped to layer active ranges) plus the per-stroke
 /// mask-reveal capsules.
-#[allow(clippy::too_many_arguments)]
 fn drive_phase_apply_keyframes(
     session: &mut dyn ICompositorEffectcraftSessionProtocol,
     mask_reveal: &dyn ICompositorEffectcraftMaskRevealProtocol,
     layer_mapping: &mut std::collections::HashMap<String, u32>,
-    layer_active_ranges: &std::collections::HashMap<String, (f64, f64)>,
-    drag_manifest_path: &std::path::Path,
-    brush_manifest_path: &std::path::Path,
-    manifest_layers: &[Value],
-    fps_f64: f64,
-    fit_transform: (f64, f64, f64),
+    keyframes: KeyframePhaseParams<'_>,
 ) -> Result<(), CompositorDomainError> {
-    let (fit_scale, offset_x, offset_y) = fit_transform;
+    let (fit_scale, offset_x, offset_y) = keyframes.fit_transform;
+    let layer_active_ranges = keyframes.layer_active_ranges;
+    let drag_manifest_path = keyframes.drag_manifest_path;
+    let brush_manifest_path = keyframes.brush_manifest_path;
+    let manifest_layers = keyframes.manifest_layers;
+    let fps_f64 = keyframes.fps_f64;
     session_apply_drag_manifest(
         session,
         layer_mapping,

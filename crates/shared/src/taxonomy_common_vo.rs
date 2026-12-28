@@ -336,11 +336,36 @@ impl From<Bounds> for Rect2D {
     }
 }
 
+impl Rect2D {
+    /// Construct a rectangle from four scalar fields.
+    #[must_use]
+    pub const fn new(x: f64, y: f64, width: f64, height: f64) -> Self {
+        Self {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+
+    /// Return the centre point (`x + width / 2`, `y + height / 2`).
+    #[must_use]
+    pub const fn center(&self) -> (f64, f64) {
+        (self.x + self.width / 2.0, self.y + self.height / 2.0)
+    }
+}
+
 impl Bounds {
     /// Return the planar area (`width * height`).
     #[must_use]
     pub fn area(&self) -> f64 {
         self.width * self.height
+    }
+
+    /// Return the centre point (`x + width / 2`, `y + height / 2`).
+    #[must_use]
+    pub const fn center(&self) -> (f64, f64) {
+        (self.x + self.width / 2.0, self.y + self.height / 2.0)
     }
 }
 

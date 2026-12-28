@@ -389,15 +389,7 @@ impl ManifestContextVO {
         for layer in layers {
             let id = layer.layer_id.value.clone();
             names.insert(id.clone(), layer.display_name().to_owned());
-            layer_bounds.insert(
-                id.clone(),
-                Rect2D {
-                    x: layer.bounds.x,
-                    y: layer.bounds.y,
-                    width: layer.bounds.width,
-                    height: layer.bounds.height,
-                },
-            );
+            layer_bounds.insert(id.clone(), layer.bounds.into());
             visibility.insert(id.clone(), layer.is_visible);
             blend_modes.insert(id.clone(), layer.blend_mode.as_str().to_owned());
             if let Some(mask_path) = &layer.mask_texture_path {
