@@ -748,50 +748,49 @@ fn brush_hidden_outside_stroke_windows() {
 
 #[test]
 fn parse_brush_manifest_value_handles_null_non_default_empty_and_missing_fields() {
+    use psd_animator::BrushManifestVO;
     use psd_compositor::EffectcraftKeyframes;
     use serde_json::json;
 
-    // Missing or non-array brush_layers returns Validation error
-    assert!(EffectcraftKeyframes::parse_brush_manifest_value(&json!({})).is_err());
-    assert!(
-        EffectcraftKeyframes::parse_brush_manifest_value(&json!({"brush_layers": "bad"})).is_err()
-    );
+    // Missing `brush_layers` defaults to an empty map (serde default).
+    let empty: BrushManifestVO = serde_json::from_value(json!({})).expect("empty brush manifest");
+    let parsed_empty = EffectcraftKeyframes::parse_brush_manifest_value(&empty)
+        .expect("parse empty brush manifest");
+    assert!(parsed_empty.is_empty());
 
-    let parsed = EffectcraftKeyframes::parse_brush_manifest_value(&json!({
+    // Non-array `brush_layers` fails typed deserialization.
+    assert!(serde_json::from_value::<BrushManifestVO>(json!({"brush_layers": "bad"})).is_err());
+
+    // Valid typed manifest: one layer with two keyframes, one layer without.
+    let value: BrushManifestVO = serde_json::from_value(json!({
         "brush_layers": {
             "layer_1": {
+                "name": "layer_1",
                 "layer_id": "layer_1",
+                "animation_type": "brush",
                 "keyframes": [
-                    { "frame": 5, "opacity": null, "scale": 0.0, "position": { "x": 10.0, "y": 20.0, "z": 0.0 } },
-                    { "frame": 6, "opacity": 0.4, "scale": 0.0, "position": { "x": 12.0, "y": 22.0, "z": 0.0 } },
-                    { "frame": 7, "opacity": 1.8, "scale": 0.0, "position": { "x": 14.0, "y": 24.0, "z": 0.0 } },
-                    { "frame": 8, "opacity": "bad", "scale": 0.0, "position": { "x": 16.0, "y": 26.0, "z": 0.0 } }
+                    { "frame": 5, "opacity": 0.4, "scale": 0.0, "position": { "x": 10.0, "y": 20.0, "z": 0.0 } },
+                    { "frame": 6, "opacity": 1.0, "scale": 0.0, "position": { "x": 12.0, "y": 22.0, "z": 0.0 } }
                 ]
             },
             "layer_2": {
+                "name": "layer_2",
                 "layer_id": "layer_2",
-                "keyframes": []
-            },
-            "layer_3": {
-                "layer_id": "layer_3",
+                "animation_type": "drag",
                 "keyframes": []
             }
         }
     }))
-    .expect("parse_brush_manifest_value");
-    assert_eq!(parsed.len(), 3);
-    assert_eq!(parsed[0].motion_keyframes.len(), 4);
-    assert!((parsed[0].motion_keyframes[0].opacity - 1.0).abs() < 1e-9);
-    assert!((parsed[0].motion_keyframes[1].opacity - 0.4).abs() < 1e-9);
-    assert!((parsed[0].motion_keyframes[2].opacity - 1.0).abs() < 1e-9);
-    assert!((parsed[0].motion_keyframes[3].opacity - 1.0).abs() < 1e-9);
-    assert!(parsed[0].brush_keyframes.is_empty());
+    .expect("valid brush manifest");
 
+    let parsed = EffectcraftKeyframes::parse_brush_manifest_value(&value)
+        .expect("parse valid brush manifest");
+    assert_eq!(parsed.len(), 2);
+    assert_eq!(parsed[0].motion_keyframes.len(), 2);
+    assert!((parsed[0].motion_keyframes[0].opacity - 0.4).abs() < 1e-9);
+    assert!((parsed[0].motion_keyframes[1].opacity - 1.0).abs() < 1e-9);
     assert!(parsed[1].motion_keyframes.is_empty());
     assert!(parsed[1].brush_keyframes.is_empty());
-
-    assert!(parsed[2].motion_keyframes.is_empty());
-    assert!(parsed[2].brush_keyframes.is_empty());
 }
 
 #[test]

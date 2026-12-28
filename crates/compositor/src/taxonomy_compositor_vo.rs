@@ -453,12 +453,11 @@ impl EffectcraftKeyframes {
         let content = std::fs::read_to_string(path).map_err(|e| {
             CompositorDomainError::Validation(format!("Failed to read drag manifest: {e}"))
         })?;
-        let value: DragManifestVO =
-            serde_json::from_str(&content).map_err(|e| {
-                CompositorDomainError::Validation(format!("Invalid drag manifest JSON: {e}"))
-            })?;
+        let value: DragManifestVO = serde_json::from_str(&content).map_err(|e| {
+            CompositorDomainError::Validation(format!("Invalid drag manifest JSON: {e}"))
+        })?;
         let mut parsed = Vec::with_capacity(value.drag_layers.len());
-        for (name, layer) in &value.drag_layers {
+        for layer in value.drag_layers.values() {
             let layer_id = layer.layer_id.clone();
             let drag_keyframes: Vec<ParsedDragKeyframe> = layer
                 .keyframes
@@ -513,10 +512,9 @@ impl EffectcraftKeyframes {
         let content = std::fs::read_to_string(path).map_err(|e| {
             CompositorDomainError::Validation(format!("Failed to read brush manifest: {e}"))
         })?;
-        let value: BrushManifestVO =
-            serde_json::from_str(&content).map_err(|e| {
-                CompositorDomainError::Validation(format!("Invalid brush manifest JSON: {e}"))
-            })?;
+        let value: BrushManifestVO = serde_json::from_str(&content).map_err(|e| {
+            CompositorDomainError::Validation(format!("Invalid brush manifest JSON: {e}"))
+        })?;
         Self::parse_brush_manifest_value(&value)
     }
 
@@ -545,27 +543,6 @@ impl EffectcraftKeyframes {
         frames
     }
 
-    /// Parse a keyframe opacity value as a unit scalar (`0.0..=1.0`), defaulting
-    /// to `1.0` and clamping out-of-range values.
-    fn parse_unit_opacity(kf: &Value, context: &str) -> f64 {
-        match kf.get("opacity") {
-            None | Some(Value::Null) => 1.0,
-            Some(v) => {
-                let Some(val) = v.as_f64() else {
-                    tracing::warn!("Non-numeric opacity in {context}; defaulting to 1.0");
-                    return 1.0;
-                };
-                if !(0.0..=1.0).contains(&val) {
-                    tracing::warn!(
-                        "Out-of-range opacity {val} in {context} (expected 0.0..=1.0); clamping"
-                    );
-                    return val.clamp(0.0, 1.0);
-                }
-                val
-            }
-        }
-    }
-
     /// Parse a typed `BrushManifestVO` (deserialised from
     /// `brush-manifest.json`) into compositor `BrushLayerManifest` entries.
     ///
@@ -575,9 +552,8 @@ impl EffectcraftKeyframes {
         value: &psd_animator::BrushManifestVO,
     ) -> Result<Vec<BrushLayerManifest>, crate::taxonomy_compositor_error::CompositorDomainError>
     {
-        use crate::taxonomy_compositor_error::CompositorDomainError;
         let mut parsed = Vec::with_capacity(value.brush_layers.len());
-        for (name, layer) in &value.brush_layers {
+        for layer in value.brush_layers.values() {
             let layer_id = layer.layer_id.clone();
             let motion_kfs: Vec<MotionKeyframeVO> = layer
                 .keyframes
