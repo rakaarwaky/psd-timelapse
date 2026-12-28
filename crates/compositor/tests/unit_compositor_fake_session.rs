@@ -12,6 +12,7 @@ use psd_compositor::capabilities_compositor_effectcraft_session::{
 };
 use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
 use psd_compositor::root_compositor_container::CompositorContainer;
+use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
 use serde_json::{Value, json};
 
 fn fake_session() -> EffectcraftSession {
@@ -264,6 +265,35 @@ fn fake_save_writes_state_as_json() {
     let _ = std::fs::remove_file(path);
 }
 
+/// Assert that the created layer's motionBlur switch was enabled exactly
+/// once via the plural `layers` shape (threeD is out of scope here).
+fn assert_motion_blur_enabled_once(info: &Value, who: &str) {
+    let created_id = info
+        .get("added_layers")
+        .and_then(Value::as_array)
+        .expect("added_layers list")
+        .first()
+        .and_then(|layer| layer.get("id"))
+        .expect("created layer id");
+    let calls = info
+        .get("switch_calls")
+        .and_then(Value::as_array)
+        .expect("switch_calls recorded");
+    let mb_calls = calls
+        .iter()
+        .filter(|call| {
+            call.get("shape") == Some(&json!("layers"))
+                && call.get("switch") == Some(&json!("motionBlur"))
+                && call.get("layers") == Some(&json!([created_id.clone()]))
+                && call.get("value") == Some(&json!(true))
+        })
+        .count();
+    assert_eq!(
+        mb_calls, 1,
+        "{who} overlay must enable motionBlur exactly once on its created layer"
+    );
+}
+
 #[test]
 fn fake_import_cursor_overlay_imports_cursor_and_adds_layer() {
     let mut session = fake_session();
@@ -285,6 +315,27 @@ fn fake_import_cursor_overlay_imports_cursor_and_adds_layer() {
         .and_then(Value::as_array)
         .expect("added_layers list");
     assert_eq!(added_layers.len(), 1);
+    // only motionBlur is asserted here (threeD is out of scope)
+    assert_motion_blur_enabled_once(&info, "cursor");
+}
+
+#[test]
+fn fake_import_brush_overlay_enables_motion_blur() {
+    let mut session = fake_session();
+    session.exec("comp.new", json!({"name": "main"})).unwrap();
+
+    let layer_id = session
+        .import_brush_overlay()
+        .expect("import_brush_overlay succeeds on fake transport");
+    assert!(!layer_id.value.is_empty());
+
+    let info = session.info().unwrap();
+    let added_layers = info
+        .get("added_layers")
+        .and_then(Value::as_array)
+        .expect("added_layers list");
+    assert_eq!(added_layers.len(), 1);
+    assert_motion_blur_enabled_once(&info, "brush");
 }
 
 // PR3: fake `layer.setSwitch` handler accepts both param shapes and records
@@ -385,4 +436,83 @@ fn fake_rename_is_best_effort_in_overlay_import_path() {
     // The fake recorded the rename failure, so the warn branch (not the
     // success path) is the one that ran.
     assert_eq!(info.get("last_rename_failed"), Some(&json!(true)));
+}
+
+// layer.setSwitch is a hard error in the overlay import path: failure must abort the import.
+#[test]
+fn fake_import_cursor_overlay_propagates_set_switch_failure() {
+    let mut session = fake_session();
+    session.exec("comp.new", json!({ "name": "main" })).unwrap();
+
+    session.arm_fake_set_switch_failure("motionBlur");
+    let result = session.import_cursor_overlay();
+    let err = result.expect_err("a failing layer.setSwitch must abort the cursor overlay import");
+    assert!(
+        matches!(err, CompositorDomainError::Validation(_)),
+        "expected a Validation error, got: {err:?}"
+    );
+    // The wrapped error must name the failed step so propagation is proven.
+    if let CompositorDomainError::Validation(msg) = &err {
+        assert!(
+            msg.contains("layer.setSwitch") && msg.contains("cursor") && msg.contains("motionBlur"),
+            "propagated message must name layer.setSwitch, the overlay label, and the switch kind, got: {msg}"
+        );
+    }
+
+    // Layer was added before the switch step, so it survives the failed import.
+    let info = session.info().unwrap();
+    let added_layers = info
+        .get("added_layers")
+        .and_then(Value::as_array)
+        .expect("added_layers list");
+    assert_eq!(added_layers.len(), 1);
+    assert_eq!(
+        info.get("last_set_switch_failed"),
+        Some(&json!("motionBlur"))
+    );
+    // threeD ran first, so its successful switch must be recorded too.
+    let created_id = added_layers[0].get("id").expect("added layer id");
+    let calls = info
+        .get("switch_calls")
+        .and_then(Value::as_array)
+        .expect("switch_calls recorded");
+    assert!(
+        calls.iter().any(|call| {
+            call.get("switch") == Some(&json!("threeD"))
+                && call.get("layers") == Some(&json!([created_id.clone()]))
+                && call.get("value") == Some(&json!(true))
+        }),
+        "threeD setSwitch for the created layer must be in switch_calls"
+    );
+}
+
+// Sibling of the motionBlur propagation test: covers the threeD error path.
+#[test]
+fn fake_import_cursor_overlay_propagates_three_d_failure() {
+    let mut session = fake_session();
+    session.exec("comp.new", json!({ "name": "main" })).unwrap();
+
+    session.arm_fake_set_switch_failure("threeD");
+    let result = session.import_cursor_overlay();
+    let err = result.expect_err("a failing layer.setSwitch must abort the cursor overlay import");
+    assert!(
+        matches!(err, CompositorDomainError::Validation(_)),
+        "expected a Validation error, got: {err:?}"
+    );
+    // The wrapped error must name the failed step so propagation is proven.
+    if let CompositorDomainError::Validation(msg) = &err {
+        assert!(
+            msg.contains("layer.setSwitch") && msg.contains("cursor") && msg.contains("threeD"),
+            "propagated message must name layer.setSwitch, the overlay label, and the switch kind, got: {msg}"
+        );
+    }
+
+    // Layer was added before the switch step, so it survives the failed import.
+    let info = session.info().unwrap();
+    let added_layers = info
+        .get("added_layers")
+        .and_then(Value::as_array)
+        .expect("added_layers list");
+    assert_eq!(added_layers.len(), 1);
+    assert_eq!(info.get("last_set_switch_failed"), Some(&json!("threeD")));
 }
