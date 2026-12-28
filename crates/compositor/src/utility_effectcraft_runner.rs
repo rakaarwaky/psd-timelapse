@@ -454,22 +454,8 @@ pub(crate) fn mask_reveal_config_for_stroke(
         };
         (sweep_axis, (200.0 * fit_scale).max(20.0))
     };
-    // Direction detection inlined here instead of importing from the
-    // capability layer (AES201: utility must not depend on capabilities).
-    fn sweep_runs_forward(
-        sweep_axis: &SweepAxis,
-        motion_kfs: &[crate::taxonomy_compositor_vo::MotionKeyframeVO],
-    ) -> bool {
-        match (motion_kfs.first(), motion_kfs.last()) {
-            (Some(first), Some(last)) => match sweep_axis {
-                SweepAxis::Vertical => last.y >= first.y,
-                SweepAxis::Horizontal => last.x >= first.x,
-            },
-            _ => true,
-        }
-    }
-
-    let forward = sweep_runs_forward(&sweep_axis, motion_kfs);
+    let forward =
+        crate::utility_effectcraft_mask_reveal::sweep_runs_forward(&sweep_axis, motion_kfs);
 
     let mut position_y_anchor = if let Some(b) = bounds {
         let y = b.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0);
