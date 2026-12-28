@@ -227,33 +227,7 @@ pub fn keyframe_scalar_params(layer: u32, prop_path: &str, time: f64, value: f64
     json!({"layer": layer, "path": prop_path, "time": time, "value": value})
 }
 
-/// Convert a scripting-manifest blend mode string (snake_case, e.g. `color_burn`)
-/// to the EffectCraft `layer.setBlendMode` mode name (PascalCase, e.g. `ColorBurn`).
-///
-/// Unknown/empty values map to `Normal` so a malformed manifest cannot break the
-/// session drive; the PSD's real blend was already parsed by scripting.
-#[must_use]
-pub fn effectcraft_blend_mode_name(manifest_blend_mode: &str) -> String {
-    let trimmed = manifest_blend_mode.trim();
-    if trimmed.is_empty() {
-        return "Normal".to_owned();
-    }
-    trimmed
-        .split('_')
-        .filter(|part| !part.is_empty())
-        .map(|part| {
-            let mut chars = part.chars();
-            match chars.next() {
-                Some(first) => {
-                    let mut s = first.to_uppercase().collect::<String>();
-                    s.push_str(&chars.as_str().to_ascii_lowercase());
-                    s
-                }
-                None => String::new(),
-            }
-        })
-        .collect()
-}
+
 
 /// Clamps `time` into `[in_sec, out_sec]`. If the range is inverted
 /// (`in_sec >= out_sec`) or either bound is non-finite, returns `time`

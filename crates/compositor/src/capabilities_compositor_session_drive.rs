@@ -7,6 +7,7 @@
 //! [`SessionPreparationDriver::drive`] and owns the session lock.
 
 use serde_json::{Value, json};
+use std::str::FromStr;
 
 use crate::contract_compositor_protocol::{
     ICompositorEffectcraftCameraProtocol, ICompositorEffectcraftMaskRevealProtocol,
@@ -17,7 +18,7 @@ use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{EffectcraftKeyframes, SessionPreparationParams};
 use crate::utility_effectcraft_runner::{
     bind_fake_manifest_layer_fallback, bind_manifest_layer_by_name, clamp_brush_keyframes,
-    clean_imported_layer_name, effectcraft_blend_mode_name, layer_manifest_key,
+    clean_imported_layer_name, layer_manifest_key,
     mask_reveal_config_for_stroke, parse_effectcraft_layer_id, session_apply_drag_manifest,
     session_apply_ranged_brush_manifest, session_comp_new_params, session_timing_params,
 };
@@ -230,8 +231,12 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
                 }
             });
             if let Some(blend_mode) = manifest_blend_mode {
-                let ec_mode = effectcraft_blend_mode_name(&blend_mode);
-                if ec_mode != "Normal" {
+                // Parse through the shared VO so the snake_case → PascalCase
+                // mapping lives in exactly one place (`BlendMode`).
+                let blend = psd_shared::BlendMode::from_str(&blend_mode)
+                    .unwrap_or_default();
+                let ec_mode = blend.effectcraft_name();
+                if !matches!(blend, psd_shared::BlendMode::Normal) {
                     session.exec(
                         "layer.setBlendMode",
                         json!({"layers": [layer_id], "mode": ec_mode}),
