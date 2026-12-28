@@ -289,8 +289,18 @@ impl CompositorCapability {
         })
     }
 
-    fn build_scene_vo(params: BuildSceneVoParams) -> CompositedSceneVO {
-        CompositedSceneVO {
+    fn build_scene_vo(
+        params: BuildSceneVoParams,
+    ) -> Result<CompositedSceneVO, CompositorDomainError> {
+        let screen_transform = ScreenSpaceTransform::from_source_bounds(
+            (0.0, 0.0, COMP_WIDTH_F32, COMP_HEIGHT_F32),
+            (0.0, 0.0, COMP_WIDTH_F32, COMP_HEIGHT_F32),
+            1.0,
+        )
+        .map_err(|e| {
+            CompositorDomainError::Validation(format!("invalid canonical canvas bounds: {e}"))
+        })?;
+        Ok(CompositedSceneVO {
             source_path: params.source_path,
             work_dir: params.work_dir,
             ecproj_path: params.ecproj_path,
@@ -300,15 +310,8 @@ impl CompositorCapability {
             output_size: (COMP_WIDTH_PX, COMP_HEIGHT_PX),
             manifest_layers: params.manifest_layers,
             doc_canvas_rect: CanvasRect::new(0.0, 0.0, COMP_WIDTH_F32, COMP_HEIGHT_F32),
-            // The canonical canvas bounds are always valid for `from_source_bounds`
-            // (positive extents, fit factor 1.0), so the `Result` cannot fail.
-            screen_transform: ScreenSpaceTransform::from_source_bounds(
-                (0.0, 0.0, COMP_WIDTH_F32, COMP_HEIGHT_F32),
-                (0.0, 0.0, COMP_WIDTH_F32, COMP_HEIGHT_F32),
-                1.0,
-            )
-            .expect("canonical 1080x1920 bounds are valid"),
-        }
+            screen_transform,
+        })
     }
     /// Drive the full EffectCraft pipeline over the persistent session:
     /// create project, import, apply timing, keyframes, and camera, then
@@ -400,7 +403,7 @@ impl CompositorCapability {
             total_frames: total_frames_u64 as u32,
             fps: fps_f64 as f32,
             manifest_layers,
-        });
+        })?;
         scene
             .validate()
             .map_err(CompositorDomainError::Validation)?;

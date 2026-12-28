@@ -9,7 +9,7 @@ use crate::taxonomy_compositor_constant::{
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{BrushKeyframeOp, BrushLayerManifest};
 use psd_shared::taxonomy_common_constant::{BRUSH_MATTE_CROSS_SCALE, BRUSH_RING_CROSS_SCALE};
-use psd_shared::taxonomy_effectcraft_names::brush_reveal_shape_name;
+use psd_shared::taxonomy_effectcraft_constant::BRUSH_REVEAL_NAME_PREFIX;
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -577,7 +577,7 @@ pub(crate) fn mask_reveal_config_for_stroke(
     RoundedRectRevealConfig {
         sweep_axis,
         fps,
-        shape_name: brush_reveal_shape_name(layer_id),
+        shape_name: format!("{}{layer_id}", BRUSH_REVEAL_NAME_PREFIX),
         roundedness: 100,
         fit_transform,
         cross_axis_size,

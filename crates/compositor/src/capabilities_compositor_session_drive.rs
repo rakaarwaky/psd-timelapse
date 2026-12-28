@@ -22,7 +22,7 @@ use crate::utility_effectcraft_runner::{
     session_apply_ranged_brush_manifest, session_comp_new_params, session_timing_params,
 };
 use crate::utility_fit_transform::compute_psd_fit_transform;
-use psd_shared::taxonomy_effectcraft_names::MAIN_COMP_ID;
+use psd_shared::taxonomy_effectcraft_constant::MAIN_COMP_ID;
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
 

@@ -21,7 +21,7 @@ use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::utility_effectcraft_transport::{
     build_mcp_request_line, mcp_spawn_args, parse_mcp_tool_payload,
 };
-use psd_shared::taxonomy_effectcraft_names::MAIN_COMP_ID;
+use psd_shared::taxonomy_effectcraft_constant::MAIN_COMP_ID;
 use psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig;
 use serde_json::{Value, json};
 use std::collections::HashMap;
