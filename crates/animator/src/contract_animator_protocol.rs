@@ -114,27 +114,33 @@ pub trait IManifestWriterProtocol: Send + Sync {
     /// only per-layer transformation path data (frame, x, y, opacity) for
     /// EffectCraft brush reveal application.
     ///
-    /// Returns the written path. Errors when no brush keyframes exist.
+    /// Returns `Ok(Some(path))` with the written path, or `Ok(None)` when the
+    /// manifest carries no brush build (no brush layers — nothing to write).
+    /// Real failures (serialization, directory creation, file write) are
+    /// errors.
     fn create_brush_manifest(
         &self,
         manifest: &AnimatorManifestVO,
         output_path: Option<&FilePath>,
         psd_path: Option<&FilePath>,
         run_timestamp: Option<&str>,
-    ) -> Result<FilePath, crate::taxonomy_animator_error::AnimatorDomainError>;
+    ) -> Result<Option<FilePath>, crate::taxonomy_animator_error::AnimatorDomainError>;
 
     /// Persist the standalone drag manifest (`drag-manifest.json`) carrying
     /// only per-layer transformation path data (frame, x, y) for EffectCraft
     /// drag application.
     ///
-    /// Returns the written path. Errors when no drag keyframes exist.
+    /// Returns `Ok(Some(path))` with the written path, or `Ok(None)` when the
+    /// manifest carries no drag build (no drag layers — nothing to write).
+    /// Real failures (serialization, directory creation, file write) are
+    /// errors.
     fn create_drag_manifest(
         &self,
         manifest: &AnimatorManifestVO,
         output_path: Option<&FilePath>,
         psd_path: Option<&FilePath>,
         run_timestamp: Option<&str>,
-    ) -> Result<FilePath, crate::taxonomy_animator_error::AnimatorDomainError>;
+    ) -> Result<Option<FilePath>, crate::taxonomy_animator_error::AnimatorDomainError>;
 }
 
 /// Per-stage verbs the Animator aggregate dispatches onto.

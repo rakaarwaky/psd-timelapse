@@ -121,55 +121,33 @@ fn unit_manifest_writer_xdg_manifest_dir_layout() {
 }
 
 #[test]
-fn unit_brush_manifest_write_missing_build_errors() {
-    // The writer now serialises the pre-built payload owned by the brush
-    // path capability; a manifest without `brush_manifest_build` errors.
+fn unit_brush_manifest_write_missing_build_is_noop() {
+    // The writer serialises the pre-built payload owned by the brush path
+    // capability; a manifest without `brush_manifest_build` has nothing to
+    // write — `Ok(None)`, no file, no error.
     let manifest = AnimatorManifestVO::new(6, 30.0, 0.2, std::collections::HashMap::new());
     let dir = tempfile::tempdir().expect("tempdir");
-    let err = ManifestWriter::new()
-        .create_brush_manifest(
-            &manifest,
-            Some(&FilePath::from(dir.path().join("out.json"))),
-            None,
-            None,
-        )
-        .expect_err("missing brush build must fail");
-    match err {
-        AnimatorDomainError::AnimatorManifest(inner) => {
-            let message = inner.to_string();
-            assert!(
-                message.contains("no brush motion keyframes"),
-                "unexpected copy: {message}"
-            );
-        }
-        other => panic!("expected AnimatorManifest error, got {other}"),
-    }
+    let out = dir.path().join("out.json");
+    let written = ManifestWriter::new()
+        .create_brush_manifest(&manifest, Some(&FilePath::from(out.clone())), None, None)
+        .expect("missing brush build is not an error");
+    assert!(written.is_none(), "nothing to write: {written:?}");
+    assert!(!dir.path().join("brush-manifest-out.json").exists());
 }
 
 #[test]
-fn unit_drag_manifest_write_missing_build_errors() {
-    // The writer now serialises the pre-built payload owned by the drag
-    // path capability; a manifest without `drag_manifest_build` errors.
+fn unit_drag_manifest_write_missing_build_is_noop() {
+    // The writer serialises the pre-built payload owned by the drag path
+    // capability; a manifest without `drag_manifest_build` has nothing to
+    // write — `Ok(None)`, no file, no error.
     let manifest = AnimatorManifestVO::new(6, 30.0, 0.2, std::collections::HashMap::new());
     let dir = tempfile::tempdir().expect("tempdir");
-    let err = ManifestWriter::new()
-        .create_drag_manifest(
-            &manifest,
-            Some(&FilePath::from(dir.path().join("out.json"))),
-            None,
-            None,
-        )
-        .expect_err("missing drag build must fail");
-    match err {
-        AnimatorDomainError::AnimatorManifest(inner) => {
-            let message = inner.to_string();
-            assert!(
-                message.contains("no drag keyframes"),
-                "unexpected copy: {message}"
-            );
-        }
-        other => panic!("expected AnimatorManifest error, got {other}"),
-    }
+    let out = dir.path().join("out.json");
+    let written = ManifestWriter::new()
+        .create_drag_manifest(&manifest, Some(&FilePath::from(out.clone())), None, None)
+        .expect("missing drag build is not an error");
+    assert!(written.is_none(), "nothing to write: {written:?}");
+    assert!(!dir.path().join("drag-manifest-out.json").exists());
 }
 
 #[test]
@@ -203,10 +181,12 @@ fn unit_brush_and_drag_manifest_write_prebuilt_entries() {
     let out = dir.path().join("out.json");
     let brush_path = ManifestWriter::new()
         .create_brush_manifest(&manifest, Some(&FilePath::from(out.clone())), None, None)
-        .expect("brush write");
+        .expect("brush write")
+        .expect("brush sidecar written");
     let drag_path = ManifestWriter::new()
         .create_drag_manifest(&manifest, Some(&FilePath::from(out)), None, None)
-        .expect("drag write");
+        .expect("drag write")
+        .expect("drag sidecar written");
     let brush_json: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&brush_path.value).expect("brush file"))
             .expect("brush json");

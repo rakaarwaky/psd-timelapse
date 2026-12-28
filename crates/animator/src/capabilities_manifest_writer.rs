@@ -107,16 +107,14 @@ impl IManifestWriterProtocol for ManifestWriter {
         output_path: Option<&FilePath>,
         psd_path: Option<&FilePath>,
         run_timestamp: Option<&str>,
-    ) -> Result<FilePath, AnimatorDomainError> {
+    ) -> Result<Option<FilePath>, AnimatorDomainError> {
         // The brush path capability owns the end-to-end brush-manifest build
         // (`build_brush_manifest`); the writer just serialises the pre-built
-        // entries it carried on the manifest. Errors when nothing was built
-        // (no brush layers), matching the pre-refactor semantics.
-        let build = manifest.brush_manifest_build.as_ref().ok_or_else(|| {
-            AnimatorDomainError::from(AnimatorManifestError::new(
-                "animator manifest carries no brush motion keyframes",
-            ))
-        })?;
+        // entries it carried on the manifest. No build means no brush layers:
+        // nothing to write (`Ok(None)`), distinct from a real IO failure.
+        let Some(build) = manifest.brush_manifest_build.as_ref() else {
+            return Ok(None);
+        };
         let psd_value: Option<String> = psd_path.map(|p| p.value.clone());
         let file_path = Self::resolve_sub_manifest_output_file(
             output_path,
@@ -125,7 +123,7 @@ impl IManifestWriterProtocol for ManifestWriter {
             "brush-manifest",
         );
         let json = Self::sub_manifest_json("brush_layers", &build.entries)?;
-        Self::write_sub_manifest(&file_path, &json, "brush")
+        Self::write_sub_manifest(&file_path, &json, "brush").map(Some)
     }
 
     fn create_drag_manifest(
@@ -134,16 +132,14 @@ impl IManifestWriterProtocol for ManifestWriter {
         output_path: Option<&FilePath>,
         psd_path: Option<&FilePath>,
         run_timestamp: Option<&str>,
-    ) -> Result<FilePath, AnimatorDomainError> {
+    ) -> Result<Option<FilePath>, AnimatorDomainError> {
         // The drag path capability owns the end-to-end drag-manifest build
         // (`build_drag_manifest`); the writer just serialises the pre-built
-        // entries it carried on the manifest. Errors when nothing was built
-        // (no drag layers), matching the pre-refactor semantics.
-        let build = manifest.drag_manifest_build.as_ref().ok_or_else(|| {
-            AnimatorDomainError::from(AnimatorManifestError::new(
-                "animator manifest carries no drag keyframes",
-            ))
-        })?;
+        // entries it carried on the manifest. No build means no drag layers:
+        // nothing to write (`Ok(None)`), distinct from a real IO failure.
+        let Some(build) = manifest.drag_manifest_build.as_ref() else {
+            return Ok(None);
+        };
         let psd_value: Option<String> = psd_path.map(|p| p.value.clone());
         let file_path = Self::resolve_sub_manifest_output_file(
             output_path,
@@ -152,7 +148,7 @@ impl IManifestWriterProtocol for ManifestWriter {
             "drag-manifest",
         );
         let json = Self::sub_manifest_json("drag_layers", &build.entries)?;
-        Self::write_sub_manifest(&file_path, &json, "drag")
+        Self::write_sub_manifest(&file_path, &json, "drag").map(Some)
     }
 }
 

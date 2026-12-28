@@ -130,8 +130,8 @@ impl IAnimatorProtocol for AnimatorCapability {
         // `brush-manifest.json` / `drag-manifest.json` nor the per-layer
         // entry shape. It just hands the per-layer keyframes to each path
         // capability and receives back the opaque build VO (`None` when
-        // there is nothing to write — the manifest writer turns that into
-        // its domain error, matching the pre-refactor behaviour).
+        // there is nothing to write — the manifest writer reports that as
+        // `Ok(None)` and skips the file).
         let brush_build = self.brush_animator.build_brush_manifest(&layers_keyframes);
         let drag_build = self.drag_animator.build_drag_manifest(&layers_keyframes);
 
@@ -168,18 +168,20 @@ impl IAnimatorProtocol for AnimatorCapability {
             resolved_psd_path.as_ref(),
             None,
         )?;
-        let _ = self.manifest_writer.create_brush_manifest(
+        // Optional sidecars: `Ok(None)` means "no brush/drag layers, nothing
+        // to write"; real serialization/IO failures propagate.
+        self.manifest_writer.create_brush_manifest(
             &animator_manifest,
             output_path,
             resolved_psd_path.as_ref(),
             None,
-        );
-        let _ = self.manifest_writer.create_drag_manifest(
+        )?;
+        self.manifest_writer.create_drag_manifest(
             &animator_manifest,
             output_path,
             resolved_psd_path.as_ref(),
             None,
-        );
+        )?;
         Ok(camera_path)
     }
 }

@@ -54,13 +54,13 @@ impl IManifestWriterProtocol for RecordingWriter {
         _output_path: Option<&FilePath>,
         _psd_path: Option<&FilePath>,
         _run_timestamp: Option<&str>,
-    ) -> Result<FilePath, AnimatorDomainError> {
+    ) -> Result<Option<FilePath>, AnimatorDomainError> {
         let psd_label = _psd_path.map(|p| p.value.clone()).unwrap_or_default();
         self.calls.lock().expect("lock").push(format!(
             "write:brush total={} psd={psd_label}",
             manifest.total_frames,
         ));
-        Ok(FilePath::new("stub-brush-written.json".to_owned()))
+        Ok(Some(FilePath::new("stub-brush-written.json".to_owned())))
     }
 
     fn create_drag_manifest(
@@ -69,13 +69,13 @@ impl IManifestWriterProtocol for RecordingWriter {
         _output_path: Option<&FilePath>,
         _psd_path: Option<&FilePath>,
         _run_timestamp: Option<&str>,
-    ) -> Result<FilePath, AnimatorDomainError> {
+    ) -> Result<Option<FilePath>, AnimatorDomainError> {
         let psd_label = _psd_path.map(|p| p.value.clone()).unwrap_or_default();
         self.calls.lock().expect("lock").push(format!(
             "write:drag total={} psd={psd_label}",
             manifest.total_frames,
         ));
-        Ok(FilePath::new("stub-drag-written.json".to_owned()))
+        Ok(Some(FilePath::new("stub-drag-written.json".to_owned())))
     }
 }
 
@@ -216,6 +216,80 @@ fn seam_delegation_orchestrate_falls_back_to_manifest_psd_path() {
     let expected = dir.path().join("camera-manifest-out.json");
     assert_eq!(written.value, expected.to_string_lossy().into_owned());
     assert!(expected.exists());
+}
+
+/// Stub manifest writer whose brush sidecar write always fails (IO error
+/// stand-in), used to prove `orchestrate` propagates sidecar failures.
+struct FailingBrushWriter;
+
+impl IManifestWriterProtocol for FailingBrushWriter {
+    fn read_scripting_manifest(
+        &self,
+        file_path: FilePath,
+    ) -> Result<ScriptingManifest, AnimatorDomainError> {
+        psd_animator::ManifestWriter::new().read_scripting_manifest(file_path)
+    }
+
+    fn create_camera_manifest(
+        &self,
+        _manifest: &AnimatorManifestVO,
+        _output_path: Option<&FilePath>,
+        _psd_path: Option<&FilePath>,
+        _run_timestamp: Option<&str>,
+    ) -> Result<FilePath, AnimatorDomainError> {
+        Ok(FilePath::new("stub-camera-written.json".to_owned()))
+    }
+
+    fn create_brush_manifest(
+        &self,
+        _manifest: &AnimatorManifestVO,
+        _output_path: Option<&FilePath>,
+        _psd_path: Option<&FilePath>,
+        _run_timestamp: Option<&str>,
+    ) -> Result<Option<FilePath>, AnimatorDomainError> {
+        Err(AnimatorDomainError::from(
+            "stub brush sidecar write failure",
+        ))
+    }
+
+    fn create_drag_manifest(
+        &self,
+        _manifest: &AnimatorManifestVO,
+        _output_path: Option<&FilePath>,
+        _psd_path: Option<&FilePath>,
+        _run_timestamp: Option<&str>,
+    ) -> Result<Option<FilePath>, AnimatorDomainError> {
+        Ok(None)
+    }
+}
+
+/// Q4: a real sidecar write failure propagates out of `orchestrate` instead
+/// of being swallowed.
+#[test]
+fn seam_delegation_orchestrate_propagates_brush_sidecar_error() {
+    let manifest = none_layer_manifest(1, psd_shared::taxonomy_common_vo::AnimationTypeVO::None);
+    let dir = tempfile::tempdir().expect("tempdir");
+    let input = dir.path().join("scripting-manifest.json");
+    std::fs::write(&input, manifest.to_json().expect("serialize")).expect("write input");
+    let output = dir.path().join("out.json");
+    let cap = AnimatorCapability::new(
+        Arc::new(FailingBrushWriter),
+        Arc::new(StubDrag),
+        Arc::new(StubBrush),
+        Arc::new(CapabilitiesCameraProjection),
+    );
+    let err = cap
+        .orchestrate(
+            FilePath::from(input),
+            Some(&FilePath::from(output)),
+            None,
+            None,
+        )
+        .expect_err("brush sidecar write failure must propagate");
+    assert!(
+        err.to_string().contains("stub brush sidecar write failure"),
+        "unexpected error text: {err}"
+    );
 }
 
 /// Shared sink for progress callbacks, which are plain `fn` pointers.
