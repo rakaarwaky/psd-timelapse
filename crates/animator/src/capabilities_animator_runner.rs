@@ -26,8 +26,8 @@ use crate::contract_animator_protocol::{
 };
 use crate::taxonomy_animator_error::AnimatorDomainError;
 use crate::taxonomy_animator_vo::{
-    AnimatorLayerManifestVO, AnimatorManifestVO, BrushKeyframeVO, DragKeyframeVO, FrameNumber,
-    FrameRangeVO, MotionKeyframeVO, SourceDirectionVO,
+    AnimatorBuildResult, AnimatorLayerManifestVO, AnimatorManifestVO, BrushKeyframeVO,
+    DragKeyframeVO, FrameNumber, FrameRangeVO, MotionKeyframeVO, SourceDirectionVO,
 };
 use crate::utility_animator_clip_warning::warn_clip_clamped;
 use crate::utility_animator_timeline::compute_reveal_frame_range;
@@ -56,7 +56,7 @@ impl IAnimatorProtocol for AnimatorCapability {
         &self,
         manifest: &ScriptingManifest,
         progress_callback: Option<&ProgressCallback>,
-    ) -> Result<AnimatorManifestVO, AnimatorDomainError> {
+    ) -> Result<AnimatorBuildResult, AnimatorDomainError> {
         // Per-layer keyframes: the runner's own concern.
         let mut layers_keyframes: HashMap<String, AnimatorLayerManifestVO> = HashMap::new();
         for (index, layer) in manifest.layers.iter().enumerate() {
@@ -135,18 +135,17 @@ impl IAnimatorProtocol for AnimatorCapability {
         let brush_build = self.brush_animator.build_brush_manifest(&layers_keyframes);
         let drag_build = self.drag_animator.build_drag_manifest(&layers_keyframes);
 
-        Ok(AnimatorManifestVO::new(
-            manifest.total_frames,
-            manifest.fps,
-            manifest.duration_seconds,
-            layers_keyframes,
-        )
-        .with_camera(Some(camera_build.framing))
-        .with_camera_transform_keyframes(Some(camera_build.camera_transform_keyframes))
-        .with_camera_timeline(Some(camera_build.camera_timeline))
-        .with_camera_three_d_layers(camera_build.three_d_layers)
-        .with_brush_manifest_build(brush_build)
-        .with_drag_manifest_build(drag_build))
+        Ok(AnimatorBuildResult::new(
+            AnimatorManifestVO::new(
+                manifest.total_frames,
+                manifest.fps,
+                manifest.duration_seconds,
+                layers_keyframes,
+            ),
+            camera_build,
+            brush_build,
+            drag_build,
+        ))
     }
 
     fn orchestrate(
@@ -157,13 +156,15 @@ impl IAnimatorProtocol for AnimatorCapability {
         progress_callback: Option<&ProgressCallback>,
     ) -> Result<FilePath, AnimatorDomainError> {
         let scripting_manifest = self.read_scripting_manifest(manifest_path)?;
-        let animator_manifest = self.calculate_timeline(&scripting_manifest, progress_callback)?;
+        let build = self.calculate_timeline(&scripting_manifest, progress_callback)?;
         let resolved_psd_path: Option<FilePath> = psd_path
             .cloned()
             .or_else(|| scripting_manifest.psd_path.clone().map(FilePath::new));
-        // Sidecar manifests for camera, brush, and drag paths.
+        // Sidecar manifests for camera, brush, and drag paths. The camera build
+        // is non-optional, so the writer can never be missing keyframes.
         let camera_path = self.manifest_writer.create_camera_manifest(
-            &animator_manifest,
+            &build.manifest,
+            &build.camera,
             output_path,
             resolved_psd_path.as_ref(),
             None,
@@ -171,13 +172,15 @@ impl IAnimatorProtocol for AnimatorCapability {
         // Optional sidecars: `Ok(None)` means "no brush/drag layers, nothing
         // to write"; real serialization/IO failures propagate.
         self.manifest_writer.create_brush_manifest(
-            &animator_manifest,
+            &build.manifest,
+            build.brush.as_ref(),
             output_path,
             resolved_psd_path.as_ref(),
             None,
         )?;
         self.manifest_writer.create_drag_manifest(
-            &animator_manifest,
+            &build.manifest,
+            build.drag.as_ref(),
             output_path,
             resolved_psd_path.as_ref(),
             None,

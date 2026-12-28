@@ -36,6 +36,7 @@ impl IManifestWriterProtocol for RecordingWriter {
     fn create_camera_manifest(
         &self,
         manifest: &AnimatorManifestVO,
+        _camera: &psd_animator::CameraManifestBuildVO,
         _output_path: Option<&FilePath>,
         _psd_path: Option<&FilePath>,
         _run_timestamp: Option<&str>,
@@ -51,6 +52,7 @@ impl IManifestWriterProtocol for RecordingWriter {
     fn create_brush_manifest(
         &self,
         manifest: &AnimatorManifestVO,
+        _brush: Option<&psd_animator::BrushManifestBuildVO>,
         _output_path: Option<&FilePath>,
         _psd_path: Option<&FilePath>,
         _run_timestamp: Option<&str>,
@@ -66,6 +68,7 @@ impl IManifestWriterProtocol for RecordingWriter {
     fn create_drag_manifest(
         &self,
         manifest: &AnimatorManifestVO,
+        _drag: Option<&psd_animator::DragManifestBuildVO>,
         _output_path: Option<&FilePath>,
         _psd_path: Option<&FilePath>,
         _run_timestamp: Option<&str>,
@@ -176,14 +179,18 @@ fn seam_delegation_builds_orchestrator_and_orchestrates() {
     // `calculate_timeline` delegates to the injected brush/drag protocols,
     // and sidecar writes delegate to the injected writer.
     let manifest = none_layer_manifest(3, psd_shared::taxonomy_common_vo::AnimationTypeVO::None);
-    let animator_manifest = orchestrator
+    let build = orchestrator
         .calculate_timeline(&manifest)
         .expect("calculate_timeline");
-    assert_eq!(animator_manifest.layers.len(), 3);
+    assert_eq!(build.manifest.layers.len(), 3);
+    // No brush/drag layers: the optional sidecar builds are absent and the
+    // writer treats that as a no-op write.
+    assert!(build.brush.is_none());
+    assert!(build.drag.is_none());
 
     let psd = FilePath::new("in.psd".to_owned());
     let written = writer
-        .create_camera_manifest(&animator_manifest, None, Some(&psd), None)
+        .create_camera_manifest(&build.manifest, &build.camera, None, Some(&psd), None)
         .expect("create_camera_manifest");
     assert_eq!(written.value, "stub-camera-written.json");
     let calls = writer.calls.lock().expect("lock");
@@ -233,6 +240,7 @@ impl IManifestWriterProtocol for FailingBrushWriter {
     fn create_camera_manifest(
         &self,
         _manifest: &AnimatorManifestVO,
+        _camera: &psd_animator::CameraManifestBuildVO,
         _output_path: Option<&FilePath>,
         _psd_path: Option<&FilePath>,
         _run_timestamp: Option<&str>,
@@ -243,6 +251,7 @@ impl IManifestWriterProtocol for FailingBrushWriter {
     fn create_brush_manifest(
         &self,
         _manifest: &AnimatorManifestVO,
+        _brush: Option<&psd_animator::BrushManifestBuildVO>,
         _output_path: Option<&FilePath>,
         _psd_path: Option<&FilePath>,
         _run_timestamp: Option<&str>,
@@ -255,6 +264,7 @@ impl IManifestWriterProtocol for FailingBrushWriter {
     fn create_drag_manifest(
         &self,
         _manifest: &AnimatorManifestVO,
+        _drag: Option<&psd_animator::DragManifestBuildVO>,
         _output_path: Option<&FilePath>,
         _psd_path: Option<&FilePath>,
         _run_timestamp: Option<&str>,

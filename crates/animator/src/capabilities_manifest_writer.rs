@@ -22,8 +22,8 @@ use crate::contract_animator_protocol::IManifestWriterProtocol;
 use crate::taxonomy_animator_camera_vo::{CameraTimeline, CameraTransformKeyframe};
 use crate::taxonomy_animator_error::{AnimatorDomainError, AnimatorManifestError};
 use crate::taxonomy_animator_vo::{
-    AnimatorManifestVO, CameraManifestKeyframeVO, CameraManifestPositionVO, CameraManifestVO,
-    SimpleLayerVO,
+    AnimatorManifestVO, BrushManifestBuildVO, CameraManifestBuildVO, CameraManifestKeyframeVO,
+    CameraManifestPositionVO, CameraManifestVO, DragManifestBuildVO, SimpleLayerVO,
 };
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
@@ -76,22 +76,12 @@ impl IManifestWriterProtocol for ManifestWriter {
 
     fn create_camera_manifest(
         &self,
-        manifest: &AnimatorManifestVO,
+        _manifest: &AnimatorManifestVO,
+        camera: &CameraManifestBuildVO,
         output_path: Option<&FilePath>,
         psd_path: Option<&FilePath>,
         run_timestamp: Option<&str>,
     ) -> Result<FilePath, AnimatorDomainError> {
-        let transforms = manifest
-            .camera_transform_keyframes
-            .as_ref()
-            .ok_or_else(|| {
-                AnimatorDomainError::from(AnimatorManifestError::new(
-                    "animator manifest carries no camera transform keyframes",
-                ))
-            })?;
-        // Use the authoritative 3D-layer whitelist produced by the camera
-        // projection capability (see `three_d_layer_names`), carried on the
-        // manifest by the runner — no scattered recomputation here.
         let psd_value: Option<String> = psd_path.map(|p| p.value.clone());
         let file_path = Self::resolve_sub_manifest_output_file(
             output_path,
@@ -100,25 +90,26 @@ impl IManifestWriterProtocol for ManifestWriter {
             "camera-manifest",
         );
         let json = Self::camera_manifest_json(
-            transforms,
-            &manifest.camera_three_d_layers,
-            manifest.camera_timeline.as_ref(),
+            &camera.camera_transform_keyframes,
+            &camera.three_d_layers,
+            Some(&camera.camera_timeline),
         )?;
         Self::write_sub_manifest(&file_path, &json, "camera")
     }
 
     fn create_brush_manifest(
         &self,
-        manifest: &AnimatorManifestVO,
+        _manifest: &AnimatorManifestVO,
+        brush: Option<&BrushManifestBuildVO>,
         output_path: Option<&FilePath>,
         psd_path: Option<&FilePath>,
         run_timestamp: Option<&str>,
     ) -> Result<Option<FilePath>, AnimatorDomainError> {
         // The brush path capability owns the end-to-end brush-manifest build
         // (`build_brush_manifest`); the writer just serialises the pre-built
-        // entries it carried on the manifest. No build means no brush layers:
-        // nothing to write (`Ok(None)`), distinct from a real IO failure.
-        let Some(build) = manifest.brush_manifest_build.as_ref() else {
+        // entries. No build means no brush layers: nothing to write (`Ok(None)`),
+        // distinct from a real IO failure.
+        let Some(build) = brush else {
             return Ok(None);
         };
         let psd_value: Option<String> = psd_path.map(|p| p.value.clone());
@@ -134,16 +125,17 @@ impl IManifestWriterProtocol for ManifestWriter {
 
     fn create_drag_manifest(
         &self,
-        manifest: &AnimatorManifestVO,
+        _manifest: &AnimatorManifestVO,
+        drag: Option<&DragManifestBuildVO>,
         output_path: Option<&FilePath>,
         psd_path: Option<&FilePath>,
         run_timestamp: Option<&str>,
     ) -> Result<Option<FilePath>, AnimatorDomainError> {
         // The drag path capability owns the end-to-end drag-manifest build
         // (`build_drag_manifest`); the writer just serialises the pre-built
-        // entries it carried on the manifest. No build means no drag layers:
-        // nothing to write (`Ok(None)`), distinct from a real IO failure.
-        let Some(build) = manifest.drag_manifest_build.as_ref() else {
+        // entries. No build means no drag layers: nothing to write (`Ok(None)`),
+        // distinct from a real IO failure.
+        let Some(build) = drag else {
             return Ok(None);
         };
         let psd_value: Option<String> = psd_path.map(|p| p.value.clone());

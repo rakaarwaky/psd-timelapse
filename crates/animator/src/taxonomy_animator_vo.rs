@@ -248,6 +248,10 @@ impl AnimatorLayerManifestVO {
 }
 
 /// Root manifest combining overall animation configurations and layers.
+///
+/// Carries only the serialisable animator-manifest contract. The in-memory
+/// camera/brush/drag build payloads live on [`AnimatorBuildResult`] so they
+/// can never be missing at sidecar-write time.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AnimatorManifestVO {
@@ -255,38 +259,6 @@ pub struct AnimatorManifestVO {
     pub fps: f64,
     pub duration_seconds: f64,
     pub layers: HashMap<String, AnimatorLayerManifestVO>,
-    /// Camera framing geometry used to compute the track.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub camera_framing_config: Option<crate::taxonomy_animator_canvas_vo::CameraFramingConfig>,
-    /// Per-frame camera transform keyframes (position, rotation, zoom) for
-    /// writing the standalone camera-manifest.json. Kept in memory for the
-    /// writer; not part of the animator-manifest.json contract.
-    #[serde(default, skip_serializing)]
-    pub camera_transform_keyframes:
-        Option<Vec<crate::taxonomy_animator_camera_vo::CameraTransformKeyframe>>,
-    /// Full `CameraTimeline` (5 phases + animated ranges) written to the
-    /// standalone camera-manifest.json alongside the flat keyframe list,
-    /// making the document human/AI-readable.
-    #[serde(default, skip_serializing)]
-    pub camera_timeline: Option<crate::taxonomy_animator_camera_vo::CameraTimeline>,
-    /// Authoritative 3D-layer whitelist (layer names that MUST have `threeD` +
-    /// `motionBlur` enabled in EffectCraft). Owned by the camera projection
-    /// capability; carried to the writer so `camera-manifest.json` can emit
-    /// `three_d_layers` without recomputing the set.
-    #[serde(default, skip_serializing)]
-    pub camera_three_d_layers: Vec<String>,
-    /// Pre-built brush-manifest payload owned by the brush path capability
-    /// (`IAnimateBrushProtocol::build_brush_manifest`). Carried to the writer
-    /// so `brush-manifest.json` can be serialised without re-collecting the
-    /// per-layer entries from `layers`.
-    #[serde(default, skip_serializing)]
-    pub brush_manifest_build: Option<crate::taxonomy_animator_vo::BrushManifestBuildVO>,
-    /// Pre-built drag-manifest payload owned by the drag path capability
-    /// (`IDragPathGeneratorProtocol::build_drag_manifest`). Carried to the
-    /// writer so `drag-manifest.json` can be serialised without re-collecting
-    /// the per-layer entries from `layers`.
-    #[serde(default, skip_serializing)]
-    pub drag_manifest_build: Option<crate::taxonomy_animator_vo::DragManifestBuildVO>,
 }
 
 impl AnimatorManifestVO {
@@ -302,82 +274,6 @@ impl AnimatorManifestVO {
             fps,
             duration_seconds,
             layers,
-            camera_framing_config: None,
-            camera_transform_keyframes: None,
-            camera_timeline: None,
-            camera_three_d_layers: Vec::new(),
-            brush_manifest_build: None,
-            drag_manifest_build: None,
-        }
-    }
-
-    /// Populate the camera fields with the values computed by the animator
-    /// runner. All fields are set to `None` by [`new`]; this builder makes
-    /// them explicit at the call site.
-    #[must_use]
-    pub fn with_camera(
-        self,
-        camera_framing_config: Option<crate::taxonomy_animator_canvas_vo::CameraFramingConfig>,
-    ) -> Self {
-        Self {
-            camera_framing_config,
-            ..self
-        }
-    }
-
-    /// Set the per-frame camera transform keyframes written to the
-    /// standalone camera manifest.
-    #[must_use]
-    pub fn with_camera_transform_keyframes(
-        self,
-        keyframes: Option<Vec<crate::taxonomy_animator_camera_vo::CameraTransformKeyframe>>,
-    ) -> Self {
-        Self {
-            camera_transform_keyframes: keyframes,
-            ..self
-        }
-    }
-
-    /// Set the full `CameraTimeline` (phases + animated ranges) written to
-    /// the standalone camera manifest alongside the flat keyframe list.
-    #[must_use]
-    pub fn with_camera_timeline(
-        self,
-        timeline: Option<crate::taxonomy_animator_camera_vo::CameraTimeline>,
-    ) -> Self {
-        Self {
-            camera_timeline: timeline,
-            ..self
-        }
-    }
-
-    /// Set the authoritative 3D-layer whitelist produced by the camera
-    /// projection capability.
-    #[must_use]
-    pub fn with_camera_three_d_layers(self, three_d_layers: Vec<String>) -> Self {
-        Self {
-            camera_three_d_layers: three_d_layers,
-            ..self
-        }
-    }
-
-    /// Set the pre-built brush-manifest payload produced by the brush path
-    /// capability (`build_brush_manifest`).
-    #[must_use]
-    pub fn with_brush_manifest_build(self, build: Option<BrushManifestBuildVO>) -> Self {
-        Self {
-            brush_manifest_build: build,
-            ..self
-        }
-    }
-
-    /// Set the pre-built drag-manifest payload produced by the drag path
-    /// capability (`build_drag_manifest`).
-    #[must_use]
-    pub fn with_drag_manifest_build(self, build: Option<DragManifestBuildVO>) -> Self {
-        Self {
-            drag_manifest_build: build,
-            ..self
         }
     }
 
@@ -391,13 +287,44 @@ impl AnimatorManifestVO {
     }
 }
 
+/// Result of `calculate_timeline`: the serialisable animator manifest plus the
+/// build payloads owned by the camera, brush, and drag capabilities.
+///
+/// The camera build is non-optional because every timeline produces one; the
+/// brush/drag builds are `None` when there is nothing to write (the writer
+/// treats that as a no-op, `Ok(None)`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct AnimatorBuildResult {
+    pub manifest: AnimatorManifestVO,
+    pub camera: CameraManifestBuildVO,
+    pub brush: Option<BrushManifestBuildVO>,
+    pub drag: Option<DragManifestBuildVO>,
+}
+
+impl AnimatorBuildResult {
+    #[must_use]
+    pub fn new(
+        manifest: AnimatorManifestVO,
+        camera: CameraManifestBuildVO,
+        brush: Option<BrushManifestBuildVO>,
+        drag: Option<DragManifestBuildVO>,
+    ) -> Self {
+        Self {
+            manifest,
+            camera,
+            brush,
+            drag,
+        }
+    }
+}
+
 /// End-to-end camera-manifest build result owned by the camera projection
 /// capability. Carries every piece the manifest writer needs to serialise
 /// `camera-manifest.json`: framing geometry, sparse keyframes, the full
 /// `CameraTimeline`, and the authoritative 3D-layer whitelist.
 ///
-/// Produced by `ICameraProjectionProtocol::build_camera_manifest`; consumed by
-/// `AnimatorManifestVO` (in-memory) and `IManifestWriterProtocol`
+/// Produced by `ICameraProjectionProtocol::build_camera_manifest`; carried on
+/// [`AnimatorBuildResult`] and consumed by `IManifestWriterProtocol`
 /// (serialisation). The runner stays agnostic to how these are computed.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CameraManifestBuildVO {
@@ -423,8 +350,8 @@ pub struct CameraManifestBuildVO {
 /// layer name, where each value is a [`SimpleLayerVO`] holding the layer's
 /// animation type, source direction and the sparse keyframe list.
 ///
-/// Produced by `IAnimateBrushProtocol::build_brush_manifest`; consumed by
-/// `AnimatorManifestVO` (in-memory) and `IManifestWriterProtocol`
+/// Produced by `IAnimateBrushProtocol::build_brush_manifest`; carried on
+/// [`AnimatorBuildResult`] and consumed by `IManifestWriterProtocol`
 /// (serialisation). The runner stays agnostic to how the entries are built.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BrushManifestBuildVO {
@@ -440,8 +367,8 @@ pub struct BrushManifestBuildVO {
 /// layer name, where each value is a [`SimpleLayerVO`] holding the layer's
 /// animation type, source direction and the sparse keyframe list.
 ///
-/// Produced by `IDragPathGeneratorProtocol::build_drag_manifest`; consumed
-/// by `AnimatorManifestVO` (in-memory) and `IManifestWriterProtocol`
+/// Produced by `IDragPathGeneratorProtocol::build_drag_manifest`; carried on
+/// [`AnimatorBuildResult`] and consumed by `IManifestWriterProtocol`
 /// (serialisation). The runner stays agnostic to how the entries are built.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DragManifestBuildVO {

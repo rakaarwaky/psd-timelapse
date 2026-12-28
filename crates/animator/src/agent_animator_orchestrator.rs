@@ -20,7 +20,7 @@ use crate::contract_animator_protocol::{
 use crate::taxonomy_animator_error::{AnimatorDomainError, AnimatorError};
 use crate::taxonomy_animator_request::{AnimatorOperationVO, AnimatorRequestVO};
 use crate::taxonomy_animator_response::AnimatorResponseVO;
-use crate::taxonomy_animator_vo::AnimatorManifestVO;
+use crate::taxonomy_animator_vo::AnimatorBuildResult;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────
 
@@ -62,13 +62,13 @@ impl AnimatorAggregate for AnimatorOrchestrator {
                         "calculate_timeline requires scripting_manifest",
                     ))
                 })?;
-                let timeline_value = self.calculate_timeline_with_progress(
+                let build = self.calculate_timeline_with_progress(
                     &manifest,
                     request.progress_callback.as_ref(),
                 )?;
                 Ok(
                     AnimatorResponseVO::new(AnimatorOperationVO::CalculateTimeline)
-                        .with_animator_manifest(timeline_value),
+                        .with_animator_manifest(build.manifest),
                 )
             }
             AnimatorOperationVO::Orchestrate => {
@@ -117,7 +117,7 @@ impl AnimatorOrchestrator {
     pub fn calculate_timeline(
         &self,
         manifest: &ScriptingManifest,
-    ) -> Result<AnimatorManifestVO, AnimatorDomainError> {
+    ) -> Result<AnimatorBuildResult, AnimatorDomainError> {
         self.calculate_timeline_with_progress(manifest, None)
     }
 
@@ -126,7 +126,7 @@ impl AnimatorOrchestrator {
         &self,
         manifest: &ScriptingManifest,
         progress_callback: Option<&ProgressCallback>,
-    ) -> Result<AnimatorManifestVO, AnimatorDomainError> {
+    ) -> Result<AnimatorBuildResult, AnimatorDomainError> {
         self.capability
             .calculate_timeline(manifest, progress_callback)
     }
