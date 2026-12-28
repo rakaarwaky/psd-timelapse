@@ -81,8 +81,9 @@ pub struct CompositorCapability {
     /// over stdio, requires `effectcraft-cli` on PATH); `Fake` is the
     /// in-memory test transport selected explicitly via
     /// `EffectcraftSession::with_fake_transport()`.
-    /// Deviates from plan d77e51ff "No mutex" — protocol method is &self;
-    /// remove only when the signature can become &mut (post-PR8).
+    /// A `Mutex` (not an interior-mutability-free design) is required
+    /// because the protocol method is `&self`; drop the mutex when the
+    /// protocol can take `&mut self`.
     session: Mutex<crate::EffectcraftSession>,
     state: Mutex<CompositorRunState>,
 }
@@ -143,7 +144,7 @@ impl CompositorCapability {
     }
 
     /// Attach the persistent EffectCraft session owned by the composition
-    /// root (plan `d77e51ff` § Container wiring). The session is
+    /// root. The session is
     /// unconnected here; `execute_preparation` connects and closes it per
     /// run when the resolved transport is persistent.
     pub fn with_session(self, session: crate::EffectcraftSession) -> Self {
