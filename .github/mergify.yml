@@ -18,6 +18,7 @@ defaults:
     merge_conditions:
       # One check-success per CI check that must pass before merge.
       - check-success = lint
+      - check-success = rust
       - check-success = test
 
 merge_queue:
