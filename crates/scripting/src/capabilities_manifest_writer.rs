@@ -1,13 +1,10 @@
 //! Manifest writer capability: builds and persists `ScriptingManifest` JSON artifacts.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
-use psd_shared::taxonomy_common_constant::SCRIPTING_MANIFEST_FILE;
 use psd_shared::taxonomy_common_vo::{AnimationTypeVO, FilePath, FrameRate};
 use psd_shared::taxonomy_path_vo::ManifestPathVO;
-use psd_shared::taxonomy_xdg_paths_vo::XDGPaths;
-use psd_shared::utility_common_filesystem::manifest_timestamp;
+use psd_shared::utility_common_filesystem::{resolve_manifest_output, write_json_artifact};
 
 use crate::contract_scripting_protocol::IManifestWriterProtocol;
 use crate::taxonomy_scripting_constant::DEFAULT_FPS;
@@ -73,24 +70,25 @@ impl IManifestWriterProtocol for CapabilitiesManifestWriter {
         psd_path: Option<&str>,
     ) -> Result<FilePath, ScriptingError> {
         let file_path = Self::resolve_output_file(output_path, psd_path);
-        if let Some(parent) = file_path.parent().filter(|p| !p.as_os_str().is_empty()) {
-            fs::create_dir_all(parent).map_err(|error| {
-                ScriptingError::scripting_manifest(format!(
-                    "failed to create manifest directory '{}': {error}",
-                    parent.display()
-                ))
-            })?;
-        }
         let json = manifest.to_json().map_err(|error| {
             ScriptingError::scripting_manifest(format!(
                 "failed to serialize scripting manifest: {error}"
             ))
         })?;
-        fs::write(&file_path, json).map_err(|error| {
-            ScriptingError::scripting_manifest(format!(
-                "failed to write scripting manifest '{}': {error}",
-                file_path.display()
-            ))
+        write_json_artifact(&file_path, &json).map_err(|(stage, error)| {
+            let message = if stage == "create_dir" {
+                let parent = file_path.parent().unwrap_or_else(|| Path::new(""));
+                format!(
+                    "failed to create manifest directory '{}': {error}",
+                    parent.display()
+                )
+            } else {
+                format!(
+                    "failed to write scripting manifest '{}': {error}",
+                    file_path.display()
+                )
+            };
+            ScriptingError::scripting_manifest(message)
         })?;
         Ok(FilePath::from(file_path))
     }
@@ -240,27 +238,11 @@ impl CapabilitiesManifestWriter {
             .filter(|value| !value.is_empty())
             .and_then(|psd| Path::new(psd).file_stem().and_then(|s| s.to_str()));
 
-        let Some(path_vo) = output_path else {
-            if let Some(stem) = file_stem {
-                return XDGPaths::psd_output_dir(stem, None)
-                    .join("manifest")
-                    .join(SCRIPTING_MANIFEST_FILE);
-            }
-            return XDGPaths::manifest_dir()
-                .join(format!("scripting-manifest-{}.json", manifest_timestamp()));
-        };
-
-        let path = Path::new(&path_vo.value);
-        let is_dir = path.is_dir()
-            || path_vo.value.ends_with('/')
-            || path_vo.value.ends_with(std::path::MAIN_SEPARATOR);
-        if is_dir {
-            let filename = match file_stem {
-                Some(stem) => format!("scripting-manifest-{stem}.json"),
-                None => format!("scripting-manifest-{}.json", manifest_timestamp()),
-            };
-            return path.join(filename);
-        }
-        path.to_path_buf()
+        resolve_manifest_output(
+            "scripting-manifest",
+            output_path.map(|path_vo| path_vo.value.as_str()),
+            file_stem,
+            None,
+        )
     }
 }

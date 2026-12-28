@@ -9,12 +9,14 @@
 //! sidecar format and has a single consumer (this capability).
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use psd_scripting::ScriptingManifest;
 use psd_shared::taxonomy_common_vo::FilePath;
-use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
-use psd_shared::taxonomy_xdg_paths_vo::XDGPaths;
+use psd_shared::taxonomy_path_vo::PsdFilePathVO;
+use psd_shared::utility_common_filesystem::{
+    is_directory_output, resolve_manifest_output, write_json_artifact,
+};
 
 use crate::contract_animator_protocol::IManifestWriterProtocol;
 use crate::taxonomy_animator_camera_vo::{CameraTimeline, CameraTransformKeyframe};
@@ -261,67 +263,46 @@ impl ManifestWriter {
                 .map(str::to_owned)
         });
 
-        let Some(out) = output_path.filter(|p| !p.value.is_empty()) else {
-            if let Some(s) = psd_stem {
-                return XDGPaths::psd_output_dir(&s, run_timestamp)
-                    .join("manifest")
-                    .join(format!("{stem}.json"));
-            }
-            let timestamp_owned = run_timestamp
-                .map(str::to_owned)
-                .unwrap_or_else(psd_shared::utility_common_filesystem::manifest_timestamp);
-            return XDGPaths::manifest_dir().join(format!("{stem}-{timestamp_owned}.json"));
-        };
-
-        let manifest_path = ManifestPathVO::new(out.value.as_str());
-        let path = manifest_path.as_ref();
-        let is_dir = path.is_dir()
-            || out.value.ends_with('/')
-            || out.value.ends_with(std::path::MAIN_SEPARATOR);
-        if is_dir {
-            let filename = match psd_stem {
-                Some(s) => format!("{stem}-{s}.json"),
-                None => {
-                    let ts = run_timestamp
-                        .map(str::to_owned)
-                        .unwrap_or_else(psd_shared::utility_common_filesystem::manifest_timestamp);
-                    format!("{stem}-{ts}.json")
-                }
-            };
-            return path.join(filename);
-        }
-        let mut sub_path = path.to_path_buf();
-        if let Some(file_stem) = sub_path.file_stem().and_then(|s| s.to_str()) {
+        let out_value = output_path
+            .filter(|p| !p.value.is_empty())
+            .map(|p| p.value.as_str());
+        let mut resolved =
+            resolve_manifest_output(stem, out_value, psd_stem.as_deref(), run_timestamp);
+        if let Some(out) = out_value
+            && !is_directory_output(out)
+            && let Some(file_stem) = resolved.file_stem().and_then(|s| s.to_str())
+        {
             if file_stem.starts_with("animator-manifest") {
                 let renamed = format!("{}.json", file_stem.replacen("animator-manifest", stem, 1));
-                sub_path.set_file_name(renamed);
+                resolved.set_file_name(renamed);
             } else {
-                sub_path.set_file_name(format!("{stem}-{file_stem}.json"));
+                resolved.set_file_name(format!("{stem}-{file_stem}.json"));
             }
         }
-        sub_path
+        resolved
     }
 
     /// Write a sub-manifest file, creating parent directories as needed.
     fn write_sub_manifest(
-        file_path: &PathBuf,
+        file_path: &Path,
         json: &str,
         stem: &str,
     ) -> Result<FilePath, AnimatorDomainError> {
-        if let Some(parent) = file_path.parent().filter(|p| !p.as_os_str().is_empty()) {
-            fs::create_dir_all(parent).map_err(|error| {
-                AnimatorDomainError::from(AnimatorManifestError::new(format!(
+        write_json_artifact(file_path, json).map_err(|(stage, error)| {
+            let message = if stage == "create_dir" {
+                let parent = file_path.parent().unwrap_or_else(|| Path::new(""));
+                format!(
                     "failed to create {stem} manifest directory '{}': {error}",
                     parent.display()
-                )))
-            })?;
-        }
-        fs::write(file_path, json).map_err(|error| {
-            AnimatorDomainError::from(AnimatorManifestError::new(format!(
-                "failed to write {stem} manifest '{}': {error}",
-                file_path.display()
-            )))
+                )
+            } else {
+                format!(
+                    "failed to write {stem} manifest '{}': {error}",
+                    file_path.display()
+                )
+            };
+            AnimatorDomainError::from(AnimatorManifestError::new(message))
         })?;
-        Ok(FilePath::from(file_path.clone()))
+        Ok(FilePath::from(file_path.to_path_buf()))
     }
 }

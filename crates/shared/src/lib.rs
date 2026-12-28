@@ -45,5 +45,8 @@ pub use taxonomy_pipeline_state_error::{PipelineCancelledError, PipelineStateErr
 pub use taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage, PsdToMp4Config};
 pub use taxonomy_xdg_paths_vo::XDGPaths;
 pub use utility_common_canvas::fit_canvas;
-pub use utility_common_filesystem::{MANIFEST_TIMESTAMP_FORMAT, manifest_timestamp};
+pub use utility_common_filesystem::{
+    MANIFEST_TIMESTAMP_FORMAT, is_directory_output, manifest_timestamp, resolve_manifest_output,
+    write_json_artifact,
+};
 pub use utility_common_layer_name::is_fx_layer;
