@@ -370,8 +370,11 @@ impl psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSession
                 ),
             );
         }
-        if command == "layer.newCamera" {
+        if command == "layer.newCamera" || command == "layer.newNull" {
             return Ok(match self.camera_id {
+                Some(id) if command == "layer.newNull" => {
+                    serde_json::json!({"result": {"id": id + 1}})
+                }
                 Some(id) => serde_json::json!({"result": {"id": id}}),
                 None => serde_json::json!({"result": {}}),
             });
@@ -440,7 +443,7 @@ impl psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSession
 }
 
 #[test]
-fn camera_capability_maps_coordinates_and_zoom() {
+fn camera_capability_applies_null_position_only() {
     use psd_compositor::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera;
     use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftCameraProtocol;
     use serde_json::{Value, json};
@@ -453,23 +456,18 @@ fn camera_capability_maps_coordinates_and_zoom() {
             "camera_keyframes": [
                 {
                     "frame": 0,
-                    "camera_position": {"x": 10.0, "y": -20.0, "z": 500.0},
-                    "camera_pointofinterest": {"x": 0.0, "y": 5.0, "z": -100.0},
-                    "camera_zoom": 1.2
+                    "position": {"x": 10.0, "y": -20.0, "z": -500.0}
                 },
                 {
                     "frame": 30,
-                    "camera_position": {"x": 0.0, "y": 0.0, "z": -500.0},
-                    "camera_orientation": {},
-                    "camera_zoom": 0.0
+                    "position": {"x": 0.0, "y": 0.0, "z": -500.0}
                 },
                 {
-                    "frame": 60,
-                    "camera_zoom": 11.0
+                    "frame": 60
                 },
                 {
                     "frame": 90,
-                    "camera_zoom": 0.05
+                    "position": {"x": 5.0, "y": 5.0, "z": 0.0}
                 }
             ]
         }))
@@ -481,9 +479,62 @@ fn camera_capability_maps_coordinates_and_zoom() {
     let applied = CapabilitiesCompositorEffectcraftCamera::new()
         .apply_camera_keyframes_from_manifest_session(&mut session, &manifest_path, 30.0)
         .expect("camera manifest");
-    // One keyframe per property present: 2 pos + 1 poi + 1 orient + 4 zoom = 8.
-    assert_eq!(applied, 8);
+    // Only entries carrying a `position` produce a keyframe: 3 of 4.
+    assert_eq!(applied, 3);
 
+    // The capability creates a 3D null, creates the camera, and links
+    // the camera to the null via layer.setParent.
+    let commands: Vec<&str> = session.calls.iter().map(|(c, _)| c.as_str()).collect();
+    assert!(
+        commands.contains(&"layer.newNull"),
+        "commands: {commands:?}"
+    );
+    assert!(
+        commands.contains(&"layer.newCamera"),
+        "commands: {commands:?}"
+    );
+    assert!(
+        commands.contains(&"layer.setParent"),
+        "commands: {commands:?}"
+    );
+    let null_call = session
+        .calls
+        .iter()
+        .find(|(c, _)| c == "layer.newNull")
+        .expect("layer.newNull call");
+    assert_eq!(
+        null_call.1.get("name"),
+        Some(&json!("Camera Null")),
+        "null name param"
+    );
+    let link_call = session
+        .calls
+        .iter()
+        .find(|(c, _)| c == "layer.setParent")
+        .expect("layer.setParent call");
+    assert_eq!(
+        link_call.1.get("layers"),
+        Some(&json!([7])),
+        "link layers must be the camera id (7)"
+    );
+    assert_eq!(
+        link_call.1.get("parent"),
+        Some(&json!(8)),
+        "link parent must be the null id (8)"
+    );
+
+    let timing = session
+        .calls
+        .iter()
+        .find(|(cmd, _)| cmd == "layer.timing")
+        .expect("camera preroll");
+    assert_eq!(timing.1, json!({"layers": [7], "in": -1.0 / 30.0}));
+    assert!(session.calls.iter().any(|(cmd, params)| {
+        cmd == "prop.set"
+            && *params == json!({"layer": 7, "path": "cameraOptions/zoom", "value": 3000.0})
+    }));
+
+    // Position keyframes are applied to the null layer only.
     let find = |path: &str| {
         session
             .calls
@@ -495,42 +546,49 @@ fn camera_capability_maps_coordinates_and_zoom() {
     };
 
     let pos_calls = find("transform/position");
-    assert_eq!(pos_calls.len(), 2);
+    assert_eq!(pos_calls.len(), 3);
+    assert_eq!(pos_calls[0].1.get("layer"), Some(&json!(8)));
     assert_eq!(pos_calls[0].1.get("time"), Some(&json!(0.0)));
     assert_eq!(
         pos_calls[0].1.get("value"),
         Some(&json!([550.0, 940.0, -500.0]))
     );
-    // Frame 30: negative z=-500 → +500 (plain negation, not negation+abs).
+    // Frame 30: z=-500 passes through unchanged (no negation).
     assert_eq!(pos_calls[1].1.get("time"), Some(&json!(1.0)));
     assert_eq!(
         pos_calls[1].1.get("value"),
-        Some(&json!([540.0, 960.0, 500.0]))
+        Some(&json!([540.0, 960.0, -500.0]))
     );
-
-    let poi_calls = find("transform/poi");
-    assert_eq!(poi_calls.len(), 1);
+    assert_eq!(pos_calls[2].1.get("time"), Some(&json!(3.0)));
     assert_eq!(
-        poi_calls[0].1.get("value"),
-        Some(&json!([540.0, 965.0, -100.0]))
+        pos_calls[2].1.get("value"),
+        Some(&json!([545.0, 965.0, 0.0]))
     );
 
-    let orient_calls = find("transform/orientation");
-    assert_eq!(orient_calls.len(), 1);
+    // No orientation, poi, or zoom keyframes any more.
+    assert!(find("transform/orientation").is_empty());
+    assert!(find("transform/poi").is_empty());
+    assert!(find("cameraOptions/zoom").is_empty());
+
+    // The null and the camera are switched to threeD via the shared
+    // `utility_effectcraft_three_d_camera` switch-on logic.
+    let three_d_calls: Vec<_> = session
+        .calls
+        .iter()
+        .filter(|(cmd, p)| {
+            cmd == "layer.setSwitch" && p.get("switch").and_then(Value::as_str) == Some("threeD")
+        })
+        .collect();
     assert_eq!(
-        orient_calls[0].1.get("value"),
-        Some(&json!([0.0, 0.0, 0.0]))
+        three_d_calls.len(),
+        2,
+        "null and camera must be threeD: {three_d_calls:?}"
     );
-
-    let zoom_calls = find("cameraOptions/zoom");
-    assert_eq!(zoom_calls.len(), 4);
-    assert_eq!(zoom_calls[0].1.get("time"), Some(&json!(0.0)));
-    assert_eq!(zoom_calls[0].1.get("value"), Some(&json!(1800.0)));
-    assert_eq!(zoom_calls[1].1.get("value"), Some(&json!(0.0)));
-    assert_eq!(zoom_calls[2].1.get("time"), Some(&json!(2.0)));
-    assert_eq!(zoom_calls[2].1.get("value"), Some(&json!(16500.0)));
-    assert_eq!(zoom_calls[3].1.get("time"), Some(&json!(3.0)));
-    assert_eq!(zoom_calls[3].1.get("value"), Some(&json!(75.0)));
+    assert_eq!(three_d_calls[0].1.get("layers"), Some(&json!([8])));
+    assert_eq!(three_d_calls[1].1.get("layers"), Some(&json!([7])));
+    for call in &three_d_calls {
+        assert_eq!(call.1.get("value"), Some(&json!(true)));
+    }
 }
 
 #[test]
@@ -540,12 +598,15 @@ fn parse_brush_manifest_defaults_omitted_opacity_size_opacity() {
     std::fs::write(
         &manifest_path,
         serde_json::json!({
-            "brush_layers": [{
-                "layer_id": "layer_1",
-                "name": "Layer 1",
-                "motion_keyframes": [{ "frame": 12, "x": 100.0, "y": 200.0 }],
-                "brush_keyframes": [{ "frame": 12 }]
-            }]
+            "brush_layers": {
+                "Layer 1": {
+                    "layer_id": "layer_1",
+                    "keyframes": [
+                        { "frame": 12, "opacity": 1.0, "scale": 0.0,
+                          "position": { "x": 100.0, "y": 200.0, "z": 0.0 } }
+                    ]
+                }
+            }
         })
         .to_string(),
     )
@@ -557,10 +618,7 @@ fn parse_brush_manifest_defaults_omitted_opacity_size_opacity() {
     assert_eq!(layers[0].layer_id, "layer_1");
     assert_eq!(layers[0].motion_keyframes.len(), 1);
     assert!((layers[0].motion_keyframes[0].opacity - 1.0).abs() < 1e-9);
-    assert_eq!(layers[0].brush_keyframes.len(), 1);
-    assert!((layers[0].brush_keyframes[0].pressure - 1.0).abs() < 1e-9);
-    assert!((layers[0].brush_keyframes[0].size - 100.0).abs() < 1e-9);
-    assert!((layers[0].brush_keyframes[0].opacity - 1.0).abs() < 1e-9);
+    assert_eq!(layers[0].brush_keyframes.len(), 0);
 }
 
 #[test]
@@ -572,11 +630,15 @@ fn parse_brush_manifest_defaults_omitted_motion_opacity_without_dropping_layer()
     std::fs::write(
         &manifest_path,
         serde_json::json!({
-            "brush_layers": [{
-                "layer_id": "layer_1",
-                "name": "Layer 1",
-                "motion_keyframes": [{ "frame": 12, "x": 100.0, "y": 200.0 }]
-            }]
+            "brush_layers": {
+                "Layer 1": {
+                    "layer_id": "layer_1",
+                    "keyframes": [
+                        { "frame": 12, "opacity": 1.0, "scale": 0.0,
+                          "position": { "x": 100.0, "y": 200.0, "z": 0.0 } }
+                    ]
+                }
+            }
         })
         .to_string(),
     )
@@ -704,26 +766,25 @@ fn parse_brush_manifest_value_handles_null_non_default_empty_and_missing_fields(
     );
 
     let parsed = EffectcraftKeyframes::parse_brush_manifest_value(&json!({
-        "brush_layers": [
-            {
-                "motion_keyframes": [
-                    { "frame": 5, "x": 10.0, "y": 20.0, "opacity": null },
-                    { "frame": 6, "x": 12.0, "y": 22.0, "opacity": 0.4 },
-                    { "frame": 7, "x": 14.0, "y": 24.0, "opacity": 1.8 },
-                    { "frame": 8, "x": 16.0, "y": 26.0, "opacity": "bad" }
-                ],
-                "brush_keyframes": null
-            },
-            {
-                "motion_keyframes": [],
-                "brush_keyframes": []
-            },
-            {
-                "brush_keyframes": [
-                    { "frame": 12, "opacity": null, "size": 50.0 }
+        "brush_layers": {
+            "layer_1": {
+                "layer_id": "layer_1",
+                "keyframes": [
+                    { "frame": 5, "opacity": null, "scale": 0.0, "position": { "x": 10.0, "y": 20.0, "z": 0.0 } },
+                    { "frame": 6, "opacity": 0.4, "scale": 0.0, "position": { "x": 12.0, "y": 22.0, "z": 0.0 } },
+                    { "frame": 7, "opacity": 1.8, "scale": 0.0, "position": { "x": 14.0, "y": 24.0, "z": 0.0 } },
+                    { "frame": 8, "opacity": "bad", "scale": 0.0, "position": { "x": 16.0, "y": 26.0, "z": 0.0 } }
                 ]
+            },
+            "layer_2": {
+                "layer_id": "layer_2",
+                "keyframes": []
+            },
+            "layer_3": {
+                "layer_id": "layer_3",
+                "keyframes": []
             }
-        ]
+        }
     }))
     .expect("parse_brush_manifest_value");
     assert_eq!(parsed.len(), 3);
@@ -738,9 +799,7 @@ fn parse_brush_manifest_value_handles_null_non_default_empty_and_missing_fields(
     assert!(parsed[1].brush_keyframes.is_empty());
 
     assert!(parsed[2].motion_keyframes.is_empty());
-    assert_eq!(parsed[2].brush_keyframes.len(), 1);
-    assert!((parsed[2].brush_keyframes[0].opacity - 1.0).abs() < 1e-9);
-    assert!((parsed[2].brush_keyframes[0].size - 50.0).abs() < 1e-9);
+    assert!(parsed[2].brush_keyframes.is_empty());
 }
 
 #[test]
@@ -1051,7 +1110,7 @@ fn mcp_stdio_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
 
     // 1) Empty brush_layers -> returns Ok(0) without importing brush.png or invoking runner
     let empty_manifest = dir.path().join("empty-brush.json");
-    std::fs::write(&empty_manifest, r#"{"brush_layers": []}"#).unwrap();
+    std::fs::write(&empty_manifest, r#"{"brush_layers": {}}"#).unwrap();
     let importer = MockImporter::default();
     let mut cmds: Vec<Vec<String>> = Vec::new();
     let layer_id = CapabilitiesCompositorEffectcraftBrushKeyframe::new()
@@ -1079,12 +1138,15 @@ fn mcp_stdio_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
     std::fs::write(
         &manifest,
         serde_json::json!({
-            "brush_layers": [{
-                "motion_keyframes": [
-                    { "frame": 10, "x": 100.0, "y": 200.0, "opacity": 0.8 },
-                    { "frame": 11, "x": 150.0, "y": 250.0 }
-                ]
-            }]
+            "brush_layers": {
+                "layer_1": {
+                    "layer_id": "layer_1",
+                    "keyframes": [
+                        { "frame": 10, "opacity": 0.8, "scale": 0.0, "position": { "x": 100.0, "y": 200.0, "z": 0.0 } },
+                        { "frame": 11, "opacity": 1.0, "scale": 0.0, "position": { "x": 150.0, "y": 250.0, "z": 0.0 } }
+                    ]
+                }
+            }
         })
         .to_string(),
     )
@@ -1994,7 +2056,7 @@ fn persistent_fake_transport_prepare_scene_applies_mask_reveal_for_brush_layers(
     );
 
     // Wired pipeline camera check: the fake session state must carry the
-    // `Main Camera` layer (id 1) and camera keyframes on that layer.
+    // `Camera Null` layer (id 1) and the null's position keyframes.
     let cameras = saved["cameras"].as_array().expect("cameras recorded");
     assert_eq!(
         cameras.len(),
@@ -2003,20 +2065,36 @@ fn persistent_fake_transport_prepare_scene_applies_mask_reveal_for_brush_layers(
     );
     assert_eq!(cameras[0]["id"], 1);
     assert_eq!(cameras[0]["name"], "Main Camera");
-    let cam_kfs: Vec<_> = kfs.iter().filter(|k| k["layer"] == 1).collect();
-    assert!(!cam_kfs.is_empty(), "camera layer must carry keyframes");
-    let cam_paths: Vec<&str> = cam_kfs
+    let nulls = saved["nulls"].as_array().expect("nulls recorded");
+    assert_eq!(
+        nulls.len(),
+        1,
+        "the camera capability must create exactly one null object"
+    );
+    assert_eq!(nulls[0]["id"], 1);
+    assert_eq!(nulls[0]["name"], "Camera Null");
+    let null_kfs: Vec<_> = kfs.iter().filter(|k| k["layer"] == 1).collect();
+    assert!(
+        !null_kfs.is_empty(),
+        "null layer must carry position keyframes"
+    );
+    let null_paths: Vec<&str> = null_kfs
         .iter()
         .map(|k| k["path"].as_str().expect("path str"))
         .collect();
-    for path in [
-        "transform/position",
-        "transform/orientation",
-        "transform/poi",
-        "cameraOptions/zoom",
-    ] {
-        assert!(cam_paths.contains(&path), "camera keyframe missing {path}");
-    }
+    assert!(
+        null_paths.contains(&"transform/position"),
+        "null keyframe missing transform/position: {null_paths:?}"
+    );
+    // The camera layer itself must not carry any keyframes anymore.
+    let cam_kfs: Vec<_> = kfs
+        .iter()
+        .filter(|k| k["layer"] == 1 && k["path"] != "transform/position")
+        .collect();
+    assert!(
+        cam_kfs.is_empty(),
+        "camera layer must not carry orientation/poi/zoom keyframes: {cam_kfs:?}"
+    );
 }
 
 #[test]
@@ -2079,11 +2157,11 @@ fn bind_fake_manifest_layer_fallback_handles_empty_preserves_existing_and_binds_
 }
 
 #[test]
-fn camera_capability_passes_orientation_in_degrees() {
+fn camera_capability_degrades_on_empty_missing_and_malformed_manifests() {
     use psd_compositor::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera;
     use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftCameraProtocol;
     use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
-    use serde_json::{Value, json};
+    use serde_json::json;
 
     let dir = tempfile::tempdir().expect("tempdir");
     let manifest_path = dir.path().join("camera-manifest.json");
@@ -2093,46 +2171,13 @@ fn camera_capability_passes_orientation_in_degrees() {
             "camera_keyframes": [
                 {
                     "frame": 15,
-                    "camera_orientation": {"x": 15.0, "y": -30.0}
-                },
-                {
-                    "frame": 30,
-                    "camera_orientation": {"x": 45.0, "z": 90.0}
+                    "position": {"x": 1.0, "y": 2.0, "z": 3.0}
                 }
             ]
         }))
         .unwrap(),
     )
     .unwrap();
-
-    let camera = CapabilitiesCompositorEffectcraftCamera::new();
-    let mut session = RecordingSession::with_camera_id(9);
-    camera
-        .apply_camera_keyframes_from_manifest_session(&mut session, &manifest_path, 30.0)
-        .expect("camera manifest");
-
-    let orient_calls: Vec<_> = session
-        .calls
-        .iter()
-        .filter(|(cmd, p)| {
-            cmd == "prop.addKey"
-                && p.get("path").and_then(Value::as_str) == Some("transform/orientation")
-        })
-        .collect();
-    assert_eq!(orient_calls.len(), 2);
-    assert_eq!(orient_calls[0].1.get("layer"), Some(&json!(9)));
-    assert_eq!(orient_calls[0].1.get("time"), Some(&json!(0.5)));
-    assert_eq!(
-        orient_calls[0].1.get("value"),
-        Some(&json!([15.0, -30.0, 0.0])),
-        "orientation must be passed in degrees, not radians; omitted z defaults to 0.0"
-    );
-    assert_eq!(orient_calls[1].1.get("time"), Some(&json!(1.0)));
-    assert_eq!(
-        orient_calls[1].1.get("value"),
-        Some(&json!([45.0, 0.0, 90.0])),
-        "omitted y defaults to 0.0 and manifest z is passed verbatim"
-    );
 
     // Empty camera_keyframes succeeds without prop.addKey.
     let empty_manifest = dir.path().join("empty-camera.json");
@@ -2172,13 +2217,14 @@ fn camera_capability_passes_orientation_in_degrees() {
         .expect("missing camera_keyframes array must not fail the run");
     assert!(no_array_session.calls.is_empty());
 
-    // layer.newCamera missing id returns Validation error.
+    // layer.newNull missing id returns Validation error.
     let mut no_id_session = RecordingSession::without_camera_id();
     let err = CapabilitiesCompositorEffectcraftCamera::new()
         .apply_camera_keyframes_from_manifest_session(&mut no_id_session, &manifest_path, 30.0)
-        .expect_err("missing camera id must fail");
+        .expect_err("missing null id must fail");
     assert!(matches!(err, CompositorDomainError::Validation(_)));
 
+    // prop.addKey failure propagates.
     let mut fail_key_session = RecordingSession::failing_on(9, "prop.addKey");
     let err = CapabilitiesCompositorEffectcraftCamera::new()
         .apply_camera_keyframes_from_manifest_session(&mut fail_key_session, &manifest_path, 30.0)
@@ -2187,10 +2233,9 @@ fn camera_capability_passes_orientation_in_degrees() {
 }
 
 #[test]
-fn camera_capability_applies_all_key_types_and_propagates_errors() {
+fn camera_capability_ignores_legacy_camera_fields() {
     use psd_compositor::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera;
     use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftCameraProtocol;
-    use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
     use serde_json::{Value, json};
 
     let dir = tempfile::tempdir().expect("tempdir");
@@ -2216,43 +2261,13 @@ fn camera_capability_applies_all_key_types_and_propagates_errors() {
     let applied = CapabilitiesCompositorEffectcraftCamera::new()
         .apply_camera_keyframes_from_manifest_session(&mut session, &manifest_path, 30.0)
         .expect("camera manifest");
-    // Single frame with all four properties: 4 keyframes applied.
-    assert_eq!(applied, 4);
-
-    let find = |path: &str| {
-        session
-            .calls
-            .iter()
-            .find(|(cmd, p)| {
-                cmd == "prop.addKey" && p.get("path").and_then(Value::as_str) == Some(path)
-            })
-            .expect(path)
-    };
-
-    let pos = find("transform/position");
-    assert_eq!(pos.1.get("layer"), Some(&json!(9)));
-    assert_eq!(pos.1.get("time"), Some(&json!(0.5)));
-    assert_eq!(pos.1.get("value"), Some(&json!([550.0, 940.0, -500.0])));
-
-    let orient = find("transform/orientation");
-    assert_eq!(
-        orient.1.get("value"),
-        Some(&json!([15.0, -30.0, 7.0])),
-        "orientation x/y/z must be passed verbatim"
+    // Legacy entries carry no `position` key → nothing is applied.
+    assert_eq!(applied, 0);
+    assert!(
+        !session.calls.iter().any(|(c, _)| c == "prop.addKey"),
+        "no keyframes for legacy camera manifests"
     );
-
-    let poi = find("transform/poi");
-    assert_eq!(poi.1.get("value"), Some(&json!([541.0, 962.0, 3.0])));
-
-    let zoom = find("cameraOptions/zoom");
-    assert_eq!(zoom.1.get("value"), Some(&json!(2250.0)));
-
-    // prop.addKey failure propagates.
-    let mut fail_key_session = RecordingSession::failing_on(9, "prop.addKey");
-    let err = CapabilitiesCompositorEffectcraftCamera::new()
-        .apply_camera_keyframes_from_manifest_session(&mut fail_key_session, &manifest_path, 30.0)
-        .expect_err("prop.addKey failure must propagate");
-    assert!(matches!(err, CompositorDomainError::Validation(msg) if msg.contains("prop.addKey")));
+    let _ = Value::Null;
 }
 
 #[test]
@@ -2376,9 +2391,12 @@ fn capabilities_importer_mask_reveal_and_brush_propagate_errors() {
     std::fs::write(
         &manifest_path,
         serde_json::json!({
-            "drag_layers": [
-                { "layer_id": "layer_1", "drag_keyframes": [{ "frame": 1, "x": 1.0, "y": 2.0 }] }
-            ]
+            "drag_layers": {
+                "layer_1": {
+                    "layer_id": "layer_1",
+                    "keyframes": [{ "frame": 1, "opacity": 1.0, "scale": 0.0, "position": { "x": 1.0, "y": 2.0, "z": 0.0 } }]
+                }
+            }
         })
         .to_string(),
     )
@@ -2721,25 +2739,21 @@ fn apply_drag_keyframes_imports_cursor_and_animates_position_and_opacity() {
     std::fs::write(
         &manifest_path,
         json!({
-            "drag_layers": [
-                {
+            "drag_layers": {
+                "Layer 1": {
                     "layer_id": "layer_1",
-                    "name": "Layer 1",
-                    "source_direction": "left",
-                    "drag_keyframes": [
-                        { "frame": 10, "x": 100.0, "y": 200.0 },
-                        { "frame": 20, "x": 300.0, "y": 400.0 }
+                    "keyframes": [
+                        { "frame": 10, "opacity": 1.0, "scale": 0.0, "position": { "x": 100.0, "y": 200.0, "z": 0.0 } },
+                        { "frame": 20, "opacity": 1.0, "scale": 0.0, "position": { "x": 300.0, "y": 400.0, "z": 0.0 } }
                     ]
                 },
-                {
+                "Layer 2": {
                     "layer_id": "layer_2",
-                    "name": "Layer 2",
-                    "source_direction": "right",
-                    "drag_keyframes": [
-                        { "frame": 30, "x": 500.0, "y": 600.0 }
+                    "keyframes": [
+                        { "frame": 30, "opacity": 1.0, "scale": 0.0, "position": { "x": 500.0, "y": 600.0, "z": 0.0 } }
                     ]
                 }
-            ]
+            }
         })
         .to_string(),
     )
@@ -2937,8 +2951,8 @@ fn apply_drag_keyframes_empty_manifest_skips_cursor_import() {
     layer_mapping.insert("layer_1".to_owned(), 5);
 
     for payload in [
-        json!({ "drag_layers": [] }),
-        json!({ "drag_layers": [{ "layer_id": "layer_1", "drag_keyframes": [] }] }),
+        json!({ "drag_layers": {} }),
+        json!({ "drag_layers": { "layer_1": { "layer_id": "layer_1", "keyframes": [] } } }),
     ] {
         let manifest_path = dir.path().join("drag-manifest.json");
         std::fs::write(&manifest_path, payload.to_string()).unwrap();
@@ -3016,22 +3030,22 @@ fn apply_drag_keyframes_coalesces_adjacent_and_zero_start_windows() {
     std::fs::write(
         &manifest_path,
         json!({
-            "drag_layers": [
-                {
+            "drag_layers": {
+                "layer_1": {
                     "layer_id": "layer_1",
-                    "drag_keyframes": [
-                        { "frame": 0, "x": 10.0, "y": 10.0 },
-                        { "frame": 5, "x": 20.0, "y": 20.0 }
+                    "keyframes": [
+                        { "frame": 0, "opacity": 1.0, "scale": 0.0, "position": { "x": 10.0, "y": 10.0, "z": 0.0 } },
+                        { "frame": 5, "opacity": 1.0, "scale": 0.0, "position": { "x": 20.0, "y": 20.0, "z": 0.0 } }
                     ]
                 },
-                {
+                "layer_2": {
                     "layer_id": "layer_2",
-                    "drag_keyframes": [
-                        { "frame": 6, "x": 30.0, "y": 30.0 },
-                        { "frame": 10, "x": 40.0, "y": 40.0 }
+                    "keyframes": [
+                        { "frame": 6, "opacity": 1.0, "scale": 0.0, "position": { "x": 30.0, "y": 30.0, "z": 0.0 } },
+                        { "frame": 10, "opacity": 1.0, "scale": 0.0, "position": { "x": 40.0, "y": 40.0, "z": 0.0 } }
                     ]
                 }
-            ]
+            }
         })
         .to_string(),
     )
@@ -3163,10 +3177,10 @@ fn apply_drag_keyframes_validates_unknown_layer_and_propagates_errors() {
     std::fs::write(
         &manifest_path,
         json!({
-            "drag_layers": [
-                { "layer_id": "layer_1", "drag_keyframes": [{ "frame": 1, "x": 1.0, "y": 2.0 }] },
-                { "layer_id": "missing_layer", "drag_keyframes": [{ "frame": 2, "x": 3.0, "y": 4.0 }] }
-            ]
+            "drag_layers": {
+                "layer_1": { "layer_id": "layer_1", "keyframes": [{ "frame": 1, "opacity": 1.0, "scale": 0.0, "position": { "x": 1.0, "y": 2.0, "z": 0.0 } }] },
+                "missing_layer": { "layer_id": "missing_layer", "keyframes": [{ "frame": 2, "opacity": 1.0, "scale": 0.0, "position": { "x": 3.0, "y": 4.0, "z": 0.0 } }] }
+            }
         })
         .to_string(),
     )
@@ -3192,7 +3206,7 @@ fn apply_drag_keyframes_validates_unknown_layer_and_propagates_errors() {
     std::fs::write(
         &manifest_path,
         json!({
-            "drag_layers": [{ "layer_id": "layer_1", "drag_keyframes": [{ "frame": 1, "x": 1.0, "y": 2.0 }] }]
+            "drag_layers": { "layer_1": { "layer_id": "layer_1", "keyframes": [{ "frame": 1, "opacity": 1.0, "scale": 0.0, "position": { "x": 1.0, "y": 2.0, "z": 0.0 } }] } }
         })
         .to_string(),
     )
@@ -3249,7 +3263,7 @@ fn apply_drag_keyframes_validates_unknown_layer_and_propagates_errors() {
     std::fs::write(
         &manifest_path,
         json!({
-            "drag_layers": [{ "layer_id": "layer_1", "drag_keyframes": [{ "frame": 1, "x": 1.0, "y": 2.0 }] }]
+            "drag_layers": { "layer_1": { "layer_id": "layer_1", "keyframes": [{ "frame": 1, "opacity": 1.0, "scale": 0.0, "position": { "x": 1.0, "y": 2.0, "z": 0.0 } }] } }
         })
         .to_string(),
     )
@@ -3335,21 +3349,21 @@ fn session_apply_drag_manifest_imports_cursor_and_animates_position_and_opacity(
     std::fs::write(
         &manifest_path,
         json!({
-            "drag_layers": [
-                {
+            "drag_layers": {
+                "layer_1": {
                     "layer_id": "layer_1",
-                    "drag_keyframes": [
-                        { "frame": 0, "x": 10.0, "y": 20.0 },
-                        { "frame": 5, "x": 50.0, "y": 60.0 }
+                    "keyframes": [
+                        { "frame": 0, "opacity": 1.0, "scale": 0.0, "position": { "x": 10.0, "y": 20.0, "z": 0.0 } },
+                        { "frame": 5, "opacity": 1.0, "scale": 0.0, "position": { "x": 50.0, "y": 60.0, "z": 0.0 } }
                     ]
                 },
-                {
+                "layer_2": {
                     "layer_id": "layer_2",
-                    "drag_keyframes": [
-                        { "frame": 10, "x": 100.0, "y": 120.0 }
+                    "keyframes": [
+                        { "frame": 10, "opacity": 1.0, "scale": 0.0, "position": { "x": 100.0, "y": 120.0, "z": 0.0 } }
                     ]
                 }
-            ]
+            }
         })
         .to_string(),
     )
@@ -3516,7 +3530,7 @@ fn session_apply_drag_manifest_handles_missing_empty_and_coalesced_windows() {
 
     // 2. Empty drag_layers -> no-op.
     let manifest_path = dir.path().join("drag-manifest.json");
-    std::fs::write(&manifest_path, json!({ "drag_layers": [] }).to_string()).unwrap();
+    std::fs::write(&manifest_path, json!({ "drag_layers": {} }).to_string()).unwrap();
     session_apply_drag_manifest(
         &mut session,
         &layer_mapping,
@@ -3532,22 +3546,22 @@ fn session_apply_drag_manifest_handles_missing_empty_and_coalesced_windows() {
     std::fs::write(
         &manifest_path,
         json!({
-            "drag_layers": [
-                {
+            "drag_layers": {
+                "layer_1": {
                     "layer_id": "layer_1",
-                    "drag_keyframes": [
-                        { "frame": 2, "x": 1.0, "y": 1.0 },
-                        { "frame": 6, "x": 2.0, "y": 2.0 }
+                    "keyframes": [
+                        { "frame": 2, "opacity": 1.0, "scale": 0.0, "position": { "x": 1.0, "y": 1.0, "z": 0.0 } },
+                        { "frame": 6, "opacity": 1.0, "scale": 0.0, "position": { "x": 2.0, "y": 2.0, "z": 0.0 } }
                     ]
                 },
-                {
+                "layer_2": {
                     "layer_id": "layer_2",
-                    "drag_keyframes": [
-                        { "frame": 4, "x": 3.0, "y": 3.0 },
-                        { "frame": 9, "x": 4.0, "y": 4.0 }
+                    "keyframes": [
+                        { "frame": 4, "opacity": 1.0, "scale": 0.0, "position": { "x": 3.0, "y": 3.0, "z": 0.0 } },
+                        { "frame": 9, "opacity": 1.0, "scale": 0.0, "position": { "x": 4.0, "y": 4.0, "z": 0.0 } }
                     ]
                 }
-            ]
+            }
         })
         .to_string(),
     )
@@ -3648,10 +3662,10 @@ fn session_apply_drag_manifest_validates_strictly_and_propagates_errors() {
     std::fs::write(
         &manifest_path,
         json!({
-            "drag_layers": [
-                { "layer_id": "layer_1", "drag_keyframes": [{ "frame": 1, "x": 1.0, "y": 2.0 }] },
-                { "layer_id": "unknown", "drag_keyframes": [{ "frame": 2, "x": 3.0, "y": 4.0 }] }
-            ]
+            "drag_layers": {
+                "layer_1": { "layer_id": "layer_1", "keyframes": [{ "frame": 1, "opacity": 1.0, "scale": 0.0, "position": { "x": 1.0, "y": 2.0, "z": 0.0 } }] },
+                "unknown": { "layer_id": "unknown", "keyframes": [{ "frame": 2, "opacity": 1.0, "scale": 0.0, "position": { "x": 3.0, "y": 4.0, "z": 0.0 } }] }
+            }
         })
         .to_string(),
     )
@@ -3676,9 +3690,12 @@ fn session_apply_drag_manifest_validates_strictly_and_propagates_errors() {
     std::fs::write(
         &manifest_path,
         json!({
-            "drag_layers": [
-                { "layer_id": "layer_1", "drag_keyframes": [{ "frame": 1, "x": "bad", "y": 2.0 }] }
-            ]
+            "drag_layers": {
+                "layer_1": {
+                    "layer_id": "layer_1",
+                    "keyframes": [{ "frame": 1, "opacity": 1.0, "scale": 0.0, "position": { "x": "bad", "y": 2.0, "z": 0.0 } }]
+                }
+            }
         })
         .to_string(),
     )
@@ -3699,9 +3716,12 @@ fn session_apply_drag_manifest_validates_strictly_and_propagates_errors() {
     std::fs::write(
         &manifest_path,
         json!({
-            "drag_layers": [
-                { "layer_id": "layer_1", "drag_keyframes": [{ "frame": 1, "x": 1.0, "y": 2.0 }] }
-            ]
+            "drag_layers": {
+                "layer_1": {
+                    "layer_id": "layer_1",
+                    "keyframes": [{ "frame": 1, "opacity": 1.0, "scale": 0.0, "position": { "x": 1.0, "y": 2.0, "z": 0.0 } }]
+                }
+            }
         })
         .to_string(),
     )

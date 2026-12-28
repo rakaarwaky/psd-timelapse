@@ -762,14 +762,15 @@ fn drive_persistent_session_resolves_brush_capsule_shape_name_in_three_d_layers(
     std::fs::write(
         &brush_manifest,
         serde_json::to_string(&json!({
-            "brush_layers": [{
-                "layer_id": "layer_1",
-                "name": "Layer 1",
-                "motion_keyframes": [
-                    { "frame": 0, "x": 10.0, "y": 20.0 },
-                    { "frame": 30, "x": 200.0, "y": 200.0 }
-                ]
-            }]
+            "brush_layers": {
+                "Layer 1": {
+                    "layer_id": "layer_1",
+                    "keyframes": [
+                        { "frame": 0, "opacity": 1.0, "scale": 0.0, "position": { "x": 10.0, "y": 20.0, "z": 0.0 } },
+                        { "frame": 30, "opacity": 1.0, "scale": 0.0, "position": { "x": 200.0, "y": 200.0, "z": 0.0 } }
+                    ]
+                }
+            }
         }))
         .unwrap(),
     )

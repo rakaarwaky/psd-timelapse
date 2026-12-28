@@ -325,7 +325,6 @@ pub fn session_apply_drag_manifest(
             let y = offset_y + kf.y * fit_scale;
             let layer_time =
                 clamp_key_time(kf.frame as f64 / fps_f64, in_sec, out_sec, Some(layer_ref));
-            let time = kf.frame as f64 / fps_f64;
 
             session_apply_vec3_keyframe(
                 session,
@@ -338,7 +337,7 @@ pub fn session_apply_drag_manifest(
                 session,
                 cursor_layer,
                 "transform/position",
-                time,
+                layer_time,
                 [x, y, 0.0],
             )?;
 

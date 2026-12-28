@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use psd_compositor::taxonomy_compositor_constant::ECPROJ_FILE_NAME;
 use signal_hook::SigId;
 
 use crate::contract_job_protocol::IJobRenderProtocol;
@@ -121,7 +122,7 @@ impl CapabilitiesJobRender {
             .parent()
             .filter(|p| !p.as_os_str().is_empty())
             .unwrap_or_else(|| Path::new("."));
-        let ecproj_path = work_dir.join("psd-timelapse.ecproj");
+        let ecproj_path = work_dir.join(ECPROJ_FILE_NAME);
 
         if !ecproj_path.is_file() {
             return Err(JobError::invalid_operation(format!(

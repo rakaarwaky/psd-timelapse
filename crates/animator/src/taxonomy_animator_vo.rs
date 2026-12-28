@@ -419,9 +419,9 @@ pub struct CameraManifestBuildVO {
 /// End-to-end brush-manifest build result owned by the brush path capability.
 ///
 /// Carries the per-layer brush entries that the manifest writer serialises
-/// into `brush-manifest.json` (root key `brush_layers`): one entry per
-/// layer carrying motion keyframes, with `layer_id`, `name`,
-/// `animation_type` and the motion-keyframe list.
+/// into `brush-manifest.json` (root key `brush_layers`): a map keyed by
+/// layer name, where each value is a [`SimpleLayerVO`] holding the layer's
+/// animation type, source direction and the sparse keyframe list.
 ///
 /// Produced by `IAnimateBrushProtocol::build_brush_manifest`; consumed by
 /// `AnimatorManifestVO` (in-memory) and `IManifestWriterProtocol`
@@ -430,15 +430,15 @@ pub struct CameraManifestBuildVO {
 pub struct BrushManifestBuildVO {
     /// Per-layer brush entries in the exact JSON shape the standalone
     /// `brush-manifest.json` document carries.
-    pub entries: Vec<serde_json::Value>,
+    pub entries: Vec<SimpleLayerVO>,
 }
 
 /// End-to-end drag-manifest build result owned by the drag path capability.
 ///
 /// Carries the per-layer drag entries that the manifest writer serialises
-/// into `drag-manifest.json` (root key `drag_layers`): one entry per layer
-/// carrying drag keyframes, with `layer_id`, `name`, `animation_type`,
-/// `source_direction` and the drag-keyframe list.
+/// into `drag-manifest.json` (root key `drag_layers`): a map keyed by
+/// layer name, where each value is a [`SimpleLayerVO`] holding the layer's
+/// animation type, source direction and the sparse keyframe list.
 ///
 /// Produced by `IDragPathGeneratorProtocol::build_drag_manifest`; consumed
 /// by `AnimatorManifestVO` (in-memory) and `IManifestWriterProtocol`
@@ -447,5 +447,34 @@ pub struct BrushManifestBuildVO {
 pub struct DragManifestBuildVO {
     /// Per-layer drag entries in the exact JSON shape the standalone
     /// `drag-manifest.json` document carries.
-    pub entries: Vec<serde_json::Value>,
+    pub entries: Vec<SimpleLayerVO>,
+}
+
+/// Position triple for a sparse keyframe in the simplified brush/drag manifest.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct SimplePositionVO {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+}
+
+/// Sparse keyframe for the simplified brush/drag manifest.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct SimpleKeyframeVO {
+    pub frame: i64,
+    pub opacity: f64,
+    pub scale: f64,
+    pub position: SimplePositionVO,
+}
+
+/// Simplified per-layer entry for the brush/drag manifest.
+///
+/// One entry per layer. The manifest writer keys the entries by `name`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SimpleLayerVO {
+    pub name: String,
+    pub layer_id: String,
+    pub animation_type: String,
+    pub direction: Option<String>,
+    pub keyframes: Vec<SimpleKeyframeVO>,
 }

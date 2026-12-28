@@ -12,6 +12,7 @@
 //! env var; see plan `d77e51ff` PR7).
 
 use psd_animator::{AnimatorAggregate, AnimatorContainer, AnimatorRequestVO};
+use psd_compositor::taxonomy_compositor_constant::ECPROJ_FILE_NAME;
 use psd_scripting::{ScriptingAggregate, ScriptingContainer, ScriptingRequestVO};
 use psd_shared::EffectcraftTransportConfig;
 use psd_shared::taxonomy_common_vo::FilePath;
@@ -295,8 +296,11 @@ fn debug_work_dir(input_path: &str) -> std::path::PathBuf {
     debug_work_dir_from_path(std::path::Path::new(input_path))
 }
 
-/// Stage 1: run the scripting aggregate and write `<stem>.manifest.json`
-/// next to the input PSD.
+/// Stages 1 + 2 + 3, then render a single frame (`--frame N`) as a PNG
+/// inside `.debug/<psd-stem>/frame-<NNNNN>.png` at the process cwd.
+///
+/// No job id, no XDG paths: this is the fast local loop companion to
+/// `job render`, which writes into the XDG workspace for a queued job.
 fn debug_render(input_path: &str, frame: u32) -> i32 {
     // Run the full pipeline (scripting + animator + compositor) to generate
     // the .ecproj in .debug/ at the process cwd.
@@ -309,7 +313,7 @@ fn debug_render(input_path: &str, frame: u32) -> i32 {
     let debug_dir = debug_work_dir_from_path(&psd_path);
 
     // The .ecproj file name written by the compositor into debug_dir
-    let ecproj_path = debug_dir.join("scene.ecproj");
+    let ecproj_path = debug_dir.join(ECPROJ_FILE_NAME);
     if !ecproj_path.exists() {
         eprintln!(
             "debug [render]: .ecproj not found at {}",
@@ -318,20 +322,8 @@ fn debug_render(input_path: &str, frame: u32) -> i32 {
         return 1;
     }
 
-    let stem = match psd_path
-        .file_stem()
-        .map(|s| s.to_string_lossy().to_string())
-    {
-        Some(s) => s,
-        None => {
-            eprintln!("debug [render]: cannot derive stem from input path");
-            return 1;
-        }
-    };
-
-    // Output: <cwd>/<stem>-frame-<NNNNN>.png  (debug works in cwd, no uuid)
-    let cwd = std::env::current_dir().unwrap_or_default();
-    let out_path = cwd.join(format!("{stem}-frame-{frame:05}.png"));
+    // Output: <cwd>/.debug/<stem>/frame-<NNNNN>.png (no job id, no XDG path)
+    let out_path = debug_dir.join(format!("frame-{frame:05}.png"));
 
     eprintln!(
         "debug [render]: rendering frame {frame} from {} to {}",
@@ -341,12 +333,9 @@ fn debug_render(input_path: &str, frame: u32) -> i32 {
 
     let mut cmd = std::process::Command::new("effectcraft-cli");
     cmd.arg("--project").arg(&ecproj_path);
-    cmd.arg("render");
-    cmd.arg("--start").arg(frame.to_string());
-    cmd.arg("--end").arg(frame.to_string());
-    cmd.arg("--format").arg("png");
+    cmd.arg("render-frame");
+    cmd.arg("--frame").arg(frame.to_string());
     cmd.arg("--out").arg(&out_path);
-    cmd.arg("--progress");
     cmd.stdout(std::process::Stdio::piped());
     cmd.stderr(std::process::Stdio::piped());
 

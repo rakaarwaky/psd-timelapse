@@ -513,51 +513,55 @@ impl EffectcraftKeyframes {
         let value: Value = serde_json::from_str(&content).map_err(|e| {
             CompositorDomainError::Validation(format!("Invalid drag manifest JSON: {e}"))
         })?;
-        let drag_layers = value
-            .get("drag_layers")
-            .and_then(|v| v.as_array())
-            .ok_or_else(|| {
-                CompositorDomainError::Validation("drag_layers array not found".to_owned())
-            })?;
-        drag_layers
-            .iter()
-            .map(|layer| {
-                let layer_id = layer
-                    .get("layer_id")
-                    .and_then(|v| v.as_str())
-                    .ok_or_else(|| {
-                        CompositorDomainError::Validation("drag layer missing layer_id".to_owned())
-                    })?
-                    .to_owned();
-                let drag_keyframes_array = layer
-                    .get("drag_keyframes")
-                    .and_then(|v| v.as_array())
-                    .ok_or_else(|| {
-                    CompositorDomainError::Validation("drag_keyframes array not found".to_owned())
+        // Simplified shape: `drag_layers` is an object keyed by layer
+        // name; each entry carries `layer_id` and a `keyframes` array.
+        let drag_layers = value.get("drag_layers").ok_or_else(|| {
+            CompositorDomainError::Validation("drag_layers object not found".to_owned())
+        })?;
+        let drag_map = drag_layers.as_object().ok_or_else(|| {
+            CompositorDomainError::Validation("drag_layers must be an object".to_owned())
+        })?;
+        let mut parsed = Vec::with_capacity(drag_map.len());
+        for layer in drag_map.values() {
+            let layer_id = layer
+                .get("layer_id")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| {
+                    CompositorDomainError::Validation("drag layer missing layer_id".to_owned())
+                })?
+                .to_owned();
+            let keyframes_arr = layer
+                .get("keyframes")
+                .and_then(|v| v.as_array())
+                .ok_or_else(|| {
+                    CompositorDomainError::Validation("keyframes array not found".to_owned())
                 })?;
-                let drag_keyframes = drag_keyframes_array
-                    .iter()
-                    .map(|kf| {
-                        let frame = kf.get("frame").and_then(|v| v.as_u64()).ok_or_else(|| {
-                            CompositorDomainError::Validation(
-                                "invalid drag keyframe frame".to_owned(),
-                            )
-                        })?;
-                        let x = kf.get("x").and_then(|v| v.as_f64()).ok_or_else(|| {
-                            CompositorDomainError::Validation("invalid drag keyframe x".to_owned())
-                        })?;
-                        let y = kf.get("y").and_then(|v| v.as_f64()).ok_or_else(|| {
-                            CompositorDomainError::Validation("invalid drag keyframe y".to_owned())
-                        })?;
-                        Ok(ParsedDragKeyframe { frame, x, y })
-                    })
-                    .collect::<Result<Vec<_>, CompositorDomainError>>()?;
-                Ok(ParsedDragLayer {
-                    layer_id,
-                    drag_keyframes,
+            let drag_keyframes = keyframes_arr
+                .iter()
+                .map(|kf| {
+                    let frame = kf.get("frame").and_then(|v| v.as_u64()).ok_or_else(|| {
+                        CompositorDomainError::Validation("invalid drag keyframe frame".to_owned())
+                    })?;
+                    let position = kf.get("position").ok_or_else(|| {
+                        CompositorDomainError::Validation(
+                            "drag keyframe missing position".to_owned(),
+                        )
+                    })?;
+                    let x = position.get("x").and_then(|v| v.as_f64()).ok_or_else(|| {
+                        CompositorDomainError::Validation("invalid drag keyframe x".to_owned())
+                    })?;
+                    let y = position.get("y").and_then(|v| v.as_f64()).ok_or_else(|| {
+                        CompositorDomainError::Validation("invalid drag keyframe y".to_owned())
+                    })?;
+                    Ok(ParsedDragKeyframe { frame, x, y })
                 })
-            })
-            .collect()
+                .collect::<Result<Vec<_>, CompositorDomainError>>()?;
+            parsed.push(ParsedDragLayer {
+                layer_id,
+                drag_keyframes,
+            });
+        }
+        Ok(parsed)
     }
 
     /// Coalesce overlapping or adjacent `[first_frame, last_frame]` drag windows
@@ -644,85 +648,61 @@ impl EffectcraftKeyframes {
     }
 
     /// Parse `brush-manifest.json` `Value` into typed layer entries.
+    ///
+    /// Simplified shape: `brush_layers` is an object keyed by layer name;
+    /// each entry carries `layer_id` and a `keyframes` array of
+    /// `{frame, opacity, scale, position:{x,y,z}}`.
     pub fn parse_brush_manifest_value(
         value: &Value,
     ) -> Result<Vec<BrushLayerManifest>, crate::taxonomy_compositor_error::CompositorDomainError>
     {
         use crate::taxonomy_compositor_error::CompositorDomainError;
-        let layers = value
-            .get("brush_layers")
-            .and_then(|v| v.as_array())
-            .ok_or_else(|| {
-                CompositorDomainError::Validation("brush_layers array not found".to_owned())
-            })?;
-        let mut parsed = Vec::with_capacity(layers.len());
-        for layer in layers {
+        let layers = value.get("brush_layers").ok_or_else(|| {
+            CompositorDomainError::Validation("brush_layers object not found".to_owned())
+        })?;
+        let layer_map = layers.as_object().ok_or_else(|| {
+            CompositorDomainError::Validation("brush_layers must be an object".to_owned())
+        })?;
+        let mut parsed = Vec::with_capacity(layer_map.len());
+        for layer in layer_map.values() {
             let layer_id = layer
                 .get("layer_id")
                 .and_then(|v| v.as_str())
                 .unwrap_or_default()
                 .to_owned();
-            let motion_arr = layer.get("motion_keyframes").and_then(|v| v.as_array());
-            let brush_arr = layer.get("brush_keyframes").and_then(|v| v.as_array());
-            if motion_arr.is_none() && brush_arr.is_none() {
-                tracing::warn!(
-                    "Skipping brush_layers layer {layer_id}: neither motion_keyframes nor brush_keyframes is an array"
-                );
+            let Some(keyframes) = layer.get("keyframes").and_then(|v| v.as_array()) else {
+                tracing::warn!("Skipping brush_layers layer {layer_id}: keyframes is not an array");
                 continue;
-            }
-            let motion_kfs = motion_arr
-                .map(|arr| {
-                    arr.iter()
-                        .enumerate()
-                        .filter_map(|(kf_idx, kf)| {
-                            let (Some(frame), Some(x), Some(y)) = (
-                                kf.get("frame").and_then(|v| v.as_i64()),
-                                kf.get("x").and_then(|v| v.as_f64()),
-                                kf.get("y").and_then(|v| v.as_f64()),
-                            ) else {
-                                tracing::warn!(
-                                    "Skipping layer {layer_id} motion_keyframes[{kf_idx}]: missing or invalid frame/x/y"
-                                );
-                                return None;
-                            };
-                            let opacity = Self::parse_unit_opacity(
-                                kf,
-                                &format!("layer {layer_id} motion_keyframes[{kf_idx}]"),
-                            );
-                            Some(MotionKeyframeVO::new(frame, x, y, opacity))
-                        })
-                        .collect()
+            };
+            let motion_kfs = keyframes
+                .iter()
+                .enumerate()
+                .filter_map(|(kf_idx, kf)| {
+                    let position = kf.get("position");
+                    let frame = kf.get("frame").and_then(|v| v.as_i64());
+                    let x = position
+                        .and_then(|p| p.get("x"))
+                        .and_then(|v| v.as_f64());
+                    let y = position
+                        .and_then(|p| p.get("y"))
+                        .and_then(|v| v.as_f64());
+                    let (Some(frame), Some(x), Some(y)) = (frame, x, y) else {
+                        tracing::warn!(
+                            "Skipping layer {layer_id} keyframes[{kf_idx}]: missing or invalid frame/position.x/position.y"
+                        );
+                        return None;
+                    };
+                    let opacity = Self::parse_unit_opacity(
+                        kf,
+                        &format!("layer {layer_id} keyframes[{kf_idx}]"),
+                    );
+                    Some(MotionKeyframeVO::new(frame, x, y, opacity))
                 })
-                .unwrap_or_default();
-            let brush_kfs = brush_arr
-                .map(|arr| {
-                    arr.iter()
-                        .enumerate()
-                        .filter_map(|(kf_idx, kf)| {
-                            let Some(frame) = kf.get("frame").and_then(|v| v.as_i64()) else {
-                                tracing::warn!(
-                                    "Skipping layer {layer_id} brush_keyframes[{kf_idx}]: missing or invalid frame"
-                                );
-                                return None;
-                            };
-                            let opacity = Self::parse_unit_opacity(
-                                kf,
-                                &format!("layer {layer_id} brush_keyframes[{kf_idx}]"),
-                            );
-                            Some(BrushKeyframeVO::new(
-                                frame,
-                                kf.get("pressure").and_then(|v| v.as_f64()).unwrap_or(1.0),
-                                kf.get("size").and_then(|v| v.as_f64()).unwrap_or(100.0),
-                                opacity,
-                            ))
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
+                .collect();
             parsed.push(BrushLayerManifest {
                 layer_id,
                 motion_keyframes: motion_kfs,
-                brush_keyframes: brush_kfs,
+                brush_keyframes: Vec::new(),
             });
         }
         Ok(parsed)

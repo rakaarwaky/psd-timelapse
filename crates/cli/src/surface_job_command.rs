@@ -6,6 +6,7 @@
 use std::path::PathBuf;
 
 use psd_animator::AnimatorContainer;
+use psd_compositor::taxonomy_compositor_constant::ECPROJ_FILE_NAME;
 use psd_job::{
     JobContainer,
     taxonomy_job_request::JobRequestVO,
@@ -88,7 +89,7 @@ pub fn run_job(args: &[String]) -> i32 {
                         return 1;
                     }
                 };
-                let ecproj_path = work_dir.join("psd-timelapse.ecproj");
+                let ecproj_path = work_dir.join(ECPROJ_FILE_NAME);
 
                 if !ecproj_path.is_file() {
                     // Generate .ecproj via compositor's prepare_scene pipeline.

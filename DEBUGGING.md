@@ -1,6 +1,6 @@
 # PSD Timelapse — Debugging & Diagnostics Guide
 
-This document outlines the workflow, CLI commands, and diagnostic methodology for troubleshooting rendering, layer geometry, and compositing issues in the PSD-to-MP4 pipeline. The commands below mirror the debug subset of the CLI. The `debug` subcommand routes to three stages via scripting, animator, and compositor aggregates. Output goes to stderr (errors/human-readable) and stdout (manifest paths).
+This document outlines the workflow, CLI commands, and diagnostic methodology for troubleshooting rendering, layer geometry, and compositing issues in the PSD-to-MP4 pipeline. The commands below mirror the debug subset of the CLI. The `debug` subcommand routes through scripting, animator, and compositor aggregates, with a single-frame render command. Output goes to stderr (errors/human-readable) and stdout (manifest paths).
 
 ---
 
@@ -11,8 +11,9 @@ All diagnostic features are executed using the `psd-timelapse` CLI's `debug` sub
 | Command | Primary Function |
 |---|---|
 | `psd-timelapse debug scripting <file.psd>` | Runs the Scripting stage, writes `<stem>.manifest.json` next to the PSD. |
-| `psd-timelapse debug animator <file.psd>` | Runs Scripting + Animator sequentially; writes animator, camera, brush, and drag manifests into a `.debug` directory. |
+| `psd-timelapse debug animator <file.psd>` | Runs Scripting + Animator sequentially; writes the camera manifest and applicable brush and drag manifests into `.debug/<psd-stem>/`. |
 | `psd-timelapse debug compositor <file.psd>` | Runs Scripting + Animator + Compositor sequentially; produces an EffectCraft `.ecproj` file. |
+| `psd-timelapse debug render <file.psd> --frame <N>` | Builds the project and renders one PNG frame. |
 
 ---
 
@@ -34,9 +35,8 @@ debug [scripting]: manifest written to /path/to/fixtures/fixture-simple.manifest
 
 ### `debug animator <input.psd>`
 
-Runs Scripting + Animator. Writes four manifest files into a `.debug` directory at the current working directory:
+Runs Scripting + Animator. Writes the camera manifest and the applicable brush and drag manifests into `.debug/<psd-stem>/` at the current working directory:
 
-- `animator-manifest.json`
 - `camera-manifest.json`
 - `brush-manifest.json`
 - `drag-manifest.json`
@@ -47,7 +47,7 @@ psd-timelapse debug animator fixtures/fixture-simple.psd
 
 ### `debug compositor <input.psd>`
 
-Runs Scripting → Animator → Compositor. The Compositor builds an EffectCraft `.ecproj` via `effectcraft-cli`; this command does not render or encode an MP4. The intended final encoder is EffectCraft’s render queue, whose integration is still outstanding.
+Runs Scripting → Animator → Compositor. The Compositor builds an EffectCraft `.ecproj` via `effectcraft-cli`; this command does not render or encode an MP4.
 
 ```bash
 psd-timelapse debug compositor fixtures/fixture-simple.psd
@@ -56,14 +56,22 @@ psd-timelapse debug compositor fixtures/fixture-simple.psd
 **Example output:**
 ```text
 debug [compositor]: generating EffectCraft .ecproj for fixtures/fixture-simple.psd
-debug [compositor]: .ecproj written to /path/to/.debug/psd-timelapse.ecproj
+debug [compositor]: .ecproj written to /path/to/.debug/fixture-simple/psd-timelapse.ecproj
+```
+
+### `debug render <input.psd> --frame <N>`
+
+Builds the EffectCraft project and renders the requested zero-based frame to `.debug/<psd-stem>/frame-<NNNNN>.png` in the current working directory. This command does not create a job record.
+
+```bash
+psd-timelapse debug render fixtures/fixture-simple.psd --frame 0
 ```
 
 ---
 
 ## 🔍 Inspecting Output
 
-- Manifest JSONs are plain-text JSON: `<stem>.manifest.json` sits next to the input PSD; the animator and compositor artifacts (`animator-manifest.json`, `camera-manifest.json`, `brush-manifest.json`, `drag-manifest.json`, `psd-timelapse.ecproj`) land in a `.debug` directory at the current working directory.
+- Manifest JSONs are plain-text JSON: `<stem>.manifest.json` sits next to the input PSD; the camera, brush and drag manifests, project, and debug frames land in `.debug/<psd-stem>/` at the current working directory. Brush and drag manifests are written when their corresponding layers exist.
 - The `.ecproj` file is the EffectCraft project that `effectcraft-cli render` consumes. It can be re-rendered or inspected with EffectCraft tooling.
 - All error and progress messages are emitted to **stderr** with bracketed stage labels: `debug [scripting] error: …`, `debug [animator] …`, `debug [compositor] …`.
 
@@ -79,7 +87,7 @@ The debug surface is a thin AES406 smart surface in the CLI crate; it owns no pi
 crates/
 ├── cli/
 │   ├── src/
-│   │   ├── surface_debug_command.rs   # Smart Surface: debug scripting|animator|compositor
+│   │   ├── surface_debug_command.rs   # Smart Surface: debug scripting|animator|compositor|render
 │   │   ├── surface_job_command.rs     # Smart Surface: job run|list|status|cancel
 │   │   ├── surface_init_command.rs    # Smart Surface: init
 │   │   └── surface_help_command.rs    # Help/usage text
