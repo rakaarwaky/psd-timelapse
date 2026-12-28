@@ -331,7 +331,7 @@ fn debug_render(input_path: &str, frame: u32) -> i32 {
         out_path.display()
     );
 
-    let mut cmd = std::process::Command::new("effectcraft-cli");
+    let mut cmd = std::process::Command::new(psd_compositor::utility_effectcraft_spawn::EFFECTCRAFT_CLI);
     cmd.arg("--project").arg(&ecproj_path);
     cmd.arg("render-frame");
     cmd.arg("--frame").arg(frame.to_string());
@@ -342,7 +342,10 @@ fn debug_render(input_path: &str, frame: u32) -> i32 {
     let output = match cmd.output() {
         Ok(o) => o,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            eprintln!("debug [render]: effectcraft-cli not found on PATH");
+            eprintln!(
+                "debug [render]: {}",
+                psd_compositor::utility_effectcraft_spawn::EFFECTCRAFT_CLI_NOT_FOUND
+            );
             return 1;
         }
         Err(e) => {

@@ -30,43 +30,15 @@ pub fn run_effectcraft(
     ecproj_path: &Path,
     args: &[&str],
 ) -> Result<serde_json::Value, CompositorDomainError> {
-    let mut cmd = std::process::Command::new("effectcraft-cli");
-    cmd.arg("--project").arg(ecproj_path);
-    cmd.args(args);
+    let mut prefixed: Vec<&str> = Vec::with_capacity(4 + args.len());
+    prefixed.push("--project");
+    prefixed.push(ecproj_path.as_os_str().to_str().unwrap_or(""));
     if args.first().copied() == Some("exec") {
-        cmd.arg("--save-as").arg(ecproj_path);
+        prefixed.push("--save-as");
+        prefixed.push(ecproj_path.as_os_str().to_str().unwrap_or(""));
     }
-    let output = cmd
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .output()
-        .map_err(|e| {
-            if e.kind() == std::io::ErrorKind::NotFound {
-                CompositorDomainError::Io(
-                    "effectcraft-cli not found on PATH; install EffectCraft CLI or add it to PATH"
-                        .to_owned(),
-                )
-            } else {
-                CompositorDomainError::Validation(format!("Failed to spawn effectcraft-cli: {e}"))
-            }
-        })?;
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let cmd_label = args.iter().take(2).copied().collect::<Vec<_>>().join(" ");
-        return Err(CompositorDomainError::Validation(format!(
-            "effectcraft-cli ({cmd_label}) failed: {stderr}"
-        )));
-    }
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let trimmed = stdout.trim();
-    if trimmed.is_empty() {
-        return Ok(serde_json::Value::Null);
-    }
-    serde_json::from_str(trimmed).map_err(|e| {
-        CompositorDomainError::Validation(format!(
-            "Failed to parse effectcraft-cli JSON output: {e}; stdout: {trimmed}"
-        ))
-    })
+    prefixed.extend_from_slice(args);
+    crate::utility_effectcraft_spawn::spawn_effectcraft_json(&prefixed)
 }
 
 /// Strip a trailing `/<file>.psd` or `\<file>.psd` (or `.psb`) suffix from an

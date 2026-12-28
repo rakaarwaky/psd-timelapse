@@ -96,8 +96,7 @@ impl From<EffectcraftError> for CompositorDomainError {
         match e {
             EffectcraftError::Spawn(err) if err.kind() == std::io::ErrorKind::NotFound => {
                 CompositorDomainError::Io(
-                    "effectcraft-cli not found on PATH; install EffectCraft CLI or add it to PATH"
-                        .to_owned(),
+                    crate::utility_effectcraft_spawn::EFFECTCRAFT_CLI_NOT_FOUND.to_owned(),
                 )
             }
             EffectcraftError::Spawn(err) | EffectcraftError::Io(err) => {
@@ -819,7 +818,7 @@ impl EffectcraftSession {
     /// Spawn the headless `effectcraft-cli mcp` child and arm the MCP
     /// pipe state (`child`, `stdin`, `reader`, `next_id`).
     fn connect_mcp_stdio(&mut self) -> Result<(), EffectcraftError> {
-        let mut child = Command::new("effectcraft-cli")
+        let mut child = Command::new(crate::utility_effectcraft_spawn::EFFECTCRAFT_CLI)
             .args(mcp_spawn_args())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

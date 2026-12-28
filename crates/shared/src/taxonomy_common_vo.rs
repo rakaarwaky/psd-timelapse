@@ -225,10 +225,14 @@ pub struct Duration {
 }
 
 impl Duration {
-    /// Construct a `Duration` in seconds.
+    /// Construct a [`Duration`] in seconds.
+    ///
+    /// Negative values are clamped to `0.0`.
     #[must_use]
-    pub const fn from_seconds(seconds: f64) -> Self {
-        Self { seconds }
+    pub fn from_seconds(seconds: f64) -> Self {
+        Self {
+            seconds: seconds.max(0.0),
+        }
     }
 }
 
@@ -257,10 +261,13 @@ pub struct FrameRate {
 }
 
 impl FrameRate {
-    /// Construct a `FrameRate`.
+    /// Construct a [`FrameRate`], clamping `fps` to a positive value (default
+    /// [`crate::taxonomy_common_constant::DEFAULT_FRAME_RATE`] when `fps <= 0`).
     #[must_use]
-    pub const fn new(fps: f64) -> Self {
-        Self { fps }
+    pub fn new(fps: f64) -> Self {
+        Self {
+            fps: if fps > 0.0 { fps } else { crate::taxonomy_common_constant::DEFAULT_FRAME_RATE },
+        }
     }
 }
 
@@ -298,6 +305,31 @@ pub struct Bounds {
     pub height: f64,
     /// Rotation angle in degrees.
     pub angle_degrees: f64,
+}
+
+impl From<Rect2D> for Bounds {
+    /// Convert a [`Rect2D`] to a [`Bounds`] with zero rotation.
+    fn from(rect: Rect2D) -> Self {
+        Self {
+            x: rect.x,
+            y: rect.y,
+            width: rect.width,
+            height: rect.height,
+            angle_degrees: 0.0,
+        }
+    }
+}
+
+impl From<Bounds> for Rect2D {
+    /// Convert a [`Bounds`] to a [`Rect2D`], discarding the rotation angle.
+    fn from(bounds: Bounds) -> Self {
+        Self {
+            x: bounds.x,
+            y: bounds.y,
+            width: bounds.width,
+            height: bounds.height,
+        }
+    }
 }
 
 impl Bounds {
@@ -428,16 +460,27 @@ pub struct Opacity {
 }
 
 impl Opacity {
-    /// Construct an `Opacity` value.
+    /// Construct an [`Opacity`] value, clamping `value` into `[0.0, 1.0]`.
+    ///
+    /// Callers no longer need to clamp defensively; out-of-range input is
+    /// silently saturated to the nearest boundary.
     #[must_use]
-    pub const fn new(value: f64) -> Self {
-        Self { value }
+    pub fn new(value: f64) -> Self {
+        Self {
+            value: value.clamp(0.0, 1.0),
+        }
     }
 
     /// Return full (`1.0`) opacity.
     #[must_use]
     pub const fn full() -> Self {
         Self { value: 1.0 }
+    }
+
+    /// Return the underlying scalar in `[0.0, 1.0]`.
+    #[must_use]
+    pub const fn value(&self) -> f64 {
+        self.value
     }
 }
 

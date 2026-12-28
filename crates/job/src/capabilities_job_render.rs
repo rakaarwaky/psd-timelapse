@@ -272,13 +272,14 @@ impl CapabilitiesJobRender {
             .map_err(|err| {
                 if err.kind() == std::io::ErrorKind::NotFound {
                     JobError::new(format!(
-                        "{executable} not found on PATH: install EffectCraft CLI or add it to PATH ({err})"
+                        "{} not found on PATH: {hint} ({err})",
+                        executable,
+                        psd_compositor::utility_effectcraft_spawn::EFFECTCRAFT_CLI_NOT_FOUND
                     ))
                 } else {
                     JobError::new(format!("failed to spawn {executable}: {err}"))
                 }
             })?;
-
         let stderr = child.stderr.take();
         let persist = self.persist;
 

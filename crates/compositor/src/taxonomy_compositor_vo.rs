@@ -296,29 +296,9 @@ pub struct CompositorCapabilityParams {
         std::sync::Arc<dyn psd_scripting::contract_scripting_aggregate::ScriptingAggregate>,
     /// Upstream animator aggregate.
     pub animator: std::sync::Arc<dyn psd_animator::contract_animator_aggregate::AnimatorAggregate>,
-    /// EffectCraft composition setup protocol.
-    pub ec_setup: std::sync::Arc<
-        dyn crate::contract_compositor_protocol::ICompositorEffectcraftSetupProtocol,
-    >,
-    /// EffectCraft media importer protocol.
-    pub ec_importer: std::sync::Arc<
-        dyn crate::contract_compositor_protocol::ICompositorEffectcraftImporterProtocol,
-    >,
-    /// EffectCraft timeline protocol.
-    pub ec_timeline: std::sync::Arc<
-        dyn crate::contract_compositor_protocol::ICompositorEffectcraftTimelineProtocol,
-    >,
     /// EffectCraft camera protocol.
     pub ec_camera: std::sync::Arc<
         dyn crate::contract_compositor_protocol::ICompositorEffectcraftCameraProtocol,
-    >,
-    /// EffectCraft brush keyframe protocol.
-    pub ec_brush: std::sync::Arc<
-        dyn crate::contract_compositor_protocol::ICompositorEffectcraftBrushKeyframeProtocol,
-    >,
-    /// EffectCraft drag keyframe protocol.
-    pub ec_drag: std::sync::Arc<
-        dyn crate::contract_compositor_protocol::ICompositorEffectcraftDragKeyframeProtocol,
     >,
     /// EffectCraft mask reveal protocol.
     pub ec_mask_reveal: std::sync::Arc<
