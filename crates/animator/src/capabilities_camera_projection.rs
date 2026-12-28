@@ -18,6 +18,7 @@ use psd_scripting::ScriptingManifest;
 use psd_scripting::taxonomy_scripting_constant::{
     INTRO_DURATION, INTRO_ZOOM_DURATION, OUTRO_DURATION,
 };
+use psd_shared::taxonomy_effectcraft_names::brush_reveal_shape_name;
 use psd_shared::{Vector3, as_float};
 use serde_json::Value;
 
@@ -243,7 +244,7 @@ impl CapabilitiesCameraProjection {
                     .map(|kfs| !kfs.is_empty())
                     .unwrap_or(false);
             if has_motion && !layer_id.is_empty() {
-                let shape_name = format!("BrushReveal_{layer_id}");
+                let shape_name = brush_reveal_shape_name(layer_id);
                 if seen.insert(shape_name.clone()) {
                     names.push(shape_name);
                 }

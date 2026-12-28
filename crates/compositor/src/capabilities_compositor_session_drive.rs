@@ -12,7 +12,9 @@ use crate::contract_compositor_protocol::{
     ICompositorEffectcraftCameraProtocol, ICompositorEffectcraftMaskRevealProtocol,
     ICompositorEffectcraftSessionDriveProtocol, ICompositorEffectcraftSessionProtocol,
 };
+use crate::taxonomy_compositor_constant::{COMP_HEIGHT_F64, COMP_WIDTH_F64};
 use crate::taxonomy_compositor_error::CompositorDomainError;
+use psd_shared::taxonomy_effectcraft_names::MAIN_COMP_ID;
 use crate::taxonomy_compositor_vo::{EffectcraftKeyframes, SessionPreparationParams};
 use crate::utility_effectcraft_runner::{
     bind_fake_manifest_layer_fallback, bind_manifest_layer_by_name, clamp_brush_keyframes,
@@ -116,10 +118,10 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
             .and_then(|v| v.as_f64());
         let (canvas_w, canvas_h) = match (imported_w, imported_h) {
             (Some(w), Some(h)) if w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0 => (w, h),
-            _ => params.manifest_canvas.unwrap_or((1080.0, 1920.0)),
+            _ => params.manifest_canvas.unwrap_or((COMP_WIDTH_F64, COMP_HEIGHT_F64)),
         };
         let (fit_scale, offset_x, offset_y) =
-            compute_psd_fit_transform(canvas_w, canvas_h, 1080.0, 1920.0);
+            compute_psd_fit_transform(canvas_w, canvas_h, COMP_WIDTH_F64, COMP_HEIGHT_F64);
         let psd_layer_names: Vec<String> = imported_comp
             .and_then(|v| v.get("layers"))
             .and_then(|v| v.as_array())
@@ -166,7 +168,7 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
             })
             .collect();
 
-        session.exec("comp.open", json!({"comp": 1}))?;
+        session.exec("comp.open", json!({"comp": MAIN_COMP_ID}))?;
 
         // Add image items in reverse so the top-most PSD layer lands on top;
         // each added layer gets 3D + motion-blur switches, its name, and
@@ -245,7 +247,7 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
                 "failed to close temporary imported PSD comp {comp_id} (non-fatal, temporary composition may remain open in .ecproj): {e}"
             );
         }
-        session.exec("comp.open", json!({"comp": 1}))?;
+        session.exec("comp.open", json!({"comp": MAIN_COMP_ID}))?;
 
         cancel_check()?;
 
@@ -419,10 +421,9 @@ fn bind_imported_layer(
             mapping.insert(name.to_owned(), layer_id);
         }
     }
-    let fallback = layer_manifest_key(raw_name);
     // A generated display name is only a fallback when the manifest has no
     // name for that ID. It must never claim a different named PSD layer's ID.
-    if !fallback.is_empty()
+    if let Some(fallback) = layer_manifest_key(raw_name)
         && manifest_entry(&fallback)
             .and_then(|layer| layer.get("name"))
             .and_then(Value::as_str)

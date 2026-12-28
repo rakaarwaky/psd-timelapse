@@ -16,7 +16,9 @@
 //! Implements `ICompositorEffectcraftSessionProtocol` (AES403).
 
 use crate::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
+use crate::taxonomy_compositor_constant::{COMP_HEIGHT_F64, COMP_WIDTH_F64};
 use crate::taxonomy_compositor_error::CompositorDomainError;
+use psd_shared::taxonomy_effectcraft_names::MAIN_COMP_ID;
 use crate::utility_effectcraft_transport::{
     build_mcp_request_line, mcp_spawn_args, parse_mcp_tool_payload,
 };
@@ -250,13 +252,13 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
         let psd_w = active_comp
             .and_then(|v| v.get("width"))
             .and_then(|v| v.as_f64())
-            .unwrap_or(1080.0);
+            .unwrap_or(COMP_WIDTH_F64);
         let psd_h = active_comp
             .and_then(|v| v.get("height"))
             .and_then(|v| v.as_f64())
-            .unwrap_or(1920.0);
+            .unwrap_or(COMP_HEIGHT_F64);
         let (fit_scale, offset_x, offset_y) =
-            crate::utility_fit_transform::compute_psd_fit_transform(psd_w, psd_h, 1080.0, 1920.0);
+            crate::utility_fit_transform::compute_psd_fit_transform(psd_w, psd_h, COMP_WIDTH_F64, COMP_HEIGHT_F64);
         let imported_layer_id = active_comp
             .and_then(|v| v.get("layers"))
             .and_then(|v| v.get(layer_index))
@@ -438,9 +440,9 @@ impl EffectcraftSession {
     }
 
     fn reopen_main_comp(&mut self, context: &str) -> Result<(), CompositorDomainError> {
-        self.exec("comp.open", json!({"comp": 1})).map_err(|e| {
+        self.exec("comp.open", json!({"comp": MAIN_COMP_ID})).map_err(|e| {
             CompositorDomainError::Validation(format!(
-                "failed to reopen main comp 1 ({context}; active composition may no longer be main comp 1): {e}"
+                "failed to reopen main comp {MAIN_COMP_ID} ({context}; active composition may no longer be main comp {MAIN_COMP_ID}): {e}"
             ))
         })?;
         Ok(())

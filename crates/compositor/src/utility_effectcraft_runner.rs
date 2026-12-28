@@ -4,11 +4,12 @@
 //! All capabilities use this to avoid duplicate `run_effectcraft` implementations.
 
 use crate::taxonomy_compositor_constant::{
-    BRUSH_ASSET_SIZE_PX, BRUSH_REVEAL_CAP_LAG_RATIO, COMP_HEIGHT_PX, COMP_WIDTH_PX,
+    BRUSH_ASSET_SIZE_PX, BRUSH_REVEAL_CAP_LAG_RATIO, COMP_FPS, COMP_HEIGHT_PX, COMP_WIDTH_PX,
 };
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{BrushKeyframeOp, BrushLayerManifest};
 use psd_shared::taxonomy_common_constant::{BRUSH_MATTE_CROSS_SCALE, BRUSH_RING_CROSS_SCALE};
+use psd_shared::taxonomy_effectcraft_names::brush_reveal_shape_name;
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -87,15 +88,14 @@ pub fn clean_imported_layer_name(name: &str) -> String {
 }
 
 /// Convert a PSD layer name to the manifest's canonical layer id.
-pub fn layer_manifest_key(name: &str) -> String {
+///
+/// Returns `None` when the cleaned name is not a generated `Layer N` name
+/// (i.e. it is not a manifest-keyable layer).
+pub fn layer_manifest_key(name: &str) -> Option<String> {
     let base = clean_imported_layer_name(name);
-    let Some(num) = base
-        .strip_prefix("Layer ")
-        .and_then(|rest| rest.parse::<usize>().ok())
-    else {
-        return String::new();
-    };
-    format!("layer_{num}")
+    let num = base.strip_prefix("Layer ")?;
+    let num = num.parse::<usize>().ok()?;
+    Some(format!("layer_{num}"))
 }
 
 /// Build the `comp.new` params JSON for a PSD timelapse composition.
@@ -103,7 +103,7 @@ pub fn session_comp_new_params(name: &str, fps: f64, duration_sec: f64) -> Value
     let effective_fps = if fps.is_finite() && fps > 0.0 {
         fps
     } else {
-        30.0
+        COMP_FPS
     };
     json!({
         "name": name,
@@ -605,7 +605,7 @@ pub(crate) fn mask_reveal_config_for_stroke(
     RoundedRectRevealConfig {
         sweep_axis,
         fps,
-        shape_name: format!("BrushReveal_{layer_id}"),
+        shape_name: brush_reveal_shape_name(layer_id),
         roundedness: 100,
         fit_transform,
         cross_axis_size,

@@ -103,9 +103,9 @@ fn session_drive_layer_mapping_resolves_every_three_d_layer_name() {
         clean_imported_layer_name(raw_names[0]),
         "Layer 2".to_owned(),
         "Layer 3".to_owned(),
-        layer_manifest_key(raw_names[0]),
-        layer_manifest_key(raw_names[1]),
-        layer_manifest_key(raw_names[2]),
+        layer_manifest_key(raw_names[0]).unwrap_or_default(),
+        layer_manifest_key(raw_names[1]).unwrap_or_default(),
+        layer_manifest_key(raw_names[2]).unwrap_or_default(),
         "layer_3".to_owned(),
     ];
     for name in &three_d_layers {
@@ -126,9 +126,10 @@ fn session_drive_layer_mapping_resolves_every_three_d_layer_name() {
     // Split-brain pin: the cleaned form and the manifest-key form of the
     // same layer must land on one id, otherwise the guard would resolve
     // the same layer to two different ids.
+    let manifest_key_0 = layer_manifest_key(raw_names[0]).expect("Layer 1 must be manifest-keyable");
     assert_eq!(
         mapping.get("Layer 1"),
-        mapping.get(&layer_manifest_key(raw_names[0])),
+        mapping.get(&manifest_key_0),
         "cleaned name and manifest key of the same layer must resolve to the same id"
     );
 
@@ -171,7 +172,7 @@ fn session_drive_layer_mapping_prefers_psd_ids_over_numbers_in_layer_names() {
         "Pally right/fixture-complex.psd",
         "Layer 3/fixture-complex.psd",
     ];
-    assert!(layer_manifest_key(raw_names[0]).is_empty());
+    assert!(layer_manifest_key(raw_names[0]).is_none());
     let layer_ids = [11, 13, 42];
 
     let mapping = build_session_drive_layer_mapping(&raw_names, &layer_ids, &manifest, false);

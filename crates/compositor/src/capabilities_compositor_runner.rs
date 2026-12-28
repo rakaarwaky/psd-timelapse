@@ -30,7 +30,9 @@ use crate::contract_compositor_protocol::{
     ICompositorEffectcraftCameraProtocol, ICompositorEffectcraftMaskRevealProtocol,
     ICompositorEffectcraftSessionProtocol, ICompositorProtocol,
 };
-use crate::taxonomy_compositor_constant::ECPROJ_FILE_NAME;
+use crate::taxonomy_compositor_constant::{
+    COMP_FPS, COMP_HEIGHT_F32, COMP_HEIGHT_PX, COMP_WIDTH_F32, COMP_WIDTH_PX, ECPROJ_FILE_NAME,
+};
 use crate::taxonomy_compositor_error::{
     CompositorDomainError, CompositorError, RunReservationError,
 };
@@ -295,17 +297,21 @@ impl CompositorCapability {
             scripting_manifest_path: params.scripting_manifest_path,
             total_frames: params.total_frames,
             fps: params.fps,
-            output_size: (1080, 1920),
+            output_size: (COMP_WIDTH_PX, COMP_HEIGHT_PX),
             manifest_layers: params.manifest_layers,
-            doc_canvas_rect: CanvasRect::new(0.0, 0.0, 1080.0, 1920.0),
+            doc_canvas_rect: CanvasRect::new(0.0, 0.0, COMP_WIDTH_F32, COMP_HEIGHT_F32),
+            // `from_source_bounds` with a degenerate (zero-area) source can only
+            // fail when the source bounds are non-positive, which the manifest
+            // canvas invariant prevents; the fallback below therefore mirrors
+            // the happy path rather than hiding a real mismatch.
             screen_transform: ScreenSpaceTransform::from_source_bounds(
-                (0.0, 0.0, 1080.0, 1920.0),
-                (0.0, 0.0, 1080.0, 1920.0),
+                (0.0, 0.0, COMP_WIDTH_F32, COMP_HEIGHT_F32),
+                (0.0, 0.0, COMP_WIDTH_F32, COMP_HEIGHT_F32),
                 1.0,
             )
-            .unwrap_or(ScreenSpaceTransform {
-                source_bounds: (0.0, 0.0, 1080.0, 1920.0),
-                safe_rect: (0.0, 0.0, 1080.0, 1920.0),
+            .unwrap_or_else(|_| ScreenSpaceTransform {
+                source_bounds: (0.0, 0.0, COMP_WIDTH_F32, COMP_HEIGHT_F32),
+                safe_rect: (0.0, 0.0, COMP_WIDTH_F32, COMP_HEIGHT_F32),
                 pixels_per_scene: 1.0,
             }),
         }
@@ -349,7 +355,7 @@ impl CompositorCapability {
             .get("fps")
             .and_then(|v| v.as_f64())
             .filter(|f| *f > 0.0)
-            .unwrap_or(30.0);
+            .unwrap_or(COMP_FPS);
         let total_frames_u64 = scripting_json
             .get("total_frames")
             .and_then(|v| v.as_u64())

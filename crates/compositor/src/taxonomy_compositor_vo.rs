@@ -16,6 +16,7 @@ pub use psd_animator::{
 // ── Mask reveal (rounded-rectangle capsule brush) VOs ───────────────────────
 
 use psd_shared::taxonomy_common_vo::BrushStrokeVO;
+use crate::taxonomy_compositor_constant::COMP_FPS;
 pub use psd_shared::taxonomy_common_vo::SweepAxis;
 
 /// Parsed entry from `brush-manifest.json`.
@@ -64,7 +65,7 @@ impl Default for RoundedRectRevealConfig {
     fn default() -> Self {
         Self {
             sweep_axis: SweepAxis::Horizontal,
-            fps: 30.0,
+            fps: COMP_FPS,
             shape_name: "BrushReveal".to_owned(),
             roundedness: 100,
             fit_transform: (1.0, 0.0, 0.0),

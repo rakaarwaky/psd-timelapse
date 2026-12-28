@@ -8,6 +8,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 use crate::contract_compositor_protocol::ICompositorEffectcraftSetupProtocol;
+use crate::taxonomy_compositor_constant::{COMP_WIDTH_PX, COMP_HEIGHT_PX};
 use crate::taxonomy_compositor_error::CompositorDomainError;
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
@@ -47,8 +48,8 @@ impl ICompositorEffectcraftSetupProtocol for CapabilitiesCompositorEffectcraftSe
         let ecproj = ecproj_path.display().to_string();
         let setup_params = serde_json::json!({
             "name": comp_name,
-            "width": 1080,
-            "height": 1920,
+            "width": COMP_WIDTH_PX,
+            "height": COMP_HEIGHT_PX,
             "duration": duration_sec,
             "frameRate": effective_fps,
             "background": [0, 0, 0],

@@ -294,13 +294,7 @@ impl ManifestWriter {
     /// human-readable `CameraTimeline` phase name written into each
     /// `camera_keyframes` entry under the `camera_timeline` key.
     fn classify_phase_name(timeline: &CameraTimeline, frame_index: usize) -> &'static str {
-        match timeline.classify_frame_to_phase(frame_index) {
-            0 => "camera_intro",
-            1 => "camera_motion_track_start",
-            2 => "camera_motion_track_end",
-            3 => "camera_transition",
-            _ => "camera_outro",
-        }
+        timeline.classify_frame_to_phase(frame_index).as_str()
     }
 
     /// Serialize a sub-manifest (brush or drag) into a pretty-printed JSON document.

@@ -7,7 +7,9 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use crate::contract_compositor_protocol::ICompositorEffectcraftImporterProtocol;
+use crate::taxonomy_compositor_constant::{COMP_HEIGHT_F64, COMP_WIDTH_F64};
 use crate::taxonomy_compositor_error::CompositorDomainError;
+use psd_shared::taxonomy_effectcraft_names::MAIN_COMP_ID;
 use crate::utility_effectcraft_runner::run_effectcraft;
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
@@ -224,8 +226,9 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
             mapping.insert(layer_name, new_layer_id);
             // Also key by the manifest's canonical layer id ("layer_3").
             // "Layer 3" → "layer_3"; "Layer 3/fixture-simple.psd" → "layer_3".
-            let manifest_key = crate::utility_effectcraft_runner::layer_manifest_key(raw_name);
-            if !manifest_key.is_empty() {
+            if let Some(manifest_key) =
+                crate::utility_effectcraft_runner::layer_manifest_key(raw_name)
+            {
                 mapping.insert(manifest_key, new_layer_id);
             }
         }
@@ -349,9 +352,9 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
             it.get("type").and_then(|v| v.as_str()) == Some("Composition")
                 && match it.get("size").and_then(|v| v.as_array()) {
                     Some(s) if s.len() >= 2 => {
-                        let w = s[0].as_f64().unwrap_or(1080.0);
-                        let h = s[1].as_f64().unwrap_or(1920.0);
-                        w != 1080.0 || h != 1920.0
+                        let w = s[0].as_f64().unwrap_or(COMP_WIDTH_F64);
+                        let h = s[1].as_f64().unwrap_or(COMP_HEIGHT_F64);
+                        w != COMP_WIDTH_F64 || h != COMP_HEIGHT_F64
                     }
                     _ => false,
                 }
@@ -364,10 +367,10 @@ impl ICompositorEffectcraftImporterProtocol for CapabilitiesCompositorEffectcraf
         let size = imported.get("size").and_then(|v| v.as_array()).cloned();
         let (w, h) = match size {
             Some(s) if s.len() >= 2 => (
-                s[0].as_f64().unwrap_or(1080.0),
-                s[1].as_f64().unwrap_or(1920.0),
+                s[0].as_f64().unwrap_or(COMP_WIDTH_F64),
+                s[1].as_f64().unwrap_or(COMP_HEIGHT_F64),
             ),
-            _ => (1080.0, 1920.0),
+            _ => (COMP_WIDTH_F64, COMP_HEIGHT_F64),
         };
         Ok((w, h))
     }
@@ -418,13 +421,13 @@ impl CapabilitiesCompositorEffectcraftImporter {
         let psd_w = active_comp
             .and_then(|v| v.get("width"))
             .and_then(|v| v.as_f64())
-            .unwrap_or(1080.0);
+            .unwrap_or(COMP_WIDTH_F64);
         let psd_h = active_comp
             .and_then(|v| v.get("height"))
             .and_then(|v| v.as_f64())
-            .unwrap_or(1920.0);
+            .unwrap_or(COMP_HEIGHT_F64);
         let (fit_scale, offset_x, offset_y) =
-            crate::utility_fit_transform::compute_psd_fit_transform(psd_w, psd_h, 1080.0, 1920.0);
+            crate::utility_fit_transform::compute_psd_fit_transform(psd_w, psd_h, COMP_WIDTH_F64, COMP_HEIGHT_F64);
         let imported_layer_id: u64 = active_comp
             .and_then(|v| v.get("layers"))
             .and_then(|v| v.get(layer_index))
@@ -435,7 +438,7 @@ impl CapabilitiesCompositorEffectcraftImporter {
             // Could not resolve the layer; switch back and bail out.
             exec_fn(&["exec", "comp.open", "--params", "{\"comp\": 1}"]).map_err(|e| {
                 CompositorDomainError::Validation(format!(
-                    "failed to reopen main comp 1 after unresolved layer {layer_index} (\"{layer_name}\"; active composition may no longer be main comp 1): {e}"
+                    "failed to reopen main comp {MAIN_COMP_ID} after unresolved layer {layer_index} (\"{layer_name}\"; active composition may no longer be main comp {MAIN_COMP_ID}): {e}"
                 ))
             })?;
             return Ok(());
@@ -468,7 +471,7 @@ impl CapabilitiesCompositorEffectcraftImporter {
         // Switch back to the main comp.
         exec_fn(&["exec", "comp.open", "--params", "{\"comp\": 1}"]).map_err(|e| {
             CompositorDomainError::Validation(format!(
-                "failed to reopen main comp 1 before restoring transform for layer \"{layer_name}\" ({main_layer_id}; active composition may no longer be main comp 1): {e}"
+                "failed to reopen main comp {MAIN_COMP_ID} before restoring transform for layer \"{layer_name}\" ({main_layer_id}; active composition may no longer be main comp {MAIN_COMP_ID}): {e}"
             ))
         })?;
 

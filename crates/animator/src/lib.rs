@@ -46,7 +46,7 @@ pub use contract_animator_protocol::{
     IDragPathGeneratorProtocol, IManifestWriterProtocol,
 };
 pub use root_animator_container::{AnimatorContainer, build_animator_orchestrator};
-pub use taxonomy_animator_camera_vo::{CameraTimeline, CameraTransformKeyframe};
+pub use taxonomy_animator_camera_vo::{CameraPhaseKind, CameraTimeline, CameraTransformKeyframe};
 pub use taxonomy_animator_canvas_vo::{CameraFramingConfig, ScreenSpaceTransform};
 pub use taxonomy_animator_constant::{
     ANIMATION_TYPE_BRUSH, ANIMATION_TYPE_DRAG, ANIMATION_TYPE_NONE, BRUSH_SIZE_BASE,

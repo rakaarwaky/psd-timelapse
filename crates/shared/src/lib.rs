@@ -6,6 +6,7 @@
 //! or `surface_*` modules exist here.
 
 pub mod taxonomy_common_constant;
+pub mod taxonomy_effectcraft_names;
 pub mod taxonomy_common_error;
 pub mod taxonomy_common_vo;
 pub mod taxonomy_effectcraft_transport_vo;
@@ -31,6 +32,7 @@ pub use taxonomy_common_vo::{
     FilePath, FrameCount, FrameRate, Opacity, Rect2D, SweepAxis, Uuid, Vector3,
 };
 pub use taxonomy_common_vo::sanitize_name;
+pub use taxonomy_effectcraft_names::{MAIN_COMP_ID, brush_reveal_shape_name};
 pub use taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig;
 pub use taxonomy_logging_constant::{
     DEFAULT_LOG_LEVEL, LOG_FILE_BACKUP_COUNT, LOG_FILE_DISABLED_VALUE, LOG_FILE_ENV_VAR,
