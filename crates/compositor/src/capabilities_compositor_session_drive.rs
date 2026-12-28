@@ -401,7 +401,7 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
                 );
             }
         }
-        // Persist once at the end (plan d77e51ff: one save, not 39).
+        // Persist once at the end (one save, not 39).
         session.save(ecproj_path)?;
         session.close()
     }

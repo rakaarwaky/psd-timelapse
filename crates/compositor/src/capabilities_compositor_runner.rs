@@ -73,7 +73,7 @@ pub struct CompositorCapability {
     animator: Arc<dyn AnimatorAggregate>,
     ec_mask_reveal: Arc<dyn ICompositorEffectcraftMaskRevealProtocol>,
     ec_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
-    /// Per-run persistent EffectCraft session (plan `d77e51ff` PR5/PR8).
+    /// Per-run persistent EffectCraft session.
     ///
     /// `Default` (not connected) keeps `new()` backwards-compatible; the
     /// composition root injects a live session via `with_session`. The
