@@ -13,7 +13,9 @@ use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::BrushKeyframeOp;
 pub use crate::taxonomy_compositor_vo::BrushLayerManifest;
 use crate::taxonomy_compositor_vo::EffectcraftKeyframes;
-use crate::utility_effectcraft_runner::{plan_brush_keyframes, run_effectcraft};
+use crate::utility_effectcraft_runner::{
+    linear_position_keys, plan_brush_keyframes, run_effectcraft,
+};
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -145,6 +147,7 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
 
         self.enable_brush_switches_with_runner(ecproj_path, brush_layer_id, run_cmd)?;
 
+        let mut position_times = Vec::new();
         for op in ops {
             match op {
                 BrushKeyframeOp::Scalar {
@@ -163,15 +166,27 @@ impl CapabilitiesCompositorEffectcraftBrushKeyframe {
                     path,
                     time_sec,
                     value,
-                } => self.apply_vec3_keyframe_with_runner(
-                    ecproj_path,
-                    brush_layer_id,
-                    path,
-                    time_sec,
-                    value,
-                    run_cmd,
-                )?,
+                } => {
+                    self.apply_vec3_keyframe_with_runner(
+                        ecproj_path,
+                        brush_layer_id,
+                        path,
+                        time_sec,
+                        value,
+                        run_cmd,
+                    )?;
+                    if path == "transform/position" {
+                        position_times.push(time_sec);
+                    }
+                }
             }
+        }
+        if !position_times.is_empty() {
+            let params = linear_position_keys(brush_layer_id, position_times).to_string();
+            run_cmd(
+                ecproj_path,
+                &["exec", "keys.interpolation", "--params", &params],
+            )?;
         }
 
         Ok(brush_layer_id)

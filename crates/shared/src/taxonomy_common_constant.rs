@@ -20,3 +20,8 @@ pub const DEFAULT_ENCODER_PRESET: &str = "veryfast";
 
 /// Default video codec identifier.
 pub const DEFAULT_VIDEO_CODEC: &str = "libx264";
+
+/// Matte width relative to the PSD layer's dimension across the sweep.
+pub const BRUSH_MATTE_CROSS_SCALE: f64 = 1.2;
+/// Footage width relative to the swept layer so the inner ring clears the design.
+pub const BRUSH_RING_CROSS_SCALE: f64 = 1.44;

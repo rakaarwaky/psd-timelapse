@@ -8,6 +8,7 @@ use crate::taxonomy_compositor_constant::{
 };
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{BrushKeyframeOp, BrushLayerManifest};
+use psd_shared::taxonomy_common_constant::{BRUSH_MATTE_CROSS_SCALE, BRUSH_RING_CROSS_SCALE};
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -208,6 +209,15 @@ pub fn keyframe_vec3_params(layer: u32, prop_path: &str, time: f64, value: [f64;
         "time": time,
         "value": [value[0], value[1], value[2]],
     })
+}
+
+/// Disable spatial auto-tangents, which can curve a position even with linear timing.
+pub(crate) fn linear_position_keys(layer: u32, times: impl IntoIterator<Item = f64>) -> Value {
+    let keys: Vec<_> = times
+        .into_iter()
+        .map(|time| json!({"layer": layer, "path": "transform/position", "time": time}))
+        .collect();
+    json!({"spatial": "linear", "keys": keys})
 }
 
 /// Apply one animated vec3 keyframe.
@@ -444,7 +454,7 @@ pub fn mask_reveal_config_for_layer(
         };
         // Keep the ring proportional even for small designs so it fits
         // within the animator's proportional clearance at both ends.
-        let cross = w.min(h) * fit_scale * 1.2;
+        let cross = w.min(h) * fit_scale * BRUSH_MATTE_CROSS_SCALE;
         (axis, if cross > 0.0 { cross } else { 20.0 })
     } else {
         let sweep_axis = if let (Some(first), Some(last)) = (motion_kfs.first(), motion_kfs.last())
@@ -618,8 +628,7 @@ pub fn bind_fake_manifest_layer_fallback(
 ///
 /// `cross_axes` maps each manifest layer id to its cross-axis size in
 /// composition pixels (the design's perpendicular dimension × fit × 1.2).
-/// The brush ring scale is `cross_axis / BRUSH_ASSET_SIZE_PX * 100`, so the
-/// brush grows with the design instead of being fixed.
+/// Size the brush footage so its inner ring is wider than the design.
 #[must_use]
 pub fn plan_brush_keyframes(
     layers: &[BrushLayerManifest],
@@ -662,13 +671,13 @@ pub fn plan_brush_keyframes(
 
     for layer in layers {
         // Per-layer cross-axis: prefer the design bounds, fall back to default.
-        let layer_cross = cross_axes
+        let ring_width = cross_axes
             .get(&layer.layer_id)
-            .copied()
+            .map(|cross| cross / BRUSH_MATTE_CROSS_SCALE * BRUSH_RING_CROSS_SCALE)
             .unwrap_or(default_cross);
         let layer_scale = [
-            scale_for_cross(layer_cross),
-            scale_for_cross(layer_cross),
+            scale_for_cross(ring_width),
+            scale_for_cross(ring_width),
             100.0,
         ];
 
@@ -812,6 +821,7 @@ pub(crate) fn session_apply_ranged_brush_manifest(
             brush_layer_vo.value
         ))
     })?;
+    let mut position_times = Vec::new();
     for op in ops {
         match op {
             BrushKeyframeOp::Scalar {
@@ -823,8 +833,19 @@ pub(crate) fn session_apply_ranged_brush_manifest(
                 path,
                 time_sec,
                 value,
-            } => session_apply_vec3_keyframe(session, brush_layer, path, time_sec, value)?,
+            } => {
+                session_apply_vec3_keyframe(session, brush_layer, path, time_sec, value)?;
+                if path == "transform/position" {
+                    position_times.push(time_sec);
+                }
+            }
         }
+    }
+    if !position_times.is_empty() {
+        session.exec(
+            "keys.interpolation",
+            linear_position_keys(brush_layer, position_times),
+        )?;
     }
     Ok(())
 }

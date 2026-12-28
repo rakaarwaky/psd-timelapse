@@ -9,9 +9,8 @@
 ///
 /// Master asset size of `brush.png` in pixels. The ring's visible content is
 /// ≈ 88 % of this (content bbox 1760×1760 inside a 2000×2000 canvas), so a
-/// scale of `cross_axis / 20` percent produces a ring that is roughly the
-/// same width as the swept layer's cross-axis — the brush tracks design size
-/// instead of being fixed.
+/// footage width larger than the layer's cross-axis leaves room for the
+/// transparent padding and the ring's stroke.
 pub const BRUSH_ASSET_SIZE_PX: f64 = 2000.0;
 /// Offset the capsule center by 32% of its diameter behind the brush center.
 /// Its visible front then fits inside the inner rim of the brush ring.

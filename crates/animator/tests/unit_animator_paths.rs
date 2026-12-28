@@ -57,7 +57,7 @@ fn unit_brush_sweep_clears_both_edges_on_the_longest_axis() {
         // The clearance scales with the stroke length rather than using pixels.
         (50.0, 200.0, (125.0, 60.0), (125.0, 340.0)),
         // A square needs more room to clear the ring's full radius.
-        (100.0, 100.0, (40.0, 150.0), (260.0, 150.0)),
+        (100.0, 100.0, (33.0, 150.0), (267.0, 150.0)),
     ] {
         let bounds = Rect2D {
             x: 100.0,

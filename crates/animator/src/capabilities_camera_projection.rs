@@ -30,8 +30,8 @@ use crate::taxonomy_animator_constant::{
     CANVAS_CENTER_X, CANVAS_CENTER_Y, DEFAULT_CAMERA_DISTANCE, DEFAULT_FOCAL_LENGTH,
     DRAG_CAMERA_FOLLOW_FRACTION, OUTRO_CAMERA_DRIFT_MAX, OUTRO_CAMERA_RESIDUAL_ZOOM,
     OUTRO_CAMERA_SETTLE_FRAMES, OUTRO_DRIFT_FALLBACK_RATIO_X, OUTRO_DRIFT_FALLBACK_RATIO_Y,
-    OUTRO_DRIFT_GAIN_X, OUTRO_DRIFT_GAIN_Y, SENSOR_HEIGHT_MM, SPRING_RESPONSE,
-    TRANSITION_EXTRA_FRAMES, TRANSITION_FRAME_SPAN,
+    OUTRO_DRIFT_GAIN_X, OUTRO_DRIFT_GAIN_Y, OVERVIEW_CAMERA_DISTANCE, SENSOR_HEIGHT_MM,
+    SPRING_RESPONSE, TRANSITION_EXTRA_FRAMES, TRANSITION_FRAME_SPAN,
 };
 use crate::taxonomy_animator_error::AnimatorDomainError;
 use crate::taxonomy_animator_vo::{AnimatorLayerManifestVO, CameraManifestBuildVO, LayerImageMap};
@@ -629,6 +629,7 @@ fn compute_frame_camera_state(
     let scene_origin = framing.scene_origin;
     let scene_scale = framing.scene_scale;
     let camera_distance = framing.camera_distance;
+    let overview_distance = camera_distance.max(OVERVIEW_CAMERA_DISTANCE);
     let target_center = framing.target_center;
     let output_size = framing.output_size;
     let focal_length = framing.focal_length;
@@ -669,7 +670,7 @@ fn compute_frame_camera_state(
         let zoom = 1.0;
         return CameraTransformKeyframe {
             frame_index,
-            camera_position: Vector3::new(0.0, 0.0, camera_distance),
+            camera_position: Vector3::new(0.0, 0.0, overview_distance),
             camera_pointofinterest: Vector3::default(),
             camera_orientation: Vector3::new(0.0, 0.0, 0.0),
             camera_zoom: zoom,
@@ -700,7 +701,9 @@ fn compute_frame_camera_state(
         total_zoom += zoom * weight;
     }
     let limited_zoom = total_zoom.clamp(CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX);
-    let cz = camera_distance / limited_zoom;
+    let outro_distance =
+        camera_distance + (overview_distance - camera_distance) * outro_progress.unwrap_or(0.0);
+    let cz = outro_distance / limited_zoom;
     let focal_px = (focal_length / SENSOR_HEIGHT_MM) * output_size.1 as f32;
 
     let dx = total_focus_x - scene_origin.0 as f32 - scene_size.0 as f32 / 2.0;
@@ -719,9 +722,9 @@ fn compute_frame_camera_state(
     let blend = intro_blend.unwrap_or(1.0);
     let pan_x = target_cx * pan_scale * blend;
     let pan_y = target_cy * pan_scale * blend;
-    let cz = camera_distance * (1.0 - blend) + cz * blend;
+    let cz = overview_distance * (1.0 - blend) + cz * blend;
     let zoom = if intro_blend.is_some() {
-        camera_distance / cz.max(1e-6)
+        (overview_distance * (1.0 - blend) + camera_distance * blend) / cz.max(1e-6)
     } else {
         limited_zoom
     };

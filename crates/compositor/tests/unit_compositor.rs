@@ -849,7 +849,7 @@ fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_abse
         &layers,
         30.0,
         (0.72, 0.0, 420.0),
-        &std::collections::HashMap::new(),
+        &std::collections::HashMap::from([("layer_1".to_owned(), 144.0)]),
         &std::collections::HashMap::new(),
     )
     .expect("apply brush manifest");
@@ -873,12 +873,12 @@ fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_abse
         .collect();
     // Scale keyframes at first and last frame of each layer.
     assert_eq!(scale_calls.len(), 2);
-    // default cross = 200 * fit_scale(0.72) = 144; scale = 144 / 2000 * 100 ≈ 7.2
+    // A 120 px design gets a 144 px matte and 172.8 px brush footage.
     for sc in &scale_calls {
         let v = sc.get("value").unwrap();
         let arr = v.as_array().unwrap();
-        assert!((arr[0].as_f64().unwrap() - 144.0 / 2000.0 * 100.0).abs() < 1e-9);
-        assert!((arr[1].as_f64().unwrap() - 144.0 / 2000.0 * 100.0).abs() < 1e-9);
+        assert!((arr[0].as_f64().unwrap() - 8.64).abs() < 1e-9);
+        assert!((arr[1].as_f64().unwrap() - 8.64).abs() < 1e-9);
         assert_eq!(arr[2].as_f64(), Some(100.0));
     }
 
@@ -901,6 +901,14 @@ fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_abse
     assert_eq!(pos_calls[0].1, json!([72.0, 564.0, 0.0]));
     assert!((pos_calls[1].0 - 11.0 / 30.0).abs() < 1e-9);
     assert_eq!(pos_calls[1].1, json!([108.0, 600.0, 0.0]));
+    assert!(session.calls.iter().any(|(cmd, params)| {
+        cmd == "keys.interpolation"
+            && *params
+                == json!({"spatial": "linear", "keys": [
+                    {"layer": 42, "path": "transform/position", "time": 10.0 / 30.0},
+                    {"layer": 42, "path": "transform/position", "time": 11.0 / 30.0}
+                ]})
+    }));
 
     let opacity_calls: Vec<(f64, f64)> = session
         .calls
@@ -1198,6 +1206,13 @@ fn mcp_stdio_brush_keyframe_runner_keys_scale_opacity_and_skips_empty() {
         .expect("subprocess brush keyframes");
     assert_eq!(layer_id, 77);
     assert_eq!(importer.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+    let spatial = cmds
+        .iter()
+        .find(|cmd| cmd.get(1).map(String::as_str) == Some("keys.interpolation"))
+        .expect("the brush position must use linear spatial interpolation");
+    let spatial_params: serde_json::Value = serde_json::from_str(&spatial[3]).unwrap();
+    assert_eq!(spatial_params["spatial"], "linear");
+    assert_eq!(spatial_params["keys"].as_array().unwrap().len(), 2);
     let key_params: Vec<serde_json::Value> = cmds
         .iter()
         .filter(|c| c.get(1).map(String::as_str) == Some("prop.addKey"))

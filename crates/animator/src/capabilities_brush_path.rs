@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use psd_shared::taxonomy_common_constant::BRUSH_RING_CROSS_SCALE;
 use psd_shared::taxonomy_common_vo::Rect2D;
 
 use crate::contract_animator_protocol::IAnimateBrushProtocol;
@@ -209,13 +210,12 @@ fn sparse_motion_keyframes(layer: &AnimatorLayerManifestVO) -> Vec<SimpleKeyfram
         .collect()
 }
 
-/// Brush ring scale for a layer: `cross_axis / BRUSH_ASSET_SIZE_PX * 100`
-/// where the cross-axis is the layer's perpendicular design dimension.
+/// Scale the brush to leave clearance inside the ring across the design.
 fn brush_layer_scale(layer: &AnimatorLayerManifestVO) -> f64 {
     let cross = if layer.bounds.width >= layer.bounds.height {
         layer.bounds.height
     } else {
         layer.bounds.width
     };
-    cross / BRUSH_ASSET_SIZE_PX * 100.0
+    cross * BRUSH_RING_CROSS_SCALE / BRUSH_ASSET_SIZE_PX * 100.0
 }

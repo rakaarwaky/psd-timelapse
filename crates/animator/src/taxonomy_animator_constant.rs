@@ -11,7 +11,7 @@ pub const BRUSH_WOBBLE_RATIO: f64 = 0.018;
 /// Extra travel before and after the design, relative to the sweep length.
 pub const BRUSH_SWEEP_OVERSHOOT_RATIO: f64 = 0.2;
 /// Allow for the ring's radius when the sweep and cross-axis lengths are close.
-pub const BRUSH_RING_CLEARANCE_RATIO: f64 = 0.6;
+pub const BRUSH_RING_CLEARANCE_RATIO: f64 = 0.67;
 pub const BRUSH_SIZE_PULSE_RATIO: f64 = 0.12;
 
 // --- Opacity ---
@@ -23,7 +23,7 @@ pub const LEADIN_FRAME_OPACITY: f64 = 1.0;
 pub const DRAG_CAMERA_MAX_TRAVEL: f32 = 200.0;
 
 /// Fraction of a drag path that the camera follows nearest its destination.
-pub const DRAG_CAMERA_FOLLOW_FRACTION: f32 = 0.4;
+pub const DRAG_CAMERA_FOLLOW_FRACTION: f32 = 0.2;
 pub const DRAG_ARC_DISTANCE_RATIO: f64 = 0.1;
 pub const DRAG_MIN_SANITIZED_DIMENSION: f64 = 1.0;
 pub const DRAG_SETTLE_PORTION: f64 = 0.18;
@@ -48,8 +48,10 @@ pub const CANONICAL_ANIMATOR_HEIGHT: f32 = 1920.0;
 pub const SAFE_ZONE_FIT_FACTOR: f32 = 0.92;
 /// Document-safe inset in pixels.
 pub const DOCUMENT_SAFE_INSET_PX: usize = 12;
-/// Default camera distance (world units).
-pub const DEFAULT_CAMERA_DISTANCE: f32 = 600.0;
+/// Default camera distance in world units.
+pub const DEFAULT_CAMERA_DISTANCE: f32 = 1000.0;
+/// Distance for a full-canvas overview with padding under EffectCraft's camera optics.
+pub(crate) const OVERVIEW_CAMERA_DISTANCE: f32 = 1650.0;
 /// Scene depth step between planes.
 pub const SCENE_DEPTH_STEP: f32 = 1.0;
 /// Sensor height in millimetres (full-frame 36 mm).

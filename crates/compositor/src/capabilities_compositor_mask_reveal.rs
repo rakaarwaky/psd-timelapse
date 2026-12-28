@@ -178,6 +178,14 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
             )?;
         }
 
+        exec(
+            "keys.interpolation",
+            crate::utility_effectcraft_runner::linear_position_keys(
+                shape_id,
+                plan.scale_keys.iter().map(|(time, _)| *time),
+            ),
+        )?;
+
         // 4) Assign the shape layer as an Alpha Track Matte on the target layer.
         exec(
             "layer.setTrackMatte",

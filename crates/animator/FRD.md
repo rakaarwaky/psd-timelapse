@@ -80,7 +80,7 @@ The orchestrator delegates read and write verbs to the manifest writer capabilit
 
 #### Business Logic
 
-- The sweep axis is horizontal when `width >= height`, vertical otherwise. The brush starts and ends outside opposite edges on the layer's center line. The clearance is 20% of the sweep length, or 60% of the perpendicular dimension if the ring needs more room.
+- The sweep axis is horizontal when `width >= height`, vertical otherwise. The brush starts and ends outside opposite edges on the layer's center line. The clearance is 20% of the sweep length, or 67% of the perpendicular dimension if the ring needs more room.
 - The reveal duration is clamped to a minimum frame span so short reveals still resolve.
 - Wobble amplitude is `max(width, height) * BRUSH_WOBBLE_RATIO`, shaped by a sine envelope so it is zero at both sweep endpoints and strongest mid-stroke.
 - Brush size grows with reveal progress and pulses once with the wobble envelope; reveal opacity is constant full.
@@ -175,7 +175,7 @@ The orchestrator delegates read and write verbs to the manifest writer capabilit
 - Scene size and origin use the PSD canvas when its dimensions are valid. Otherwise, the scene uses the bounding box of layer bounds, or a 1×1 scene at the origin when no layers exist.
 - Framing fits the PSD canvas into the 1080×1920 composition using the same centered scale as the compositor. Zoom is clamped to `[CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX]`.
 - Camera keyframes are sampled at timeline boundaries and at the first and last rendered motion frames of every brush or drag layer. The camera follows the same linear path as the compositor between these motion keys.
-- Frames before the first animated layer blend from the stationary camera into the intro zoom; animated frames track the active layer. Cross-layer blends use the available hold, and the outro starts after the final clip and configured hold. For a drag, the camera approaches from its current framing and meets the layer 40% of the path from the destination, then follows it the rest of the way.
+- Frames before the first animated layer blend from the stationary camera into the intro zoom; animated frames track the active layer. Cross-layer blends use the available hold, and the outro starts after the final clip and configured hold. For a drag, the camera approaches from its current framing and meets the layer 20% of the path from the destination, then follows it the rest of the way.
 - Brush and drag targets interpolate between the same endpoint positions and frame times emitted in their sidecar manifests. The start time is clamped to the layer’s first visible frame.
 - The 3D-layer whitelist includes every manifest layer plus a brush-reveal capsule shape (`BrushReveal_{layer_id}`) for each brush layer that carries motion — the single authoritative source for 3D enablement.
 - Equal inputs produce byte-for-byte equivalent serialized camera builds.
