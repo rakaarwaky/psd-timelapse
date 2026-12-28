@@ -271,7 +271,7 @@ fn fake_import_cursor_overlay_imports_cursor_and_adds_layer() {
     let layer_id = session
         .import_cursor_overlay()
         .expect("import_cursor_overlay succeeds on fake transport");
-    assert!(!layer_id.value.is_empty());
+    assert!(layer_id.value > 0);
 
     let info = session.info().unwrap();
     let imported = info
@@ -372,7 +372,7 @@ fn fake_rename_is_best_effort_in_overlay_import_path() {
     let layer_id = session
         .import_cursor_overlay()
         .expect("import completes even though the rename step failed");
-    assert!(!layer_id.value.is_empty());
+    assert!(layer_id.value > 0);
 
     // All preceding state survived the failed rename step.
     let info = session.info().unwrap();

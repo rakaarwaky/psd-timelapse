@@ -1,10 +1,11 @@
 //! Cross-module common primitive value objects.
 
 use std::fmt;
-use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
+
+use crate::taxonomy_path_vo::path_vo;
 
 /// Universally unique identifier value object.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -41,57 +42,9 @@ impl fmt::Display for Uuid {
     }
 }
 
-/// Filesystem path value object.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct FilePath {
-    /// Path string.
-    pub value: String,
-}
-
-impl FilePath {
-    /// Construct a `FilePath` from any string-like value.
-    #[must_use]
-    pub fn new(value: impl Into<String>) -> Self {
-        Self {
-            value: value.into(),
-        }
-    }
-}
-
-impl fmt::Display for FilePath {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.value)
-    }
-}
-
-impl From<&str> for FilePath {
-    fn from(value: &str) -> Self {
-        Self::new(value)
-    }
-}
-
-impl From<String> for FilePath {
-    fn from(value: String) -> Self {
-        Self::new(value)
-    }
-}
-
-impl From<PathBuf> for FilePath {
-    fn from(value: PathBuf) -> Self {
-        Self::new(value.to_string_lossy().into_owned())
-    }
-}
-
-impl From<&Path> for FilePath {
-    fn from(value: &Path) -> Self {
-        Self::new(value.to_string_lossy().into_owned())
-    }
-}
-
-impl AsRef<Path> for FilePath {
-    fn as_ref(&self) -> &Path {
-        Path::new(&self.value)
-    }
+path_vo! {
+    /// Filesystem path value object.
+    pub struct FilePath
 }
 
 /// Position or direction in scene coordinates.

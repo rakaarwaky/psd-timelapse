@@ -336,14 +336,8 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
         // The brush overlay needs its motion-blur switches enabled (unlike the
         // cursor overlay), so delegate the import and then enable them.
         let layer_id = self.import_overlay_asset(&asset, "brush")?;
-        let layer: u32 = layer_id.value.parse().map_err(|e| {
-            CompositorDomainError::Validation(format!(
-                "invalid brush layer id '{}': {e}",
-                layer_id.value
-            ))
-        })?;
         crate::utility_effectcraft_motion_blur::enable_motion_blur_switches(
-            layer,
+            layer_id.value,
             |cmd, params| self.exec(cmd, params),
         )?;
         Ok(layer_id)
@@ -401,9 +395,7 @@ impl EffectcraftSession {
                 "overlay {label}: layer.rename failed (best-effort, import continues): {e}"
             );
         }
-        Ok(crate::taxonomy_compositor_vo::LayerId::new(
-            layer_id.to_string(),
-        ))
+        Ok(crate::taxonomy_compositor_vo::LayerId::new(layer_id))
     }
 
     fn reopen_main_comp(&mut self, context: &str) -> Result<(), CompositorDomainError> {

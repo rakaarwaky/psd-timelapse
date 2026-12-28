@@ -175,17 +175,28 @@ impl CanvasRect {
 }
 
 /// EffectCraft layer or camera id value object.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct LayerId {
-    /// Opaque EffectCraft id.
-    pub value: String,
+    /// Numeric EffectCraft id.
+    pub value: u32,
 }
 
 impl LayerId {
-    /// Construct a `LayerId`.
+    /// Construct a `LayerId` from a numeric id.
     #[must_use]
-    pub const fn new(value: String) -> Self {
+    pub const fn new(value: u32) -> Self {
         Self { value }
+    }
+
+    /// Parse a numeric layer id string, validating it once at the boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns the underlying integer parse error when `raw` is not a `u32`.
+    pub fn parse(raw: &str) -> Result<Self, std::num::ParseIntError> {
+        Ok(Self {
+            value: raw.parse()?,
+        })
     }
 }
 

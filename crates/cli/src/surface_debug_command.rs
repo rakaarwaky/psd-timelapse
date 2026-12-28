@@ -19,6 +19,8 @@ use psd_shared::EffectcraftTransportConfig;
 use psd_shared::taxonomy_common_vo::FilePath;
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 
+use crate::utility_cli_flag_value::take_value_flag;
+
 /// Run the `debug` subcommand tree. Returns 0 on success, 1 on failure.
 #[must_use]
 pub fn run_debug(args: &[String]) -> i32 {
@@ -125,49 +127,29 @@ fn parse_debug_args(args: &[&str]) -> Result<DebugVerb, String> {
             }
         }
         "render" => {
+            let mut rest: Vec<&str> = args[1..].to_vec();
+            if rest.iter().any(|a| *a == "--help" || *a == "-h") {
+                return Ok(DebugVerb::Help("debug render <input.psd> --frame <N>"));
+            }
+            let frame_raw = take_value_flag(&mut rest, "--frame").map_err(|e| e.to_string())?;
             let mut input_path: Option<&str> = None;
-            let mut frame: Option<u32> = None;
-            let mut i = 1;
-            while i < args.len() {
-                let arg = args[i];
-                if arg == "--help" || arg == "-h" {
-                    return Ok(DebugVerb::Help("debug render <input.psd> --frame <N>"));
-                } else if let Some(val) = arg.strip_prefix("--frame=") {
-                    if val.is_empty() || frame.is_some() {
-                        return Err(
-                            "invalid --frame value (expected non-negative integer, once)"
-                                .to_string(),
-                        );
-                    }
-                    frame = Some(val.parse::<u32>().map_err(|_| {
-                        "invalid --frame value (expected non-negative integer)".to_string()
-                    })?);
-                } else if arg == "--frame" {
-                    let val = args.get(i + 1).copied().ok_or(
-                        "missing --frame value (expected non-negative integer)".to_string(),
-                    )?;
-                    if val.starts_with('-') || frame.is_some() {
-                        return Err(
-                            "invalid --frame value (expected non-negative integer, once)"
-                                .to_string(),
-                        );
-                    }
-                    frame = Some(val.parse::<u32>().map_err(|_| {
-                        "invalid --frame value (expected non-negative integer)".to_string()
-                    })?);
-                    i += 1;
-                } else if arg.starts_with('-') {
+            for &arg in &rest {
+                if arg.starts_with('-') {
                     return Err(format!("unknown flag for `debug render`: {arg}"));
-                } else if input_path.is_none() {
+                }
+                if input_path.is_none() {
                     input_path = Some(arg);
                 } else {
                     return Err(format!("unexpected argument for `debug render`: {arg}"));
                 }
-                i += 1;
             }
             let input_path = input_path
                 .ok_or("missing input path: `debug render <input.psd> --frame <N>`".to_string())?;
-            let frame = frame.ok_or("missing --frame <N> for `debug render`".to_string())?;
+            let frame_raw =
+                frame_raw.ok_or("missing --frame <N> for `debug render`".to_string())?;
+            let frame = frame_raw.parse::<u32>().map_err(|_| {
+                format!("invalid --frame value '{frame_raw}' (expected non-negative integer)")
+            })?;
             DebugVerb::Render {
                 input_path: input_path.to_string(),
                 frame,
@@ -193,44 +175,29 @@ pub fn parse_compositor_args(
     args: &[&str],
 ) -> Result<(String, Option<EffectcraftTransportConfig>), String> {
     const VALID_VALUES: &str = "mcp-stdio|fake";
-    let mut input_path: Option<&str> = None;
-    let mut transport: Option<EffectcraftTransportConfig> = None;
-    let mut i = 0;
-    while i < args.len() {
-        let arg = args[i];
-        if arg == "--effectcraft-transport" {
-            let value = args.get(i + 1).copied().ok_or_else(|| {
+    let mut rest: Vec<&str> = args.to_vec();
+    let transport_raw = take_value_flag(&mut rest, "--effectcraft-transport").map_err(|_| {
+        format!(
+            "missing value: `debug compositor <input.psd> --effectcraft-transport <{VALID_VALUES}>`"
+        )
+    })?;
+    let transport = match transport_raw {
+        Some(value) => Some(
+            EffectcraftTransportConfig::parse_cli_value(&value, false).map_err(|_| {
                 format!(
-                    "missing value: `debug compositor <input.psd> --effectcraft-transport <{VALID_VALUES}>`"
+                    "unrecognized --effectcraft-transport value {value:?} (expected {VALID_VALUES})"
                 )
-            })?;
-            transport = Some(
-                EffectcraftTransportConfig::parse_cli_value(value, false).map_err(|_| {
-                    format!(
-                        "unrecognized --effectcraft-transport value {value:?} (expected {VALID_VALUES})"
-                    )
-                })?,
-            );
-            i += 2;
-        } else if let Some(value) = arg.strip_prefix("--effectcraft-transport=") {
-            if value.is_empty() {
-                return Err(format!(
-                    "missing value: `debug compositor <input.psd> --effectcraft-transport <{VALID_VALUES}>`"
-                ));
-            }
-            transport = Some(
-                EffectcraftTransportConfig::parse_cli_value(value, false).map_err(|_| {
-                    format!(
-                        "unrecognized --effectcraft-transport value {value:?} (expected {VALID_VALUES})"
-                    )
-                })?,
-            );
-            i += 1;
-        } else if arg.starts_with("--") {
+            })?,
+        ),
+        None => None,
+    };
+    let mut input_path: Option<&str> = None;
+    for &arg in &rest {
+        if arg.starts_with("--") {
             return Err(format!("unknown flag: {arg}"));
-        } else if input_path.is_none() {
+        }
+        if input_path.is_none() {
             input_path = Some(arg);
-            i += 1;
         } else {
             return Err(format!("unexpected argument: {arg}"));
         }

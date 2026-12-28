@@ -290,12 +290,7 @@ pub fn session_apply_drag_manifest(
     }
 
     let cursor_vo = session.import_cursor_overlay()?;
-    let cursor_layer: u32 = cursor_vo.value.parse().map_err(|e| {
-        CompositorDomainError::Validation(format!(
-            "invalid cursor layer id '{}': {e}",
-            cursor_vo.value
-        ))
-    })?;
+    let cursor_layer = cursor_vo.value;
 
     let mut raw_windows: Vec<(u64, u64)> = Vec::new();
     let mut cursor_times = Vec::new();
@@ -769,12 +764,7 @@ pub(crate) fn session_apply_ranged_brush_manifest(
         return Ok(());
     }
     let brush_layer_vo = session.import_brush_overlay()?;
-    let brush_layer: u32 = brush_layer_vo.value.parse().map_err(|e| {
-        CompositorDomainError::Validation(format!(
-            "invalid brush layer id '{}': {e}",
-            brush_layer_vo.value
-        ))
-    })?;
+    let brush_layer = brush_layer_vo.value;
     let mut position_times = Vec::new();
     for op in ops {
         match op {
