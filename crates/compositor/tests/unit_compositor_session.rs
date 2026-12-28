@@ -845,18 +845,27 @@ fn drive_persistent_session_resolves_brush_capsule_shape_name_in_three_d_layers(
         "capsule shape layer must be recorded as BrushReveal_layer_1: {shapes:?}"
     );
 
-    // The capsule's motion-bearing property is keyframed transform/scale
-    // (driven by the brush layer's motion keyframes), not position: a
-    // regression that drops keyframes would leave a static shape.
+    // The reveal grows the capsule and moves its center over the brush motion.
     let keyframes = saved["keyframes"].as_array().expect("keyframes recorded");
-    assert!(
-        keyframes.iter().any(|k| {
-            k["layer"] == shape_id
-                && k["path"].as_str() == Some("transform/scale")
-                && k["value"].as_array().is_some()
-        }),
-        "capsule shape must have transform/scale keyframes: {keyframes:?}"
-    );
+    for (path, dimensions) in [
+        ("contents/group/contents/rect/size", 2),
+        ("transform/position", 3),
+    ] {
+        let keys: Vec<_> = keyframes
+            .iter()
+            .filter(|k| k["layer"] == shape_id && k["path"] == path)
+            .collect();
+        for time in [0.0, 1.0] {
+            assert!(
+                keys.iter().any(|k| k["time"] == time
+                    && k["value"]
+                        .as_array()
+                        .is_some_and(|v| v.len() == dimensions && v.iter().all(Value::is_number))),
+                "capsule must have a {dimensions}-component {path} key at {time}s: {keys:?}"
+            );
+        }
+        assert_ne!(keys[0]["value"], keys[1]["value"], "{path} must animate");
+    }
 }
 
 // ─── S1: DF-001b guard warn-behavior test ───────────────────────────────────

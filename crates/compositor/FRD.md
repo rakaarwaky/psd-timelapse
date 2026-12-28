@@ -375,8 +375,7 @@
 - Runs on both the `Subprocess` path (`ICompositorEffectcraftMaskRevealProtocol::apply_mask_reveal`) and the persistent `McpStdio`/`BridgeTcp`/`Fake` session path (`ICompositorEffectcraftMaskRevealProtocol::apply_mask_reveal_session`).
 - Transforms all coordinates from PSD canvas space into the 1080×1920 EffectCraft composition using `fit_transform` (`offset_x + x * fit_scale`, `offset_y + y * fit_scale`).
 - Derives `sweep_axis` (`Horizontal` or `Vertical`) and non-zero `cross_axis_size` from the layer's bounds in `scripting-manifest.json` (or `motion_keyframes` span fallback).
-- The capsule's sweep extent is always derived from `motion_keyframes` (running `[min .. max]` envelope along the sweep axis, so backtracking strokes never re-hide pixels). When `brush_keyframes` is present, `bk.size * fit_scale` (falling back to `cross_axis_size` when `<= 0.0`) modulates the cross-axis thickness per keyframe; when absent (the default upstream `brush-manifest.json` output), `cross_axis_size` is used unchanged.
-- Keyframes `contents/group/contents/rect/roundness`, `contents/group/contents/rect/size` (`[width, height]`), and `transform/position` (envelope midpoint) so the capsule grows from `start` to `current`.
+- The capsule uses the motion-keyframe sweep envelope plus one cross-axis width of padding, with the pivot shifted by half that width away from the content. This keeps the rectangular bounds inside the capsule’s straight central section, including square layers. Rectangle size and position keyframes grow the matte along the sweep axis.
 - Attaches the shape layer to the target layer via `layer.setTrackMatte` (`kind: "alpha"`).
 
 #### Edge Cases

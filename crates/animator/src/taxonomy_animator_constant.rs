@@ -15,6 +15,8 @@ pub const OPACITY_FULL: f64 = 1.0;
 pub const LEADIN_FRAME_OPACITY: f64 = 1.0;
 
 // --- Drag Path Geometry ---
+/// Maximum camera travel from a drag spawn, in PSD pixels.
+pub const DRAG_CAMERA_MAX_TRAVEL: f32 = 200.0;
 pub const DRAG_ARC_DISTANCE_RATIO: f64 = 0.1;
 pub const DRAG_MIN_SANITIZED_DIMENSION: f64 = 1.0;
 pub const DRAG_SETTLE_PORTION: f64 = 0.18;

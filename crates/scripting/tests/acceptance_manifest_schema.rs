@@ -42,9 +42,9 @@ fn acceptance_fixture_simple_matches_python_manifest_parity() {
         "expected psd_path ending in fixture-simple.psd, got {:?}",
         manifest.psd_path
     );
-    assert_eq!(manifest.total_frames, 321);
+    assert_eq!(manifest.total_frames, 351);
     assert_eq!(manifest.fps, 30.0);
-    assert_eq!(manifest.duration_seconds, 10.7);
+    assert_eq!(manifest.duration_seconds, 11.7);
     assert_eq!(manifest.layers.len(), 3);
 
     // Verify exact raw JSON key sets match Python's ScriptingManifest / LayerManifest schema.
@@ -104,8 +104,8 @@ fn acceptance_fixture_simple_matches_python_manifest_parity() {
     assert_eq!(layer.animation_type, "none");
     assert_eq!(layer.motion, "");
     assert_eq!(layer.source_direction, "center");
-    assert_eq!(layer.visible_range, (0, 321));
-    assert_eq!(layer.duration, 10.7);
+    assert_eq!(layer.visible_range, (0, 351));
+    assert_eq!(layer.duration, 11.7);
     assert_eq!(layer.clip_duration, 0.0);
     assert_eq!(layer.blend_mode, "normal");
     assert_eq!(layer.mask_texture_path, None);
@@ -122,9 +122,9 @@ fn acceptance_fixture_simple_layers_match_python_manifest_parity() {
         "unexpected psd_path: {:?}",
         manifest.psd_path
     );
-    assert_eq!(manifest.total_frames, 321);
+    assert_eq!(manifest.total_frames, 351);
     assert_eq!(manifest.fps, 30.0);
-    assert_eq!(manifest.duration_seconds, 10.7);
+    assert_eq!(manifest.duration_seconds, 11.7);
     assert_eq!(manifest.layers.len(), 3);
 
     let expected = [
@@ -135,8 +135,8 @@ fn acceptance_fixture_simple_layers_match_python_manifest_parity() {
             "none",
             "",
             "center",
-            (0, 321),
-            10.7,
+            (0, 351),
+            11.7,
             0.0,
         ),
         (
@@ -200,9 +200,9 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
         "unexpected psd_path: {:?}",
         manifest.psd_path
     );
-    assert_eq!(manifest.total_frames, 1581);
+    assert_eq!(manifest.total_frames, 1611);
     assert_eq!(manifest.fps, 30.0);
-    assert_eq!(manifest.duration_seconds, 52.7);
+    assert_eq!(manifest.duration_seconds, 53.7);
     assert_eq!(manifest.layers.len(), 19);
 
     #[allow(clippy::type_complexity)]
@@ -226,8 +226,8 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "none",
             "",
             "center",
-            (0, 1581),
-            52.7,
+            (0, 1611),
+            53.7,
             0.0,
             "normal",
             None,
@@ -395,8 +395,8 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "none",
             "",
             "center",
-            (0, 1581),
-            52.7,
+            (0, 1611),
+            53.7,
             0.0,
             "overlay",
             None,
@@ -408,8 +408,8 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "none",
             "",
             "center",
-            (0, 1581),
-            52.7,
+            (0, 1611),
+            53.7,
             0.0,
             "multiply",
             None,
@@ -421,8 +421,8 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "none",
             "",
             "center",
-            (0, 1581),
-            52.7,
+            (0, 1611),
+            53.7,
             0.0,
             "color_burn",
             None,
@@ -434,8 +434,8 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "none",
             "",
             "center",
-            (0, 1581),
-            52.7,
+            (0, 1611),
+            53.7,
             0.0,
             "multiply",
             None,
@@ -447,8 +447,8 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "none",
             "",
             "center",
-            (0, 1581),
-            52.7,
+            (0, 1611),
+            53.7,
             0.0,
             "screen",
             None,
@@ -460,8 +460,8 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "none",
             "",
             "center",
-            (0, 1581),
-            52.7,
+            (0, 1611),
+            53.7,
             0.0,
             "normal",
             None,

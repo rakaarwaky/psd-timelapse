@@ -15,7 +15,9 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 
 use psd_scripting::ScriptingManifest;
-use psd_scripting::taxonomy_scripting_constant::{INTRO_DURATION, INTRO_ZOOM_DURATION};
+use psd_scripting::taxonomy_scripting_constant::{
+    INTRO_DURATION, INTRO_ZOOM_DURATION, OUTRO_DURATION,
+};
 use psd_shared::{Vector3, as_float};
 use serde_json::Value;
 
@@ -26,7 +28,7 @@ use crate::taxonomy_animator_constant::{
     CAMERA_ZOOM_BASE, CAMERA_ZOOM_MAX, CAMERA_ZOOM_MIN, CAMERA_ZOOM_REL_SIZE_REF,
     CAMERA_ZOOM_REL_SIZE_SPAN, CANONICAL_ANIMATOR_HEIGHT, CANONICAL_ANIMATOR_WIDTH,
     CANVAS_CENTER_X, CANVAS_CENTER_Y, DEFAULT_CAMERA_DISTANCE, DEFAULT_FOCAL_LENGTH,
-    OUTRO_CAMERA_DRIFT_MAX, OUTRO_CAMERA_LEAD_FRAMES, OUTRO_CAMERA_RESIDUAL_ZOOM,
+    DRAG_CAMERA_MAX_TRAVEL, OUTRO_CAMERA_DRIFT_MAX, OUTRO_CAMERA_RESIDUAL_ZOOM,
     OUTRO_CAMERA_SETTLE_FRAMES, OUTRO_DRIFT_FALLBACK_RATIO_X, OUTRO_DRIFT_FALLBACK_RATIO_Y,
     OUTRO_DRIFT_GAIN_X, OUTRO_DRIFT_GAIN_Y, SENSOR_HEIGHT_MM, SPRING_RESPONSE,
     TRANSITION_EXTRA_FRAMES, TRANSITION_FRAME_SPAN,
@@ -139,7 +141,13 @@ impl CapabilitiesCameraProjection {
             animator_layers_json.insert(id.clone(), value);
         }
 
-        let timeline = CameraTimeline::from_manifest_layers(&manifest_layers_json);
+        let mut timeline = CameraTimeline::from_manifest_layers(&manifest_layers_json);
+        let pre_outro_frames = ((manifest.duration_seconds - OUTRO_DURATION) * manifest.fps)
+            .round_ties_even()
+            .max(0.0) as usize;
+        timeline.camera_outro.start_frame =
+            pre_outro_frames.max(timeline.final_end_frame.unwrap_or(0));
+        timeline.camera_outro.end_frame = (manifest.total_frames as usize).saturating_sub(1);
         let target_frames = sparse_target_frames(
             &timeline,
             &manifest_layers_json,
@@ -292,7 +300,7 @@ fn outro_start(
     }
     let motion_end = motion_endpoints(&manifest_layers[idx], animator_layers)
         .map_or(start, |(first, last)| motion_frames(first, last, start).1);
-    Some(end.saturating_sub(OUTRO_CAMERA_LEAD_FRAMES).max(motion_end))
+    Some(timeline.camera_outro.start_frame.max(end).max(motion_end))
 }
 
 /// Compute a camera target from native layer geometry and active motion.
@@ -371,6 +379,15 @@ fn camera_target_for_layer(
         let start_y = as_float(first.get("y"), center_y);
         center_x = start_x + (as_float(last.get("x"), start_x) - start_x) * progress;
         center_y = start_y + (as_float(last.get("y"), start_y) - start_y) * progress;
+        if anim_type == "drag" {
+            let dx = center_x - start_x;
+            let dy = center_y - start_y;
+            let distance = dx.hypot(dy);
+            if distance > DRAG_CAMERA_MAX_TRAVEL {
+                center_x = start_x + dx * DRAG_CAMERA_MAX_TRAVEL / distance;
+                center_y = start_y + dy * DRAG_CAMERA_MAX_TRAVEL / distance;
+            }
+        }
     }
 
     let diag = layer_w.hypot(layer_h);
@@ -486,6 +503,16 @@ fn sparse_target_frames(
         if let Some((first, last)) = motion_endpoints(&manifest_layers[idx], animator_layers) {
             let (motion_start, motion_end) = motion_frames(first, last, start);
             frames.extend([motion_start, motion_end]);
+            if animation_type_of(&manifest_layers[idx]) == "drag" {
+                let dx = as_float(last.get("x"), 0.0) - as_float(first.get("x"), 0.0);
+                let dy = as_float(last.get("y"), 0.0) - as_float(first.get("y"), 0.0);
+                let distance = dx.hypot(dy);
+                if distance > DRAG_CAMERA_MAX_TRAVEL {
+                    let crossing = motion_start as f32
+                        + (motion_end - motion_start) as f32 * DRAG_CAMERA_MAX_TRAVEL / distance;
+                    frames.extend([crossing.floor() as usize, crossing.ceil() as usize]);
+                }
+            }
         }
         if i == 0 {
             frames.push(intro_hold_frames(start));
@@ -502,7 +529,12 @@ fn sparse_target_frames(
         });
     }
     if let Some(start) = outro_start(timeline, manifest_layers, animator_layers) {
-        frames.extend([start, start.saturating_add(OUTRO_CAMERA_SETTLE_FRAMES)]);
+        frames.extend([
+            start,
+            start
+                .saturating_add(OUTRO_CAMERA_SETTLE_FRAMES)
+                .min(final_frame),
+        ]);
     }
     frames.push(final_frame);
     frames.retain(|&frame| frame <= final_frame);
@@ -582,7 +614,14 @@ fn compute_frame_camera_state(
     let output_size = framing.output_size;
     let focal_length = framing.focal_length;
     let timeline = timeline.map_or_else(
-        || Cow::Owned(CameraTimeline::from_manifest_layers(manifest_layers)),
+        || {
+            let mut inferred = CameraTimeline::from_manifest_layers(manifest_layers);
+            inferred.camera_outro.end_frame = inferred
+                .camera_outro
+                .start_frame
+                .saturating_add(OUTRO_CAMERA_SETTLE_FRAMES);
+            Cow::Owned(inferred)
+        },
         Cow::Borrowed,
     );
     let animated = &timeline.animated;
@@ -635,7 +674,11 @@ fn compute_frame_camera_state(
 
     let outro_progress = outro_start(&timeline, manifest_layers, animator_layers)
         .filter(|&start| frame_index > start)
-        .map(|start| ((frame_index - start) as f32 / OUTRO_CAMERA_SETTLE_FRAMES as f32).min(1.0));
+        .map(|start| {
+            let available = timeline.camera_outro.end_frame.saturating_sub(start);
+            let settle = available.clamp(1, OUTRO_CAMERA_SETTLE_FRAMES);
+            ((frame_index - start) as f32 / settle as f32).min(1.0)
+        });
     let mut total_focus_x = 0.0;
     let mut total_focus_y = 0.0;
     let mut total_zoom = 0.0;

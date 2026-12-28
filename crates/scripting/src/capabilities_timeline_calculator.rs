@@ -50,11 +50,9 @@ impl ITimelineCalculatorProtocol for CapabilitiesTimelineCalculator {
         ordered_layers.sort_by_key(|layer| layer.z_layer.rank());
 
         let mut actions = Vec::with_capacity(ordered_layers.len());
-        let mut animated_remaining = classifications
+        let has_animated = classifications
             .iter()
-            .filter(|c| c.reveal_style != RevealStyleVO::None)
-            .count();
-        let has_animated = animated_remaining > 0;
+            .any(|c| c.reveal_style != RevealStyleVO::None);
         let mut current_time = if has_animated {
             INTRO_DURATION + INTRO_ZOOM_DURATION
         } else {
@@ -69,7 +67,6 @@ impl ITimelineCalculatorProtocol for CapabilitiesTimelineCalculator {
                 clip_duration = self
                     .calculate_clip_duration(classification.reveal_style)
                     .seconds;
-                animated_remaining = animated_remaining.saturating_sub(1);
             }
 
             actions.push(TimelineAction {
@@ -83,7 +80,7 @@ impl ITimelineCalculatorProtocol for CapabilitiesTimelineCalculator {
             });
 
             current_time += duration + clip_duration;
-            if duration > 0.0 && animated_remaining > 0 {
+            if duration > 0.0 {
                 current_time += resolved_config.hold_after_reveal.max(0.0);
             }
         }

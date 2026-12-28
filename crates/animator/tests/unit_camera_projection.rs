@@ -76,6 +76,7 @@ fn test_manifest(layers: Vec<LayerManifest>) -> ScriptingManifest {
 fn test_manifest_with_total(layers: Vec<LayerManifest>, total_frames: u64) -> ScriptingManifest {
     ScriptingManifest {
         total_frames,
+        duration_seconds: total_frames as f64 / 30.0,
         layers,
         ..Default::default()
     }
@@ -237,8 +238,10 @@ fn sparse_target_frames_include_curve_kinks() {
         frames.contains(&66),
         "transition window start expected: {frames:?}"
     );
-    // Outro lead of the final layer end (120 - 18 = 102).
-    assert!(frames.contains(&102), "outro lead expected: {frames:?}");
+    assert!(
+        !frames.contains(&102),
+        "outro must not begin before the final layer ends"
+    );
 }
 
 /// Two-layer transition windows must be deterministic: the weighted
@@ -366,13 +369,20 @@ fn camera_tracks_rendered_brush_and_drag_segments() {
                     &animator_json,
                     frame,
                     &build.framing,
-                    None,
+                    Some(&build.camera_timeline),
                 )
                 .expect("frame transform")
                 .camera_position;
             let t = (frame - start) as f32 / (end - start) as f32;
-            let x = (from.0 + (to.0 - from.0) * t - 750.0) * 0.72;
-            let y = (from.1 + (to.1 - from.1) * t - 750.0) * 0.72;
+            let dx: f32 = (to.0 - from.0) * t;
+            let dy: f32 = (to.1 - from.1) * t;
+            let factor = if start == 156 {
+                (200.0 / dx.hypot(dy).max(200.0)).min(1.0)
+            } else {
+                1.0
+            };
+            let x = (from.0 + dx * factor - 750.0) * 0.72;
+            let y = (from.1 + dy * factor - 750.0) * 0.72;
             for actual in [position, sampled] {
                 assert!((actual.x - x).abs() < 0.001, "frame {frame}: {actual:?}");
                 assert!((actual.y - y).abs() < 0.001, "frame {frame}: {actual:?}");
@@ -395,4 +405,196 @@ fn camera_tracks_rendered_brush_and_drag_segments() {
         position_at(246).z,
         "start the outro after drag motion"
     );
+}
+
+#[test]
+fn camera_holds_final_target_until_configured_outro() {
+    let mut manifest = test_manifest_with_total(
+        vec![test_layer(
+            "design",
+            "brush",
+            Rect2D {
+                x: 100.0,
+                y: 200.0,
+                width: 300.0,
+                height: 100.0,
+            },
+            (36, 150),
+        )],
+        270,
+    );
+    manifest.fps = 30.0;
+    let layer = layer_vo(
+        "design",
+        "brush",
+        vec![
+            MotionKeyframeVO::new(36, 100.0, 250.0, 1.0),
+            MotionKeyframeVO::new(135, 400.0, 250.0, 1.0),
+        ],
+    );
+    let build = CapabilitiesCameraProjection
+        .compute_build(&manifest, &HashMap::from([("design".to_owned(), layer)]))
+        .unwrap();
+    let at = |frame| {
+        build
+            .camera_transform_keyframes
+            .iter()
+            .find(|key| key.frame_index == frame)
+            .unwrap()
+            .camera_position
+    };
+    assert_eq!(build.camera_timeline.camera_outro.start_frame, 210);
+    assert_eq!(at(135), at(150));
+    assert_eq!(at(150), at(210));
+    assert_ne!(at(210), at(264));
+}
+
+#[test]
+fn fractional_frame_rate_preserves_scripted_hold_through_manifest_roundtrip() {
+    use psd_scripting::{
+        CapabilitiesManifestWriter, CapabilitiesTimelineCalculator, IManifestWriterProtocol,
+        ITimelineCalculatorProtocol, LayerClassificationVO, LayerVO, ManifestContextVO,
+        RevealStyleVO, TimelineConfigVO,
+    };
+    use psd_shared::taxonomy_common_vo::FrameRate;
+
+    let fps = 29.97;
+    let layers = vec![LayerVO::new("design", "design")];
+    let classes = vec![LayerClassificationVO {
+        reveal_style: RevealStyleVO::Brush,
+        ..Default::default()
+    }];
+    // The first case also straddles a frame boundary if seconds are rounded
+    // to milliseconds before the animator reads them.
+    for pre_outro_frame in [150.5005, 150.54] {
+        let hold = pre_outro_frame / fps - 4.2;
+        let timeline = CapabilitiesTimelineCalculator::new()
+            .build_timeline(
+                &layers,
+                &classes,
+                Some(TimelineConfigVO {
+                    fps,
+                    hold_after_reveal: hold,
+                }),
+            )
+            .unwrap();
+        let manifest = CapabilitiesManifestWriter::new()
+            .generate_manifest(
+                &timeline,
+                &ManifestContextVO::from_layers(&layers),
+                Some(FrameRate::new(fps)),
+                None,
+            )
+            .unwrap();
+        let manifest = ScriptingManifest::from_json(&manifest.to_json().unwrap()).unwrap();
+        assert_eq!(manifest.duration_seconds, timeline.duration());
+        assert_eq!(manifest.total_frames, 210);
+        let layer = layer_vo(
+            "design",
+            "brush",
+            vec![
+                MotionKeyframeVO::new(36, 100.0, 250.0, 1.0),
+                MotionKeyframeVO::new(110, 400.0, 250.0, 1.0),
+            ],
+        );
+        let animator = HashMap::from([("design".to_owned(), layer)]);
+        let cap = CapabilitiesCameraProjection;
+        let build = cap.compute_build(&manifest, &animator).unwrap();
+        assert_eq!(build.camera_timeline.camera_outro.start_frame, 151);
+        let json = animator
+            .iter()
+            .map(|(id, layer)| (id.clone(), serde_json::to_value(layer).unwrap()))
+            .collect();
+        let manifest_layers = manifest_to_json_layers(&manifest);
+        let sample = |frame| {
+            cap.compute_frame_camera_transform(
+                &manifest_layers,
+                &HashMap::new(),
+                &json,
+                frame,
+                &build.framing,
+                Some(&build.camera_timeline),
+            )
+            .unwrap()
+            .camera_position
+        };
+        assert_eq!(sample(150), sample(151));
+        assert_ne!(sample(151), sample(160));
+    }
+}
+
+#[test]
+fn outro_settles_on_rendered_frame_and_frame_api_accepts_missing_context() {
+    for fps in [24.0, 30.0, 60.0] {
+        let mut manifest = test_manifest_with_total(
+            vec![test_layer(
+                "design",
+                "brush",
+                Rect2D {
+                    x: 100.0,
+                    y: 200.0,
+                    width: 300.0,
+                    height: 100.0,
+                },
+                (36, 150),
+            )],
+            (fps * 9.0) as u64,
+        );
+        manifest.fps = fps;
+        manifest.duration_seconds = 9.0;
+        let layer = layer_vo(
+            "design",
+            "brush",
+            vec![
+                MotionKeyframeVO::new(36, 100.0, 250.0, 1.0),
+                MotionKeyframeVO::new(135, 400.0, 250.0, 1.0),
+            ],
+        );
+        let animator = HashMap::from([("design".to_owned(), layer)]);
+        let cap = CapabilitiesCameraProjection;
+        let build = cap.compute_build(&manifest, &animator).unwrap();
+        let layers = manifest_to_json_layers(&manifest);
+        let json = animator
+            .iter()
+            .map(|(id, layer)| (id.clone(), serde_json::to_value(layer).unwrap()))
+            .collect();
+        let start = build.camera_timeline.camera_outro.start_frame;
+        let end = manifest.total_frames as usize - 1;
+        let sample = |frame| {
+            cap.compute_frame_camera_transform(
+                &layers,
+                &HashMap::new(),
+                &json,
+                frame,
+                &build.framing,
+                Some(&build.camera_timeline),
+            )
+            .unwrap()
+        };
+        assert_eq!(sample(150).camera_position, sample(start).camera_position);
+        assert_eq!(sample(end).camera_position.x, 0.0);
+        assert_eq!(sample(end).camera_position.y, 0.0);
+        assert!((sample(end).camera_zoom - 1.0).abs() < 1e-5);
+        assert_eq!(
+            build.camera_transform_keyframes.last().unwrap(),
+            &sample(end)
+        );
+        let fallback = |frame| {
+            cap.compute_frame_camera_transform(
+                &layers,
+                &HashMap::new(),
+                &json,
+                frame,
+                &build.framing,
+                None,
+            )
+            .expect("omitted timeline remains supported")
+        };
+        assert_eq!(fallback(135), sample(135));
+        assert_eq!(fallback(150).camera_position, sample(150).camera_position);
+        assert_eq!(fallback(151).frame_index, 151);
+        assert_ne!(fallback(151).camera_position, fallback(150).camera_position);
+        assert_eq!(fallback(204).camera_position.x, 0.0);
+        assert_eq!(fallback(204).camera_position.y, 0.0);
+    }
 }
