@@ -20,6 +20,9 @@ use psd_animator::contract_animator_aggregate::AnimatorAggregate;
 use psd_animator::taxonomy_animator_request::AnimatorRequestVO;
 use psd_scripting::contract_scripting_aggregate::ScriptingAggregate;
 use psd_scripting::taxonomy_scripting_request::{ScriptingOperationVO, ScriptingRequestVO};
+use psd_shared::taxonomy_common_constant::{
+    BRUSH_MANIFEST_FILE, CAMERA_MANIFEST_FILE, DRAG_MANIFEST_FILE, SCRIPTING_MANIFEST_FILE,
+};
 use psd_shared::taxonomy_common_vo::FilePath;
 use psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig;
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
@@ -30,13 +33,15 @@ use crate::contract_compositor_protocol::{
     ICompositorEffectcraftCameraProtocol, ICompositorEffectcraftMaskRevealProtocol,
     ICompositorEffectcraftSessionProtocol, ICompositorProtocol,
 };
-use crate::taxonomy_compositor_constant::ECPROJ_FILE_NAME;
+use crate::taxonomy_compositor_constant::{
+    COMP_FPS, COMP_HEIGHT_F32, COMP_HEIGHT_PX, COMP_WIDTH_F32, COMP_WIDTH_PX, ECPROJ_FILE_NAME,
+};
 use crate::taxonomy_compositor_error::{
     CompositorDomainError, CompositorError, RunReservationError,
 };
 use crate::taxonomy_compositor_request::ProgressCallback;
 use crate::taxonomy_compositor_vo::{
-    BuildSceneVoParams, CanvasRect, CompositedSceneVO, CompositorCapabilityParams,
+    BuildSceneVoParams, CanvasRect, CompositedSceneVO, CompositorCapabilityParams, ManifestPaths,
     ScreenSpaceTransform, SessionPreparationParams,
 };
 
@@ -71,7 +76,7 @@ pub struct CompositorCapability {
     animator: Arc<dyn AnimatorAggregate>,
     ec_mask_reveal: Arc<dyn ICompositorEffectcraftMaskRevealProtocol>,
     ec_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
-    /// Per-run persistent EffectCraft session (plan `d77e51ff` PR5/PR8).
+    /// Per-run persistent EffectCraft session.
     ///
     /// `Default` (not connected) keeps `new()` backwards-compatible; the
     /// composition root injects a live session via `with_session`. The
@@ -79,9 +84,11 @@ pub struct CompositorCapability {
     /// over stdio, requires `effectcraft-cli` on PATH); `Fake` is the
     /// in-memory test transport selected explicitly via
     /// `EffectcraftSession::with_fake_transport()`.
-    /// Deviates from plan d77e51ff "No mutex" — protocol method is &self;
-    /// remove only when the signature can become &mut (post-PR8).
+    /// A `Mutex` (not an interior-mutability-free design) is required
+    /// because the protocol method is `&self`; drop the mutex when the
+    /// protocol can take `&mut self`.
     session: Mutex<crate::EffectcraftSession>,
+    injected_fake: bool,
     state: Mutex<CompositorRunState>,
 }
 
@@ -136,15 +143,17 @@ impl CompositorCapability {
             ec_mask_reveal: params.ec_mask_reveal,
             ec_camera: params.ec_camera,
             session: Mutex::new(crate::EffectcraftSession::default()),
+            injected_fake: false,
             state: Mutex::new(CompositorRunState::default()),
         }
     }
 
     /// Attach the persistent EffectCraft session owned by the composition
-    /// root (plan `d77e51ff` § Container wiring). The session is
+    /// root. The session is
     /// unconnected here; `execute_preparation` connects and closes it per
     /// run when the resolved transport is persistent.
-    pub fn with_session(self, session: crate::EffectcraftSession) -> Self {
+    pub fn with_session(mut self, session: crate::EffectcraftSession) -> Self {
+        self.injected_fake = session.transport() == crate::EffectcraftTransport::Fake;
         if let Ok(mut guard) = self.session.lock() {
             *guard = session;
         }
@@ -240,11 +249,11 @@ impl CompositorCapability {
         &self,
         source_path: &Path,
         manifest_dir: &Path,
-    ) -> Result<(PathBuf, PathBuf, PathBuf, PathBuf), CompositorDomainError> {
-        let scripting_manifest_path = manifest_dir.join("scripting-manifest.json");
-        let camera_manifest_path = manifest_dir.join("camera-manifest.json");
-        let brush_manifest_path = manifest_dir.join("brush-manifest.json");
-        let drag_manifest_path = manifest_dir.join("drag-manifest.json");
+    ) -> Result<ManifestPaths, CompositorDomainError> {
+        let scripting_manifest_path = manifest_dir.join(SCRIPTING_MANIFEST_FILE);
+        let camera_manifest_path = manifest_dir.join(CAMERA_MANIFEST_FILE);
+        let brush_manifest_path = manifest_dir.join(BRUSH_MANIFEST_FILE);
+        let drag_manifest_path = manifest_dir.join(DRAG_MANIFEST_FILE);
 
         let psd_str = source_path.to_string_lossy().into_owned();
         let scripting_out = scripting_manifest_path.to_string_lossy().into_owned();
@@ -279,36 +288,37 @@ impl CompositorCapability {
         })?;
         self.ensure_not_cancelled()?;
 
-        Ok((
-            scripting_manifest_path,
-            camera_manifest_path,
-            brush_manifest_path,
-            drag_manifest_path,
-        ))
+        Ok(ManifestPaths {
+            scripting: scripting_manifest_path,
+            camera: camera_manifest_path,
+            brush: brush_manifest_path,
+            drag: drag_manifest_path,
+        })
     }
 
-    fn build_scene_vo(params: BuildSceneVoParams) -> CompositedSceneVO {
-        CompositedSceneVO {
+    fn build_scene_vo(
+        params: BuildSceneVoParams,
+    ) -> Result<CompositedSceneVO, CompositorDomainError> {
+        let screen_transform = ScreenSpaceTransform::from_source_bounds(
+            (0.0, 0.0, COMP_WIDTH_F32, COMP_HEIGHT_F32),
+            (0.0, 0.0, COMP_WIDTH_F32, COMP_HEIGHT_F32),
+            1.0,
+        )
+        .map_err(|e| {
+            CompositorDomainError::Validation(format!("invalid canonical canvas bounds: {e}"))
+        })?;
+        Ok(CompositedSceneVO {
             source_path: params.source_path,
             work_dir: params.work_dir,
             ecproj_path: params.ecproj_path,
             scripting_manifest_path: params.scripting_manifest_path,
             total_frames: params.total_frames,
             fps: params.fps,
-            output_size: (1080, 1920),
+            output_size: (COMP_WIDTH_PX, COMP_HEIGHT_PX),
             manifest_layers: params.manifest_layers,
-            doc_canvas_rect: CanvasRect::new(0.0, 0.0, 1080.0, 1920.0),
-            screen_transform: ScreenSpaceTransform::from_source_bounds(
-                (0.0, 0.0, 1080.0, 1920.0),
-                (0.0, 0.0, 1080.0, 1920.0),
-                1.0,
-            )
-            .unwrap_or(ScreenSpaceTransform {
-                source_bounds: (0.0, 0.0, 1080.0, 1920.0),
-                safe_rect: (0.0, 0.0, 1080.0, 1920.0),
-                pixels_per_scene: 1.0,
-            }),
-        }
+            doc_canvas_rect: CanvasRect::new(0.0, 0.0, COMP_WIDTH_F32, COMP_HEIGHT_F32),
+            screen_transform,
+        })
     }
     /// Drive the full EffectCraft pipeline over the persistent session:
     /// create project, import, apply timing, keyframes, and camera, then
@@ -327,12 +337,12 @@ impl CompositorCapability {
         let manifest_dir = work_dir;
         let ecproj_path = work_dir.join(ECPROJ_FILE_NAME);
 
-        let (
-            scripting_manifest_path,
-            camera_manifest_path,
-            brush_manifest_path,
-            drag_manifest_path,
-        ) = self.generate_manifests(&source_path, manifest_dir)?;
+        let ManifestPaths {
+            scripting: scripting_manifest_path,
+            camera: camera_manifest_path,
+            brush: brush_manifest_path,
+            drag: drag_manifest_path,
+        } = self.generate_manifests(&source_path, manifest_dir)?;
 
         let scripting_raw = std::fs::read_to_string(&scripting_manifest_path).map_err(|e| {
             CompositorDomainError::Io(format!(
@@ -349,7 +359,7 @@ impl CompositorCapability {
             .get("fps")
             .and_then(|v| v.as_f64())
             .filter(|f| *f > 0.0)
-            .unwrap_or(30.0);
+            .unwrap_or(COMP_FPS);
         let total_frames_u64 = scripting_json
             .get("total_frames")
             .and_then(|v| v.as_u64())
@@ -374,7 +384,13 @@ impl CompositorCapability {
             "Creating EffectCraft project",
         );
 
-        let transport = crate::EffectcraftSession::resolve_transport_override(cli_transport);
+        let env_selected =
+            std::env::var("EFFECTCRAFT_TRANSPORT").is_ok_and(|raw| !raw.trim().is_empty());
+        let transport = if cli_transport.is_none() && !env_selected && self.injected_fake {
+            EffectcraftTransportConfig::Fake
+        } else {
+            crate::EffectcraftSession::resolve_transport_override(cli_transport)
+        };
         self.drive_persistent_session(
             transport,
             SessionPreparationParams {
@@ -400,7 +416,7 @@ impl CompositorCapability {
             total_frames: total_frames_u64 as u32,
             fps: fps_f64 as f32,
             manifest_layers,
-        });
+        })?;
         scene
             .validate()
             .map_err(CompositorDomainError::Validation)?;
@@ -420,20 +436,13 @@ impl CompositorCapability {
                 "EffectCraft session lock poisoned",
             ))
         })?;
-        let is_fake = match transport {
+        match transport {
             EffectcraftTransportConfig::Fake => {
                 *session = crate::EffectcraftSession::with_fake_transport();
-                true
+                session.configure_fake_layers(params.manifest_layers);
             }
-            EffectcraftTransportConfig::McpStdio => {
-                if session.transport() == crate::EffectcraftTransport::Fake {
-                    true
-                } else {
-                    session.connect(transport)?;
-                    false
-                }
-            }
-        };
+            EffectcraftTransportConfig::McpStdio => session.connect(transport)?,
+        }
         let drive = crate::capabilities_compositor_session_drive::CapabilitiesCompositorEffectcraftSessionDrive::new();
         let cancel_check = || self.ensure_not_cancelled();
         if let Err(err) =
@@ -444,7 +453,6 @@ impl CompositorCapability {
                 &*self.ec_mask_reveal,
                 &*self.ec_camera,
                 params,
-                is_fake,
             )
         {
             let _ = session.close();

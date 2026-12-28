@@ -4,11 +4,12 @@
 //! All capabilities use this to avoid duplicate `run_effectcraft` implementations.
 
 use crate::taxonomy_compositor_constant::{
-    BRUSH_ASSET_SIZE_PX, BRUSH_REVEAL_CAP_LAG_RATIO, COMP_HEIGHT_PX, COMP_WIDTH_PX,
+    BRUSH_ASSET_SIZE_PX, BRUSH_REVEAL_CAP_LAG_RATIO, COMP_FPS, COMP_HEIGHT_PX, COMP_WIDTH_PX,
 };
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{BrushKeyframeOp, BrushLayerManifest};
 use psd_shared::taxonomy_common_constant::{BRUSH_MATTE_CROSS_SCALE, BRUSH_RING_CROSS_SCALE};
+use psd_shared::taxonomy_effectcraft_constant::BRUSH_REVEAL_NAME_PREFIX;
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -29,43 +30,15 @@ pub fn run_effectcraft(
     ecproj_path: &Path,
     args: &[&str],
 ) -> Result<serde_json::Value, CompositorDomainError> {
-    let mut cmd = std::process::Command::new("effectcraft-cli");
-    cmd.arg("--project").arg(ecproj_path);
-    cmd.args(args);
+    let mut prefixed: Vec<&str> = Vec::with_capacity(4 + args.len());
+    prefixed.push("--project");
+    prefixed.push(ecproj_path.as_os_str().to_str().unwrap_or(""));
     if args.first().copied() == Some("exec") {
-        cmd.arg("--save-as").arg(ecproj_path);
+        prefixed.push("--save-as");
+        prefixed.push(ecproj_path.as_os_str().to_str().unwrap_or(""));
     }
-    let output = cmd
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .output()
-        .map_err(|e| {
-            if e.kind() == std::io::ErrorKind::NotFound {
-                CompositorDomainError::Io(
-                    "effectcraft-cli not found on PATH; install EffectCraft CLI or add it to PATH"
-                        .to_owned(),
-                )
-            } else {
-                CompositorDomainError::Validation(format!("Failed to spawn effectcraft-cli: {e}"))
-            }
-        })?;
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let cmd_label = args.iter().take(2).copied().collect::<Vec<_>>().join(" ");
-        return Err(CompositorDomainError::Validation(format!(
-            "effectcraft-cli ({cmd_label}) failed: {stderr}"
-        )));
-    }
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let trimmed = stdout.trim();
-    if trimmed.is_empty() {
-        return Ok(serde_json::Value::Null);
-    }
-    serde_json::from_str(trimmed).map_err(|e| {
-        CompositorDomainError::Validation(format!(
-            "Failed to parse effectcraft-cli JSON output: {e}; stdout: {trimmed}"
-        ))
-    })
+    prefixed.extend_from_slice(args);
+    crate::utility_effectcraft_spawn::spawn_effectcraft_json(&prefixed)
 }
 
 /// Strip a trailing `/<file>.psd` or `\<file>.psd` (or `.psb`) suffix from an
@@ -87,15 +60,14 @@ pub fn clean_imported_layer_name(name: &str) -> String {
 }
 
 /// Convert a PSD layer name to the manifest's canonical layer id.
-pub fn layer_manifest_key(name: &str) -> String {
+///
+/// Returns `None` when the cleaned name is not a generated `Layer N` name
+/// (i.e. it is not a manifest-keyable layer).
+pub fn layer_manifest_key(name: &str) -> Option<String> {
     let base = clean_imported_layer_name(name);
-    let Some(num) = base
-        .strip_prefix("Layer ")
-        .and_then(|rest| rest.parse::<usize>().ok())
-    else {
-        return String::new();
-    };
-    format!("layer_{num}")
+    let num = base.strip_prefix("Layer ")?;
+    let num = num.parse::<usize>().ok()?;
+    Some(format!("layer_{num}"))
 }
 
 /// Build the `comp.new` params JSON for a PSD timelapse composition.
@@ -103,7 +75,7 @@ pub fn session_comp_new_params(name: &str, fps: f64, duration_sec: f64) -> Value
     let effective_fps = if fps.is_finite() && fps > 0.0 {
         fps
     } else {
-        30.0
+        COMP_FPS
     };
     json!({
         "name": name,
@@ -253,34 +225,6 @@ pub fn session_apply_scalar_keyframe(
 /// Build a scalar keyframe param payload.
 pub fn keyframe_scalar_params(layer: u32, prop_path: &str, time: f64, value: f64) -> Value {
     json!({"layer": layer, "path": prop_path, "time": time, "value": value})
-}
-
-/// Convert a scripting-manifest blend mode string (snake_case, e.g. `color_burn`)
-/// to the EffectCraft `layer.setBlendMode` mode name (PascalCase, e.g. `ColorBurn`).
-///
-/// Unknown/empty values map to `Normal` so a malformed manifest cannot break the
-/// session drive; the PSD's real blend was already parsed by scripting.
-#[must_use]
-pub fn effectcraft_blend_mode_name(manifest_blend_mode: &str) -> String {
-    let trimmed = manifest_blend_mode.trim();
-    if trimmed.is_empty() {
-        return "Normal".to_owned();
-    }
-    trimmed
-        .split('_')
-        .filter(|part| !part.is_empty())
-        .map(|part| {
-            let mut chars = part.chars();
-            match chars.next() {
-                Some(first) => {
-                    let mut s = first.to_uppercase().collect::<String>();
-                    s.push_str(&chars.as_str().to_ascii_lowercase());
-                    s
-                }
-                None => String::new(),
-            }
-        })
-        .collect()
 }
 
 /// Clamps `time` into `[in_sec, out_sec]`. If the range is inverted
@@ -605,7 +549,7 @@ pub(crate) fn mask_reveal_config_for_stroke(
     RoundedRectRevealConfig {
         sweep_axis,
         fps,
-        shape_name: format!("BrushReveal_{layer_id}"),
+        shape_name: format!("{}{layer_id}", BRUSH_REVEAL_NAME_PREFIX),
         roundedness: 100,
         fit_transform,
         cross_axis_size,
@@ -636,28 +580,6 @@ pub fn bind_manifest_layer_by_name(
                 .filter(|mid| !mid.is_empty())
         {
             layer_mapping.entry(mid.to_owned()).or_insert(layer_id);
-        }
-    }
-}
-
-/// Bind any unmapped `manifest_layers` IDs to the single synthetic layer
-/// created by the `Fake` transport's `file.import` stub.
-pub fn bind_fake_manifest_layer_fallback(
-    layer_mapping: &mut std::collections::HashMap<String, u32>,
-    manifest_layers: &[serde_json::Value],
-) {
-    let Some(&fallback_layer_id) = layer_mapping.values().next() else {
-        return;
-    };
-    for manifest_layer in manifest_layers {
-        if let Some(mid) = manifest_layer
-            .get("id")
-            .and_then(|v| v.as_str())
-            .filter(|mid| !mid.is_empty())
-        {
-            layer_mapping
-                .entry(mid.to_owned())
-                .or_insert(fallback_layer_id);
         }
     }
 }

@@ -8,16 +8,11 @@
 #![forbid(unsafe_code)]
 
 pub mod agent_compositor_orchestrator;
-pub mod capabilities_compositor_brush_keyframe;
 pub mod capabilities_compositor_camera;
-pub mod capabilities_compositor_drag_keyframe;
 pub mod capabilities_compositor_effectcraft_session;
-pub mod capabilities_compositor_importer;
 pub mod capabilities_compositor_mask_reveal;
 pub mod capabilities_compositor_runner;
 pub mod capabilities_compositor_session_drive;
-pub mod capabilities_compositor_setup;
-pub mod capabilities_compositor_timeline;
 pub mod contract_compositor_aggregate;
 pub mod contract_compositor_protocol;
 pub mod root_compositor_container;
@@ -26,9 +21,11 @@ pub mod taxonomy_compositor_error;
 pub mod taxonomy_compositor_request;
 pub mod taxonomy_compositor_response;
 pub mod taxonomy_compositor_vo;
+mod utility_effectcraft_fake;
 pub mod utility_effectcraft_mask_reveal;
 pub mod utility_effectcraft_motion_blur;
 pub mod utility_effectcraft_runner;
+pub mod utility_effectcraft_spawn;
 pub mod utility_effectcraft_three_d_camera;
 pub mod utility_effectcraft_transport;
 pub mod utility_fit_transform;
@@ -55,7 +52,4 @@ pub use taxonomy_compositor_request::{
 pub use taxonomy_compositor_response::CompositorResponseVO;
 pub use taxonomy_compositor_vo::ScreenSpaceTransform;
 pub use taxonomy_compositor_vo::{CameraTimeline, CanvasRect, CompositedSceneVO};
-pub use taxonomy_compositor_vo::{
-    CompositorManifestsVO, CompositorRunPathsVO, CompositorTimingVO, EffectcraftKeyframes,
-    LayerName,
-};
+pub use taxonomy_compositor_vo::{EffectcraftKeyframes, ManifestPaths};

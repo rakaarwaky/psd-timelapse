@@ -5,22 +5,6 @@
 
 use crate::taxonomy_scripting_constant::MAX_LAYER_RASTER_PIXELS;
 
-/// Strip export artifacts: ASCII control characters (`0x00..=0x1F`, `0x7F`) and edge whitespace.
-///
-/// Preserves meaningful content (case, unicode, inner spaces); removes only
-/// non-printable padding such as trailing null bytes emitted by PSD tools.
-#[must_use]
-pub fn sanitize_name(raw: &str) -> String {
-    raw.chars()
-        .filter(|&ch| {
-            let code = ch as u32;
-            !(code <= 0x1f || code == 0x7f)
-        })
-        .collect::<String>()
-        .trim()
-        .to_owned()
-}
-
 /// Convert a PSD bounding box `(left, top, right, bottom)` into `(left, top, width, height)`.
 #[must_use]
 pub fn extract_bbox(bbox: Option<(i32, i32, i32, i32)>) -> (i32, i32, i32, i32) {

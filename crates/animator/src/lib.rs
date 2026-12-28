@@ -46,7 +46,7 @@ pub use contract_animator_protocol::{
     IDragPathGeneratorProtocol, IManifestWriterProtocol,
 };
 pub use root_animator_container::{AnimatorContainer, build_animator_orchestrator};
-pub use taxonomy_animator_camera_vo::{CameraTimeline, CameraTransformKeyframe};
+pub use taxonomy_animator_camera_vo::{CameraPhaseKind, CameraTimeline, CameraTransformKeyframe};
 pub use taxonomy_animator_canvas_vo::{CameraFramingConfig, ScreenSpaceTransform};
 pub use taxonomy_animator_constant::{
     ANIMATION_TYPE_BRUSH, ANIMATION_TYPE_DRAG, ANIMATION_TYPE_NONE, BRUSH_SIZE_BASE,
@@ -68,8 +68,9 @@ pub use taxonomy_animator_request::{AnimatorOperationVO, AnimatorRequestVO};
 pub use taxonomy_animator_response::AnimatorResponseVO;
 pub use taxonomy_animator_vo::{
     AnimatorLayerManifestVO, AnimatorManifestVO, BrushKeyframeVO, BrushManifestBuildVO,
-    DragKeyframeVO, DragManifestBuildVO, FrameNumber, FrameRangeVO, MotionKeyframeVO,
-    SimpleKeyframeVO, SimpleLayerVO, SimplePositionVO, SourceDirectionVO,
+    BrushManifestVO, DragKeyframeVO, DragManifestBuildVO, DragManifestVO, FrameNumber,
+    FrameRangeVO, MotionKeyframeVO, SimpleKeyframeVO, SimpleLayerVO, SimplePositionVO,
+    SourceDirectionVO,
 };
 pub use utility_animator_clip_warning::{
     clip_clamp_has_warned, reset_clip_clamp_warning, warn_clip_clamped,

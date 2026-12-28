@@ -1,6 +1,9 @@
 //! Cross-cutting common domain error types.
-
-use std::fmt;
+//!
+//! All error newtypes follow one shape (`message` + optional context field)
+//! and use `thiserror` consistently; `ResourceNotFoundError` and
+//! `PipelineTimeoutError` additionally need custom `Display` because they
+//! render an optional second field.
 
 use thiserror::Error;
 
@@ -76,7 +79,14 @@ impl DomainValidationError {
 }
 
 /// Raised when a required file, directory, or asset cannot be found.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// `Display` appends the missing path when one is carried.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+#[error(
+    "{}{}",
+    message,
+    path.as_ref().map_or(String::new(), |p| format!(" ({p})"))
+)]
 pub struct ResourceNotFoundError {
     /// Human-readable error description.
     pub message: ErrorMessage,
@@ -104,17 +114,6 @@ impl ResourceNotFoundError {
     }
 }
 
-impl fmt::Display for ResourceNotFoundError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match &self.path {
-            Some(path) => write!(f, "{} ({path})", self.message),
-            None => write!(f, "{}", self.message),
-        }
-    }
-}
-
-impl std::error::Error for ResourceNotFoundError {}
-
 /// Raised when a concurrent or conflicting job/pipeline is already active.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 #[error("{message}")]
@@ -134,7 +133,14 @@ impl ResourceConflictError {
 }
 
 /// Raised when a pipeline stage or process exceeds its allotted timeout.
-#[derive(Debug, Clone, PartialEq)]
+///
+/// `Display` appends the exceeded duration in seconds when one is carried.
+#[derive(Debug, Clone, PartialEq, Error)]
+#[error(
+    "{}{}",
+    message,
+    timeout.map_or(String::new(), |t| format!(" ({}s)", t.seconds))
+)]
 pub struct PipelineTimeoutError {
     /// Human-readable timeout description.
     pub message: ErrorMessage,
@@ -161,14 +167,3 @@ impl PipelineTimeoutError {
         }
     }
 }
-
-impl fmt::Display for PipelineTimeoutError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.timeout {
-            Some(timeout) => write!(f, "{} ({}s)", self.message, timeout.seconds),
-            None => write!(f, "{}", self.message),
-        }
-    }
-}
-
-impl std::error::Error for PipelineTimeoutError {}

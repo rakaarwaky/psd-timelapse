@@ -548,24 +548,24 @@ fn prepare_scene_mcp_stdio_errors_when_cli_absent() {
         .join("fixture-simple.psd");
     let dir = tempfile::tempdir().expect("tempdir");
 
-    let container = CompositorContainer::new().with_aggregates(
-        Arc::new(build_scripting_orchestrator(
-            Arc::new(CapabilitiesPsdAdapter::new()),
-            Arc::new(CapabilitiesLayerClassifier::new()),
-            Arc::new(CapabilitiesTimelineCalculator::new()),
-            Arc::new(CapabilitiesManifestWriter::new()),
-        )),
-        Arc::new(build_animator_orchestrator(None, None, None, None)),
-    );
+    let container = CompositorContainer::new()
+        .with_fake_transport()
+        .with_aggregates(
+            Arc::new(build_scripting_orchestrator(
+                Arc::new(CapabilitiesPsdAdapter::new()),
+                Arc::new(CapabilitiesLayerClassifier::new()),
+                Arc::new(CapabilitiesTimelineCalculator::new()),
+                Arc::new(CapabilitiesManifestWriter::new()),
+            )),
+            Arc::new(build_animator_orchestrator(None, None, None, None)),
+        );
     let agg = Arc::clone(container.orchestrator().expect("orchestrator wired"));
     let err = agg
         .execute(
             CompositorRequestVO::prepare_scene(fixture, dir.path().to_path_buf())
                 .with_effectcraft_transport(EffectcraftTransportConfig::McpStdio),
         )
-        .expect_err(
-            "without effectcraft-cli on PATH, missing CLI must fail with an actionable Io error",
-        );
+        .expect_err("explicit MCP must override injected fake and fail when CLI is absent");
     assert!(
         matches!(
             err,
@@ -617,6 +617,30 @@ fn request_vo_with_effectcraft_transport_fake_drives_prepare_scene() {
         "Fake transport via CompositorRequestVO must persist .ecproj: {:?}",
         scene.ecproj_path
     );
+
+    // Each manifest layer is imported separately by the simulator, so keyframes
+    // cannot silently collapse onto one synthetic EffectCraft layer.
+    let manifest: Value =
+        serde_json::from_slice(&std::fs::read(&scene.scripting_manifest_path).unwrap()).unwrap();
+    let layers = manifest["layers"].as_array().unwrap();
+    assert!(
+        layers.len() >= 2,
+        "fixture must exercise distinct layer bindings"
+    );
+    let saved: Value = serde_json::from_slice(&std::fs::read(&scene.ecproj_path).unwrap()).unwrap();
+    let names = saved["manifest_layer_names"].as_array().unwrap();
+    assert_eq!(names.len(), layers.len());
+    let added = saved["added_layers"].as_array().unwrap();
+    assert!(added.len() >= layers.len());
+    let ids: std::collections::HashSet<_> = added
+        .iter()
+        .take(layers.len())
+        .map(|layer| layer["id"].as_u64().unwrap())
+        .collect();
+    assert_eq!(ids.len(), layers.len());
+    for (name, layer) in names.iter().zip(layers) {
+        assert_eq!(name, &layer["name"]);
+    }
 
     // Flat work-dir layout invariant: prepare_scene writes all manifests
     // (scripting, camera, brush, drag, animator) directly into the work dir
@@ -685,14 +709,7 @@ fn drive_persistent_session_enables_3d_switches_for_camera_manifest_three_d_laye
     };
 
     drive
-        .drive_session_preparation(
-            &mut session,
-            &|| Ok(()),
-            &mask_reveal,
-            &camera,
-            params,
-            true,
-        )
+        .drive_session_preparation(&mut session, &|| Ok(()), &mask_reveal, &camera, params)
         .expect("drive must succeed");
 
     // The matched "Layer 1" entry got threeD + motionBlur (both true) on
@@ -764,6 +781,8 @@ fn drive_persistent_session_resolves_brush_capsule_shape_name_in_three_d_layers(
         serde_json::to_string(&json!({
             "brush_layers": {
                 "Layer 1": {
+                    "name": "layer_1",
+                    "animation_type": "brush",
                     "layer_id": "layer_1",
                     "keyframes": [
                         { "frame": 0, "opacity": 1.0, "scale": 0.0, "position": { "x": 10.0, "y": 20.0, "z": 0.0 } },
@@ -802,14 +821,7 @@ fn drive_persistent_session_resolves_brush_capsule_shape_name_in_three_d_layers(
     };
 
     drive
-        .drive_session_preparation(
-            &mut session,
-            &|| Ok(()),
-            &mask_reveal,
-            &camera,
-            params,
-            true,
-        )
+        .drive_session_preparation(&mut session, &|| Ok(()), &mask_reveal, &camera, params)
         .expect("drive must succeed");
 
     let saved_raw = std::fs::read_to_string(&ecproj_path).expect("read persisted .ecproj");
@@ -876,148 +888,6 @@ fn drive_persistent_session_resolves_brush_capsule_shape_name_in_three_d_layers(
     }
 }
 
-// ─── S1: DF-001b guard warn-behavior test ───────────────────────────────────
-
-// Pins the DF-001b guard's warn behaviour (single aggregated warn with
-// resolved/total counts + missing name list) using a tracing subscriber
-// that records warn-level events.
-mod s1_three_d_guard_warn {
-    use psd_compositor::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera;
-    use psd_compositor::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
-    use psd_compositor::capabilities_compositor_session_drive::CapabilitiesCompositorEffectcraftSessionDrive;
-    use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionDriveProtocol;
-    use psd_compositor::taxonomy_compositor_vo::SessionPreparationParams;
-    use serde_json::json;
-    use std::sync::Mutex;
-
-    // Shared warn recorder: the subscriber writes every WARN-level event
-    // containing "three_d_layers" into this Mutex<Vec<String>>.
-    // Must be the only global-subscriber init in this binary.
-    fn warn_recorder() -> std::sync::Arc<Mutex<Vec<String>>> {
-        let shared: std::sync::Arc<Mutex<Vec<String>>> =
-            std::sync::Arc::new(Mutex::new(Vec::new()));
-
-        struct Recorder {
-            rec: std::sync::Arc<Mutex<Vec<String>>>,
-        }
-        struct RecorderWriter {
-            rec: std::sync::Arc<Mutex<Vec<String>>>,
-        }
-        impl std::io::Write for RecorderWriter {
-            fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-                let msg = String::from_utf8_lossy(buf).to_string();
-                if msg.contains("three_d_layers")
-                    && let Ok(mut g) = self.rec.lock()
-                {
-                    g.push(msg);
-                }
-                Ok(buf.len())
-            }
-            fn flush(&mut self) -> std::io::Result<()> {
-                Ok(())
-            }
-        }
-        // HRTB impl: `MakeWriter<'writer>` must hold for every lifetime.
-        impl<'writer> tracing_subscriber::fmt::MakeWriter<'writer> for Recorder {
-            type Writer = Box<dyn std::io::Write + Send + 'writer>;
-            fn make_writer(&'writer self) -> Self::Writer {
-                Box::new(RecorderWriter {
-                    rec: self.rec.clone(),
-                })
-            }
-        }
-
-        match tracing_subscriber::fmt()
-            .with_ansi(false)
-            .with_max_level(tracing::Level::WARN)
-            .with_writer(Recorder {
-                rec: shared.clone(),
-            })
-            .try_init()
-        {
-            Ok(()) => {}
-            Err(e) => {
-                eprintln!(
-                    "S1 recorder: global tracing subscriber already initialized ({e:?}); warn capture will see nothing"
-                );
-            }
-        }
-        shared
-    }
-
-    #[test]
-    fn drive_session_three_d_guard_warns_with_counts_on_missing_entries() {
-        let shared = warn_recorder();
-
-        let dir = tempfile::tempdir().expect("tempdir");
-        let ecproj_path = dir.path().join("out.ecproj");
-        let source_path = dir.path().join("in.psd");
-        std::fs::write(&source_path, b"fake psd").unwrap();
-        let camera_manifest = dir.path().join("camera-manifest.json");
-        std::fs::write(
-            &camera_manifest,
-            serde_json::to_string(&json!({
-                "camera_keyframes": [],
-                "three_d_layers": ["Layer 1", "GhostLayer"]
-            }))
-            .unwrap(),
-        )
-        .unwrap();
-        let brush_manifest = dir.path().join("brush-manifest.json");
-        let drag_manifest = dir.path().join("drag-manifest.json");
-        let manifest_layers: Vec<serde_json::Value> =
-            vec![json!({ "id": "layer_1", "name": "Layer 1" })];
-
-        let mut session =
-            psd_compositor::capabilities_compositor_effectcraft_session::EffectcraftSession::with_fake_transport();
-        let drive = CapabilitiesCompositorEffectcraftSessionDrive::new();
-        let mask_reveal = CapabilitiesCompositorEffectcraftMaskReveal::new();
-        let camera = CapabilitiesCompositorEffectcraftCamera::new();
-
-        let params = SessionPreparationParams {
-            ecproj_path: &ecproj_path,
-            source_path: &source_path,
-            fps_f64: 30.0,
-            duration_sec: 2.0,
-            total_frames: 60,
-            manifest_layers: &manifest_layers,
-            manifest_canvas: None,
-            camera_manifest_path: &camera_manifest,
-            brush_manifest_path: &brush_manifest,
-            drag_manifest_path: &drag_manifest,
-        };
-
-        drive
-            .drive_session_preparation(
-                &mut session,
-                &|| Ok(()),
-                &mask_reveal,
-                &camera,
-                params,
-                true,
-            )
-            .expect("drive must succeed");
-
-        // The recorder already filters to "three_d_layers" lines at write
-        // time; no read-time filter needed.
-        let warns: Vec<String> = shared.lock().expect("warn lock").iter().cloned().collect();
-        assert_eq!(
-            warns.len(),
-            1,
-            "exactly one three_d_layers warn must be emitted: {warns:?}"
-        );
-        let msg = &warns[0];
-        assert!(
-            msg.contains("1/2"),
-            "warn must carry resolved/total counts '1/2': {msg}"
-        );
-        assert!(
-            msg.contains("GhostLayer"),
-            "warn must name the missing entry 'GhostLayer': {msg}"
-        );
-    }
-}
-
 #[test]
 fn drive_persistent_session_applies_manifest_blend_modes_to_main_comp_layers() {
     use psd_compositor::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
@@ -1072,14 +942,7 @@ fn drive_persistent_session_applies_manifest_blend_modes_to_main_comp_layers() {
     };
 
     drive
-        .drive_session_preparation(
-            &mut session,
-            &|| Ok(()),
-            &mask_reveal,
-            &camera,
-            params,
-            true,
-        )
+        .drive_session_preparation(&mut session, &|| Ok(()), &mask_reveal, &camera, params)
         .expect("drive must succeed");
 
     let saved_raw = std::fs::read_to_string(&ecproj_path).expect("read persisted .ecproj");

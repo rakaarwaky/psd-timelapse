@@ -6,6 +6,9 @@
 //! drives `comp.new` → `file.import` → `layer.addItem` → … over the
 //! Fake session; the McpStdio arm is not exercised.
 
+#[path = "fixture_compositor_container.rs"]
+mod common;
+
 use std::sync::{Arc, Mutex};
 
 use psd_animator::build_animator_orchestrator;
@@ -19,21 +22,9 @@ use psd_scripting::{
 };
 use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage};
 
-fn wired_container() -> CompositorContainer {
-    CompositorContainer::new().with_aggregates(
-        Arc::new(build_scripting_orchestrator(
-            Arc::new(CapabilitiesPsdAdapter::new()),
-            Arc::new(CapabilitiesLayerClassifier::new()),
-            Arc::new(CapabilitiesTimelineCalculator::new()),
-            Arc::new(CapabilitiesManifestWriter::new()),
-        )),
-        Arc::new(build_animator_orchestrator(None, None, None, None)),
-    )
-}
-
 #[test]
 fn dogfood_wired_container_stage_query() {
-    let container = wired_container();
+    let container = common::wired_container();
     let agg = container.orchestrator().expect("orchestrator wired");
     let res = agg
         .execute(CompositorRequestVO {
@@ -47,7 +38,7 @@ fn dogfood_wired_container_stage_query() {
 #[test]
 fn dogfood_prepare_scene_rejects_missing_and_non_psd_inputs() {
     let dir = tempfile::tempdir().expect("tempdir");
-    let container = wired_container();
+    let container = common::wired_container();
     let agg = Arc::clone(container.orchestrator().expect("orchestrator wired"));
 
     let missing = agg.execute(CompositorRequestVO {
@@ -181,7 +172,7 @@ fn dogfood_prepare_scene_over_fake_transport_without_cli() {
 
 #[test]
 fn dogfood_cancel_sets_flag_without_panicking() {
-    let container = wired_container();
+    let container = common::wired_container();
     let agg = Arc::clone(container.orchestrator().expect("orchestrator wired"));
     let res = agg
         .execute(CompositorRequestVO {
@@ -194,7 +185,7 @@ fn dogfood_cancel_sets_flag_without_panicking() {
 
 #[test]
 fn dogfood_execute_validation_errors_on_missing_operands() {
-    let container = wired_container();
+    let container = common::wired_container();
     let agg = Arc::clone(container.orchestrator().expect("orchestrator wired"));
 
     let missing_psd = agg.execute(CompositorRequestVO {
@@ -232,7 +223,7 @@ fn dogfood_execute_validation_errors_on_missing_operands() {
 
 #[test]
 fn dogfood_cancel_without_active_run_emits_no_progress_event() {
-    let container = wired_container();
+    let container = common::wired_container();
     let agg = Arc::clone(container.orchestrator().expect("orchestrator wired"));
 
     let stages: Arc<Mutex<Vec<PipelineStage>>> = Arc::new(Mutex::new(Vec::new()));

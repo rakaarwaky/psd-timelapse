@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use psd_shared::taxonomy_xdg_paths_vo::XDGPaths;
 
-use crate::taxonomy_job_vo::{JobId, JobRegistry, JobRunVO};
+use crate::taxonomy_job_vo::JobRunVO;
 
 const JOB_REGISTRY_FILE: &str = "jobs.json";
 static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -41,20 +41,11 @@ pub fn load_jobs() -> Vec<JobRunVO> {
     load_jobs_from_path(&job_registry_path())
 }
 
-/// Load persisted jobs and return a populated [`JobRegistry`].
-#[must_use]
-pub fn load_registry() -> JobRegistry {
-    JobRegistry::from_records(load_jobs())
-}
-
-/// Merge and persist a single job record from `registry` into the on-disk
-/// registry at `job_registry_path()`, preserving concurrent updates to other
-/// jobs from separate CLI processes.
-pub fn save_job_record(registry: &JobRegistry, job_id: JobId) {
-    let Some(record) = registry.get(&job_id) else {
-        return;
-    };
-    upsert_job_record_at_path(&record, &job_registry_path());
+/// Persist a snapshot when the requested job exists.
+pub fn save_job_record(record: Option<JobRunVO>) {
+    if let Some(record) = record {
+        upsert_job_record_at_path(&record, &job_registry_path());
+    }
 }
 
 /// Upsert a single [`JobRunVO`] into `path` under an advisory file lock.

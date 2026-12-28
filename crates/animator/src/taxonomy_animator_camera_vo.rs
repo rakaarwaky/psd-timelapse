@@ -22,9 +22,60 @@
 //! `world_to_output_point`) had zero callers in the pipeline and were
 //! deleted.
 
-use psd_shared::{Vector3, as_float};
+use psd_scripting::LayerManifest;
+use psd_shared::Vector3;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+
+/// Identifies one of the five camera timeline phase slots.
+///
+/// The slot order matches `CameraTimeline` field declaration order:
+/// 0=intro, 1=motion_track_start, 2=motion_track_end, 3=transition, 4=outro.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CameraPhaseKind {
+    /// Scene intro before any layer motion.
+    Intro,
+    /// Layer motion track start.
+    MotionTrackStart,
+    /// Layer motion track end.
+    MotionTrackEnd,
+    /// Cross-layer transition.
+    Transition,
+    /// Scene outro after all layers finish.
+    Outro,
+}
+
+impl CameraPhaseKind {
+    /// The static name used as the `phase` value in camera keyframe entries.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Intro => "camera_intro",
+            Self::MotionTrackStart => "camera_motion_track_start",
+            Self::MotionTrackEnd => "camera_motion_track_end",
+            Self::Transition => "camera_transition",
+            Self::Outro => "camera_outro",
+        }
+    }
+
+    /// Zero-width placeholder phase used when a slot has no range.
+    #[must_use]
+    pub const fn intro_default() -> Self {
+        Self::Intro
+    }
+
+    /// The raw slot index (0=intro … 4=outro).
+    #[must_use]
+    pub const fn slot_index(self) -> usize {
+        match self {
+            Self::Intro => 0,
+            Self::MotionTrackStart => 1,
+            Self::MotionTrackEnd => 2,
+            Self::Transition => 3,
+            Self::Outro => 4,
+        }
+    }
+}
 
 // ── CameraTransformKeyframe ─────────────────────────────────────────────────
 
@@ -207,8 +258,7 @@ impl CameraTimeline {
     }
 
     /// Classify a frame index into one of the five phase slots and return
-    /// the corresponding phase slot index (0=intro, 1=motion_track_start,
-    /// 2=motion_track_end, 3=transition, 4=outro).
+    /// the corresponding [`CameraPhaseKind`].
     ///
     /// Rules:
     /// 1. Find every phase whose `[start_frame, end_frame]` contains the
@@ -219,7 +269,7 @@ impl CameraTimeline {
     /// 3. When no phase range contains the frame, fall back to the nearest
     ///    phase by distance to its range; ties broken by phase order.
     #[must_use]
-    pub fn classify_frame_to_phase(&self, frame_index: usize) -> usize {
+    pub fn classify_frame_to_phase(&self, frame_index: usize) -> CameraPhaseKind {
         let phases = [
             &self.camera_intro,
             &self.camera_motion_track_start,
@@ -227,6 +277,15 @@ impl CameraTimeline {
             &self.camera_transition,
             &self.camera_outro,
         ];
+        let kind_for = |i: usize| -> CameraPhaseKind {
+            match i {
+                0 => CameraPhaseKind::Intro,
+                1 => CameraPhaseKind::MotionTrackStart,
+                2 => CameraPhaseKind::MotionTrackEnd,
+                3 => CameraPhaseKind::Transition,
+                _ => CameraPhaseKind::Outro,
+            }
+        };
         // Pass 1: phases whose range contains the frame; pick the
         // widest (largest width), tie → earlier phase order.
         let mut best: Option<(usize, usize)> = None; // (width, phase_idx)
@@ -241,7 +300,7 @@ impl CameraTimeline {
             }
         }
         if let Some((_, idx)) = best {
-            return idx;
+            return kind_for(idx);
         }
         // Pass 2: no phase contains the frame; pick the nearest by distance.
         let mut nearest: Option<(usize, usize)> = None; // (dist, phase_idx)
@@ -254,7 +313,26 @@ impl CameraTimeline {
                 _ => {}
             }
         }
-        nearest.map(|(_, i)| i).unwrap_or(0)
+        nearest
+            .map(|(_, i)| kind_for(i))
+            .unwrap_or_else(CameraPhaseKind::intro_default)
+    }
+
+    /// Classify a frame index into one of the five phase slots and return
+    /// the corresponding phase slot index (0=intro, 1=motion_track_start,
+    /// 2=motion_track_end, 3=transition, 4=outro).
+    ///
+    /// Retained for callers that need the raw slot index; prefer
+    /// [`Self::classify_frame_to_phase`] for the typed result.
+    #[must_use]
+    pub fn classify_frame_to_phase_index(&self, frame_index: usize) -> usize {
+        match self.classify_frame_to_phase(frame_index) {
+            CameraPhaseKind::Intro => 0,
+            CameraPhaseKind::MotionTrackStart => 1,
+            CameraPhaseKind::MotionTrackEnd => 2,
+            CameraPhaseKind::Transition => 3,
+            CameraPhaseKind::Outro => 4,
+        }
     }
 
     /// Populate the five phase slots' `keyframes` from a flat, sorted keyframe
@@ -271,7 +349,7 @@ impl CameraTimeline {
         self.camera_transition.keyframes.clear();
         self.camera_outro.keyframes.clear();
         for kf in keyframes {
-            let phase = self.classify_frame_to_phase(kf.frame_index);
+            let phase = self.classify_frame_to_phase(kf.frame_index).slot_index();
             match phase {
                 0 => self.camera_intro.keyframes.push(*kf),
                 1 => self.camera_motion_track_start.keyframes.push(*kf),
@@ -285,33 +363,20 @@ impl CameraTimeline {
     /// Parse animation types and visible ranges once for a whole scene,
     /// populating the five phase slots and the internal `animated` ranges.
     #[must_use]
-    pub fn from_manifest_layers(manifest_layers: &[Value]) -> Self {
+    pub fn from_manifest_layers(manifest_layers: &[LayerManifest]) -> Self {
         let animated: Vec<(usize, usize, usize)> = manifest_layers
             .iter()
             .enumerate()
             .filter_map(|(idx, layer)| {
-                let animation_type = layer
-                    .get("animation_type")
-                    .and_then(Value::as_str)
-                    .unwrap_or("none")
-                    .to_lowercase();
-                if animation_type == "none" {
+                if layer.animation_type.eq_ignore_ascii_case("none") {
                     return None;
                 }
-                let range = layer
-                    .get("visible_range")
-                    .cloned()
-                    .unwrap_or(serde_json::json!([0, 999999]));
-                let mut pair = (0usize, 999999usize);
-                if let Some(arr) = range.as_array()
-                    && arr.len() == 2
-                {
-                    pair = (
-                        as_float(arr.first(), 0.0) as usize,
-                        as_float(arr.get(1), 999999.0) as usize,
-                    );
-                }
-                Some((idx, pair.0, pair.1))
+                // Preserve the existing f32 conversion used by camera frame math.
+                Some((
+                    idx,
+                    layer.visible_range.0 as f32 as usize,
+                    layer.visible_range.1 as f32 as usize,
+                ))
             })
             .collect();
 

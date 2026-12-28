@@ -8,8 +8,8 @@
 //!   debug compositor <input.psd>  — scripting + animator + compositor (sequential)
 //!
 //! `--effectcraft-transport <value>` (compositor verb only) sets the
-//! EffectCraft transport for the run (overrides `EFFECTCRAFT_TRANSPORT`
-//! env var; see plan `d77e51ff` PR7).
+//! EffectCraft transport for the run (overrides the `EFFECTCRAFT_TRANSPORT`
+//! env var).
 
 use psd_animator::{AnimatorAggregate, AnimatorContainer, AnimatorRequestVO};
 use psd_compositor::taxonomy_compositor_constant::ECPROJ_FILE_NAME;
@@ -79,7 +79,7 @@ enum DebugVerb {
     /// Run scripting + animator + compositor sequentially.
     Compositor {
         input_path: String,
-        /// `--effectcraft-transport <value>` (compositor only, plan d77e51ff PR7).
+        /// `--effectcraft-transport <value>` (compositor only).
         transport: Option<EffectcraftTransportConfig>,
     },
     /// Render a single frame (`--frame N`) as a PNG image from cwd.
@@ -331,18 +331,22 @@ fn debug_render(input_path: &str, frame: u32) -> i32 {
         out_path.display()
     );
 
-    let mut cmd = std::process::Command::new("effectcraft-cli");
+    let mut cmd =
+        std::process::Command::new(psd_compositor::utility_effectcraft_spawn::EFFECTCRAFT_CLI);
     cmd.arg("--project").arg(&ecproj_path);
     cmd.arg("render-frame");
     cmd.arg("--frame").arg(frame.to_string());
     cmd.arg("--out").arg(&out_path);
+    cmd.stdin(std::process::Stdio::null());
     cmd.stdout(std::process::Stdio::piped());
     cmd.stderr(std::process::Stdio::piped());
 
-    let output = match cmd.output() {
+    let output = match psd_compositor::utility_effectcraft_spawn::spawn_effectcraft(&mut cmd)
+        .and_then(std::process::Child::wait_with_output)
+    {
         Ok(o) => o,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            eprintln!("debug [render]: effectcraft-cli not found on PATH");
+            eprintln!("debug [render]: {}", e);
             return 1;
         }
         Err(e) => {
@@ -474,8 +478,8 @@ fn run_animator_stage(input_path: &str) -> i32 {
 /// Stages 1 + 2 + 3: run scripting + animator, then the compositor
 /// `prepare_scene` verb which produces an `.ecproj` file via EffectCraft.
 ///
-/// `transport` is the parsed `--effectcraft-transport` value (plan
-/// `d77e51ff` PR7); it overrides `EFFECTCRAFT_TRANSPORT` when `Some`.
+/// `transport` is the parsed `--effectcraft-transport` value;
+/// it overrides `EFFECTCRAFT_TRANSPORT` when `Some`.
 fn debug_compositor(input_path: &str, transport: Option<EffectcraftTransportConfig>) -> i32 {
     let code = run_animator_stage(input_path);
     if code != 0 {

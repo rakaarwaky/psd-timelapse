@@ -48,8 +48,7 @@ architecture:
       exceptions: []
     AES103:
       enabled: true
-      exceptions:
-        - mod.rs
+      exceptions: []
     # ─── AES200 ───
     AES201:
       enabled: true
@@ -75,8 +74,7 @@ architecture:
       exceptions: []
     AES303:
       enabled: true
-      exceptions:
-        - capabilities_user_checker.rs
+      exceptions: []
     AES304:
       enabled: true
       exceptions: []
@@ -92,8 +90,7 @@ architecture:
       exceptions: []
     AES403:
       enabled: true
-      exceptions:
-        - capabilities_user_checker.rs
+      exceptions: []
     AES404:
       enabled: true
       exceptions: []
@@ -112,8 +109,7 @@ architecture:
       exceptions: []
     AES503:
       enabled: true
-      exceptions:
-        - capabilities_user_checker.rs
+      exceptions: []
     AES504:
       enabled: true
       exceptions: []

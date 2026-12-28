@@ -31,3 +31,13 @@ pub const COMP_HEIGHT_PX: u32 = psd_shared::taxonomy_common_constant::DEFAULT_HE
 pub const COMP_CENTER_X: f64 = COMP_WIDTH_PX as f64 / 2.0;
 /// EffectCraft composition center y (px) — `COMP_HEIGHT_PX / 2`.
 pub const COMP_CENTER_Y: f64 = COMP_HEIGHT_PX as f64 / 2.0;
+/// EffectCraft composition width in floating point (canvas math works in `f64`).
+pub const COMP_WIDTH_F64: f64 = COMP_WIDTH_PX as f64;
+/// EffectCraft composition height in floating point (canvas math works in `f64`).
+pub const COMP_HEIGHT_F64: f64 = COMP_HEIGHT_PX as f64;
+/// EffectCraft composition width in `f32` (canvas-rect math works in `f32`).
+pub const COMP_WIDTH_F32: f32 = COMP_WIDTH_PX as f32;
+/// EffectCraft composition height in `f32` (canvas-rect math works in `f32`).
+pub const COMP_HEIGHT_F32: f32 = COMP_HEIGHT_PX as f32;
+/// Frames per second of the EffectCraft composition (canonical 30 fps).
+pub const COMP_FPS: f64 = psd_shared::taxonomy_common_constant::DEFAULT_FRAME_RATE;

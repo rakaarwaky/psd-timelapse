@@ -480,3 +480,123 @@ pub struct SimpleLayerVO {
     pub brush_stroke: Option<psd_shared::taxonomy_common_vo::BrushStrokeVO>,
     pub keyframes: Vec<SimpleKeyframeVO>,
 }
+
+/// Typed root of `brush-manifest.json` (written by `ManifestWriter::create_brush_manifest`).
+///
+/// Deserialise the file directly with `serde_json::from_reader` /
+/// `from_str` instead of re-parsing it field-by-field downstream.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BrushManifestVO {
+    /// Map keyed by layer `name` (the PSD layer display name).
+    #[serde(default)]
+    pub brush_layers: std::collections::BTreeMap<String, SimpleLayerVO>,
+}
+
+/// Typed root of `drag-manifest.json` (written by `ManifestWriter::create_drag_manifest`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DragManifestVO {
+    /// Map keyed by layer `name` (the PSD layer display name).
+    #[serde(default)]
+    pub drag_layers: std::collections::BTreeMap<String, SimpleLayerVO>,
+}
+
+/// Shared contract for the standalone camera manifest.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct CameraManifestVO {
+    /// Camera position keys; absent or malformed arrays are ignored by consumers.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub camera_keyframes: Option<Vec<CameraManifestKeyframeVO>>,
+    /// Names of PSD and generated layers which participate in the 3D camera.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub three_d_layers: Option<Vec<String>>,
+}
+
+impl<'de> Deserialize<'de> for CameraManifestVO {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let mut object = serde_json::Map::<String, serde_json::Value>::deserialize(deserializer)?;
+        let camera_keyframes = object
+            .remove("camera_keyframes")
+            .map(deserialize_camera_keys)
+            .transpose()
+            .map_err(serde::de::Error::custom)?
+            .flatten();
+        let three_d_layers = object
+            .remove("three_d_layers")
+            .map(deserialize_camera_layers)
+            .transpose()
+            .map_err(serde::de::Error::custom)?
+            .flatten();
+        Ok(Self {
+            camera_keyframes,
+            three_d_layers,
+        })
+    }
+}
+
+/// A camera manifest key. The optional position preserves legacy no-op keys.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct CameraManifestKeyframeVO {
+    pub frame: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub camera_timeline: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub position: Option<CameraManifestPositionVO>,
+}
+
+/// Position offset from the composition center.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct CameraManifestPositionVO {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+}
+
+// Older manifests tolerate malformed key fields, defaulting invalid frame/axes
+// to zero and skipping keys with no position. Preserve that boundary behavior.
+fn deserialize_camera_keys<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Vec<CameraManifestKeyframeVO>>, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(value.as_array().map(|keys| {
+        keys.iter()
+            .map(|entry| {
+                let position = entry.get("position").map(|position| {
+                    let axis = |name| {
+                        position
+                            .get(name)
+                            .and_then(serde_json::Value::as_f64)
+                            .unwrap_or(0.0)
+                    };
+                    CameraManifestPositionVO {
+                        x: axis("x"),
+                        y: axis("y"),
+                        z: axis("z"),
+                    }
+                });
+                CameraManifestKeyframeVO {
+                    frame: entry
+                        .get("frame")
+                        .and_then(serde_json::Value::as_u64)
+                        .unwrap_or(0),
+                    camera_timeline: entry
+                        .get("camera_timeline")
+                        .and_then(serde_json::Value::as_str)
+                        .map(str::to_owned),
+                    position,
+                }
+            })
+            .collect()
+    }))
+}
+
+fn deserialize_camera_layers<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Vec<String>>, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(value.as_array().map(|layers| {
+        layers
+            .iter()
+            .filter_map(|layer| layer.as_str().map(str::to_owned))
+            .collect()
+    }))
+}
