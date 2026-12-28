@@ -28,9 +28,7 @@ impl IManifestWriterProtocol for RecordingWriter {
             .lock()
             .expect("lock")
             .push(format!("read:{file_path}"));
-        Err(AnimatorDomainError::from(format!(
-            "stub: no scripting manifest at {file_path}"
-        )))
+        psd_animator::ManifestWriter::new().read_scripting_manifest(file_path)
     }
 
     fn create_camera_manifest(
@@ -176,27 +174,43 @@ fn seam_delegation_builds_orchestrator_and_orchestrates() {
         Arc::new(AnimatorCapability::new(writer.clone(), drag, brush, camera));
     let orchestrator = AnimatorOrchestrator::new(writer.clone(), cap);
 
-    // `calculate_timeline` delegates to the injected brush/drag protocols,
-    // and sidecar writes delegate to the injected writer.
+    // `calculate_timeline` (through the request VO) delegates to the injected
+    // brush/drag protocols; motion-less layers produce no sidecar builds.
     let manifest = none_layer_manifest(3, psd_shared::taxonomy_common_vo::AnimationTypeVO::None);
-    let build = orchestrator
-        .calculate_timeline(&manifest)
+    let resp = orchestrator
+        .execute(
+            AnimatorRequestVO::new(AnimatorOperationVO::CalculateTimeline)
+                .with_scripting_manifest(manifest.clone()),
+        )
         .expect("calculate_timeline");
-    assert_eq!(build.manifest.layers.len(), 3);
-    // No brush/drag layers: the optional sidecar builds are absent and the
-    // writer treats that as a no-op write.
-    assert!(build.brush.is_none());
-    assert!(build.drag.is_none());
+    let built = resp.animator_manifest.expect("animator manifest");
+    assert_eq!(built.layers.len(), 3);
 
-    let psd = FilePath::new("in.psd".to_owned());
-    let written = writer
-        .create_camera_manifest(&build.manifest, &build.camera, None, Some(&psd), None)
-        .expect("create_camera_manifest");
+    // `orchestrate` drives read -> calculate -> write through the same seams,
+    // so the writer sees the camera sidecar plus the (no-op) brush/drag verbs.
+    let dir = tempfile::tempdir().expect("tempdir");
+    let input = dir.path().join("scripting-manifest.json");
+    std::fs::write(&input, manifest.to_json().expect("serialize")).expect("write input");
+    let output = dir.path().join("out.json");
+    let written = orchestrator
+        .execute(
+            AnimatorRequestVO::new(AnimatorOperationVO::Orchestrate)
+                .with_manifest_path(FilePath::from(input))
+                .with_output_path(FilePath::from(output)),
+        )
+        .expect("orchestrate");
+    let written = written.manifest_path.expect("manifest path");
     assert_eq!(written.value, "stub-camera-written.json");
     let calls = writer.calls.lock().expect("lock");
+    assert_eq!(calls.len(), 4, "calls: {calls:?}");
+    assert!(calls[0].starts_with("read:"));
     assert_eq!(
-        calls.as_slice(),
-        &vec!["write:camera total=30 psd=in.psd".to_owned()]
+        &calls[1..],
+        &[
+            "write:camera total=30 psd=in.psd".to_owned(),
+            "write:brush total=30 psd=in.psd".to_owned(),
+            "write:drag total=30 psd=in.psd".to_owned(),
+        ]
     );
 }
 
@@ -211,17 +225,20 @@ fn seam_delegation_orchestrate_falls_back_to_manifest_psd_path() {
     std::fs::write(&input, manifest.to_json().expect("serialize")).expect("write input");
     let output = dir.path().join("out.json");
     let orchestrator = psd_animator::build_animator_orchestrator(None, None, None, None);
-    let written = orchestrator
-        .orchestrate(
-            FilePath::from(input.clone()),
-            Some(&FilePath::from(output.clone())),
-            None,
+    let resp = orchestrator
+        .execute(
+            AnimatorRequestVO::new(AnimatorOperationVO::Orchestrate)
+                .with_manifest_path(FilePath::from(input))
+                .with_output_path(FilePath::from(output)),
         )
         .expect("orchestrate");
     // `orchestrate` persists the camera sidecar manifest; the path is renamed
     // from the output stem to the camera stem.
     let expected = dir.path().join("camera-manifest-out.json");
-    assert_eq!(written.value, expected.to_string_lossy().into_owned());
+    assert_eq!(
+        resp.manifest_path.expect("manifest path").value,
+        expected.to_string_lossy().into_owned()
+    );
     assert!(expected.exists());
 }
 
@@ -282,18 +299,19 @@ fn seam_delegation_orchestrate_propagates_brush_sidecar_error() {
     let input = dir.path().join("scripting-manifest.json");
     std::fs::write(&input, manifest.to_json().expect("serialize")).expect("write input");
     let output = dir.path().join("out.json");
-    let cap = AnimatorCapability::new(
-        Arc::new(FailingBrushWriter),
+    let writer = Arc::new(FailingBrushWriter);
+    let cap: Arc<dyn IAnimatorProtocol> = Arc::new(AnimatorCapability::new(
+        writer.clone(),
         Arc::new(StubDrag),
         Arc::new(StubBrush),
         Arc::new(CapabilitiesCameraProjection),
-    );
-    let err = cap
-        .orchestrate(
-            FilePath::from(input),
-            Some(&FilePath::from(output)),
-            None,
-            None,
+    ));
+    let orchestrator = AnimatorOrchestrator::new(writer, cap);
+    let err = orchestrator
+        .execute(
+            AnimatorRequestVO::new(AnimatorOperationVO::Orchestrate)
+                .with_manifest_path(FilePath::from(input))
+                .with_output_path(FilePath::from(output)),
         )
         .expect_err("brush sidecar write failure must propagate");
     assert!(

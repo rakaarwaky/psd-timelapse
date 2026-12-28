@@ -458,7 +458,9 @@ fn mask_reveal_plan_vertical_axis_preserves_nonzero_width() {
 }
 
 #[test]
-fn mask_reveal_rejects_invalid_config_and_propagates_subprocess_error() {
+fn mask_reveal_rejects_invalid_config_and_propagates_exec_error() {
+    use psd_compositor::CompositorDomainError;
+    use psd_compositor::capabilities_compositor_effectcraft_session::EffectcraftSession;
     use psd_compositor::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
     use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftMaskRevealProtocol;
     use psd_compositor::taxonomy_compositor_vo::{
@@ -467,12 +469,13 @@ fn mask_reveal_rejects_invalid_config_and_propagates_subprocess_error() {
 
     let cap = CapabilitiesCompositorEffectcraftMaskReveal::new();
     let motion_kfs = vec![MotionKeyframeVO::new(0, 10.0, 20.0, 1.0)];
+    let mut session = EffectcraftSession::with_fake_transport();
 
     // Empty motion_kfs -> Validation error.
     let err = cap
-        .apply_mask_reveal(
-            std::path::Path::new("/nonexistent.ecproj"),
-            LayerTarget::Id(2),
+        .apply_mask_reveal_session(
+            &mut session,
+            "2",
             &[],
             &[],
             &RoundedRectRevealConfig::default(),
@@ -486,27 +489,24 @@ fn mask_reveal_rejects_invalid_config_and_propagates_subprocess_error() {
         ..RoundedRectRevealConfig::default()
     };
     let err = cap
-        .apply_mask_reveal(
-            std::path::Path::new("/nonexistent.ecproj"),
-            LayerTarget::Id(2),
-            &motion_kfs,
-            &[],
-            &bad_cfg,
-        )
+        .apply_mask_reveal_session(&mut session, "2", &motion_kfs, &[], &bad_cfg)
         .unwrap_err();
     assert!(err.to_string().contains("cross_axis_size"));
 
-    // Nonexistent .ecproj -> CLI failure is propagated (not swallowed).
-    let err = cap
-        .apply_mask_reveal(
-            std::path::Path::new("/tmp/definitely-missing-issue-634.ecproj"),
-            LayerTarget::Id(2),
-            &motion_kfs,
-            &[],
-            &RoundedRectRevealConfig::default(),
-        )
-        .unwrap_err();
-    assert!(!err.to_string().is_empty());
+    // An executor failure is propagated (not swallowed).
+    let err = CapabilitiesCompositorEffectcraftMaskReveal::apply_mask_reveal_with(
+        LayerTarget::Id(2),
+        &motion_kfs,
+        &[],
+        &RoundedRectRevealConfig::default(),
+        |_cmd, _params| {
+            Err(CompositorDomainError::Validation(
+                "stub exec failure".to_owned(),
+            ))
+        },
+    )
+    .unwrap_err();
+    assert!(err.to_string().contains("stub exec failure"), "{err}");
 }
 
 #[test]

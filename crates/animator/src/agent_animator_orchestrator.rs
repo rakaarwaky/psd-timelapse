@@ -1,26 +1,22 @@
 //! Coordinate the Scripting-to-Animator manifest transformation.
 //!
-//! The agent owns the `AnimatorAggregate` surface. The read/write verbs
-//! delegate to the injected `IManifestWriterProtocol` subsystem; the
-//! calculate/orchestrate verbs delegate to the injected `IAnimatorProtocol`
-//! capability which wires the full pipeline.
+//! The agent owns the `AnimatorAggregate` surface. The read verb delegates to
+//! the injected `IManifestWriterProtocol` subsystem; the calculate/orchestrate
+//! verbs delegate to the injected `IAnimatorProtocol` capability which wires
+//! the full pipeline. `execute` is the only entry point — callers pass an
+//! `AnimatorRequestVO` instead of calling per-verb methods (same shape as the
+//! scripting orchestrator).
 //!
 //! AES405: the agent injects the subsystem protocol it dispatches to plus
 //! the orchestration capability (AES405-11).
 
 use std::sync::Arc;
 
-use psd_scripting::ScriptingManifest;
-use psd_shared::taxonomy_common_vo::FilePath;
-
 use crate::contract_animator_aggregate::AnimatorAggregate;
-use crate::contract_animator_protocol::{
-    IAnimatorProtocol, IManifestWriterProtocol, ProgressCallback,
-};
+use crate::contract_animator_protocol::{IAnimatorProtocol, IManifestWriterProtocol};
 use crate::taxonomy_animator_error::{AnimatorDomainError, AnimatorError};
 use crate::taxonomy_animator_request::{AnimatorOperationVO, AnimatorRequestVO};
 use crate::taxonomy_animator_response::AnimatorResponseVO;
-use crate::taxonomy_animator_vo::AnimatorBuildResult;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────
 
@@ -62,10 +58,9 @@ impl AnimatorAggregate for AnimatorOrchestrator {
                         "calculate_timeline requires scripting_manifest",
                     ))
                 })?;
-                let build = self.calculate_timeline_with_progress(
-                    &manifest,
-                    request.progress_callback.as_ref(),
-                )?;
+                let build = self
+                    .capability
+                    .calculate_timeline(&manifest, request.progress_callback.as_ref())?;
                 Ok(
                     AnimatorResponseVO::new(AnimatorOperationVO::CalculateTimeline)
                         .with_animator_manifest(build.manifest),
@@ -103,54 +98,5 @@ impl AnimatorOrchestrator {
             manifest_writer,
             capability,
         }
-    }
-
-    /// Read one typed, bounds-bearing Scripting manifest.
-    pub fn read_manifest(
-        &self,
-        file_path: FilePath,
-    ) -> Result<ScriptingManifest, AnimatorDomainError> {
-        self.manifest_writer.read_scripting_manifest(file_path)
-    }
-
-    /// Generate geometry-aware keyframes while preserving layer metadata.
-    pub fn calculate_timeline(
-        &self,
-        manifest: &ScriptingManifest,
-    ) -> Result<AnimatorBuildResult, AnimatorDomainError> {
-        self.calculate_timeline_with_progress(manifest, None)
-    }
-
-    /// Generate geometry-aware keyframes while reporting per-layer progress.
-    pub fn calculate_timeline_with_progress(
-        &self,
-        manifest: &ScriptingManifest,
-        progress_callback: Option<&ProgressCallback>,
-    ) -> Result<AnimatorBuildResult, AnimatorDomainError> {
-        self.capability
-            .calculate_timeline(manifest, progress_callback)
-    }
-
-    /// Run read, geometry-aware calculation, and write in order.
-    pub fn orchestrate(
-        &self,
-        manifest_path: FilePath,
-        output_path: Option<&FilePath>,
-        psd_path: Option<&FilePath>,
-    ) -> Result<FilePath, AnimatorDomainError> {
-        self.capability
-            .orchestrate(manifest_path, output_path, psd_path, None)
-    }
-
-    /// Run read, geometry-aware calculation, and write while reporting progress.
-    pub fn orchestrate_with_progress(
-        &self,
-        manifest_path: FilePath,
-        output_path: Option<&FilePath>,
-        psd_path: Option<&FilePath>,
-        progress_callback: Option<&ProgressCallback>,
-    ) -> Result<FilePath, AnimatorDomainError> {
-        self.capability
-            .orchestrate(manifest_path, output_path, psd_path, progress_callback)
     }
 }

@@ -372,7 +372,7 @@
 
 #### Business Logic
 
-- Runs on both the `Subprocess` path (`ICompositorEffectcraftMaskRevealProtocol::apply_mask_reveal`) and the persistent `McpStdio`/`BridgeTcp`/`Fake` session path (`ICompositorEffectcraftMaskRevealProtocol::apply_mask_reveal_session`).
+- Runs on the persistent `McpStdio`/`BridgeTcp`/`Fake` session path (`ICompositorEffectcraftMaskRevealProtocol::apply_mask_reveal_session`).
 - Transforms all coordinates from PSD canvas space into the 1080×1920 EffectCraft composition using `fit_transform` (`offset_x + x * fit_scale`, `offset_y + y * fit_scale`).
 - Derives `sweep_axis` (`Horizontal` or `Vertical`) and non-zero `cross_axis_size` from the layer's bounds in `scripting-manifest.json` (or `motion_keyframes` span fallback).
 - The matte uses the brush's sweep envelope and the same active keyframe range as the overlay. Its semicircular tip sits inside the brush ring, ahead of its center. The offset is proportional to the brush diameter and is limited by the available clearance at the far edge so the matte still covers the full design.
@@ -383,15 +383,15 @@
 - Empty `motion_keyframes` returns a `CompositorDomainError::Validation`.
 - `RoundedRectRevealConfig::validate` rejects `roundedness > 100`, non-finite or `fps <= 0.0`, empty / whitespace `shape_name`, non-finite or `cross_axis_size <= 0.0`, and `fit_transform` with non-finite values or `scale <= 0.0` (each error names the offending value(s)).
 - A missing or non-numeric target `layer_id` returns a `CompositorDomainError::Validation`.
-- Every `effectcraft-cli` / session command error is propagated immediately (never swallowed); CLI failures report the failing subcommand, exit code, and stderr (stdout fallback).
+- Every session command error is propagated immediately (never swallowed); failures surface the failing command and its cause.
 
 #### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
 | Protocol | `ICompositorEffectcraftMaskRevealProtocol` |
-| Method | `apply_mask_reveal`, `apply_mask_reveal_session` |
-| Input | `.ecproj` path (or active session), target layer id, `motion_kfs`, `brush_kfs`, `RoundedRectRevealConfig` |
+| Method | `apply_mask_reveal_session` |
+| Input | Active session, target layer id, `motion_kfs`, `brush_kfs`, `RoundedRectRevealConfig` |
 | Output | Created shape layer id (`u32`) |
 | EffectCraft Commands | `layer.newShape`, `prop.toggleAnimation`, `prop.addKey`, `layer.setTrackMatte` |
 | Error | `CompositorDomainError` on validation or EffectCraft command failure |
@@ -403,7 +403,7 @@
 |---------|-------------|-----------------------|
 | `brush_keyframes` empty, `motion_keyframes` present | `build_mask_reveal_plan` / `apply_mask_reveal_session` runs | Plan succeeds; sweep grows along sweep axis with non-zero `cross_axis_size` and `fit_transform` applied. |
 | `Subprocess` or `Fake` persistent `prepare_scene` on `fixture-simple.psd` | `prepare_scene` runs | Mask reveal shapes and `alpha` track mattes are created for every brush-revealed layer. |
-| Empty `motion_keyframes` or `cross_axis_size <= 0` | `apply_mask_reveal` runs | `CompositorDomainError::Validation` returned. |
+| Empty `motion_keyframes` or `cross_axis_size <= 0` | `apply_mask_reveal_session` runs | `CompositorDomainError::Validation` returned. |
 
 ## Public Interface
 

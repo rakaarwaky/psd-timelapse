@@ -7,37 +7,11 @@
 //! session appliers in `capabilities_compositor_effectcraft_*_apply`.
 
 use crate::taxonomy_compositor_constant::{COMP_FPS, COMP_HEIGHT_PX, COMP_WIDTH_PX};
-use crate::taxonomy_compositor_error::CompositorDomainError;
 use serde_json::{Value, json};
-use std::path::Path;
 
 // Re-export the shared keyframe helper type that moved to the taxonomy
 // layer (AES301 split); `pub use` preserves the original public paths.
 pub use crate::taxonomy_compositor_vo::EffectcraftKeyframes;
-
-/// Execute effectcraft-cli with given arguments and return parsed JSON result.
-///
-/// # Arguments
-/// * `ecproj_path` - Path to EffectCraft project file
-/// * `args` - Command-line arguments to pass to `effectcraft-cli`
-///
-/// # Returns
-/// * `Ok(serde_json::Value)` on success
-/// * `Err(CompositorDomainError)` on failure
-pub fn run_effectcraft(
-    ecproj_path: &Path,
-    args: &[&str],
-) -> Result<serde_json::Value, CompositorDomainError> {
-    let mut prefixed: Vec<&str> = Vec::with_capacity(4 + args.len());
-    prefixed.push("--project");
-    prefixed.push(ecproj_path.as_os_str().to_str().unwrap_or(""));
-    if args.first().copied() == Some("exec") {
-        prefixed.push("--save-as");
-        prefixed.push(ecproj_path.as_os_str().to_str().unwrap_or(""));
-    }
-    prefixed.extend_from_slice(args);
-    crate::utility_effectcraft_spawn::spawn_effectcraft_json(&prefixed)
-}
 
 /// Strip a trailing `/<file>.psd` or `\<file>.psd` (or `.psb`) suffix from an
 /// imported EffectCraft layer name while preserving legitimate `/` in layer
