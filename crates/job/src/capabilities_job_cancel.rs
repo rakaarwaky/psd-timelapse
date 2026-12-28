@@ -3,7 +3,7 @@
 //! Implements `IJobCancelProtocol` for the Job feature.
 
 use crate::contract_job_protocol::IJobCancelProtocol;
-use crate::taxonomy_job_entity::JobRegistry;
+use crate::contract_job_protocol::IJobRegistryProtocol;
 use crate::taxonomy_job_error::JobError;
 use crate::taxonomy_job_vo::JobId;
 use crate::taxonomy_job_vo::{JobListItemVO, JobProgressVO, JobStatusVO};
@@ -17,7 +17,11 @@ pub struct CapabilitiesJobCancel;
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
 
 impl IJobCancelProtocol for CapabilitiesJobCancel {
-    fn cancel_job(&self, registry: &JobRegistry, job_id: JobId) -> Result<JobListItemVO, JobError> {
+    fn cancel_job(
+        &self,
+        registry: &dyn IJobRegistryProtocol,
+        job_id: JobId,
+    ) -> Result<JobListItemVO, JobError> {
         let run = registry
             .get(&job_id)
             .ok_or_else(|| JobError::new(format!("no job found for id '{job_id}'")))?;

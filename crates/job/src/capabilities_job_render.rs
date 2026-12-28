@@ -14,8 +14,8 @@ use std::time::Duration;
 use psd_compositor::taxonomy_compositor_constant::ECPROJ_FILE_NAME;
 use signal_hook::SigId;
 
+use crate::contract_job_protocol::IJobRegistryProtocol;
 use crate::contract_job_protocol::IJobRenderProtocol;
-use crate::taxonomy_job_entity::JobRegistry;
 use crate::taxonomy_job_error::JobError;
 use crate::taxonomy_job_vo::{
     JobConfigVO, JobErrorDetailVO, JobId, JobProgressVO, JobRunVO, JobStatusVO, OutputPathVO,
@@ -44,7 +44,7 @@ impl IJobRenderProtocol for CapabilitiesJobRender {
     /// forcing PNG format regardless of `format` or `video_format`.
     fn render_job(
         &self,
-        registry: &JobRegistry,
+        registry: &dyn IJobRegistryProtocol,
         job_id: JobId,
         format: Option<&str>,
         frame: Option<u32>,
@@ -92,7 +92,7 @@ impl CapabilitiesJobRender {
     #[doc(hidden)]
     pub fn render_with_executable(
         &self,
-        registry: &JobRegistry,
+        registry: &dyn IJobRegistryProtocol,
         job_id: JobId,
         executable: &str,
         format: Option<&str>,
@@ -158,7 +158,7 @@ impl CapabilitiesJobRender {
             };
         }
         if self.persist {
-            persistence::save_job_record(registry, job_id);
+            persistence::save_job_record(registry.get(&job_id));
         }
 
         // PNG sequences must be written under a dedicated frames directory;
@@ -196,7 +196,7 @@ impl CapabilitiesJobRender {
                     completion_output,
                 );
                 if self.persist {
-                    persistence::save_job_record(registry, job_id);
+                    persistence::save_job_record(registry.get(&job_id));
                 }
                 registry
                     .get(&job_id)
@@ -213,7 +213,7 @@ impl CapabilitiesJobRender {
     ///
     /// The last-known progress percent is preserved so a render interrupted
     /// at ~65% is not reported back as 0% by `job status` (issue #677).
-    fn mark_failed(&self, registry: &JobRegistry, job_id: JobId, err: &JobError) {
+    fn mark_failed(&self, registry: &dyn IJobRegistryProtocol, job_id: JobId, err: &JobError) {
         let err_msg = err.to_string();
         let last_percent = registry
             .get(&job_id)
@@ -228,7 +228,7 @@ impl CapabilitiesJobRender {
             None,
         );
         if self.persist {
-            persistence::save_job_record(registry, job_id);
+            persistence::save_job_record(registry.get(&job_id));
         }
     }
 
@@ -319,7 +319,7 @@ impl CapabilitiesJobRender {
                                 None,
                             );
                             if persist {
-                                persistence::save_job_record(registry, job_id);
+                                persistence::save_job_record(registry.get(&job_id));
                             }
                         }
                     } else if !line.trim().is_empty() {
@@ -395,9 +395,8 @@ fn terminate_and_reap_child(child: &mut std::process::Child) {
 
 /// Parameters for a single `effectcraft-cli` render invocation; bundles the
 /// path, format and job context passed to `invoke_effectcraft_render`.
-#[derive(Debug)]
 struct RenderInvocation<'a> {
-    registry: &'a JobRegistry,
+    registry: &'a dyn IJobRegistryProtocol,
     job_id: JobId,
     ecproj_path: &'a Path,
     out_arg: &'a Path,

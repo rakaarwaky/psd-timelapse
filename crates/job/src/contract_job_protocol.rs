@@ -3,22 +3,49 @@
 //! One file per member: every protocol the Job boundary publishes lives here.
 //! `IJobAggregate` is the capability seam (AES402); the remaining classes are
 //! the per-verb seams the orchestrator injects. Capabilities are stateless
-//! units, so the shared [`JobRegistry`] travels through each call: the agent
+//! units, so the shared [`IJobRegistryProtocol`] travels through each call: the agent
 //! owns it and passes it down.
 
 use crate::taxonomy_job_vo::JobId;
 
-use crate::taxonomy_job_entity::JobRegistry;
 use crate::taxonomy_job_error::JobError;
 use crate::taxonomy_job_request::JobRequestVO;
-use crate::taxonomy_job_vo::{JobConfigVO, JobListItemVO, JobProgressVO, JobRunVO};
+use crate::taxonomy_job_vo::{
+    JobConfigVO, JobErrorDetailVO, JobListItemVO, JobProgressVO, JobRunVO, JobStatusVO,
+    OutputPathVO,
+};
+
+/// Thread-safe access to the job records shared by job capabilities.
+pub trait IJobRegistryProtocol: Send + Sync {
+    /// Insert a new job.
+    fn insert(&self, run: JobRunVO);
+    /// Retrieve a job by identity.
+    fn get(&self, job_id: &JobId) -> Option<JobRunVO>;
+    /// Update the job status and associated telemetry atomically.
+    fn update_progress(
+        &self,
+        job_id: &JobId,
+        status: JobStatusVO,
+        progress: JobProgressVO,
+        error: Option<JobErrorDetailVO>,
+        output_path: Option<OutputPathVO>,
+    );
+    /// Atomically claim a queued job or report its current status.
+    fn try_transition_from_queued(
+        &self,
+        job_id: &JobId,
+        progress: JobProgressVO,
+    ) -> Result<JobRunVO, Option<JobStatusVO>>;
+    /// Return a snapshot of jobs as list items.
+    fn list_items(&self) -> Vec<JobListItemVO>;
+}
 
 /// Protocol for starting a new job.
 pub trait IJobRunProtocol: Send + Sync {
     /// Start a new job for the given request against the shared registry.
     fn run_job(
         &self,
-        registry: &JobRegistry,
+        registry: &dyn IJobRegistryProtocol,
         request: &JobRequestVO,
         config: &JobConfigVO,
     ) -> Result<JobRunVO, JobError>;
@@ -27,19 +54,30 @@ pub trait IJobRunProtocol: Send + Sync {
 /// Protocol for reading the list of known jobs.
 pub trait IJobListProtocol: Send + Sync {
     /// List all known jobs from the shared registry.
-    fn list_jobs(&self, registry: &JobRegistry) -> Result<Vec<JobListItemVO>, JobError>;
+    fn list_jobs(
+        &self,
+        registry: &dyn IJobRegistryProtocol,
+    ) -> Result<Vec<JobListItemVO>, JobError>;
 }
 
 /// Protocol for reading live telemetry for a running job.
 pub trait IJobStatusProtocol: Send + Sync {
     /// Query live telemetry for the given job id.
-    fn status(&self, registry: &JobRegistry, job_id: JobId) -> Result<JobProgressVO, JobError>;
+    fn status(
+        &self,
+        registry: &dyn IJobRegistryProtocol,
+        job_id: JobId,
+    ) -> Result<JobProgressVO, JobError>;
 }
 
 /// Protocol for cancelling a running or queued job.
 pub trait IJobCancelProtocol: Send + Sync {
     /// Cancel the given job id.
-    fn cancel_job(&self, registry: &JobRegistry, job_id: JobId) -> Result<JobListItemVO, JobError>;
+    fn cancel_job(
+        &self,
+        registry: &dyn IJobRegistryProtocol,
+        job_id: JobId,
+    ) -> Result<JobListItemVO, JobError>;
 }
 
 /// Protocol for rendering a queued job via EffectCraft (MP4 or PNG sequence).
@@ -51,7 +89,7 @@ pub trait IJobRenderProtocol: Send + Sync {
     /// only that frame is rendered as a PNG image (forcing PNG format).
     fn render_job(
         &self,
-        registry: &JobRegistry,
+        registry: &dyn IJobRegistryProtocol,
         job_id: JobId,
         format: Option<&str>,
         frame: Option<u32>,

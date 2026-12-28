@@ -8,6 +8,7 @@ use std::sync::Arc;
 use crate::agent_job_orchestrator::JobOrchestrator;
 use crate::capabilities_job_cancel::CapabilitiesJobCancel;
 use crate::capabilities_job_list::CapabilitiesJobList;
+use crate::capabilities_job_registry::JobRegistry;
 use crate::capabilities_job_render::CapabilitiesJobRender;
 use crate::capabilities_job_run::CapabilitiesJobRun;
 use crate::capabilities_job_status::CapabilitiesJobStatus;
@@ -21,7 +22,7 @@ use crate::utility_job_persistence as persistence;
 /// job IDs created in a prior CLI invocation remain queryable.
 #[must_use]
 pub fn build_job_orchestrator(config: JobConfigVO) -> JobOrchestrator {
-    let registry = Arc::new(persistence::load_registry());
+    let registry = Arc::new(JobRegistry::from_records(persistence::load_jobs()));
     JobOrchestrator::new(
         Arc::new(CapabilitiesJobRun::new()),
         Arc::new(CapabilitiesJobList::new()),
