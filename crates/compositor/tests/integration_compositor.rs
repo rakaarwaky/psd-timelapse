@@ -1,5 +1,6 @@
 //! Integration tests for `psd-compositor` with real PSD fixtures.
 
+#[path = "fixture_compositor_container.rs"]
 mod common;
 
 use std::path::PathBuf;
