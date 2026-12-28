@@ -5,6 +5,8 @@
 //! tests cover the verbs that survive on `CompositorOperationVO`:
 //! `PrepareScene` validation, `GetStage`, `Cancel`, and `SetProgressCallback`.
 
+mod common;
+
 use std::sync::{Arc, Mutex};
 
 use psd_animator::build_animator_orchestrator;
@@ -17,21 +19,9 @@ use psd_scripting::{
 };
 use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage};
 
-fn wired_container() -> CompositorContainer {
-    CompositorContainer::new().with_aggregates(
-        Arc::new(build_scripting_orchestrator(
-            Arc::new(CapabilitiesPsdAdapter::new()),
-            Arc::new(CapabilitiesLayerClassifier::new()),
-            Arc::new(CapabilitiesTimelineCalculator::new()),
-            Arc::new(CapabilitiesManifestWriter::new()),
-        )),
-        Arc::new(build_animator_orchestrator(None, None, None, None)),
-    )
-}
-
 #[test]
 fn acceptance_cancel_sets_flag_and_get_stage_reports_idle() {
-    let container = wired_container();
+    let container = common::wired_container();
     let agg = Arc::clone(container.orchestrator().expect("orchestrator wired"));
 
     let events: Arc<Mutex<Vec<PipelineProgress>>> = Arc::new(Mutex::new(Vec::new()));
@@ -54,7 +44,7 @@ fn acceptance_cancel_sets_flag_and_get_stage_reports_idle() {
 #[test]
 fn acceptance_prepare_scene_requires_operands() {
     let dir = tempfile::tempdir().expect("tempdir");
-    let container = wired_container();
+    let container = common::wired_container();
     let agg = Arc::clone(container.orchestrator().expect("orchestrator wired"));
 
     // `PrepareScene` without a `psd_path` must be a Validation error.
