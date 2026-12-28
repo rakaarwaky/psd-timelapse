@@ -85,6 +85,7 @@ pub struct CompositorCapability {
     /// because the protocol method is `&self`; drop the mutex when the
     /// protocol can take `&mut self`.
     session: Mutex<crate::EffectcraftSession>,
+    injected_fake: bool,
     state: Mutex<CompositorRunState>,
 }
 
@@ -139,6 +140,7 @@ impl CompositorCapability {
             ec_mask_reveal: params.ec_mask_reveal,
             ec_camera: params.ec_camera,
             session: Mutex::new(crate::EffectcraftSession::default()),
+            injected_fake: false,
             state: Mutex::new(CompositorRunState::default()),
         }
     }
@@ -147,7 +149,8 @@ impl CompositorCapability {
     /// root. The session is
     /// unconnected here; `execute_preparation` connects and closes it per
     /// run when the resolved transport is persistent.
-    pub fn with_session(self, session: crate::EffectcraftSession) -> Self {
+    pub fn with_session(mut self, session: crate::EffectcraftSession) -> Self {
+        self.injected_fake = session.transport() == crate::EffectcraftTransport::Fake;
         if let Ok(mut guard) = self.session.lock() {
             *guard = session;
         }
@@ -378,7 +381,13 @@ impl CompositorCapability {
             "Creating EffectCraft project",
         );
 
-        let transport = crate::EffectcraftSession::resolve_transport_override(cli_transport);
+        let env_selected =
+            std::env::var("EFFECTCRAFT_TRANSPORT").is_ok_and(|raw| !raw.trim().is_empty());
+        let transport = if cli_transport.is_none() && !env_selected && self.injected_fake {
+            EffectcraftTransportConfig::Fake
+        } else {
+            crate::EffectcraftSession::resolve_transport_override(cli_transport)
+        };
         self.drive_persistent_session(
             transport,
             SessionPreparationParams {
@@ -427,15 +436,9 @@ impl CompositorCapability {
         match transport {
             EffectcraftTransportConfig::Fake => {
                 *session = crate::EffectcraftSession::with_fake_transport();
+                session.configure_fake_layers(params.manifest_layers);
             }
-            EffectcraftTransportConfig::McpStdio => {
-                // The drive loop reads `is_fake()` off the session, so a
-                // container-provided fake stays honoured without a boolean
-                // threaded through the production call path.
-                if session.transport() != crate::EffectcraftTransport::Fake {
-                    session.connect(transport)?;
-                }
-            }
+            EffectcraftTransportConfig::McpStdio => session.connect(transport)?,
         }
         let drive = crate::capabilities_compositor_session_drive::CapabilitiesCompositorEffectcraftSessionDrive::new();
         let cancel_check = || self.ensure_not_cancelled();

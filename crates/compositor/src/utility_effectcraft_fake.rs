@@ -33,60 +33,60 @@ pub(crate) fn fake_exec(
         "file.import" => {
             // Synthetic item ID, deterministic per import call.
             let next = state
-                .get("imported")
-                .and_then(|v| v.as_array().map(|a| a.len()))
-                .unwrap_or(0);
-            let item_id = next as u64 + 1;
-            let id = format!("import-{item_id}");
+                .get("next_item_id")
+                .and_then(Value::as_u64)
+                .unwrap_or(1);
+            let names: Vec<String> = if params.get("importAs").and_then(Value::as_str)
+                == Some("compositionLayerSizes")
+            {
+                state
+                    .get("manifest_layer_names")
+                    .and_then(Value::as_array)
+                    .map(|values| {
+                        values
+                            .iter()
+                            .filter_map(Value::as_str)
+                            .map(str::to_owned)
+                            .collect()
+                    })
+                    .filter(|names: &Vec<String>| !names.is_empty())
+                    .unwrap_or_else(|| vec!["Layer 1".to_owned()])
+            } else {
+                vec!["Layer 1".to_owned()]
+            };
+            let items: Vec<u64> = (next..next + names.len() as u64).collect();
+            state.insert("next_item_id".to_owned(), json!(next + names.len() as u64));
             push_list_entry(
                 state,
                 "imported",
-                json!({"id": id, "source": params.get("source").cloned().unwrap_or(Value::Null)}),
+                json!({
+                    "id": format!("import-{next}"),
+                    "source": params.get("source").cloned().unwrap_or(Value::Null)
+                }),
             );
-            // The engine returns one composition plus one image item;
-            // the active imported comp exposes synthetic layer names so
-            // the drive loop can resolve layer ids from `info`.
-            // Blend modes come from the `paths` import hint when present;
-            // the drive loop reads `blend_mode` off the same layer objects
-            // that it later re-creates via `layer.addItem`.
-            let layers = (0..item_id)
-                .map(|i| {
-                    json!({
-                        "name": format!("Layer {}", i + 1),
-                        "id": i + 1,
-                        "type": "Solid",
-                    })
-                })
-                .collect::<Vec<Value>>();
+            let layers: Vec<Value> = names
+                .iter()
+                .zip(&items)
+                .map(|(name, id)| json!({"name": name, "id": id, "type": "Solid"}))
+                .collect();
             state.insert(
                 "activeComp".to_string(),
                 json!({
-                    "id": item_id,
-                    "name": "PSD import comp",
-                    "layers": layers,
+                    "id": next, "name": "PSD import comp", "layers": layers
                 }),
             );
-            // Record the imported comp item so the drive loop
-            // filter against `info().project.items` keeps it.
             let project = state
                 .entry("project".to_string())
-                .or_insert_with(|| json!({ "items": [] }));
+                .or_insert_with(|| json!({"items": []}));
             if let Value::Object(map) = project {
-                let items = map
+                let entries = map
                     .entry("items".to_string())
                     .or_insert_with(|| Value::Array(Vec::new()));
-                if let Value::Array(arr) = items {
-                    arr.push(json!({
-                        "id": item_id,
-                        "type": "Solid",
-                    }));
+                if let Value::Array(entries) = entries {
+                    entries.extend(items.iter().map(|id| json!({"id": id, "type": "Solid"})));
                 }
             }
-            json!({
-                "id": item_id,
-                "comps": [item_id],
-                "items": [item_id],
-            })
+            json!({"id": next, "comps": [next], "items": items})
         }
         "prop.addKey" => {
             let layer = params.get("layer").cloned().unwrap_or(Value::Null);

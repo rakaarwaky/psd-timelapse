@@ -32,9 +32,6 @@ struct RecordingSession {
 }
 
 impl ICompositorEffectcraftSessionProtocol for RecordingSession {
-    fn is_fake(&self) -> bool {
-        false
-    }
     fn connect(&mut self, _: EffectcraftTransportConfig) -> Result<(), CompositorDomainError> {
         Ok(())
     }
