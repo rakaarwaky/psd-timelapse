@@ -2,7 +2,7 @@
 //!
 //! Two transports: `McpStdio` (persistent `effectcraft-cli mcp` over
 //! headless JSON-RPC 2.0 over stdio, 65 s read deadline, the only
-//! production transport) and `Fake` (in-memory test session, no process,
+//! production transport) and `Fake` (in-memory simulator, no process,
 //! no network; selected via `EffectcraftSession::with_fake_transport()`).
 //!
 //! The 65 s deadline is enforced with a reader thread + channel: each
@@ -18,6 +18,7 @@
 use crate::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
 use crate::taxonomy_compositor_constant::{COMP_HEIGHT_F64, COMP_WIDTH_F64};
 use crate::taxonomy_compositor_error::CompositorDomainError;
+use crate::utility_effectcraft_fake::fake_exec;
 use crate::utility_effectcraft_transport::{
     build_mcp_request_line, mcp_spawn_args, parse_mcp_tool_payload,
 };
@@ -34,7 +35,7 @@ use std::time::{Duration, Instant};
 
 /// Internal runtime transport enum (owned by `EffectcraftSession`).
 ///
-/// `Fake` is test-only; tests select it via `with_fake_transport()`.
+/// `Fake` is an explicitly selected in-memory simulator.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum EffectcraftTransport {
     /// Persistent `effectcraft-cli mcp` over stdio (headless).
@@ -64,7 +65,7 @@ pub struct EffectcraftSession {
     reader: Option<BufReader<std::process::ChildStdout>>,
     /// Next JSON-RPC correlation id (monotonic per session).
     next_id: u64,
-    /// In-memory project state, active when `transport == Fake`.
+    /// In-memory project state, active only for the fake transport.
     state: HashMap<String, Value>,
 }
 
@@ -125,7 +126,7 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
 
     fn exec(&mut self, command: &str, params: Value) -> Result<Value, CompositorDomainError> {
         match self.transport {
-            EffectcraftTransport::Fake => self.fake_exec(command, params),
+            EffectcraftTransport::Fake => fake_exec(&mut self.state, command, params),
             EffectcraftTransport::McpStdio => {
                 // 1:1 mapping: the engine command id and params feed
                 // the MCP `command_run` tool.
@@ -140,7 +141,7 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
             EffectcraftTransport::Fake => {
                 let mut results = Vec::with_capacity(steps.len());
                 for (command, params) in steps {
-                    results.push(self.fake_exec(&command, params)?);
+                    results.push(fake_exec(&mut self.state, &command, params)?);
                 }
                 Ok(results)
             }
@@ -524,299 +525,6 @@ impl EffectcraftSession {
     pub fn arm_fake_rename_failure(&mut self) {
         self.state
             .insert("fake_rename_fail_armed".to_string(), json!(true));
-    }
-
-    /// Fake dispatch: mutate `state` and return the step result.
-    /// Stub shapes mirror the engine responses the persistent
-    /// preparation drive loop reads. A response carrying an `error` key
-    /// is mapped to `Err` on the protocol path (see `exec`), so the fake
-    /// can exercise production failure branches (e.g. the best-effort
-    /// rename path in `import_overlay_asset`).
-    fn fake_exec(&mut self, command: &str, params: Value) -> Result<Value, CompositorDomainError> {
-        let result: Value = match command {
-            "comp.new" => {
-                self.state.insert(
-                    "comp".to_string(),
-                    json!({
-                        "name": params.get("name").cloned().unwrap_or_else(|| Value::String("comp".to_string())),
-                        "layers": []
-                    }),
-                );
-                json!({"ok": true})
-            }
-            // PSD-layer import: one composition plus one item id, so the
-            // drive loop can resolve comp ids, layer names, and item ids.
-            "file.import" => {
-                // Synthetic item ID, deterministic per import call.
-                let next = self
-                    .state
-                    .get("imported")
-                    .and_then(|v| v.as_array().map(|a| a.len()))
-                    .unwrap_or(0);
-                let item_id = next as u64 + 1;
-                let id = format!("import-{item_id}");
-                self.push_list_entry(
-                    "imported",
-                    json!({"id": id, "source": params.get("source").cloned().unwrap_or(Value::Null)}),
-                );
-                // The engine returns one composition plus one image item;
-                // the active imported comp exposes synthetic layer names so
-                // the drive loop can resolve layer ids from `info`.
-                // Blend modes come from the `paths` import hint when present;
-                // the drive loop reads `blend_mode` off the same layer objects
-                // that it later re-creates via `layer.addItem`.
-                let layers = (0..item_id)
-                    .map(|i| {
-                        json!({
-                            "name": format!("Layer {}", i + 1),
-                            "id": i + 1,
-                            "type": "Solid",
-                        })
-                    })
-                    .collect::<Vec<Value>>();
-                self.state.insert(
-                    "activeComp".to_string(),
-                    json!({
-                        "id": item_id,
-                        "name": "PSD import comp",
-                        "layers": layers,
-                    }),
-                );
-                // Record the imported comp item so the drive loop
-                // filter against `info().project.items` keeps it.
-                let project = self
-                    .state
-                    .entry("project".to_string())
-                    .or_insert_with(|| json!({ "items": [] }));
-                if let Value::Object(map) = project {
-                    let items = map
-                        .entry("items".to_string())
-                        .or_insert_with(|| Value::Array(Vec::new()));
-                    if let Value::Array(arr) = items {
-                        arr.push(json!({
-                            "id": item_id,
-                            "type": "Solid",
-                        }));
-                    }
-                }
-                json!({
-                    "id": item_id,
-                    "comps": [item_id],
-                    "items": [item_id],
-                })
-            }
-            "prop.addKey" => {
-                let layer = params.get("layer").cloned().unwrap_or(Value::Null);
-                let frame = params.get("frame").cloned().unwrap_or(Value::Null);
-                let time = params.get("time").cloned().unwrap_or(Value::Null);
-                let path = params.get("path").cloned().unwrap_or(Value::Null);
-                let value = params.get("value").cloned().unwrap_or(Value::Null);
-                self.push_list_entry(
-                    "keyframes",
-                    json!({"layer": layer, "frame": frame, "time": time, "path": path, "value": value}),
-                );
-                json!({"ok": true})
-            }
-            "prop.toggleAnimation" => json!({"ok": true}),
-            "layer.newShape" => {
-                // First shape id is always 100 (base + 0).
-                let next = self
-                    .state
-                    .get("shapes")
-                    .and_then(|v| v.as_array().map(|a| a.len()))
-                    .unwrap_or(0);
-                let shape_id = next as u64 + 100;
-                self.push_list_entry(
-                    "shapes",
-                    json!({
-                        "id": shape_id,
-                        "name": params.get("name").cloned().unwrap_or(Value::Null),
-                        "size": params.get("size").cloned().unwrap_or(Value::Null),
-                        "position": params.get("position").cloned().unwrap_or(Value::Null),
-                    }),
-                );
-                json!({"layer": shape_id})
-            }
-            // Anchor pinning for mask-reveal capsules: the shape layer's
-            // transform/anchor is set so its scale keyframes grow the capsule
-            // from its corner instead of its centre.
-            "layer.setTransform" => {
-                if let Some(prop) = params.get("prop").and_then(|v| v.as_str())
-                    && prop == "anchor"
-                {
-                    self.push_list_entry(
-                        "anchors",
-                        json!({
-                            "layer": params.get("layer").cloned().unwrap_or(Value::Null),
-                            "value": params.get("value").cloned().unwrap_or(Value::Null),
-                        }),
-                    );
-                }
-                json!({"ok": true})
-            }
-            "layer.setTrackMatte" => {
-                self.push_list_entry("track_mattes", params);
-                json!({"ok": true})
-            }
-            "layer.addItem" => {
-                let next = self
-                    .state
-                    .get("added_layers")
-                    .and_then(|v| v.as_array().map(|a| a.len()))
-                    .unwrap_or(0);
-                let layer_id = next as u64 + 1;
-                self.push_list_entry(
-                    "added_layers",
-                    json!({
-                        "id": layer_id,
-                        "item": params.get("item").cloned().unwrap_or(Value::Null),
-                    }),
-                );
-                json!({"result": {"id": layer_id}})
-            }
-            // Mirrors the `layer.addItem` shape for camera layer ids.
-            "layer.newCamera" => {
-                let next = self
-                    .state
-                    .get("cameras")
-                    .and_then(|v| v.as_array().map(|a| a.len()))
-                    .unwrap_or(0);
-                let camera_id = next as u64 + 1;
-                self.push_list_entry(
-                    "cameras",
-                    json!({
-                        "id": camera_id,
-                        "name": params.get("name").cloned().unwrap_or(Value::Null),
-                    }),
-                );
-                json!({"result": {"id": camera_id}})
-            }
-            // Mirrors the `layer.newCamera` shape for null layer ids.
-            "layer.newNull" => {
-                let next = self
-                    .state
-                    .get("nulls")
-                    .and_then(|v| v.as_array().map(|a| a.len()))
-                    .unwrap_or(0);
-                let null_id = next as u64 + 1;
-                self.push_list_entry(
-                    "nulls",
-                    json!({
-                        "id": null_id,
-                        "name": params.get("name").cloned().unwrap_or(Value::Null),
-                    }),
-                );
-                json!({"result": {"id": null_id}})
-            }
-            // Parent & link: attach the listed layers to the given parent
-            // layer. Records the link for regression visibility.
-            "layer.setParent" => {
-                let layers = params
-                    .get("layers")
-                    .and_then(Value::as_array)
-                    .cloned()
-                    .unwrap_or_default();
-                let parent = params.get("parent").cloned().unwrap_or(Value::Null);
-                self.push_list_entry("parent_links", json!({"layers": layers, "parent": parent}));
-                json!({"ok": true})
-            }
-            "layer.rename" => {
-                // Test-only escape hatch: when `arm_fake_rename_failure` has
-                // armed this call to fail once, so the production
-                // best-effort rename branch (warn + continue) can be exercised.
-                // `fake_exec` maps the `error` key to `Err` on the protocol
-                // path; the armed flag is consumed here (fail-once).
-                let armed = self
-                    .state
-                    .get("fake_rename_fail_armed")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false);
-                if armed {
-                    self.state.remove("fake_rename_fail_armed");
-                    self.state
-                        .insert("last_rename_failed".to_string(), json!(true));
-                    json!({
-                        "error": "fake layer.rename failure (armed via arm_fake_rename_failure)"
-                    })
-                } else {
-                    json!({
-                        "ok": true,
-                        "layer": params.get("layer").cloned().unwrap_or(Value::Null),
-                        "name": params.get("name").cloned().unwrap_or(Value::Null),
-                    })
-                }
-            }
-            // Accepts both `layers` (documented) and legacy singular `layer`; records shape for regression visibility
-            "layer.setSwitch" => {
-                // Recorded `shape` is one of: `"layers"` (plural),
-                // `"layer"` (legacy singular), or `"missing"` (neither
-                // target present — also covers a wrong param name).
-                let shape = if params
-                    .get("layers")
-                    .and_then(Value::as_array)
-                    .is_some_and(|a| !a.is_empty() && a.iter().all(Value::is_number))
-                {
-                    "layers"
-                } else if params.get("layer").is_some() {
-                    "layer"
-                } else {
-                    "missing"
-                };
-                let switch = params.get("switch").cloned().unwrap_or(Value::Null);
-                let value = params.get("value").cloned().unwrap_or(Value::Null);
-                self.push_list_entry(
-                    "switch_calls",
-                    json!({
-                        "shape": shape,
-                        "layer": params.get("layer").cloned().unwrap_or(Value::Null),
-                        "layers": params.get("layers").cloned().unwrap_or(Value::Null),
-                        "switch": switch,
-                        "value": value,
-                    }),
-                );
-                if shape == "missing" {
-                    // Test-diagnostic only: this warn emits only if the host
-                    // installs a `tracing` subscriber; the recorded `missing`
-                    // shape in state is the asserted regression marker.
-                    tracing::warn!(
-                        "layer.setSwitch received neither `layers` nor `layer` param; switch {switch} not applied"
-                    );
-                }
-                json!({
-                    "ok": true,
-                    "shape": shape,
-                    "switch": switch,
-                    "value": value,
-                })
-            }
-            "layer.timing" => {
-                self.push_list_entry("timings", params);
-                json!({"ok": true})
-            }
-            "layer.setBlendMode" => {
-                self.push_list_entry("blend_calls", params);
-                json!({"ok": true})
-            }
-            "comp.open" => {
-                json!({"ok": true})
-            }
-            _ => json!({}),
-        };
-        match result.get("error") {
-            Some(msg) => Err(CompositorDomainError::Validation(msg.to_string())),
-            None => Ok(result),
-        }
-    }
-
-    /// Append `item` to the `key` list, creating the list if absent.
-    fn push_list_entry(&mut self, key: &str, item: Value) {
-        let list = self
-            .state
-            .entry(key.to_string())
-            .or_insert_with(|| Value::Array(Vec::new()));
-        if let Value::Array(items) = list {
-            items.push(item);
-        }
     }
 
     /// Spawn the headless `effectcraft-cli mcp` child and arm the MCP
