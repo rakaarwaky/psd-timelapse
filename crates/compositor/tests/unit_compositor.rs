@@ -3,45 +3,6 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use psd_compositor::{CompositorManifestsVO, CompositorTimingVO};
-
-#[test]
-fn compositor_run_paths_vo_has_no_animator_manifest_path() {
-    let paths = psd_compositor::CompositorRunPathsVO {
-        source_path: Path::new("psd.psd").to_path_buf(),
-        work_dir: Path::new("work").to_path_buf(),
-        scripting_manifest_path: Path::new("work/scripting-manifest.json").to_path_buf(),
-    };
-    assert!(paths.source_path.ends_with("psd.psd"));
-    assert!(
-        paths
-            .scripting_manifest_path
-            .ends_with("scripting-manifest.json")
-    );
-    assert!(!paths.work_dir.join("animator-manifest.json").exists());
-}
-
-#[test]
-fn compositor_manifests_vo_declares_timing_from_scripting() {
-    let manifests = CompositorManifestsVO {
-        scripting_layers: vec![],
-        animator_layers: HashMap::new(),
-        declared_total_frames: 30,
-        declared_fps: 30.0,
-    };
-    assert_eq!(manifests.declared_total_frames, 30);
-    assert_eq!(manifests.declared_fps, 30.0);
-}
-
-#[test]
-fn compositor_timing_rejects_zero_frames() {
-    let timing = CompositorTimingVO {
-        total_frames: 0,
-        fps: 30.0,
-    };
-    assert!(timing.total_frames == 0);
-}
-
 #[test]
 fn psd_fit_transform_scales_and_centers_1500x1500_in_1080x1920() {
     use psd_compositor::utility_fit_transform::compute_psd_fit_transform;

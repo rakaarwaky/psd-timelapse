@@ -55,7 +55,4 @@ pub use taxonomy_compositor_request::{
 pub use taxonomy_compositor_response::CompositorResponseVO;
 pub use taxonomy_compositor_vo::ScreenSpaceTransform;
 pub use taxonomy_compositor_vo::{CameraTimeline, CanvasRect, CompositedSceneVO};
-pub use taxonomy_compositor_vo::{
-    CompositorManifestsVO, CompositorRunPathsVO, CompositorTimingVO, EffectcraftKeyframes,
-    LayerName,
-};
+pub use taxonomy_compositor_vo::EffectcraftKeyframes;
