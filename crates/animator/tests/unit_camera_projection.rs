@@ -352,7 +352,13 @@ fn camera_tracks_rendered_brush_and_drag_segments() {
         (36, 111, (450.0, 200.0), (450.0, 300.0)),
         (156, 246, (-1300.0, -1500.0), (450.0, 250.0)),
     ] {
-        for frame in [start, (start + end) / 2, end] {
+        for frame in [
+            start,
+            (start + end) / 2,
+            start + (end - start) * 3 / 5,
+            (start + 3 * end) / 4,
+            end,
+        ] {
             let before = keys
                 .iter()
                 .rev()
@@ -374,9 +380,16 @@ fn camera_tracks_rendered_brush_and_drag_segments() {
                 .expect("frame transform")
                 .camera_position;
             let t = (frame - start) as f32 / (end - start) as f32;
-            let camera_t = if start == 156 { t.max(0.6) } else { t };
-            let x = (from.0 + (to.0 - from.0) * camera_t - 750.0) * 0.72;
-            let y = (from.1 + (to.1 - from.1) * camera_t - 750.0) * 0.72;
+            let (x, y) = if start == 156 && frame < 210 {
+                // The previous brush hands off from (450, 300) at frame 132.
+                // The drag and camera meet at (-250, -450) at frame 210.
+                let approach = (frame - 132) as f32 / (210.0 - 132.0);
+                (450.0 - 700.0 * approach, 300.0 - 750.0 * approach)
+            } else {
+                (from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t)
+            };
+            let x = (x - 750.0) * 0.72;
+            let y = (y - 750.0) * 0.72;
             for actual in [position, sampled] {
                 assert!((actual.x - x).abs() < 0.001, "frame {frame}: {actual:?}");
                 assert!((actual.y - y).abs() < 0.001, "frame {frame}: {actual:?}");
@@ -395,16 +408,16 @@ fn camera_tracks_rendered_brush_and_drag_segments() {
         "hold the brush endpoint"
     );
     assert_eq!(
-        position_at(156).z,
+        position_at(210).z,
         position_at(246).z,
         "start the outro after drag motion"
     );
 }
 
 #[test]
-fn drag_camera_waits_at_forty_percent_then_follows_to_destination() {
-    // These are PSD coordinates: y=100 -> 0 must wait at 40, then
-    // follow y=20 and finally y=0. Exercise both travel directions and
+fn drag_camera_arrives_at_forty_percent_with_layer_then_follows() {
+    // These are PSD coordinates: y=100 -> 0 must meet the camera at 40,
+    // then follow y=20 and finally y=0. Exercise both travel directions and
     // the exact sparse camera track sent to the compositor.
     for (from, to) in [(100.0_f32, 0.0_f32), (0.0, 100.0)] {
         let mut manifest = test_manifest_with_total(
@@ -441,12 +454,17 @@ fn drag_camera_waits_at_forty_percent_then_follows_to_destination() {
         let keys = &build.camera_transform_keyframes;
         assert!(
             keys.iter().any(|k| k.frame_index == 70),
-            "wait/follow boundary must be exported"
+            "the meeting frame must be exported"
         );
+        let meeting = to + (from - to) * 0.4;
+        // The intro begins its approach at frame 2 from the canvas center.
+        let approach = |frame: f32| 750.0 + (meeting - 750.0) * (frame - 2.0) / 68.0;
         for (frame, expected) in [
-            (10, to + (from - to) * 0.4),
-            (40, to + (from - to) * 0.4),
-            (70, to + (from - to) * 0.4),
+            (10, approach(10.0)),
+            (40, approach(40.0)),
+            (69, approach(69.0)),
+            (70, meeting),
+            (71, to + (from - to) * 0.39),
             (90, to + (from - to) * 0.2),
             (110, to),
         ] {
