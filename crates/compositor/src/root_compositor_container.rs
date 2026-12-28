@@ -66,9 +66,11 @@ impl CompositorContainer {
                 )
                 .with_session(session),
             ),
-            ..Default::default()
         };
-        self.orchestrator = Some(Arc::new(CompositorOrchestrator::new(deps)));
+        self.orchestrator = Some(Arc::new(CompositorOrchestrator::new(
+            deps.capability.clone(),
+            &deps,
+        )));
         self
     }
 
@@ -91,13 +93,17 @@ impl CompositorContainer {
     }
 
     /// Build a `CompositorDependencies` for direct injection (testing).
+    ///
+    /// # Panics
+    ///
+    /// Panics only if `self` were mutable-taken twice; `&self` borrow keeps a
+    /// fresh clone of the session.
     #[must_use]
     pub fn dependencies(
         &self,
         scripting: Arc<dyn psd_scripting::contract_scripting_aggregate::ScriptingAggregate>,
         animator: Arc<dyn psd_animator::contract_animator_aggregate::AnimatorAggregate>,
     ) -> CompositorDependencies {
-        let session = std::mem::take(&mut self.effectcraft_session);
         CompositorDependencies {
             capability: Arc::new(
                 CompositorCapability::new(
@@ -108,9 +114,8 @@ impl CompositorContainer {
                         ec_mask_reveal: Arc::clone(&self.effectcraft_mask_reveal),
                     },
                 )
-                .with_session(session),
+                .with_session(self.effectcraft_session.clone()),
             ),
-            ..Default::default()
         }
     }
 }
