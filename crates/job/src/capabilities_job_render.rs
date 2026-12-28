@@ -272,7 +272,11 @@ impl CapabilitiesJobRender {
         )
         .map_err(|err| {
             if err.kind() == std::io::ErrorKind::NotFound {
-                JobError::new(format!("{executable} not found on PATH: {err}"))
+                if executable == psd_compositor::utility_effectcraft_spawn::EFFECTCRAFT_CLI {
+                    JobError::new(err.to_string())
+                } else {
+                    JobError::new(format!("{executable} not found on PATH: {err}"))
+                }
             } else {
                 JobError::new(format!("failed to spawn {executable}: {err}"))
             }
