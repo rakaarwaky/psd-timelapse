@@ -86,7 +86,11 @@ architecture:
     # ─── AES400 ───
     AES401:
       enabled: true
-      exceptions: []
+      # `JobRegistry` is the job feature's stateful entity repository;
+      # its `Mutex` is interior mutability for the shared VO list, not a
+      # domain value crossing the layer boundary.
+      exceptions:
+        - taxonomy_job_entity.rs
     AES402:
       enabled: true
       exceptions: []
