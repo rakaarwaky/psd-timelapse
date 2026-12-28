@@ -609,13 +609,9 @@ fn read_camera_manifest_three_d_layers(path: &std::path::Path) -> Option<Vec<Str
         return None;
     }
     let content = std::fs::read_to_string(path).ok()?;
-    let v: Value = serde_json::from_str(&content).ok()?;
-    let arr = v.get("three_d_layers")?.as_array()?;
-    Some(
-        arr.iter()
-            .filter_map(|v| v.as_str().map(String::from))
-            .collect(),
-    )
+    let manifest: psd_animator::taxonomy_animator_vo::CameraManifestVO =
+        serde_json::from_str(&content).ok()?;
+    manifest.three_d_layers
 }
 
 impl CapabilitiesCompositorEffectcraftSessionDrive {

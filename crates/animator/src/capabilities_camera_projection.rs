@@ -18,9 +18,8 @@ use psd_scripting::taxonomy_scripting_constant::{
     INTRO_DURATION, INTRO_ZOOM_DURATION, OUTRO_DURATION,
 };
 use psd_scripting::{LayerManifest, ScriptingManifest};
+use psd_shared::Vector3;
 use psd_shared::taxonomy_effectcraft_constant::BRUSH_REVEAL_NAME_PREFIX;
-use psd_shared::{Vector3, as_float};
-use serde_json::Value;
 
 use crate::contract_animator_protocol::ICameraProjectionProtocol;
 use crate::taxonomy_animator_camera_vo::{CameraTimeline, CameraTransformKeyframe};
@@ -58,7 +57,7 @@ impl ICameraProjectionProtocol for CapabilitiesCameraProjection {
         &self,
         manifest_layers: &[LayerManifest],
         layer_images: &LayerImageMap,
-        animator_layers: &HashMap<String, Value>,
+        animator_layers: &HashMap<String, AnimatorLayerManifestVO>,
         frame_index: usize,
         framing: &CameraFramingConfig,
         timeline: Option<&CameraTimeline>,
@@ -66,7 +65,7 @@ impl ICameraProjectionProtocol for CapabilitiesCameraProjection {
         Ok(compute_frame_camera_state(
             manifest_layers,
             layer_images,
-            animator_layers,
+            &motion_tracks(animator_layers),
             frame_index,
             framing,
             timeline,
@@ -86,10 +85,7 @@ impl CapabilitiesCameraProjection {
     /// the two paths agree only while pixel bounds equal manifest
     /// bounds (see the runner's raster extraction invariant).
     ///
-    /// # Errors
-    ///
-    /// Fails with `AnimatorDomainError` when a layer VO cannot be
-    /// serialised (no silent empty-object fallback).
+    /// The result type follows the camera projection protocol.
     pub fn compute_build(
         &self,
         manifest: &ScriptingManifest,
@@ -128,18 +124,7 @@ impl CapabilitiesCameraProjection {
         };
 
         let empty_images: LayerImageMap = HashMap::new();
-        let mut animator_layers_json: HashMap<String, Value> = HashMap::new();
-        for (id, layer_vo) in layers_keyframes {
-            // Serialisation failures surface as a domain error instead of
-            // silently degrading the layer to an empty object (which would
-            // make brush tracking fall back to static bounds centers).
-            let value = serde_json::to_value(layer_vo).map_err(|err| {
-                AnimatorDomainError::from(format!(
-                    "Failed to serialise animator layer '{id}': {err}"
-                ))
-            })?;
-            animator_layers_json.insert(id.clone(), value);
-        }
+        let tracks = motion_tracks(layers_keyframes);
 
         let mut timeline = CameraTimeline::from_manifest_layers(&manifest.layers);
         let pre_outro_frames = ((manifest.duration_seconds - OUTRO_DURATION) * manifest.fps)
@@ -148,12 +133,8 @@ impl CapabilitiesCameraProjection {
         timeline.camera_outro.start_frame =
             pre_outro_frames.max(timeline.final_end_frame.unwrap_or(0));
         timeline.camera_outro.end_frame = (manifest.total_frames as usize).saturating_sub(1);
-        let target_frames = sparse_target_frames(
-            &timeline,
-            &manifest.layers,
-            &animator_layers_json,
-            manifest.total_frames,
-        );
+        let target_frames =
+            sparse_target_frames(&timeline, &manifest.layers, &tracks, manifest.total_frames);
 
         let mut camera_transform_keyframes: Vec<CameraTransformKeyframe> =
             Vec::with_capacity(target_frames.len());
@@ -161,7 +142,7 @@ impl CapabilitiesCameraProjection {
             let transform = compute_frame_camera_state(
                 &manifest.layers,
                 &empty_images,
-                &animator_layers_json,
+                &tracks,
                 frame_index,
                 &framing,
                 Some(&timeline),
@@ -172,7 +153,7 @@ impl CapabilitiesCameraProjection {
         let mut populated = timeline.clone();
         populated.populate_phases(&camera_transform_keyframes);
 
-        let three_d_layers = Self::three_d_layer_names(&manifest.layers, &animator_layers_json);
+        let three_d_layers = Self::three_d_layer_names(&manifest.layers, layers_keyframes);
 
         Ok(CameraManifestBuildVO {
             framing,
@@ -209,7 +190,7 @@ impl CapabilitiesCameraProjection {
     #[must_use]
     pub fn three_d_layer_names(
         manifest_layers: &[LayerManifest],
-        animator_layers: &HashMap<String, Value>,
+        animator_layers: &HashMap<String, AnimatorLayerManifestVO>,
     ) -> Vec<String> {
         let mut names: Vec<String> = Vec::new();
         let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -234,9 +215,7 @@ impl CapabilitiesCameraProjection {
             let has_motion = animation_type == "brush"
                 && animator_layers
                     .get(layer_id)
-                    .and_then(|v| v.get("motion_keyframes"))
-                    .and_then(Value::as_array)
-                    .map(|kfs| !kfs.is_empty())
+                    .map(|layer| !layer.motion_keyframes.is_empty())
                     .unwrap_or(false);
             if has_motion && !layer_id.is_empty() {
                 let shape_name = format!("{}{layer_id}", BRUSH_REVEAL_NAME_PREFIX);
@@ -258,48 +237,101 @@ fn animation_type_of(layer: &LayerManifest) -> String {
     layer.animation_type.to_lowercase()
 }
 
+#[derive(Clone, Copy)]
+struct MotionSample {
+    frame: i64,
+    x: f64,
+    y: f64,
+}
+
+struct MotionTracks {
+    brush: Vec<MotionSample>,
+    drag: Vec<MotionSample>,
+}
+
+fn motion_tracks(
+    layers: &HashMap<String, AnimatorLayerManifestVO>,
+) -> HashMap<String, MotionTracks> {
+    layers
+        .iter()
+        .map(|(id, layer)| {
+            let brush = layer
+                .motion_keyframes
+                .iter()
+                .map(|k| MotionSample {
+                    frame: k.frame,
+                    x: k.x,
+                    y: k.y,
+                })
+                .collect();
+            let drag = layer
+                .drag_keyframes
+                .iter()
+                .map(|k| MotionSample {
+                    frame: k.frame,
+                    x: k.x,
+                    y: k.y,
+                })
+                .collect();
+            (id.clone(), MotionTracks { brush, drag })
+        })
+        .collect()
+}
+
 /// The same track exported to the compositor, sampled linearly between keys.
 fn motion_keys<'a>(
     layer: &LayerManifest,
-    animator_layers: &'a HashMap<String, Value>,
-) -> Option<&'a [Value]> {
-    let animator_layer = animator_layers.get(&layer.id)?;
-    let key = match animation_type_of(layer).as_str() {
-        "brush" => "motion_keyframes",
-        "drag" => "drag_keyframes",
+    animator_layers: &'a HashMap<String, MotionTracks>,
+) -> Option<&'a [MotionSample]> {
+    let tracks = animator_layers.get(&layer.id)?;
+    let keys = match animation_type_of(layer).as_str() {
+        "brush" => &tracks.brush,
+        "drag" => &tracks.drag,
         _ => return None,
     };
-    let keys = animator_layer.get(key)?.as_array()?;
     (!keys.is_empty()).then_some(keys)
 }
 
 fn motion_endpoints<'a>(
     layer: &LayerManifest,
-    animator_layers: &'a HashMap<String, Value>,
-) -> Option<(&'a Value, &'a Value)> {
+    animator_layers: &'a HashMap<String, MotionTracks>,
+) -> Option<(&'a MotionSample, &'a MotionSample)> {
     let keys = motion_keys(layer, animator_layers)?;
     Some((keys.first()?, keys.last()?))
 }
 
-fn motion_frame(key: &Value, reveal_start: usize) -> usize {
-    (as_float(key.get("frame"), 0.0) as usize).max(reveal_start)
+fn motion_frame(key: &MotionSample, reveal_start: usize) -> usize {
+    (key.frame as f32 as usize).max(reveal_start)
 }
 
-fn motion_frames(first: &Value, last: &Value, reveal_start: usize) -> (usize, usize) {
+fn motion_frames(first: &MotionSample, last: &MotionSample, reveal_start: usize) -> (usize, usize) {
     (
         motion_frame(first, reveal_start),
         motion_frame(last, reveal_start),
     )
 }
 
-fn motion_point(key: &Value, fallback: (f32, f32)) -> (f32, f32) {
+fn motion_point(key: &MotionSample, fallback: (f32, f32)) -> (f32, f32) {
     (
-        as_float(key.get("x"), fallback.0),
-        as_float(key.get("y"), fallback.1),
+        if key.x.is_finite() {
+            key.x as f32
+        } else {
+            fallback.0
+        },
+        if key.y.is_finite() {
+            key.y as f32
+        } else {
+            fallback.1
+        },
     )
 }
 
-fn motion_at(keys: &[Value], reveal_start: usize, frame: f32, fallback: (f32, f32)) -> (f32, f32) {
+fn motion_at(
+    keys: &[MotionSample],
+    reveal_start: usize,
+    frame: f32,
+    fallback: (f32, f32),
+) -> (f32, f32) {
     let next = keys.partition_point(|key| motion_frame(key, reveal_start) as f32 <= frame);
     let left = &keys[next.saturating_sub(1)];
     let from = motion_point(left, fallback);
@@ -318,7 +350,7 @@ fn motion_at(keys: &[Value], reveal_start: usize, frame: f32, fallback: (f32, f3
 
 fn drag_rendezvous_frame(
     layer: &LayerManifest,
-    animator_layers: &HashMap<String, Value>,
+    animator_layers: &HashMap<String, MotionTracks>,
     reveal_start: usize,
 ) -> Option<f32> {
     if animation_type_of(layer) != "drag" {
@@ -357,7 +389,7 @@ fn drag_rendezvous_frame(
 fn outro_start(
     timeline: &CameraTimeline,
     manifest_layers: &[LayerManifest],
-    animator_layers: &HashMap<String, Value>,
+    animator_layers: &HashMap<String, MotionTracks>,
 ) -> Option<usize> {
     let &(idx, start, end) = timeline.animated.last()?;
     let final_end = timeline.final_end_frame?;
@@ -373,7 +405,7 @@ fn outro_start(
 fn camera_target_for_layer(
     manifest_layer: &LayerManifest,
     layer_images: &LayerImageMap,
-    animator_layers: &HashMap<String, Value>,
+    animator_layers: &HashMap<String, MotionTracks>,
     frame_index: usize,
     scene_size: (u32, u32),
     outro_progress: Option<f32>,
@@ -506,7 +538,7 @@ fn scene_bounds_from_layers(manifest: &ScriptingManifest) -> ((u32, u32), (i32, 
 fn sparse_target_frames(
     timeline: &CameraTimeline,
     manifest_layers: &[LayerManifest],
-    animator_layers: &HashMap<String, Value>,
+    animator_layers: &HashMap<String, MotionTracks>,
     total_frames: u64,
 ) -> Vec<usize> {
     let mut frames: Vec<usize> = vec![0];
@@ -580,7 +612,7 @@ fn spring_progress(progress: f32) -> f32 {
 fn layer_transition_weights(
     timeline: &CameraTimeline,
     manifest_layers: &[LayerManifest],
-    animator_layers: &HashMap<String, Value>,
+    animator_layers: &HashMap<String, MotionTracks>,
     frame_index: usize,
 ) -> Vec<(usize, f32)> {
     let animated = &timeline.animated;
@@ -619,7 +651,7 @@ fn layer_transition_weights(
 fn compute_frame_camera_state(
     manifest_layers: &[LayerManifest],
     layer_images: &LayerImageMap,
-    animator_layers: &HashMap<String, Value>,
+    animator_layers: &HashMap<String, MotionTracks>,
     frame_index: usize,
     framing: &CameraFramingConfig,
     timeline: Option<&CameraTimeline>,

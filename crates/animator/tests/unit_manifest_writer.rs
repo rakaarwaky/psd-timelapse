@@ -364,3 +364,37 @@ fn scripting_manifest_legacy_defaults_and_roundtrip() {
         parsed
     );
 }
+
+#[test]
+fn camera_manifest_preserves_fractional_positions_and_fallbacks() {
+    use psd_animator::taxonomy_animator_vo::CameraManifestVO;
+    use psd_shared::Vector3;
+    let dir = tempfile::tempdir().unwrap();
+    let key = CameraTransformKeyframe {
+        camera_position: Vector3::new(0.1, -0.2, 0.3),
+        ..Default::default()
+    };
+    let manifest = tiny_manifest().with_camera_transform_keyframes(Some(vec![key]));
+    let path = ManifestWriter::new()
+        .create_camera_manifest(
+            &manifest,
+            Some(&FilePath::from(dir.path().join("out.json"))),
+            None,
+            None,
+        )
+        .unwrap();
+    let content = std::fs::read_to_string(path.value).unwrap();
+    let value: serde_json::Value = serde_json::from_str(&content).unwrap();
+    assert_eq!(
+        value["camera_keyframes"][0]["position"],
+        serde_json::json!({"x":0.1_f32,"y":-0.2_f32,"z":-0.3_f32})
+    );
+    assert!(serde_json::from_str::<CameraManifestVO>("[]").is_err());
+    let typed: CameraManifestVO = serde_json::from_str(r#"{"camera_keyframes":[{"frame":"bad","position":{"x":1,"y":"bad"}}, {"position":null}, {}], "three_d_layers":["ok",42]}"#).unwrap();
+    let keys = typed.camera_keyframes.unwrap();
+    assert_eq!(keys[0].frame, 0);
+    assert_eq!(keys[0].position.unwrap().y, 0.0);
+    assert_eq!(keys[1].position.unwrap().x, 0.0);
+    assert!(keys[2].position.is_none());
+    assert_eq!(typed.three_d_layers.unwrap(), ["ok"]);
+}

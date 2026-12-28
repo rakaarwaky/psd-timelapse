@@ -19,7 +19,10 @@ use psd_shared::taxonomy_xdg_paths_vo::XDGPaths;
 use crate::contract_animator_protocol::IManifestWriterProtocol;
 use crate::taxonomy_animator_camera_vo::{CameraTimeline, CameraTransformKeyframe};
 use crate::taxonomy_animator_error::{AnimatorDomainError, AnimatorManifestError};
-use crate::taxonomy_animator_vo::{AnimatorManifestVO, SimpleLayerVO};
+use crate::taxonomy_animator_vo::{
+    AnimatorManifestVO, CameraManifestKeyframeVO, CameraManifestPositionVO, CameraManifestVO,
+    SimpleLayerVO,
+};
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -180,50 +183,25 @@ impl ManifestWriter {
         three_d_layers: &[String],
         timeline: Option<&CameraTimeline>,
     ) -> Result<String, AnimatorDomainError> {
-        let entries: Vec<serde_json::Value> = transforms
-            .iter()
-            .map(|k| {
-                // Build the object in the exact intended order (requires the
-                // serde_json `preserve_order` feature so keys are NOT re-sorted
-                // alphabetically): frame, camera_timeline, position. The
-                // camera is parented to a 3D null object in EffectCraft;
-                // only the null's position (x/y/z) is animated.
-                let mut map = serde_json::Map::new();
-                map.insert("frame".to_owned(), serde_json::Value::from(k.frame_index));
-                if let Some(tl) = timeline {
-                    map.insert(
-                        "camera_timeline".to_owned(),
-                        serde_json::Value::String(
-                            Self::classify_phase_name(tl, k.frame_index).to_owned(),
-                        ),
-                    );
-                }
-                map.insert(
-                    "position".to_owned(),
-                    serde_json::json!({
-                        "x": k.camera_position.x,
-                        "y": k.camera_position.y,
-                        "z": -k.camera_position.z,
-                    }),
-                );
-                serde_json::Value::Object(map)
-            })
-            .collect();
-        let three_d_array: Vec<serde_json::Value> = three_d_layers
-            .iter()
-            .map(|s| serde_json::Value::String(s.clone()))
-            .collect();
-        let value = serde_json::Value::Object(serde_json::Map::from_iter([
-            (
-                "camera_keyframes".to_owned(),
-                serde_json::Value::Array(entries),
+        let manifest = CameraManifestVO {
+            camera_keyframes: Some(
+                transforms
+                    .iter()
+                    .map(|k| CameraManifestKeyframeVO {
+                        frame: k.frame_index as u64,
+                        camera_timeline: timeline
+                            .map(|tl| Self::classify_phase_name(tl, k.frame_index).to_owned()),
+                        position: Some(CameraManifestPositionVO {
+                            x: f64::from(k.camera_position.x),
+                            y: f64::from(k.camera_position.y),
+                            z: f64::from(-k.camera_position.z),
+                        }),
+                    })
+                    .collect(),
             ),
-            (
-                "three_d_layers".to_owned(),
-                serde_json::Value::Array(three_d_array),
-            ),
-        ]));
-        serde_json::to_string_pretty(&value).map_err(|error| {
+            three_d_layers: Some(three_d_layers.to_vec()),
+        };
+        serde_json::to_string_pretty(&manifest).map_err(|error| {
             AnimatorDomainError::from(AnimatorManifestError::new(format!(
                 "failed to serialize camera manifest: {error}"
             )))
