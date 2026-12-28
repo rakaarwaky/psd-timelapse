@@ -779,7 +779,8 @@ fn drive_persistent_session_resolves_brush_capsule_shape_name_in_three_d_layers(
     // Drag manifest is intentionally absent: the reader's is_file() guard
     // no-ops it, so the drag path is not exercised by this test.
     let drag_manifest = dir.path().join("drag-manifest.json");
-    let manifest_layers: Vec<Value> = vec![json!({ "id": "layer_1", "name": "Layer 1" })];
+    let manifest_layers: Vec<Value> =
+        vec![json!({ "id": "layer_1", "name": "Layer 1", "visible_range": [1, 60] })];
 
     let mut session = EffectcraftSession::with_fake_transport();
     let drive = CapabilitiesCompositorEffectcraftSessionDrive::new();
@@ -847,6 +848,12 @@ fn drive_persistent_session_resolves_brush_capsule_shape_name_in_three_d_layers(
 
     // The reveal grows the capsule and moves its center over the brush motion.
     let keyframes = saved["keyframes"].as_array().expect("keyframes recorded");
+    let brush_times: Vec<_> = keyframes
+        .iter()
+        .filter(|k| k["layer"] != shape_id && k["path"] == "transform/position")
+        .map(|k| k["time"].as_f64().unwrap())
+        .collect();
+    assert_eq!(brush_times, [1.0 / 30.0, 1.0]);
     for (path, dimensions) in [
         ("contents/group/contents/rect/size", 2),
         ("transform/position", 3),
@@ -855,7 +862,8 @@ fn drive_persistent_session_resolves_brush_capsule_shape_name_in_three_d_layers(
             .iter()
             .filter(|k| k["layer"] == shape_id && k["path"] == path)
             .collect();
-        for time in [0.0, 1.0] {
+        assert_eq!(keys.len(), brush_times.len());
+        for &time in &brush_times {
             assert!(
                 keys.iter().any(|k| k["time"] == time
                     && k["value"]

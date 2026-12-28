@@ -7,8 +7,9 @@ use psd_shared::taxonomy_common_vo::Rect2D;
 
 use crate::contract_animator_protocol::IAnimateBrushProtocol;
 use crate::taxonomy_animator_constant::{
-    BRUSH_ASSET_SIZE_PX, BRUSH_SIZE_BASE, BRUSH_SIZE_PROGRESS_SCALE, BRUSH_SIZE_PULSE_RATIO,
-    BRUSH_WOBBLE_RATIO, MIN_REVEAL_FRAME_SPAN, OPACITY_FULL,
+    BRUSH_ASSET_SIZE_PX, BRUSH_RING_CLEARANCE_RATIO, BRUSH_SIZE_BASE, BRUSH_SIZE_PROGRESS_SCALE,
+    BRUSH_SIZE_PULSE_RATIO, BRUSH_SWEEP_OVERSHOOT_RATIO, BRUSH_WOBBLE_RATIO, MIN_REVEAL_FRAME_SPAN,
+    OPACITY_FULL,
 };
 use crate::taxonomy_animator_error::{AnimatorDomainError, BrushPathError};
 use crate::taxonomy_animator_vo::{
@@ -22,7 +23,7 @@ use crate::utility_animator_silk_easing::silk_ease;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
-/// Generate a longest-axis brush sweep within PSD-native layer bounds.
+/// Generate a longest-axis brush sweep across and beyond PSD-native layer bounds.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct BrushPathAnimator;
 
@@ -57,19 +58,24 @@ impl IAnimateBrushProtocol for BrushPathAnimator {
         }
         let center_x = layer_bounds.x + layer_bounds.width / 2.0;
         let center_y = layer_bounds.y + layer_bounds.height / 2.0;
-        let (start_x, start_y, end_x, end_y) = if layer_bounds.width >= layer_bounds.height {
+        let horizontal = layer_bounds.width >= layer_bounds.height;
+        let sweep_length = layer_bounds.width.max(layer_bounds.height);
+        let cross_length = layer_bounds.width.min(layer_bounds.height);
+        let overshoot = (sweep_length * BRUSH_SWEEP_OVERSHOOT_RATIO)
+            .max(cross_length * BRUSH_RING_CLEARANCE_RATIO);
+        let (start_x, start_y, end_x, end_y) = if horizontal {
             (
-                layer_bounds.x,
+                layer_bounds.x - overshoot,
                 center_y,
-                layer_bounds.x + layer_bounds.width,
+                layer_bounds.x + layer_bounds.width + overshoot,
                 center_y,
             )
         } else {
             (
                 center_x,
-                layer_bounds.y,
+                layer_bounds.y - overshoot,
                 center_x,
-                layer_bounds.y + layer_bounds.height,
+                layer_bounds.y + layer_bounds.height + overshoot,
             )
         };
         let duration = MIN_REVEAL_FRAME_SPAN.max(frame_range.end.value - frame_range.start.value);
@@ -77,8 +83,7 @@ impl IAnimateBrushProtocol for BrushPathAnimator {
         let mut brush_keyframes: Vec<BrushKeyframeVO> = Vec::new();
 
         // Lead-in frame: hold the layer at rest (zero pressure) one frame
-        // before the reveal starts so the first visible frame glides in from
-        // the layer's native position instead of teleporting onto screen.
+        // before the reveal starts so the brush glides in from outside the design.
         if let Some(motion_keyframe) = build_lead_in_motion_keyframe(&frame_range, start_x, start_y)
         {
             motion_keyframes.push(motion_keyframe);
@@ -104,9 +109,9 @@ impl IAnimateBrushProtocol for BrushPathAnimator {
             let envelope = (std::f64::consts::PI * progress).sin();
             let wobble = (2.0 * std::f64::consts::PI * progress).sin()
                 * envelope
-                * layer_bounds.width.max(layer_bounds.height)
+                * sweep_length
                 * BRUSH_WOBBLE_RATIO;
-            if layer_bounds.width >= layer_bounds.height {
+            if horizontal {
                 y += wobble;
             } else {
                 x += wobble;

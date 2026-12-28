@@ -15,10 +15,10 @@ use crate::contract_compositor_protocol::{
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{EffectcraftKeyframes, SessionPreparationParams};
 use crate::utility_effectcraft_runner::{
-    bind_fake_manifest_layer_fallback, bind_manifest_layer_by_name, clean_imported_layer_name,
-    layer_manifest_key, mask_reveal_config_for_layer, parse_effectcraft_layer_id,
-    session_apply_brush_manifest, session_apply_drag_manifest, session_comp_new_params,
-    session_timing_params,
+    bind_fake_manifest_layer_fallback, bind_manifest_layer_by_name, clamp_brush_keyframes,
+    clean_imported_layer_name, layer_manifest_key, mask_reveal_config_for_layer,
+    parse_effectcraft_layer_id, session_apply_drag_manifest, session_apply_ranged_brush_manifest,
+    session_comp_new_params, session_timing_params,
 };
 use crate::utility_fit_transform::compute_psd_fit_transform;
 
@@ -270,7 +270,8 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
             &layer_active_ranges,
         )?;
         if brush_manifest_path.is_file() {
-            let layers = EffectcraftKeyframes::parse_brush_manifest(brush_manifest_path)?;
+            let mut layers = EffectcraftKeyframes::parse_brush_manifest(brush_manifest_path)?;
+            clamp_brush_keyframes(&mut layers, fps_f64, &layer_active_ranges);
             let configs: Vec<_> = layers
                 .iter()
                 .map(|l| {
@@ -288,13 +289,12 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
                 .zip(configs.iter())
                 .map(|(l, c)| (l.layer_id.clone(), c.cross_axis_size))
                 .collect();
-            session_apply_brush_manifest(
+            session_apply_ranged_brush_manifest(
                 session,
                 &layers,
                 fps_f64,
                 (fit_scale, offset_x, offset_y),
                 &cross_axes,
-                &layer_active_ranges,
             )?;
             for (l, c) in layers.iter().zip(configs.iter()) {
                 // DF-001b: bind the capsule shape name so the animator's

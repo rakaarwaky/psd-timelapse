@@ -117,8 +117,10 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
                 "EffectCraft layer.newShape returned no layer id".to_owned(),
             )
         })?;
-        // 2) Set the rounded rectangle corner radius (capsule / stadium).
+        // EffectCraft takes a pixel radius. Scale the configured percentage
+        // by half the capsule width so large masks also keep semicircular ends.
         let roundness_path = "contents/group/contents/rect/roundness";
+        let corner_radius = config.cross_axis_size / 2.0 * f64::from(config.roundedness) / 100.0;
         Self::toggle_animation(shape_id, roundness_path, &mut exec);
         exec(
             "prop.addKey",
@@ -126,13 +128,12 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
                 "layer": shape_id,
                 "path": roundness_path,
                 "time": 0.0,
-                "value": f64::from(config.roundedness),
+                "value": corner_radius,
             }),
         )?;
 
-        // The plan's absolute scale is progress over the unpadded motion.
-        // A full cross-axis diameter at the start keeps the leading cap
-        // centred on the brush; its front stays one radius ahead throughout.
+        // Grow a full-width matte from the configured anchor. The anchor
+        // determines where its leading edge sits relative to the brush.
         let size_path = "contents/group/contents/rect/size";
         let position_path = "transform/position";
         Self::toggle_animation(shape_id, size_path, &mut exec);

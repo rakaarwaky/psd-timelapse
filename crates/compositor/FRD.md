@@ -375,7 +375,7 @@
 - Runs on both the `Subprocess` path (`ICompositorEffectcraftMaskRevealProtocol::apply_mask_reveal`) and the persistent `McpStdio`/`BridgeTcp`/`Fake` session path (`ICompositorEffectcraftMaskRevealProtocol::apply_mask_reveal_session`).
 - Transforms all coordinates from PSD canvas space into the 1080×1920 EffectCraft composition using `fit_transform` (`offset_x + x * fit_scale`, `offset_y + y * fit_scale`).
 - Derives `sweep_axis` (`Horizontal` or `Vertical`) and non-zero `cross_axis_size` from the layer's bounds in `scripting-manifest.json` (or `motion_keyframes` span fallback).
-- The capsule uses the motion-keyframe sweep envelope plus one cross-axis width of padding, with the pivot shifted by half that width away from the content. This keeps the rectangular bounds inside the capsule’s straight central section, including square layers. Rectangle size and position keyframes grow the matte along the sweep axis.
+- The matte uses the brush's sweep envelope and the same active keyframe range as the overlay. Its semicircular tip sits inside the brush ring, ahead of its center. The offset is proportional to the brush diameter and is limited by the available clearance at the far edge so the matte still covers the full design.
 - Attaches the shape layer to the target layer via `layer.setTrackMatte` (`kind: "alpha"`).
 
 #### Edge Cases

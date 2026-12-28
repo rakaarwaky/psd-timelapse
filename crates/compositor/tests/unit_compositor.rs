@@ -1397,11 +1397,11 @@ fn mask_reveal_config_for_layer_picks_sweep_axis_from_bounds() {
     assert_eq!(cfg.sweep_axis, SweepAxis::Vertical);
     assert!((cfg.cross_axis_size - 200.0 * 0.5 * 1.2).abs() < 1e-9);
 
-    // Tiny bounds clamp to the 20.0 minimum.
+    // Tiny designs retain their proportional brush diameter.
     let layers = vec![json!({"id": "layer_7", "bounds": {"width": 1.0, "height": 2.0}})];
     let cfg =
         mask_reveal_config_for_layer("layer_7", &layers, &motion_kfs, 30.0, (0.5, 10.0, 20.0));
-    assert!((cfg.cross_axis_size - 20.0).abs() < 1e-9);
+    assert!((cfg.cross_axis_size - 0.6).abs() < 1e-9);
 }
 
 #[test]
@@ -3756,18 +3756,21 @@ fn padded_capsule_covers_rectangular_and_square_corners_in_both_directions() {
 }
 
 #[test]
-fn emitted_capsule_geometry_tracks_brush_in_all_directions_and_transports() {
+fn emitted_rounded_reveal_cap_fits_inside_brush_in_all_directions_and_transports() {
     use psd_compositor::capabilities_compositor_effectcraft_session::EffectcraftSession;
     use psd_compositor::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal as Reveal;
     use psd_compositor::contract_compositor_protocol::{
         ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSessionProtocol,
     };
-    use psd_compositor::taxonomy_compositor_vo::{
-        LayerTarget, MotionKeyframeVO, RoundedRectRevealConfig, SweepAxis,
-    };
+    use psd_compositor::taxonomy_compositor_vo::{LayerTarget, MotionKeyframeVO};
+    use psd_compositor::utility_effectcraft_runner::mask_reveal_config_for_layer;
     for horizontal in [true, false] {
         for forward in [true, false] {
-            let (start, end) = if forward { (0.0, 300.0) } else { (300.0, 0.0) };
+            let (start, end) = if forward {
+                (-60.0, 360.0)
+            } else {
+                (360.0, -60.0)
+            };
             let point = |frame, v| {
                 if horizontal {
                     MotionKeyframeVO::new(frame, v, 50.0, 1.0)
@@ -3780,18 +3783,17 @@ fn emitted_capsule_geometry_tracks_brush_in_all_directions_and_transports() {
                 point(15, (start + end) / 2.0),
                 point(30, end),
             ];
-            let cfg = RoundedRectRevealConfig {
-                sweep_axis: if horizontal {
-                    SweepAxis::Horizontal
-                } else {
-                    SweepAxis::Vertical
-                },
-                cross_axis_size: 120.0,
-                position_x_anchor: if horizontal { start } else { 50.0 },
-                position_y_anchor: if horizontal { 50.0 } else { start },
-                fps: 30.0,
-                ..Default::default()
+            let (width, height) = if horizontal {
+                (300.0, 100.0)
+            } else {
+                (100.0, 300.0)
             };
+            let layers = [serde_json::json!({"id": "layer_1", "bounds": {
+                "x": 0.0, "y": 0.0, "width": width, "height": height
+            }})];
+            let fit = 2.0;
+            let cfg =
+                mask_reveal_config_for_layer("layer_1", &layers, &motion, 30.0, (fit, 0.0, 0.0));
             let mut commands = Vec::new();
             Reveal::apply_mask_reveal_with(
                 LayerTarget::Id(12),
@@ -3812,6 +3814,13 @@ fn emitted_capsule_geometry_tracks_brush_in_all_directions_and_transports() {
                 .unwrap();
             let info = session.info().unwrap();
             let session_keys = info["keyframes"].as_array().unwrap();
+            for keys in [&commands, session_keys] {
+                let roundness = keys
+                    .iter()
+                    .find(|key| key["path"] == "contents/group/contents/rect/roundness")
+                    .unwrap();
+                assert_eq!(roundness["value"].as_f64(), Some(120.0));
+            }
             for (i, brush) in [start, (start + end) / 2.0, end].into_iter().enumerate() {
                 for keys in [&commands, session_keys] {
                     let size = &keys
@@ -3829,15 +3838,16 @@ fn emitted_capsule_geometry_tracks_brush_in_all_directions_and_transports() {
                     let width = size[1 - axis].as_f64().unwrap();
                     let center = pos[axis].as_f64().unwrap();
                     let sign = if forward { 1.0 } else { -1.0 };
-                    assert!(
-                        (center + sign * length / 2.0 - (brush + sign * width / 2.0)).abs() < 1e-8
-                    );
-                    assert!(
-                        (center - sign * length / 2.0 - (start - sign * width / 2.0)).abs() < 1e-8
-                    );
-                    assert_eq!(width, 120.0);
+                    let tip = center + sign * length / 2.0;
+                    let trailing_edge = center - sign * length / 2.0;
+                    assert!((sign * (tip - brush * fit) - 0.18 * width).abs() < 1e-8);
+                    assert!((trailing_edge - (start * fit - sign * 0.82 * width)).abs() < 1e-8);
+                    assert_eq!(width, 240.0);
                     if i == 2 {
-                        assert!(length >= 300.0 + width);
+                        let low = center - length / 2.0;
+                        let high = center + length / 2.0;
+                        assert!(low + width / 2.0 <= 0.0);
+                        assert!(high - width / 2.0 >= 300.0 * fit);
                     }
                 }
             }

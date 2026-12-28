@@ -8,6 +8,10 @@ pub const BRUSH_ASSET_SIZE_PX: f64 = 2000.0;
 pub const BRUSH_SIZE_BASE: f64 = 10.0;
 pub const BRUSH_SIZE_PROGRESS_SCALE: f64 = 10.0;
 pub const BRUSH_WOBBLE_RATIO: f64 = 0.018;
+/// Extra travel before and after the design, relative to the sweep length.
+pub const BRUSH_SWEEP_OVERSHOOT_RATIO: f64 = 0.2;
+/// Allow for the ring's radius when the sweep and cross-axis lengths are close.
+pub const BRUSH_RING_CLEARANCE_RATIO: f64 = 0.6;
 pub const BRUSH_SIZE_PULSE_RATIO: f64 = 0.12;
 
 // --- Opacity ---

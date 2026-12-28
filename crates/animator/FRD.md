@@ -80,7 +80,7 @@ The orchestrator delegates read and write verbs to the manifest writer capabilit
 
 #### Business Logic
 
-- The sweep axis is horizontal when `width >= height`, vertical otherwise; start and end sit on the layer's center line.
+- The sweep axis is horizontal when `width >= height`, vertical otherwise. The brush starts and ends outside opposite edges on the layer's center line. The clearance is 20% of the sweep length, or 60% of the perpendicular dimension if the ring needs more room.
 - The reveal duration is clamped to a minimum frame span so short reveals still resolve.
 - Wobble amplitude is `max(width, height) * BRUSH_WOBBLE_RATIO`, shaped by a sine envelope so it is zero at both sweep endpoints and strongest mid-stroke.
 - Brush size grows with reveal progress and pulses once with the wobble envelope; reveal opacity is constant full.

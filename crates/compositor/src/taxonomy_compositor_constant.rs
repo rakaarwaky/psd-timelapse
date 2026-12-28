@@ -13,6 +13,9 @@
 /// same width as the swept layer's cross-axis — the brush tracks design size
 /// instead of being fixed.
 pub const BRUSH_ASSET_SIZE_PX: f64 = 2000.0;
+/// Offset the capsule center by 32% of its diameter behind the brush center.
+/// Its visible front then fits inside the inner rim of the brush ring.
+pub const BRUSH_REVEAL_CAP_LAG_RATIO: f64 = 0.32;
 /// Frame-interval between progress reports while streaming.
 /// Re-homed from `render` per §5 step 4 (`PROGRESS_REPORT_INTERVAL = 10`).
 pub const PROGRESS_REPORT_INTERVAL: usize = 10;

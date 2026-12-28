@@ -3,7 +3,9 @@
 //! Stateless helper function for invoking `effectcraft-cli` from compositor capabilities.
 //! All capabilities use this to avoid duplicate `run_effectcraft` implementations.
 
-use crate::taxonomy_compositor_constant::{BRUSH_ASSET_SIZE_PX, COMP_HEIGHT_PX, COMP_WIDTH_PX};
+use crate::taxonomy_compositor_constant::{
+    BRUSH_ASSET_SIZE_PX, BRUSH_REVEAL_CAP_LAG_RATIO, COMP_HEIGHT_PX, COMP_WIDTH_PX,
+};
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{BrushKeyframeOp, BrushLayerManifest};
 use serde_json::{Value, json};
@@ -407,13 +409,15 @@ pub fn mask_reveal_config_for_layer(
     let (sweep_axis, cross_axis_size) = if let Some(b) = bounds {
         let w = b.get("width").and_then(|v| v.as_f64()).unwrap_or(0.0);
         let h = b.get("height").and_then(|v| v.as_f64()).unwrap_or(0.0);
-        if w >= h {
-            // Horizontal: layer is wider than tall; grow left->right. The
-            // capsule sits at the bottom edge so the sweep reveals upward.
-            (SweepAxis::Horizontal, (h * fit_scale * 1.2).max(20.0))
+        let axis = if w >= h {
+            SweepAxis::Horizontal
         } else {
-            (SweepAxis::Vertical, (w * fit_scale * 1.2).max(20.0))
-        }
+            SweepAxis::Vertical
+        };
+        // Keep the ring proportional even for small designs so it fits
+        // within the animator's proportional clearance at both ends.
+        let cross = w.min(h) * fit_scale * 1.2;
+        (axis, if cross > 0.0 { cross } else { 20.0 })
     } else {
         let sweep_axis = if let (Some(first), Some(last)) = (motion_kfs.first(), motion_kfs.last())
         {
@@ -427,22 +431,6 @@ pub fn mask_reveal_config_for_layer(
         };
         (sweep_axis, (200.0 * fit_scale).max(20.0))
     };
-    // Spawn point: where the capsule's pivot sits on the design edge.
-    // All values are relative to the design's comp-space bounds.
-    //
-    // Direction is detected from motion keyframes:
-    //   - Vertical forward  (top→bottom):  pivot at top edge,
-    //     position_y = design top edge; capsule grows downward.
-    //   - Vertical reverse  (bottom→top):  pivot at bottom edge,
-    //     position_y = design bottom edge; capsule grows upward.
-    //   - Horizontal forward (left→right): pivot at left edge,
-    //     position_x = design left edge; capsule grows rightward.
-    //   - Horizontal reverse (right→left): pivot at right edge,
-    //     position_x = design right edge; capsule grows leftward.
-    //
-    // The cross-axis position is always centered on the design:
-    //   - Vertical sweeps: position_x = design center x
-    //   - Horizontal sweeps: position_y = design center y
     // Direction detection inlined here instead of importing from the
     // capability layer (AES201: utility must not depend on capabilities).
     fn sweep_runs_forward(
@@ -460,7 +448,7 @@ pub fn mask_reveal_config_for_layer(
 
     let forward = sweep_runs_forward(&sweep_axis, motion_kfs);
 
-    let position_y_anchor = if let Some(b) = bounds {
+    let mut position_y_anchor = if let Some(b) = bounds {
         let y = b.get("y").and_then(|v| v.as_f64()).unwrap_or(0.0);
         let h = b.get("height").and_then(|v| v.as_f64()).unwrap_or(0.0);
         if sweep_axis == SweepAxis::Horizontal {
@@ -476,7 +464,7 @@ pub fn mask_reveal_config_for_layer(
     } else {
         0.0
     };
-    let position_x_anchor = if let Some(b) = bounds {
+    let mut position_x_anchor = if let Some(b) = bounds {
         let x = b.get("x").and_then(|v| v.as_f64()).unwrap_or(0.0);
         let w = b.get("width").and_then(|v| v.as_f64()).unwrap_or(0.0);
         if sweep_axis == SweepAxis::Vertical {
@@ -492,6 +480,49 @@ pub fn mask_reveal_config_for_layer(
     } else {
         0.0
     };
+    if let (Some(first), Some(last)) = (motion_kfs.first(), motion_kfs.last()) {
+        let (anchor, start, end, origin_key, length_key, offset) = match sweep_axis {
+            SweepAxis::Horizontal => (
+                &mut position_x_anchor,
+                first.x,
+                last.x,
+                "x",
+                "width",
+                offset_x,
+            ),
+            SweepAxis::Vertical => (
+                &mut position_y_anchor,
+                first.y,
+                last.y,
+                "y",
+                "height",
+                offset_y,
+            ),
+        };
+        let start = offset + start * fit_scale;
+        let end = offset + end * fit_scale;
+        let direction = if forward { 1.0 } else { -1.0 };
+        if bounds.is_none() || direction * (start - *anchor) < 0.0 {
+            *anchor = start;
+        }
+        if let Some(bounds) = bounds {
+            let origin = bounds
+                .get(origin_key)
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+            let length = bounds
+                .get(length_key)
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+            let exit_edge = offset + (origin + if forward { length } else { 0.0 }) * fit_scale;
+            // Inset the rounded cap inside the brush ring. For strokes with
+            // less clearance, keep the design inside the capsule at the end.
+            let end_of_straight_section = *anchor + (end - start);
+            let lag = (direction * (end_of_straight_section - exit_edge))
+                .clamp(0.0, cross_axis_size * BRUSH_REVEAL_CAP_LAG_RATIO);
+            *anchor -= direction * lag;
+        }
+    }
     RoundedRectRevealConfig {
         sweep_axis,
         fps,
@@ -696,11 +727,18 @@ pub fn session_apply_brush_manifest(
     cross_axes: &std::collections::HashMap<String, f64>,
     layer_active_ranges: &std::collections::HashMap<String, (f64, f64)>,
 ) -> Result<(), CompositorDomainError> {
-    if layers.is_empty() {
-        return Ok(());
-    }
-    let mut layer_ranged = layers.to_vec();
-    for layer in &mut layer_ranged {
+    let mut layers = layers.to_vec();
+    clamp_brush_keyframes(&mut layers, fps_f64, layer_active_ranges);
+    session_apply_ranged_brush_manifest(session, &layers, fps_f64, fit_transform, cross_axes)
+}
+
+/// Apply the same active frame range to the brush overlay and its matte.
+pub(crate) fn clamp_brush_keyframes(
+    layers: &mut [BrushLayerManifest],
+    fps_f64: f64,
+    layer_active_ranges: &std::collections::HashMap<String, (f64, f64)>,
+) {
+    for layer in layers {
         if layer.motion_keyframes.is_empty() && layer.brush_keyframes.is_empty() {
             continue;
         }
@@ -722,7 +760,19 @@ pub fn session_apply_brush_manifest(
             bk.frame = clamp_to_frame(bk.frame);
         }
     }
-    let ops = plan_brush_keyframes(&layer_ranged, fps_f64, fit_transform, cross_axes);
+}
+
+pub(crate) fn session_apply_ranged_brush_manifest(
+    session: &mut dyn crate::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol,
+    layers: &[BrushLayerManifest],
+    fps_f64: f64,
+    fit_transform: (f64, f64, f64),
+    cross_axes: &std::collections::HashMap<String, f64>,
+) -> Result<(), CompositorDomainError> {
+    if layers.is_empty() {
+        return Ok(());
+    }
+    let ops = plan_brush_keyframes(layers, fps_f64, fit_transform, cross_axes);
     if ops.is_empty() {
         tracing::warn!("Brush manifest has no keyframes; skipping brush overlay import");
         return Ok(());
