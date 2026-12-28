@@ -36,13 +36,13 @@ pub use capabilities_job_status::CapabilitiesJobStatus;
 pub use contract_job_aggregate::IJobAggregate;
 pub use root_job_container::{JobContainer, build_job_orchestrator};
 pub use taxonomy_job_constant::JOB_REGISTRY_MAX_SIZE;
-pub use taxonomy_job_entity::Job;
+pub use taxonomy_job_entity::{Job, JobRegistry};
 pub use taxonomy_job_error::JobError;
 pub use taxonomy_job_event::{JobCancelled, JobCompleted, JobCreated, JobFailed};
 pub use taxonomy_job_request::{JobRequest, JobRequestVO};
 pub use taxonomy_job_response::{JobResponse, JobResponseVO};
 pub use taxonomy_job_vo::{
     InputPathVO, JobConfigVO, JobDurationVO, JobErrorDetailVO, JobId, JobListItemVO,
-    JobOperationVO, JobProgressVO, JobRegistry, JobRunVO, JobStageVO, JobStatusVO, OutputPathVO,
+    JobOperationVO, JobProgressVO, JobRunVO, JobStageVO, JobStatusVO, OutputPathVO,
     RenderFormatVO,
 };

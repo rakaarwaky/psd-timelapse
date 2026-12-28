@@ -166,6 +166,10 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
         }
     }
 
+    fn is_fake(&self) -> bool {
+        self.transport == EffectcraftTransport::Fake
+    }
+
     fn info(&mut self) -> Result<Value, CompositorDomainError> {
         match self.transport {
             EffectcraftTransport::Fake => {

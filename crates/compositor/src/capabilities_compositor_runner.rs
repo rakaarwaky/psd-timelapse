@@ -423,20 +423,19 @@ impl CompositorCapability {
                 "EffectCraft session lock poisoned",
             ))
         })?;
-        let is_fake = match transport {
+        match transport {
             EffectcraftTransportConfig::Fake => {
                 *session = crate::EffectcraftSession::with_fake_transport();
-                true
             }
             EffectcraftTransportConfig::McpStdio => {
-                if session.transport() == crate::EffectcraftTransport::Fake {
-                    true
-                } else {
+                // The drive loop reads `is_fake()` off the session, so a
+                // container-provided fake stays honoured without a boolean
+                // threaded through the production call path.
+                if session.transport() != crate::EffectcraftTransport::Fake {
                     session.connect(transport)?;
-                    false
                 }
             }
-        };
+        }
         let drive = crate::capabilities_compositor_session_drive::CapabilitiesCompositorEffectcraftSessionDrive::new();
         let cancel_check = || self.ensure_not_cancelled();
         if let Err(err) =
@@ -447,7 +446,6 @@ impl CompositorCapability {
                 &*self.ec_mask_reveal,
                 &*self.ec_camera,
                 params,
-                is_fake,
             )
         {
             let _ = session.close();

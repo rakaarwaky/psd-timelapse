@@ -10,7 +10,8 @@ use crate::taxonomy_job_vo::JobId;
 
 use crate::taxonomy_job_error::JobError;
 use crate::taxonomy_job_request::JobRequestVO;
-use crate::taxonomy_job_vo::{JobConfigVO, JobListItemVO, JobProgressVO, JobRegistry, JobRunVO};
+use crate::taxonomy_job_vo::{JobConfigVO, JobListItemVO, JobProgressVO, JobRunVO};
+use crate::taxonomy_job_entity::JobRegistry;
 
 /// Protocol for starting a new job.
 pub trait IJobRunProtocol: Send + Sync {

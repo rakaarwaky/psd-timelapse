@@ -81,6 +81,12 @@ pub trait ICompositorEffectcraftSessionProtocol: Send {
     /// Return current session state as a JSON value.
     fn info(&mut self) -> Result<serde_json::Value, CompositorDomainError>;
 
+    /// Whether this session is the in-memory test transport.
+    ///
+    /// Production sessions report `false`; test-only sessions
+    /// (backed by `EffectcraftTransport::Fake`) report `true`.
+    fn is_fake(&self) -> bool;
+
     /// Persist the active project to `ecproj_path`.
     fn save(&mut self, ecproj_path: &std::path::Path) -> Result<(), CompositorDomainError>;
 
@@ -149,7 +155,6 @@ pub trait ICompositorEffectcraftSessionDriveProtocol: Send + Sync {
         mask_reveal: &dyn ICompositorEffectcraftMaskRevealProtocol,
         camera: &dyn ICompositorEffectcraftCameraProtocol,
         params: SessionPreparationParams<'_>,
-        is_fake: bool,
     ) -> Result<(), CompositorDomainError>;
 }
 

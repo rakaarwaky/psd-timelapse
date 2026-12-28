@@ -685,14 +685,7 @@ fn drive_persistent_session_enables_3d_switches_for_camera_manifest_three_d_laye
     };
 
     drive
-        .drive_session_preparation(
-            &mut session,
-            &|| Ok(()),
-            &mask_reveal,
-            &camera,
-            params,
-            true,
-        )
+        .drive_session_preparation(&mut session, &|| Ok(()), &mask_reveal, &camera, params)
         .expect("drive must succeed");
 
     // The matched "Layer 1" entry got threeD + motionBlur (both true) on
@@ -804,14 +797,7 @@ fn drive_persistent_session_resolves_brush_capsule_shape_name_in_three_d_layers(
     };
 
     drive
-        .drive_session_preparation(
-            &mut session,
-            &|| Ok(()),
-            &mask_reveal,
-            &camera,
-            params,
-            true,
-        )
+        .drive_session_preparation(&mut session, &|| Ok(()), &mask_reveal, &camera, params)
         .expect("drive must succeed");
 
     let saved_raw = std::fs::read_to_string(&ecproj_path).expect("read persisted .ecproj");
@@ -990,14 +976,7 @@ mod s1_three_d_guard_warn {
         };
 
         drive
-            .drive_session_preparation(
-                &mut session,
-                &|| Ok(()),
-                &mask_reveal,
-                &camera,
-                params,
-                true,
-            )
+            .drive_session_preparation(&mut session, &|| Ok(()), &mask_reveal, &camera, params)
             .expect("drive must succeed");
 
         // The recorder already filters to "three_d_layers" lines at write
@@ -1074,14 +1053,7 @@ fn drive_persistent_session_applies_manifest_blend_modes_to_main_comp_layers() {
     };
 
     drive
-        .drive_session_preparation(
-            &mut session,
-            &|| Ok(()),
-            &mask_reveal,
-            &camera,
-            params,
-            true,
-        )
+        .drive_session_preparation(&mut session, &|| Ok(()), &mask_reveal, &camera, params)
         .expect("drive must succeed");
 
     let saved_raw = std::fs::read_to_string(&ecproj_path).expect("read persisted .ecproj");

@@ -17,9 +17,10 @@ use signal_hook::SigId;
 use crate::contract_job_protocol::IJobRenderProtocol;
 use crate::taxonomy_job_error::JobError;
 use crate::taxonomy_job_vo::{
-    JobConfigVO, JobErrorDetailVO, JobId, JobProgressVO, JobRegistry, JobRunVO, JobStatusVO,
+    JobConfigVO, JobErrorDetailVO, JobId, JobProgressVO, JobRunVO, JobStatusVO,
     OutputPathVO, RenderFormatVO,
 };
+use crate::taxonomy_job_entity::JobRegistry;
 use crate::utility_job_persistence as persistence;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────

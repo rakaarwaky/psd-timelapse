@@ -41,7 +41,6 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
         mask_reveal: &dyn ICompositorEffectcraftMaskRevealProtocol,
         camera: &dyn ICompositorEffectcraftCameraProtocol,
         params: SessionPreparationParams<'_>,
-        is_fake: bool,
     ) -> Result<(), CompositorDomainError> {
         let ecproj_path = params.ecproj_path;
         let source_path = params.source_path;
@@ -240,7 +239,7 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
                 }
             }
         }
-        if is_fake {
+        if session.is_fake() {
             bind_fake_manifest_layer_fallback(&mut layer_mapping, manifest_layers);
         }
         // Close the temporary imported PSD comp so openComps only holds main comp.
