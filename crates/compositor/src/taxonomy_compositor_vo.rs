@@ -463,7 +463,7 @@ impl EffectcraftKeyframes {
                 .keyframes
                 .iter()
                 .map(|kf| ParsedDragKeyframe {
-                    frame: kf.frame.unsigned_abs(),
+                    frame: kf.frame.max(0) as u64,
                     x: kf.position.x,
                     y: kf.position.y,
                 })
