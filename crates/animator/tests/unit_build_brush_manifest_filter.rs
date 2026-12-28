@@ -7,7 +7,7 @@ use psd_animator::{
     AnimatorLayerManifestVO, BrushPathAnimator, FrameNumber, FrameRangeVO, IAnimateBrushProtocol,
     MotionKeyframeVO, SourceDirectionVO,
 };
-use psd_shared::taxonomy_common_vo::Rect2D;
+use psd_shared::taxonomy_common_vo::{AnimationTypeVO, Rect2D};
 
 fn layer(
     id: &str,
@@ -18,7 +18,7 @@ fn layer(
     let mut layer = AnimatorLayerManifestVO::new(
         id.to_owned(),
         name.to_owned(),
-        animation_type.to_owned(),
+        animation_type.parse().expect("valid animation type"),
         SourceDirectionVO::new("center"),
         FrameRangeVO::new(FrameNumber::new(0), FrameNumber::new(10)),
         Rect2D {
@@ -53,5 +53,5 @@ fn build_brush_manifest_filters_by_animation_type() {
     // Only the brush layer must appear; the drag layer is excluded.
     assert_eq!(build.entries.len(), 1);
     assert_eq!(build.entries[0].name, "Brush Layer");
-    assert_eq!(build.entries[0].animation_type, "brush");
+    assert_eq!(build.entries[0].animation_type, AnimationTypeVO::Brush);
 }

@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use psd_shared::taxonomy_common_constant::BRUSH_RING_CROSS_SCALE;
-use psd_shared::taxonomy_common_vo::{BrushStrokeVO, Rect2D, SweepAxis};
+use psd_shared::taxonomy_common_vo::{AnimationTypeVO, BrushStrokeVO, Rect2D, SweepAxis};
 
 use crate::contract_animator_protocol::IAnimateBrushProtocol;
 use crate::taxonomy_animator_constant::{
@@ -129,7 +129,7 @@ impl IAnimateBrushProtocol for BrushPathAnimator {
         for layer in layers_keyframes.values() {
             // Only brush layers belong to the brush manifest; drag (and
             // "none") layers are shaped by the drag manifest instead.
-            if layer.animation_type != "brush" {
+            if layer.animation_type != AnimationTypeVO::Brush {
                 continue;
             }
             if layer.motion_keyframes.is_empty() {
@@ -162,7 +162,7 @@ fn simple_layer_from_motion(layer: &AnimatorLayerManifestVO) -> SimpleLayerVO {
     SimpleLayerVO {
         name: layer.name.clone(),
         layer_id: layer.layer_id.clone(),
-        animation_type: layer.animation_type.clone(),
+        animation_type: layer.animation_type,
         direction: Some(layer.source_direction.value.clone()),
         brush_stroke: Some(stroke),
         keyframes: layer

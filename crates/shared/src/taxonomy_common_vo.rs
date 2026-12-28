@@ -526,6 +526,72 @@ impl FromStr for BlendMode {
     }
 }
 
+/// Layer reveal animation type.
+///
+/// Single source of truth for the lowercase manifest spelling
+/// (`"none"`, `"brush"`, `"drag"`) and strict round-trip parsing: serde,
+/// `as_str`, `Display`, and `FromStr` all agree on the canonical form.
+/// Non-canonical spellings (e.g. `"Brush"`) are rejected at parse time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AnimationTypeVO {
+    /// Static layer with no reveal motion.
+    #[default]
+    None,
+    /// Directional brush reveal.
+    Brush,
+    /// Drag-in reveal.
+    Drag,
+}
+
+impl AnimationTypeVO {
+    /// Return the canonical lowercase string name for this animation type.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Brush => "brush",
+            Self::Drag => "drag",
+        }
+    }
+}
+
+impl fmt::Display for AnimationTypeVO {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// `AnimationTypeVO` parse error.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AnimationTypeParseError(pub String);
+
+impl fmt::Display for AnimationTypeParseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "unsupported animation type: '{}' (expected one of ['none', 'brush', 'drag'])",
+            self.0
+        )
+    }
+}
+
+impl std::error::Error for AnimationTypeParseError {}
+
+impl FromStr for AnimationTypeVO {
+    type Err = AnimationTypeParseError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        // Strict: only the canonical lowercase manifest spellings are accepted.
+        match s {
+            "none" => Ok(Self::None),
+            "brush" => Ok(Self::Brush),
+            "drag" => Ok(Self::Drag),
+            other => Err(AnimationTypeParseError(other.to_owned())),
+        }
+    }
+}
+
 /// Visual opacity scalar between `0.0` and `1.0`.
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct Opacity {

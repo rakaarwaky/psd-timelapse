@@ -24,6 +24,7 @@
 
 use psd_scripting::LayerManifest;
 use psd_shared::Vector3;
+use psd_shared::taxonomy_common_vo::AnimationTypeVO;
 use serde::{Deserialize, Serialize};
 
 /// Identifies one of the five camera timeline phase slots.
@@ -368,7 +369,7 @@ impl CameraTimeline {
             .iter()
             .enumerate()
             .filter_map(|(idx, layer)| {
-                if layer.animation_type.eq_ignore_ascii_case("none") {
+                if layer.animation_type == AnimationTypeVO::None {
                     return None;
                 }
                 // Preserve the existing f32 conversion used by camera frame math.

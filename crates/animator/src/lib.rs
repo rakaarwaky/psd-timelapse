@@ -49,8 +49,7 @@ pub use root_animator_container::{AnimatorContainer, build_animator_orchestrator
 pub use taxonomy_animator_camera_vo::{CameraPhaseKind, CameraTimeline, CameraTransformKeyframe};
 pub use taxonomy_animator_canvas_vo::{CameraFramingConfig, ScreenSpaceTransform};
 pub use taxonomy_animator_constant::{
-    ANIMATION_TYPE_BRUSH, ANIMATION_TYPE_DRAG, ANIMATION_TYPE_NONE, BRUSH_SIZE_BASE,
-    BRUSH_SIZE_PROGRESS_SCALE, BRUSH_SIZE_PULSE_RATIO, BRUSH_WOBBLE_RATIO,
+    BRUSH_SIZE_BASE, BRUSH_SIZE_PROGRESS_SCALE, BRUSH_SIZE_PULSE_RATIO, BRUSH_WOBBLE_RATIO,
     CAMERA_FOLLOW_THROUGH_FRAMES, CAMERA_ZOOM_MAX, CAMERA_ZOOM_MIN, CANONICAL_ANIMATOR_HEIGHT,
     CANONICAL_ANIMATOR_WIDTH, CANVAS_CENTER_X, CANVAS_CENTER_Y, DEFAULT_CAMERA_DISTANCE,
     DEFAULT_FOCAL_LENGTH, DOCUMENT_SAFE_INSET_PX, DRAG_ARC_DISTANCE_RATIO,

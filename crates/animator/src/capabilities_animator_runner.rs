@@ -18,13 +18,13 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use psd_scripting::ScriptingManifest;
-use psd_shared::taxonomy_common_vo::FilePath;
+use psd_shared::taxonomy_common_vo::{AnimationTypeVO, FilePath};
 
 use crate::contract_animator_protocol::{
     IAnimateBrushProtocol, IAnimatorProtocol, ICameraProjectionProtocol,
     IDragPathGeneratorProtocol, IManifestWriterProtocol, ProgressCallback,
 };
-use crate::taxonomy_animator_error::{AnimatorDomainError, TrajectoryGenerationError};
+use crate::taxonomy_animator_error::AnimatorDomainError;
 use crate::taxonomy_animator_vo::{
     AnimatorLayerManifestVO, AnimatorManifestVO, BrushKeyframeVO, DragKeyframeVO, FrameNumber,
     FrameRangeVO, MotionKeyframeVO, SourceDirectionVO,
@@ -81,29 +81,21 @@ impl IAnimatorProtocol for AnimatorCapability {
 
             let bounds = layer.bounds;
 
-            match layer.animation_type.as_str() {
-                "brush" => {
+            match layer.animation_type {
+                AnimationTypeVO::Brush => {
                     (motion_keyframes, brush_keyframes) = self
                         .brush_animator
                         .generate_brush_path(bounds, reveal_frame_range)?;
                 }
-                "drag" => {
+                AnimationTypeVO::Drag => {
                     (motion_keyframes, drag_keyframes) = self.drag_animator.generate_drag_path(
                         source_direction.clone(),
                         bounds,
                         reveal_frame_range,
                     );
                 }
-                "none" => {
+                AnimationTypeVO::None => {
                     // Background fade is disabled; no-op for this animation type.
-                }
-                _ => {
-                    return Err(AnimatorDomainError::from(TrajectoryGenerationError::new(
-                        format!(
-                            "Unsupported animation type for layer {}: {}",
-                            layer.id, layer.animation_type
-                        ),
-                    )));
                 }
             }
 
@@ -112,7 +104,7 @@ impl IAnimatorProtocol for AnimatorCapability {
                 AnimatorLayerManifestVO {
                     layer_id: layer.id.clone(),
                     name: layer.name.clone(),
-                    animation_type: layer.animation_type.clone(),
+                    animation_type: layer.animation_type,
                     source_direction,
                     frame_range: full_frame_range,
                     bounds,

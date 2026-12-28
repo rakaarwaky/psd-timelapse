@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use psd_shared::taxonomy_common_constant::SCRIPTING_MANIFEST_FILE;
-use psd_shared::taxonomy_common_vo::{FilePath, FrameRate};
+use psd_shared::taxonomy_common_vo::{AnimationTypeVO, FilePath, FrameRate};
 use psd_shared::taxonomy_path_vo::ManifestPathVO;
 use psd_shared::taxonomy_xdg_paths_vo::XDGPaths;
 use psd_shared::utility_common_filesystem::manifest_timestamp;
@@ -155,7 +155,7 @@ impl CapabilitiesManifestWriter {
             )));
         };
 
-        let anim_type = first.reveal_style.as_str().to_owned();
+        let anim_type = AnimationTypeVO::from(first.reveal_style);
         let folder_name = slugify_layer_id(layer_id);
         let (start_frame, end_frame, layer_duration, clip_duration) =
             if first.reveal_style == RevealStyleVO::None {

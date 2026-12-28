@@ -35,7 +35,7 @@ fn test_layer(
         bounds,
         visible: true,
         sequence_folder: format!("{id}/"),
-        animation_type: animation_type.to_owned(),
+        animation_type: animation_type.parse().expect("valid animation type"),
         motion: String::new(),
         source_direction: "top".to_owned(),
         visible_range,
@@ -68,7 +68,7 @@ fn layer_vo(
     AnimatorLayerManifestVO {
         layer_id: layer_id.to_owned(),
         name: layer_id.to_owned(),
-        animation_type: animation_type.to_owned(),
+        animation_type: animation_type.parse().expect("valid animation type"),
         source_direction: SourceDirectionVO::new("top"),
         frame_range: FrameRangeVO::new(FrameNumber::new(0), FrameNumber::new(11)),
         bounds: Rect2D::default(),

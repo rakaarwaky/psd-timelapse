@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use psd_shared::taxonomy_common_vo::Rect2D;
+use psd_shared::taxonomy_common_vo::{AnimationTypeVO, Rect2D};
 use serde::{Deserialize, Serialize};
 
 /// Progress callback reporting `(done, total, layer_id)` to the caller.
@@ -212,7 +212,7 @@ impl Default for FrameRangeVO {
 pub struct AnimatorLayerManifestVO {
     pub layer_id: String,
     pub name: String,
-    pub animation_type: String,
+    pub animation_type: AnimationTypeVO,
     pub source_direction: SourceDirectionVO,
     pub frame_range: FrameRangeVO,
     pub bounds: Rect2D,
@@ -227,7 +227,7 @@ impl AnimatorLayerManifestVO {
     pub fn new(
         layer_id: String,
         name: String,
-        animation_type: String,
+        animation_type: AnimationTypeVO,
         source_direction: SourceDirectionVO,
         frame_range: FrameRangeVO,
         bounds: Rect2D,
@@ -474,7 +474,7 @@ pub struct SimpleKeyframeVO {
 pub struct SimpleLayerVO {
     pub name: String,
     pub layer_id: String,
-    pub animation_type: String,
+    pub animation_type: AnimationTypeVO,
     pub direction: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brush_stroke: Option<psd_shared::taxonomy_common_vo::BrushStrokeVO>,

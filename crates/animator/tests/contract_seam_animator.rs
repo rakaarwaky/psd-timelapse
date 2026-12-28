@@ -128,7 +128,10 @@ impl IAnimateBrushProtocol for StubBrush {
     }
 }
 
-fn none_layer_manifest(layers: i64, animation_type: &str) -> ScriptingManifest {
+fn none_layer_manifest(
+    layers: i64,
+    animation_type: psd_shared::taxonomy_common_vo::AnimationTypeVO,
+) -> ScriptingManifest {
     ScriptingManifest {
         canvas: None,
         psd_path: Some("in.psd".to_owned()),
@@ -147,7 +150,7 @@ fn none_layer_manifest(layers: i64, animation_type: &str) -> ScriptingManifest {
                 },
                 visible: true,
                 sequence_folder: format!("layer-{i}/"),
-                animation_type: animation_type.to_owned(),
+                animation_type,
                 motion: String::new(),
                 source_direction: "center".to_owned(),
                 visible_range: (0, 30),
@@ -172,7 +175,7 @@ fn seam_delegation_builds_orchestrator_and_orchestrates() {
 
     // `calculate_timeline` delegates to the injected brush/drag protocols,
     // and sidecar writes delegate to the injected writer.
-    let manifest = none_layer_manifest(3, "none");
+    let manifest = none_layer_manifest(3, psd_shared::taxonomy_common_vo::AnimationTypeVO::None);
     let animator_manifest = orchestrator
         .calculate_timeline(&manifest)
         .expect("calculate_timeline");
@@ -195,7 +198,7 @@ fn seam_delegation_builds_orchestrator_and_orchestrates() {
 /// request omits one.
 #[test]
 fn seam_delegation_orchestrate_falls_back_to_manifest_psd_path() {
-    let manifest = none_layer_manifest(1, "none");
+    let manifest = none_layer_manifest(1, psd_shared::taxonomy_common_vo::AnimationTypeVO::None);
     let dir = tempfile::tempdir().expect("tempdir");
     let input = dir.path().join("scripting-manifest.json");
     std::fs::write(&input, manifest.to_json().expect("serialize")).expect("write input");
@@ -250,7 +253,7 @@ fn progress_guard() -> MutexGuard<'static, ()> {
 fn execute_calculate_timeline_forwards_progress_callback() {
     let _guard = progress_guard();
     let container = psd_animator::AnimatorContainer::new();
-    let manifest = none_layer_manifest(3, "none");
+    let manifest = none_layer_manifest(3, psd_shared::taxonomy_common_vo::AnimationTypeVO::None);
     let req = AnimatorRequestVO::new(AnimatorOperationVO::CalculateTimeline)
         .with_scripting_manifest(manifest)
         .with_progress_callback(record_progress);
@@ -275,7 +278,7 @@ fn execute_calculate_timeline_forwards_progress_callback() {
 fn execute_orchestrate_forwards_progress_callback() {
     let _guard = progress_guard();
     let container = psd_animator::AnimatorContainer::new();
-    let manifest = none_layer_manifest(2, "none");
+    let manifest = none_layer_manifest(2, psd_shared::taxonomy_common_vo::AnimationTypeVO::None);
     let dir = tempfile::tempdir().expect("tempdir");
     let input = dir.path().join("scripting-manifest.json");
     std::fs::write(&input, manifest.to_json().expect("serialize")).expect("write input");

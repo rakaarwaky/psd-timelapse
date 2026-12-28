@@ -101,7 +101,7 @@ fn acceptance_fixture_simple_matches_python_manifest_parity() {
     assert_eq!(layer.bounds.height, 1356.0);
     assert!(layer.visible);
     assert_eq!(layer.sequence_folder, "layer_1/");
-    assert_eq!(layer.animation_type, "none");
+    assert_eq!(layer.animation_type.as_str(), "none");
     assert_eq!(layer.motion, "");
     assert_eq!(layer.source_direction, "center");
     assert_eq!(layer.visible_range, (0, 351));
@@ -177,7 +177,7 @@ fn acceptance_fixture_simple_layers_match_python_manifest_parity() {
             "bounds mismatch on {}",
             exp.1
         );
-        assert_eq!(actual.animation_type, exp.3);
+        assert_eq!(actual.animation_type.as_str(), exp.3);
         assert_eq!(actual.motion, exp.4);
         assert_eq!(actual.source_direction, exp.5);
         assert_eq!(actual.visible_range, exp.6);
@@ -483,7 +483,12 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             exp.1
         );
         assert!(actual.visible, "expected visible=true on {}", exp.1);
-        assert_eq!(actual.animation_type, exp.3, "anim type on {}", exp.1);
+        assert_eq!(
+            actual.animation_type.as_str(),
+            exp.3,
+            "anim type on {}",
+            exp.1
+        );
         assert_eq!(actual.motion, exp.4, "motion on {}", exp.1);
         assert_eq!(actual.source_direction, exp.5, "dir on {}", exp.1);
         assert_eq!(actual.visible_range, exp.6, "range on {}", exp.1);

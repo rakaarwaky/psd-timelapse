@@ -181,7 +181,7 @@ fn unit_brush_and_drag_manifest_write_prebuilt_entries() {
         brush_stroke: None,
         name: "Layer 1".to_owned(),
         layer_id: "l1".to_owned(),
-        animation_type: "brush".to_owned(),
+        animation_type: psd_shared::taxonomy_common_vo::AnimationTypeVO::Brush,
         direction: None,
         keyframes: Vec::new(),
     };
@@ -189,7 +189,7 @@ fn unit_brush_and_drag_manifest_write_prebuilt_entries() {
         brush_stroke: None,
         name: "Layer 2".to_owned(),
         layer_id: "l2".to_owned(),
-        animation_type: "drag".to_owned(),
+        animation_type: psd_shared::taxonomy_common_vo::AnimationTypeVO::Drag,
         direction: Some("left".to_owned()),
         keyframes: Vec::new(),
     };

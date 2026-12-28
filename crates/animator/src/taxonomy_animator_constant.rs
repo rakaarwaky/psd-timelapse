@@ -34,11 +34,6 @@ pub const DRAG_OFFSCREEN_SCALE_FACTOR: f64 = 2.2;
 // --- Frame Ranges ---
 pub const MIN_REVEAL_FRAME_SPAN: i64 = 1;
 
-// --- Animation Types ---
-pub const ANIMATION_TYPE_BRUSH: &str = "brush";
-pub const ANIMATION_TYPE_DRAG: &str = "drag";
-pub const ANIMATION_TYPE_NONE: &str = "none";
-
 // --- Canvas/Camera projection (moved from compositor) ---
 /// Canonical animator width (px) — used for scene-to-output scaling.
 pub const CANONICAL_ANIMATOR_WIDTH: f32 =

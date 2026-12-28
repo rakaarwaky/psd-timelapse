@@ -29,8 +29,9 @@ pub use taxonomy_common_error::{
 };
 pub use taxonomy_common_vo::sanitize_name;
 pub use taxonomy_common_vo::{
-    BlendMode, Bounds, BrushStrokeVO, Duration, ErrorMessage, FilePath, FrameCount, FrameRate,
-    Opacity, Rect2D, SweepAxis, Uuid, Vector3, as_float, validate_positive_size,
+    AnimationTypeParseError, AnimationTypeVO, BlendMode, Bounds, BrushStrokeVO, Duration,
+    ErrorMessage, FilePath, FrameCount, FrameRate, Opacity, Rect2D, SweepAxis, Uuid, Vector3,
+    as_float, validate_positive_size,
 };
 pub use taxonomy_effectcraft_constant::{BRUSH_REVEAL_NAME_PREFIX, MAIN_COMP_ID};
 pub use taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig;
