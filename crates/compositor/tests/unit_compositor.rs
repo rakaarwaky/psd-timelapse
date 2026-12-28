@@ -585,9 +585,11 @@ fn all_layer_set_switch_call_sites_send_plural_layers_param() {
 #[test]
 fn layer_target_and_payload_builders_preserve_numeric_names_and_escape_special_chars() {
     use psd_compositor::taxonomy_compositor_vo::LayerTarget;
+    use psd_compositor::utility_effectcraft_params::{
+        keyframe_scalar_params, keyframe_vec3_params,
+    };
     use psd_compositor::utility_effectcraft_runner::{
-        keyframe_scalar_params, keyframe_vec3_params, session_comp_new_params,
-        session_timing_params,
+        session_comp_new_params, session_timing_params,
     };
     use serde_json::{Value, json};
 

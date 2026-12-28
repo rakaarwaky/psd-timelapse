@@ -332,7 +332,7 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
     fn import_brush_overlay(
         &mut self,
     ) -> Result<crate::taxonomy_compositor_vo::LayerId, CompositorDomainError> {
-        let asset = crate::utility_effectcraft_runner::locate_brush_asset()?;
+        let asset = crate::utility_effectcraft_assets::locate_brush_asset()?;
         // The brush overlay needs its motion-blur switches enabled (unlike the
         // cursor overlay), so delegate the import and then enable them.
         let layer_id = self.import_overlay_asset(&asset, "brush")?;
@@ -346,7 +346,7 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
     fn import_cursor_overlay(
         &mut self,
     ) -> Result<crate::taxonomy_compositor_vo::LayerId, CompositorDomainError> {
-        let asset = crate::utility_effectcraft_runner::locate_cursor_asset()?;
+        let asset = crate::utility_effectcraft_assets::locate_cursor_asset()?;
         self.import_overlay_asset(&asset, "cursor")
     }
 }

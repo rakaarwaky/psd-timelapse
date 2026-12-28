@@ -179,7 +179,7 @@ fn mask_reveal_plan_reverse_sweeps_grow_the_running_envelope() {
 #[test]
 fn mask_reveal_config_for_layer_picks_sweep_axis_from_bounds() {
     use psd_compositor::taxonomy_compositor_vo::{MotionKeyframeVO, SweepAxis};
-    use psd_compositor::utility_effectcraft_runner::mask_reveal_config_for_layer;
+    use psd_compositor::utility_effectcraft_mask_reveal::mask_reveal_config_for_layer;
     use serde_json::json;
 
     let motion_kfs = vec![
@@ -215,7 +215,7 @@ fn mask_reveal_config_for_layer_picks_sweep_axis_from_bounds() {
 fn mask_reveal_config_for_layer_falls_back_to_motion_kfs_when_bounds_missing() {
     use psd_compositor::taxonomy_compositor_vo::MotionKeyframeVO;
     use psd_compositor::taxonomy_compositor_vo::SweepAxis;
-    use psd_compositor::utility_effectcraft_runner::mask_reveal_config_for_layer;
+    use psd_compositor::utility_effectcraft_mask_reveal::mask_reveal_config_for_layer;
 
     // No matching manifest layer / no bounds: axis from first/last delta,
     // cross from the 200.0 * fit_scale fallback.
@@ -353,7 +353,7 @@ fn mask_reveal_config_covers_full_layer_height_for_horizontal_sweep() {
     // comp-space y-range (with a 1.2x safety margin), so no band of the design is
     // ever left un-revealed. The old bug pinned the capsule to the layer's *bottom*
     // edge, leaving the top ~53 comp-px permanently hidden.
-    use psd_compositor::utility_effectcraft_runner::mask_reveal_config_for_layer;
+    use psd_compositor::utility_effectcraft_mask_reveal::mask_reveal_config_for_layer;
     use serde_json::json;
 
     let fit_transform = (0.72, 0.0, 420.0);
@@ -781,7 +781,7 @@ fn emitted_rounded_reveal_cap_fits_inside_brush_in_all_directions_and_transports
         ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSessionProtocol,
     };
     use psd_compositor::taxonomy_compositor_vo::{LayerTarget, MotionKeyframeVO};
-    use psd_compositor::utility_effectcraft_runner::mask_reveal_config_for_layer;
+    use psd_compositor::utility_effectcraft_mask_reveal::mask_reveal_config_for_layer;
     for horizontal in [true, false] {
         for forward in [true, false] {
             let (start, end) = if forward {

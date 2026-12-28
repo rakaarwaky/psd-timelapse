@@ -315,6 +315,24 @@ pub struct CompositorCapabilityParams {
     pub ec_mask_reveal: std::sync::Arc<
         dyn crate::contract_compositor_protocol::ICompositorEffectcraftMaskRevealProtocol,
     >,
+    /// EffectCraft drag-manifest apply protocol.
+    pub ec_drag_apply: std::sync::Arc<
+        dyn crate::contract_compositor_protocol::ICompositorEffectcraftDragApplyProtocol,
+    >,
+    /// EffectCraft brush-manifest apply protocol.
+    pub ec_brush_apply: std::sync::Arc<
+        dyn crate::contract_compositor_protocol::ICompositorEffectcraftBrushApplyProtocol,
+    >,
+}
+
+/// Borrowed drag/brush apply seams injected into the session drive.
+pub struct EffectcraftManifestApplySeams<'a> {
+    /// Drag-manifest apply capability seam.
+    pub drag_apply:
+        &'a dyn crate::contract_compositor_protocol::ICompositorEffectcraftDragApplyProtocol,
+    /// Brush-manifest apply capability seam.
+    pub brush_apply:
+        &'a dyn crate::contract_compositor_protocol::ICompositorEffectcraftBrushApplyProtocol,
 }
 
 /// Planned EffectCraft keyframe operation for the shared brush overlay layer.

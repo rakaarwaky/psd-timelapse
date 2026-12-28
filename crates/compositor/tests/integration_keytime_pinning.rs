@@ -10,7 +10,7 @@
 //! `session_apply_brush_manifest` with narrow and comp-duration-cap ranges.
 //!
 use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
-use psd_compositor::utility_effectcraft_runner::session_apply_vec3_keyframe;
+use psd_compositor::utility_effectcraft_params::session_apply_vec3_keyframe;
 use psd_shared::EffectcraftTransportConfig;
 use serde_json::{Value, json};
 
@@ -225,7 +225,7 @@ fn find_key_ticks(doc: &Value, layer_name: &str, expected_value: Value) -> Optio
 /// asserts every `prop.addKey` time falls inside `[in_sec, out_sec]`.
 #[test]
 fn drag_manifest_key_times_clamped_to_layer_active_range() {
-    use psd_compositor::utility_effectcraft_runner::session_apply_drag_manifest;
+    use psd_compositor::capabilities_compositor_effectcraft_drag_apply::session_apply_drag_manifest;
 
     let fps: f64 = 30.0;
     // Layer active range: frames 30–60 → 1.0 s to 2.0 s at 30 fps.
@@ -336,7 +336,7 @@ fn drag_manifest_key_times_clamped_to_layer_active_range() {
 /// regardless of how wide the range is.
 #[test]
 fn drag_manifest_key_times_identity_when_in_range_under_comp_duration_cap() {
-    use psd_compositor::utility_effectcraft_runner::session_apply_drag_manifest;
+    use psd_compositor::capabilities_compositor_effectcraft_drag_apply::session_apply_drag_manifest;
 
     let fps: f64 = 30.0;
     // Comp-duration cap: the range spans the whole comp (10.7 s), so the
@@ -403,10 +403,10 @@ fn drag_manifest_key_times_identity_when_in_range_under_comp_duration_cap() {
 /// asserts every emitted `prop.addKey` time falls inside `[in_sec, out_sec]`.
 #[test]
 fn brush_manifest_key_times_clamped_to_layer_active_range() {
+    use psd_compositor::capabilities_compositor_effectcraft_brush_apply::session_apply_brush_manifest;
     use psd_compositor::taxonomy_compositor_vo::{
         BrushKeyframeVO, BrushLayerManifest, MotionKeyframeVO,
     };
-    use psd_compositor::utility_effectcraft_runner::session_apply_brush_manifest;
 
     let fps: f64 = 30.0;
     // Layer active range: frames 30–60 → 1.0 s to 2.0 s at 30 fps.
@@ -515,8 +515,8 @@ fn brush_manifest_key_times_clamped_to_layer_active_range() {
 /// `min()`/`max()` — verified with out-of-ascending-order motion keyframes.
 #[test]
 fn brush_scale_key_endpoints_follow_input_order_not_min_max() {
+    use psd_compositor::capabilities_compositor_effectcraft_brush_apply::session_apply_brush_manifest;
     use psd_compositor::taxonomy_compositor_vo::{BrushLayerManifest, MotionKeyframeVO};
-    use psd_compositor::utility_effectcraft_runner::session_apply_brush_manifest;
 
     let fps: f64 = 30.0;
     let layers = vec![BrushLayerManifest {

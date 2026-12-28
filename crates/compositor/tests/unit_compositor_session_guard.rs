@@ -112,7 +112,17 @@ mod s1_three_d_guard_warn {
         };
 
         drive
-            .drive_session_preparation(&mut session, &|| Ok(()), &mask_reveal, &camera, params)
+            .drive_session_preparation(
+            &mut session,
+            &|| Ok(()),
+            &mask_reveal,
+            &camera,
+            psd_compositor::taxonomy_compositor_vo::EffectcraftManifestApplySeams {
+                drag_apply: &psd_compositor::capabilities_compositor_effectcraft_drag_apply::CapabilitiesCompositorEffectcraftDragApply::new(),
+                brush_apply: &psd_compositor::capabilities_compositor_effectcraft_brush_apply::CapabilitiesCompositorEffectcraftBrushApply::new(),
+            },
+            params,
+        )
             .expect("drive must succeed");
 
         // The recorder already filters to "three_d_layers" lines at write

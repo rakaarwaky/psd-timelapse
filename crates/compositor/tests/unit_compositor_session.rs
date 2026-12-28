@@ -709,7 +709,17 @@ fn drive_persistent_session_enables_3d_switches_for_camera_manifest_three_d_laye
     };
 
     drive
-        .drive_session_preparation(&mut session, &|| Ok(()), &mask_reveal, &camera, params)
+        .drive_session_preparation(
+            &mut session,
+            &|| Ok(()),
+            &mask_reveal,
+            &camera,
+            psd_compositor::taxonomy_compositor_vo::EffectcraftManifestApplySeams {
+                drag_apply: &psd_compositor::capabilities_compositor_effectcraft_drag_apply::CapabilitiesCompositorEffectcraftDragApply::new(),
+                brush_apply: &psd_compositor::capabilities_compositor_effectcraft_brush_apply::CapabilitiesCompositorEffectcraftBrushApply::new(),
+            },
+            params,
+        )
         .expect("drive must succeed");
 
     // The matched "Layer 1" entry got threeD + motionBlur (both true) on
@@ -821,7 +831,17 @@ fn drive_persistent_session_resolves_brush_capsule_shape_name_in_three_d_layers(
     };
 
     drive
-        .drive_session_preparation(&mut session, &|| Ok(()), &mask_reveal, &camera, params)
+        .drive_session_preparation(
+            &mut session,
+            &|| Ok(()),
+            &mask_reveal,
+            &camera,
+            psd_compositor::taxonomy_compositor_vo::EffectcraftManifestApplySeams {
+                drag_apply: &psd_compositor::capabilities_compositor_effectcraft_drag_apply::CapabilitiesCompositorEffectcraftDragApply::new(),
+                brush_apply: &psd_compositor::capabilities_compositor_effectcraft_brush_apply::CapabilitiesCompositorEffectcraftBrushApply::new(),
+            },
+            params,
+        )
         .expect("drive must succeed");
 
     let saved_raw = std::fs::read_to_string(&ecproj_path).expect("read persisted .ecproj");
@@ -942,7 +962,17 @@ fn drive_persistent_session_applies_manifest_blend_modes_to_main_comp_layers() {
     };
 
     drive
-        .drive_session_preparation(&mut session, &|| Ok(()), &mask_reveal, &camera, params)
+        .drive_session_preparation(
+            &mut session,
+            &|| Ok(()),
+            &mask_reveal,
+            &camera,
+            psd_compositor::taxonomy_compositor_vo::EffectcraftManifestApplySeams {
+                drag_apply: &psd_compositor::capabilities_compositor_effectcraft_drag_apply::CapabilitiesCompositorEffectcraftDragApply::new(),
+                brush_apply: &psd_compositor::capabilities_compositor_effectcraft_brush_apply::CapabilitiesCompositorEffectcraftBrushApply::new(),
+            },
+            params,
+        )
         .expect("drive must succeed");
 
     let saved_raw = std::fs::read_to_string(&ecproj_path).expect("read persisted .ecproj");

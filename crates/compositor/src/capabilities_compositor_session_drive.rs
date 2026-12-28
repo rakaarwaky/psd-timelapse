@@ -10,17 +10,19 @@ use serde_json::{Value, json};
 use std::str::FromStr;
 
 use crate::contract_compositor_protocol::{
-    ICompositorEffectcraftCameraProtocol, ICompositorEffectcraftMaskRevealProtocol,
+    ICompositorEffectcraftBrushApplyProtocol, ICompositorEffectcraftCameraProtocol,
+    ICompositorEffectcraftDragApplyProtocol, ICompositorEffectcraftMaskRevealProtocol,
     ICompositorEffectcraftSessionDriveProtocol, ICompositorEffectcraftSessionProtocol,
 };
 use crate::taxonomy_compositor_constant::{COMP_HEIGHT_F64, COMP_WIDTH_F64};
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use crate::taxonomy_compositor_vo::{EffectcraftKeyframes, SessionPreparationParams};
+use crate::taxonomy_compositor_vo::{
+    EffectcraftKeyframes, EffectcraftManifestApplySeams, SessionPreparationParams,
+};
+use crate::utility_effectcraft_mask_reveal::mask_reveal_config_for_stroke;
 use crate::utility_effectcraft_runner::{
-    bind_manifest_layer_by_name, clamp_brush_keyframes, clean_imported_layer_name,
-    layer_manifest_key, mask_reveal_config_for_stroke, parse_effectcraft_layer_id,
-    session_apply_drag_manifest, session_apply_ranged_brush_manifest, session_comp_new_params,
-    session_timing_params,
+    bind_manifest_layer_by_name, clean_imported_layer_name, layer_manifest_key,
+    parse_effectcraft_layer_id, session_comp_new_params, session_timing_params,
 };
 use psd_shared::taxonomy_effectcraft_constant::MAIN_COMP_ID;
 use psd_shared::utility_common_canvas::fit_canvas;
@@ -41,6 +43,7 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
         cancel_check: &dyn Fn() -> Result<(), CompositorDomainError>,
         mask_reveal: &dyn ICompositorEffectcraftMaskRevealProtocol,
         camera: &dyn ICompositorEffectcraftCameraProtocol,
+        apply: EffectcraftManifestApplySeams<'_>,
         params: SessionPreparationParams<'_>,
     ) -> Result<(), CompositorDomainError> {
         // Setup: fresh project + 1080×1920 vertical comp, mirroring the
@@ -79,6 +82,8 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
         drive_phase_apply_keyframes(
             session,
             mask_reveal,
+            apply.drag_apply,
+            apply.brush_apply,
             &mut layer_mapping,
             KeyframePhaseParams {
                 layer_active_ranges: &layer_active_ranges,
@@ -414,6 +419,8 @@ struct KeyframePhaseParams<'a> {
 fn drive_phase_apply_keyframes(
     session: &mut dyn ICompositorEffectcraftSessionProtocol,
     mask_reveal: &dyn ICompositorEffectcraftMaskRevealProtocol,
+    drag_apply: &dyn ICompositorEffectcraftDragApplyProtocol,
+    brush_apply: &dyn ICompositorEffectcraftBrushApplyProtocol,
     layer_mapping: &mut std::collections::HashMap<String, u32>,
     keyframes: KeyframePhaseParams<'_>,
 ) -> Result<(), CompositorDomainError> {
@@ -423,7 +430,7 @@ fn drive_phase_apply_keyframes(
     let brush_manifest_path = keyframes.brush_manifest_path;
     let manifest_layers = keyframes.manifest_layers;
     let fps_f64 = keyframes.fps_f64;
-    session_apply_drag_manifest(
+    drag_apply.apply_drag_manifest(
         session,
         layer_mapping,
         drag_manifest_path,
@@ -433,7 +440,7 @@ fn drive_phase_apply_keyframes(
     )?;
     if brush_manifest_path.is_file() {
         let mut layers = EffectcraftKeyframes::parse_brush_manifest(brush_manifest_path)?;
-        clamp_brush_keyframes(&mut layers, fps_f64, layer_active_ranges);
+        brush_apply.clamp_brush_keyframes(&mut layers, fps_f64, layer_active_ranges);
         let configs: Vec<_> = layers
             .iter()
             .map(|l| {
@@ -452,7 +459,7 @@ fn drive_phase_apply_keyframes(
             .zip(configs.iter())
             .map(|(l, c)| (l.layer_id.clone(), c.cross_axis_size))
             .collect();
-        session_apply_ranged_brush_manifest(
+        brush_apply.apply_ranged_brush_manifest(
             session,
             &layers,
             fps_f64,

@@ -13,7 +13,9 @@
 //! a fresh process.
 
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use crate::taxonomy_compositor_vo::{CompositedSceneVO, SessionPreparationParams};
+use crate::taxonomy_compositor_vo::{
+    CompositedSceneVO, EffectcraftManifestApplySeams, SessionPreparationParams,
+};
 use psd_shared::{EffectcraftTransportConfig, taxonomy_pipeline_state_vo::PipelineStage};
 
 /// Per-stage verbs the Compositor aggregate dispatches onto.
@@ -132,6 +134,68 @@ pub trait ICompositorEffectcraftCameraProtocol: Send + Sync {
     ) -> Result<usize, CompositorDomainError>;
 }
 
+/// EffectCraft drag apply: animate dragged PSD layers and the cursor overlay
+/// from the animator drag manifest.
+pub trait ICompositorEffectcraftDragApplyProtocol: Send + Sync {
+    /// Apply the drag manifest keyframes to `session`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the manifest references an
+    /// unknown layer id or any session command fails.
+    fn apply_drag_manifest(
+        &self,
+        session: &mut dyn ICompositorEffectcraftSessionProtocol,
+        layer_mapping: &std::collections::HashMap<String, u32>,
+        drag_manifest_path: &std::path::Path,
+        fps_f64: f64,
+        fit_transform: (f64, f64, f64),
+        layer_active_ranges: &std::collections::HashMap<String, (f64, f64)>,
+    ) -> Result<(), CompositorDomainError>;
+}
+
+/// EffectCraft brush apply: plan and apply brush overlay keyframes to a
+/// persistent session.
+pub trait ICompositorEffectcraftBrushApplyProtocol: Send + Sync {
+    /// Apply the parsed brush manifest layers to `session`, clamping key times
+    /// into each layer's active range first.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when any session command fails.
+    fn apply_brush_manifest(
+        &self,
+        session: &mut dyn ICompositorEffectcraftSessionProtocol,
+        layers: &[crate::taxonomy_compositor_vo::BrushLayerManifest],
+        fps_f64: f64,
+        fit_transform: (f64, f64, f64),
+        cross_axes: &std::collections::HashMap<String, f64>,
+        layer_active_ranges: &std::collections::HashMap<String, (f64, f64)>,
+    ) -> Result<(), CompositorDomainError>;
+
+    /// Clamp brush/motion keyframes into each layer's active range.
+    fn clamp_brush_keyframes(
+        &self,
+        layers: &mut [crate::taxonomy_compositor_vo::BrushLayerManifest],
+        fps_f64: f64,
+        layer_active_ranges: &std::collections::HashMap<String, (f64, f64)>,
+    );
+
+    /// Apply already-clamped brush manifest layers to `session`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when any session command fails.
+    fn apply_ranged_brush_manifest(
+        &self,
+        session: &mut dyn ICompositorEffectcraftSessionProtocol,
+        layers: &[crate::taxonomy_compositor_vo::BrushLayerManifest],
+        fps_f64: f64,
+        fit_transform: (f64, f64, f64),
+        cross_axes: &std::collections::HashMap<String, f64>,
+    ) -> Result<(), CompositorDomainError>;
+}
+
 /// EffectCraft session drive: run the full preparation pipeline over an
 /// already-connected persistent session.
 pub trait ICompositorEffectcraftSessionDriveProtocol: Send + Sync {
@@ -148,6 +212,7 @@ pub trait ICompositorEffectcraftSessionDriveProtocol: Send + Sync {
         cancel_check: &dyn Fn() -> Result<(), CompositorDomainError>,
         mask_reveal: &dyn ICompositorEffectcraftMaskRevealProtocol,
         camera: &dyn ICompositorEffectcraftCameraProtocol,
+        apply: EffectcraftManifestApplySeams<'_>,
         params: SessionPreparationParams<'_>,
     ) -> Result<(), CompositorDomainError>;
 }

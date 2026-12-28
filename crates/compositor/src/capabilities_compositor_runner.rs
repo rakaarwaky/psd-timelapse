@@ -30,7 +30,8 @@ use psd_shared::taxonomy_pipeline_state_error::PipelineCancelledError;
 use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage};
 
 use crate::contract_compositor_protocol::{
-    ICompositorEffectcraftCameraProtocol, ICompositorEffectcraftMaskRevealProtocol,
+    ICompositorEffectcraftBrushApplyProtocol, ICompositorEffectcraftCameraProtocol,
+    ICompositorEffectcraftDragApplyProtocol, ICompositorEffectcraftMaskRevealProtocol,
     ICompositorEffectcraftSessionProtocol, ICompositorProtocol,
 };
 use crate::taxonomy_compositor_constant::{
@@ -76,6 +77,8 @@ pub struct CompositorCapability {
     animator: Arc<dyn AnimatorAggregate>,
     ec_mask_reveal: Arc<dyn ICompositorEffectcraftMaskRevealProtocol>,
     ec_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
+    ec_drag_apply: Arc<dyn ICompositorEffectcraftDragApplyProtocol>,
+    ec_brush_apply: Arc<dyn ICompositorEffectcraftBrushApplyProtocol>,
     /// Per-run persistent EffectCraft session.
     ///
     /// `Default` (not connected) keeps `new()` backwards-compatible; the
@@ -142,6 +145,8 @@ impl CompositorCapability {
             animator: params.animator,
             ec_mask_reveal: params.ec_mask_reveal,
             ec_camera: params.ec_camera,
+            ec_drag_apply: params.ec_drag_apply,
+            ec_brush_apply: params.ec_brush_apply,
             session: Mutex::new(crate::EffectcraftSession::default()),
             injected_fake: false,
             state: Mutex::new(CompositorRunState::default()),
@@ -452,6 +457,10 @@ impl CompositorCapability {
                 &cancel_check,
                 &*self.ec_mask_reveal,
                 &*self.ec_camera,
+                crate::taxonomy_compositor_vo::EffectcraftManifestApplySeams {
+                    drag_apply: &*self.ec_drag_apply,
+                    brush_apply: &*self.ec_brush_apply,
+                },
                 params,
             )
         {

@@ -180,7 +180,7 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
 
         exec(
             "keys.interpolation",
-            crate::utility_effectcraft_runner::linear_position_keys(
+            crate::utility_effectcraft_params::linear_position_keys(
                 shape_id,
                 plan.scale_keys.iter().map(|(time, _)| *time),
             ),
