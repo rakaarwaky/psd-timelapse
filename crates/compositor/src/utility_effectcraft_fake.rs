@@ -249,33 +249,71 @@ pub(crate) fn fake_exec(
             } else {
                 "missing"
             };
+            let layer = params.get("layer").cloned().unwrap_or(Value::Null);
+            let layers = params.get("layers").cloned().unwrap_or(Value::Null);
             let switch = params.get("switch").cloned().unwrap_or(Value::Null);
             let value = params.get("value").cloned().unwrap_or(Value::Null);
-            push_list_entry(
-                state,
-                "switch_calls",
+            // Test-only: armed via `arm_fake_set_switch_failure` — fails only the
+            // switch named in `fake_set_switch_fail_target` so threeD still succeeds.
+            let armed = state
+                .get("fake_set_switch_fail_armed")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let target = state
+                .get("fake_set_switch_fail_target")
+                .cloned()
+                .unwrap_or(Value::Null);
+            if armed && switch == target {
+                // Record the failed call so the test can assert which switch failed.
+                push_list_entry(
+                    state,
+                    "switch_calls",
+                    json!({
+                        "shape": shape,
+                        "layer": layer,
+                        "layers": layers,
+                        "switch": switch,
+                        "value": value,
+                        "error": true,
+                    }),
+                );
+                state.remove("fake_set_switch_fail_armed");
+                state.remove("fake_set_switch_fail_target");
+                state.insert("last_set_switch_failed".to_string(), switch.clone());
                 json!({
+                    "error": format!(
+                        "fake layer.setSwitch failure for switch {switch} \
+                         (armed via arm_fake_set_switch_failure)"
+                    )
+                })
+            } else {
+                // Non-matching switch (or un-armed): fall through to the success path.
+                push_list_entry(
+                    state,
+                    "switch_calls",
+                    json!({
+                        "shape": shape,
+                        "layer": layer,
+                        "layers": layers,
+                        "switch": switch,
+                        "value": value,
+                    }),
+                );
+                if shape == "missing" {
+                    // Test-diagnostic only: this warn emits only if the host
+                    // installs a `tracing` subscriber; the recorded `missing`
+                    // shape in state is the asserted regression marker.
+                    tracing::warn!(
+                        "layer.setSwitch received neither `layers` nor `layer` param; switch {switch} not applied"
+                    );
+                }
+                json!({
+                    "ok": true,
                     "shape": shape,
-                    "layer": params.get("layer").cloned().unwrap_or(Value::Null),
-                    "layers": params.get("layers").cloned().unwrap_or(Value::Null),
                     "switch": switch,
                     "value": value,
-                }),
-            );
-            if shape == "missing" {
-                // Test-diagnostic only: this warn emits only if the host
-                // installs a `tracing` subscriber; the recorded `missing`
-                // shape in state is the asserted regression marker.
-                tracing::warn!(
-                    "layer.setSwitch received neither `layers` nor `layer` param; switch {switch} not applied"
-                );
+                })
             }
-            json!({
-                "ok": true,
-                "shape": shape,
-                "switch": switch,
-                "value": value,
-            })
         }
         "layer.timing" => {
             push_list_entry(state, "timings", params);
