@@ -6,6 +6,7 @@
 //! drives `comp.new` → `file.import` → `layer.addItem` → … over the
 //! Fake session; the McpStdio arm is not exercised.
 
+#[path = "fixture_compositor_container.rs"]
 mod common;
 
 use std::sync::{Arc, Mutex};
