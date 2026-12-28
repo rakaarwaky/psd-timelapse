@@ -1,6 +1,5 @@
 //! End-to-end tests for `psd-compositor` with real PSD layers.
 
-#[path = "fixture_compositor_container.rs"]
 mod common;
 
 use psd_compositor::{CompositorOperationVO, CompositorRequestVO};

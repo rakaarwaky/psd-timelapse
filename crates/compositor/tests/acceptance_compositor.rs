@@ -5,7 +5,6 @@
 //! tests cover the verbs that survive on `CompositorOperationVO`:
 //! `PrepareScene` validation, `GetStage`, `Cancel`, and `SetProgressCallback`.
 
-#[path = "fixture_compositor_container.rs"]
 mod common;
 
 use std::sync::{Arc, Mutex};

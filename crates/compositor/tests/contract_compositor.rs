@@ -1,6 +1,5 @@
 //! Contract tests for `psd-compositor` public aggregate seam.
 
-#[path = "fixture_compositor_container.rs"]
 mod common;
 
 use psd_compositor::{CompositorOperationVO, CompositorRequestVO};
