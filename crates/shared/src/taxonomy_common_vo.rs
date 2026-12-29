@@ -446,7 +446,7 @@ pub struct BlendModeParseError(pub String);
 
 impl fmt::Display for BlendModeParseError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "unrecognized blend mode '{}'", self.0)
+        write!(f, "unrecognized blend mode")
     }
 }
 

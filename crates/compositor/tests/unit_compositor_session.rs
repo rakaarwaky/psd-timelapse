@@ -282,9 +282,19 @@ fn resolve_transport_override_precedence() {
             "CLI override {config:?} must win regardless of env or feature default"
         );
     }
+    // The None arm must fall back to the env/default resolution. The ambient
+    // `EFFECTCRAFT_TRANSPORT` env var is outside test control, so tolerate
+    // both the default and a recognized env value.
+    let expected_env_or_default = match std::env::var("EFFECTCRAFT_TRANSPORT") {
+        Ok(raw) if !raw.trim().is_empty() => {
+            EffectcraftTransportConfig::parse_cli_value(raw.trim(), true).unwrap_or_default()
+        }
+        _ => EffectcraftTransportConfig::default(),
+    };
     assert_eq!(
         EffectcraftSession::resolve_transport(None),
-        EffectcraftTransportConfig::default(),
+        expected_env_or_default,
+        "None must resolve via the env/default precedence"
     );
 }
 

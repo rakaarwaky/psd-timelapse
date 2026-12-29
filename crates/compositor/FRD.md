@@ -284,16 +284,15 @@
 
 #### Business Logic
 
-- Resolves the runtime transport from `EFFECTCRAFT_TRANSPORT` (`subprocess` | `mcp-stdio` | `bridge-tcp` | `fake`); default is `mcp-stdio` (`McpStdio`, persistent headless JSON-RPC 2.0 over stdio; plan `d77e51ff` PR8). `fake` (test-only, plan `d77e51ff` PR6/PR7) resolves to `EffectcraftTransportConfig::Fake`, which routes the persistent drive path through the in-memory `EffectcraftSession::with_fake_transport()` — no `effectcraft-cli` spawn.
-- **Transport precedence (PR8):** CLI flag `--effectcraft-transport` > `EFFECTCRAFT_TRANSPORT` env var > default (`McpStdio`). The `effectcraft_mcp` Cargo feature flag has been removed; `EffectcraftSession::resolve_transport_override` / `resolve_transport_cli` is the single source of truth, and `resolve_transport()` delegates to `resolve_transport_override(None)`. Invalid `--effectcraft-transport` values on `debug compositor` fail immediately with exit code `1` before scripting/animator run, whereas an invalid `EFFECTCRAFT_TRANSPORT` env var logs a `tracing::warn!` and falls back to `McpStdio`. CI runs the single standard `cargo test --workspace`.
-- `Subprocess` (per-capability `effectcraft-cli` invocations): used only on explicit selection (`--effectcraft-transport subprocess` or `EFFECTCRAFT_TRANSPORT=subprocess`) or automatic fallback when persistent `connect`/spawn fails.
-- `McpStdio` / `BridgeTcp` (persistent): the runner connects the session, drives setup/import/timeline/keyframes/camera via `exec`/`batch`/`info`, calls `save(ecproj_path)` once, then `close()`. When `connect` fails (e.g. `effectcraft-cli` spawn error), `execute_preparation` logs a `tracing::warn!` and falls back to `Subprocess`.
-- `BridgeTcp` reads the bridge address from `EFFECTCRAFT_BRIDGE_ADDR` and the token from `EFFECTCRAFT_CONTROL_TOKEN` (or the token file), falling back to `McpStdio` when connect/handshake fails.
+- Resolves the runtime transport via `EffectcraftSession::resolve_transport(cli_value: Option<&str>)`: precedence CLI value > `EFFECTCRAFT_TRANSPORT` env var > default (`McpStdio`). The transport is `EffectcraftTransportConfig::McpStdio` (persistent headless JSON-RPC 2.0 over stdio; plan `d77e51ff` PR8) or `EffectcraftTransportConfig::Fake` (in-memory simulator — selectable via CLI/env, but only functional when the `fake` cargo feature is enabled; feature-off builds fail commands with an actionable `Validation` error).
+- **Transport precedence:** CLI flag `--effectcraft-transport` > `EFFECTCRAFT_TRANSPORT` env var > default (`McpStdio`). Invalid `--effectcraft-transport` values on `debug compositor` fail immediately with exit code `1` before scripting/animator run, whereas an invalid `EFFECTCRAFT_TRANSPORT` env var logs a `tracing::warn!` and falls back to `McpStdio`. CI runs the single standard `cargo test --workspace`.
+- `McpStdio` (persistent): the runner connects the session, drives setup/import/timeline/keyframes/camera via `exec`/`batch`/`info`, calls `save(ecproj_path)` once, then `close()`. When `connect` fails (e.g. `effectcraft-cli` spawn error), the run fails with an actionable `Io` error (shared install hint); there is no per-capability `Subprocess` fallback.
+- `Fake` (in-memory, test-only): `EffectcraftSession::with_fake_transport()` routes the persistent drive path through an in-memory `state` map — no `effectcraft-cli` spawn.
 
 #### Edge Cases
 
 - `exec`/`batch`/`info`/`save` before `connect` return `NotConnected` (mapped to a domain validation error).
-- Persistent transport connect failure logs a `tracing::warn!` and falls back to `Subprocess`; explicit `Subprocess` path never opens a session.
+- Persistent transport connect failure returns an actionable `Io` error (shared install hint); there is no `Subprocess` fallback.
 - `save` in persistent mode writes once at the end of `prepare_scene`.
 
 #### Technical Specification
@@ -316,7 +315,7 @@
 | ----------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------- |
 | Fake session, `comp.new` then `save`      | `exec`/`save` on `with_fake_transport()` | In-memory state is written as JSON to the target path.              |
 | Default session, `exec` before `connect`  | `exec`                                    | `NotConnected` domain error.                                        |
-| `Subprocess` transport (explicit/fallback)| runner `prepare_scene`                    | Per-capability protocols run; no session connect.                   |
+| `McpStdio` transport                      | runner `prepare_scene`                    | Session connect spawns `effectcraft-cli mcp`; per-capability protocols run over the session. |
 
 
 #### Metric
@@ -327,44 +326,36 @@
 | Persistent session save count | 1 per `prepare_scene` (persistent transports) |
 
 
-### FR-COMPOSITOR-EC-009: BridgeTcp Transport
+### FR-COMPOSITOR-EC-009: (Removed) BridgeTcp Transport
 
-**Description:** Selects an EffectCraft control service via TCP with HMAC-SHA256 challenge handshake. When the bridge is unreachable, the session falls back to MCP stdio with a `tracing::warn!` log line.
+**Description:** Removed: no TCP bridge transport exists in the current design. The only persistent transport is `EffectcraftTransportConfig::McpStdio`, connected via `EffectcraftSession::connect`.
 
 #### Business Logic
 
-- Accepts an optional `host:port` address; if absent or connection fails, the transport silently downgrades to `McpStdio` and logs a warning.
-- Token resolution precedence (highest to lowest): explicit caller token → `EFFECTCRAFT_CONTROL_TOKEN` env var → `~/.config/effectcraft/control/<port>.token` file (port parsed from the address).
-- On auth failure or connection refused, the warning message includes which token source was attempted last, so the user knows what to check.
+- No bridge address/token resolution remains (`EFFECTCRAFT_BRIDGE_ADDR` and `EFFECTCRAFT_CONTROL_TOKEN` are gone); the former bridge path always fell back to `McpStdio`.
+- `EffectcraftTransportConfig::Fake` is the only alternative selection (in-memory, feature-gated by the `fake` cargo feature).
 
 #### Edge Cases
 
-- Missing or empty address triggers immediate `McpStdio` fallback.
-- IPv6 bracketed addresses (`[::1]:PORT`) are not parsed; use plain `host:port` only.
-- When the bridge falls back to `McpStdio`, `connect_bridge` invokes `connect_mcp_stdio()` so subsequent `exec`/`info`/`save` calls run over the connected MCP stdio child (or, if `effectcraft-cli` cannot be spawned, `connect` returns an error and the runner falls back to `Subprocess`).
+- When the MCP stdio transport cannot be spawned (`effectcraft-cli` missing from PATH), `connect` returns an actionable `Io` error (shared install hint); there is no `Subprocess` fallback.
 
 #### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
 | Protocol | `ICompositorEffectcraftSessionProtocol` |
-| Method | `connect` (transport = `BridgeTcp`) |
-| Input | optional `host:port` string, optional caller-supplied token |
-| Output | `Result<(), CompositorDomainError>` — on bridge failure, returns `Ok(())` after downgrade |
+| Method | `connect` (transport = `McpStdio`) |
+| Input | `EffectcraftTransportConfig` |
+| Output | `Result<(), CompositorDomainError>` — spawn/connect failure maps to `CompositorDomainError::Io` |
 | EffectCraft Commands | none (transport-initialisation only) |
-| Error | `CompositorDomainError` (mapped from `EffectcraftError::Bridge` / `Json` / `Timeout`) |
-| Event | `tracing::warn!` on downgrade |
+| Error | `CompositorDomainError` (mapped from `EffectcraftError`) |
+| Event | none |
 
 #### Test
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|-----------------------|
-| Bridge available, valid token | `connect(BridgeTcp, "127.0.0.1:9877", some_token)` | Session transitions to `BridgeTcp` mode; subsequent commands use the TCP pipe. |
-| Bridge unavailable (connection refused) | `connect(BridgeTcp, "127.0.0.1:9877", some_token)` | Session falls back to `McpStdio`; `tracing::warn!` emitted; `exec/info/save` continue via MCP path. |
-| No address given | `connect(BridgeTcp, None, None)` | Immediate `McpStdio` fallback; no warning beyond "BridgeTcp requires addr". |
-| Invalid token (wrong HMAC) | `connect(BridgeTcp, "127.0.0.1:9877", wrong_token)` | Handshake returns `{"ok":false}`; session falls back to `McpStdio`; warning logs the handshake failure. |
-
----
+| `McpStdio` without `effectcraft-cli` on PATH | `connect(McpStdio)` | `CompositorDomainError::Io` with the shared install hint. |
 
 ### FR-COMPOSITOR-EC-010: Brush Mask Reveal
 
@@ -372,7 +363,7 @@
 
 #### Business Logic
 
-- Runs on the persistent `McpStdio`/`BridgeTcp`/`Fake` session path (`ICompositorEffectcraftMaskRevealProtocol::apply_mask_reveal_session`).
+- Runs on the persistent `McpStdio`/`Fake` session path (`ICompositorEffectcraftMaskRevealProtocol::apply_mask_reveal_session`).
 - Transforms all coordinates from PSD canvas space into the 1080×1920 EffectCraft composition using `fit_transform` (`offset_x + x * fit_scale`, `offset_y + y * fit_scale`).
 - Derives `sweep_axis` (`Horizontal` or `Vertical`) and non-zero `cross_axis_size` from the layer's bounds in `scripting-manifest.json` (or `motion_keyframes` span fallback).
 - The matte uses the brush's sweep envelope and the same active keyframe range as the overlay. Its semicircular tip sits inside the brush ring, ahead of its center. The offset is proportional to the brush diameter and is limited by the available clearance at the far edge so the matte still covers the full design.
@@ -402,7 +393,7 @@
 | Context | When Action | Then Observable Result |
 |---------|-------------|-----------------------|
 | `brush_keyframes` empty, `motion_keyframes` present | `build_mask_reveal_plan` / `apply_mask_reveal_session` runs | Plan succeeds; sweep grows along sweep axis with non-zero `cross_axis_size` and `fit_transform` applied. |
-| `Subprocess` or `Fake` persistent `prepare_scene` on `fixture-simple.psd` | `prepare_scene` runs | Mask reveal shapes and `alpha` track mattes are created for every brush-revealed layer. |
+| `Fake` persistent `prepare_scene` on `fixture-simple.psd` | `prepare_scene` runs | Mask reveal shapes and `alpha` track mattes are created for every brush-revealed layer. |
 | Empty `motion_keyframes` or `cross_axis_size <= 0` | `apply_mask_reveal_session` runs | `CompositorDomainError::Validation` returned. |
 
 ## Public Interface

@@ -23,6 +23,8 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+# why: self-dev-dependency re-enables the `fake` cargo feature for this
+# crate's integration tests even when the feature is off.
 psd-compositor = { path = ".", features = ["fake"] }
 psd-scripting.workspace = true
 psd-animator.workspace = true

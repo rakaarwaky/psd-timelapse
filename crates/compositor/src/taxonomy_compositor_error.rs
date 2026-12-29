@@ -1,9 +1,10 @@
 //! Domain error types for the Compositor feature.
 //!
-//! Mirrors `modules/compositor/src/taxonomy_compositor_error.py`. Each Python
-//! exception class maps to a newtype carrying a `psd_shared::ErrorMessage`,
-//! with `CompositorDomainError` as the unified enum — the same two-level shape
-//! as the `psd-animator` taxonomy.
+//! `CompositorDomainError` is the unified enum: it wraps the payload types
+//! (`CompositorError`, `RunReservationError`, `SceneAssemblyError`, and
+//! `EffectcraftError`) and converts them via `From`. `EffectcraftError` carries
+//! the EffectCraft transport/session failures and is mapped at the capability
+//! protocol boundary.
 
 use psd_shared::taxonomy_common_vo::ErrorMessage;
 use thiserror::Error;

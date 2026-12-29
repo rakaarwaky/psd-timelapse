@@ -6,6 +6,12 @@ rust-version.workspace = true
 license.workspace = true
 description = "PSD Timelapse CLI entrypoint: job, init, debug, help"
 
+# why: the compositor `fake` cargo feature must be enabled for standalone
+# `cargo test -p psd-cli` runs (the e2e tests select the in-memory Fake transport).
+
+[dev-dependencies]
+psd-compositor = { workspace = true, features = ["fake"] }
+
 [dependencies]
 psd-shared.workspace = true
 psd-job.workspace = true
