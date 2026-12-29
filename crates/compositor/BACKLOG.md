@@ -3,45 +3,65 @@
 FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES config: [lint_arwaky.config.yaml](../../lint_arwaky.config.yaml)
-Last Updated: 2026-12-25
+Last Updated: 2026-12-29
 
 ## Progress Overview
 
-`crates/compositor` (`psd-compositor`, L2) is an **EffectCraft-only capability adapter** for the System job pipeline; the legacy standalone rasterizer surface was removed in this PR. The live pipeline is `capabilities_compositor_runner::execute_preparation` → `drive_persistent_session` (setup / import / timeline / drag + brush keyframes / mask-reveal / camera / save) over `EffectcraftSession`, persisting the `.ecproj`. Downstream consumers (`crates/cli`, `crates/job`) call `CompositorRequestVO::prepare_scene` and read the `.ecproj`; `CompositorOperationVO` carries only `PrepareScene`, `SetProgressCallback`, `Cancel`, `GetActive`, and `GetStage`.
+`crates/compositor` (`psd-compositor`, L2) is an **EffectCraft-only capability adapter** for the System job pipeline: `capabilities_compositor_runner::execute_preparation` → `drive_persistent_session` (setup / import / timeline / drag + brush keyframes / mask-reveal / camera / save) over `EffectcraftSession`, persisting the `.ecproj`. Downstream consumers (`crates/cli`, `crates/job`) call `CompositorRequestVO::prepare_scene` and read the `.ecproj`; `CompositorOperationVO` carries only `PrepareScene`, `SetProgressCallback`, `Cancel`, `GetActive`, and `GetStage`.
 
 In Progress: None. Blocked: None.
 
 ## Backlog Status
 
-### FR-COMPOSITOR-004: Compositor Runner Capability
+### FR-COMPOSITOR-001: Drive the EffectCraft preparation session
 
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | `CompositorCapability` behind `ICompositorProtocol` drives the EffectCraft pipeline (`prepare_scene`, `cancel`); `iter_frames`/`build_frame` removed with the legacy rasterizer surface in this PR. `PROGRESS_REPORT_INTERVAL` remains in `taxonomy_compositor_constant.rs` (asserted by the smoke test). |
+| Done | `CapabilitiesCompositorEffectcraftSessionDrive` behind `ICompositorEffectcraftSessionDriveProtocol` drives setup, import, timeline, drag and brush keyframe phases over `EffectcraftSession`; covered by `tests/unit_compositor_session.rs`, `tests/unit_compositor_camera_brush.rs`, and `tests/unit_compositor_drag.rs`. |
 | In Progress | None |
 | Risk | None |
-| Updated | 2026-12-25 |
+| Updated | 2026-12-29 |
 
-### FR-COMPOSITOR-EC-006: EffectCraft Session (Persistent Transport)
-
-| Aspect | Detail |
-|--------|--------|
-| State | Done |
-| Done | `EffectcraftTransport::Fake` variant and `EffectcraftSession::with_fake_transport()` (plan `d77e51ff` PR4): in-memory state, `exec`/`batch`/`info`/`save`, unit tests (`tests/unit_compositor_fake_session.rs`). PR2 (`McpStdio`) and PR3 (`BridgeTcp`) transport backends merged. PR5 runner migration: `CompositorCapability` owns a `Mutex<EffectcraftSession>` (injected via `with_session`); `execute_preparation` drives setup/import/timeline/drag+brush keyframes/camera via `exec`/`info`/`save` (one save) then `close()`; `CompositorContainer` constructs the session and wires it (AES503). PR6: test suite migrated to `Fake` transport. PR7: `--effectcraft-transport` CLI flag + `EFFECTCRAFT_TRANSPORT` env var. PR8: `McpStdio` is now the default transport (`EffectcraftTransportConfig::default()`), the `effectcraft_mcp` Cargo feature flag has been removed, and `Subprocess` is used only on explicit selection (`--effectcraft-transport subprocess` / `EFFECTCRAFT_TRANSPORT=subprocess`) or automatic fallback when persistent `connect()` fails. |
-| In Progress | None |
-| Risk | Persistent path re-implements the Subprocess keyframe/import shapes inline (session has no ecproj-per-call); drift is bounded by the shared command ids and covered by `Fake` + `#[ignore]` CLI tests. |
-| Updated | 2026-12-20 |
-
-### FR-COMPOSITOR-EC-009: BridgeTcp Transport
+### FR-COMPOSITOR-002: Apply camera keyframes
 
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | Added `EffectcraftTransport::BridgeTcp` to `EffectcraftSession`: TCP connect + HMAC-SHA256 challenge handshake, JSON-lines protocol. On connect/handshake/auth failure falls back to `McpStdio` with `tracing::warn!`. Token precedence: caller → `EFFECTCRAFT_CONTROL_TOKEN` env → `~/.config/effectcraft/control/<port>.token` file. IPv6 bracketed addrs not parsed (`host:port` only). |
+| Done | `CapabilitiesCompositorEffectcraftCamera` behind `ICompositorEffectcraftCameraProtocol` creates the camera null and camera, applies position keyframes, and enforces the 3D whitelist; covered by `tests/unit_compositor_camera_brush.rs`. |
 | In Progress | None |
-| Risk | Fallback emits `tracing::warn!` and connects `McpStdio` (or falls back to `Subprocess` in the runner if `effectcraft-cli` spawn fails). |
-| Updated | 2026-12-20 |
+| Risk | None |
+| Updated | 2026-12-29 |
+
+### FR-COMPOSITOR-003: Manage the EffectCraft session
+
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | `EffectcraftSession` behind `ICompositorEffectcraftSessionProtocol` connects, executes/batches engine commands, reads project info, saves, and closes; transports are `mcp-stdio` (default) and `fake` only; `--effectcraft-transport` overrides `EFFECTCRAFT_TRANSPORT`; covered by `tests/unit_compositor_fake_session.rs`, `tests/unit_compositor_session.rs`, and `tests/unit_effectcraft_spawn.rs`. |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-12-29 |
+
+### FR-COMPOSITOR-004: Apply brush mask reveal
+
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | `CapabilitiesCompositorEffectcraftMaskReveal` behind `ICompositorEffectcraftMaskRevealProtocol` creates the rounded-rectangle capsule layer and alpha track matte for brush-revealed layers; covered by `tests/unit_compositor_mask_reveal.rs`. |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-12-29 |
+
+### FR-COMPOSITOR-005: Run the compositor pipeline
+
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | `CompositorCapability` behind `ICompositorProtocol` exposes `prepare_scene`, active/stage reporting, progress callback registration, and cancel; `CompositorOrchestrator` / `CompositorAggregate` wire the pipeline; `PROGRESS_REPORT_INTERVAL` remains in `taxonomy_compositor_constant.rs`; covered by `tests/unit_compositor.rs`, `tests/acceptance_compositor.rs`, and `tests/smoke_compositor.rs`. |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-12-29 |
 
 ## Reference
 
