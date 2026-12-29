@@ -1,4 +1,5 @@
-//! Acceptance tests verifying manifest JSON schema and fixture parity against Python `modules/scripting`.
+//! Acceptance tests verifying manifest JSON schema and fixture values against the
+//! scaled golden baseline (Python baseline divided by `TIMELINE_SPEED_FACTOR`).
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -7,6 +8,10 @@ use psd_scripting::{
     ScriptingAggregate, ScriptingContainer, ScriptingError, ScriptingManifest, ScriptingRequestVO,
 };
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
+
+fn approx(actual: f64, expected: f64) -> bool {
+    (actual - expected).abs() < 1e-9
+}
 
 fn fixture_vo(name: &str) -> PsdFilePathVO {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -32,7 +37,7 @@ fn run_fixture_raw(name: &str) -> (ScriptingManifest, String) {
 }
 
 #[test]
-fn acceptance_fixture_simple_matches_python_manifest_parity() {
+fn acceptance_fixture_simple_matches_scaled_manifest_baseline() {
     let (manifest, raw) = run_fixture_raw("fixture-simple.psd");
     assert!(
         manifest
@@ -42,9 +47,9 @@ fn acceptance_fixture_simple_matches_python_manifest_parity() {
         "expected psd_path ending in fixture-simple.psd, got {:?}",
         manifest.psd_path
     );
-    assert_eq!(manifest.total_frames, 351);
+    assert_eq!(manifest.total_frames, 176);
     assert_eq!(manifest.fps, 30.0);
-    assert_eq!(manifest.duration_seconds, 11.7);
+    assert!(approx(manifest.duration_seconds, 5.85));
     assert_eq!(manifest.layers.len(), 3);
 
     // Verify exact raw JSON key sets match Python's ScriptingManifest / LayerManifest schema.
@@ -104,15 +109,15 @@ fn acceptance_fixture_simple_matches_python_manifest_parity() {
     assert_eq!(layer.animation_type.as_str(), "none");
     assert_eq!(layer.motion, "");
     assert_eq!(layer.source_direction, "center");
-    assert_eq!(layer.visible_range, (0, 351));
-    assert_eq!(layer.duration, 11.7);
-    assert_eq!(layer.clip_duration, 0.0);
+    assert_eq!(layer.visible_range, (0, 176));
+    assert!(approx(layer.duration, 5.85));
+    assert!(approx(layer.clip_duration, 0.0));
     assert_eq!(layer.blend_mode, "normal");
     assert_eq!(layer.mask_texture_path, None);
 }
 
 #[test]
-fn acceptance_fixture_simple_layers_match_python_manifest_parity() {
+fn acceptance_fixture_simple_layers_match_scaled_manifest_baseline() {
     let (manifest, _) = run_fixture_raw("fixture-simple.psd");
     assert!(
         manifest
@@ -122,9 +127,9 @@ fn acceptance_fixture_simple_layers_match_python_manifest_parity() {
         "unexpected psd_path: {:?}",
         manifest.psd_path
     );
-    assert_eq!(manifest.total_frames, 351);
+    assert_eq!(manifest.total_frames, 176);
     assert_eq!(manifest.fps, 30.0);
-    assert_eq!(manifest.duration_seconds, 11.7);
+    assert!(approx(manifest.duration_seconds, 5.85));
     assert_eq!(manifest.layers.len(), 3);
 
     let expected = [
@@ -135,8 +140,8 @@ fn acceptance_fixture_simple_layers_match_python_manifest_parity() {
             "none",
             "",
             "center",
-            (0, 351),
-            11.7,
+            (0, 176),
+            5.85,
             0.0,
         ),
         (
@@ -146,9 +151,9 @@ fn acceptance_fixture_simple_layers_match_python_manifest_parity() {
             "brush",
             "vertical",
             "bottom",
-            (36, 126),
-            2.5,
-            0.5,
+            (18, 63),
+            1.25,
+            0.25,
         ),
         (
             "layer_3",
@@ -157,9 +162,9 @@ fn acceptance_fixture_simple_layers_match_python_manifest_parity() {
             "drag",
             "vertical",
             "top",
-            (156, 261),
-            3.0,
-            0.5,
+            (78, 130),
+            1.5,
+            0.25,
         ),
     ];
 
@@ -181,8 +186,8 @@ fn acceptance_fixture_simple_layers_match_python_manifest_parity() {
         assert_eq!(actual.motion, exp.4);
         assert_eq!(actual.source_direction, exp.5);
         assert_eq!(actual.visible_range, exp.6);
-        assert_eq!(actual.duration, exp.7);
-        assert_eq!(actual.clip_duration, exp.8);
+        assert!(approx(actual.duration, exp.7), "duration on {}", exp.1);
+        assert!(approx(actual.clip_duration, exp.8), "clip on {}", exp.1);
         assert_eq!(actual.blend_mode, "normal");
         assert!(actual.visible);
         assert_eq!(actual.mask_texture_path, None);
@@ -190,7 +195,7 @@ fn acceptance_fixture_simple_layers_match_python_manifest_parity() {
 }
 
 #[test]
-fn acceptance_fixture_complex_matches_python_manifest_parity() {
+fn acceptance_fixture_complex_matches_scaled_manifest_baseline() {
     let (manifest, _) = run_fixture_raw("fixture-complex.psd");
     assert!(
         manifest
@@ -200,9 +205,9 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
         "unexpected psd_path: {:?}",
         manifest.psd_path
     );
-    assert_eq!(manifest.total_frames, 1611);
+    assert_eq!(manifest.total_frames, 806);
     assert_eq!(manifest.fps, 30.0);
-    assert_eq!(manifest.duration_seconds, 53.7);
+    assert!(approx(manifest.duration_seconds, 26.85));
     assert_eq!(manifest.layers.len(), 19);
 
     #[allow(clippy::type_complexity)]
@@ -226,8 +231,8 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "none",
             "",
             "center",
-            (0, 1611),
-            53.7,
+            (0, 806),
+            26.85,
             0.0,
             "normal",
             None,
@@ -239,9 +244,9 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "brush",
             "vertical",
             "bottom",
-            (36, 126),
-            2.5,
-            0.5,
+            (18, 63),
+            1.25,
+            0.25,
             "normal",
             None,
         ),
@@ -252,9 +257,9 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "brush",
             "vertical",
             "top",
-            (156, 246),
-            2.5,
-            0.5,
+            (78, 123),
+            1.25,
+            0.25,
             "normal",
             None,
         ),
@@ -265,9 +270,9 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "brush",
             "horizontal",
             "left",
-            (276, 366),
-            2.5,
-            0.5,
+            (138, 183),
+            1.25,
+            0.25,
             "normal",
             None,
         ),
@@ -278,9 +283,9 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "drag",
             "vertical",
             "bottom",
-            (396, 501),
-            3.0,
-            0.5,
+            (198, 250),
+            1.5,
+            0.25,
             "normal",
             None,
         ),
@@ -291,9 +296,9 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "brush",
             "horizontal",
             "right",
-            (531, 621),
-            2.5,
-            0.5,
+            (266, 310),
+            1.25,
+            0.25,
             "normal",
             None,
         ),
@@ -304,9 +309,9 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "brush",
             "horizontal",
             "left",
-            (651, 741),
-            2.5,
-            0.5,
+            (326, 370),
+            1.25,
+            0.25,
             "normal",
             None,
         ),
@@ -317,9 +322,9 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "drag",
             "vertical",
             "top",
-            (771, 876),
-            3.0,
-            0.5,
+            (386, 438),
+            1.5,
+            0.25,
             "normal",
             None,
         ),
@@ -330,9 +335,9 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "drag",
             "vertical",
             "bottom",
-            (906, 1011),
-            3.0,
-            0.5,
+            (453, 506),
+            1.5,
+            0.25,
             "normal",
             None,
         ),
@@ -343,9 +348,9 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "drag",
             "vertical",
             "top",
-            (1041, 1146),
-            3.0,
-            0.5,
+            (520, 573),
+            1.5,
+            0.25,
             "normal",
             None,
         ),
@@ -356,9 +361,9 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "drag",
             "vertical",
             "bottom",
-            (1176, 1281),
-            3.0,
-            0.5,
+            (588, 640),
+            1.5,
+            0.25,
             "normal",
             None,
         ),
@@ -369,9 +374,9 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "brush",
             "horizontal",
             "right",
-            (1311, 1401),
-            2.5,
-            0.5,
+            (656, 700),
+            1.25,
+            0.25,
             "normal",
             None,
         ),
@@ -382,9 +387,9 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "brush",
             "horizontal",
             "left",
-            (1431, 1521),
-            2.5,
-            0.5,
+            (716, 760),
+            1.25,
+            0.25,
             "normal",
             None,
         ),
@@ -395,8 +400,8 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "none",
             "",
             "center",
-            (0, 1611),
-            53.7,
+            (0, 806),
+            26.85,
             0.0,
             "overlay",
             None,
@@ -408,8 +413,8 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "none",
             "",
             "center",
-            (0, 1611),
-            53.7,
+            (0, 806),
+            26.85,
             0.0,
             "multiply",
             None,
@@ -421,8 +426,8 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "none",
             "",
             "center",
-            (0, 1611),
-            53.7,
+            (0, 806),
+            26.85,
             0.0,
             "color_burn",
             None,
@@ -434,8 +439,8 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "none",
             "",
             "center",
-            (0, 1611),
-            53.7,
+            (0, 806),
+            26.85,
             0.0,
             "multiply",
             None,
@@ -447,8 +452,8 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "none",
             "",
             "center",
-            (0, 1611),
-            53.7,
+            (0, 806),
+            26.85,
             0.0,
             "screen",
             None,
@@ -460,8 +465,8 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
             "none",
             "",
             "center",
-            (0, 1611),
-            53.7,
+            (0, 806),
+            26.85,
             0.0,
             "normal",
             None,
@@ -492,8 +497,8 @@ fn acceptance_fixture_complex_matches_python_manifest_parity() {
         assert_eq!(actual.motion, exp.4, "motion on {}", exp.1);
         assert_eq!(actual.source_direction, exp.5, "dir on {}", exp.1);
         assert_eq!(actual.visible_range, exp.6, "range on {}", exp.1);
-        assert_eq!(actual.duration, exp.7, "duration on {}", exp.1);
-        assert_eq!(actual.clip_duration, exp.8, "clip on {}", exp.1);
+        assert!(approx(actual.duration, exp.7), "duration on {}", exp.1);
+        assert!(approx(actual.clip_duration, exp.8), "clip on {}", exp.1);
         assert_eq!(actual.blend_mode, exp.9, "blend on {}", exp.1);
         assert_eq!(
             actual.mask_texture_path.as_deref(),

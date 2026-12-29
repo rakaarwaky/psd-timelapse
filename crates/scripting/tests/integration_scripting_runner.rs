@@ -5,8 +5,9 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use psd_scripting::{
-    CapabilitiesLayerClassifier, CapabilitiesManifestWriter, CapabilitiesTimelineCalculator,
-    ILayerClassifierProtocol, IManifestWriterProtocol, ITimelineCalculatorProtocol,
+    CLIP_MASK_DURATION_SECONDS, CapabilitiesLayerClassifier, CapabilitiesManifestWriter,
+    CapabilitiesTimelineCalculator, DRAG_DURATION, ILayerClassifierProtocol,
+    IManifestWriterProtocol, INTRO_DURATION, INTRO_ZOOM_DURATION, ITimelineCalculatorProtocol,
     LayerClassificationVO, LayerId, LayerVO, ManifestContextVO, MotionAxis, RevealStyleVO,
     ScriptingAggregate, ScriptingContainer, ScriptingError, ScriptingManifest,
     ScriptingOperationVO, ScriptingRequestVO, SourceDirection, StageProgressCallback,
@@ -321,10 +322,22 @@ fn integration_generate_timeline_sorts_out_of_order_zlayers_and_clamps_negative_
     assert_eq!(actions[0].layer_id, "l_bg");
     assert_eq!(actions[1].layer_id, "l_mid");
     assert_eq!(actions[2].layer_id, "l_top");
-    // With Drag: l_bg(start=1.2, dur=3.0+0.5), l_mid(start=4.7, dur=3.0+0.5), l_top(start=8.2, dur=0.0)
-    assert!((actions[0].start_time - 1.2).abs() < 1e-9, "l_bg start");
-    assert!((actions[1].start_time - 4.7).abs() < 1e-9, "l_mid start");
-    assert!((actions[2].start_time - 8.2).abs() < 1e-9, "l_top start");
+    // With Drag and a negative hold_after_reveal clamped to 0.0: each reveal advances
+    // by DRAG_DURATION + CLIP_MASK_DURATION_SECONDS after the intro beat.
+    let first_start = INTRO_DURATION + INTRO_ZOOM_DURATION;
+    let step = DRAG_DURATION + CLIP_MASK_DURATION_SECONDS;
+    assert!(
+        (actions[0].start_time - first_start).abs() < 1e-9,
+        "l_bg start"
+    );
+    assert!(
+        (actions[1].start_time - (first_start + step)).abs() < 1e-9,
+        "l_mid start"
+    );
+    assert!(
+        (actions[2].start_time - (first_start + 2.0 * step)).abs() < 1e-9,
+        "l_top start"
+    );
 }
 
 #[test]
