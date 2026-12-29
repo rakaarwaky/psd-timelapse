@@ -1,420 +1,328 @@
 # FRD — PSD Timelapse Compositor
 
-**Architecture:** this crate follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [lint_arwaky.config.yaml](../../lint_arwaky.config.yaml) lists the checks enforced with `lint-arwaky-cli`.
-
 ## Feature Overview
 
-`psd-compositor`reads the scripting, brush, drag, camera, manifests produced upstream and converts one extracted PSD document into an EffectCraft composition. It creates a vertical 1080×1920 composition, imports the PSD  with layer-size mapping, shifts layers on the timeline, applies all keyframes from the animator manifest (opacity, position, rotation, scale), imports reusable cursor and brush overlay assets, applies their keyframes, and creates a 3D camera with zoom and follow-track keyframes. Every step runs through the EffectCraft CLI commands and saves into a single `.ecproj` that `effectcraft-cli render` consumes.
+```text
+job pipeline → compositor aggregate entry
+                 → compositor pipeline (run reservation, stage, progress, cancel)
+                   → session drive (setup, import, timeline, keyframes)
+                     → EffectCraft session (transport)
+                     → brush mask reveal
+                     → camera keyframes
+                   → prepared scene description (.ecproj + manifest paths)
+```
+
+The **Compositor** feature sits between the upstream scripting and animator features and the EffectCraft engine, and turns one extracted PSD document into a saved `.ecproj` composition plus a run-static scene description consumed by the downstream render step.
 
 ## Functional Requirements
 
-### FR-COMPOSITOR-EC-001: Setup 
+### FR-COMPOSITOR-001: Drive the EffectCraft preparation session
 
-**Description:** Creates a new EffectCraft project (`.ecproj`) and a vertical 1080×1920 composition with the frame rate, total duration, and work area from the manifests.
-
-#### Business Logic
-
-- Creates or opens a `.ecproj` at the path supplied by the run planner.
-- Creates a composition named `PSD Timelapse <psd-stem>` at 1080×1920 (9:16 vertical).
-- Reads `fps`, `total_frames`, and `total_duration` from the scripting and animator manifests.
-- Sets motion blur quality to Best and enables 3D transforms on the composition.
-- Makes the composition active before any layer import or keyframe operation.
-
-#### Edge Cases
-
-- A missing output directory is created.
-- An existing `.ecproj` at the target path is opened and its previous composition replaced.
-- `fps` of 0 or a negative total duration returns a domain error naming the manifest value.
-
-#### Technical Specification
-
-
-| Aspect               | Detail                                                                                  |
-| -------------------- | --------------------------------------------------------------------------------------- |
-| Protocol             | `ICompositorSetupProtocol`                                                              |
-| Method               | `create_effectcraft_comp`                                                               |
-| Input                | `.ecproj` path, frame rate, total duration (seconds), source PSD path.                  |
-| Output               | `.ecproj` path on disk; the active composition is recovered by later capabilities.      |
-| EffectCraft Commands | `file.newProject`, `comp.new`, `comp.settings`, `comp.open`                             |
-| Error                | `CompositorDomainError` naming the validation failure or the EffectCraft CLI exit code. |
-| Event                | None                                                                                    |
-
-
-#### Test
-
-
-| Context                                         | When Action                    | Then Observable Result                                      |
-| ----------------------------------------------- | ------------------------------ | ----------------------------------------------------------- |
-| Manifest with fps 30 and total\_duration 10.2 s | `create_effectcraft_comp` runs | `.ecproj` exists; active comp is 1080×1920, 30 fps, 10.2 s. |
-| Output directory missing                        | `create_effectcraft_comp` runs | Directory is created and `.ecproj` is written.              |
-| fps is 0                                        | `create_effectcraft_comp` runs | Domain error; no file is written.                           |
-
-
-#### Metric
-
-
-| Target Metric                | Value |
-| ---------------------------- | ----- |
-| Setup Success Rate           | 100%  |
-| CLI Invocation Latency (p95) | < 5 s |
-
-
----
-
-### FR-COMPOSITOR-EC-002: Importer 
-
-**Description:** Wraps the EffectCraft `file.import` command to bring a PSD, video, still image, cursor overlay, or brush overlay into the active composition as layers with auto layer sizes, then enables 3D transforms and motion blur on every imported layer.
+**Description:** The feature shall drive the full EffectCraft preparation pipeline for one run over an already-connected session: create the project and vertical composition, import the PSD layers and overlay assets, bind them into the main composition, apply per-layer timing, apply drag and brush keyframes (including brush mask reveal), apply camera keyframes, enforce the 3D-layer whitelist, persist the project once, and close the session. Each phase shall be interruptible at a safe sequential boundary when the caller requests cancellation.
 
 #### Business Logic
 
-- Accepts any media type supported by EffectCraft's importer: PSD, video, PNG, JPEG, TIFF, EXR, TGA, GIF, WAV, AIFF.
-- Uses `importAs: compositionLayerSizes` so each PSD layer becomes a composition layer and preserves layer order, blend mode, and opacity.
-- Enables 3D transforms and motion blur on all imported layers.
-- Reusable cursor and brush overlays are imported once as footage and remain available across keyframes.
-- Produces a `HashMap<manifest layer ID, EffectCraft item ID>` for downstream capabilities.
+- The preparation phase shall create a new EffectCraft project and a 1080×1920 (9:16 vertical) composition named `PSD Timelapse <psd-stem>`, using the frame rate and total duration from the scripting manifest; the composition shall use 16 motion-blur samples, the `advanced3D` renderer, and motion blur enabled, and shall be opened as the active composition before any layer operation.
+- The PSD shall be imported with `file.import` using `importAs: compositionLayerSizes` and `addToComp: false`; the imported composition shall be opened, its layer names and image items enumerated, and the fit transform derived from the imported composition dimensions (falling back to the scripting manifest canvas, then 1080×1920) onto the 1080×1920 composition.
+- Every imported image item shall be added to the main composition in reverse layer order so the top-most PSD layer lands on top; each added layer shall receive 3D transforms and motion blur, be renamed to the cleaned layer name, restore its anchor and position fitted into composition space, and receive any non-`Normal` blend mode declared in the scripting manifest.
+- A layer mapping from manifest layer identifiers (and display names) to EffectCraft layer identifiers shall be built during binding and reused by the timing and keyframe phases.
+- Per-layer timing shall set each layer's in-point to `visible_range[0] / fps` and its out-point to the composition duration so revealed layers remain visible until the composition ends; static layers without animator entries shall have in-point 0 and out-point equal to the total duration.
+- The drag manifest shall be applied before the brush manifest; brush and drag keyframe times shall be clamped to each layer's active range `[in, out]`, and cursor position keys shall share the dragged layer's clamped times while cursor opacity uses the original drag windows; the Main Camera spans the full composition.
+- Keyframe application shall enable animation on each property before the first key (`prop.toggleAnimation`, then `prop.addKey` per key at `frame / fps`).
+- Keyframe interpolation shall default to linear and shall use ease-in-out when the manifest declares silk easing.
+- Property mapping: opacity keys map to `opacity`; position keys map to `transform/position/X` and `transform/position/Y`; rotation keys map to `transform/rotation`; brush progress maps to an opacity ramp 0→100 on the brush overlay layer; drag keys map to position keys from start to target on the drag layer.
+- Reusable cursor and brush overlays shall be imported once (per FR-COMPOSITOR-003) and stay available across all keyframes.
+- The camera manifest shall be applied by the camera capability (FR-COMPOSITOR-002), then every name in the camera manifest's `three_d_layers` whitelist shall receive 3D and motion-blur switches via `layer.setSwitch`.
+- The project shall be saved once at the end of preparation and the session shall be closed; a failure in any phase shall close the session before propagating the error.
 
 #### Edge Cases
 
-- An unsupported file returns a domain error carrying the EffectCraft CLI message.
-- An import with 0 layers returns an error noting the PSD has no visible content layers.
-- `addToComp: true` is used when a comp is active; `newComp: true` is used otherwise.
-
-#### Technical Specification
-
-
-| Aspect               | Detail                                                                      |
-| -------------------- | --------------------------------------------------------------------------- |
-| Protocol             | `ICompositorEffectcraftImporterProtocol`                                    |
-| Method               | `import_media`                                                              |
-| Input                | Media file path, import mode (PSD layers or footage), optional `addToComp`. |
-| Output               | EffectCraft item IDs and the layer-ID mapping.                              |
-| EffectCraft Commands | `file.import`                                                               |
-| Error                | `CompositorDomainError` naming the import failure.                          |
-| Event                | None                                                                        |
-
-
-#### Test
-
-
-| Context                        | When Action         | Then Observable Result                                |
-| ------------------------------ | ------------------- | ----------------------------------------------------- |
-| PSD with 5 visible layers      | `import_media` runs | 5 items returned; mapping has 5 entries.              |
-| Unsupported extension          | `import_media` runs | Domain error with the EffectCraft message.            |
-| Cursor PNG imported as footage | `import_media` runs | One footage item returned, reusable across keyframes. |
-
-
-#### Metric
-
-
-| Target Metric                 | Value               |
-| ----------------------------- | ------------------- |
-| PSD Layer Import Success Rate | 100% for valid PSDs |
-| Import Latency (p95)          | < 10 s              |
-
-
----
-
-### FR-COMPOSITOR-EC-003: Timeline 
-
-**Description:** Shifts layers on the EffectCraft timeline so each layer appears at the frame its animation begins and stays visible until the composition ends (or the manifest says otherwise).
-
-#### Business Logic
-
-- For each animated layer, sets `in` to `action.start_time` and `out` to `action.start_time + action.duration + action.clip_duration`, or `total_duration` when the layer stays visible.
-- Static layers (reveal style `None`) get `in: 0`, `out: total_duration`.
-- Brush-reveal layers start at the brush start frame.
-- Drag-reveal layers start at the drag start frame.
-- Preserves the layer order from the scripting manifest.
-- Reusable cursor and brush overlays appear on their declared start frames and stay visible through the brush/drag action duration.
-
-#### Edge Cases
-
-- A start time past `total_duration` clamps to `total_duration` with a warning.
-- A manifest layer ID missing from the import mapping returns a domain error naming the ID.
-
-#### Technical Specification
-
-
-| Aspect               | Detail                                                    |
-| -------------------- | --------------------------------------------------------- |
-| Protocol             | `ICompositorEffectcraftTimelineProtocol`                  |
-| Method               | `apply_timeline`                                          |
-| Input                | Layer mapping, animator manifest actions, total duration. |
-| Output               | Updated `.ecproj` with all layer `in`/`out` times.        |
-| EffectCraft Commands | `layer.setSwitch`, `comp.setSwitch`                       |
-| Error                | `CompositorDomainError` naming the layer or timing issue. |
-| Event                | None                                                      |
-
-
-#### Test
-
-
-| Context                                          | When Action           | Then Observable Result                                  |
-| ------------------------------------------------ | --------------------- | ------------------------------------------------------- |
-| Drag action starting at frame 30 (1 s at 30 fps) | `apply_timeline` runs | Layer `in` is 1.0 s; `out` is at least total\_duration. |
-| Layer with no animator entry                     | `apply_timeline` runs | Layer `in: 0`, `out: total_duration`.                   |
-| Manifest layer ID missing from mapping           | `apply_timeline` runs | Domain error naming the missing ID.                     |
-
-
-#### Metric
-
-
-| Target Metric                     | Value            |
-| --------------------------------- | ---------------- |
-| Timeline Application Success Rate | 100%             |
-| Layer Timing Accuracy             | < 1 frame offset |
-
-
----
-
-### FR-COMPOSITOR-EC-004: Keyframe 
-
-**Description:** Applies all animator keyframes to the target EffectCraft layers: opacity, position X/Y, rotation, and scale keyframes, plus brush and drag keyframes.
-
-#### Business Logic
-
-- `prop.toggleAnimation` is called before the first key on each property.
-- `prop.addKey` is called for each keyframe at `frame_index / fps`.
-- Brush and drag layer keyframe times are clamped to the layer's active
-  range `[in_sec, out_sec]` (the same values the `layer.timing` call
-  uses). Cursor position keys share the dragged layer's clamped times. Cursor
-  opacity uses the original drag windows. The Main Camera spans the full comp.
-- Interpolation defaults to linear and uses ease-in-out when the manifest declares silk easing.
-- Opacity keys go to `opacity`; position keys go to `transform/position/X` and `transform/position/Y`; rotation keys to `transform/rotation`.
-- Brush keyframes map to opacity ramps (progress → opacity 0→100) on the brush overlay layer.
-- Drag keyframes map to position keys from start to target on the drag layer.
-
-#### Edge Cases
-
-- Keyframe times past `total_duration` are clamped with a warning.
-- A property that does not exist on a 2D layer enables 3D first, then adds the key.
-- Layers without manifest keyframes stay static.
-
-#### Technical Specification
-
-
-| Aspect               | Detail                                                                   |
-| -------------------- | ------------------------------------------------------------------------ |
-| Protocol             | `ICompositorEffectcraftKeyframeProtocol`                                 |
-| Method               | `apply_keyframes`                                                        |
-| Input                | Layer mapping, animator keyframe list, fps, total duration.              |
-| Output               | Updated `.ecproj` with all keyframes applied.                            |
-| EffectCraft Commands | `prop.toggleAnimation`, `prop.addKey`, `keys.move`, `keys.interpolation` |
-| Error                | `CompositorDomainError` naming the keyframe that failed.                 |
-| Event                | None                                                                     |
-
-
-#### Test
-
-
-| Context                                           | When Action            | Then Observable Result                                 |
-| ------------------------------------------------- | ---------------------- | ------------------------------------------------------ |
-| Opacity keys at frames 10 (0.33 s) and 30 (1.0 s) | `apply_keyframes` runs | Two opacity keys exist at those times.                 |
-| X position 0→100 px over 30 frames                | `apply_keyframes` runs | Two X keys at 0 s and 1.0 s with linear interpolation. |
-| Brush progress 0.0→1.0 over 20 frames             | `apply_keyframes` runs | Opacity ramps 0→100 across the window.                 |
-| Rotation key on a 2D layer                        | `apply_keyframes` runs | 3D is enabled and the rotation key is applied.         |
-
-
-#### Metric
-
-
-| Target Metric                     | Value            |
-| --------------------------------- | ---------------- |
-| Keyframe Application Success Rate | 100%             |
-| Keyframe Time Accuracy            | < 1 frame offset |
-
-
----
-
-### FR-COMPOSITOR-EC-005: Camera 
-
-**Description:** Creates a 3D null object and a 3D camera in the active composition, links the camera to the null via `layer.setParent`, and applies camera keyframes from the camera manifest over the persistent EffectCraft session, via the `ICompositorEffectcraftCameraProtocol` capability (`capabilities_compositor_camera`), constructed and exposed by the composition root: each `camera_keyframes` entry carries only `position` `{x,y,z}`, applied to the null's `transform/position`.
-
-#### Business Logic
-
-- Creates the null layer (`layer.newNull` with name `Camera Null`) and the `Main Camera` layer (`layer.newCamera` with the 50mm `preset` param) when the manifest has camera keyframes, then links the camera to the null with `layer.setParent`, and enables the `threeD` switch on both the null and the camera via the shared `utility_effectcraft_three_d_camera` switch-on logic (the only place a threeD switch may be set).
-- Sets the camera zoom to 3000 pixels, twice the 50mm preset value of 1500 pixels, for a 2× close-up throughout the video.
-- Sets the Main Camera's in-point one frame before frame 0 so motion-blur samples at the start use the same camera throughout the shutter interval.
-- Maps each `camera_keyframes` entry (key times in seconds, `frame / fps`):
-  - `position` `{x,y,z}` → `transform/position` `[COMP_CENTER_X+x, COMP_CENTER_Y+y, z]` (comp 1080×1920 center; z passes through as written in the manifest).
-  - The manifest supplies position keys. Camera zoom is set once, and point of interest and orientation are left at the camera defaults.
-- A malformed camera manifest (unreadable file, broken JSON, or missing `camera_keyframes` array) logs a warning and skips camera keyframes instead of failing the run.
-- Creates no keyframes when the manifest is missing or has no `camera_keyframes`.
-
-#### Edge Cases
-
-- A missing or empty camera manifest is a no-op.
-- A `three_d_layers` entry that matches no layer in the session-drive `layer_mapping` (DF-001b guard) is counted, and a `tracing::warn!` names every missing entry plus the resolved/total counts so the mismatch is visible instead of a silent no-op. Brush-reveal capsule shape names (`BrushReveal_{layer_id}`) are bound into the drive's `layer_mapping` after mask-reveal creation so the animator's authoritative list resolves end-to-end. Capsule shape layers already carry threeD + motionBlur switches from `apply_mask_reveal_session`; if their names appear in `three_d_layers`, the guard re-issues the same `layer.setSwitch` calls — idempotent on the engine, but the duplicated execs are intentional (the authoritative list is the source of truth, not a dedup filter). Non-string entries in the `three_d_layers` array are dropped silently by the manifest reader before the guard ever sees them; the guard's resolved/total counts therefore only reflect string-valued entries.
-
-#### Technical Specification
-
-
-| Aspect               | Detail                                                                  |
-| -------------------- | ----------------------------------------------------------------------- |
-| Capability           | `capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera` implementing `ICompositorEffectcraftCameraProtocol` (protocol seam; wired in `CompositorContainer`, injected into the session-drive capability). |
-| Input                | Persistent session, camera-manifest.json path, fps.                    |
-| Output               | Updated session with the `Camera Null` layer, the `Main Camera` layer (linked to the null), and the null's position keyframes. Returns the number of keyframes applied (one per entry carrying a `position`). |
-| EffectCraft Commands | `layer.newNull`, `layer.newCamera`, `layer.timing`, `layer.setParent`, `layer.setSwitch` (threeD on null + camera), `prop.set`, `prop.addKey` |
-| Error                | `CompositorDomainError::Validation` when `layer.newNull`/`layer.newCamera` returns no layer id; malformed manifests warn and skip instead of failing. |
-| Event                | `tracing::warn!` on malformed manifest.            |
-
-
-#### Test
-
-
-| Context                                | When Action         | Then Observable Result                                   |
-| -------------------------------------- | ------------------- | -------------------------------------------------------- |
-| A `position` entry at frame N         | `apply_camera_keyframes_from_manifest_session` runs | A null layer (`Camera Null`) gets a `transform/position` key carrying `[COMP_CENTER_X+x, COMP_CENTER_Y+y, z]` at N/fps. |
-| A legacy entry (no `position`)        | `apply_camera_keyframes_from_manifest_session` runs | No keyframe is added for that entry.  |
-| Malformed camera manifest (broken JSON, missing `camera_keyframes`) | `apply_camera_keyframes_from_manifest_session` runs | A warning is logged and camera keyframes are skipped; the run continues. |
-
-
-#### Metric
-
-
-| Target Metric                | Value                                |
-| ---------------------------- | ------------------------------------ |
-| Camera Keyframe Success Rate | 100%                                 |
-| Camera Motion Smoothness     | 100% (no duplicated or skipped keys) |
-
-
-### FR-COMPOSITOR-EC-006: EffectCraft Session 
-
-**Description:** Owns a persistent EffectCraft transport session for one compositor run so setup/import/timeline/keyframe/camera steps execute over a connected session and the project is saved once at the end.
-
-#### Business Logic
-
-- Resolves the runtime transport from `EFFECTCRAFT_TRANSPORT` (`subprocess` | `mcp-stdio` | `bridge-tcp` | `fake`); default is `mcp-stdio` (`McpStdio`, persistent headless JSON-RPC 2.0 over stdio; plan `d77e51ff` PR8). `fake` (test-only, plan `d77e51ff` PR6/PR7) resolves to `EffectcraftTransportConfig::Fake`, which routes the persistent drive path through the in-memory `EffectcraftSession::with_fake_transport()` — no `effectcraft-cli` spawn.
-- **Transport precedence (PR8):** CLI flag `--effectcraft-transport` > `EFFECTCRAFT_TRANSPORT` env var > default (`McpStdio`). The `effectcraft_mcp` Cargo feature flag has been removed; `EffectcraftSession::resolve_transport_override` / `resolve_transport_cli` is the single source of truth, and `resolve_transport()` delegates to `resolve_transport_override(None)`. Invalid `--effectcraft-transport` values on `debug compositor` fail immediately with exit code `1` before scripting/animator run, whereas an invalid `EFFECTCRAFT_TRANSPORT` env var logs a `tracing::warn!` and falls back to `McpStdio`. CI runs the single standard `cargo test --workspace`.
-- `Subprocess` (per-capability `effectcraft-cli` invocations): used only on explicit selection (`--effectcraft-transport subprocess` or `EFFECTCRAFT_TRANSPORT=subprocess`) or automatic fallback when persistent `connect`/spawn fails.
-- `McpStdio` / `BridgeTcp` (persistent): the runner connects the session, drives setup/import/timeline/keyframes/camera via `exec`/`batch`/`info`, calls `save(ecproj_path)` once, then `close()`. When `connect` fails (e.g. `effectcraft-cli` spawn error), `execute_preparation` logs a `tracing::warn!` and falls back to `Subprocess`.
-- `BridgeTcp` reads the bridge address from `EFFECTCRAFT_BRIDGE_ADDR` and the token from `EFFECTCRAFT_CONTROL_TOKEN` (or the token file), falling back to `McpStdio` when connect/handshake fails.
-
-#### Edge Cases
-
-- `exec`/`batch`/`info`/`save` before `connect` return `NotConnected` (mapped to a domain validation error).
-- Persistent transport connect failure logs a `tracing::warn!` and falls back to `Subprocess`; explicit `Subprocess` path never opens a session.
-- `save` in persistent mode writes once at the end of `prepare_scene`.
-
-#### Technical Specification
-
-
-| Aspect    | Detail                                                                                       |
-| --------- | -------------------------------------------------------------------------------------------- |
-| Protocol  | `ICompositorEffectcraftSessionProtocol`                                                      |
-| Method    | `connect`, `exec`, `batch`, `info`, `save`, `close`                                          |
-| Input     | `EffectcraftTransportConfig`, optional bridge addr/token, command id + params, `.ecproj` path |
-| Output    | command result `Value`, project-info `Value`, or persisted `.ecproj`                         |
-| Error     | `CompositorDomainError` (mapped from `EffectcraftError`)                                     |
-| Event     | None                                                                                         |
-
-
-#### Test
-
-
-| Context                                   | When Action                               | Then Observable Result                                              |
-| ----------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------- |
-| Fake session, `comp.new` then `save`      | `exec`/`save` on `with_fake_transport()` | In-memory state is written as JSON to the target path.              |
-| Default session, `exec` before `connect`  | `exec`                                    | `NotConnected` domain error.                                        |
-| `Subprocess` transport (explicit/fallback)| runner `prepare_scene`                    | Per-capability protocols run; no session connect.                   |
-
-
-#### Metric
-
-
-| Target Metric                 | Value                                        |
-| ----------------------------- | -------------------------------------------- |
-| Persistent session save count | 1 per `prepare_scene` (persistent transports) |
-
-
-### FR-COMPOSITOR-EC-009: BridgeTcp Transport
-
-**Description:** Selects an EffectCraft control service via TCP with HMAC-SHA256 challenge handshake. When the bridge is unreachable, the session falls back to MCP stdio with a `tracing::warn!` log line.
-
-#### Business Logic
-
-- Accepts an optional `host:port` address; if absent or connection fails, the transport silently downgrades to `McpStdio` and logs a warning.
-- Token resolution precedence (highest to lowest): explicit caller token → `EFFECTCRAFT_CONTROL_TOKEN` env var → `~/.config/effectcraft/control/<port>.token` file (port parsed from the address).
-- On auth failure or connection refused, the warning message includes which token source was attempted last, so the user knows what to check.
-
-#### Edge Cases
-
-- Missing or empty address triggers immediate `McpStdio` fallback.
-- IPv6 bracketed addresses (`[::1]:PORT`) are not parsed; use plain `host:port` only.
-- When the bridge falls back to `McpStdio`, `connect_bridge` invokes `connect_mcp_stdio()` so subsequent `exec`/`info`/`save` calls run over the connected MCP stdio child (or, if `effectcraft-cli` cannot be spawned, `connect` returns an error and the runner falls back to `Subprocess`).
+- An import that returns no composition identifier or no active-composition layer list shall return a validation error naming the missing EffectCraft response field.
+- A manifest layer identifier that cannot be matched to an imported layer shall be skipped for timing and keyframes rather than failing the run.
+- A `three_d_layers` entry that matches no layer shall be counted, and a warning naming every missing entry plus the resolved/total counts shall be logged instead of failing the run.
+- Brush-reveal capsule shape names (`BrushReveal_{layer_id}`) shall be bound into the layer mapping after mask-reveal creation; if such a capsule name appears in `three_d_layers`, the switches shall be re-issued idempotently.
+- Non-string entries in the `three_d_layers` array shall be dropped by the manifest reader before the whitelist is enforced.
+- The temporary imported PSD composition shall be closed after import, before binding; a failed close shall log a warning and continue with the main composition active.
+- A cancellation request observed between phases shall stop the run with a pipeline-cancelled error.
 
 #### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `ICompositorEffectcraftSessionProtocol` |
-| Method | `connect` (transport = `BridgeTcp`) |
-| Input | optional `host:port` string, optional caller-supplied token |
-| Output | `Result<(), CompositorDomainError>` — on bridge failure, returns `Ok(())` after downgrade |
-| EffectCraft Commands | none (transport-initialisation only) |
-| Error | `CompositorDomainError` (mapped from `EffectcraftError::Bridge` / `Json` / `Timeout`) |
-| Event | `tracing::warn!` on downgrade |
+| **Input** | Active EffectCraft session, PSD source path, composition frame rate and duration, manifest layers, camera/brush/drag manifest paths, `.ecproj` output path. Source: compositor pipeline. |
+| **Output** | Persisted `.ecproj` at the work-dir project path; the connected session closed after save. Destination: work directory. |
+| **Protocol** | `ICompositorEffectcraftSessionDriveProtocol` |
+| **Method** | `drive_session_preparation` |
+| **Event** | None |
+| **Error** | `CompositorDomainError` — validation when an EffectCraft response lacks a required field (composition id, layer list, layer id), the delegated camera/mask-reveal error, the pipeline-cancelled error on cancellation, `Io` for session spawn/pipe I/O failures, or `Validation` for not-connected, engine, JSON, and timeout failures. |
 
 #### Test
 
 | Context | When Action | Then Observable Result |
-|---------|-------------|-----------------------|
-| Bridge available, valid token | `connect(BridgeTcp, "127.0.0.1:9877", some_token)` | Session transitions to `BridgeTcp` mode; subsequent commands use the TCP pipe. |
-| Bridge unavailable (connection refused) | `connect(BridgeTcp, "127.0.0.1:9877", some_token)` | Session falls back to `McpStdio`; `tracing::warn!` emitted; `exec/info/save` continue via MCP path. |
-| No address given | `connect(BridgeTcp, None, None)` | Immediate `McpStdio` fallback; no warning beyond "BridgeTcp requires addr". |
-| Invalid token (wrong HMAC) | `connect(BridgeTcp, "127.0.0.1:9877", wrong_token)` | Handshake returns `{"ok":false}`; session falls back to `McpStdio`; warning logs the handshake failure. |
+|---------|-------------|------------------------|
+| FR-COMPOSITOR-001 | Manifests with fps 30 and total duration 10.2 s; preparation runs | `.ecproj` exists; the active composition is 1080×1920, 30 fps, with motion blur enabled and the `advanced3D` renderer. |
+| FR-COMPOSITOR-001 | PSD with 5 visible layers; preparation runs | The main composition contains 5 bound layers in top-most-first order with cleaned names, threeD and motion blur enabled. |
+| FR-COMPOSITOR-001 | Brush and drag layers in the manifests; preparation runs | Layer timings, drag keys, brush keys, and brush mask-reveal capsules exist, and any capsule named in `three_d_layers` receives the 3D and motion-blur switches idempotently. |
+| FR-COMPOSITOR-001 | `three_d_layers` contains a numeric (non-string) entry; preparation runs | The numeric entry is dropped and the remaining string entries are processed without error. |
+| FR-COMPOSITOR-001 | `three_d_layers` names an unknown layer; preparation runs | The run continues and a warning lists the unresolved entries with resolved/total counts. |
+| FR-COMPOSITOR-001 | Import returns no composition identifier or no active-composition layer list; preparation runs | A validation error naming the missing response field is returned. |
+| FR-COMPOSITOR-001 | A manifest layer identifier matches no imported layer; preparation runs | The layer is skipped for timing and keyframes and the run continues. |
+| FR-COMPOSITOR-001 | Closing the temporary imported composition fails; preparation runs | A warning is logged and binding continues in the main composition. |
+| FR-COMPOSITOR-001 | Cancellation requested before a phase starts; preparation runs | Preparation stops with a pipeline-cancelled error and the session is closed. |
 
----
+#### Metric
 
-### FR-COMPOSITOR-EC-010: Brush Mask Reveal
+| Target Metric | Value |
+|---------------|-------|
+| Setup success rate | 100% for valid manifests |
+| Layer binding accuracy | 100% of imported layers bound to the manifest mapping |
+| Whitelist application coverage | 100% of resolved 3D whitelist layers |
 
-**Description:** Creates a rounded-rectangle (capsule) shape layer for each brush-revealed PSD layer and attaches it as an alpha track matte (`layer.setTrackMatte`) so the target layer reveals progressively along the brush stroke instead of popping in on its `in` frame.
+### FR-COMPOSITOR-002: Apply camera keyframes
+
+**Description:** The feature shall create a 3D null object and a 3D camera in the active composition, link the camera to the null, and apply the camera manifest's position keyframes to the null. A missing, empty, or malformed camera manifest shall not fail the run.
 
 #### Business Logic
 
-- Runs on both the `Subprocess` path (`ICompositorEffectcraftMaskRevealProtocol::apply_mask_reveal`) and the persistent `McpStdio`/`BridgeTcp`/`Fake` session path (`ICompositorEffectcraftMaskRevealProtocol::apply_mask_reveal_session`).
-- Transforms all coordinates from PSD canvas space into the 1080×1920 EffectCraft composition using `fit_transform` (`offset_x + x * fit_scale`, `offset_y + y * fit_scale`).
-- Derives `sweep_axis` (`Horizontal` or `Vertical`) and non-zero `cross_axis_size` from the layer's bounds in `scripting-manifest.json` (or `motion_keyframes` span fallback).
-- The matte uses the brush's sweep envelope and the same active keyframe range as the overlay. Its semicircular tip sits inside the brush ring, ahead of its center. The offset is proportional to the brush diameter and is limited by the available clearance at the far edge so the matte still covers the full design.
-- Attaches the shape layer to the target layer via `layer.setTrackMatte` (`kind: "alpha"`).
+- When the manifest has camera keyframes, the feature shall create a null layer named `Camera Null` (`layer.newNull`), a camera layer named `Main Camera` (`layer.newCamera`, 50mm preset), and link the camera to the null (`layer.setParent`); 3D transforms shall be enabled on both layers.
+- The camera zoom shall be set to 3000 pixels, twice the 50mm preset value of 1500 pixels.
+- The Main Camera's in-point shall be set to one frame before frame 0.
+- Each `camera_keyframes` entry (key time `frame / fps`) bearing a `position` `{x, y, z}` shall add a key to the null's `transform/position` at the composition-centre coordinates plus the manifest offset, with the manifest `z` value unchanged, on the 1080×1920 composition; applied keys use linear interpolation.
+- Camera zoom is set once; point of interest and orientation remain at the camera defaults.
+- A missing camera manifest shall log a debug message, an empty `camera_keyframes` array shall be a silent no-op returning zero applied keyframes, and an unreadable or malformed camera manifest (broken JSON or missing `camera_keyframes` array) shall log a warning and apply no camera keyframes instead of failing the run.
 
 #### Edge Cases
 
-- Empty `motion_keyframes` returns a `CompositorDomainError::Validation`.
-- `RoundedRectRevealConfig::validate` rejects `roundedness > 100`, non-finite or `fps <= 0.0`, empty / whitespace `shape_name`, non-finite or `cross_axis_size <= 0.0`, and `fit_transform` with non-finite values or `scale <= 0.0` (each error names the offending value(s)).
-- A missing or non-numeric target `layer_id` returns a `CompositorDomainError::Validation`.
-- Every `effectcraft-cli` / session command error is propagated immediately (never swallowed); CLI failures report the failing subcommand, exit code, and stderr (stdout fallback).
+- A camera manifest entry without a `position` applies no keyframe.
+- A `layer.newNull` or `layer.newCamera` response without a layer identifier shall return a validation error.
 
 #### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `ICompositorEffectcraftMaskRevealProtocol` |
-| Method | `apply_mask_reveal`, `apply_mask_reveal_session` |
-| Input | `.ecproj` path (or active session), target layer id, `motion_kfs`, `brush_kfs`, `RoundedRectRevealConfig` |
-| Output | Created shape layer id (`u32`) |
-| EffectCraft Commands | `layer.newShape`, `prop.toggleAnimation`, `prop.addKey`, `layer.setTrackMatte` |
-| Error | `CompositorDomainError` on validation or EffectCraft command failure |
-| Event | None |
+| **Input** | Connected session, camera manifest path, frame rate. Source: preparation session drive. |
+| **Output** | The session updated with the `Camera Null` layer, the `Main Camera` layer linked to the null, and the null's `transform/position` keyframes; the count of applied keyframes. Destination: active EffectCraft session. |
+| **Protocol** | `ICompositorEffectcraftCameraProtocol` |
+| **Method** | `apply_camera_keyframes_from_manifest_session` |
+| **Event** | None |
+| **Error** | `CompositorDomainError` — validation when a created camera/null layer returns no layer id; a session command failure is propagated; malformed manifests warn and skip. |
 
 #### Test
 
 | Context | When Action | Then Observable Result |
-|---------|-------------|-----------------------|
-| `brush_keyframes` empty, `motion_keyframes` present | `build_mask_reveal_plan` / `apply_mask_reveal_session` runs | Plan succeeds; sweep grows along sweep axis with non-zero `cross_axis_size` and `fit_transform` applied. |
-| `Subprocess` or `Fake` persistent `prepare_scene` on `fixture-simple.psd` | `prepare_scene` runs | Mask reveal shapes and `alpha` track mattes are created for every brush-revealed layer. |
-| Empty `motion_keyframes` or `cross_axis_size <= 0` | `apply_mask_reveal` runs | `CompositorDomainError::Validation` returned. |
+|---------|-------------|------------------------|
+| FR-COMPOSITOR-002 | A `position` entry at frame N; camera keyframes are applied | A `Camera Null` layer carries a `transform/position` key with the composition-centre coordinates plus the manifest offset at N/fps. |
+| FR-COMPOSITOR-002 | An entry with no `position`; camera keyframes are applied | No keyframe is added for that entry. |
+| FR-COMPOSITOR-002 | Malformed camera manifest (broken JSON or missing `camera_keyframes`); camera keyframes are applied | A warning is logged, zero keyframes are applied, and the run continues. |
+| FR-COMPOSITOR-002 | Missing camera manifest; camera keyframes are applied | Zero keyframes are applied and the run continues. |
+| FR-COMPOSITOR-002 | Empty `camera_keyframes` array; camera keyframes are applied | Zero keyframes are applied silently and the run continues. |
+| FR-COMPOSITOR-002 | Valid manifest with a 50mm camera; camera keyframes are applied | The `Main Camera` is linked to the null, zoom is 3000 px, and its in-point is one frame before frame 0. |
+| FR-COMPOSITOR-002 | `layer.newNull` or `layer.newCamera` returns no layer id; camera keyframes are applied | A validation error is returned. |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
+| Camera keyframe success rate | 100% for valid camera manifests |
+| Camera keyframe duplication | 0 duplicated or skipped keys |
+
+### FR-COMPOSITOR-003: Manage the EffectCraft session
+
+**Description:** The feature shall own one persistent EffectCraft session per compositor run for connecting, executing engine commands, reading project information, saving the project, and closing the session. It shall also select the transport as specified below.
+
+#### Business Logic
+
+- The runtime transport shall be resolved from the prepare-scene request's optional transport override (set from the `--effectcraft-transport` flag), then the `EFFECTCRAFT_TRANSPORT` environment variable, then the default `mcp-stdio`; accepted values are `mcp-stdio` and `fake`.
+- The `debug compositor` CLI shall reject an invalid `--effectcraft-transport` value with exit code 1 before scripting and animator run; an invalid `EFFECTCRAFT_TRANSPORT` value shall log a warning and fall back to `mcp-stdio`.
+- The in-memory `fake` transport shall run the persistent preparation path with no spawned engine process and write its in-memory project state as JSON when saved; the persistent `mcp-stdio` transport runs headless JSON-RPC 2.0 over stdio.
+- Connecting the session shall spawn the persistent engine child for MCP stdio, or arm the in-memory transport for `fake`; subsequent command execution, batch execution, project information, save, close, overlay import, and anchor restore operations shall operate on the connected session.
+- Executing an engine command shall map one command id and its parameters to the engine's `command_run` tool; a batch shall send all steps in one atomic request; project information shall return the active composition and project state; saving shall persist the project to the supplied `.ecproj` path; closing shall terminate the child process and release transport resources.
+- Importing an overlay shall import the shared asset as footage, add it to the composition, enable 3D switches, and rename it best-effort; the brush overlay shall additionally enable motion blur.
+- A failing overlay rename shall log a warning and continue the import.
+- Anchor restoration shall open the imported composition, read the layer's position and anchor, reopen the main composition, and write the fitted position, anchor, and (when the fit scale differs from 1) scale back to the main layer; unresolvable layer indices are skipped after reopening the main composition while command errors propagate.
+- A save in persistent mode shall write the project once at the end of preparation (FR-COMPOSITOR-001).
+
+#### Edge Cases
+
+- Any command issued before the session is connected returns a not-connected error, mapped to a validation domain error.
+- A 65-second read deadline on the MCP stdio transport returns a timeout error when the engine does not respond, leaving the session disconnected; subsequent commands return not-connected errors.
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| **Input** | Transport configuration (sources: prepare-scene request override from `--effectcraft-transport`, then `EFFECTCRAFT_TRANSPORT`, then the `mcp-stdio` default; accepted values: `mcp-stdio`, `fake`), engine command id and parameters, `.ecproj` path. Source: compositor pipeline. |
+| **Output** | Command result value, batch result list, project info value, persisted `.ecproj`, or overlay layer id. Destination: compositor pipeline. |
+| **Protocol** | `ICompositorEffectcraftSessionProtocol` |
+| **Method** | `connect`, `exec`, `batch`, `info`, `save`, `close`, `restore_layer_anchor`, `import_brush_overlay`, `import_cursor_overlay` |
+| **Event** | None |
+| **Error** | `CompositorDomainError` — `Io` for spawn/pipe I/O failures, `Validation` for not-connected, engine, JSON, and timeout errors, and validation errors when an overlay import returns no item or layer id. |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| FR-COMPOSITOR-003 | Fake session, `comp.new` then save | In-memory state is written as JSON to the target path. |
+| FR-COMPOSITOR-003 | Default session; a command executes before connect | A not-connected validation error is returned. |
+| FR-COMPOSITOR-003 | No transport override is supplied; session connects | The default `mcp-stdio` transport is used and the headless engine child is spawned. |
+| FR-COMPOSITOR-003 | `EFFECTCRAFT_TRANSPORT` selects `fake` with no request override; preparation runs | The `fake` transport wins over the default and no engine process is spawned. |
+| FR-COMPOSITOR-003 | `fake` transport selected via `--effectcraft-transport fake` or `EFFECTCRAFT_TRANSPORT=fake`; preparation runs | No engine process is spawned; the in-memory project is saved. |
+| FR-COMPOSITOR-003 | Overlay assets imported during preparation | The cursor and brush overlays are imported as footage, added to the composition with 3D switches enabled and renamed; the brush overlay also has motion blur enabled. |
+| FR-COMPOSITOR-003 | Overlay import rename fails | A warning is logged and the import continues. |
+| FR-COMPOSITOR-003 | An invalid `--effectcraft-transport` value is passed to `debug compositor` | The command exits with code 1 before scripting and animator run. |
+| FR-COMPOSITOR-003 | An invalid `EFFECTCRAFT_TRANSPORT` value is set | A warning is logged and the transport falls back to `mcp-stdio`. |
+| FR-COMPOSITOR-003 | The engine does not answer within the MCP stdio read deadline | A timeout validation error is returned, the session is left disconnected, and subsequent commands return not-connected errors. |
+| FR-COMPOSITOR-003 | Anchor restoration runs for a resolvable layer | The imported layer's position, anchor, and fitted scale are written back to the main layer and the main composition is active afterward. |
+| FR-COMPOSITOR-003 | Anchor restoration runs for an unresolvable layer index | The layer is skipped and the main composition is reopened for the remaining layers. |
+| FR-COMPOSITOR-003 | An engine command fails during anchor restoration | The command error is propagated as a validation error. |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
+| Save calls per prepared scene on persistent transports | 1 |
+| Engine process spawns under the `fake` transport | 0 |
+
+### FR-COMPOSITOR-004: Apply brush mask reveal
+
+**Description:** The feature shall create a rounded-rectangle (capsule) shape layer for each brush-revealed PSD layer and attach it as an alpha track matte so the target layer reveals progressively along the brush stroke instead of popping in at its in-point.
+
+#### Business Logic
+
+- All coordinates shall be transformed from PSD canvas space into the 1080×1920 EffectCraft composition using the fit transform (`offset_x + x * fit_scale`, `offset_y + y * fit_scale`).
+- The sweep axis (horizontal or vertical) and a non-zero cross-axis size shall be derived from the layer's bounds in the scripting manifest, with the motion-keyframe span as fallback.
+- The matte shall use the brush's sweep envelope and the same active keyframe range as the overlay; its semicircular tip sits inside the brush ring ahead of its center, offset proportional to the brush diameter and limited by the available clearance at the far edge.
+- The shape layer shall be created with `layer.newShape` (rounded, full white fill, no stroke), with animation enabled on its roundness, size, and position before the first key; the trailing edge stays fixed while the capsule grows along the sweep axis, with linear interpolation across the reveal keys; the corner radius is half the cross-axis size scaled by the configured roundedness percentage.
+- The shape layer shall be attached to the target layer with `layer.setTrackMatte` (`kind: "alpha"`) and shall have 3D and motion-blur switches enabled.
+- A failed `prop.toggleAnimation` shall log a warning and continue with the key insertion.
+- Both the project-path application and the session application shall produce the same mask reveal.
+
+#### Edge Cases
+
+- Empty motion keyframes returns a validation error.
+- A roundedness above 100, non-finite values, or a frame rate of zero or less is rejected with a validation error naming the offending values.
+- An empty or whitespace shape name, a non-finite or non-positive cross-axis size, and a fit transform with non-finite values or a non-positive fit scale are rejected with a validation error naming the offending values.
+- A missing or non-numeric target layer identifier returns a validation error.
+- Any engine or session command failure is propagated immediately and is never swallowed; a CLI failure reports the failing subcommand, exit code, and stderr (with stdout as fallback).
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| **Input** | `.ecproj` path or connected session, target layer id, motion keyframes, brush keyframes, reveal configuration (sweep axis, frame rate, shape name, roundedness, cross-axis size, fit transform). Source: preparation session drive. |
+| **Output** | Created shape layer id. Destination: caller and active EffectCraft session. |
+| **Protocol** | `ICompositorEffectcraftMaskRevealProtocol` |
+| **Method** | `apply_mask_reveal`, `apply_mask_reveal_session` |
+| **Event** | None |
+| **Error** | `CompositorDomainError` — validation for invalid reveal geometry or target id, and any EffectCraft command failure. |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| FR-COMPOSITOR-004 | Empty brush keyframes with motion keyframes present; mask reveal is applied | The capsule grows along the sweep axis with a non-zero cross-axis size and the fit transform applied. |
+| FR-COMPOSITOR-004 | Empty motion keyframes; mask reveal is applied | A validation error naming the empty motion keyframes is returned. |
+| FR-COMPOSITOR-004 | Zero or negative cross-axis size; mask reveal is applied | A validation error naming the offending cross-axis value is returned. |
+| FR-COMPOSITOR-004 | `prop.toggleAnimation` fails on a shape layer during mask reveal | A warning is logged and key insertion proceeds for the remaining keys. |
+| FR-COMPOSITOR-004 | Brush-revealed layers in a fixture PSD; preparation runs | Alpha track mattes are created for every brush-revealed layer. |
+| FR-COMPOSITOR-004 | Roundedness above 100; mask reveal is applied | A validation error naming the roundedness value is returned. |
+| FR-COMPOSITOR-004 | Missing or non-numeric target layer id; mask reveal is applied | A validation error is returned. |
+| FR-COMPOSITOR-004 | Empty or whitespace shape name; mask reveal is applied | A validation error naming the shape name is returned. |
+| FR-COMPOSITOR-004 | Non-positive fit scale; mask reveal is applied | A validation error naming the fit-transform value is returned. |
+| FR-COMPOSITOR-004 | Frame rate of zero or less; mask reveal is applied | A validation error naming the frame rate is returned. |
+| FR-COMPOSITOR-004 | Non-finite cross-axis or fit-transform value; mask reveal is applied | A validation error naming the offending value is returned. |
+| FR-COMPOSITOR-004 | A brush mask reveal runs against both the project path and a connected session | Both paths produce the same capsule shape, keys, and alpha track matte. |
+| FR-COMPOSITOR-004 | An engine command fails during mask reveal | The engine error is propagated immediately (never swallowed). |
+| FR-COMPOSITOR-004 | A CLI invocation fails during mask reveal | The error names the failing subcommand, exit code, and stderr (or stdout when stderr is empty). |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
+| Mask reveal creation success rate | 100% for valid brush-revealed layers |
+| Mask matte timing accuracy | < 1 frame offset |
+
+### FR-COMPOSITOR-005: Run the compositor pipeline
+
+**Description:** The feature shall expose the compositor pipeline entry through which a caller prepares a scene from a PSD, observes the active state, stage, and progress, and cancels at the next safe sequential boundary. The entry shall return a prepared scene description pointing at the saved EffectCraft project.
+
+#### Business Logic
+
+- The entry shall accept a prepare-scene request carrying the PSD path, work directory, optional background, and optional EffectCraft transport override; a missing PSD path or work directory shall return a validation error.
+- One compositor run reservation shall be held for the duration of a prepare-scene call; a second prepare-scene call while a run is active shall fail with a run-reservation error, and the reservation shall be released when the call returns.
+- Preparation shall validate the PSD source: the path must exist, resolve to a file, and carry a `.psd` extension; manifests (scripting, camera, brush, drag, animator) shall be written flat into the work directory as `scripting-manifest.json`, `camera-manifest.json`, `brush-manifest.json`, `drag-manifest.json`, and `animator-manifest.json`, and the project saved as the `.ecproj` file in that directory.
+- Preparation shall invoke the upstream scripting flow to build the scripting manifest and the animator flow to build the camera, brush, drag, and animator manifests; a failure in either upstream step shall fail the preparation.
+- Frame rate and total frame count shall be read from the scripting manifest, defaulting to the canonical 30 fps composition frame rate and one frame when absent or invalid; total duration is total frames divided by frame rate.
+- The pipeline shall resolve the session transport per FR-COMPOSITOR-003 and prepare over the resolved transport.
+- Progress shall be reported for each stage (`Planning`, `Animating`, `Compositing`, `Cancelled`, returning to `Idle` after the run) with a current count, total count, and message; a registered progress callback shall receive every report, and the stage shall be readable at any time.
+- A cancel request shall be honoured at the next safe sequential boundary between preparation phases; the run then reports the `Cancelled` stage and returns a pipeline-cancelled error.
+- The prepared scene description shall contain the source path, work directory, project path, scripting manifest path, total frames, frame rate, output size 1080×1920, manifest layers, the canonical 1080×1920 composition canvas rect, and screen-space transform; the PSD canvas feeds only the fit transform; the scene shall be validated before being returned.
+- The response shall carry the operation result, the prepared scene (for prepare-scene), the active flag (for the active query), and the current stage; the stage query, progress-callback registration, and cancel operations shall each return the current stage.
+- The pipeline shall not invoke the EffectCraft render command; rendering is owned by the downstream render step.
+
+#### Edge Cases
+
+- Another run already holds the reservation → run-reservation error; no work is performed.
+- The PSD path does not exist or is not a file → I/O error naming the path.
+- The PSD extension is not `.psd` → validation error naming the extension.
+- An upstream manifest build fails → preparation fails with the upstream error.
+- The scripting manifest is unreadable or invalid JSON → I/O or validation error naming the manifest.
+- The scene description fails validation → validation error.
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| **Input** | PSD source path, work directory, optional background, optional EffectCraft transport override, optional progress callback. Source: job pipeline or compositor orchestrator. |
+| **Output** | Prepared scene description (source path, work directory, `.ecproj` path, scripting manifest path, total frames, frame rate, output size, manifest layers, canonical 1080×1920 composition canvas rect, screen transform), active flag, or current stage. Destination: caller. |
+| **Protocol** | `ICompositorProtocol` |
+| **Method** | `prepare_scene`, `active`, `stage`, `set_progress_callback`, `cancel` |
+| **Event** | `PipelineProgress` (stage, current, total, message) delivered to the registered progress callback; stage transitions `Idle` → `Planning` → `Animating` → `Compositing` → (`Cancelled`) → `Idle` |
+| **Error** | `CompositorDomainError` — run-reservation error when a run is active, I/O error for a missing PSD or unreadable manifest, validation error for unsupported extension or invalid scene, pipeline-cancelled error on cancellation, or a delegated preparation error. |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| FR-COMPOSITOR-005 | Valid PSD and manifests at 30 fps; preparation runs | A prepared scene description is returned with output size 1080×1920 and the canonical composition canvas rect, and the `.ecproj` and named manifest files exist in the work directory. |
+| FR-COMPOSITOR-005 | A prepare-scene call while a run is active; preparation runs | A run-reservation error is returned. |
+| FR-COMPOSITOR-005 | A prepare-scene request with no `psd_path`; preparation runs | A validation error is returned. |
+| FR-COMPOSITOR-005 | A prepare-scene request with no work directory; preparation runs | A validation error is returned. |
+| FR-COMPOSITOR-005 | A non-existent PSD target; preparation runs | An I/O error naming the path is returned. |
+| FR-COMPOSITOR-005 | A PSD path pointing to a directory or other non-file; preparation runs | An I/O error naming the path is returned. |
+| FR-COMPOSITOR-005 | The scripting manifest has missing or invalid fps and total frames; preparation runs | The prepared scene uses the canonical 30 fps composition frame rate and one frame. |
+| FR-COMPOSITOR-005 | Non-PSD extension; preparation runs | A validation error naming the extension is returned. |
+| FR-COMPOSITOR-005 | An upstream manifest build fails; preparation runs | Preparation fails with the upstream error. |
+| FR-COMPOSITOR-005 | The scripting manifest is unreadable or invalid JSON; preparation runs | An I/O or validation error naming the manifest is returned. |
+| FR-COMPOSITOR-005 | The prepared scene fails validation; preparation runs | A validation error is returned. |
+| FR-COMPOSITOR-005 | Progress callback registered; preparation runs | Each stage report is delivered to the callback and the stage advances through Planning, Animating, and Compositing. |
+| FR-COMPOSITOR-005 | Cancel requested during preparation; preparation runs | Preparation stops at the next phase boundary with a pipeline-cancelled error; the stage is `Cancelled`. |
+| FR-COMPOSITOR-005 | A run is in progress; active state is queried | The pipeline reports active. |
+| FR-COMPOSITOR-005 | A run has completed; active state is queried | The pipeline reports not active and stage `Idle`. |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
+| Pipeline determinism | 100% for equal inputs |
+| Cancellation response | Within one preparation phase boundary |
+| Reservation exclusivity | 100% — no concurrent second run |
 
 ## Public Interface
 
-`psd-compositor` exposes `CompositorContainer`, `CompositorOrchestrator` (`CompositorAggregate`), `CompositorCapability` (`ICompositorProtocol`), `CapabilitiesCompositorEffectcraftSetup`, `CapabilitiesCompositorEffectcraftImporter`, `CapabilitiesCompositorEffectcraftTimeline`, `CapabilitiesCompositorEffectcraftKeyframe`, `CapabilitiesCompositorEffectcraftMaskReveal`, `CapabilitiesCompositorEffectcraftCamera` (`ICompositorEffectcraftCameraProtocol`), `EffectcraftSession` (`ICompositorEffectcraftSessionProtocol`, including the test-only `Fake` transport behind `with_fake_transport()`), plus the reusable overlay assets `cursor.png` and `brush.png`.
+| Aspect | Detail |
+|--------|--------|
+| Agent | `CompositorOrchestrator` |
+| Aggregate | `CompositorAggregate` |
+| Method | `execute` |
+| Request | `CompositorRequestVO` (operation plus optional PSD path, work directory, background, transport override, progress callback) |
+| Response | `CompositorResponseVO` (prepared scene, active flag, or current stage; the prepared scene references `cursor.png` and `brush.png` overlay assets where used) |
 
 ## Reference
 
-
-| Artifact     | Purpose                                  | Link                                     |
-| ------------ | ---------------------------------------- | ---------------------------------------- |
-| PRD          | Business goals and scope                 | [PRD.md](../../PRD.md)                   |
-| Backlog      | Implementation status and gaps           | [BACKLOG.md](BACKLOG.md)                 |
-| Roadmap      | Timeline, phasing, and dependencies      | [ROADMAP.md](../../ROADMAP.md)           |
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals and scope | [PRD.md](../../PRD.md) |
+| Backlog | Implementation status and gaps | [BACKLOG.md](BACKLOG.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
