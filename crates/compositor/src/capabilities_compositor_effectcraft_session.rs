@@ -15,110 +15,52 @@
 //!
 //! Implements `ICompositorEffectcraftSessionProtocol` (AES403).
 
-use crate::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
+use crate::contract_compositor_protocol::{
+    ICompositorEffectcraftMcpTransportProtocol, ICompositorEffectcraftSessionProtocol,
+};
 use crate::taxonomy_compositor_constant::{COMP_HEIGHT_F64, COMP_WIDTH_F64};
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use crate::utility_effectcraft_fake::fake_exec;
-use crate::utility_effectcraft_transport::{
-    build_mcp_request_line, mcp_spawn_args, parse_mcp_tool_payload,
-};
+pub use crate::taxonomy_compositor_error::EffectcraftError;
 use psd_shared::taxonomy_effectcraft_constant::MAIN_COMP_ID;
 use psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig;
 use serde_json::{Value, json};
 use std::collections::HashMap;
-use std::io::{BufReader, Write};
+use std::io::Write;
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
-use std::time::{Duration, Instant};
 
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
-
-/// Internal runtime transport enum (owned by `EffectcraftSession`).
-///
-/// `Fake` is an explicitly selected in-memory simulator.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum EffectcraftTransport {
-    /// Persistent `effectcraft-cli mcp` over stdio (headless).
-    #[default]
-    McpStdio,
-    /// In-memory transport for tests; no process, no network.
-    Fake,
-}
 
 /// Persistent EffectCraft session.
 ///
 /// Implements `ICompositorEffectcraftSessionProtocol`. `connect`
-/// resolves `EffectcraftTransportConfig` to `EffectcraftTransport`
-/// and, for `McpStdio`, spawns the child MCP process. `Fake` keeps
-/// an in-memory `state` map; other transports keep it empty.
-/// `Default` means not connected; command methods report
+/// installs the `EffectcraftTransportConfig` selection: for `McpStdio`
+/// it spawns the child MCP process, for `Fake` it keeps an in-memory
+/// `state` map. `Default` means not connected; command methods report
 /// not-connected until `connect` is called.
 #[derive(Debug, Default)]
 pub struct EffectcraftSession {
     /// Selected transport kind; read by every command method.
-    transport: EffectcraftTransport,
-    /// Child `effectcraft-cli mcp` process (McpStdio only).
-    child: Option<Child>,
-    /// Child stdin pipe for writing JSON-RPC requests (McpStdio only).
-    stdin: Option<std::process::ChildStdin>,
-    /// Child stdout reader for JSON-RPC responses (McpStdio only).
-    reader: Option<BufReader<std::process::ChildStdout>>,
-    /// Next JSON-RPC correlation id (monotonic per session).
-    next_id: u64,
+    transport: EffectcraftTransportConfig,
+    /// Process-backed MCP stdio transport (McpStdio only).
+    mcp: crate::capabilities_compositor_effectcraft_mcp_transport::McpStdioTransport,
     /// In-memory project state, active only for the fake transport.
     state: HashMap<String, Value>,
-}
-
-/// Effect type unifying McpStdio and test-transport failures.
-///
-/// Carries infrastructure payloads (`io::Error`, `serde_json::Error`,
-/// `String`). Mapped to `CompositorDomainError` at the protocol
-/// boundary. `Spawn`/`Io` from McpStdio pipes; `Mcp`/`Timeout` from
-/// the JSON-RPC loop; `NotConnected`
-/// when a command runs before `connect`.
-#[derive(Debug, thiserror::Error)]
-pub enum EffectcraftError {
-    #[error("spawn failed: {0}")]
-    Spawn(std::io::Error),
-    #[error("transport not connected")]
-    NotConnected,
-    #[error("MCP error: {0}")]
-    Mcp(String),
-    #[error("JSON parse: {0}")]
-    Json(serde_json::Error),
-    #[error("IO: {0}")]
-    Io(std::io::Error),
-    #[error("timeout after {secs}s")]
-    Timeout { secs: u64 },
-}
-
-impl From<EffectcraftError> for CompositorDomainError {
-    fn from(e: EffectcraftError) -> Self {
-        match e {
-            EffectcraftError::Spawn(err) if err.kind() == std::io::ErrorKind::NotFound => {
-                CompositorDomainError::Io(
-                    crate::utility_effectcraft_spawn::EFFECTCRAFT_CLI_NOT_FOUND.to_owned(),
-                )
-            }
-            EffectcraftError::Spawn(err) | EffectcraftError::Io(err) => {
-                CompositorDomainError::Io(err.to_string())
-            }
-            other => CompositorDomainError::Validation(other.to_string()),
-        }
-    }
 }
 
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
 
 impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
     fn connect(&mut self, config: EffectcraftTransportConfig) -> Result<(), CompositorDomainError> {
-        let _ = self.close();
+        if let Err(close_err) = self.close() {
+            tracing::warn!("EffectCraft session close before reconnect failed: {close_err}");
+        }
         match config {
             EffectcraftTransportConfig::McpStdio => {
-                self.connect_mcp_stdio()?;
+                self.mcp.spawn()?;
+                self.transport = EffectcraftTransportConfig::McpStdio;
             }
             EffectcraftTransportConfig::Fake => {
-                self.transport = EffectcraftTransport::Fake;
+                self.transport = EffectcraftTransportConfig::Fake;
             }
         }
         Ok(())
@@ -126,26 +68,26 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
 
     fn exec(&mut self, command: &str, params: Value) -> Result<Value, CompositorDomainError> {
         match self.transport {
-            EffectcraftTransport::Fake => fake_exec(&mut self.state, command, params),
-            EffectcraftTransport::McpStdio => {
+            EffectcraftTransportConfig::Fake => fake_exec_call(&mut self.state, command, params),
+            EffectcraftTransportConfig::McpStdio => {
                 // 1:1 mapping: the engine command id and params feed
                 // the MCP `command_run` tool.
                 let args = json!({ "id": command, "params": params });
-                mcp_tool_result(self, "command_run", args)
+                self.mcp.call("command_run", args)
             }
         }
     }
 
     fn batch(&mut self, steps: Vec<(String, Value)>) -> Result<Vec<Value>, CompositorDomainError> {
         match self.transport {
-            EffectcraftTransport::Fake => {
+            EffectcraftTransportConfig::Fake => {
                 let mut results = Vec::with_capacity(steps.len());
                 for (command, params) in steps {
-                    results.push(fake_exec(&mut self.state, &command, params)?);
+                    results.push(fake_exec_call(&mut self.state, &command, params)?);
                 }
                 Ok(results)
             }
-            EffectcraftTransport::McpStdio => {
+            EffectcraftTransportConfig::McpStdio => {
                 // One MCP request carries every step; the server runs it
                 // as a single engine.batch undo step.
                 let step_objs: Vec<Value> = steps
@@ -153,7 +95,7 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
                     .map(|(id, params)| json!({ "id": id, "params": params }))
                     .collect();
                 let args = json!({ "steps": step_objs });
-                let result = mcp_tool_result(self, "command_batch", args)?;
+                let result = self.mcp.call("command_batch", args)?;
                 result
                     .get("results")
                     .and_then(Value::as_array)
@@ -169,16 +111,14 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
 
     fn info(&mut self) -> Result<Value, CompositorDomainError> {
         match self.transport {
-            EffectcraftTransport::Fake => {
+            EffectcraftTransportConfig::Fake => {
                 Ok(Value::Object(self.state.clone().into_iter().collect()))
             }
-            EffectcraftTransport::McpStdio => {
-                let project = mcp_tool_result(self, "get_project", json!({}))?;
+            EffectcraftTransportConfig::McpStdio => {
+                let project = self.mcp.call("get_project", json!({}))?;
                 let active_comp = match project.get("activeComp") {
                     Some(Value::Number(id)) => match id.as_u64() {
-                        Some(comp_id) => {
-                            mcp_tool_result(self, "get_comp", json!({ "comp": comp_id }))?
-                        }
+                        Some(comp_id) => self.mcp.call("get_comp", json!({ "comp": comp_id }))?,
                         None => Value::Null,
                     },
                     Some(obj @ Value::Object(_)) => obj.clone(),
@@ -194,7 +134,7 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
 
     fn save(&mut self, ecproj_path: &Path) -> Result<(), CompositorDomainError> {
         match self.transport {
-            EffectcraftTransport::Fake => {
+            EffectcraftTransportConfig::Fake => {
                 let json = serde_json::to_string_pretty(&Value::Object(
                     self.state.clone().into_iter().collect(),
                 ))
@@ -204,23 +144,18 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
                     .map_err(EffectcraftError::Io)?;
                 Ok(())
             }
-            EffectcraftTransport::McpStdio => {
+            EffectcraftTransportConfig::McpStdio => {
                 let args = json!({ "path": ecproj_path.display().to_string() });
-                mcp_tool_result(self, "save_project", args)?;
+                self.mcp.call("save_project", args)?;
                 Ok(())
             }
         }
     }
 
     fn close(&mut self) -> Result<(), CompositorDomainError> {
-        if let Some(mut child) = self.child.take() {
-            child.kill().map_err(EffectcraftError::Io)?;
-            child.wait().map_err(EffectcraftError::Io)?;
-        }
-        self.stdin = None;
-        self.reader = None;
-        if self.transport != EffectcraftTransport::Fake {
-            self.transport = EffectcraftTransport::McpStdio;
+        self.mcp.close()?;
+        if self.transport != EffectcraftTransportConfig::Fake {
+            self.transport = EffectcraftTransportConfig::McpStdio;
         }
         Ok(())
     }
@@ -237,12 +172,10 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
                     "failed to open imported comp {imported_comp_id} for layer {main_layer_id}: {e}"
                 ))
             })?;
-        let info_res = match self.info() {
+        let info = self.info();
+        let info_res = match self.with_comp_restored("after info failure", info) {
             Ok(v) => v,
             Err(e) => {
-                if let Err(open_err) = self.reopen_main_comp("after info failure") {
-                    tracing::warn!("{open_err}");
-                }
                 return Err(CompositorDomainError::Validation(format!(
                     "failed to read info for imported comp {imported_comp_id} (layer {main_layer_id}): {e}"
                 )));
@@ -257,13 +190,10 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
             .and_then(|v| v.get("height"))
             .and_then(|v| v.as_f64())
             .unwrap_or(COMP_HEIGHT_F64);
-        let (fit_scale, offset_x, offset_y) =
-            crate::utility_fit_transform::compute_psd_fit_transform(
-                psd_w,
-                psd_h,
-                COMP_WIDTH_F64,
-                COMP_HEIGHT_F64,
-            );
+        let (fit_scale, offset_x, offset_y) = psd_shared::utility_common_canvas::fit_canvas(
+            (psd_w, psd_h),
+            (COMP_WIDTH_F64, COMP_HEIGHT_F64),
+        );
         let imported_layer_id = active_comp
             .and_then(|v| v.get("layers"))
             .and_then(|v| v.get(layer_index))
@@ -274,39 +204,12 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
             self.reopen_main_comp(&format!("after unresolved layer {layer_index}"))?;
             return Ok(());
         }
-        let mut get_value = |path: &str| -> Result<Option<Value>, CompositorDomainError> {
-            let res = self
-                .exec("prop.get", json!({"layer": imported_layer_id, "path": path}))
-                .map_err(|e| {
-                    CompositorDomainError::Validation(format!(
-                        "failed to read {path} for imported layer {imported_layer_id} (main layer {main_layer_id}): {e}"
-                    ))
-                })?;
-            Ok(res
-                .get("result")
-                .unwrap_or(&res)
-                .get("value")
-                .cloned()
-                .filter(|v| !v.is_null()))
-        };
-        let pos_value = match get_value("transform/position") {
-            Ok(v) => v,
-            Err(e) => {
-                if let Err(open_err) = self.reopen_main_comp("after prop.get failure") {
-                    tracing::warn!("{open_err}");
-                }
-                return Err(e);
-            }
-        };
-        let anc_value = match get_value("transform/anchor") {
-            Ok(v) => v,
-            Err(e) => {
-                if let Err(open_err) = self.reopen_main_comp("after prop.get failure") {
-                    tracing::warn!("{open_err}");
-                }
-                return Err(e);
-            }
-        };
+        let pos_res =
+            self.read_imported_prop_value(imported_layer_id, main_layer_id, "transform/position");
+        let pos_value = self.with_comp_restored("after prop.get failure", pos_res)?;
+        let anc_res =
+            self.read_imported_prop_value(imported_layer_id, main_layer_id, "transform/anchor");
+        let anc_value = self.with_comp_restored("after prop.get failure", anc_res)?;
         self.reopen_main_comp(&format!(
             "before restoring transform on layer {main_layer_id}"
         ))?;
@@ -348,7 +251,7 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
     fn import_brush_overlay(
         &mut self,
     ) -> Result<crate::taxonomy_compositor_vo::LayerId, CompositorDomainError> {
-        let asset = crate::utility_effectcraft_runner::locate_brush_asset()?;
+        let asset = crate::utility_effectcraft_assets::locate_brush_asset()?;
         // Every overlay gets its threeD and motion-blur switches enabled in
         // `import_overlay_asset`.
         self.import_overlay_asset(&asset, "brush")
@@ -357,7 +260,7 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
     fn import_cursor_overlay(
         &mut self,
     ) -> Result<crate::taxonomy_compositor_vo::LayerId, CompositorDomainError> {
-        let asset = crate::utility_effectcraft_runner::locate_cursor_asset()?;
+        let asset = crate::utility_effectcraft_assets::locate_cursor_asset()?;
         self.import_overlay_asset(&asset, "cursor")
     }
 }
@@ -424,9 +327,45 @@ impl EffectcraftSession {
                 "overlay {label}: layer.rename failed (best-effort, import continues): {e}"
             );
         }
-        Ok(crate::taxonomy_compositor_vo::LayerId::new(
-            layer_id.to_string(),
-        ))
+        Ok(crate::taxonomy_compositor_vo::LayerId::new(layer_id))
+    }
+
+    /// Run a step that may fail; on failure, reopen the main comp (best
+    /// effort, warn on failure) and hand the original error back.
+    fn with_comp_restored<T>(
+        &mut self,
+        context: &str,
+        result: Result<T, CompositorDomainError>,
+    ) -> Result<T, CompositorDomainError> {
+        if result.is_err()
+            && let Err(open_err) = self.reopen_main_comp(context)
+        {
+            tracing::warn!("{open_err}");
+        }
+        result
+    }
+
+    /// Read one property value off an imported layer inside the currently
+    /// open imported comp.
+    fn read_imported_prop_value(
+        &mut self,
+        imported_layer_id: u64,
+        main_layer_id: u32,
+        path: &str,
+    ) -> Result<Option<Value>, CompositorDomainError> {
+        let res = self
+            .exec("prop.get", json!({"layer": imported_layer_id, "path": path}))
+            .map_err(|e| {
+                CompositorDomainError::Validation(format!(
+                    "failed to read {path} for imported layer {imported_layer_id} (main layer {main_layer_id}): {e}"
+                ))
+            })?;
+        Ok(res
+            .get("result")
+            .unwrap_or(&res)
+            .get("value")
+            .cloned()
+            .filter(|v| !v.is_null()))
     }
 
     fn reopen_main_comp(&mut self, context: &str) -> Result<(), CompositorDomainError> {
@@ -438,34 +377,15 @@ impl EffectcraftSession {
         Ok(())
     }
 
-    /// Resolve the runtime transport selection: `EFFECTCRAFT_TRANSPORT`
-    /// env var (`mcp-stdio` | `fake`);
-    /// when unset or empty, defaults to `McpStdio`
-    /// (`EffectcraftTransportConfig::default()`). JSON-quoted forms are
-    /// tolerated; unrecognized non-empty values warn and fall back to
-    /// `McpStdio`.
+    /// Resolve the runtime transport selection.
+    ///
+    /// Precedence: CLI value > `EFFECTCRAFT_TRANSPORT` env var > default
+    /// (`McpStdio`). The CLI value is the raw `--effectcraft-transport`
+    /// token and is parsed via `EffectcraftTransportConfig::parse_cli_value`;
+    /// an unrecognized CLI value warns and falls back to the env/default
+    /// path.
     #[must_use]
-    pub fn resolve_transport() -> EffectcraftTransportConfig {
-        Self::resolve_transport_override(None)
-    }
-
-    /// Resolve the transport given an already-parsed CLI override.
-    /// Precedence: CLI > `EFFECTCRAFT_TRANSPORT` env > default (`McpStdio`).
-    #[must_use]
-    pub fn resolve_transport_override(
-        cli_transport: Option<EffectcraftTransportConfig>,
-    ) -> EffectcraftTransportConfig {
-        if let Some(config) = cli_transport {
-            return config;
-        }
-        Self::resolve_transport_from_env()
-    }
-
-    /// Resolve the transport with an optional raw CLI flag value.
-    /// Precedence: CLI > env > default (`McpStdio`). The CLI value is
-    /// parsed via `EffectcraftTransportConfig::parse_cli_value`.
-    #[must_use]
-    pub fn resolve_transport_cli(cli_value: Option<&str>) -> EffectcraftTransportConfig {
+    pub fn resolve_transport(cli_value: Option<&str>) -> EffectcraftTransportConfig {
         if let Some(cli_value) = cli_value {
             if let Ok(config) = EffectcraftTransportConfig::parse_cli_value(cli_value, false) {
                 return config;
@@ -501,33 +421,35 @@ impl EffectcraftSession {
     /// Fake transport.
     #[must_use]
     pub fn fake_transport_selected() -> bool {
-        Self::resolve_transport() == EffectcraftTransportConfig::Fake
+        Self::resolve_transport(None) == EffectcraftTransportConfig::Fake
     }
 
     /// Return the resolved transport kind (observable after `connect`).
     #[must_use]
-    pub fn transport(&self) -> EffectcraftTransport {
+    pub fn transport(&self) -> EffectcraftTransportConfig {
         self.transport
     }
 
     /// Return a ready-to-use session backed by
-    /// `EffectcraftTransport::Fake`. Bypasses the public `connect`
+    /// `EffectcraftTransportConfig::Fake`. Bypasses the public `connect`
     /// entry point and needs no `effectcraft-cli` on PATH; production
     /// callers use `connect(EffectcraftTransportConfig, ...)` only.
+    #[cfg(any(test, feature = "fake"))]
     #[must_use]
     pub fn with_fake_transport() -> Self {
         Self {
-            transport: EffectcraftTransport::Fake,
+            transport: EffectcraftTransportConfig::Fake,
             ..Self::default()
         }
     }
 
     /// Seed the fake importer from the manifest rather than fabricating bindings in the drive.
-    pub(crate) fn configure_fake_layers(&mut self, layers: &[Value]) {
-        let names: Vec<&str> = layers
-            .iter()
-            .filter_map(|layer| layer.get("name").and_then(Value::as_str))
-            .collect();
+    #[cfg(any(test, feature = "fake"))]
+    pub(crate) fn configure_fake_layers(
+        &mut self,
+        layers: &[psd_scripting::taxonomy_scripting_vo::LayerManifest],
+    ) {
+        let names: Vec<&str> = layers.iter().map(|layer| layer.name.as_str()).collect();
         self.state
             .insert("manifest_layer_names".to_owned(), json!(names));
     }
@@ -535,6 +457,7 @@ impl EffectcraftSession {
     /// Arm the fake's `layer.rename` handler to fail its next call, so the
     /// production best-effort rename branch (warn + continue) in
     /// `import_overlay_asset` can be exercised. Test-only.
+    #[cfg(any(test, feature = "fake"))]
     pub fn arm_fake_rename_failure(&mut self) {
         self.state
             .insert("fake_rename_fail_armed".to_string(), json!(true));
@@ -550,123 +473,31 @@ impl EffectcraftSession {
             json!(switch_name),
         );
     }
-
-    /// Spawn the headless `effectcraft-cli mcp` child and arm the MCP
-    /// pipe state (`child`, `stdin`, `reader`, `next_id`).
-    fn connect_mcp_stdio(&mut self) -> Result<(), EffectcraftError> {
-        let mut child = crate::utility_effectcraft_spawn::spawn_effectcraft(
-            Command::new(crate::utility_effectcraft_spawn::EFFECTCRAFT_CLI)
-                .args(mcp_spawn_args())
-                .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .stderr(Stdio::null()),
-        )
-        .map_err(EffectcraftError::Spawn)?;
-        let stdin = child
-            .stdin
-            .take()
-            .ok_or_else(|| EffectcraftError::Mcp("child stdin handle unavailable".to_string()))?;
-        let stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| EffectcraftError::Mcp("child stdout handle unavailable".to_string()))?;
-        self.child = Some(child);
-        self.stdin = Some(stdin);
-        self.reader = Some(BufReader::new(stdout));
-        self.next_id = 0;
-        self.transport = EffectcraftTransport::McpStdio;
-        Ok(())
-    }
 }
 
-/// Send one `tools/call` JSON-RPC request over the McpStdio pipes and
-/// return the parsed engine result.
-///
-/// The request is written as one line to child stdin; the response is
-/// read one line at a time from child stdout until the id correlates.
-/// The server wraps tool payloads in a single text content entry whose
-/// body is the engine JSON, so the text is parsed back into a `Value`
-/// before returning (a JSON `null` payload yields `Value::Null`, not an
-/// error).
-fn mcp_tool_result(
-    session: &mut EffectcraftSession,
-    tool: &str,
-    args: Value,
+/// Execute a command against the in-memory fake simulator when the `fake`
+/// feature (or unit-test cfg) is enabled.
+#[cfg(any(test, feature = "fake"))]
+fn fake_exec_call(
+    state: &mut HashMap<String, Value>,
+    command: &str,
+    params: Value,
 ) -> Result<Value, CompositorDomainError> {
-    let id = session.next_id;
-    session.next_id += 1;
-    let line = build_mcp_request_line(id, tool, &args);
-    let stdin = session
-        .stdin
-        .as_mut()
-        .ok_or(EffectcraftError::NotConnected)?;
-    stdin
-        .write_all(line.as_bytes())
-        .map_err(EffectcraftError::Io)?;
-    stdin.flush().map_err(EffectcraftError::Io)?;
+    crate::utility_effectcraft_fake::fake_exec(state, command, params)
+}
 
-    let reader = session
-        .reader
-        .take()
-        .ok_or(EffectcraftError::NotConnected)?;
-    // 65 s read deadline: the server itself times out requests at 60 s,
-    // so the client budget exceeds the server's by 5 s.
-    // `BufReader` over a child pipe has no `set_read_timeout` on stable
-    // Rust, so the deadline is enforced with a reader thread that owns
-    // the `BufReader`, blocks on `read_line`, and sends the result (and
-    // the reader back, for the next line) via a channel; the main
-    // thread waits with `recv_timeout`. On timeout the reader is lost
-    // (held by the still-blocked thread); the session is broken and the
-    // caller must reconnect.
-    let deadline = Instant::now() + Duration::from_secs(65);
-    let mut owned_reader = reader;
-    let response_value;
-    loop {
-        let remaining = deadline
-            .checked_duration_since(Instant::now())
-            .ok_or(EffectcraftError::Timeout { secs: 65 })?;
-        if remaining == Duration::ZERO {
-            // The reader was moved into a still-blocked reader thread on
-            // the previous iteration and cannot be recovered; the session
-            // is broken. Leave `session.reader` unset so the next call
-            // reports not-connected.
-            return Err(EffectcraftError::Timeout { secs: 65 }.into());
-        }
-        // Spawn a reader thread that owns the `BufReader`, blocks on
-        // `read_line`, and sends the result plus the reader back.
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            let mut buf = String::new();
-            let result = std::io::BufRead::read_line(&mut owned_reader, &mut buf);
-            // I/O errors surface as a zero-byte read: the main side
-            // reports "process died" (pipe closed/failed).
-            let n: usize = result.unwrap_or_default();
-            let _ = tx.send((n, buf, owned_reader));
-        });
-        let (read, line, next_reader) = rx
-            .recv_timeout(remaining)
-            .map_err(|_| EffectcraftError::Timeout { secs: 65 })?;
-        if read == 0 {
-            session.reader = Some(next_reader);
-            return Err(EffectcraftError::Mcp("process died".to_string()).into());
-        }
-        let response: Value = serde_json::from_str(&line).map_err(EffectcraftError::Json)?;
-        if response.get("id").and_then(Value::as_u64) == Some(id) {
-            if let Some(error) = response.get("error") {
-                session.reader = Some(next_reader);
-                return Err(EffectcraftError::Mcp(error.to_string()).into());
-            }
-            response_value = response
-                .get("result")
-                .cloned()
-                .ok_or_else(|| EffectcraftError::Mcp("response missing result".to_string()))?;
-            session.reader = Some(next_reader);
-            break;
-        }
-        // Non-matching id (notification or stray line): keep reading.
-        owned_reader = next_reader;
-    }
-
-    let result = &response_value;
-    parse_mcp_tool_payload(result)
+/// Fake transport fallback for builds without the `fake` feature: the env
+/// var can still select `Fake`, but the simulator is compiled out, so the
+/// command fails with an actionable message instead of a silent no-op.
+#[cfg(not(any(test, feature = "fake")))]
+fn fake_exec_call(
+    state: &mut HashMap<String, Value>,
+    command: &str,
+    params: Value,
+) -> Result<Value, CompositorDomainError> {
+    let _ = (state, command, params);
+    Err(CompositorDomainError::Validation(
+        "fake EffectCraft transport is unavailable in this build (enable the `fake` cargo feature)"
+            .to_owned(),
+    ))
 }

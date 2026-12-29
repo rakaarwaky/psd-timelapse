@@ -13,22 +13,13 @@
 
 use psd_animator::{AnimatorAggregate, AnimatorContainer, AnimatorRequestVO};
 use psd_compositor::taxonomy_compositor_constant::ECPROJ_FILE_NAME;
+use psd_job::utility_job_paths::{display_path, manifest_path_for, work_dir_for_psd};
 use psd_scripting::{ScriptingAggregate, ScriptingContainer, ScriptingRequestVO};
 use psd_shared::EffectcraftTransportConfig;
 use psd_shared::taxonomy_common_vo::FilePath;
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 
-/// Truncate a path string for display (max 200 chars + ellipsis).
-#[must_use]
-fn display_path(path: &str) -> String {
-    const LIMIT: usize = 200;
-    if path.chars().count() <= LIMIT {
-        path.to_owned()
-    } else {
-        let truncated: String = path.chars().take(LIMIT).collect();
-        format!("{truncated}…")
-    }
-}
+use crate::utility_cli_flag_value::take_value_flag;
 
 /// Run the `debug` subcommand tree. Returns 0 on success, 1 on failure.
 #[must_use]
@@ -136,49 +127,29 @@ fn parse_debug_args(args: &[&str]) -> Result<DebugVerb, String> {
             }
         }
         "render" => {
+            let mut rest: Vec<&str> = args[1..].to_vec();
+            if rest.iter().any(|a| *a == "--help" || *a == "-h") {
+                return Ok(DebugVerb::Help("debug render <input.psd> --frame <N>"));
+            }
+            let frame_raw = take_value_flag(&mut rest, "--frame").map_err(|e| e.to_string())?;
             let mut input_path: Option<&str> = None;
-            let mut frame: Option<u32> = None;
-            let mut i = 1;
-            while i < args.len() {
-                let arg = args[i];
-                if arg == "--help" || arg == "-h" {
-                    return Ok(DebugVerb::Help("debug render <input.psd> --frame <N>"));
-                } else if let Some(val) = arg.strip_prefix("--frame=") {
-                    if val.is_empty() || frame.is_some() {
-                        return Err(
-                            "invalid --frame value (expected non-negative integer, once)"
-                                .to_string(),
-                        );
-                    }
-                    frame = Some(val.parse::<u32>().map_err(|_| {
-                        "invalid --frame value (expected non-negative integer)".to_string()
-                    })?);
-                } else if arg == "--frame" {
-                    let val = args.get(i + 1).copied().ok_or(
-                        "missing --frame value (expected non-negative integer)".to_string(),
-                    )?;
-                    if val.starts_with('-') || frame.is_some() {
-                        return Err(
-                            "invalid --frame value (expected non-negative integer, once)"
-                                .to_string(),
-                        );
-                    }
-                    frame = Some(val.parse::<u32>().map_err(|_| {
-                        "invalid --frame value (expected non-negative integer)".to_string()
-                    })?);
-                    i += 1;
-                } else if arg.starts_with('-') {
+            for &arg in &rest {
+                if arg.starts_with('-') {
                     return Err(format!("unknown flag for `debug render`: {arg}"));
-                } else if input_path.is_none() {
+                }
+                if input_path.is_none() {
                     input_path = Some(arg);
                 } else {
                     return Err(format!("unexpected argument for `debug render`: {arg}"));
                 }
-                i += 1;
             }
             let input_path = input_path
                 .ok_or("missing input path: `debug render <input.psd> --frame <N>`".to_string())?;
-            let frame = frame.ok_or("missing --frame <N> for `debug render`".to_string())?;
+            let frame_raw =
+                frame_raw.ok_or("missing --frame <N> for `debug render`".to_string())?;
+            let frame = frame_raw.parse::<u32>().map_err(|_| {
+                format!("invalid --frame value '{frame_raw}' (expected non-negative integer)")
+            })?;
             DebugVerb::Render {
                 input_path: input_path.to_string(),
                 frame,
@@ -204,44 +175,26 @@ pub fn parse_compositor_args(
     args: &[&str],
 ) -> Result<(String, Option<EffectcraftTransportConfig>), String> {
     const VALID_VALUES: &str = "mcp-stdio|fake";
-    let mut input_path: Option<&str> = None;
-    let mut transport: Option<EffectcraftTransportConfig> = None;
-    let mut i = 0;
-    while i < args.len() {
-        let arg = args[i];
-        if arg == "--effectcraft-transport" {
-            let value = args.get(i + 1).copied().ok_or_else(|| {
+    let mut rest: Vec<&str> = args.to_vec();
+    let transport_raw =
+        take_value_flag(&mut rest, "--effectcraft-transport").map_err(|e| e.to_string())?;
+    let transport = match transport_raw {
+        Some(value) => Some(
+            EffectcraftTransportConfig::parse_cli_value(&value, false).map_err(|_| {
                 format!(
-                    "missing value: `debug compositor <input.psd> --effectcraft-transport <{VALID_VALUES}>`"
+                    "unrecognized --effectcraft-transport value {value:?} (expected {VALID_VALUES})"
                 )
-            })?;
-            transport = Some(
-                EffectcraftTransportConfig::parse_cli_value(value, false).map_err(|_| {
-                    format!(
-                        "unrecognized --effectcraft-transport value {value:?} (expected {VALID_VALUES})"
-                    )
-                })?,
-            );
-            i += 2;
-        } else if let Some(value) = arg.strip_prefix("--effectcraft-transport=") {
-            if value.is_empty() {
-                return Err(format!(
-                    "missing value: `debug compositor <input.psd> --effectcraft-transport <{VALID_VALUES}>`"
-                ));
-            }
-            transport = Some(
-                EffectcraftTransportConfig::parse_cli_value(value, false).map_err(|_| {
-                    format!(
-                        "unrecognized --effectcraft-transport value {value:?} (expected {VALID_VALUES})"
-                    )
-                })?,
-            );
-            i += 1;
-        } else if arg.starts_with("--") {
+            })?,
+        ),
+        None => None,
+    };
+    let mut input_path: Option<&str> = None;
+    for &arg in &rest {
+        if arg.starts_with("--") {
             return Err(format!("unknown flag: {arg}"));
-        } else if input_path.is_none() {
+        }
+        if input_path.is_none() {
             input_path = Some(arg);
-            i += 1;
         } else {
             return Err(format!("unexpected argument: {arg}"));
         }
@@ -249,15 +202,6 @@ pub fn parse_compositor_args(
     let path = input_path
         .ok_or_else(|| "missing input path: `debug compositor <input.psd>`".to_string())?;
     Ok((path.to_string(), transport))
-}
-
-/// Build `<stem>.manifest.json` path next to the input PSD.
-#[must_use]
-fn manifest_path_for(input_path: &str) -> String {
-    std::path::Path::new(input_path)
-        .with_extension("manifest.json")
-        .to_string_lossy()
-        .into_owned()
 }
 
 /// Resolve an input path to an absolute `PathBuf` without requiring it to exist.
@@ -275,27 +219,6 @@ fn resolve_absolute_path_str(input_path: &str) -> String {
         .into_owned()
 }
 
-/// Build the `.debug/<psd-stem>` work directory, resolved to an absolute
-/// path at the process cwd. One subdirectory per PSD stem, so parallel
-/// debugs of different PSDs don't collide. Absolute so EffectCraft
-/// transports (mcp-stdio validates write roots) and relative invocations
-/// both work.
-#[must_use]
-fn debug_work_dir_from_path(psd_path: &std::path::Path) -> std::path::PathBuf {
-    let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
-    let stem = psd_path
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "unknown".to_string());
-    cwd.join(".debug").join(stem)
-}
-
-/// Build the `.debug` work directory at the process cwd.
-#[must_use]
-fn debug_work_dir(input_path: &str) -> std::path::PathBuf {
-    debug_work_dir_from_path(std::path::Path::new(input_path))
-}
-
 /// Stages 1 + 2 + 3, then render a single frame (`--frame N`) as a PNG
 /// inside `.debug/<psd-stem>/frame-<NNNNN>.png` at the process cwd.
 ///
@@ -310,7 +233,7 @@ fn debug_render(input_path: &str, frame: u32) -> i32 {
     }
 
     let psd_path = std::path::PathBuf::from(input_path);
-    let debug_dir = debug_work_dir_from_path(&psd_path);
+    let debug_dir = work_dir_for_psd(&psd_path);
 
     // The .ecproj file name written by the compositor into debug_dir
     let ecproj_path = debug_dir.join(ECPROJ_FILE_NAME);
@@ -371,7 +294,7 @@ fn debug_render(input_path: &str, frame: u32) -> i32 {
 fn debug_scripting(input_path: &str) -> i32 {
     eprintln!(
         "debug [scripting]: generating scripting manifest for {}",
-        display_path(input_path)
+        display_path(input_path, 200)
     );
     let container = ScriptingContainer::new();
     let orchestrator = container.orchestrator();
@@ -397,7 +320,7 @@ fn debug_scripting(input_path: &str) -> i32 {
         Err(err) => {
             eprintln!(
                 "debug [scripting] error: {}",
-                display_path(&err.to_string())
+                display_path(&err.to_string(), 200)
             );
             1
         }
@@ -416,7 +339,7 @@ fn debug_animator(input_path: &str) -> i32 {
     // written to `.debug` and can be inspected separately.
     println!(
         "debug [animator]: manifests written to {}",
-        debug_work_dir(input_path).display()
+        work_dir_for_psd(std::path::Path::new(input_path)).display()
     );
     0
 }
@@ -429,12 +352,12 @@ fn run_animator_stage(input_path: &str) -> i32 {
 
     eprintln!(
         "debug [animator]: generating camera/brush/drag manifests for {}",
-        display_path(input_path)
+        display_path(input_path, 200)
     );
     let container = AnimatorContainer::new();
     let orchestrator = container.orchestrator();
 
-    let work_dir = debug_work_dir(input_path);
+    let work_dir = work_dir_for_psd(std::path::Path::new(input_path));
     if let Err(err) = std::fs::create_dir_all(&work_dir) {
         eprintln!(
             "debug [animator] error: cannot create {}: {err}",
@@ -464,7 +387,9 @@ fn run_animator_stage(input_path: &str) -> i32 {
             let drag_file = work_dir.join("drag-manifest.json");
             eprintln!("debug [animator]: wrote:");
             for file in [&camera_file, &brush_file, &drag_file] {
-                eprintln!("  - {}", file.display());
+                if file.is_file() {
+                    eprintln!("  - {}", file.display());
+                }
             }
             0
         }
@@ -488,58 +413,21 @@ fn debug_compositor(input_path: &str, transport: Option<EffectcraftTransportConf
 
     eprintln!(
         "debug [compositor]: generating EffectCraft .ecproj for {}",
-        display_path(input_path)
+        display_path(input_path, 200)
     );
-    let scripting_container = ScriptingContainer::new();
-    let animator_container = AnimatorContainer::new();
-
-    let compositor_container = psd_compositor::CompositorContainer::new().with_aggregates(
-        std::sync::Arc::new(scripting_container.into_orchestrator())
-            as std::sync::Arc<dyn ScriptingAggregate>,
-        std::sync::Arc::new(animator_container.into_orchestrator())
-            as std::sync::Arc<dyn AnimatorAggregate>,
-    );
-
-    match compositor_container.orchestrator() {
-        Some(orchestrator) => {
-            let psd_path = std::path::PathBuf::from(input_path);
-            let work_dir = debug_work_dir_from_path(&psd_path);
-            if let Err(err) = std::fs::create_dir_all(&work_dir) {
-                eprintln!(
-                    "debug [compositor] error: cannot create {}: {err}",
-                    work_dir.display()
-                );
-                return 1;
-            }
-
-            let mut request =
-                psd_compositor::CompositorRequestVO::prepare_scene(psd_path, work_dir);
-            if let Some(config) = transport {
-                request = request.with_effectcraft_transport(config);
-            }
-
-            match orchestrator.execute(request) {
-                Ok(response) => {
-                    if let Some(scene) = response.scene {
-                        eprintln!(
-                            "debug [compositor]: .ecproj written to {}",
-                            scene.ecproj_path.display()
-                        );
-                        println!("{}", scene.ecproj_path.display());
-                        0
-                    } else {
-                        eprintln!("debug [compositor]: no scene in compositor response");
-                        1
-                    }
-                }
-                Err(err) => {
-                    eprintln!("debug [compositor] error: {err}");
-                    1
-                }
-            }
+    let psd_path = std::path::PathBuf::from(input_path);
+    let work_dir = work_dir_for_psd(&psd_path);
+    match psd_job::prepare_scene(&psd_path, &work_dir, transport) {
+        Ok(scene) => {
+            eprintln!(
+                "debug [compositor]: .ecproj written to {}",
+                scene.ecproj_path.display()
+            );
+            println!("{}", scene.ecproj_path.display());
+            0
         }
-        None => {
-            eprintln!("debug [compositor]: compositor aggregate not available");
+        Err(err) => {
+            eprintln!("debug [compositor] error: {err}");
             1
         }
     }

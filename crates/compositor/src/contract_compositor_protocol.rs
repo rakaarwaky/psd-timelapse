@@ -12,8 +12,10 @@
 //! persisting the same `.ecproj` on every call because every CLI exec runs as
 //! a fresh process.
 
-use crate::taxonomy_compositor_error::CompositorDomainError;
-use crate::taxonomy_compositor_vo::{CompositedSceneVO, SessionPreparationParams};
+use crate::taxonomy_compositor_error::{CompositorDomainError, EffectcraftError};
+use crate::taxonomy_compositor_vo::{
+    CompositedSceneVO, EffectcraftManifestApplySeams, SessionPreparationParams,
+};
 use psd_shared::{EffectcraftTransportConfig, taxonomy_pipeline_state_vo::PipelineStage};
 
 /// Per-stage verbs the Compositor aggregate dispatches onto.
@@ -132,6 +134,101 @@ pub trait ICompositorEffectcraftCameraProtocol: Send + Sync {
     ) -> Result<usize, CompositorDomainError>;
 }
 
+/// EffectCraft MCP stdio transport: spawn the `effectcraft-cli mcp` child,
+/// frame JSON-RPC 2.0 requests/responses, and enforce the read deadline.
+pub trait ICompositorEffectcraftMcpTransportProtocol: Send {
+    /// Spawn the headless `effectcraft-cli mcp` child and arm the pipes.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EffectcraftError`] when the child process cannot be spawned
+    /// or its pipes are unavailable.
+    fn spawn(&mut self) -> Result<(), EffectcraftError>;
+
+    /// Kill and reap the child process, dropping the pipe handles.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EffectcraftError`] when killing or waiting on the child fails.
+    fn close(&mut self) -> Result<(), EffectcraftError>;
+
+    /// Send one `tools/call` JSON-RPC request and return the parsed engine
+    /// result.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the session is not connected,
+    /// the child dies, the response cannot be parsed, or the 65 s deadline
+    /// elapses.
+    fn call(
+        &mut self,
+        tool: &str,
+        args: serde_json::Value,
+    ) -> Result<serde_json::Value, CompositorDomainError>;
+}
+
+/// EffectCraft drag apply: animate dragged PSD layers and the cursor overlay
+/// from the animator drag manifest.
+pub trait ICompositorEffectcraftDragApplyProtocol: Send + Sync {
+    /// Apply the drag manifest keyframes to `session`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the manifest references an
+    /// unknown layer id or any session command fails.
+    fn apply_drag_manifest(
+        &self,
+        session: &mut dyn ICompositorEffectcraftSessionProtocol,
+        layer_mapping: &std::collections::HashMap<String, u32>,
+        drag_manifest_path: &std::path::Path,
+        fps_f64: f64,
+        fit_transform: (f64, f64, f64),
+        layer_active_ranges: &std::collections::HashMap<String, (f64, f64)>,
+    ) -> Result<(), CompositorDomainError>;
+}
+
+/// EffectCraft brush apply: plan and apply brush overlay keyframes to a
+/// persistent session.
+pub trait ICompositorEffectcraftBrushApplyProtocol: Send + Sync {
+    /// Apply the parsed brush manifest layers to `session`, clamping key times
+    /// into each layer's active range first.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when any session command fails.
+    fn apply_brush_manifest(
+        &self,
+        session: &mut dyn ICompositorEffectcraftSessionProtocol,
+        layers: &[crate::taxonomy_compositor_vo::BrushLayerManifest],
+        fps_f64: f64,
+        fit_transform: (f64, f64, f64),
+        cross_axes: &std::collections::HashMap<String, f64>,
+        layer_active_ranges: &std::collections::HashMap<String, (f64, f64)>,
+    ) -> Result<(), CompositorDomainError>;
+
+    /// Clamp brush/motion keyframes into each layer's active range.
+    fn clamp_brush_keyframes(
+        &self,
+        layers: &mut [crate::taxonomy_compositor_vo::BrushLayerManifest],
+        fps_f64: f64,
+        layer_active_ranges: &std::collections::HashMap<String, (f64, f64)>,
+    );
+
+    /// Apply already-clamped brush manifest layers to `session`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when any session command fails.
+    fn apply_ranged_brush_manifest(
+        &self,
+        session: &mut dyn ICompositorEffectcraftSessionProtocol,
+        layers: &[crate::taxonomy_compositor_vo::BrushLayerManifest],
+        fps_f64: f64,
+        fit_transform: (f64, f64, f64),
+        cross_axes: &std::collections::HashMap<String, f64>,
+    ) -> Result<(), CompositorDomainError>;
+}
+
 /// EffectCraft session drive: run the full preparation pipeline over an
 /// already-connected persistent session.
 pub trait ICompositorEffectcraftSessionDriveProtocol: Send + Sync {
@@ -148,6 +245,7 @@ pub trait ICompositorEffectcraftSessionDriveProtocol: Send + Sync {
         cancel_check: &dyn Fn() -> Result<(), CompositorDomainError>,
         mask_reveal: &dyn ICompositorEffectcraftMaskRevealProtocol,
         camera: &dyn ICompositorEffectcraftCameraProtocol,
+        apply: EffectcraftManifestApplySeams<'_>,
         params: SessionPreparationParams<'_>,
     ) -> Result<(), CompositorDomainError>;
 }
@@ -157,33 +255,10 @@ pub trait ICompositorEffectcraftSessionDriveProtocol: Send + Sync {
 /// Creates a shape layer with rounded rectangle (100% roundedness = capsule)
 /// and animates its size along the sweep axis to reveal the underlying layer.
 pub trait ICompositorEffectcraftMaskRevealProtocol: Send + Sync {
-    /// Apply rounded-rectangle mask reveal to a target layer.
+    /// Apply rounded-rectangle mask reveal through a persistent EffectCraft session.
     ///
     /// Creates a shape layer at the start position, then keyframes its size
     /// along the sweep axis (horizontal or vertical) based on brush keyframes.
-    ///
-    /// # Arguments
-    /// * `ecproj_path` - Path to EffectCraft project
-    /// * `layer_id` - Target layer to reveal
-    /// * `motion_kfs` - Motion keyframes (position per frame)
-    /// * `brush_kfs` - Brush keyframes (size/pressure per frame)
-    /// * `config` - Reveal configuration (sweep axis, fps, etc.)
-    ///
-    /// # Returns
-    /// ID of the created shape layer (for reference/cleanup).
-    ///
-    /// # Errors
-    /// Returns [`CompositorDomainError`] when the CLI invocation fails.
-    fn apply_mask_reveal(
-        &self,
-        ecproj_path: &std::path::Path,
-        layer: crate::taxonomy_compositor_vo::LayerTarget<'_>,
-        motion_kfs: &[crate::taxonomy_compositor_vo::MotionKeyframeVO],
-        brush_kfs: &[crate::taxonomy_compositor_vo::BrushKeyframeVO],
-        config: &crate::taxonomy_compositor_vo::RoundedRectRevealConfig,
-    ) -> Result<u32, CompositorDomainError>;
-
-    /// Apply rounded-rectangle mask reveal through a persistent EffectCraft session.
     ///
     /// # Errors
     /// Returns [`CompositorDomainError`] when validation or any session command fails.

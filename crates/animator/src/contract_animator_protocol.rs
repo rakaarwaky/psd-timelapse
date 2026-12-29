@@ -13,9 +13,9 @@ use psd_shared::taxonomy_common_vo::{FilePath, Rect2D};
 use crate::taxonomy_animator_camera_vo::{CameraTimeline, CameraTransformKeyframe};
 use crate::taxonomy_animator_canvas_vo::CameraFramingConfig;
 use crate::taxonomy_animator_vo::{
-    AnimatorLayerManifestVO, AnimatorManifestVO, BrushKeyframeVO, BrushManifestBuildVO,
-    DragKeyframeVO, DragManifestBuildVO, FrameRangeVO, LayerImageMap, MotionKeyframeVO,
-    SourceDirectionVO,
+    AnimatorBuildResult, AnimatorLayerManifestVO, AnimatorManifestVO, BrushKeyframeVO,
+    BrushManifestBuildVO, CameraManifestBuildVO, DragKeyframeVO, DragManifestBuildVO, FrameRangeVO,
+    LayerImageMap, MotionKeyframeVO, SourceDirectionVO,
 };
 
 /// Generate brush reveal progress and motion data for one layer, and own the
@@ -98,13 +98,13 @@ pub trait IManifestWriterProtocol: Send + Sync {
     ) -> Result<ScriptingManifest, crate::taxonomy_animator_error::AnimatorDomainError>;
 
     /// Persist the standalone camera manifest (`camera-manifest.json`) from the
-    /// Animator manifest's camera transform keyframes (position, rotation, scale).
+    /// camera build payload (framing, transform keyframes, timeline, 3D layers).
     ///
-    /// Returns the written path. Errors when the manifest carries no camera
-    /// transform keyframes.
+    /// Returns the written path. Real serialization/IO failures are errors.
     fn create_camera_manifest(
         &self,
         manifest: &AnimatorManifestVO,
+        camera: &CameraManifestBuildVO,
         output_path: Option<&FilePath>,
         psd_path: Option<&FilePath>,
         run_timestamp: Option<&str>,
@@ -114,27 +114,33 @@ pub trait IManifestWriterProtocol: Send + Sync {
     /// only per-layer transformation path data (frame, x, y, opacity) for
     /// EffectCraft brush reveal application.
     ///
-    /// Returns the written path. Errors when no brush keyframes exist.
+    /// Returns `Ok(Some(path))` with the written path, or `Ok(None)` when the
+    /// brush build is absent (no brush layers — nothing to write). Real
+    /// failures (serialization, directory creation, file write) are errors.
     fn create_brush_manifest(
         &self,
         manifest: &AnimatorManifestVO,
+        brush: Option<&BrushManifestBuildVO>,
         output_path: Option<&FilePath>,
         psd_path: Option<&FilePath>,
         run_timestamp: Option<&str>,
-    ) -> Result<FilePath, crate::taxonomy_animator_error::AnimatorDomainError>;
+    ) -> Result<Option<FilePath>, crate::taxonomy_animator_error::AnimatorDomainError>;
 
     /// Persist the standalone drag manifest (`drag-manifest.json`) carrying
     /// only per-layer transformation path data (frame, x, y) for EffectCraft
     /// drag application.
     ///
-    /// Returns the written path. Errors when no drag keyframes exist.
+    /// Returns `Ok(Some(path))` with the written path, or `Ok(None)` when the
+    /// drag build is absent (no drag layers — nothing to write). Real failures
+    /// (serialization, directory creation, file write) are errors.
     fn create_drag_manifest(
         &self,
         manifest: &AnimatorManifestVO,
+        drag: Option<&DragManifestBuildVO>,
         output_path: Option<&FilePath>,
         psd_path: Option<&FilePath>,
         run_timestamp: Option<&str>,
-    ) -> Result<FilePath, crate::taxonomy_animator_error::AnimatorDomainError>;
+    ) -> Result<Option<FilePath>, crate::taxonomy_animator_error::AnimatorDomainError>;
 }
 
 /// Per-stage verbs the Animator aggregate dispatches onto.
@@ -149,14 +155,14 @@ pub trait IAnimatorProtocol: Send + Sync {
     ) -> Result<ScriptingManifest, crate::taxonomy_animator_error::AnimatorDomainError>;
 
     /// Generate geometry-aware keyframes while preserving layer metadata.
+    ///
+    /// Returns the typed [`AnimatorBuildResult`] carrying the serialisable
+    /// manifest plus the camera/brush/drag build payloads.
     fn calculate_timeline(
         &self,
         manifest: &ScriptingManifest,
         progress_callback: Option<&ProgressCallback>,
-    ) -> Result<
-        crate::taxonomy_animator_vo::AnimatorManifestVO,
-        crate::taxonomy_animator_error::AnimatorDomainError,
-    >;
+    ) -> Result<AnimatorBuildResult, crate::taxonomy_animator_error::AnimatorDomainError>;
 
     /// Run read, calculate, and write in order.
     fn orchestrate(

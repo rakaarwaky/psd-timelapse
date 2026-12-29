@@ -1176,6 +1176,7 @@ version = "1.14.2"
 dependencies = [
  "craft-psd",
  "psd-animator",
+ "psd-compositor",
  "psd-scripting",
  "psd-shared",
  "serde",
@@ -1190,7 +1191,9 @@ dependencies = [
 name = "psd-job"
 version = "1.14.2"
 dependencies = [
+ "psd-animator",
  "psd-compositor",
+ "psd-scripting",
  "psd-shared",
  "serde",
  "serde_json",
@@ -1248,6 +1251,7 @@ version = "1.14.2"
 dependencies = [
  "psd-shared",
  "serde",
+ "tempfile",
  "thiserror",
  "uuid",
 ]

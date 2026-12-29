@@ -36,23 +36,6 @@ pub fn short_job_id(job_id: &JobId) -> String {
     job_id.to_string().chars().take(SHORT_JOB_ID_LEN).collect()
 }
 
-/// Shorten a long path in the middle so both ends stay readable.
-///
-/// Paths at or under `max_chars` are returned unchanged; `max_chars < 4` is
-/// treated as "no budget" and also returns the path unchanged, because a middle
-/// ellipsis needs room for at least one character on each side.
-#[must_use]
-pub fn display_path(path: &str, max_chars: usize) -> String {
-    let count = path.chars().count();
-    if count <= max_chars || max_chars < 4 {
-        return path.to_string();
-    }
-    let keep = (max_chars - 1) / 2;
-    let head: String = path.chars().take(keep).collect();
-    let tail: String = path.chars().skip(count - keep).collect();
-    format!("{head}…{tail}")
-}
-
 /// File-name portion of a path, falling back to the whole path.
 #[must_use]
 pub fn file_label(path: &str) -> String {

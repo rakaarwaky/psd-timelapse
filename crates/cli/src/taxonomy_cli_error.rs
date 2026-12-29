@@ -38,3 +38,15 @@ pub enum CliError {
     #[error("usage requested")]
     PrintUsage,
 }
+
+/// Failure modes of the shared `--flag value` / `--flag=value` parser.
+#[derive(Debug, Error, Clone, PartialEq, Eq)]
+pub enum FlagValueError {
+    /// The flag was not followed by a value, or given an empty `--flag=` value.
+    #[error("missing value for {0}")]
+    MissingValue(ErrorMessage),
+
+    /// The same flag was supplied more than once.
+    #[error("duplicate {0} flag")]
+    Duplicate(ErrorMessage),
+}

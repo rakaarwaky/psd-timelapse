@@ -35,7 +35,7 @@ fn make_scripting_manifest() -> ScriptingManifest {
             },
             visible: true,
             sequence_folder: "layer_0/".to_owned(),
-            animation_type: "brush".to_owned(),
+            animation_type: psd_shared::taxonomy_common_vo::AnimationTypeVO::Brush,
             motion: "left-to-right".to_owned(),
             source_direction: "top".to_owned(),
             visible_range: (0, 6),
@@ -81,17 +81,11 @@ fn acceptance_fx_hoodie_animator_manifest_matches_python_schema() {
         .keys()
         .map(String::as_str)
         .collect();
-    // The Python animator schema is the base set; the Rust animator additionally
-    // emits the animator-owned camera payload the compositor consumes.
-    let expected_top: BTreeSet<&str> = [
-        "fps",
-        "layers",
-        "total_frames",
-        "duration_seconds",
-        "camera_framing_config",
-    ]
-    .into_iter()
-    .collect();
+    // The animator manifest carries only the serialisable schema; camera,
+    // brush and drag build payloads travel on `AnimatorBuildResult` instead.
+    let expected_top: BTreeSet<&str> = ["fps", "layers", "total_frames", "duration_seconds"]
+        .into_iter()
+        .collect();
     assert_eq!(top_keys, expected_top);
 
     let layer_val = raw_val["layers"].as_object().expect("layers object");
@@ -182,11 +176,35 @@ fn acceptance_animator_response_envelope_shape() {
 #[test]
 fn acceptance_unknown_layer_type_rejected() {
     let dir = tempfile::tempdir().expect("tempdir");
-    let mut manifest = make_scripting_manifest();
-    manifest.layers[0].animation_type = "invalid".to_owned();
-    let orchestrate_path = write_scripting_manifest(dir.path(), &manifest);
+    let manifest = make_scripting_manifest();
+    let raw = manifest.to_json().expect("serialize").replace(
+        "\"animation_type\": \"brush\"",
+        "\"animation_type\": \"invalid\"",
+    );
+    assert!(raw.contains("\"invalid\""), "replacement did not apply");
+    let path = dir.path().join("invalid-animation-type.json");
+    std::fs::write(&path, raw).expect("write manifest");
     let req = AnimatorRequestVO::new(AnimatorOperationVO::Orchestrate)
-        .with_manifest_path(orchestrate_path);
+        .with_manifest_path(FilePath::from(path));
+    let resp = AnimatorContainer::new().orchestrator().execute(req);
+    assert!(resp.is_err());
+}
+
+#[test]
+fn acceptance_non_canonical_animation_type_rejected() {
+    // Fail-fast: the typed enum only accepts the canonical lowercase spelling;
+    // a case-drifted value such as `"Brush"` is rejected at manifest parse time.
+    let dir = tempfile::tempdir().expect("tempdir");
+    let manifest = make_scripting_manifest();
+    let raw = manifest.to_json().expect("serialize").replace(
+        "\"animation_type\": \"brush\"",
+        "\"animation_type\": \"Brush\"",
+    );
+    assert!(raw.contains("\"Brush\""), "replacement did not apply");
+    let path = dir.path().join("drifted-animation-type.json");
+    std::fs::write(&path, raw).expect("write manifest");
+    let req = AnimatorRequestVO::new(AnimatorOperationVO::Orchestrate)
+        .with_manifest_path(FilePath::from(path));
     let resp = AnimatorContainer::new().orchestrator().execute(req);
     assert!(resp.is_err());
 }

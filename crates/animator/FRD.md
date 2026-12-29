@@ -37,15 +37,15 @@ The orchestrator delegates read and write verbs to the manifest writer capabilit
 - Each layer's reveal window is derived from its visible range and clip duration; a clamped reveal range emits a clip warning but does not fail the run.
 - A progress callback, when provided, reports `(done, total, layer_id)` before each layer is processed.
 - The camera track is built by the injected camera projection capability; its failure stops the pipeline.
-- The brush and drag manifest builds are owned by their respective path capabilities; empty builds (no participating layers) are tolerated at calculate time and surface as writer errors at write time.
-- The written camera manifest path is the pipeline result; brush and drag sidecar write failures are recorded but do not fail the orchestration.
+- The brush and drag manifest builds are owned by their respective path capabilities; empty builds (no participating layers) are tolerated at calculate time and reported as `None` (nothing to write) by the writer.
+- The written camera manifest path is the pipeline result; an empty brush or drag build skips that sidecar (`Ok(None)`), while real serialization or IO failures propagate and fail the orchestration.
 - The PSD path used for output naming falls back to the scripting manifest's `psd_path` when not explicitly provided.
 
 #### Edge Cases
 
 - Unsupported `animation_type` value → `AnimatorDomainError` identifying the layer.
 - Clip duration shorter than the visible span → reveal range clamped, warning emitted.
-- No brush or drag layers present → sidecar manifests are not writable; camera manifest is still the authoritative output.
+- No brush or drag layers present → sidecar manifests are skipped (`Ok(None)`); camera manifest is still the authoritative output.
 
 #### Technical Specification
 
@@ -64,7 +64,7 @@ The orchestrator delegates read and write verbs to the manifest writer capabilit
 |---------|-------------|------------------------|
 | Manifest with brush, drag, and static layers | Run orchestration | Per-layer keyframes match the path-domain outputs; camera manifest is written and its path returned |
 | Manifest with an unsupported animation type | Calculate the timeline | `AnimatorDomainError` names the offending layer |
-| Manifest with no brush or drag layers | Run orchestration | Camera manifest is written; sidecar writes report their domain errors without failing the run |
+| Manifest with no brush or drag layers | Run orchestration | Camera manifest is written; no brush or drag sidecar file is produced |
 | Identical input manifests | Calculate the timeline twice | Both animator manifests are equivalent |
 
 #### Metric
@@ -110,7 +110,7 @@ The orchestrator delegates read and write verbs to the manifest writer capabilit
 | Valid wide layer bounds | Generate a brush path | Motion sweeps the horizontal axis with monotonic eased progress; wobble is zero at both endpoints |
 | Valid tall layer bounds | Generate a brush path | Motion sweeps the vertical axis |
 | Non-finite or zero-dimension bounds | Generate a brush path | `BrushPathError` is raised |
-| No layer carries motion keyframes | Build the brush manifest | The build is empty; the writer converts that to its domain error |
+| No layer carries motion keyframes | Build the brush manifest | The build is empty; the writer treats it as nothing to write (`Ok(None)`) |
 
 #### Metric
 
@@ -156,7 +156,7 @@ The orchestrator delegates read and write verbs to the manifest writer capabilit
 |---------|-------------|------------------------|
 | Each of the 9 source directions with valid bounds | Generate drag paths | Left/right paths carry arc deflection; all paths end exactly at the layer center |
 | Non-finite or zero-dimension bounds | Generate a drag path | A finite linear path is produced; no error is raised |
-| No layer carries drag keyframes | Build the drag manifest | The build is empty; the writer converts that to its domain error |
+| No layer carries drag keyframes | Build the drag manifest | The build is empty; the writer treats it as nothing to write (`Ok(None)`) |
 
 #### Metric
 
@@ -225,7 +225,7 @@ The orchestrator delegates read and write verbs to the manifest writer capabilit
 - The brush and drag sidecar manifests serialize the pre-built entry payloads under `brush_layers` / `drag_layers` root keys.
 - Output path resolution: an explicit file path renames the `animator-manifest` stem to the sidecar stem; a directory path appends `{stem}-{psd_stem}.json` (timestamp when no PSD stem is known); no path falls back to the XDG per-run manifest directory or the shared manifest directory with a timestamped file name.
 - Parent directories are created as needed before each write.
-- The camera manifest write is authoritative: it errors when the manifest carries no camera keyframes. Brush and drag writes error when the corresponding build is empty.
+- The camera manifest write is authoritative: it errors when the manifest carries no camera keyframes. Brush and drag writes return no path (`Ok(None)`) and write no file when the corresponding build is empty; real serialization or IO failures are errors.
 
 #### Edge Cases
 
@@ -243,8 +243,8 @@ The orchestrator delegates read and write verbs to the manifest writer capabilit
 | Protocol | `IManifestWriterProtocol` |
 | Method | `read_scripting_manifest`, `create_camera_manifest`, `create_brush_manifest`, `create_drag_manifest` |
 | Input | File path to a `ScriptingManifest` JSON (read); an in-memory animator manifest, optional output path, optional PSD path, and optional run timestamp (writes). |
-| Output | Typed `ScriptingManifest` struct (read); the written file path per manifest (writes). |
-| Error | `AnimatorManifestError` (via the animator domain error) on missing or malformed input, empty camera/brush/drag builds, serialization failure, or write failure. |
+| Output | Typed `ScriptingManifest` struct (read); the written camera manifest file path, and `Some` path or `None` for the optional brush/drag sidecars (writes). |
+| Error | `AnimatorManifestError` (via the animator domain error) on missing or malformed input, an empty camera build, serialization failure, or write failure. |
 | Event | None |
 
 #### Test
@@ -255,7 +255,7 @@ The orchestrator delegates read and write verbs to the manifest writer capabilit
 | Malformed scripting manifest (truncated JSON, wrong field type, missing `layers`) | Read the manifest | `AnimatorManifestError` with a message naming the failing field |
 | Manifest with camera keyframes | Write the camera manifest | A valid `camera-manifest.json` is written with phase-labeled keyframes and the 3D whitelist |
 | Manifest without camera keyframes | Write the camera manifest | `AnimatorManifestError` is raised |
-| Empty brush or drag build | Write the sidecar manifest | `AnimatorManifestError` is raised |
+| Empty brush or drag build | Write the sidecar manifest | No path is returned (`None`) and no file is written |
 | Writes to a directory, an explicit file, and no path | Write any manifest | All three resolve to valid JSON files at the documented path shapes |
 
 #### Metric

@@ -274,8 +274,8 @@ fn debug_compositor_missing_transport_value_exits_1() {
         assert!(!output.status.success());
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
-            stderr.contains("missing value") && stderr.contains("mcp-stdio|fake"),
-            "missing value error must mention valid options: {stderr}"
+            stderr.contains("missing value for --effectcraft-transport"),
+            "missing value error must name the flag: {stderr}"
         );
     }
 }

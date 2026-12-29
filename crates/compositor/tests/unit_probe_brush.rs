@@ -1,9 +1,9 @@
 #[test]
 fn probe_brush_keyframes_debug() {
+    use psd_compositor::capabilities_compositor_effectcraft_brush_apply::plan_brush_keyframes;
     use psd_compositor::taxonomy_compositor_vo::{
         BrushKeyframeVO, BrushLayerManifest, MotionKeyframeVO,
     };
-    use psd_compositor::utility_effectcraft_runner::plan_brush_keyframes;
 
     let layers = vec![BrushLayerManifest {
         brush_stroke: None,

@@ -7,12 +7,11 @@
 //! (`id`/`comps`/`items`) so the persistent preparation drive loop can
 //! resolve comp ids and layer names from `info`.
 
-use psd_compositor::capabilities_compositor_effectcraft_session::{
-    EffectcraftSession, EffectcraftTransport,
-};
+use psd_compositor::capabilities_compositor_effectcraft_session::EffectcraftSession;
 use psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSessionProtocol;
 use psd_compositor::root_compositor_container::CompositorContainer;
 use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
+use psd_shared::EffectcraftTransportConfig;
 use serde_json::{Value, json};
 
 fn fake_session() -> EffectcraftSession {
@@ -22,7 +21,7 @@ fn fake_session() -> EffectcraftSession {
 #[test]
 fn fake_session_reports_fake_transport() {
     let mut session = fake_session();
-    assert_eq!(session.transport(), EffectcraftTransport::Fake);
+    assert_eq!(session.transport(), EffectcraftTransportConfig::Fake);
     assert!(session.close().is_ok());
 }
 
@@ -40,12 +39,12 @@ fn fake_builder_orders_before_aggregates_pin_container_state() {
             .with_fake_transport()
             .effectcraft_session()
             .transport(),
-        EffectcraftTransport::Fake,
+        EffectcraftTransportConfig::Fake,
         "with_fake_transport() must install the Fake session on the container"
     );
     assert_eq!(
         CompositorContainer::new().effectcraft_session().transport(),
-        EffectcraftTransport::McpStdio,
+        EffectcraftTransportConfig::McpStdio,
         "the default container session is McpStdio (not connected)"
     );
 }
@@ -302,7 +301,7 @@ fn fake_import_cursor_overlay_imports_cursor_and_adds_layer() {
     let layer_id = session
         .import_cursor_overlay()
         .expect("import_cursor_overlay succeeds on fake transport");
-    assert!(!layer_id.value.is_empty());
+    assert!(layer_id.value > 0);
 
     let info = session.info().unwrap();
     let imported = info
@@ -327,7 +326,7 @@ fn fake_import_brush_overlay_enables_motion_blur() {
     let layer_id = session
         .import_brush_overlay()
         .expect("import_brush_overlay succeeds on fake transport");
-    assert!(!layer_id.value.is_empty());
+    assert!(layer_id.value > 0);
 
     let info = session.info().unwrap();
     let added_layers = info
@@ -424,7 +423,7 @@ fn fake_rename_is_best_effort_in_overlay_import_path() {
     let layer_id = session
         .import_cursor_overlay()
         .expect("import completes even though the rename step failed");
-    assert!(!layer_id.value.is_empty());
+    assert!(layer_id.value > 0);
 
     // All preceding state survived the failed rename step.
     let info = session.info().unwrap();

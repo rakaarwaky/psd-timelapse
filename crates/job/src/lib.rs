@@ -1,17 +1,19 @@
 //! `psd-job` — Job orchestration capabilities for PSD Timelapse.
 //!
-//! AES 7-layer crate exposing five capabilities:
+//! AES 7-layer crate exposing six capabilities:
 //! - `capabilities_job_run` — execute a new job end-to-end
 //! - `capabilities_job_render` — render a queued job to MP4 or a PNG sequence via EffectCraft
 //! - `capabilities_job_list` — list all jobs
 //! - `capabilities_job_status` — query live telemetry for a running job
 //! - `capabilities_job_cancel` — cancel a running/queued job
+//! - `capabilities_job_prepare` — validate a PSD and prepare its EffectCraft scene
 
 #![forbid(unsafe_code)]
 
 pub mod agent_job_orchestrator;
 pub mod capabilities_job_cancel;
 pub mod capabilities_job_list;
+pub mod capabilities_job_prepare;
 pub mod capabilities_job_registry;
 pub mod capabilities_job_render;
 pub mod capabilities_job_run;
@@ -26,11 +28,15 @@ pub mod taxonomy_job_event;
 pub mod taxonomy_job_request;
 pub mod taxonomy_job_response;
 pub mod taxonomy_job_vo;
+pub mod utility_job_paths;
 pub mod utility_job_persistence;
 
 pub use agent_job_orchestrator::JobOrchestrator;
 pub use capabilities_job_cancel::CapabilitiesJobCancel;
 pub use capabilities_job_list::CapabilitiesJobList;
+pub use capabilities_job_prepare::{
+    CapabilitiesJobPrepare, ensure_job_scene, execute_request, prepare_scene, validate_psd_input,
+};
 pub use capabilities_job_registry::JobRegistry;
 pub use capabilities_job_render::CapabilitiesJobRender;
 pub use capabilities_job_run::CapabilitiesJobRun;

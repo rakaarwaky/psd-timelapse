@@ -16,9 +16,8 @@ use crate::contract_compositor_protocol::{
 };
 use crate::taxonomy_compositor_constant::{COMP_CENTER_X, COMP_CENTER_Y};
 use crate::taxonomy_compositor_error::CompositorDomainError;
-use crate::utility_effectcraft_runner::{
-    keyframe_vec3_params, linear_position_keys, parse_effectcraft_layer_id,
-};
+use crate::utility_effectcraft_params::{keyframe_vec3_params, linear_position_keys};
+use crate::utility_effectcraft_runner::parse_effectcraft_layer_id;
 use crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────

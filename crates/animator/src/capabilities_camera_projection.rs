@@ -19,6 +19,7 @@ use psd_scripting::taxonomy_scripting_constant::{
 };
 use psd_scripting::{LayerManifest, ScriptingManifest};
 use psd_shared::Vector3;
+use psd_shared::taxonomy_common_vo::AnimationTypeVO;
 use psd_shared::taxonomy_effectcraft_constant::BRUSH_REVEAL_NAME_PREFIX;
 
 use crate::contract_animator_protocol::ICameraProjectionProtocol;
@@ -211,8 +212,7 @@ impl CapabilitiesCameraProjection {
             //    mattes, so they must be 3D or the matte stays in 2D space
             //    while the camera moves, breaking the spotlight framing.
             //    The compositor creates these capsules for brush motion.
-            let animation_type = animation_type_of(layer);
-            let has_motion = animation_type == "brush"
+            let has_motion = layer.animation_type == AnimationTypeVO::Brush
                 && animator_layers
                     .get(layer_id)
                     .map(|layer| !layer.motion_keyframes.is_empty())
@@ -227,14 +227,6 @@ impl CapabilitiesCameraProjection {
 
         names
     }
-}
-
-/// Read and normalise the `animation_type` key of a parsed manifest layer
-/// (single parse site shared by [`three_d_layer_names`] and
-/// [`camera_target_for_layer`], so the two cannot drift).
-#[must_use]
-fn animation_type_of(layer: &LayerManifest) -> String {
-    layer.animation_type.to_lowercase()
 }
 
 #[derive(Clone, Copy)]
@@ -284,10 +276,10 @@ fn motion_keys<'a>(
     animator_layers: &'a HashMap<String, MotionTracks>,
 ) -> Option<&'a [MotionSample]> {
     let tracks = animator_layers.get(&layer.id)?;
-    let keys = match animation_type_of(layer).as_str() {
-        "brush" => &tracks.brush,
-        "drag" => &tracks.drag,
-        _ => return None,
+    let keys = match layer.animation_type {
+        AnimationTypeVO::Brush => &tracks.brush,
+        AnimationTypeVO::Drag => &tracks.drag,
+        AnimationTypeVO::None => return None,
     };
     (!keys.is_empty()).then_some(keys)
 }
@@ -353,7 +345,7 @@ fn drag_rendezvous_frame(
     animator_layers: &HashMap<String, MotionTracks>,
     reveal_start: usize,
 ) -> Option<f32> {
-    if animation_type_of(layer) != "drag" {
+    if layer.animation_type != AnimationTypeVO::Drag {
         return None;
     }
     let keys = motion_keys(layer, animator_layers)?;
@@ -445,8 +437,7 @@ fn camera_target_for_layer(
     let mut center_y = center_y_f;
     let layer_w = layer_span.0;
     let layer_h = layer_span.1;
-    let anim_type = animation_type_of(manifest_layer);
-    if anim_type == "none" {
+    if manifest_layer.animation_type == AnimationTypeVO::None {
         return (center_x, center_y, 1.0);
     }
 

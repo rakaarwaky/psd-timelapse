@@ -1,112 +1,84 @@
 //! Cross-feature path value objects shared by scripting, compositor, and animator.
 
-use std::fmt;
-use std::path::{Path, PathBuf};
-
-use serde::{Deserialize, Serialize};
-
-/// Absolute path to a PSD file.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct PsdFilePathVO {
-    /// Filesystem path string.
-    pub value: String,
-}
-
-impl PsdFilePathVO {
-    /// Create a new `PsdFilePathVO`.
-    #[must_use]
-    pub fn new(value: impl Into<String>) -> Self {
-        Self {
-            value: value.into(),
+/// Define a newtype path value object with the shared path VO API surface:
+/// `new`, `Display`, `From<&str|String|PathBuf|&Path>`, and `AsRef<Path>`.
+macro_rules! path_vo {
+    (
+        $(#[$meta:meta])*
+        pub struct $name:ident
+    ) => {
+        $(#[$meta])*
+        #[derive(
+            Debug,
+            Clone,
+            Default,
+            PartialEq,
+            Eq,
+            Hash,
+            serde::Serialize,
+            serde::Deserialize,
+        )]
+        pub struct $name {
+            /// Path string.
+            pub value: String,
         }
-    }
-}
 
-impl fmt::Display for PsdFilePathVO {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.value)
-    }
-}
-
-impl From<&str> for PsdFilePathVO {
-    fn from(value: &str) -> Self {
-        Self::new(value)
-    }
-}
-
-impl From<String> for PsdFilePathVO {
-    fn from(value: String) -> Self {
-        Self::new(value)
-    }
-}
-
-impl From<PathBuf> for PsdFilePathVO {
-    fn from(value: PathBuf) -> Self {
-        Self::new(value.to_string_lossy().into_owned())
-    }
-}
-
-impl From<&Path> for PsdFilePathVO {
-    fn from(value: &Path) -> Self {
-        Self::new(value.to_string_lossy().into_owned())
-    }
-}
-
-impl AsRef<Path> for PsdFilePathVO {
-    fn as_ref(&self) -> &Path {
-        Path::new(&self.value)
-    }
-}
-
-/// Filesystem path where a render manifest is written.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct ManifestPathVO {
-    /// Filesystem path string.
-    pub value: String,
-}
-
-impl ManifestPathVO {
-    /// Create a new `ManifestPathVO`.
-    #[must_use]
-    pub fn new(value: impl Into<String>) -> Self {
-        Self {
-            value: value.into(),
+        impl $name {
+            /// Construct a value object from any string-like value.
+            #[must_use]
+            pub fn new(value: impl Into<String>) -> Self {
+                Self {
+                    value: value.into(),
+                }
+            }
         }
-    }
+
+        impl std::fmt::Display for $name {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str(&self.value)
+            }
+        }
+
+        impl From<&str> for $name {
+            fn from(value: &str) -> Self {
+                Self::new(value)
+            }
+        }
+
+        impl From<String> for $name {
+            fn from(value: String) -> Self {
+                Self::new(value)
+            }
+        }
+
+        impl From<std::path::PathBuf> for $name {
+            fn from(value: std::path::PathBuf) -> Self {
+                Self::new(value.to_string_lossy().into_owned())
+            }
+        }
+
+        impl From<&std::path::Path> for $name {
+            fn from(value: &std::path::Path) -> Self {
+                Self::new(value.to_string_lossy().into_owned())
+            }
+        }
+
+        impl AsRef<std::path::Path> for $name {
+            fn as_ref(&self) -> &std::path::Path {
+                std::path::Path::new(&self.value)
+            }
+        }
+    };
 }
 
-impl fmt::Display for ManifestPathVO {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.value)
-    }
+pub(crate) use path_vo;
+
+path_vo! {
+    /// Absolute path to a PSD file.
+    pub struct PsdFilePathVO
 }
 
-impl From<&str> for ManifestPathVO {
-    fn from(value: &str) -> Self {
-        Self::new(value)
-    }
-}
-
-impl From<String> for ManifestPathVO {
-    fn from(value: String) -> Self {
-        Self::new(value)
-    }
-}
-
-impl From<PathBuf> for ManifestPathVO {
-    fn from(value: PathBuf) -> Self {
-        Self::new(value.to_string_lossy().into_owned())
-    }
-}
-
-impl From<&Path> for ManifestPathVO {
-    fn from(value: &Path) -> Self {
-        Self::new(value.to_string_lossy().into_owned())
-    }
-}
-
-impl AsRef<Path> for ManifestPathVO {
-    fn as_ref(&self) -> &Path {
-        Path::new(&self.value)
-    }
+path_vo! {
+    /// Filesystem path where a render manifest is written.
+    pub struct ManifestPathVO
 }

@@ -6,8 +6,8 @@
 
 use std::path::{Path, PathBuf};
 
+use psd_scripting::taxonomy_scripting_vo::LayerManifest;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 pub use psd_animator::{
     BrushKeyframeVO, CameraFramingConfig, CameraTimeline, MotionKeyframeVO, ScreenSpaceTransform,
@@ -175,17 +175,28 @@ impl CanvasRect {
 }
 
 /// EffectCraft layer or camera id value object.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct LayerId {
-    /// Opaque EffectCraft id.
-    pub value: String,
+    /// Numeric EffectCraft id.
+    pub value: u32,
 }
 
 impl LayerId {
-    /// Construct a `LayerId`.
+    /// Construct a `LayerId` from a numeric id.
     #[must_use]
-    pub const fn new(value: String) -> Self {
+    pub const fn new(value: u32) -> Self {
         Self { value }
+    }
+
+    /// Parse a numeric layer id string, validating it once at the boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns the underlying integer parse error when `raw` is not a `u32`.
+    pub fn parse(raw: &str) -> Result<Self, std::num::ParseIntError> {
+        Ok(Self {
+            value: raw.parse()?,
+        })
     }
 }
 
@@ -212,8 +223,8 @@ pub struct CompositedSceneVO {
     pub fps: f32,
     /// Output frame size in pixels.
     pub output_size: (u32, u32),
-    /// Scripting manifest layers.
-    pub manifest_layers: Vec<Value>,
+    /// Parsed scripting manifest layers.
+    pub manifest_layers: Vec<LayerManifest>,
     /// Document rect in float canvas units.
     pub doc_canvas_rect: CanvasRect,
     /// Native-scene to output transform.
@@ -255,8 +266,8 @@ pub struct BuildSceneVoParams {
     pub total_frames: u32,
     /// Frames per second.
     pub fps: f32,
-    /// Scripting manifest layers.
-    pub manifest_layers: Vec<serde_json::Value>,
+    /// Parsed scripting manifest layers.
+    pub manifest_layers: Vec<LayerManifest>,
 }
 
 /// Parameters for one persistent-session preparation run.
@@ -272,8 +283,8 @@ pub struct SessionPreparationParams<'a> {
     /// Total frame count (used to default a missing `visible_range` end
     /// to the last frame, mirroring the McpStdio timeline path).
     pub total_frames: u64,
-    /// Scripting manifest layer entries.
-    pub manifest_layers: &'a [serde_json::Value],
+    /// Parsed scripting manifest layer entries.
+    pub manifest_layers: &'a [LayerManifest],
     /// PSD document canvas size in pixels, if the scripting manifest
     /// carries one. Used as the fit-transform fallback when the imported
     /// composition exposes no width/height (the Fake transport, or a
@@ -304,6 +315,24 @@ pub struct CompositorCapabilityParams {
     pub ec_mask_reveal: std::sync::Arc<
         dyn crate::contract_compositor_protocol::ICompositorEffectcraftMaskRevealProtocol,
     >,
+    /// EffectCraft drag-manifest apply protocol.
+    pub ec_drag_apply: std::sync::Arc<
+        dyn crate::contract_compositor_protocol::ICompositorEffectcraftDragApplyProtocol,
+    >,
+    /// EffectCraft brush-manifest apply protocol.
+    pub ec_brush_apply: std::sync::Arc<
+        dyn crate::contract_compositor_protocol::ICompositorEffectcraftBrushApplyProtocol,
+    >,
+}
+
+/// Borrowed drag/brush apply seams injected into the session drive.
+pub struct EffectcraftManifestApplySeams<'a> {
+    /// Drag-manifest apply capability seam.
+    pub drag_apply:
+        &'a dyn crate::contract_compositor_protocol::ICompositorEffectcraftDragApplyProtocol,
+    /// Brush-manifest apply capability seam.
+    pub brush_apply:
+        &'a dyn crate::contract_compositor_protocol::ICompositorEffectcraftBrushApplyProtocol,
 }
 
 /// Planned EffectCraft keyframe operation for the shared brush overlay layer.
