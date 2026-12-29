@@ -29,3 +29,5 @@ PSD Timelapse turns layered Adobe Photoshop (`.psd`) designs into timelapse vide
 | ROADMAP.md      | How the priority progresses               | [ROADMAP.md](ROADMAP.md)           |
 | ARCHITECTURE.md | Layer boundaries and allowed dependencies | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | TEST.md         | Test suite guidelines and verification    | [TEST.md](TEST.md)                 |
+
+**Video speed:** edit `TIMELINE_SPEED_FACTOR` in `crates/scripting/src/taxonomy_scripting_constant.rs` to change playback speed; rebuild, and all timeline durations scale (update the pinned scaled test expectations too).
