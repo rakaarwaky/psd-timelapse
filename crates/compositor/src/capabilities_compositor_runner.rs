@@ -468,7 +468,9 @@ impl CompositorCapability {
                 params,
             )
         {
-            let _ = session.close();
+            if let Err(close_err) = session.close() {
+                tracing::warn!("EffectCraft session close after drive failure failed: {close_err}");
+            }
             return Err(err);
         }
         Ok(())

@@ -284,7 +284,7 @@ fn resolve_transport_override_precedence() {
     }
     assert_eq!(
         EffectcraftSession::resolve_transport(None),
-        EffectcraftSession::resolve_transport(None),
+        EffectcraftTransportConfig::default(),
     );
 }
 

@@ -346,7 +346,7 @@ fn drive_phase_bind_layers(
             // mapping lives in exactly one place (`BlendMode`).
             let blend = psd_shared::BlendMode::from_str(&blend_mode).map_err(|e| {
                 CompositorDomainError::Validation(format!(
-                    "invalid scripting manifest blend_mode '{blend_mode}': {e:?}"
+                    "invalid scripting manifest blend_mode '{blend_mode}': {e}"
                 ))
             })?;
             let ec_mode = blend.effectcraft_name();

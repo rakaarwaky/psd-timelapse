@@ -176,11 +176,8 @@ pub fn parse_compositor_args(
 ) -> Result<(String, Option<EffectcraftTransportConfig>), String> {
     const VALID_VALUES: &str = "mcp-stdio|fake";
     let mut rest: Vec<&str> = args.to_vec();
-    let transport_raw = take_value_flag(&mut rest, "--effectcraft-transport").map_err(|_| {
-        format!(
-            "missing value: `debug compositor <input.psd> --effectcraft-transport <{VALID_VALUES}>`"
-        )
-    })?;
+    let transport_raw =
+        take_value_flag(&mut rest, "--effectcraft-transport").map_err(|e| e.to_string())?;
     let transport = match transport_raw {
         Some(value) => Some(
             EffectcraftTransportConfig::parse_cli_value(&value, false).map_err(|_| {
@@ -390,7 +387,9 @@ fn run_animator_stage(input_path: &str) -> i32 {
             let drag_file = work_dir.join("drag-manifest.json");
             eprintln!("debug [animator]: wrote:");
             for file in [&camera_file, &brush_file, &drag_file] {
-                eprintln!("  - {}", file.display());
+                if file.is_file() {
+                    eprintln!("  - {}", file.display());
+                }
             }
             0
         }

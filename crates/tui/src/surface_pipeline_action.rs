@@ -135,6 +135,6 @@ pub fn prepare_scene(
     dependencies: &TuiDependencyAggregate,
 ) -> Result<String, String> {
     let scene = psd_job::prepare_scene(psd_path, work_dir, Some(dependencies.transport()))
-        .map_err(|err| format!("compositor prepare_scene failed: {err}"))?;
+        .map_err(|err| err.to_string())?;
     Ok(scene.ecproj_path.to_string_lossy().into_owned())
 }

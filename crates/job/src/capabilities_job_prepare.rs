@@ -120,8 +120,8 @@ pub fn prepare_scene(
 ///
 /// # Errors
 ///
-/// Returns [`JobError`] when the job cannot be listed or found, the output path
-/// has no parent directory, or scene preparation fails.
+/// Returns [`JobError`] when the job cannot be listed or found or scene
+/// preparation fails.
 pub fn ensure_job_scene(
     aggregate: &dyn IJobAggregate,
     job_id: &JobId,
@@ -140,8 +140,13 @@ pub fn ensure_job_scene(
     let work_dir = output_path
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
-        .ok_or_else(|| JobError::new("output path has no parent directory"))?
-        .to_path_buf();
+        .or_else(|| {
+            input_path
+                .parent()
+                .filter(|parent| !parent.as_os_str().is_empty())
+        })
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("."));
     let ecproj_path = work_dir.join(ECPROJ_FILE_NAME);
     if !ecproj_path.is_file() {
         prepare_scene(&input_path, &work_dir, transport)?;

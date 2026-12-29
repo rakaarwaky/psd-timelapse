@@ -4,7 +4,6 @@
 //! `NotFound` error, so the install hint stays identical across every
 //! call site (compositor session, job render, and the CLI debug verb).
 
-use crate::taxonomy_compositor_error::CompositorDomainError;
 use std::process::{Child, Command};
 
 /// The `effectcraft-cli` executable name.
@@ -31,30 +30,4 @@ pub fn spawn_effectcraft(command: &mut Command) -> std::io::Result<Child> {
             error
         }
     })
-}
-
-/// Spawn `effectcraft-cli` with `args` and wait for it to exit, returning
-/// the exit status. `NotFound` maps to the shared install-hint message.
-pub fn spawn_effectcraft_status(
-    args: &[&str],
-) -> Result<std::process::ExitStatus, CompositorDomainError> {
-    spawn_effectcraft(
-        Command::new(EFFECTCRAFT_CLI)
-            .args(args)
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null()),
-    )
-    .map_err(spawn_error)?
-    .wait()
-    .map_err(spawn_error)
-}
-
-/// Map a spawn `io::Error` to the crate's domain error, using the shared
-/// install-hint for `NotFound` and a generic spawn failure otherwise.
-fn spawn_error(e: std::io::Error) -> CompositorDomainError {
-    if e.kind() == std::io::ErrorKind::NotFound {
-        CompositorDomainError::Io(EFFECTCRAFT_CLI_NOT_FOUND.to_owned())
-    } else {
-        CompositorDomainError::Validation(format!("Failed to spawn effectcraft-cli: {e}"))
-    }
 }

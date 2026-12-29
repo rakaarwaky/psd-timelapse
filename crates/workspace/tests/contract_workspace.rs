@@ -21,9 +21,10 @@ fn contract_gitignore_protocol_returns_gitignore_path() {
 }
 
 #[test]
-fn contract_root_protocol_returns_a_path() {
+fn contract_root_protocol_resolves_to_process_cwd() {
+    let cwd = std::env::current_dir().expect("current_dir");
     let root: FilePath = CapabilitiesWorkspaceRoot::new().resolve_default_root();
-    assert!(!root.value.is_empty());
+    assert_eq!(root, FilePath::from(cwd));
 }
 
 #[test]

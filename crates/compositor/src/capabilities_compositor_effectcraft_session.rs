@@ -51,7 +51,9 @@ pub struct EffectcraftSession {
 
 impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
     fn connect(&mut self, config: EffectcraftTransportConfig) -> Result<(), CompositorDomainError> {
-        let _ = self.close();
+        if let Err(close_err) = self.close() {
+            tracing::warn!("EffectCraft session close before reconnect failed: {close_err}");
+        }
         match config {
             EffectcraftTransportConfig::McpStdio => {
                 self.mcp.spawn()?;

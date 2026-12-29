@@ -33,7 +33,7 @@ pub fn take_value_flag(args: &mut Vec<&str>, name: &str) -> Result<Option<String
                 .get(i + 1)
                 .copied()
                 .ok_or_else(|| missing_value(name))?;
-            if value.starts_with('-') {
+            if value.is_empty() || value.starts_with('-') {
                 return Err(missing_value(name));
             }
             record_value(&mut found, value, name)?;

@@ -10,8 +10,6 @@ use std::sync::mpsc::Sender;
 use psd_job::taxonomy_job_request::JobRequestVO;
 use psd_job::taxonomy_job_response::JobResponseVO;
 use psd_job::taxonomy_job_vo::{JobId, JobStatusVO, RenderFormatVO};
-use psd_scripting::taxonomy_scripting_request::ScriptingRequestVO;
-use psd_shared::taxonomy_path_vo::PsdFilePathVO;
 
 use crate::contract_tui_dependency_aggregate::TuiDependencyAggregate;
 use crate::surface_pipeline_action::start_pipeline;
@@ -101,12 +99,8 @@ fn submit_new_job(
     input: &str,
     dependencies: &TuiDependencyAggregate,
 ) {
-    let psd_file = PsdFilePathVO::from(input);
-    let validation = dependencies
-        .scripting()
-        .execute(ScriptingRequestVO::validate_psd(psd_file));
-    if let Err(err) = validation {
-        reopen_new_job_with_error(state, input, format!("rejected PSD '{input}': {err}"));
+    if let Err(err) = psd_job::validate_psd_input(input) {
+        reopen_new_job_with_error(state, input, err.to_string());
         return;
     }
     match dependencies.job().execute(JobRequestVO::run(input)) {
