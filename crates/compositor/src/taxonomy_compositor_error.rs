@@ -2,7 +2,7 @@
 //!
 //! `CompositorDomainError` is the unified enum: it wraps the payload types
 //! (`CompositorError`, `RunReservationError`, `SceneAssemblyError`, and
-//! `PipelineCancelled`) via `From`, plus plain `Io`/`Validation` string
+//! `PipelineCancelledError`) via `From`, plus plain `Io`/`Validation` string
 //! variants. The standalone `EffectcraftError` enum is mapped into `Io`/
 //! `Validation` at the EffectCraft protocol boundary, not wrapped as a variant.
 
