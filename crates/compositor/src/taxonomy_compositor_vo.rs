@@ -300,6 +300,22 @@ pub struct SessionPreparationParams<'a> {
     pub drag_manifest_path: &'a Path,
 }
 
+/// Result of the PSD-import phase, including the layer metadata and
+/// canvas-space fit transform the later phases use.
+pub(crate) struct PsdImport {
+    pub(crate) comp_id: u64,
+    pub(crate) image_item_ids: Vec<u64>,
+    pub(crate) layers: Vec<ImportedPsdLayer>,
+    pub(crate) fit_scale: f64,
+    pub(crate) offset_x: f64,
+    pub(crate) offset_y: f64,
+}
+
+pub(crate) struct ImportedPsdLayer {
+    pub(crate) name: String,
+    pub(crate) blend_mode: Option<String>,
+}
+
 /// Parameters for constructing the CompositorCapability.
 pub struct CompositorCapabilityParams {
     /// Upstream scripting aggregate.

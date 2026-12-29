@@ -1,5 +1,8 @@
 //! Unit tests for the EffectCraft session (PR1 skeleton + PR2 McpStdio).
 
+#[path = "fixture_recording_session.rs"]
+pub mod recording_session;
+
 use psd_animator::build_animator_orchestrator;
 use psd_compositor::CompositorRequestVO;
 use psd_compositor::capabilities_compositor_effectcraft_session::{
@@ -942,7 +945,7 @@ fn drive_persistent_session_resolves_brush_capsule_shape_name_in_three_d_layers(
 }
 
 #[test]
-fn drive_persistent_session_applies_manifest_blend_modes_to_main_comp_layers() {
+fn drive_persistent_session_applies_blend_modes_by_imported_layer_position() {
     use psd_compositor::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
     use psd_compositor::taxonomy_compositor_vo::SessionPreparationParams;
     use serde_json::json;
@@ -955,7 +958,7 @@ fn drive_persistent_session_applies_manifest_blend_modes_to_main_comp_layers() {
     std::fs::write(
         &camera_manifest,
         serde_json::to_string(&json!({
-            "camera_manifest": [],
+            "camera_keyframes": [],
             "three_d_layers": []
         }))
         .unwrap(),
@@ -964,22 +967,31 @@ fn drive_persistent_session_applies_manifest_blend_modes_to_main_comp_layers() {
     let brush_manifest = dir.path().join("brush-manifest.json");
     let drag_manifest = dir.path().join("drag-manifest.json");
 
-    // The fake transport synthesizes one imported PSD layer named `Layer 1`
-    // on the first `file.import` call, so only the first manifest layer is
-    // driven. The drive loop resolves `Layer 1` to `layer_1`, which carries
-    // a non-normal manifest blend mode; `layer_2`..`layer_4` are normal and
-    // must not receive `layer.setBlendMode` calls.
-    let manifest_layers: Vec<LayerManifest> = vec![
+    let manifest_layers = [
         LayerManifest {
             blend_mode: "multiply".to_owned(),
-            ..test_manifest_layer("layer_1", "Layer 1")
+            ..test_manifest_layer("layer_1", "[FX]")
         },
-        test_manifest_layer("layer_2", "Layer 2"),
-        test_manifest_layer("layer_3", "Layer 3"),
-        test_manifest_layer("layer_4", "Layer 4"),
+        LayerManifest {
+            blend_mode: "overlay".to_owned(),
+            ..test_manifest_layer("layer_2", "[FX]")
+        },
+        LayerManifest {
+            blend_mode: "soft_light".to_owned(),
+            ..test_manifest_layer("layer_3", "[FX]")
+        },
+        LayerManifest {
+            blend_mode: "screen".to_owned(),
+            ..test_manifest_layer("layer_4", "Legacy")
+        },
     ];
 
-    let mut session = EffectcraftSession::with_fake_transport();
+    let mut session = recording_session::RecordingSession::with_imported_psd_layers(vec![
+        json!({"name": "[FX]", "blendMode": "Normal"}),
+        json!({"name": "[FX] 2", "blendMode": "Overlay"}),
+        json!({"name": "[FX] 3", "blendMode": "Soft Light"}),
+        json!({"name": "Legacy"}),
+    ]);
     let drive = CapabilitiesCompositorEffectcraftSessionDrive::new();
     let mask_reveal = CapabilitiesCompositorEffectcraftMaskReveal::new();
     let camera = psd_compositor::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera::new();
@@ -1011,15 +1023,21 @@ fn drive_persistent_session_applies_manifest_blend_modes_to_main_comp_layers() {
         )
         .expect("drive must succeed");
 
-    let saved_raw = std::fs::read_to_string(&ecproj_path).expect("read persisted .ecproj");
-    let saved: serde_json::Value = serde_json::from_str(&saved_raw).expect("parse .ecproj");
-    let blend_calls = saved.get("blend_calls").and_then(Value::as_array);
+    let blend_calls: Vec<_> = session
+        .calls
+        .into_iter()
+        .filter_map(|(command, params)| (command == "layer.setBlendMode").then_some(params))
+        .collect();
 
-    // The non-normal manifest layer must receive a `layer.setBlendMode`
-    // call mapped to EffectCraft's `Multiply` mode, targeting the single
-    // fake layer id (1). Normal manifest layers must not add any calls.
+    // EffectCraft renamed the three same-named PSD layers. The first layer
+    // must keep Normal despite a conflicting manifest entry. Only the layer
+    // without imported blendMode metadata falls back to the manifest.
     assert_eq!(
         blend_calls,
-        Some(&vec![json!({"layers": [1], "mode": "Multiply"})])
+        [
+            json!({"layers": [106], "mode": "Screen"}),
+            json!({"layers": [105], "mode": "Soft Light"}),
+            json!({"layers": [104], "mode": "Overlay"}),
+        ],
     );
 }

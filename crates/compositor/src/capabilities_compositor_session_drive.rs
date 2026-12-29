@@ -17,7 +17,8 @@ use crate::contract_compositor_protocol::{
 use crate::taxonomy_compositor_constant::{COMP_HEIGHT_F64, COMP_WIDTH_F64};
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{
-    EffectcraftKeyframes, EffectcraftManifestApplySeams, SessionPreparationParams,
+    EffectcraftKeyframes, EffectcraftManifestApplySeams, ImportedPsdLayer, PsdImport,
+    SessionPreparationParams,
 };
 use crate::utility_effectcraft_mask_reveal::mask_reveal_config_for_stroke;
 use crate::utility_effectcraft_runner::{
@@ -121,17 +122,6 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
     }
 }
 
-/// Result of the PSD-import phase: comp id, image item ids, layer
-/// names, and the canvas-space fit transform the later phases use.
-struct PsdImport {
-    comp_id: u64,
-    image_item_ids: Vec<u64>,
-    psd_layer_names: Vec<String>,
-    fit_scale: f64,
-    offset_x: f64,
-    offset_y: f64,
-}
-
 /// Setup phase: create a fresh project and the 1080×1920 vertical
 /// composition with the run's frame rate / duration / work area.
 fn drive_phase_setup_comp(
@@ -169,7 +159,7 @@ fn drive_phase_setup_comp(
 }
 
 /// Import phase: bring the PSD in as a temporary composition, read
-/// its layer names / item ids / canvas, open the main comp, and close
+/// its layer metadata, item ids and canvas, open the main comp, and close
 /// the temporary one.
 fn drive_phase_import_psd_layers(
     session: &mut dyn ICompositorEffectcraftSessionProtocol,
@@ -214,7 +204,7 @@ fn drive_phase_import_psd_layers(
     };
     let (fit_scale, offset_x, offset_y) =
         fit_canvas((canvas_w, canvas_h), (COMP_WIDTH_F64, COMP_HEIGHT_F64));
-    let psd_layer_names: Vec<String> = imported_comp
+    let layers = imported_comp
         .and_then(|v| v.get("layers"))
         .and_then(|v| v.as_array())
         .ok_or_else(|| {
@@ -224,10 +214,14 @@ fn drive_phase_import_psd_layers(
         })?
         .iter()
         .filter_map(|layer| {
-            layer
-                .get("name")
-                .and_then(|v| v.as_str())
-                .map(|n| n.split('\0').next().unwrap_or(n).to_owned())
+            let name = layer.get("name").and_then(Value::as_str)?;
+            Some(ImportedPsdLayer {
+                name: name.split('\0').next().unwrap_or(name).to_owned(),
+                blend_mode: layer
+                    .get("blendMode")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
+            })
         })
         .collect();
     let imported_item_ids: Vec<u64> = import_res
@@ -273,7 +267,7 @@ fn drive_phase_import_psd_layers(
     Ok(PsdImport {
         comp_id,
         image_item_ids,
-        psd_layer_names,
+        layers,
         fit_scale,
         offset_x,
         offset_y,
@@ -292,12 +286,13 @@ fn drive_phase_bind_layers(
 ) -> Result<std::collections::HashMap<String, u32>, CompositorDomainError> {
     let mut layer_mapping: std::collections::HashMap<String, u32> =
         std::collections::HashMap::new();
-    let count = import
-        .psd_layer_names
-        .len()
-        .min(import.image_item_ids.len());
-    for i in (0..count).rev() {
-        let item_id = import.image_item_ids[i];
+    for (i, (imported_layer, &item_id)) in import
+        .layers
+        .iter()
+        .zip(&import.image_item_ids)
+        .enumerate()
+        .rev()
+    {
         let add_res = session.exec("layer.addItem", json!({"item": item_id}))?;
         let layer_id = parse_effectcraft_layer_id(&add_res).ok_or_else(|| {
             CompositorDomainError::Validation(format!(
@@ -313,7 +308,7 @@ fn drive_phase_bind_layers(
             layer_id,
             |cmd, params| session.exec(cmd, params),
         )?;
-        let raw_name = &import.psd_layer_names[i];
+        let raw_name = &imported_layer.name;
         let layer_name = clean_imported_layer_name(raw_name);
         session.exec(
             "layer.rename",
@@ -330,32 +325,31 @@ fn drive_phase_bind_layers(
         // composition (mirrors `set_layer_anchor_from_imported` in the
         // importer; unresolvable ids skipped, command errors propagate).
         session.restore_layer_anchor(import.comp_id, i, layer_id)?;
-        // Apply the PSD blend mode from the scripting manifest. The layer is
-        // re-created in the main comp via layer.addItem (which defaults to
-        // Normal), so the imported PSD comp's blend does NOT carry over.
-        // Match by the same name key `layer_mapping` uses (manifest name
-        // vs. raw / cleaned import name), not by canonical `id`, which is
-        // `layer_<n>` in the scripting manifest and never the import name.
-        // A non-Normal mode is applied; Normal is the default and skipped.
-        let manifest_blend_mode = manifest_layers
-            .iter()
-            .find(|layer| layer.name == raw_name.as_str() || layer.name == layer_name.as_str())
-            .map(|layer| layer.blend_mode_or_default().to_owned());
-        if let Some(blend_mode) = manifest_blend_mode {
-            // Parse through the shared VO so the snake_case → PascalCase
-            // mapping lives in exactly one place (`BlendMode`).
-            let blend = psd_shared::BlendMode::from_str(&blend_mode).map_err(|e| {
-                CompositorDomainError::Validation(format!(
-                    "invalid scripting manifest blend_mode '{blend_mode}': {e}"
-                ))
-            })?;
-            let ec_mode = blend.effectcraft_name();
-            if !matches!(blend, psd_shared::BlendMode::Normal) {
-                session.exec(
-                    "layer.setBlendMode",
-                    json!({"layers": [layer_id], "mode": ec_mode}),
-                )?;
-            }
+        // layer.addItem defaults to Normal. Copy the imported layer's mode by
+        // position because EffectCraft can disambiguate duplicate PSD names.
+        // Sessions that omit blendMode still use the scripting manifest.
+        let blend_mode = match imported_layer.blend_mode.as_deref() {
+            Some(mode) => Some(mode),
+            None => manifest_layers
+                .iter()
+                .find(|layer| layer.name == *raw_name || layer.name == layer_name)
+                .map(|layer| {
+                    let mode = layer.blend_mode_or_default();
+                    psd_shared::BlendMode::from_str(mode)
+                        .map(|mode| mode.effectcraft_name())
+                        .map_err(|e| {
+                            CompositorDomainError::Validation(format!(
+                                "invalid scripting manifest blend_mode '{mode}': {e}"
+                            ))
+                        })
+                })
+                .transpose()?,
+        };
+        if let Some(mode) = blend_mode.filter(|mode| *mode != "Normal") {
+            session.exec(
+                "layer.setBlendMode",
+                json!({"layers": [layer_id], "mode": mode}),
+            )?;
         }
         cancel_check()?;
     }
