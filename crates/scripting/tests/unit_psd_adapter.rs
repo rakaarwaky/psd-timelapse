@@ -7,10 +7,11 @@ use craft_psd::PsdFile;
 use psd_scripting::{
     BRUSH_DURATION, CLIP_MASK_DURATION_SECONDS, CapabilitiesLayerClassifier,
     CapabilitiesPsdAdapter, CapabilitiesTimelineCalculator, DRAG_DURATION,
-    ILayerClassifierProtocol, IPsdInputProtocol, ITimelineCalculatorProtocol, LayerId, LayerVO,
-    MAX_LAYER_RASTER_PIXELS, MotionAxis, RevealStyleVO, ScriptingError, SourceDirection, ZLayer,
-    exceeds_raster_budget, extract_bbox, oriented_extent_from_alpha, slugify_layer_id,
-    tight_content_bbox_from_alpha,
+    HOLD_AFTER_REVEAL_SECONDS, ILayerClassifierProtocol, INTRO_DURATION, INTRO_ZOOM_DURATION,
+    IPsdInputProtocol, ITimelineCalculatorProtocol, LayerId, LayerVO, MAX_LAYER_RASTER_PIXELS,
+    MotionAxis, OUTRO_DURATION, RevealStyleVO, ScriptingError, SourceDirection,
+    TIMELINE_SPEED_FACTOR, ZLayer, exceeds_raster_budget, extract_bbox, oriented_extent_from_alpha,
+    slugify_layer_id, tight_content_bbox_from_alpha,
 };
 use psd_shared::taxonomy_common_vo::{BlendMode, Bounds, Opacity};
 use psd_shared::taxonomy_path_vo::PsdFilePathVO;
@@ -374,6 +375,26 @@ fn unit_timeline_calculator_durations() {
         calc.calculate_clip_duration(RevealStyleVO::Drag).seconds,
         CLIP_MASK_DURATION_SECONDS
     );
+}
+
+#[test]
+fn unit_timeline_speed_factor_scales_all_durations() {
+    assert_eq!(TIMELINE_SPEED_FACTOR, 2.0);
+    assert_eq!(BRUSH_DURATION, 2.5 / TIMELINE_SPEED_FACTOR);
+    assert_eq!(DRAG_DURATION, 3.0 / TIMELINE_SPEED_FACTOR);
+    assert_eq!(CLIP_MASK_DURATION_SECONDS, 0.5 / TIMELINE_SPEED_FACTOR);
+    assert_eq!(HOLD_AFTER_REVEAL_SECONDS, 1.0 / TIMELINE_SPEED_FACTOR);
+    assert_eq!(INTRO_DURATION, 0.2 / TIMELINE_SPEED_FACTOR);
+    assert_eq!(INTRO_ZOOM_DURATION, 1.0 / TIMELINE_SPEED_FACTOR);
+    assert_eq!(OUTRO_DURATION, 2.0 / TIMELINE_SPEED_FACTOR);
+    // Scaled contract values at the default factor of 2.0.
+    assert_eq!(BRUSH_DURATION, 1.25);
+    assert_eq!(DRAG_DURATION, 1.5);
+    assert_eq!(CLIP_MASK_DURATION_SECONDS, 0.25);
+    assert_eq!(HOLD_AFTER_REVEAL_SECONDS, 0.5);
+    assert_eq!(INTRO_DURATION, 0.1);
+    assert_eq!(INTRO_ZOOM_DURATION, 0.5);
+    assert_eq!(OUTRO_DURATION, 1.0);
 }
 
 #[test]

@@ -288,6 +288,11 @@ fn camera_tracks_rendered_brush_and_drag_segments() {
     };
     let mut manifest = test_manifest_with_total(
         vec![
+            // Visible ranges are explicit hand-built inputs mirroring the 30 fps
+            // pre-scale baseline shape: intro ends at frame 36, brush reveal spans
+            // 36..126 (2.5 s + 0.5 s clip), hold to 156, drag spans 156..261
+            // (3.0 s + 0.5 s clip). Since the manifest is constructed directly,
+            // these ranges are independent of TIMELINE_SPEED_FACTOR.
             test_layer("brush", "brush", bounds, (36, 126)),
             test_layer("drag", "drag", bounds, (156, 261)),
         ],
@@ -509,10 +514,18 @@ fn camera_holds_final_target_until_configured_outro() {
             .unwrap()
             .camera_position
     };
-    assert_eq!(build.camera_timeline.camera_outro.start_frame, 210);
+    // total_frames = 270 at 30 fps (9.0 s); the outro starts OUTRO_DURATION before
+    // the last frame: 270 - round(OUTRO_DURATION * 30) = 240; final frame = 269.
+    let outro_frames = (psd_scripting::OUTRO_DURATION * manifest.fps).round_ties_even() as usize;
+    let expected_outro_start = manifest.total_frames as usize - outro_frames;
+    let final_frame = manifest.total_frames as usize - 1;
+    assert_eq!(
+        build.camera_timeline.camera_outro.start_frame,
+        expected_outro_start
+    );
     assert_eq!(at(135), at(150));
-    assert_eq!(at(150), at(210));
-    assert_ne!(at(210), at(264));
+    assert_eq!(at(150), at(expected_outro_start));
+    assert_ne!(at(expected_outro_start), at(final_frame));
 }
 
 #[test]
@@ -530,10 +543,19 @@ fn fractional_frame_rate_preserves_scripted_hold_through_manifest_roundtrip() {
         reveal_style: RevealStyleVO::Brush,
         ..Default::default()
     }];
+    // Pre-outro offset: intro beat + zoom glide + brush reveal + clip-mask hold.
+    let pre_outro_offset = psd_scripting::INTRO_DURATION
+        + psd_scripting::INTRO_ZOOM_DURATION
+        + psd_scripting::BRUSH_DURATION
+        + psd_scripting::CLIP_MASK_DURATION_SECONDS;
     // The first case also straddles a frame boundary if seconds are rounded
     // to milliseconds before the animator reads them.
+    // total_frames = round(pre_outro_frame + OUTRO_DURATION * fps): 180.47 -> 180, 180.51 -> 181.
     for pre_outro_frame in [150.5005, 150.54] {
-        let hold = pre_outro_frame / fps - 4.2;
+        let expected_total_frames =
+            (pre_outro_frame + psd_scripting::OUTRO_DURATION * fps).round_ties_even() as u64;
+        let expected_outro_start = pre_outro_frame.round_ties_even() as usize;
+        let hold = pre_outro_frame / fps - pre_outro_offset;
         let timeline = CapabilitiesTimelineCalculator::new()
             .build_timeline(
                 &layers,
@@ -554,7 +576,7 @@ fn fractional_frame_rate_preserves_scripted_hold_through_manifest_roundtrip() {
             .unwrap();
         let manifest = ScriptingManifest::from_json(&manifest.to_json().unwrap()).unwrap();
         assert_eq!(manifest.duration_seconds, timeline.duration());
-        assert_eq!(manifest.total_frames, 210);
+        assert_eq!(manifest.total_frames, expected_total_frames);
         let layer = layer_vo(
             "design",
             "brush",
@@ -566,7 +588,10 @@ fn fractional_frame_rate_preserves_scripted_hold_through_manifest_roundtrip() {
         let animator = HashMap::from([("design".to_owned(), layer)]);
         let cap = CapabilitiesCameraProjection;
         let build = cap.compute_build(&manifest, &animator).unwrap();
-        assert_eq!(build.camera_timeline.camera_outro.start_frame, 151);
+        assert_eq!(
+            build.camera_timeline.camera_outro.start_frame,
+            expected_outro_start
+        );
         let json = animator.clone();
         let manifest_layers = manifest_layers(&manifest);
         let sample = |frame| {
@@ -588,6 +613,9 @@ fn fractional_frame_rate_preserves_scripted_hold_through_manifest_roundtrip() {
 
 #[test]
 fn outro_settles_on_rendered_frame_and_frame_api_accepts_missing_context() {
+    // 9.0 s is an explicit test duration (independent of TIMELINE_SPEED_FACTOR),
+    // chosen large enough that the camera outro fits at every tested fps.
+    let duration_seconds = 9.0;
     for fps in [24.0, 30.0, 60.0] {
         let mut manifest = test_manifest_with_total(
             vec![test_layer(
@@ -601,10 +629,10 @@ fn outro_settles_on_rendered_frame_and_frame_api_accepts_missing_context() {
                 },
                 (36, 150),
             )],
-            (fps * 9.0) as u64,
+            (fps * duration_seconds) as u64,
         );
         manifest.fps = fps;
-        manifest.duration_seconds = 9.0;
+        manifest.duration_seconds = duration_seconds;
         let layer = layer_vo(
             "design",
             "brush",
@@ -657,6 +685,8 @@ fn outro_settles_on_rendered_frame_and_frame_api_accepts_missing_context() {
         assert_eq!(fallback(150).camera_position, sample(150).camera_position);
         assert_eq!(fallback(151).frame_index, 151);
         assert_ne!(fallback(151).camera_position, fallback(150).camera_position);
+        // Frame 204 probes the no-timeline fallback past the last motion keyframe
+        // (135), where the camera settles back on the scene centre (x=0, y=0).
         assert_eq!(fallback(204).camera_position.x, 0.0);
         assert_eq!(fallback(204).camera_position.y, 0.0);
     }
