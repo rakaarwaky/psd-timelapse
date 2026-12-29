@@ -9,6 +9,9 @@
 
 pub mod agent_compositor_orchestrator;
 pub mod capabilities_compositor_camera;
+pub mod capabilities_compositor_effectcraft_brush_apply;
+pub mod capabilities_compositor_effectcraft_drag_apply;
+pub mod capabilities_compositor_effectcraft_mcp_transport;
 pub mod capabilities_compositor_effectcraft_session;
 pub mod capabilities_compositor_mask_reveal;
 pub mod capabilities_compositor_runner;
@@ -21,17 +24,19 @@ pub mod taxonomy_compositor_error;
 pub mod taxonomy_compositor_request;
 pub mod taxonomy_compositor_response;
 pub mod taxonomy_compositor_vo;
+pub mod utility_effectcraft_assets;
+#[cfg(any(test, feature = "fake"))]
 mod utility_effectcraft_fake;
 pub mod utility_effectcraft_mask_reveal;
 pub mod utility_effectcraft_motion_blur;
+pub mod utility_effectcraft_params;
 pub mod utility_effectcraft_runner;
 pub mod utility_effectcraft_spawn;
 pub mod utility_effectcraft_three_d_camera;
 pub mod utility_effectcraft_transport;
-pub mod utility_fit_transform;
 
 pub use agent_compositor_orchestrator::CompositorOrchestrator;
-pub use capabilities_compositor_effectcraft_session::{EffectcraftSession, EffectcraftTransport};
+pub use capabilities_compositor_effectcraft_session::EffectcraftSession;
 pub use capabilities_compositor_runner::CompositorCapability;
 pub use contract_compositor_aggregate::{CompositorAggregate, CompositorDependencies};
 pub use contract_compositor_protocol::{

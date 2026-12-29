@@ -8,7 +8,7 @@ use recording_session::RecordingSession;
 
 #[test]
 fn session_apply_drag_manifest_imports_cursor_and_animates_position_and_opacity() {
-    use psd_compositor::utility_effectcraft_runner::session_apply_drag_manifest;
+    use psd_compositor::capabilities_compositor_effectcraft_drag_apply::session_apply_drag_manifest;
     use serde_json::{Value, json};
 
     let dir = tempfile::tempdir().expect("tempdir");
@@ -131,7 +131,7 @@ fn session_apply_drag_manifest_imports_cursor_and_animates_position_and_opacity(
 
 #[test]
 fn session_apply_drag_manifest_handles_missing_empty_and_coalesced_windows() {
-    use psd_compositor::utility_effectcraft_runner::session_apply_drag_manifest;
+    use psd_compositor::capabilities_compositor_effectcraft_drag_apply::session_apply_drag_manifest;
     use serde_json::{Value, json};
 
     let dir = tempfile::tempdir().expect("tempdir");
@@ -232,7 +232,7 @@ fn session_apply_drag_manifest_handles_missing_empty_and_coalesced_windows() {
 
 #[test]
 fn session_apply_drag_manifest_validates_strictly_and_propagates_errors() {
-    use psd_compositor::utility_effectcraft_runner::session_apply_drag_manifest;
+    use psd_compositor::capabilities_compositor_effectcraft_drag_apply::session_apply_drag_manifest;
     use serde_json::json;
 
     let dir = tempfile::tempdir().expect("tempdir");

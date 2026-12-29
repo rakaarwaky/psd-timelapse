@@ -3,7 +3,7 @@
 use psd_animator::build_animator_orchestrator;
 use psd_compositor::CompositorRequestVO;
 use psd_compositor::capabilities_compositor_effectcraft_session::{
-    EffectcraftError, EffectcraftSession, EffectcraftTransport,
+    EffectcraftError, EffectcraftSession,
 };
 use psd_compositor::capabilities_compositor_session_drive::CapabilitiesCompositorEffectcraftSessionDrive;
 use psd_compositor::contract_compositor_protocol::{
@@ -11,6 +11,7 @@ use psd_compositor::contract_compositor_protocol::{
 };
 use psd_compositor::root_compositor_container::CompositorContainer;
 use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
+use psd_scripting::LayerManifest;
 use psd_scripting::build_scripting_orchestrator;
 use psd_scripting::{
     CapabilitiesLayerClassifier, CapabilitiesManifestWriter, CapabilitiesPsdAdapter,
@@ -20,6 +21,25 @@ use psd_shared::EffectcraftTransportConfig;
 use serde_json::Value;
 use std::path::Path;
 use std::sync::Arc;
+
+/// Minimal typed scripting-manifest layer entry for unit tests.
+fn test_manifest_layer(id: &str, name: &str) -> LayerManifest {
+    LayerManifest {
+        id: id.to_owned(),
+        name: name.to_owned(),
+        bounds: psd_shared::taxonomy_common_vo::Rect2D::default(),
+        visible: true,
+        sequence_folder: String::new(),
+        animation_type: psd_shared::taxonomy_common_vo::AnimationTypeVO::None,
+        motion: String::new(),
+        source_direction: String::new(),
+        visible_range: (0, 0),
+        duration: 0.0,
+        clip_duration: 0.0,
+        blend_mode: "normal".to_owned(),
+        mask_texture_path: None,
+    }
+}
 
 // PR2: McpStdio connect now spawns `effectcraft-cli mcp`. Gate on PATH so
 // the CI gate passes without the binary; the spawn path is exercised by
@@ -46,7 +66,7 @@ fn connect_resolves_mcp_stdio_transport() {
     session
         .connect(EffectcraftTransportConfig::McpStdio)
         .unwrap();
-    assert_eq!(session.transport(), EffectcraftTransport::McpStdio);
+    assert_eq!(session.transport(), EffectcraftTransportConfig::McpStdio);
     session.close().unwrap();
 }
 
@@ -62,7 +82,7 @@ fn container_wires_effectcraft_session_default_state() {
     let container = CompositorContainer::new();
     assert_eq!(
         container.effectcraft_session().transport(),
-        EffectcraftTransport::McpStdio
+        EffectcraftTransportConfig::McpStdio
     );
 }
 
@@ -180,7 +200,7 @@ fn from_mapping_other_variants_land_in_validation_variant() {
         CompositorDomainError::Validation("transport not connected".to_string())
     );
     assert_eq!(
-        CompositorDomainError::from(EffectcraftError::Timeout { secs: 5 }),
+        CompositorDomainError::from(EffectcraftError::Timeout("timeout after 5s".to_string())),
         CompositorDomainError::Validation("timeout after 5s".to_string())
     );
     let json_err = serde_json::from_str::<serde_json::Value>("not json").expect_err("bad json");
@@ -195,7 +215,7 @@ fn from_mapping_other_variants_land_in_validation_variant() {
     );
 }
 
-// `EffectcraftTransport::default()` is compile-verified by the `#[default]`
+// `EffectcraftTransportConfig::default()` is compile-verified by the `#[default]`
 // attribute and pinned consumer-side by `default_resolves_to_mcp_stdio` in
 // `crates/shared/src/taxonomy_effectcraft_transport_vo.rs`.
 
@@ -205,11 +225,11 @@ fn from_mapping_other_variants_land_in_validation_variant() {
 // and Edition 2024 makes `std::env::set_var`/`remove_var` unsafe — so the
 // matrix cannot mutate the process env. Instead it observes the value the
 // env already carries: in a clean test environment (CI and local) the
-// variable is unset, so `resolve_transport()` must return `McpStdio`
+// variable is unset, so `resolve_transport(None)` must return `McpStdio`
 // for the unset value, while every other documented value resolves to
 // its variant.
 //
-// PR8 note: `resolve_transport_cli(cli_value)` with a valid CLI value
+// PR8 note: `resolve_transport(cli_value)` with a valid CLI value
 // returns that value regardless of env; with an invalid CLI value it
 // warns and falls back to the env/default path (`McpStdio`).
 #[test]
@@ -220,25 +240,25 @@ fn resolve_transport_cli_precedence() {
         // Clean env: CLI flag value wins over the default.
         None | Some("") => {
             assert_eq!(
-                EffectcraftSession::resolve_transport_cli(Some("mcp-stdio")),
+                EffectcraftSession::resolve_transport(Some("mcp-stdio")),
                 EffectcraftTransportConfig::McpStdio,
                 "CLI flag must resolve to McpStdio"
             );
             // Unrecognized CLI value falls back to the default (McpStdio).
             assert_eq!(
-                EffectcraftSession::resolve_transport_cli(Some("bogus")),
+                EffectcraftSession::resolve_transport(Some("bogus")),
                 default,
                 "unrecognized CLI value must fall back to the default (McpStdio)"
             );
             // `fake` resolves to EffectcraftTransportConfig::Fake.
             assert_eq!(
-                EffectcraftSession::resolve_transport_cli(Some("fake")),
+                EffectcraftSession::resolve_transport(Some("fake")),
                 EffectcraftTransportConfig::Fake,
             );
         }
         Some(env_value) => {
             // No CLI value: env value wins.
-            let env_resolved = EffectcraftSession::resolve_transport_cli(None);
+            let env_resolved = EffectcraftSession::resolve_transport(None);
             match env_value {
                 "mcp-stdio" => assert_eq!(env_resolved, EffectcraftTransportConfig::McpStdio),
                 "fake" => assert_eq!(env_resolved, EffectcraftTransportConfig::Fake),
@@ -257,14 +277,24 @@ fn resolve_transport_override_precedence() {
         EffectcraftTransportConfig::Fake,
     ] {
         assert_eq!(
-            EffectcraftSession::resolve_transport_override(Some(config)),
+            EffectcraftSession::resolve_transport(Some(config.as_cli_value())),
             config,
             "CLI override {config:?} must win regardless of env or feature default"
         );
     }
+    // The None arm must fall back to the env/default resolution. The ambient
+    // `EFFECTCRAFT_TRANSPORT` env var is outside test control, so tolerate
+    // both the default and a recognized env value.
+    let expected_env_or_default = match std::env::var("EFFECTCRAFT_TRANSPORT") {
+        Ok(raw) if !raw.trim().is_empty() => {
+            EffectcraftTransportConfig::parse_cli_value(raw.trim(), true).unwrap_or_default()
+        }
+        _ => EffectcraftTransportConfig::default(),
+    };
     assert_eq!(
-        EffectcraftSession::resolve_transport_override(None),
-        EffectcraftSession::resolve_transport(),
+        EffectcraftSession::resolve_transport(None),
+        expected_env_or_default,
+        "None must resolve via the env/default precedence"
     );
 }
 
@@ -278,7 +308,7 @@ fn resolve_transport_env_matrix() {
         // Unset or empty: resolves to McpStdio.
         None | Some("") => {
             assert_eq!(
-                EffectcraftSession::resolve_transport(),
+                EffectcraftSession::resolve_transport(None),
                 default,
                 "unset/empty EFFECTCRAFT_TRANSPORT must default to McpStdio"
             );
@@ -289,14 +319,14 @@ fn resolve_transport_env_matrix() {
         }
         Some(value) if value == "mcp-stdio" || value == r#""mcp-stdio""# => {
             assert_eq!(
-                EffectcraftSession::resolve_transport(),
+                EffectcraftSession::resolve_transport(None),
                 EffectcraftTransportConfig::McpStdio,
                 "EFFECTCRAFT_TRANSPORT={value:?} must resolve to McpStdio"
             );
         }
         Some(value) if value == "fake" || value == r#""fake""# => {
             assert_eq!(
-                EffectcraftSession::resolve_transport(),
+                EffectcraftSession::resolve_transport(None),
                 EffectcraftTransportConfig::Fake,
                 "EFFECTCRAFT_TRANSPORT=fake must resolve to Fake"
             );
@@ -309,7 +339,7 @@ fn resolve_transport_env_matrix() {
             // Unrecognized non-empty values warn and fall back to the
             // feature default (typo tolerance, G1 general#4b).
             assert_eq!(
-                EffectcraftSession::resolve_transport(),
+                EffectcraftSession::resolve_transport(None),
                 default,
                 "unrecognized EFFECTCRAFT_TRANSPORT={value:?} must fall back to the feature default"
             );
@@ -329,7 +359,7 @@ fn resolve_transport_bare_value_from_env() {
     match bare {
         "fake" => {
             assert_eq!(
-                EffectcraftSession::resolve_transport(),
+                EffectcraftSession::resolve_transport(None),
                 EffectcraftTransportConfig::Fake,
                 "EFFECTCRAFT_TRANSPORT={raw:?} must resolve to Fake"
             );
@@ -337,14 +367,14 @@ fn resolve_transport_bare_value_from_env() {
         }
         "mcp-stdio" => {
             assert_eq!(
-                EffectcraftSession::resolve_transport(),
+                EffectcraftSession::resolve_transport(None),
                 EffectcraftTransportConfig::McpStdio
             );
         }
         _ => {
             assert!(
                 matches!(
-                    EffectcraftSession::resolve_transport(),
+                    EffectcraftSession::resolve_transport(None),
                     EffectcraftTransportConfig::McpStdio | EffectcraftTransportConfig::Fake
                 ),
                 "any documented EFFECTCRAFT_TRANSPORT value must resolve to a known variant"
@@ -371,7 +401,7 @@ fn connect_after_close_rearms_transport() {
     session.connect(EffectcraftTransportConfig::Fake).unwrap();
     session.close().unwrap();
     session.connect(EffectcraftTransportConfig::Fake).unwrap();
-    assert_eq!(session.transport(), EffectcraftTransport::Fake);
+    assert_eq!(session.transport(), EffectcraftTransportConfig::Fake);
 }
 
 // `#[ignore]`: spawns a real `effectcraft-cli mcp` child; run explicitly
@@ -387,7 +417,7 @@ fn mcp_stdio_exec_batch_info_round_trip() {
     session
         .connect(EffectcraftTransportConfig::McpStdio)
         .expect("McpStdio spawn");
-    assert_eq!(session.transport(), EffectcraftTransport::McpStdio);
+    assert_eq!(session.transport(), EffectcraftTransportConfig::McpStdio);
 
     // info() → MCP get_project + get_comp → project overview + activeComp JSON.
     let info = session.info().expect("info");
@@ -516,7 +546,8 @@ fn malformed_mcp_stdout_maps_to_json_error() {
 
 #[test]
 fn mcp_timeout_maps_to_validation() {
-    let err = CompositorDomainError::from(EffectcraftError::Timeout { secs: 65 });
+    let err =
+        CompositorDomainError::from(EffectcraftError::Timeout("timeout after 65s".to_string()));
     assert_eq!(
         err,
         CompositorDomainError::Validation("timeout after 65s".to_string())
@@ -688,7 +719,7 @@ fn drive_persistent_session_enables_3d_switches_for_camera_manifest_three_d_laye
     let brush_manifest = dir.path().join("brush-manifest.json");
     let drag_manifest = dir.path().join("drag-manifest.json");
 
-    let manifest_layers: Vec<serde_json::Value> = vec![json!({"id": "layer_1", "name": "Layer 1"})];
+    let manifest_layers: Vec<LayerManifest> = vec![test_manifest_layer("layer_1", "Layer 1")];
 
     let mut session = EffectcraftSession::with_fake_transport();
     let drive = CapabilitiesCompositorEffectcraftSessionDrive::new();
@@ -709,7 +740,17 @@ fn drive_persistent_session_enables_3d_switches_for_camera_manifest_three_d_laye
     };
 
     drive
-        .drive_session_preparation(&mut session, &|| Ok(()), &mask_reveal, &camera, params)
+        .drive_session_preparation(
+            &mut session,
+            &|| Ok(()),
+            &mask_reveal,
+            &camera,
+            psd_compositor::taxonomy_compositor_vo::EffectcraftManifestApplySeams {
+                drag_apply: &psd_compositor::capabilities_compositor_effectcraft_drag_apply::CapabilitiesCompositorEffectcraftDragApply::new(),
+                brush_apply: &psd_compositor::capabilities_compositor_effectcraft_brush_apply::CapabilitiesCompositorEffectcraftBrushApply::new(),
+            },
+            params,
+        )
         .expect("drive must succeed");
 
     // The matched "Layer 1" entry got threeD + motionBlur (both true) on
@@ -798,8 +839,10 @@ fn drive_persistent_session_resolves_brush_capsule_shape_name_in_three_d_layers(
     // Drag manifest is intentionally absent: the reader's is_file() guard
     // no-ops it, so the drag path is not exercised by this test.
     let drag_manifest = dir.path().join("drag-manifest.json");
-    let manifest_layers: Vec<Value> =
-        vec![json!({ "id": "layer_1", "name": "Layer 1", "visible_range": [1, 60] })];
+    let manifest_layers: Vec<LayerManifest> = vec![LayerManifest {
+        visible_range: (1, 60),
+        ..test_manifest_layer("layer_1", "Layer 1")
+    }];
 
     let mut session = EffectcraftSession::with_fake_transport();
     let drive = CapabilitiesCompositorEffectcraftSessionDrive::new();
@@ -821,7 +864,17 @@ fn drive_persistent_session_resolves_brush_capsule_shape_name_in_three_d_layers(
     };
 
     drive
-        .drive_session_preparation(&mut session, &|| Ok(()), &mask_reveal, &camera, params)
+        .drive_session_preparation(
+            &mut session,
+            &|| Ok(()),
+            &mask_reveal,
+            &camera,
+            psd_compositor::taxonomy_compositor_vo::EffectcraftManifestApplySeams {
+                drag_apply: &psd_compositor::capabilities_compositor_effectcraft_drag_apply::CapabilitiesCompositorEffectcraftDragApply::new(),
+                brush_apply: &psd_compositor::capabilities_compositor_effectcraft_brush_apply::CapabilitiesCompositorEffectcraftBrushApply::new(),
+            },
+            params,
+        )
         .expect("drive must succeed");
 
     let saved_raw = std::fs::read_to_string(&ecproj_path).expect("read persisted .ecproj");
@@ -916,11 +969,14 @@ fn drive_persistent_session_applies_manifest_blend_modes_to_main_comp_layers() {
     // driven. The drive loop resolves `Layer 1` to `layer_1`, which carries
     // a non-normal manifest blend mode; `layer_2`..`layer_4` are normal and
     // must not receive `layer.setBlendMode` calls.
-    let manifest_layers: Vec<serde_json::Value> = vec![
-        json!({"id": "layer_1", "name": "Layer 1", "blend_mode": "multiply"}),
-        json!({"id": "layer_2", "name": "Layer 2", "blend_mode": "normal"}),
-        json!({"id": "layer_3", "name": "Layer 3", "blend_mode": "normal"}),
-        json!({"id": "layer_4", "name": "Layer 4", "blend_mode": "normal"}),
+    let manifest_layers: Vec<LayerManifest> = vec![
+        LayerManifest {
+            blend_mode: "multiply".to_owned(),
+            ..test_manifest_layer("layer_1", "Layer 1")
+        },
+        test_manifest_layer("layer_2", "Layer 2"),
+        test_manifest_layer("layer_3", "Layer 3"),
+        test_manifest_layer("layer_4", "Layer 4"),
     ];
 
     let mut session = EffectcraftSession::with_fake_transport();
@@ -942,7 +998,17 @@ fn drive_persistent_session_applies_manifest_blend_modes_to_main_comp_layers() {
     };
 
     drive
-        .drive_session_preparation(&mut session, &|| Ok(()), &mask_reveal, &camera, params)
+        .drive_session_preparation(
+            &mut session,
+            &|| Ok(()),
+            &mask_reveal,
+            &camera,
+            psd_compositor::taxonomy_compositor_vo::EffectcraftManifestApplySeams {
+                drag_apply: &psd_compositor::capabilities_compositor_effectcraft_drag_apply::CapabilitiesCompositorEffectcraftDragApply::new(),
+                brush_apply: &psd_compositor::capabilities_compositor_effectcraft_brush_apply::CapabilitiesCompositorEffectcraftBrushApply::new(),
+            },
+            params,
+        )
         .expect("drive must succeed");
 
     let saved_raw = std::fs::read_to_string(&ecproj_path).expect("read persisted .ecproj");

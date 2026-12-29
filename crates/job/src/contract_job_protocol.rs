@@ -6,6 +6,11 @@
 //! units, so the shared [`IJobRegistryProtocol`] travels through each call: the agent
 //! owns it and passes it down.
 
+use std::path::Path;
+
+use psd_compositor::taxonomy_compositor_vo::CompositedSceneVO;
+use psd_shared::taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig;
+
 use crate::taxonomy_job_vo::JobId;
 
 use crate::taxonomy_job_error::JobError;
@@ -94,4 +99,19 @@ pub trait IJobRenderProtocol: Send + Sync {
         format: Option<&str>,
         frame: Option<u32>,
     ) -> Result<JobRunVO, JobError>;
+}
+
+/// Protocol for validating a PSD and preparing its EffectCraft scene.
+pub trait IJobPrepareProtocol: Send + Sync {
+    /// Validate the PSD at `input_path` through the scripting stage.
+    fn validate_psd(&self, input_path: &str) -> Result<(), JobError>;
+
+    /// Prepare the `.ecproj` scene for `psd_path` in `work_dir`, wiring the
+    /// scripting, animator, and compositor stages.
+    fn prepare_scene(
+        &self,
+        psd_path: &Path,
+        work_dir: &Path,
+        transport: Option<EffectcraftTransportConfig>,
+    ) -> Result<CompositedSceneVO, JobError>;
 }

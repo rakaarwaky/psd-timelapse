@@ -1,9 +1,10 @@
 //! Domain error types for the Compositor feature.
 //!
-//! Mirrors `modules/compositor/src/taxonomy_compositor_error.py`. Each Python
-//! exception class maps to a newtype carrying a `psd_shared::ErrorMessage`,
-//! with `CompositorDomainError` as the unified enum — the same two-level shape
-//! as the `psd-animator` taxonomy.
+//! `CompositorDomainError` is the unified enum: it wraps the payload types
+//! (`CompositorError`, `RunReservationError`, `SceneAssemblyError`, and
+//! `PipelineCancelledError`) via `From`, plus plain `Io`/`Validation` string
+//! variants. The standalone `EffectcraftError` enum is mapped into `Io`/
+//! `Validation` at the EffectCraft protocol boundary, not wrapped as a variant.
 
 use psd_shared::taxonomy_common_vo::ErrorMessage;
 use thiserror::Error;
@@ -98,4 +99,27 @@ impl From<serde_json::Error> for CompositorDomainError {
     fn from(err: serde_json::Error) -> Self {
         Self::Validation(err.to_string())
     }
+}
+
+/// Effect type unifying McpStdio and test-transport failures.
+///
+/// Carries infrastructure payloads (`io::Error`, `serde_json::Error`,
+/// `String`). Mapped to `CompositorDomainError` at the protocol
+/// boundary. `Spawn`/`Io` from McpStdio pipes; `Mcp`/`Timeout` from
+/// the JSON-RPC loop; `NotConnected`
+/// when a command runs before `connect`.
+#[derive(Debug, thiserror::Error)]
+pub enum EffectcraftError {
+    #[error("spawn failed: {0}")]
+    Spawn(std::io::Error),
+    #[error("transport not connected")]
+    NotConnected,
+    #[error("MCP error: {0}")]
+    Mcp(String),
+    #[error("JSON parse: {0}")]
+    Json(serde_json::Error),
+    #[error("IO: {0}")]
+    Io(std::io::Error),
+    #[error("{0}")]
+    Timeout(String),
 }

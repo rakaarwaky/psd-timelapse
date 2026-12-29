@@ -29,8 +29,9 @@ pub use taxonomy_common_error::{
 };
 pub use taxonomy_common_vo::sanitize_name;
 pub use taxonomy_common_vo::{
-    BlendMode, Bounds, BrushStrokeVO, Duration, ErrorMessage, FilePath, FrameCount, FrameRate,
-    Opacity, Rect2D, SweepAxis, Uuid, Vector3, as_float, validate_positive_size,
+    AnimationTypeParseError, AnimationTypeVO, BlendMode, Bounds, BrushStrokeVO, Duration,
+    ErrorMessage, FilePath, FrameCount, FrameRate, Opacity, Rect2D, SweepAxis, Uuid, Vector3,
+    as_float, validate_positive_size,
 };
 pub use taxonomy_effectcraft_constant::{BRUSH_REVEAL_NAME_PREFIX, MAIN_COMP_ID};
 pub use taxonomy_effectcraft_transport_vo::EffectcraftTransportConfig;
@@ -44,5 +45,8 @@ pub use taxonomy_pipeline_state_error::{PipelineCancelledError, PipelineStateErr
 pub use taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage, PsdToMp4Config};
 pub use taxonomy_xdg_paths_vo::XDGPaths;
 pub use utility_common_canvas::fit_canvas;
-pub use utility_common_filesystem::{MANIFEST_TIMESTAMP_FORMAT, manifest_timestamp};
+pub use utility_common_filesystem::{
+    MANIFEST_TIMESTAMP_FORMAT, is_directory_output, manifest_timestamp, resolve_manifest_output,
+    write_json_artifact,
+};
 pub use utility_common_layer_name::is_fx_layer;

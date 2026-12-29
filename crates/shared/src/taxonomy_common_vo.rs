@@ -1,10 +1,11 @@
 //! Cross-module common primitive value objects.
 
 use std::fmt;
-use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
+
+use crate::taxonomy_path_vo::path_vo;
 
 /// Universally unique identifier value object.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -41,57 +42,9 @@ impl fmt::Display for Uuid {
     }
 }
 
-/// Filesystem path value object.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct FilePath {
-    /// Path string.
-    pub value: String,
-}
-
-impl FilePath {
-    /// Construct a `FilePath` from any string-like value.
-    #[must_use]
-    pub fn new(value: impl Into<String>) -> Self {
-        Self {
-            value: value.into(),
-        }
-    }
-}
-
-impl fmt::Display for FilePath {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.value)
-    }
-}
-
-impl From<&str> for FilePath {
-    fn from(value: &str) -> Self {
-        Self::new(value)
-    }
-}
-
-impl From<String> for FilePath {
-    fn from(value: String) -> Self {
-        Self::new(value)
-    }
-}
-
-impl From<PathBuf> for FilePath {
-    fn from(value: PathBuf) -> Self {
-        Self::new(value.to_string_lossy().into_owned())
-    }
-}
-
-impl From<&Path> for FilePath {
-    fn from(value: &Path) -> Self {
-        Self::new(value.to_string_lossy().into_owned())
-    }
-}
-
-impl AsRef<Path> for FilePath {
-    fn as_ref(&self) -> &Path {
-        Path::new(&self.value)
-    }
+path_vo! {
+    /// Filesystem path value object.
+    pub struct FilePath
 }
 
 /// Position or direction in scene coordinates.
@@ -491,6 +444,12 @@ impl fmt::Display for BlendMode {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BlendModeParseError(pub String);
 
+impl fmt::Display for BlendModeParseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "unrecognized blend mode")
+    }
+}
+
 impl FromStr for BlendMode {
     type Err = BlendModeParseError;
 
@@ -523,6 +482,72 @@ impl FromStr for BlendMode {
             "luminosity" => Self::Luminosity,
             other => return Err(BlendModeParseError(other.to_owned())),
         })
+    }
+}
+
+/// Layer reveal animation type.
+///
+/// Single source of truth for the lowercase manifest spelling
+/// (`"none"`, `"brush"`, `"drag"`) and strict round-trip parsing: serde,
+/// `as_str`, `Display`, and `FromStr` all agree on the canonical form.
+/// Non-canonical spellings (e.g. `"Brush"`) are rejected at parse time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AnimationTypeVO {
+    /// Static layer with no reveal motion.
+    #[default]
+    None,
+    /// Directional brush reveal.
+    Brush,
+    /// Drag-in reveal.
+    Drag,
+}
+
+impl AnimationTypeVO {
+    /// Return the canonical lowercase string name for this animation type.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Brush => "brush",
+            Self::Drag => "drag",
+        }
+    }
+}
+
+impl fmt::Display for AnimationTypeVO {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// `AnimationTypeVO` parse error.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AnimationTypeParseError(pub String);
+
+impl fmt::Display for AnimationTypeParseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "unsupported animation type: '{}' (expected one of ['none', 'brush', 'drag'])",
+            self.0
+        )
+    }
+}
+
+impl std::error::Error for AnimationTypeParseError {}
+
+impl FromStr for AnimationTypeVO {
+    type Err = AnimationTypeParseError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        // Strict: only the canonical lowercase manifest spellings are accepted.
+        match s {
+            "none" => Ok(Self::None),
+            "brush" => Ok(Self::Brush),
+            "drag" => Ok(Self::Drag),
+            other => Err(AnimationTypeParseError(other.to_owned())),
+        }
     }
 }
 

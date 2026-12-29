@@ -3,12 +3,14 @@
 //! Formatting, text editing, and pipeline path mechanics are the pieces the key
 //! controller and the renderer share, so they get their own direct coverage.
 
+use std::path::Path;
+
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use psd_job::taxonomy_job_vo::{JobId, JobStatusVO};
+use psd_job::utility_job_paths::{display_path, manifest_path_for, work_dir_for_psd};
 use psd_tui::utility_tui_display_format::{
-    display_path, file_label, progress_bar, short_job_id, split_at_cursor, status_glyph,
+    file_label, progress_bar, short_job_id, split_at_cursor, status_glyph,
 };
-use psd_tui::utility_tui_pipeline_paths::{manifest_path_for, pipeline_work_dir};
 use psd_tui::utility_tui_text_edit::{byte_index, edit_text};
 
 fn press(code: KeyCode) -> KeyEvent {
@@ -136,11 +138,14 @@ fn pipeline_paths_mirror_the_debug_verbs() {
         "fixtures/a.manifest.json"
     );
     // `.debug/<stem>` always lands at the process cwd regardless of the PSD
-    // path, mirroring `debug_work_dir_from_path` in the CLI debug surface.
+    // path.
     let cwd = std::env::current_dir().expect("cwd");
     assert_eq!(
-        pipeline_work_dir("fixtures/a.psd"),
+        work_dir_for_psd(Path::new("fixtures/a.psd")),
         cwd.join(".debug").join("a")
     );
-    assert_eq!(pipeline_work_dir("b.psd"), cwd.join(".debug").join("b"));
+    assert_eq!(
+        work_dir_for_psd(Path::new("b.psd")),
+        cwd.join(".debug").join("b")
+    );
 }

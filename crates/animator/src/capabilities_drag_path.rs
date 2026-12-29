@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use psd_shared::taxonomy_common_vo::Rect2D;
+use psd_shared::taxonomy_common_vo::{AnimationTypeVO, Rect2D};
 
 use crate::contract_animator_protocol::IDragPathGeneratorProtocol;
 use crate::taxonomy_animator_constant::{
@@ -104,7 +104,7 @@ impl IDragPathGeneratorProtocol for DragPathAnimator {
         for layer in layers_keyframes.values() {
             // Only drag layers belong to the drag manifest; brush (and
             // "none") layers are shaped by the brush manifest instead.
-            if layer.animation_type != "drag" {
+            if layer.animation_type != AnimationTypeVO::Drag {
                 continue;
             }
             if layer.drag_keyframes.is_empty() {
@@ -222,7 +222,7 @@ fn simple_layer_from_drag(layer: &AnimatorLayerManifestVO) -> SimpleLayerVO {
     SimpleLayerVO {
         name: layer.name.clone(),
         layer_id: layer.layer_id.clone(),
-        animation_type: layer.animation_type.clone(),
+        animation_type: layer.animation_type,
         direction: Some(layer.source_direction.value.clone()),
         brush_stroke: None,
         keyframes: layer

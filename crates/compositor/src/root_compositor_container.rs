@@ -10,18 +10,23 @@ use std::sync::Arc;
 
 use crate::agent_compositor_orchestrator::CompositorOrchestrator;
 use crate::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera;
+use crate::capabilities_compositor_effectcraft_brush_apply::CapabilitiesCompositorEffectcraftBrushApply;
+use crate::capabilities_compositor_effectcraft_drag_apply::CapabilitiesCompositorEffectcraftDragApply;
 use crate::capabilities_compositor_effectcraft_session::EffectcraftSession;
 use crate::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
 use crate::capabilities_compositor_runner::CompositorCapability;
 use crate::contract_compositor_aggregate::{CompositorAggregate, CompositorDependencies};
 use crate::contract_compositor_protocol::{
-    ICompositorEffectcraftCameraProtocol, ICompositorEffectcraftMaskRevealProtocol,
+    ICompositorEffectcraftBrushApplyProtocol, ICompositorEffectcraftCameraProtocol,
+    ICompositorEffectcraftDragApplyProtocol, ICompositorEffectcraftMaskRevealProtocol,
 };
 
 /// Owns the concrete EffectCraft compositor dependencies.
 pub struct CompositorContainer {
     effectcraft_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
     effectcraft_mask_reveal: Arc<dyn ICompositorEffectcraftMaskRevealProtocol>,
+    effectcraft_drag_apply: Arc<dyn ICompositorEffectcraftDragApplyProtocol>,
+    effectcraft_brush_apply: Arc<dyn ICompositorEffectcraftBrushApplyProtocol>,
     effectcraft_session: EffectcraftSession,
     orchestrator: Option<Arc<dyn CompositorAggregate>>,
 }
@@ -33,6 +38,8 @@ impl CompositorContainer {
         Self {
             effectcraft_camera: Arc::new(CapabilitiesCompositorEffectcraftCamera::new()),
             effectcraft_mask_reveal: Arc::new(CapabilitiesCompositorEffectcraftMaskReveal::new()),
+            effectcraft_drag_apply: Arc::new(CapabilitiesCompositorEffectcraftDragApply::new()),
+            effectcraft_brush_apply: Arc::new(CapabilitiesCompositorEffectcraftBrushApply::new()),
             effectcraft_session: EffectcraftSession::default(),
             orchestrator: None,
         }
@@ -49,6 +56,7 @@ impl CompositorContainer {
     /// preparation path runs in-memory with no `effectcraft-cli` on PATH.
     /// Call before `with_aggregates`; the session is moved into the wired
     /// `CompositorCapability`.
+    #[cfg(any(test, feature = "fake"))]
     #[must_use]
     pub fn with_fake_transport(mut self) -> Self {
         self.effectcraft_session = EffectcraftSession::with_fake_transport();
@@ -72,6 +80,8 @@ impl CompositorContainer {
                         animator: Arc::clone(&animator),
                         ec_camera: Arc::clone(&self.effectcraft_camera),
                         ec_mask_reveal: Arc::clone(&self.effectcraft_mask_reveal),
+                        ec_drag_apply: Arc::clone(&self.effectcraft_drag_apply),
+                        ec_brush_apply: Arc::clone(&self.effectcraft_brush_apply),
                     },
                 )
                 .with_session(session),
@@ -121,6 +131,8 @@ impl CompositorContainer {
                         animator,
                         ec_camera: Arc::clone(&self.effectcraft_camera),
                         ec_mask_reveal: Arc::clone(&self.effectcraft_mask_reveal),
+                        ec_drag_apply: Arc::clone(&self.effectcraft_drag_apply),
+                        ec_brush_apply: Arc::clone(&self.effectcraft_brush_apply),
                     },
                 )
                 .with_session(session),

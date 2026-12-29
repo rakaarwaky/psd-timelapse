@@ -46,7 +46,7 @@ pub fn draw_help_tab(frame: &mut Frame, area: Rect, state: &InteractiveTuiState)
         Line::styled(
             format!(
                 "  workspace root: {}",
-                crate::utility_tui_display_format::display_path(&state.workspace.root, 64)
+                psd_job::utility_job_paths::display_path(&state.workspace.root, 64)
             ),
             dim(state),
         ),

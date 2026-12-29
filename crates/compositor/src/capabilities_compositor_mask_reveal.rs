@@ -12,8 +12,6 @@
 //!   - `transform/position` (`[x, y, 0.0]`)
 //! - `layer.setTrackMatte` → assign shape layer as `alpha` track matte
 
-use std::path::Path;
-
 use serde_json::{Value, json};
 
 use crate::contract_compositor_protocol::{
@@ -24,7 +22,7 @@ use crate::taxonomy_compositor_vo::{
     BrushKeyframeVO, LayerTarget, MaskRevealPlan, MotionKeyframeVO, RoundedRectRevealConfig,
     SweepAxis,
 };
-use crate::utility_effectcraft_runner::{parse_effectcraft_layer_id, run_effectcraft};
+use crate::utility_effectcraft_runner::parse_effectcraft_layer_id;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -36,20 +34,6 @@ pub struct CapabilitiesCompositorEffectcraftMaskReveal;
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
 
 impl ICompositorEffectcraftMaskRevealProtocol for CapabilitiesCompositorEffectcraftMaskReveal {
-    fn apply_mask_reveal(
-        &self,
-        ecproj_path: &Path,
-        layer: LayerTarget<'_>,
-        motion_kfs: &[MotionKeyframeVO],
-        brush_kfs: &[BrushKeyframeVO],
-        config: &RoundedRectRevealConfig,
-    ) -> Result<u32, CompositorDomainError> {
-        Self::apply_mask_reveal_with(layer, motion_kfs, brush_kfs, config, |cmd, params| {
-            let params_str = params.to_string();
-            run_effectcraft(ecproj_path, &["exec", cmd, "--params", &params_str])
-        })
-    }
-
     fn apply_mask_reveal_session(
         &self,
         session: &mut dyn ICompositorEffectcraftSessionProtocol,
@@ -180,7 +164,7 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
 
         exec(
             "keys.interpolation",
-            crate::utility_effectcraft_runner::linear_position_keys(
+            crate::utility_effectcraft_params::linear_position_keys(
                 shape_id,
                 plan.scale_keys.iter().map(|(time, _)| *time),
             ),

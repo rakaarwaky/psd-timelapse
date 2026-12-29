@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use psd_shared::taxonomy_common_constant::BRUSH_RING_CROSS_SCALE;
-use psd_shared::taxonomy_common_vo::{BrushStrokeVO, Rect2D, SweepAxis};
+use psd_shared::taxonomy_common_vo::{AnimationTypeVO, BrushStrokeVO, Rect2D, SweepAxis};
 
 use crate::contract_animator_protocol::IAnimateBrushProtocol;
 use crate::taxonomy_animator_constant::{
@@ -43,18 +43,14 @@ impl IAnimateBrushProtocol for BrushPathAnimator {
             layer_bounds.height,
         ];
         if !values.iter().all(|v| v.is_finite()) {
-            return Err(AnimatorDomainError::from(BrushPathError::new(format!(
-                "Unresolvable brush path: non-finite bound values \
-                 ({}, {}, {}, {}).",
-                layer_bounds.x, layer_bounds.y, layer_bounds.width, layer_bounds.height
-            ))));
+            return Err(AnimatorDomainError::from(
+                BrushPathError::non_finite_bounds(layer_bounds),
+            ));
         }
         if layer_bounds.width <= 0.0 || layer_bounds.height <= 0.0 {
-            return Err(AnimatorDomainError::from(BrushPathError::new(format!(
-                "Unresolvable brush path: zero-dimension bounds \
-                 ({}x{}); cannot determine sweep axis.",
-                layer_bounds.width, layer_bounds.height
-            ))));
+            return Err(AnimatorDomainError::from(
+                BrushPathError::zero_dimension_bounds(layer_bounds),
+            ));
         }
         let center_x = layer_bounds.x + layer_bounds.width / 2.0;
         let center_y = layer_bounds.y + layer_bounds.height / 2.0;
@@ -129,7 +125,7 @@ impl IAnimateBrushProtocol for BrushPathAnimator {
         for layer in layers_keyframes.values() {
             // Only brush layers belong to the brush manifest; drag (and
             // "none") layers are shaped by the drag manifest instead.
-            if layer.animation_type != "brush" {
+            if layer.animation_type != AnimationTypeVO::Brush {
                 continue;
             }
             if layer.motion_keyframes.is_empty() {
@@ -162,7 +158,7 @@ fn simple_layer_from_motion(layer: &AnimatorLayerManifestVO) -> SimpleLayerVO {
     SimpleLayerVO {
         name: layer.name.clone(),
         layer_id: layer.layer_id.clone(),
-        animation_type: layer.animation_type.clone(),
+        animation_type: layer.animation_type,
         direction: Some(layer.source_direction.value.clone()),
         brush_stroke: Some(stroke),
         keyframes: layer

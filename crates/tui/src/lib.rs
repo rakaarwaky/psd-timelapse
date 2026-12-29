@@ -61,7 +61,6 @@ pub mod taxonomy_tui_tab_vo;
 pub mod taxonomy_tui_toast_vo;
 pub mod utility_tui_display_format;
 pub mod utility_tui_environment;
-pub mod utility_tui_pipeline_paths;
 pub mod utility_tui_report_channel;
 pub mod utility_tui_style_palette;
 pub mod utility_tui_text_edit;

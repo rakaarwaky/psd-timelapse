@@ -252,10 +252,10 @@ fn brush_hide_opacity_frames_handles_gaps_adjacency_and_frame_zero() {
 
 #[test]
 fn brush_hidden_outside_stroke_windows() {
+    use psd_compositor::capabilities_compositor_effectcraft_brush_apply::plan_brush_keyframes;
     use psd_compositor::taxonomy_compositor_vo::{
         BrushKeyframeOp, BrushLayerManifest, MotionKeyframeVO,
     };
-    use psd_compositor::utility_effectcraft_runner::plan_brush_keyframes;
 
     // Stroke window [5, 15]: brush must be hidden (opacity 0) outside it,
     // i.e. at frames 0 and 16 (and the pre-window frame 4).
@@ -335,8 +335,8 @@ fn parse_brush_manifest_value_handles_null_non_default_empty_and_missing_fields(
 
 #[test]
 fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_absent() {
+    use psd_compositor::capabilities_compositor_effectcraft_brush_apply::session_apply_brush_manifest;
     use psd_compositor::taxonomy_compositor_vo::{BrushLayerManifest, MotionKeyframeVO};
-    use psd_compositor::utility_effectcraft_runner::session_apply_brush_manifest;
     use serde_json::{Value, json};
 
     let layers = vec![BrushLayerManifest {
@@ -453,10 +453,10 @@ fn session_apply_brush_manifest_keys_scale_and_opacity_when_brush_keyframes_abse
 
 #[test]
 fn session_apply_brush_manifest_covers_brush_keyframes_mixed_empty_and_errors() {
+    use psd_compositor::capabilities_compositor_effectcraft_brush_apply::session_apply_brush_manifest;
     use psd_compositor::taxonomy_compositor_vo::{
         BrushKeyframeVO, BrushLayerManifest, MotionKeyframeVO,
     };
-    use psd_compositor::utility_effectcraft_runner::session_apply_brush_manifest;
     use serde_json::{Value, json};
 
     // 1) Empty layers -> Ok(()) with no session calls

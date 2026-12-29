@@ -29,7 +29,7 @@ fn smoke_container_boots_and_animates_fixture() {
             },
             visible: true,
             sequence_folder: "layer_0/".to_owned(),
-            animation_type: "brush".to_owned(),
+            animation_type: psd_shared::taxonomy_common_vo::AnimationTypeVO::Brush,
             motion: "left-to-right".to_owned(),
             source_direction: "top".to_owned(),
             visible_range: (0, 6),

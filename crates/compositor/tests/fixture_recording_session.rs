@@ -148,7 +148,11 @@ impl psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSession
         } else {
             self.brush_layer_id.clone()
         };
-        Ok(psd_compositor::taxonomy_compositor_vo::LayerId::new(id))
+        psd_compositor::taxonomy_compositor_vo::LayerId::parse(&id).map_err(|e| {
+            psd_compositor::taxonomy_compositor_error::CompositorDomainError::Validation(format!(
+                "invalid brush layer id '{id}': {e}"
+            ))
+        })
     }
 
     fn import_cursor_overlay(
@@ -159,17 +163,19 @@ impl psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSession
     > {
         self.cursor_imports += 1;
         match &self.cursor_id {
-            Some(Ok(id)) => Ok(psd_compositor::taxonomy_compositor_vo::LayerId::new(
-                id.clone(),
-            )),
+            Some(Ok(id)) => {
+                psd_compositor::taxonomy_compositor_vo::LayerId::parse(id).map_err(|e| {
+                    psd_compositor::taxonomy_compositor_error::CompositorDomainError::Validation(
+                        format!("invalid cursor layer id '{id}': {e}"),
+                    )
+                })
+            }
             Some(Err(message)) => Err(
                 psd_compositor::taxonomy_compositor_error::CompositorDomainError::Validation(
                     message.clone(),
                 ),
             ),
-            None => Ok(psd_compositor::taxonomy_compositor_vo::LayerId::new(
-                "2".to_owned(),
-            )),
+            None => Ok(psd_compositor::taxonomy_compositor_vo::LayerId::new(2)),
         }
     }
 }

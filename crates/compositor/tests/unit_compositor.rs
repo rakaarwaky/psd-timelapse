@@ -3,11 +3,30 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+/// Minimal typed scripting-manifest layer entry for unit tests.
+fn manifest_layer(id: &str, name: &str) -> psd_scripting::LayerManifest {
+    psd_scripting::LayerManifest {
+        id: id.to_owned(),
+        name: name.to_owned(),
+        bounds: psd_shared::taxonomy_common_vo::Rect2D::default(),
+        visible: true,
+        sequence_folder: String::new(),
+        animation_type: psd_shared::taxonomy_common_vo::AnimationTypeVO::None,
+        motion: String::new(),
+        source_direction: String::new(),
+        visible_range: (0, 0),
+        duration: 0.0,
+        clip_duration: 0.0,
+        blend_mode: "normal".to_owned(),
+        mask_texture_path: None,
+    }
+}
+
 #[test]
 fn psd_fit_transform_scales_and_centers_1500x1500_in_1080x1920() {
-    use psd_compositor::utility_fit_transform::compute_psd_fit_transform;
+    use psd_shared::utility_common_canvas::fit_canvas;
 
-    let (scale, off_x, off_y) = compute_psd_fit_transform(1500.0, 1500.0, 1080.0, 1920.0);
+    let (scale, off_x, off_y) = fit_canvas((1500.0, 1500.0), (1080.0, 1920.0));
     assert!((scale - 0.72).abs() < 1e-6);
     assert!(off_x.abs() < 1e-6);
     assert!((off_y - 420.0).abs() < 1e-6);
@@ -19,19 +38,19 @@ fn psd_fit_transform_scales_and_centers_1500x1500_in_1080x1920() {
     assert!((fitted_y - 988.44).abs() < 1e-6);
 
     // Matching dimensions yield identity transform.
-    let (id_scale, id_x, id_y) = compute_psd_fit_transform(1080.0, 1920.0, 1080.0, 1920.0);
+    let (id_scale, id_x, id_y) = fit_canvas((1080.0, 1920.0), (1080.0, 1920.0));
     assert!((id_scale - 1.0).abs() < 1e-6);
     assert!(id_x.abs() < 1e-6);
     assert!(id_y.abs() < 1e-6);
 
     // Landscape 1920x1080 in 1080x1920 -> scale 0.5625, offset (0.0, 656.25).
-    let (ls_scale, ls_x, ls_y) = compute_psd_fit_transform(1920.0, 1080.0, 1080.0, 1920.0);
+    let (ls_scale, ls_x, ls_y) = fit_canvas((1920.0, 1080.0), (1080.0, 1920.0));
     assert!((ls_scale - 0.5625).abs() < 1e-6);
     assert!(ls_x.abs() < 1e-6);
     assert!((ls_y - 656.25).abs() < 1e-6);
 
     // Tall portrait 1000x3000 in 1080x1920 -> scale 0.64, offset (220.0, 0.0).
-    let (tp_scale, tp_x, tp_y) = compute_psd_fit_transform(1000.0, 3000.0, 1080.0, 1920.0);
+    let (tp_scale, tp_x, tp_y) = fit_canvas((1000.0, 3000.0), (1080.0, 1920.0));
     assert!((tp_scale - 0.64).abs() < 1e-6);
     assert!((tp_x - 220.0).abs() < 1e-6);
     assert!(tp_y.abs() < 1e-6);
@@ -43,7 +62,7 @@ fn psd_fit_transform_scales_and_centers_1500x1500_in_1080x1920() {
         (f64::NAN, 100.0, 1080.0, 1920.0),
         (100.0, f64::INFINITY, 1080.0, 1920.0),
     ] {
-        assert_eq!(compute_psd_fit_transform(pw, ph, cw, ch), (1.0, 0.0, 0.0));
+        assert_eq!(fit_canvas((pw, ph), (cw, ch)), (1.0, 0.0, 0.0));
     }
 }
 
@@ -85,15 +104,14 @@ fn session_drive_layer_mapping_resolves_every_three_d_layer_name() {
     use psd_compositor::capabilities_compositor_session_drive::build_session_drive_layer_mapping;
     use psd_compositor::utility_effectcraft_runner::clean_imported_layer_name;
     use psd_compositor::utility_effectcraft_runner::layer_manifest_key;
-    use serde_json::json;
 
     let raw_names = ["Layer 1/fixture-simple.psd", "Layer 2", "Layer 3"];
     let layer_ids = [11u32, 12, 13];
-    let manifest_layers: Vec<serde_json::Value> = vec![
-        json!({ "id": "layer_1", "name": "Layer 1" }),
-        json!({ "id": "layer_2", "name": "Layer 2" }),
-        json!({ "id": "layer_3", "name": "Layer 3" }),
-        json!({ "id": "unmapped", "name": "Unmapped" }),
+    let manifest_layers = vec![
+        manifest_layer("layer_1", "Layer 1"),
+        manifest_layer("layer_2", "Layer 2"),
+        manifest_layer("layer_3", "Layer 3"),
+        manifest_layer("unmapped", "Unmapped"),
     ];
     // Exercise the raw + cleaned + manifest-key binding paths only.
     let mapping = build_session_drive_layer_mapping(&raw_names, &layer_ids, &manifest_layers);
@@ -146,12 +164,11 @@ fn session_drive_layer_mapping_resolves_every_three_d_layer_name() {
 fn session_drive_layer_mapping_prefers_psd_ids_over_numbers_in_layer_names() {
     use psd_compositor::capabilities_compositor_session_drive::build_session_drive_layer_mapping;
     use psd_compositor::utility_effectcraft_runner::layer_manifest_key;
-    use serde_json::json;
 
     let manifest = [
-        json!({"id": "layer_1", "name": "grunge copy 3"}),
-        json!({"id": "layer_3", "name": "Pally right"}),
-        json!({"id": "layer_42", "name": "Layer 3"}),
+        manifest_layer("layer_1", "grunge copy 3"),
+        manifest_layer("layer_3", "Pally right"),
+        manifest_layer("layer_42", "Layer 3"),
     ];
     let raw_names = [
         "grunge copy 3/fixture-complex.psd",
@@ -406,10 +423,10 @@ fn bind_manifest_layer_by_name_matches_layer_or_raw_name_and_preserves_existing(
     use psd_compositor::utility_effectcraft_runner::bind_manifest_layer_by_name;
 
     let manifest_layers = vec![
-        serde_json::json!({ "id": "bg", "name": "Background" }),
-        serde_json::json!({ "id": "ink", "name": "Ink_01" }),
-        serde_json::json!({ "id": "", "name": "EmptyId" }),
-        serde_json::json!({ "id": "unmatched", "name": "Other" }),
+        manifest_layer("bg", "Background"),
+        manifest_layer("ink", "Ink_01"),
+        manifest_layer("", "EmptyId"),
+        manifest_layer("unmatched", "Other"),
     ];
     let mut mapping = HashMap::new();
     mapping.insert("ink".to_owned(), 99);
@@ -585,9 +602,11 @@ fn all_layer_set_switch_call_sites_send_plural_layers_param() {
 #[test]
 fn layer_target_and_payload_builders_preserve_numeric_names_and_escape_special_chars() {
     use psd_compositor::taxonomy_compositor_vo::LayerTarget;
+    use psd_compositor::utility_effectcraft_params::{
+        keyframe_scalar_params, keyframe_vec3_params,
+    };
     use psd_compositor::utility_effectcraft_runner::{
-        keyframe_scalar_params, keyframe_vec3_params, session_comp_new_params,
-        session_timing_params,
+        session_comp_new_params, session_timing_params,
     };
     use serde_json::{Value, json};
 

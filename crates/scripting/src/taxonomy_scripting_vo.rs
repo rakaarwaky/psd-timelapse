@@ -7,7 +7,7 @@ use std::path::Path;
 use std::str::FromStr;
 use std::sync::Arc;
 
-use psd_shared::taxonomy_common_vo::{BlendMode, Bounds, Opacity, Rect2D};
+use psd_shared::taxonomy_common_vo::{AnimationTypeVO, BlendMode, Bounds, Opacity, Rect2D};
 use serde::{Deserialize, Serialize};
 
 use crate::taxonomy_scripting_constant::{DEFAULT_FPS, HOLD_AFTER_REVEAL_SECONDS};
@@ -113,6 +113,16 @@ impl FromStr for RevealStyleVO {
             "brush" => Ok(Self::Brush),
             "drag" => Ok(Self::Drag),
             other => Err(format!("unsupported reveal style: {other}")),
+        }
+    }
+}
+
+impl From<RevealStyleVO> for AnimationTypeVO {
+    fn from(style: RevealStyleVO) -> Self {
+        match style {
+            RevealStyleVO::None => Self::None,
+            RevealStyleVO::Brush => Self::Brush,
+            RevealStyleVO::Drag => Self::Drag,
         }
     }
 }
@@ -458,8 +468,8 @@ pub struct LayerManifest {
     pub visible: bool,
     /// Filesystem-safe relative sequence folder (e.g. `"layer_1/"`).
     pub sequence_folder: String,
-    /// Reveal style string (`"none"`, `"brush"`, `"drag"`).
-    pub animation_type: String,
+    /// Reveal animation type (`"none"`, `"brush"`, `"drag"`).
+    pub animation_type: AnimationTypeVO,
     /// Motion axis (`""`, `"horizontal"`, `"vertical"`, `"diagonal"`).
     pub motion: String,
     /// Semantic source direction (`"center"`, `"top"`, `"bottom"`, `"left"`, `"right"`, etc.).
@@ -525,9 +535,9 @@ impl LayerManifest {
 ///
 /// Written into the manifest's `canvas` field by the manifest writer when the
 /// orchestrator resolves the PSD header, so the compositor's fit-transform
-/// fallback (the manifest-canvas `compute_psd_fit_transform(psd_w, psd_h, 1080,
-/// 1920)`) scales identically to the imported-comp fit the importer actually
-/// used to place the footage layers.
+/// fallback (the manifest-canvas `fit_canvas((psd_w, psd_h), (1080, 1920))`)
+/// scales identically to the imported-comp fit the importer actually used to
+/// place the footage layers.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct CanvasVO {
     /// Canvas width in pixels.

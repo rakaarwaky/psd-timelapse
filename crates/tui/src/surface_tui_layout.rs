@@ -14,8 +14,8 @@ use crate::taxonomy_tui_constant::{HEADER_PATH_BUDGET, MIN_TERMINAL_HEIGHT, MIN_
 use crate::taxonomy_tui_overlay_vo::TuiOverlay;
 use crate::taxonomy_tui_state_vo::InteractiveTuiState;
 use crate::taxonomy_tui_tab_vo::TuiTab;
-use crate::utility_tui_display_format::display_path;
 use crate::utility_tui_style_palette::{accent, dim, paint, toast_style};
+use psd_job::utility_job_paths::display_path;
 
 /// Header row: brand and version on the left, workspace root and transport right.
 pub fn draw_header(frame: &mut Frame, area: Rect, state: &InteractiveTuiState) {

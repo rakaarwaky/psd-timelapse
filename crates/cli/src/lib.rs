@@ -10,5 +10,6 @@ pub mod surface_help_command;
 pub mod surface_init_command;
 pub mod surface_job_command;
 pub mod taxonomy_cli_error;
+pub mod utility_cli_flag_value;
 
 pub use taxonomy_cli_error::CliError;
