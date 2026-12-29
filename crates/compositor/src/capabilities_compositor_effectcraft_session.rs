@@ -252,14 +252,9 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
         &mut self,
     ) -> Result<crate::taxonomy_compositor_vo::LayerId, CompositorDomainError> {
         let asset = crate::utility_effectcraft_assets::locate_brush_asset()?;
-        // The brush overlay needs its motion-blur switches enabled (unlike the
-        // cursor overlay), so delegate the import and then enable them.
-        let layer_id = self.import_overlay_asset(&asset, "brush")?;
-        crate::utility_effectcraft_motion_blur::enable_motion_blur_switches(
-            layer_id.value,
-            |cmd, params| self.exec(cmd, params),
-        )?;
-        Ok(layer_id)
+        // Every overlay gets its threeD and motion-blur switches enabled in
+        // `import_overlay_asset`.
+        self.import_overlay_asset(&asset, "brush")
     }
 
     fn import_cursor_overlay(
@@ -306,7 +301,25 @@ impl EffectcraftSession {
         crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches(
             layer_id,
             |cmd, params| self.exec(cmd, params),
-        )?;
+        )
+        .map_err(|e| {
+            CompositorDomainError::Validation(format!(
+                "EffectCraft {label} overlay: layer.setSwitch (threeD) failed for layer {layer_id}: {e}"
+            ))
+        })?;
+        // overlays participate in motion blur; no caller may skip it
+        crate::utility_effectcraft_motion_blur::enable_motion_blur_switches(
+            layer_id,
+            |cmd, params| self.exec(cmd, params),
+        )
+        .map_err(|e| {
+            CompositorDomainError::Validation(format!(
+                "EffectCraft {label} overlay: layer.setSwitch (motionBlur) failed for layer {layer_id}: {e}"
+            ))
+        })?;
+        tracing::debug!(
+            "overlay {label}: threeD + motionBlur switches enabled on layer {layer_id}"
+        );
         // Best-effort rename: a failing rename must not abort the overlay
         // import (see `fake_rename_is_best_effort_in_overlay_import_path`).
         if let Err(e) = self.exec("layer.rename", json!({ "layer": layer_id, "name": label })) {
@@ -448,6 +461,17 @@ impl EffectcraftSession {
     pub fn arm_fake_rename_failure(&mut self) {
         self.state
             .insert("fake_rename_fail_armed".to_string(), json!(true));
+    }
+
+    /// Arm the fake's `layer.setSwitch` to fail its next call for `switch_name`
+    /// (e.g. `"motionBlur"`); other switches still succeed. Test-only.
+    pub fn arm_fake_set_switch_failure(&mut self, switch_name: &str) {
+        self.state
+            .insert("fake_set_switch_fail_armed".to_string(), json!(true));
+        self.state.insert(
+            "fake_set_switch_fail_target".to_string(),
+            json!(switch_name),
+        );
     }
 }
 
