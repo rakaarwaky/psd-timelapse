@@ -6,7 +6,10 @@
 job pipeline → compositor aggregate entry
                  → compositor pipeline (run reservation, stage, progress, cancel)
                    → session drive (setup, import, timeline, keyframes)
-                     → EffectCraft session (transport)
+                     → EffectCraft session (transport selection)
+                       → MCP stdio transport (spawn, JSON-RPC 2.0 framing, deadline)
+                     → drag keyframes
+                     → brush keyframes
                      → brush mask reveal
                      → camera keyframes
                    → prepared scene description (.ecproj + manifest paths)
@@ -18,7 +21,7 @@ The **Compositor** feature sits between the upstream scripting and animator feat
 
 ### FR-COMPOSITOR-001: Drive the EffectCraft preparation session
 
-**Description:** The feature shall drive the full EffectCraft preparation pipeline for one run over an already-connected session: create the project and vertical composition, import the PSD layers and overlay assets, bind them into the main composition, apply per-layer timing, apply drag and brush keyframes (including brush mask reveal), apply camera keyframes, enforce the 3D-layer whitelist, persist the project once, and close the session. Each phase shall be interruptible at a safe sequential boundary when the caller requests cancellation.
+**Description:** The feature shall drive the full EffectCraft preparation pipeline for one run over an already-connected session: create the project and vertical composition, import the PSD layers and overlay assets, bind them into the main composition, apply per-layer timing, delegate drag, brush, and mask-reveal keyframe application to their capabilities, apply camera keyframes, enforce the 3D-layer whitelist, persist the project once, and close the session. Each phase shall be interruptible at a safe sequential boundary when the caller requests cancellation.
 
 #### Business Logic
 
@@ -27,11 +30,10 @@ The **Compositor** feature sits between the upstream scripting and animator feat
 - Every imported image item shall be added to the main composition in reverse layer order so the top-most PSD layer lands on top; each added layer shall receive 3D transforms and motion blur, be renamed to the cleaned layer name, restore its anchor and position fitted into composition space, and receive any non-`Normal` blend mode declared in the scripting manifest.
 - A layer mapping from manifest layer identifiers (and display names) to EffectCraft layer identifiers shall be built during binding and reused by the timing and keyframe phases.
 - Per-layer timing shall set each layer's in-point to `visible_range[0] / fps` and its out-point to the composition duration so revealed layers remain visible until the composition ends; static layers without animator entries shall have in-point 0 and out-point equal to the total duration.
-- The drag manifest shall be applied before the brush manifest; brush and drag keyframe times shall be clamped to each layer's active range `[in, out]`, and cursor position keys shall share the dragged layer's clamped times while cursor opacity uses the original drag windows; the Main Camera spans the full composition.
+- The drag manifest shall be applied before the brush manifest, each through its own capability (FR-COMPOSITOR-006 for drag, FR-COMPOSITOR-007 for brush); the drag and brush keyframe times shall be clamped to each layer's active range `[in, out]`.
 - Keyframe application shall enable animation on each property before the first key (`prop.toggleAnimation`, then `prop.addKey` per key at `frame / fps`).
 - Keyframe interpolation shall default to linear and shall use ease-in-out when the manifest declares silk easing.
-- Property mapping: opacity keys map to `opacity`; position keys map to `transform/position/X` and `transform/position/Y`; rotation keys map to `transform/rotation`; brush progress maps to an opacity ramp 0→100 on the brush overlay layer; drag keys map to position keys from start to target on the drag layer.
-- Reusable cursor and brush overlays shall be imported once (per FR-COMPOSITOR-003) and stay available across all keyframes.
+- Property mapping: opacity keys map to `opacity`; position keys map to `transform/position/X` and `transform/position/Y`; rotation keys map to `transform/rotation`.
 - The camera manifest shall be applied by the camera capability (FR-COMPOSITOR-002), then every name in the camera manifest's `three_d_layers` whitelist shall receive 3D and motion-blur switches via `layer.setSwitch`.
 - The project shall be saved once at the end of preparation and the session shall be closed; a failure in any phase shall close the session before propagating the error.
 
@@ -134,8 +136,8 @@ The **Compositor** feature sits between the upstream scripting and animator feat
 
 - The runtime transport shall be resolved from the prepare-scene request's optional transport override (set from the `--effectcraft-transport` flag), then the `EFFECTCRAFT_TRANSPORT` environment variable, then the default `mcp-stdio`; accepted values are `mcp-stdio` and `fake`.
 - The `debug compositor` CLI shall reject an invalid `--effectcraft-transport` value with exit code 1 before scripting and animator run; an invalid `EFFECTCRAFT_TRANSPORT` value shall log a warning and fall back to `mcp-stdio`.
-- The in-memory `fake` transport shall run the persistent preparation path with no spawned engine process and write its in-memory project state as JSON when saved; the persistent `mcp-stdio` transport runs headless JSON-RPC 2.0 over stdio.
-- Connecting the session shall spawn the persistent engine child for MCP stdio, or arm the in-memory transport for `fake`; subsequent command execution, batch execution, project information, save, close, overlay import, and anchor restore operations shall operate on the connected session.
+- The in-memory `fake` transport shall run the persistent preparation path with no spawned engine process and write its in-memory project state as JSON when saved.
+- Connecting the session shall arm the selected transport: for `mcp-stdio`, the persistent engine child is spawned through the MCP stdio transport capability (FR-COMPOSITOR-008); for `fake`, the in-memory transport is armed; subsequent command execution, batch execution, project information, save, close, overlay import, and anchor restore operations shall operate on the connected session.
 - Executing an engine command shall map one command id and its parameters to the engine's `command_run` tool; a batch shall send all steps in one atomic request; project information shall return the active composition and project state; saving shall persist the project to the supplied `.ecproj` path; closing shall terminate the child process and release transport resources.
 - Importing an overlay shall import the shared asset as footage, add it to the composition, enable 3D switches, and rename it best-effort; the brush overlay shall additionally enable motion blur.
 - A failing overlay rename shall log a warning and continue the import.
@@ -145,7 +147,7 @@ The **Compositor** feature sits between the upstream scripting and animator feat
 #### Edge Cases
 
 - Any command issued before the session is connected returns a not-connected error, mapped to a validation domain error.
-- A 65-second read deadline on the MCP stdio transport returns a timeout error when the engine does not respond, leaving the session disconnected; subsequent commands return not-connected errors.
+- A timed-out MCP stdio request leaves the session disconnected so subsequent commands return not-connected errors (FR-COMPOSITOR-008).
 
 #### Technical Specification
 
@@ -171,7 +173,6 @@ The **Compositor** feature sits between the upstream scripting and animator feat
 | FR-COMPOSITOR-003 | Overlay import rename fails | A warning is logged and the import continues. |
 | FR-COMPOSITOR-003 | An invalid `--effectcraft-transport` value is passed to `debug compositor` | The command exits with code 1 before scripting and animator run. |
 | FR-COMPOSITOR-003 | An invalid `EFFECTCRAFT_TRANSPORT` value is set | A warning is logged and the transport falls back to `mcp-stdio`. |
-| FR-COMPOSITOR-003 | The engine does not answer within the MCP stdio read deadline | A timeout validation error is returned, the session is left disconnected, and subsequent commands return not-connected errors. |
 | FR-COMPOSITOR-003 | Anchor restoration runs for a resolvable layer | The imported layer's position, anchor, and fitted scale are written back to the main layer and the main composition is active afterward. |
 | FR-COMPOSITOR-003 | Anchor restoration runs for an unresolvable layer index | The layer is skipped and the main composition is reopened for the remaining layers. |
 | FR-COMPOSITOR-003 | An engine command fails during anchor restoration | The command error is propagated as a validation error. |
@@ -307,6 +308,165 @@ The **Compositor** feature sits between the upstream scripting and animator feat
 | Pipeline determinism | 100% for equal inputs |
 | Cancellation response | Within one preparation phase boundary |
 | Reservation exclusivity | 100% — no concurrent second run |
+
+### FR-COMPOSITOR-006: Apply drag keyframes
+
+**Description:** The feature shall apply the animator drag manifest to the active EffectCraft session: animate each dragged layer's position into the 1080×1920 composition, import the shared cursor overlay once, and keyframe the cursor overlay's position and opacity across coalesced drag windows.
+
+#### Business Logic
+
+- A missing drag manifest path shall be a no-op that issues no session command.
+- Every drag entry's layer identifier shall resolve in the layer mapping; an unresolved identifier shall fail with a validation error naming the identifier.
+- Drag coordinates shall be transformed from PSD canvas space into the 1080×1920 composition with the fit transform (`offset_x + x * fit_scale`, `offset_y + y * fit_scale`) and z = 0.
+- Each drag key time (`frame / fps`) shall be clamped into the dragged layer's active range `[in, out]`; the cursor overlay's position keys shall share the dragged layer's clamped times.
+- When no drag entry carries keyframes, the call shall be a no-op that issues no session command and does not import the cursor overlay.
+- The cursor overlay shall be imported once per call through the session cursor-overlay import and reused for every drag entry.
+- Dragged layer and cursor position keys shall use linear interpolation.
+- Cursor opacity shall span coalesced drag windows: opacity 0 one frame before the window start when the start is above frame 0, 100 at the window start, 100 at the window end when the end is after the start, and 0 one frame after the window end.
+- Drag windows gap-separated by at most one frame shall be coalesced into one window.
+
+#### Edge Cases
+
+- Missing drag manifest path → no-op, no cursor import, no session command.
+- No drag entry carries keyframes → no-op, no cursor import, no session command.
+- Unknown layer identifier in the drag manifest → validation error naming the identifier; no cursor import.
+- Malformed drag manifest JSON → validation error; no cursor import.
+- Cursor overlay import fails or returns a non-numeric layer identifier → the error propagates.
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| **Input** | Persistent EffectCraft session, layer mapping (manifest layer identifier to composition layer identifier), drag manifest path, frame rate, fit transform, layer active ranges. Source: preparation session drive. |
+| **Output** | Position keys on each dragged layer and on the cursor overlay plus cursor opacity keys; the cursor overlay imported once. Destination: active EffectCraft session. |
+| **Protocol** | `ICompositorEffectcraftDragApplyProtocol` |
+| **Method** | `apply_drag_manifest` |
+| **Event** | None |
+| **Error** | `CompositorDomainError` — validation for an unknown layer identifier, a malformed drag manifest, or a cursor overlay import failure; session command errors propagate. |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Drag manifest with two dragged layers | Drag keyframes are applied | The cursor overlay is imported once; each dragged layer receives its transformed position keys at clamped times; the cursor shares the same keys. |
+| Drag manifest with no keyframes | Drag keyframes are applied | No cursor overlay is imported and no session command is issued. |
+| Drag manifest path does not exist | Drag keyframes are applied | The call returns success and no session command is issued. |
+| Drag manifest names an unknown layer identifier | Drag keyframes are applied | A validation error naming the identifier is returned and the cursor is not imported. |
+| Drag manifest contains malformed JSON | Drag keyframes are applied | A validation error is returned and the cursor is not imported. |
+| Two drag windows separated by a one-frame gap | Drag keyframes are applied | Cursor opacity keys form one coalesced window that ramps 0 → 100 → 100 → 0. |
+| Cursor overlay import fails | Drag keyframes are applied | The import error propagates. |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
+| Keyframe mapping accuracy | 100% of drag keyframes placed at the clamped layer time |
+| Cursor overlay imports per call | ≤ 1 |
+| Keyframe time clamping | 100% of keys within the layer active range |
+
+### FR-COMPOSITOR-007: Apply brush keyframes
+
+**Description:** The feature shall apply the animator brush manifest to the shared brush overlay layer: clamp each layer's motion and brush keys into its active range, import the brush overlay once, and apply position, scale, and opacity keyframes with the brush hidden outside each stroke window.
+
+#### Business Logic
+
+- All brush coordinates shall be transformed from PSD canvas space into the 1080×1920 composition with the fit transform (`offset_x + x * fit_scale`, `offset_y + y * fit_scale`) and z = 0.
+- Motion and brush keyframe frames shall be clamped into each layer's active range `[in, out]`; an absent active range leaves the keys unchanged.
+- An empty layer list shall be a no-op that issues no session command.
+- When the planned keyframe operations are empty (no motion or brush keyframes), a warning shall be logged and the brush overlay shall not be imported.
+- The brush overlay shall be imported once per call through the session brush-overlay import only when at least one keyframe operation is planned.
+- Brush overlay scale shall be constant for a layer, derived from the brush stroke diameter scaled by the fit scale, falling back to the layer's cross-axis size scaled to the brush ring ratio, then to a 200 × fit-scale default; scale keys shall sit at the layer's first and last keyframe and shall not follow per-key brush size.
+- Brush overlay position keys shall come from the layer's motion keyframes and use linear interpolation.
+- Brush overlay opacity shall come from motion-keyframe opacity (0–1 scaled to 0–100) when the layer has no brush keyframes, and from brush-keyframe opacity (0–1 scaled to 0–100) at each brush keyframe; opacity shall be 0 outside each layer's stroke window spanning its motion and brush keyframes.
+
+#### Edge Cases
+
+- Empty layer list → no-op, no session command, no overlay import.
+- No motion or brush keyframes → warning logged, brush overlay not imported.
+- Layer without an active range → keys applied without clamping.
+- Any session command failure during keyframe application → the error propagates immediately.
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| **Input** | Persistent EffectCraft session, parsed brush layer manifests (motion and brush keyframes, stroke diameter), frame rate, fit transform, per-layer cross-axis sizes, layer active ranges. Source: preparation session drive. |
+| **Output** | The brush overlay imported once and keyframed with position, scale, and opacity keys. Destination: active EffectCraft session. |
+| **Protocol** | `ICompositorEffectcraftBrushApplyProtocol` |
+| **Method** | `apply_brush_manifest`, `clamp_brush_keyframes`, `apply_ranged_brush_manifest` |
+| **Event** | None |
+| **Error** | `CompositorDomainError` — validation for a malformed brush manifest; session command failures propagate. |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Brush layer with motion and brush keyframes | Brush keyframes are applied | The brush overlay is imported once with transformed position keys, constant per-layer scale keys, and opacity keys from the brush keyframes. |
+| Brush layer with motion keyframes only | Brush keyframes are applied | The brush overlay opacity follows the motion keyframe opacity values. |
+| Brush layer keys outside its active range | Brush keyframes are applied | All brush and motion keys are clamped into the active range. |
+| Empty brush layer list | Brush keyframes are applied | The call returns success and no session command is issued. |
+| Brush layers with no keyframes | Brush keyframes are applied | A warning is logged and the brush overlay is not imported. |
+| Session command fails during brush keyframe application | Brush keyframes are applied | The error propagates immediately. |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
+| Brush overlay imports per call | ≤ 1 |
+| Keyframe time clamping | 100% of keys within the layer active range |
+| Brush keyframe parity | 100% against the animator brush manifest |
+
+### FR-COMPOSITOR-008: Frame the MCP stdio transport
+
+**Description:** The feature shall own the persistent headless EffectCraft engine child process and the JSON-RPC 2.0 stdio framing used by the session: spawn the child, send one tool call per request under a read deadline, and reap the child on close.
+
+#### Business Logic
+
+- Spawning shall launch the headless EffectCraft engine child with piped stdin and stdout, discard stderr, arm the pipe handles, and reset the request correlation sequence.
+- One tool call shall write a single JSON-RPC 2.0 `tools/call` request line for the given tool identifier and arguments, read response lines until the correlation identifier matches (ignoring non-matching lines), unwrap the tool payload, and return the parsed engine result; a JSON `null` payload shall be returned as a null value, not an error.
+- A missing child stdin or stdout handle, a dead child (zero-byte read), a JSON-RPC error object, a response without a result, an unparseable response, or an unconnected transport shall fail.
+- Each call shall enforce a 65-second read deadline (the engine server times out requests at 60 seconds); exceeding the deadline shall return a timeout validation error and leave the session disconnected so subsequent calls report not-connected.
+- Closing shall kill and reap the child process and drop the pipe handles.
+- Transport failures shall map to the compositor domain error: spawn and I/O failures become I/O errors, everything else becomes a validation error; a missing engine binary shall report the install hint.
+
+#### Edge Cases
+
+- A tool call before spawn → not-connected validation error.
+- Spawn fails because the engine binary is missing → I/O error naming the install hint.
+- Child stdout closes mid-call (zero-byte read) → validation error naming the dead process.
+- A response line with a non-matching identifier (notification or stray line) → ignored and reading continues.
+- The read deadline elapses → timeout validation error and the session is disconnected.
+- Close on an already-closed transport → success with no error.
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| **Input** | Engine tool identifier and JSON arguments (call); spawn and close take no arguments. Source: EffectCraft session. |
+| **Output** | Parsed engine result value for the tool call; the spawned child process for the transport lifetime. Destination: EffectCraft session. |
+| **Protocol** | `ICompositorEffectcraftMcpTransportProtocol` |
+| **Method** | `spawn`, `call`, `close` |
+| **Event** | None |
+| **Error** | `EffectcraftError` spawn/I/O failures mapped to `CompositorDomainError::Io`, and `Validation` for not-connected, process death, JSON-RPC error, parse failure, and timeout. |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| A spawned engine child answers a tool call | The tool call is sent | The parsed engine payload is returned. |
+| The engine responds with a JSON `null` payload | The tool call is sent | A null value is returned without error. |
+| The engine does not answer within the 65-second deadline | The tool call is sent | A timeout validation error is returned, the session is disconnected, and the next call reports not-connected. |
+| The engine binary is missing at spawn | The transport is spawned | An I/O error naming the install hint is returned. |
+| No engine child is spawned | A tool call is sent | A not-connected validation error is returned. |
+| A non-matching response line precedes the matching response | The tool call is sent | The non-matching line is ignored and the matching payload is returned. |
+| A transport is closed twice | Close is called | Both closes succeed with no error. |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
+| Read deadline | 65 seconds from request write |
+| Unresponsive engine handling | 100% surfaced as a timeout validation error |
 
 ## Public Interface
 
