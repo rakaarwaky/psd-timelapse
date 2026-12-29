@@ -17,6 +17,9 @@ pub(crate) fn fake_exec(
     command: &str,
     params: Value,
 ) -> Result<Value, CompositorDomainError> {
+    // Record every dispatched command name in call order so tests can assert
+    // ordering invariants across the individually-recorded state lists.
+    push_list_entry(state, "command_order", json!(command));
     let result: Value = match command {
         "comp.new" => {
             state.insert(
@@ -141,6 +144,70 @@ pub(crate) fn fake_exec(
         }
         "layer.setTrackMatte" => {
             push_list_entry(state, "track_mattes", params);
+            json!({"ok": true})
+        }
+        // Mask-reveal Gaussian Blur setup: `effect.apply` on the shape layer
+        // returns a `paths` array (the engine's real response shape); the
+        // fake records the call and returns a stable non-empty paths array
+        // so the production code's `paths[0]` read works.
+        "effect.apply" => {
+            // Test-only escape hatch: arm_fake_effect_apply_failure fails
+            // the next effect.apply call once so the production
+            // `apply_mask_reveal_with` error branch (abort before matte)
+            // can be exercised. Mirrors the `arm_fake_rename_failure` pattern.
+            let armed = state
+                .get("fake_effect_apply_fail_armed")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            if armed {
+                state.remove("fake_effect_apply_fail_armed");
+                state.insert("last_effect_apply_failed".to_string(), json!(true));
+                json!({
+                    "error": "fake effect.apply failure (armed via arm_fake_effect_apply_failure)"
+                })
+            } else {
+                let layers = params
+                    .get("layers")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default();
+                let effect = params.get("effect").cloned().unwrap_or(Value::Null);
+                // Mirror the real engine response shape: the effect name
+                // (`effect`), the effect ids (`effects`), and the resulting
+                // property paths (`paths`).
+                let next_effect = state
+                    .get("effect_calls")
+                    .and_then(|v| v.as_array().map(|a| a.len()))
+                    .unwrap_or(0)
+                    + 1;
+                let path = format!("effects/#{next_effect}");
+                push_list_entry(
+                    state,
+                    "effect_calls",
+                    json!({
+                        "layers": layers,
+                        "effect": effect,
+                        "paths": [path],
+                    }),
+                );
+                json!({
+                    "effect": effect,
+                    "effects": [next_effect],
+                    "paths": [path],
+                })
+            }
+        }
+        // `prop.set` records layer/path/value under `prop_sets` for
+        // regression visibility.
+        "prop.set" => {
+            let layer = params.get("layer").cloned().unwrap_or(Value::Null);
+            let path = params.get("path").cloned().unwrap_or(Value::Null);
+            let value = params.get("value").cloned().unwrap_or(Value::Null);
+            push_list_entry(
+                state,
+                "prop_sets",
+                json!({"layer": layer, "path": path, "value": value}),
+            );
             json!({"ok": true})
         }
         "layer.addItem" => {
