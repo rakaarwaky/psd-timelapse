@@ -416,6 +416,38 @@ fn persistent_fake_transport_prepare_scene_applies_mask_reveal_for_brush_layers(
         cam_kfs.is_empty(),
         "camera layer must not carry orientation/poi/zoom keyframes: {cam_kfs:?}"
     );
+    // Gaussian blur: one `effect.apply` call per shape layer, each targeting
+    // `ec.blur.gaussian`, plus one `prop.set` per shape for blurriness.
+    let effect_calls = saved["effect_calls"]
+        .as_array()
+        .expect("effect_calls recorded");
+    assert!(
+        !effect_calls.is_empty(),
+        "Fake persistent path must record effect.apply calls for blur setup"
+    );
+    for call in effect_calls {
+        assert_eq!(
+            call["effect"], "ec.blur.gaussian",
+            "every effect.apply call must target ec.blur.gaussian: {call:?}"
+        );
+    }
+    let prop_sets = saved["prop_sets"].as_array().expect("prop_sets recorded");
+    let blur_prop_sets: Vec<_> = prop_sets
+        .iter()
+        .filter(|ps| {
+            ps["path"]
+                .as_str()
+                .is_some_and(|path| path.ends_with("/blurriness"))
+        })
+        .collect();
+    assert_eq!(
+        blur_prop_sets.len(),
+        effect_calls.len(),
+        "one blurriness prop.set per effect.apply call"
+    );
+    for ps in &blur_prop_sets {
+        assert_eq!(ps["value"], 40.0, "blurriness value must be 40: {ps:?}");
+    }
 }
 
 #[test]

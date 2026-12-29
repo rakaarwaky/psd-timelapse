@@ -194,6 +194,7 @@ The **Compositor** feature sits between the upstream scripting and animator feat
 - The sweep axis (horizontal or vertical) and a non-zero cross-axis size shall be derived from the layer's bounds in the scripting manifest, with the motion-keyframe span as fallback.
 - The matte shall use the brush's sweep envelope and the same active keyframe range as the overlay; its semicircular tip sits inside the brush ring ahead of its center, offset proportional to the brush diameter and limited by the available clearance at the far edge.
 - The shape layer shall be created with `layer.newShape` (rounded, full white fill, no stroke), with animation enabled on its roundness, size, and position before the first key; the trailing edge stays fixed while the capsule grows along the sweep axis, with linear interpolation across the reveal keys; the corner radius is half the cross-axis size scaled by the configured roundedness percentage.
+- The shape layer shall receive Gaussian Blur (`effect.apply` with `ec.blur.gaussian`) on that same layer before it is attached: `effect.apply` returns a `paths` array, and `prop.set` sets `<paths[0]>/blurriness` to the fixed value 40. The blur is never keyframed and is applied for every matte reveal.
 - The shape layer shall be attached to the target layer with `layer.setTrackMatte` (`kind: "alpha"`) and shall have 3D and motion-blur switches enabled.
 - A failed `prop.toggleAnimation` shall log a warning and continue with the key insertion.
 - Both the project-path application and the session application shall produce the same mask reveal.
@@ -204,6 +205,7 @@ The **Compositor** feature sits between the upstream scripting and animator feat
 - A roundedness above 100, non-finite values, or a frame rate of zero or less is rejected with a validation error naming the offending values.
 - An empty or whitespace shape name, a non-finite or non-positive cross-axis size, and a fit transform with non-finite values or a non-positive fit scale are rejected with a validation error naming the offending values.
 - A missing or non-numeric target layer identifier returns a validation error.
+- An `effect.apply` response whose `paths` is missing, empty, non-string, or empty returns a validation error naming the condition; a blur setup failure stops `layer.setTrackMatte` from running.
 - Any engine or session command failure is propagated immediately and is never swallowed; a CLI failure reports the failing subcommand, exit code, and stderr (with stdout as fallback).
 
 #### Technical Specification
@@ -234,6 +236,9 @@ The **Compositor** feature sits between the upstream scripting and animator feat
 | FR-COMPOSITOR-004 | Non-finite cross-axis or fit-transform value; mask reveal is applied | A validation error naming the offending value is returned. |
 | FR-COMPOSITOR-004 | A brush mask reveal runs against both the project path and a connected session | Both paths produce the same capsule shape, keys, and alpha track matte. |
 | FR-COMPOSITOR-004 | An engine command fails during mask reveal | The engine error is propagated immediately (never swallowed). |
+| FR-COMPOSITOR-004 | A mask reveal is applied to a brush layer | `effect.apply` runs with `ec.blur.gaussian` on the shape layer and `prop.set` sets `<paths[0]>/blurriness` to 40 before `layer.setTrackMatte`. |
+| FR-COMPOSITOR-004 | `effect.apply` fails during mask reveal | The error is propagated and no alpha track matte is installed. |
+| FR-COMPOSITOR-004 | The `effect.apply` response carries no usable `paths` entry | A validation error naming the offending condition is returned and no matte is installed. |
 | FR-COMPOSITOR-004 | A CLI invocation fails during mask reveal | The error names the failing subcommand, exit code, and stderr (or stdout when stderr is empty). |
 
 #### Metric

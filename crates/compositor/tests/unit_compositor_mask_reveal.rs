@@ -509,6 +509,199 @@ fn mask_reveal_rejects_invalid_config_and_propagates_exec_error() {
     assert!(err.to_string().contains("stub exec failure"), "{err}");
 }
 
+/// `effect.apply` returning a response with no `paths` array, an empty array,
+/// or a non-string first entry must all fail with a `Validation` error.
+#[test]
+fn mask_reveal_rejects_effect_apply_response_without_usable_paths() {
+    use psd_compositor::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
+    use psd_compositor::taxonomy_compositor_vo::{
+        LayerTarget, MotionKeyframeVO, RoundedRectRevealConfig,
+    };
+
+    let motion_kfs = vec![MotionKeyframeVO::new(0, 10.0, 20.0, 1.0)];
+    let cfg = RoundedRectRevealConfig::default();
+
+    let cases: &[(&str, &str, serde_json::Value)] = &[
+        (
+            "no `paths` key",
+            "missing the `paths` array",
+            serde_json::json!({}),
+        ),
+        (
+            "empty `paths` array",
+            "empty `paths` array",
+            serde_json::json!({"paths": []}),
+        ),
+        (
+            "`paths[0]` is not a string",
+            "`paths[0]` is not a string",
+            serde_json::json!({"paths": [123]}),
+        ),
+        (
+            "`paths[0]` is an empty path",
+            "`paths[0]` is an empty property path",
+            serde_json::json!({"paths": ["/"]}),
+        ),
+    ];
+
+    for (label, expected_substr, effect_response) in cases {
+        let response_clone = effect_response.clone();
+        let prop_set_called = std::cell::Cell::new(false);
+        let err = CapabilitiesCompositorEffectcraftMaskReveal::apply_mask_reveal_with(
+            LayerTarget::Id(2),
+            &motion_kfs,
+            &[],
+            &cfg,
+            |cmd, _params| match cmd {
+                "effect.apply" => Ok(response_clone.clone()),
+                "layer.newShape" => Ok(serde_json::json!({"layer": 100})),
+                "prop.set" => {
+                    prop_set_called.set(true);
+                    Ok(serde_json::json!({"ok": true}))
+                }
+                _ => Ok(serde_json::json!({"ok": true})),
+            },
+        )
+        .unwrap_err();
+        assert!(
+            matches!(
+                err,
+                psd_compositor::taxonomy_compositor_error::CompositorDomainError::Validation(_)
+            ),
+            "case '{label}': expected a Validation error, got: {err:?}"
+        );
+        assert!(
+            !prop_set_called.get(),
+            "case '{label}': prop.set must not run after invalid paths"
+        );
+        let msg = err.to_string();
+        assert!(
+            msg.contains("effect.apply") && msg.contains(expected_substr),
+            "case '{label}': expected a Validation error naming effect.apply and {expected_substr}, got: {msg}"
+        );
+    }
+}
+
+/// A trailing slash on `paths[0]` is trimmed before appending `/blurriness`.
+#[test]
+fn mask_reveal_trims_trailing_slash_from_effect_path() {
+    use psd_compositor::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
+    use psd_compositor::taxonomy_compositor_vo::{
+        LayerTarget, MotionKeyframeVO, RoundedRectRevealConfig,
+    };
+
+    let motion_kfs = vec![MotionKeyframeVO::new(0, 10.0, 20.0, 1.0)];
+    let cfg = RoundedRectRevealConfig::default();
+    let prop_set_path = std::cell::RefCell::new(None::<String>);
+
+    CapabilitiesCompositorEffectcraftMaskReveal::apply_mask_reveal_with(
+        LayerTarget::Id(2),
+        &motion_kfs,
+        &[],
+        &cfg,
+        |cmd, params| match cmd {
+            "effect.apply" => Ok(serde_json::json!({"paths": ["effects/#1/"]})),
+            "layer.newShape" => Ok(serde_json::json!({"layer": 100})),
+            "prop.set" => {
+                *prop_set_path.borrow_mut() = params
+                    .get("path")
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::to_owned);
+                Ok(serde_json::json!({"ok": true}))
+            }
+            _ => Ok(serde_json::json!({"ok": true})),
+        },
+    )
+    .expect("trailing slash path is trimmed and usable");
+
+    assert_eq!(
+        prop_set_path.borrow().as_deref(),
+        Some("effects/#1/blurriness")
+    );
+}
+
+/// A failure in `effect.apply` (the blur-setup step) must stop the matte from
+/// being installed: `apply_mask_reveal_session` returns `Err` and no track
+/// matte is recorded in the fake state.
+#[test]
+fn mask_reveal_effect_apply_failure_prevents_matte_installation() {
+    use psd_compositor::capabilities_compositor_effectcraft_session::EffectcraftSession;
+    use psd_compositor::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
+    use psd_compositor::contract_compositor_protocol::{
+        ICompositorEffectcraftMaskRevealProtocol, ICompositorEffectcraftSessionProtocol,
+    };
+    use psd_compositor::taxonomy_compositor_vo::{
+        MotionKeyframeVO, RoundedRectRevealConfig, SweepAxis,
+    };
+
+    let mut session = EffectcraftSession::with_fake_transport();
+    session.arm_fake_effect_apply_failure();
+
+    let motion_kfs = vec![
+        MotionKeyframeVO::new(0, 100.0, 200.0, 1.0),
+        MotionKeyframeVO::new(15, 400.0, 200.0, 1.0),
+    ];
+    let config = RoundedRectRevealConfig {
+        sweep_axis: SweepAxis::Horizontal,
+        fps: 30.0,
+        shape_name: "BrushReveal_layer_2".to_owned(),
+        roundedness: 100,
+        fit_transform: (0.72, 0.0, 420.0),
+        cross_axis_size: 150.0,
+        position_y_anchor: 0.0,
+        position_x_anchor: 0.0,
+    };
+
+    let cap = CapabilitiesCompositorEffectcraftMaskReveal::new();
+    let err = cap
+        .apply_mask_reveal_session(&mut session, "12", &motion_kfs, &[], &config)
+        .expect_err("armed effect.apply failure must propagate");
+    let msg = err.to_string();
+    assert!(
+        msg.contains("fake effect.apply failure"),
+        "the propagated error must name the armed effect.apply failure, got: {msg}"
+    );
+
+    let info = session.info().expect("info");
+    // The shape layer was created before the failure.
+    assert_eq!(
+        info["shapes"].as_array().map(Vec::len),
+        Some(1),
+        "shape layer created before the blur step"
+    );
+    // No track matte installed after the failure.
+    assert!(
+        info.get("track_mattes").is_none(),
+        "no track matte may be recorded after an effect.apply failure"
+    );
+    // No prop.set may have run for blurriness.
+    assert!(
+        info.get("prop_sets")
+            .is_none_or(|v| v.as_array().is_none_or(|sets| sets.is_empty())),
+        "no prop.set may run after an effect.apply failure"
+    );
+    // The matte installation command must not have run.
+    assert!(
+        !info.get("command_order").is_some_and(|v| {
+            v.as_array().is_some_and(|order| {
+                order
+                    .iter()
+                    .any(|cmd| cmd.as_str() == Some("layer.setTrackMatte"))
+            })
+        }),
+        "layer.setTrackMatte must not run after an effect.apply failure"
+    );
+    // The fake recorded the failed call and consumed the one-shot arm flag.
+    assert_eq!(
+        info.get("last_effect_apply_failed"),
+        Some(&serde_json::json!(true))
+    );
+    assert!(
+        info.get("fake_effect_apply_fail_armed").is_none(),
+        "the armed failure flag must be consumed after the failing call"
+    );
+}
+
 #[test]
 fn rounded_rect_reveal_config_validate_rejects_all_invalid_branches() {
     use psd_compositor::taxonomy_compositor_vo::RoundedRectRevealConfig;
@@ -725,6 +918,47 @@ fn mask_reveal_session_applies_shape_keyframes_and_track_matte_on_fake_transport
         assert!(kfs.iter().any(|key| key["path"] == path));
     }
 
+    // Gaussian blur: `effect.apply` was called with the shape id and
+    // `ec.blur.gaussian`; `prop.set` derives the blurriness path from the
+    // `paths[0]` the effect.apply response returned.
+    let effect_calls = info["effect_calls"]
+        .as_array()
+        .expect("effect_calls recorded");
+    assert_eq!(effect_calls.len(), 1);
+    assert_eq!(effect_calls[0]["layers"], serde_json::json!([100]));
+    assert_eq!(effect_calls[0]["effect"], "ec.blur.gaussian");
+    let blur_path = effect_calls[0]["paths"]
+        .as_array()
+        .and_then(|paths| paths.first())
+        .and_then(serde_json::Value::as_str)
+        .expect("effect.apply response carried a paths[0] string");
+
+    let prop_sets = info["prop_sets"].as_array().expect("prop_sets recorded");
+    assert_eq!(prop_sets.len(), 1);
+    assert_eq!(prop_sets[0]["layer"], 100);
+    assert_eq!(prop_sets[0]["path"], format!("{blur_path}/blurriness"));
+    assert_eq!(prop_sets[0]["value"], 40.0);
+
+    // Ordering: blur setup runs after effect.apply and before the alpha
+    // track matte is installed.
+    let order = info["command_order"]
+        .as_array()
+        .expect("command_order recorded");
+    let position = |name: &str| {
+        order
+            .iter()
+            .position(|cmd| cmd.as_str() == Some(name))
+            .unwrap_or_else(|| panic!("command {name} not recorded: {order:?}"))
+    };
+    assert!(
+        position("effect.apply") < position("prop.set"),
+        "prop.set must follow effect.apply"
+    );
+    assert!(
+        position("prop.set") < position("layer.setTrackMatte"),
+        "blur prop.set must run before layer.setTrackMatte: {order:?}"
+    );
+
     // Error propagation: an unconnected (McpStdio) session fails with
     // NotConnected instead of panicking.
     let mut unconnected = EffectcraftSession::default();
@@ -844,6 +1078,9 @@ fn emitted_rounded_reveal_cap_fits_inside_brush_in_all_directions_and_transports
                 |cmd, params| {
                     if cmd == "prop.addKey" {
                         commands.push(params);
+                    }
+                    if cmd == "effect.apply" {
+                        return Ok(serde_json::json!({"paths": ["effects/#1"]}));
                     }
                     Ok(serde_json::json!({"layer": 100}))
                 },

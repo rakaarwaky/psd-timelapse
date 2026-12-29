@@ -463,6 +463,15 @@ impl EffectcraftSession {
             .insert("fake_rename_fail_armed".to_string(), json!(true));
     }
 
+    /// Arm the fake's `effect.apply` handler to fail its next call, so the
+    /// production hard-error branch in `apply_mask_reveal_with` (abort
+    /// before the track matte is installed) can be exercised. Test-only.
+    #[cfg(any(test, feature = "fake"))]
+    pub fn arm_fake_effect_apply_failure(&mut self) {
+        self.state
+            .insert("fake_effect_apply_fail_armed".to_string(), json!(true));
+    }
+
     /// Arm the fake's `layer.setSwitch` to fail its next call for `switch_name`
     /// (e.g. `"motionBlur"`); other switches still succeed. Test-only.
     pub fn arm_fake_set_switch_failure(&mut self, switch_name: &str) {

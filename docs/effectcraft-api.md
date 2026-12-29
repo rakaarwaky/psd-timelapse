@@ -1318,3 +1318,18 @@ Project, import/export, save, and file management commands.
 ---
 
 **Total commands documented: 766** (matching `effectcraft-cli info`: 766 commands, 308 effects). Commands can be invoked via `effectcraft-cli exec <command-id> '{"key":"value"}' --project <file.ecproj> --save`.
+
+---
+
+## Mask-reveal Gaussian Blur usage example
+
+psd-timelapse applies Gaussian Blur to the mask-reveal capsule shape layer to
+soften the alpha track-matte edge at the reveal boundary:
+
+```
+effectcraft-cli exec effect.apply '{"layers": [<shapeId>], "effect": "ec.blur.gaussian"}' --project <file.ecproj> --save
+effectcraft-cli exec prop.set '{"layer": <shapeId>, "path": "<paths[0]>/blurriness", "value": 40}' --project <file.ecproj> --save
+```
+
+`paths[0]` is read from the `effect.apply` response; the blurriness value is
+the fixed constant `40`.

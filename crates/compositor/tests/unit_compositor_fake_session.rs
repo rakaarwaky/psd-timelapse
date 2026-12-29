@@ -167,6 +167,28 @@ fn fake_exec_records_mask_reveal_commands() {
         )
         .unwrap();
 
+    // `effect.apply` records the call under `effect_calls` and returns the
+    // engine's response shape: the effect name, the effect id, and the
+    // resulting property paths.
+    let apply = session
+        .exec(
+            "effect.apply",
+            json!({"layers": [100], "effect": "ec.blur.gaussian"}),
+        )
+        .unwrap();
+    assert_eq!(
+        apply,
+        json!({"effect": "ec.blur.gaussian", "effects": [1], "paths": ["effects/#1"]})
+    );
+
+    // `prop.set` records layer/path/value under `prop_sets`.
+    session
+        .exec(
+            "prop.set",
+            json!({"layer": 100, "path": "effects/#1/blurriness", "value": 40.0}),
+        )
+        .unwrap();
+
     let info = session.info().unwrap();
     let shapes = info["shapes"].as_array().expect("shapes recorded");
     assert_eq!(shapes.len(), 1);
@@ -189,6 +211,20 @@ fn fake_exec_records_mask_reveal_commands() {
     assert_eq!(mattes[0]["layer"], 12);
     assert_eq!(mattes[0]["matte"], 100);
     assert_eq!(mattes[0]["kind"], "alpha");
+
+    let effect_calls = info["effect_calls"]
+        .as_array()
+        .expect("effect_calls recorded");
+    assert_eq!(effect_calls.len(), 1);
+    assert_eq!(effect_calls[0]["layers"], json!([100]));
+    assert_eq!(effect_calls[0]["effect"], "ec.blur.gaussian");
+    assert_eq!(effect_calls[0]["paths"], json!(["effects/#1"]));
+
+    let prop_sets = info["prop_sets"].as_array().expect("prop_sets recorded");
+    assert_eq!(prop_sets.len(), 1);
+    assert_eq!(prop_sets[0]["layer"], 100);
+    assert_eq!(prop_sets[0]["path"], "effects/#1/blurriness");
+    assert_eq!(prop_sets[0]["value"], 40.0);
 }
 
 #[test]

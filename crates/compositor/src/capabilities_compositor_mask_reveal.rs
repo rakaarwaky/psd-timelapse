@@ -10,6 +10,8 @@
 //!   - `contents/group/contents/rect/roundness`
 //!   - `contents/group/contents/rect/size` (`[width, height]`)
 //!   - `transform/position` (`[x, y, 0.0]`)
+//! - `effect.apply` (`ec.blur.gaussian`) + `prop.set` (`blurriness = 40`)
+//!   → soften the alpha track-matte edge at the reveal boundary
 //! - `layer.setTrackMatte` → assign shape layer as `alpha` track matte
 
 use serde_json::{Value, json};
@@ -168,6 +170,24 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
                 shape_id,
                 plan.scale_keys.iter().map(|(time, _)| *time),
             ),
+        )?;
+
+        // 3) Apply Gaussian Blur (blurriness = 40) to the shape layer so the
+        //    alpha track-matte edge transitions smoothly at the reveal boundary.
+        //    The effect.apply response carries a `paths` array; paths[0] is the
+        //    effect's property path that prop.set will target.
+        let blur_response = exec(
+            "effect.apply",
+            json!({"layers": [shape_id], "effect": "ec.blur.gaussian"}),
+        )?;
+        let blur_path = extract_effect_blur_path(&blur_response)?;
+        exec(
+            "prop.set",
+            json!({
+                "layer": shape_id,
+                "path": format!("{blur_path}/blurriness"),
+                "value": 40.0,
+            }),
         )?;
 
         // 4) Assign the shape layer as an Alpha Track Matte on the target layer.
@@ -343,6 +363,39 @@ pub fn build_mask_reveal_plan(
         static_size,
         scale_keys,
     })
+}
+
+/// Extract the first usable property path from an `effect.apply` response.
+///
+/// A missing `paths` array, an empty `paths` array, a non-string
+/// `paths[0]`, or an empty path is a validation error naming the
+/// offending condition.
+fn extract_effect_blur_path(response: &Value) -> Result<&str, CompositorDomainError> {
+    let paths = response
+        .get("paths")
+        .and_then(Value::as_array)
+        .ok_or_else(|| {
+            CompositorDomainError::Validation(
+                "EffectCraft effect.apply response is missing the `paths` array".to_owned(),
+            )
+        })?;
+    let Some(first) = paths.first() else {
+        return Err(CompositorDomainError::Validation(
+            "EffectCraft effect.apply response has an empty `paths` array".to_owned(),
+        ));
+    };
+    let Some(path) = first.as_str() else {
+        return Err(CompositorDomainError::Validation(
+            "EffectCraft effect.apply `paths[0]` is not a string".to_owned(),
+        ));
+    };
+    let path = path.trim().trim_end_matches('/');
+    if path.is_empty() {
+        return Err(CompositorDomainError::Validation(
+            "EffectCraft effect.apply `paths[0]` is an empty property path".to_owned(),
+        ));
+    }
+    Ok(path)
 }
 
 fn parse_target_layer_id(layer_id: &str) -> Result<u32, CompositorDomainError> {
