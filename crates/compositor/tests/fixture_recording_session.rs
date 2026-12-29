@@ -1,5 +1,7 @@
 //! Configurable recording session shared by compositor test suites.
 
+use serde_json::{Value, json};
+
 #[derive(Default)]
 pub struct RecordingSession {
     pub calls: Vec<(String, serde_json::Value)>,
@@ -9,6 +11,7 @@ pub struct RecordingSession {
     pub import_brush_calls: usize,
     camera_id: Option<u64>,
     fail_command: Option<&'static str>,
+    imported_psd_layers: Vec<Value>,
 }
 
 impl RecordingSession {
@@ -21,49 +24,34 @@ impl RecordingSession {
 
     pub fn with_brush_layer_id(id: &str) -> Self {
         Self {
-            calls: Vec::new(),
             brush_layer_id: id.to_owned(),
-            import_brush_calls: 0,
-            cursor_imports: 0,
-            cursor_id: None,
-            camera_id: None,
-            fail_command: None,
+            ..Default::default()
         }
     }
 
     pub fn with_camera_id(camera_id: u64) -> Self {
         Self {
             camera_id: Some(camera_id),
-            fail_command: None,
-            calls: Vec::new(),
-            brush_layer_id: String::new(),
-            import_brush_calls: 0,
-            cursor_imports: 0,
-            cursor_id: None,
+            ..Default::default()
         }
     }
 
     pub fn without_camera_id() -> Self {
-        Self {
-            camera_id: None,
-            fail_command: None,
-            calls: Vec::new(),
-            brush_layer_id: String::new(),
-            import_brush_calls: 0,
-            cursor_imports: 0,
-            cursor_id: None,
-        }
+        Self::default()
     }
 
     pub fn failing_on(camera_id: u64, command: &'static str) -> Self {
         Self {
             camera_id: Some(camera_id),
             fail_command: Some(command),
-            calls: Vec::new(),
-            brush_layer_id: String::new(),
-            import_brush_calls: 0,
-            cursor_imports: 0,
-            cursor_id: None,
+            ..Default::default()
+        }
+    }
+
+    pub fn with_imported_psd_layers(layers: Vec<Value>) -> Self {
+        Self {
+            imported_psd_layers: layers,
+            ..Default::default()
         }
     }
 }
@@ -91,6 +79,20 @@ impl psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSession
                 ),
             );
         }
+        if !self.imported_psd_layers.is_empty() {
+            match command {
+                "file.import" => {
+                    let items: Vec<usize> = (3..3 + self.imported_psd_layers.len()).collect();
+                    return Ok(json!({"comps": [2], "items": items}));
+                }
+                "layer.addItem" => {
+                    let (_, params) = self.calls.last().expect("recorded layer.addItem");
+                    let item_id = params["item"].as_u64().expect("footage item ID");
+                    return Ok(json!({"layer": 100 + item_id}));
+                }
+                _ => {}
+            }
+        }
         if command == "layer.newCamera" || command == "layer.newNull" {
             return Ok(match self.camera_id {
                 Some(id) if command == "layer.newNull" => {
@@ -115,7 +117,11 @@ impl psd_compositor::contract_compositor_protocol::ICompositorEffectcraftSession
         &mut self,
     ) -> Result<serde_json::Value, psd_compositor::taxonomy_compositor_error::CompositorDomainError>
     {
-        Ok(serde_json::json!({}))
+        Ok(if self.imported_psd_layers.is_empty() {
+            json!({})
+        } else {
+            json!({"activeComp": {"layers": self.imported_psd_layers}})
+        })
     }
     fn save(
         &mut self,
