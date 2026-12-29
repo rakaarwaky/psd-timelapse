@@ -2,9 +2,9 @@
 //!
 //! `CompositorDomainError` is the unified enum: it wraps the payload types
 //! (`CompositorError`, `RunReservationError`, `SceneAssemblyError`, and
-//! `EffectcraftError`) and converts them via `From`. `EffectcraftError` carries
-//! the EffectCraft transport/session failures and is mapped at the capability
-//! protocol boundary.
+//! `PipelineCancelled`) via `From`, plus plain `Io`/`Validation` string
+//! variants. The standalone `EffectcraftError` enum is mapped into `Io`/
+//! `Validation` at the EffectCraft protocol boundary, not wrapped as a variant.
 
 use psd_shared::taxonomy_common_vo::ErrorMessage;
 use thiserror::Error;

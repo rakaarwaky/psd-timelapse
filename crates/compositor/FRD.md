@@ -302,7 +302,7 @@
 | --------- | -------------------------------------------------------------------------------------------- |
 | Protocol  | `ICompositorEffectcraftSessionProtocol`                                                      |
 | Method    | `connect`, `exec`, `batch`, `info`, `save`, `close`                                          |
-| Input     | `EffectcraftTransportConfig`, optional bridge addr/token, command id + params, `.ecproj` path |
+| Input     | `EffectcraftTransportConfig`, command id + params, `.ecproj` path                            |
 | Output    | command result `Value`, project-info `Value`, or persisted `.ecproj`                         |
 | Error     | `CompositorDomainError` (mapped from `EffectcraftError`)                                     |
 | Event     | None                                                                                         |
@@ -323,7 +323,7 @@
 
 | Target Metric                 | Value                                        |
 | ----------------------------- | -------------------------------------------- |
-| Persistent session save count | 1 per `prepare_scene` (persistent transports) |
+| Persistent session save count | 1 per `prepare_scene`                        |
 
 
 ### FR-COMPOSITOR-EC-009: (Removed) BridgeTcp Transport
