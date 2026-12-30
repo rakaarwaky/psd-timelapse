@@ -104,12 +104,17 @@ pub fn bind_manifest_layer_by_name(
     layer_name: &str,
     layer_id: u32,
 ) {
-    for manifest_layer in manifest_layers {
-        let name_matches = manifest_layer.name == layer_name || manifest_layer.name == raw_name;
-        if name_matches && !manifest_layer.id.is_empty() {
-            layer_mapping
-                .entry(manifest_layer.id.clone())
-                .or_insert(layer_id);
-        }
+    let base_name = layer_name
+        .rsplit_once(' ')
+        .filter(|(_, suffix)| suffix.parse::<usize>().is_ok_and(|n| n >= 2))
+        .map(|(base, _)| base);
+    let candidate = manifest_layers.iter().find(|layer| {
+        !layer.id.is_empty() && !layer_mapping.contains_key(&layer.id)
+            && (layer.name == layer_name || layer.name == raw_name)
+    }).or_else(|| base_name.and_then(|base| manifest_layers.iter().find(|layer| {
+        !layer.id.is_empty() && !layer_mapping.contains_key(&layer.id) && layer.name == base
+    })));
+    if let Some(layer) = candidate {
+        layer_mapping.insert(layer.id.clone(), layer_id);
     }
 }
