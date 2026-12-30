@@ -108,12 +108,22 @@ pub fn bind_manifest_layer_by_name(
         .rsplit_once(' ')
         .filter(|(_, suffix)| suffix.parse::<usize>().is_ok_and(|n| n >= 2))
         .map(|(base, _)| base);
-    let candidate = manifest_layers.iter().find(|layer| {
-        !layer.id.is_empty() && !layer_mapping.contains_key(&layer.id)
-            && (layer.name == layer_name || layer.name == raw_name)
-    }).or_else(|| base_name.and_then(|base| manifest_layers.iter().find(|layer| {
-        !layer.id.is_empty() && !layer_mapping.contains_key(&layer.id) && layer.name == base
-    })));
+    let candidate = manifest_layers
+        .iter()
+        .find(|layer| {
+            !layer.id.is_empty()
+                && !layer_mapping.contains_key(&layer.id)
+                && (layer.name == layer_name || layer.name == raw_name)
+        })
+        .or_else(|| {
+            base_name.and_then(|base| {
+                manifest_layers.iter().find(|layer| {
+                    !layer.id.is_empty()
+                        && !layer_mapping.contains_key(&layer.id)
+                        && layer.name == base
+                })
+            })
+        });
     if let Some(layer) = candidate {
         layer_mapping.insert(layer.id.clone(), layer_id);
     }
