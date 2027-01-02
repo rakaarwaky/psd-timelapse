@@ -80,14 +80,15 @@ impl IJobRunProtocol for CapabilitiesJobRun {
             ))
         })?;
 
-        let output_path = output_dir
-            .join(format!("{stem}.mp4"))
-            .to_string_lossy()
-            .into_owned();
-
         // Create initial progress snapshot: queued stage, 0 progress
         let job_id = JobId::generate();
         let progress = JobProgressVO::new(job_id, JobStatusVO::Queued.label(), 0, "job queued");
+
+        // Per-job output name so same-stem inputs sharing a dir never overwrite
+        // each other's MP4 (BE-S3-003).
+        let output_path = crate::utility_job_paths::job_output_mp4(output_dir, stem, &job_id)
+            .to_string_lossy()
+            .into_owned();
 
         let run = JobRunVO::new(
             job_id,

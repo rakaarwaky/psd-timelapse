@@ -1,12 +1,14 @@
 //! Job cancel capability: cancel a running or queued job.
 //!
-//! Implements `IJobCancelProtocol` for the Job feature.
+//! Implements `IJobCancelProtocol` for the Job feature. Cancellation is a
+//! single-lock atomic transition (`try_cancel`) so it cannot race a render
+//! claim or completion into a Cancelled-over-Completed state (BE-S3-005).
 
 use crate::contract_job_protocol::IJobCancelProtocol;
 use crate::contract_job_protocol::IJobRegistryProtocol;
 use crate::taxonomy_job_error::JobError;
 use crate::taxonomy_job_vo::JobId;
-use crate::taxonomy_job_vo::{JobListItemVO, JobProgressVO, JobStatusVO};
+use crate::taxonomy_job_vo::JobListItemVO;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -22,29 +24,12 @@ impl IJobCancelProtocol for CapabilitiesJobCancel {
         registry: &dyn IJobRegistryProtocol,
         job_id: JobId,
     ) -> Result<JobListItemVO, JobError> {
-        let run = registry
-            .get(&job_id)
-            .ok_or_else(|| JobError::new(format!("no job found for id '{job_id}'")))?;
-
-        // Only queued or running jobs can be cancelled.
-        if !matches!(run.status, JobStatusVO::Queued | JobStatusVO::Running) {
-            return Err(JobError::new(format!(
-                "job '{}' is in terminal state '{}' and cannot be cancelled",
-                job_id,
-                run.status.label()
-            )));
-        }
-
-        registry.update_progress(
-            &job_id,
-            JobStatusVO::Cancelled,
-            JobProgressVO::new(job_id, "cancelled", 0, "job cancelled"),
-            None,
-            None,
-        );
-        let updated = registry
-            .get(&job_id)
-            .ok_or_else(|| JobError::new("job vanished during cancel".to_owned()))?;
+        let (updated, _previous) = registry
+            .try_cancel(&job_id)
+            .map_err(|actual| match actual {
+                None => JobError::not_found(job_id.to_string()),
+                Some(status) => JobError::terminal_state(job_id.to_string(), status.label()),
+            })?;
 
         Ok(JobListItemVO::new(
             updated.job_id,

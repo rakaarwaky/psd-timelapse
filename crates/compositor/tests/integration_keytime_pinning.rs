@@ -97,7 +97,9 @@ fn prop_addkey_tick_value_on_disk_matches_seconds_conversion() {
     let dir = tempfile::tempdir().expect("tempdir");
     let ecproj = dir.path().join("tick-pin.ecproj");
 
-    let mut session = EffectcraftSession::default();
+    let mut session = EffectcraftSession::new(Box::new(
+        psd_compositor::capabilities_compositor_effectcraft_mcp_transport::McpStdioTransport::new(),
+    ));
     session
         .connect(EffectcraftTransportConfig::McpStdio)
         .expect("McpStdio spawn");

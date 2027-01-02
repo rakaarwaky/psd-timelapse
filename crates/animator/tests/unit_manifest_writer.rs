@@ -249,12 +249,60 @@ fn unit_brush_and_drag_manifest_write_prebuilt_entries() {
     let brush_layers = brush_json["brush_layers"]
         .as_object()
         .expect("brush_layers");
-    assert!(brush_layers.contains_key("Layer 1"));
+    // SA-S2-001: sidecars are keyed by canonical layer_id, name stays inside.
+    assert!(brush_layers.contains_key("l1"));
+    assert_eq!(brush_layers["l1"]["name"], "Layer 1");
     let drag_json: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&drag_path.value).expect("drag file"))
             .expect("drag json");
     let drag_layers = drag_json["drag_layers"].as_object().expect("drag_layers");
-    assert!(drag_layers.contains_key("Layer 2"));
+    assert!(drag_layers.contains_key("l2"));
+    assert_eq!(drag_layers["l2"]["name"], "Layer 2");
+}
+
+/// SA-S2-001: two identically named animated layers must yield two distinct
+/// sidecar entries (keyed by layer_id), never a last-duplicate-wins collapse.
+#[test]
+fn unit_duplicate_layer_names_produce_distinct_sidecar_entries() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let entry = |id: &str| SimpleLayerVO {
+        brush_stroke: None,
+        name: "Ink".to_owned(),
+        layer_id: id.to_owned(),
+        animation_type: psd_shared::taxonomy_common_vo::AnimationTypeVO::Brush,
+        direction: None,
+        keyframes: Vec::new(),
+    };
+    let manifest = AnimatorManifestVO::new(6, 30.0, 0.2, std::collections::HashMap::new());
+    let brush_build = BrushManifestBuildVO {
+        entries: vec![entry("ink-1"), entry("ink-2")],
+    };
+    let out = dir.path().join("out.json");
+    let brush_path = ManifestWriter::new()
+        .create_brush_manifest(
+            &manifest,
+            Some(&brush_build),
+            Some(&FilePath::from(out)),
+            None,
+            None,
+        )
+        .expect("brush write")
+        .expect("brush sidecar written");
+    let brush_json: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&brush_path.value).expect("brush file"))
+            .expect("brush json");
+    let brush_layers = brush_json["brush_layers"]
+        .as_object()
+        .expect("brush_layers");
+    assert_eq!(
+        brush_layers.len(),
+        2,
+        "both duplicates must survive: {brush_layers:?}"
+    );
+    assert_eq!(brush_layers["ink-1"]["name"], "Ink");
+    assert_eq!(brush_layers["ink-2"]["name"], "Ink");
+    assert_eq!(brush_layers["ink-1"]["layer_id"], "ink-1");
+    assert_eq!(brush_layers["ink-2"]["layer_id"], "ink-2");
 }
 
 #[test]

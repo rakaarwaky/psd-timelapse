@@ -8,15 +8,24 @@
 //! per-capability seams the orchestrator injects.
 //!
 //! §5 EffectCraft: the five EffectCraft capability seams live here. Each
-//! implementation shells out to `effectcraft-cli` (v0.26.0), loading and
-//! persisting the same `.ecproj` on every call because every CLI exec runs as
-//! a fresh process.
+//! implementation drives `effectcraft-cli` (v0.27.0, pinned in `scripts/ci.sh`)
+//! over the persistent MCP stdio session, loading and persisting the same
+//! `.ecproj` for the run.
 
 use crate::taxonomy_compositor_error::{CompositorDomainError, EffectcraftError};
-use crate::taxonomy_compositor_vo::{
-    CompositedSceneVO, EffectcraftManifestApplySeams, SessionPreparationParams,
-};
+use crate::taxonomy_compositor_vo::{CompositedSceneVO, SessionPreparationParams};
 use psd_shared::{EffectcraftTransportConfig, taxonomy_pipeline_state_vo::PipelineStage};
+
+/// Borrowed drag/brush apply seams injected into the session drive.
+///
+/// Lives in the contract layer (not taxonomy) because it carries `dyn`
+/// protocol trait objects (ARCH-S1-004 / AES401).
+pub struct EffectcraftManifestApplySeams<'a> {
+    /// Drag-manifest apply capability seam.
+    pub drag_apply: &'a dyn ICompositorEffectcraftDragApplyProtocol,
+    /// Brush-manifest apply capability seam.
+    pub brush_apply: &'a dyn ICompositorEffectcraftBrushApplyProtocol,
+}
 
 /// Per-stage verbs the Compositor aggregate dispatches onto.
 pub trait ICompositorProtocol: Send + Sync {
@@ -45,15 +54,30 @@ pub trait ICompositorProtocol: Send + Sync {
         background: Option<&str>,
         effectcraft_transport: Option<EffectcraftTransportConfig>,
     ) -> Result<CompositedSceneVO, CompositorDomainError>;
+
+    /// Render a single PNG frame from a prepared `.ecproj` via
+    /// `effectcraft-cli render-frame`, returning the output path.
+    ///
+    /// Keeps the subprocess spawn behind the aggregate verb so surfaces never
+    /// spawn `effectcraft-cli` directly (ARCH-S1-001).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when the spawn or render fails.
+    fn render_frame(
+        &self,
+        ecproj_path: &std::path::Path,
+        frame: u32,
+        out_path: &std::path::Path,
+    ) -> Result<std::path::PathBuf, CompositorDomainError>;
 }
 
 // ─── EffectCraft capability protocols (Phase 2) ───────────────────────────────
 //
 // The EffectCraft execution contract lives in the compositor crate: the
 // orchestrator dispatches per-stage verbs to these seams, and the compositor
-// implementation shells out to `effectcraft-cli` (v0.26.0). Each call loads
-// and persists the same `.ecproj` because every `effectcraft-cli exec` runs as
-// a fresh process.
+// implementation drives `effectcraft-cli` (v0.27.0) over the persistent MCP
+// stdio session, loading and persisting the same `.ecproj` for the run.
 
 /// Persistent EffectCraft session seam.
 ///

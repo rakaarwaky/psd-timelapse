@@ -20,6 +20,9 @@ impl IJobListProtocol for CapabilitiesJobList {
         &self,
         registry: &dyn IJobRegistryProtocol,
     ) -> Result<Vec<JobListItemVO>, JobError> {
+        // Reload the persisted ledger so jobs created/cancelled by other CLI
+        // processes appear (SA-S4-006). No-op for a memory-only registry.
+        registry.refresh()?;
         Ok(registry.list_items())
     }
 }

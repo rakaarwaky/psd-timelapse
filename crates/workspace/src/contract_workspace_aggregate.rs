@@ -6,7 +6,8 @@
 //! concrete orchestrator's `execute` dispatches on the request operation enum
 //! and delegates to its own capabilities.
 
-use crate::taxonomy_workspace_vo::{WorkspaceDomainError, WorkspaceRequestVO, WorkspaceResponseVO};
+use crate::taxonomy_workspace_error::WorkspaceDomainError;
+use crate::taxonomy_workspace_vo::{WorkspaceRequestVO, WorkspaceResponseVO};
 
 /// Single entry point over the Workspace feature.
 pub trait IWorkspaceAggregate: Send + Sync {

@@ -11,9 +11,8 @@ use crate::contract_workspace_aggregate::IWorkspaceAggregate;
 use crate::contract_workspace_protocol::{
     IWorkspaceGitignoreProtocol, IWorkspacePsdProtocol, IWorkspaceRootProtocol,
 };
-use crate::taxonomy_workspace_vo::{
-    WorkspaceDomainError, WorkspaceOperationVO, WorkspaceRequestVO, WorkspaceResponseVO,
-};
+use crate::taxonomy_workspace_error::WorkspaceDomainError;
+use crate::taxonomy_workspace_vo::{WorkspaceOperationVO, WorkspaceRequestVO, WorkspaceResponseVO};
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
 
@@ -39,16 +38,16 @@ impl IWorkspaceAggregate for WorkspaceOrchestrator {
 
         match request.operation {
             WorkspaceOperationVO::Gitignore => {
-                let path = self.gitignore.ensure_psd_gitignored(workspace_root)?;
+                let (path, changed) = self.gitignore.ensure_psd_gitignored(workspace_root)?;
                 Ok(WorkspaceResponseVO::new(WorkspaceOperationVO::Gitignore)
                     .with_path(path.into())
-                    .with_changed())
+                    .with_changed(changed))
             }
             WorkspaceOperationVO::Psd => {
-                let path = self.psd.link_xdg_data(workspace_root)?;
+                let (path, changed) = self.psd.link_xdg_data(workspace_root)?;
                 Ok(WorkspaceResponseVO::new(WorkspaceOperationVO::Psd)
                     .with_path(path.into())
-                    .with_changed())
+                    .with_changed(changed))
             }
         }
     }

@@ -23,6 +23,8 @@ pub enum CompositorOperationVO {
     GetActive,
     /// Query the current pipeline stage.
     GetStage,
+    /// Render a single PNG frame from a prepared `.ecproj` (debug render).
+    RenderFrame,
 }
 
 /// Progress callback: `(progress)` → caller.
@@ -47,6 +49,12 @@ pub struct CompositorRequestVO {
     pub effectcraft_transport: Option<EffectcraftTransportConfig>,
     /// Progress callback for `SetProgressCallback`.
     pub progress_callback: Option<ProgressCallback>,
+    /// Prepared `.ecproj` path for `RenderFrame`.
+    pub ecproj_path: Option<PathBuf>,
+    /// Single frame index for `RenderFrame`.
+    pub frame: Option<u32>,
+    /// Output PNG path for `RenderFrame`.
+    pub out_path: Option<PathBuf>,
 }
 
 impl std::fmt::Debug for CompositorRequestVO {
@@ -61,6 +69,9 @@ impl std::fmt::Debug for CompositorRequestVO {
                 "progress_callback",
                 &self.progress_callback.as_ref().map(|_| "<callback>"),
             )
+            .field("ecproj_path", &self.ecproj_path)
+            .field("frame", &self.frame)
+            .field("out_path", &self.out_path)
             .finish()
     }
 }
@@ -74,6 +85,9 @@ impl Default for CompositorRequestVO {
             background: None,
             effectcraft_transport: None,
             progress_callback: None,
+            ecproj_path: None,
+            frame: None,
+            out_path: None,
         }
     }
 }
@@ -137,6 +151,19 @@ impl CompositorRequestVO {
     pub fn get_stage() -> Self {
         Self {
             operation: CompositorOperationVO::GetStage,
+            ..Self::default()
+        }
+    }
+
+    /// Build a `RenderFrame` request: render frame `frame` of `ecproj_path` to
+    /// `out_path` as a PNG image.
+    #[must_use]
+    pub fn render_frame(ecproj_path: PathBuf, frame: u32, out_path: PathBuf) -> Self {
+        Self {
+            operation: CompositorOperationVO::RenderFrame,
+            ecproj_path: Some(ecproj_path),
+            frame: Some(frame),
+            out_path: Some(out_path),
             ..Self::default()
         }
     }

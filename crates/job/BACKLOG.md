@@ -3,11 +3,11 @@
 FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES config: [lint_arwaky.config.yaml](../../lint_arwaky.config.yaml)
-Last Updated: 2026-12-18
+Last Updated: 2027-01-02
 
 ## Progress Overview
 
-FR-JOB-001..FR-JOB-004 implemented in `crates/job/src/` (`psd-job`, L2 composition root).
+FR-JOB-001..FR-JOB-006 implemented in `crates/job/src/` (`psd-job`, L2 composition root).
 
 - **`root_job_container.rs`**: provided in `crates/job/src/root_job_container.rs` (matching AES702). Custom wiring available via `build_job_orchestrator(...)`, `JobContainer::new()`.
 - **AES501 resolution**: `FRD.md` + `BACKLOG.md` at feature root satisfy AES6xx doc invariants and AES501 orphan entry-point check.
@@ -55,6 +55,26 @@ In Progress: end-to-end execution, durable FIFO queueing and real progress. Bloc
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-12-18 |
+
+### FR-JOB-005: Render a queued job (render verb + auto-prepare)
+
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | `CapabilitiesJobRender::render_with_executable` claims a `Queued` record (registry-wide sequential guard in `JobRegistry::try_transition_from_queued`; cross-process ledger claim via `utility_job_persistence::claim_job_for_render` when persistence is enabled), spawns `effectcraft-cli render` with the canonical CRF flags, records `Completed`/`Failed` with duration, and handles cancel/interrupt (encoder terminated, partial output removed, terminal record never resurrected). A second concurrent claim is rejected with `JobError::QueueBusy` (5004). Sequential execution across processes is enforced by the advisory-ledger claim (SA-S4-002, decision: enforce the guard per PRD In Scope "Enforce sequential job execution"; Q-5 answered conservatively). |
+| In Progress | None |
+| Risk | None |
+| Updated | 2027-01-02 |
+
+### FR-JOB-006: Prepare/validate pipeline inputs
+
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | `CapabilitiesJobPrepare` exposes `validate_psd` (scripting validation verb) and `prepare_scene` (compositor aggregate into the job's isolated scene directory via `job_ecproj_path`); the render verb auto-uses it when the per-job `.ecproj` is missing. |
+| In Progress | None |
+| Risk | None |
+| Updated | 2027-01-02 |
 
 ## Reference
 

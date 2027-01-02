@@ -33,7 +33,10 @@ fn setup_queued_job(dir: &Path, create_ecproj: bool) -> (JobRegistry, JobId, Pat
         )
         .expect("run job");
 
-    let ecproj_path = dir.join("psd-timelapse.ecproj");
+    // Per-job scene identity (BE-S3-003): <work_dir>/<job_id>/psd-timelapse.ecproj.
+    let scene_dir = dir.join(run.job_id.to_string());
+    fs::create_dir_all(&scene_dir).expect("create scene dir");
+    let ecproj_path = scene_dir.join("psd-timelapse.ecproj");
     if create_ecproj {
         fs::write(&ecproj_path, b"{}").expect("write ecproj");
     }
@@ -54,6 +57,63 @@ fn write_executable_script(dir: &Path, name: &str, body: &str, mode: u32) -> Pat
     fs::rename(&tmp_path, &final_path).expect("rename script into place");
     final_path
 }
+
+/// Fake `effectcraft-cli render` script: validates the project prefix, parses
+/// the flag list order-independently, enforces `expected_fmt` plus
+/// `extra_checks` (shell snippet with $out/$fmt/$rate/$quality/$start/$end in
+/// scope), then runs `write_body` (with $out in scope).
+#[cfg(unix)]
+fn fake_render_script(
+    ecproj: &Path,
+    expected_fmt: &str,
+    extra_checks: &str,
+    write_body: &str,
+) -> String {
+    format!(
+        "#!/bin/sh\n\
+         if [ \"$1\" != \"--project\" ] || [ \"$2\" != \"{ecproj}\" ] || [ \"$3\" != \"render\" ]; then\n\
+           printf 'unexpected project args: %s %s %s\\n' \"$1\" \"$2\" \"$3\" >&2\n\
+           exit 1\n\
+         fi\n\
+         out=\"\"; fmt=\"\"; rate=\"\"; quality=\"\"; start=\"\"; end=\"\"; progress=0\n\
+         shift 3\n\
+         while [ $# -gt 0 ]; do\n\
+           case \"$1\" in\n\
+             --out) out=\"$2\"; shift 2;;\n\
+             --format) fmt=\"$2\"; shift 2;;\n\
+             --rate-control) rate=\"$2\"; shift 2;;\n\
+             --video-quality) quality=\"$2\"; shift 2;;\n\
+             --start) start=\"$2\"; shift 2;;\n\
+             --end) end=\"$2\"; shift 2;;\n\
+             --progress) progress=1; shift;;\n\
+             *) printf 'unexpected arg: %s\\n' \"$1\" >&2; exit 1;;\n\
+           esac\n\
+         done\n\
+         if [ \"$fmt\" != \"{expected_fmt}\" ]; then\n\
+           printf 'expected format {expected_fmt}, got %s\\n' \"$fmt\" >&2\n\
+           exit 1\n\
+         fi\n\
+         if [ \"$progress\" != 1 ]; then\n\
+           printf 'missing --progress\\n' >&2\n\
+           exit 1\n\
+         fi\n\
+         {extra_checks}\n\
+         {write_body}\n\
+         exit 0\n",
+        ecproj = ecproj.display(),
+        expected_fmt = expected_fmt,
+        extra_checks = extra_checks,
+        write_body = write_body,
+    )
+}
+
+/// PRD encode contract (BE-S3-015): MP4 renders must carry CRF 18 via
+/// `--rate-control quality --video-quality 18`.
+#[cfg(unix)]
+const MP4_CRF_CHECK: &str = "if [ \"$rate\" != \"quality\" ] || [ \"$quality\" != \"18\" ]; then\n\
+  printf 'expected --rate-control quality --video-quality 18, got %s %s\\n' \"$rate\" \"$quality\" >&2\n\
+  exit 1\n\
+fi";
 
 struct StubRenderProtocol {
     expected_job_id: JobId,
@@ -188,7 +248,15 @@ fn registry_try_transition_from_queued_is_atomic() {
         &job_id,
         JobProgressVO::new(job_id, "rendering", 10, "second"),
     );
-    assert_eq!(second.unwrap_err(), Some(JobStatusVO::Running));
+    let err = second.unwrap_err();
+    assert!(
+        matches!(err, JobError::InvalidOperation(_)),
+        "expected InvalidOperation, got: {err:?}"
+    );
+    assert!(
+        err.to_string().contains("requires a queued job"),
+        "got: {err}"
+    );
 }
 
 #[test]
@@ -237,34 +305,13 @@ fn render_succeeds_with_fake_cli_and_marks_completed() {
 
     let tmp = TempDir::new().expect("temp dir");
     let (registry, job_id, ecproj_path) = setup_queued_job(tmp.path(), true);
-    let expected_out = tmp.path().join("sample.mp4");
+    let expected_out = tmp.path().join(format!("sample-{job_id}.mp4"));
 
-    let script_body = format!(
-        "#!/bin/sh\n\
-         if [ \"$#\" -ne 8 ]; then\n\
-           printf 'expected 8 args, got %s\\n' \"$#\" >&2\n\
-           exit 1\n\
-         fi\n\
-         if [ \"$1\" != \"--project\" ] || [ \"$2\" != \"{ecproj}\" ]; then\n\
-           printf 'unexpected project arg: %s %s\\n' \"$1\" \"$2\" >&2\n\
-           exit 1\n\
-         fi\n\
-         if [ \"$3\" != \"render\" ]; then\n\
-           printf 'expected render subcommand, got %s\\n' \"$3\" >&2\n\
-           exit 1\n\
-         fi\n\
-         if [ \"$4\" != \"--out\" ] || [ \"$5\" != \"{out}\" ]; then\n\
-           printf 'unexpected out arg: %s %s\\n' \"$4\" \"$5\" >&2\n\
-           exit 1\n\
-         fi\n\
-         if [ \"$6\" != \"--format\" ] || [ \"$7\" != \"h264\" ] || [ \"$8\" != \"--progress\" ]; then\n\
-           printf 'unexpected format/progress args: %s %s %s\\n' \"$6\" \"$7\" \"$8\" >&2\n\
-           exit 1\n\
-         fi\n\
-         printf 'fake-mp4' > \"$5\"\n\
-         exit 0\n",
-        ecproj = ecproj_path.display(),
-        out = expected_out.display(),
+    let script_body = fake_render_script(
+        &ecproj_path,
+        "h264",
+        MP4_CRF_CHECK,
+        "printf 'fake-mp4' > \"$out\"",
     );
     let script_path =
         write_executable_script(tmp.path(), "fake-effectcraft-cli.sh", &script_body, 0o755);
@@ -300,75 +347,18 @@ fn render_with_frame_forces_png_format_and_frame_range_args() {
 
     let tmp = TempDir::new().expect("temp dir");
     let (registry, job_id, ecproj_path) = setup_queued_job(tmp.path(), true);
-    let expected_frames_dir = tmp.path().join("frames");
+    let expected_frames_dir = tmp.path().join(job_id.to_string()).join("frames");
     let expected_out = expected_frames_dir.join("sample.png");
 
-    // Frame render: 12 args (adds --start N --end N over the 8-arg form)
-    let script_body = format!(
-        "#!/bin/sh
-\
-         if [ \"$#\" -ne 12 ]; then
-\
-           printf 'expected 12 args, got %s\n' \"$#\" >&2
-\
-           exit 1
-\
-         fi
-\
-         if [ \"$1\" != \"--project\" ] || [ \"$2\" != \"{ecproj}\" ]; then
-\
-           printf 'unexpected project arg: $1 $2\n' >&2
-\
-           exit 1
-\
-         fi
-\
-         if [ \"$3\" != \"render\" ]; then
-\
-           printf 'unexpected subcommand: $3\n' >&2
-\
-           exit 1
-\
-         fi
-\
-         if [ \"$4\" != \"--out\" ] || [ \"$5\" != \"{out}\" ]; then
-\
-           printf 'unexpected out arg: $4 $5\n' >&2
-\
-           exit 1
-\
-         fi
-\
-         if [ \"$6\" != \"--format\" ] || [ \"$7\" != \"png\" ]; then
-\
-           printf 'frame render must use png format, got: $6 $7\n' >&2
-\
-           exit 1
-\
-         fi
-\
-         if [ \"$8\" != \"--start\" ] || [ \"$9\" != \"5\" ] || [ \"${{10}}\" != \"--end\" ] || [ \"${{11}}\" != \"5\" ]; then
-\
-           printf 'unexpected frame range: $8 $9 ${{10}} ${{11}}\n' >&2
-\
-           exit 1
-\
-         fi
-\
-         if [ \"${{12}}\" != \"--progress\" ]; then
-\
-           printf 'unexpected trailing arg: ${{12}}\n' >&2
-\
-           exit 1
-\
-         fi
-\
-         printf 'fake-png' > \"$5\"
-\
-         exit 0
-",
-        ecproj = ecproj_path.display(),
-        out = expected_out.display(),
+    let frame_check = "if [ \"$start\" != \"5\" ] || [ \"$end\" != \"5\" ]; then\n\
+        printf 'unexpected frame range: %s %s\\n' \"$start\" \"$end\" >&2\n\
+        exit 1\n\
+    fi";
+    let script_body = fake_render_script(
+        &ecproj_path,
+        "png",
+        frame_check,
+        "printf 'fake-png' > \"$out\"",
     );
     let script_path = write_executable_script(tmp.path(), "fake-frame-cli.sh", &script_body, 0o755);
 
@@ -397,35 +387,13 @@ fn render_uses_configured_video_format_override() {
 
     let tmp = TempDir::new().expect("temp dir");
     let (registry, job_id, ecproj_path) = setup_queued_job(tmp.path(), true);
-    let expected_frames_dir = tmp.path().join("frames");
-    let expected_out = expected_frames_dir.join("sample.png");
+    let expected_frames_dir = tmp.path().join(job_id.to_string()).join("frames");
 
-    let script_body = format!(
-        "#!/bin/sh\n\
-         if [ \"$#\" -ne 8 ]; then\n\
-           printf 'expected 8 args, got %s\\n' \"$#\" >&2\n\
-           exit 1\n\
-         fi\n\
-         if [ \"$1\" != \"--project\" ] || [ \"$2\" != \"{ecproj}\" ]; then\n\
-           printf 'unexpected project arg: %s %s\\n' \"$1\" \"$2\" >&2\n\
-           exit 1\n\
-         fi\n\
-         if [ \"$3\" != \"render\" ]; then\n\
-           printf 'expected render subcommand, got %s\\n' \"$3\" >&2\n\
-           exit 1\n\
-         fi\n\
-         if [ \"$4\" != \"--out\" ] || [ \"$5\" != \"{out}\" ]; then\n\
-           printf 'unexpected out arg: %s %s\\n' \"$4\" \"$5\" >&2\n\
-           exit 1\n\
-         fi\n\
-         if [ \"$6\" != \"--format\" ] || [ \"$7\" != \"png\" ] || [ \"$8\" != \"--progress\" ]; then\n\
-           printf 'unexpected format/progress args: %s %s %s\\n' \"$6\" \"$7\" \"$8\" >&2\n\
-           exit 1\n\
-         fi\n\
-         printf 'png-frame' > \"${{5%.png}}_00000.png\"\n\
-         exit 0\n",
-        ecproj = ecproj_path.display(),
-        out = expected_out.display(),
+    let script_body = fake_render_script(
+        &ecproj_path,
+        "png",
+        "",
+        "printf 'png-frame' > \"${out%.png}_00000.png\"",
     );
     let script_path = write_executable_script(tmp.path(), "fake-png-cli.sh", &script_body, 0o755);
 
@@ -461,28 +429,14 @@ fn render_png_sequence_creates_frames_dir_and_updates_output_path() {
 
     let tmp = TempDir::new().expect("temp dir");
     let (registry, job_id, ecproj_path) = setup_queued_job(tmp.path(), true);
-    let expected_frames_dir = tmp.path().join("frames");
-    let expected_out = expected_frames_dir.join("sample.png");
+    let expected_frames_dir = tmp.path().join(job_id.to_string()).join("frames");
 
-    let script_body = format!(
-        "#!/bin/sh\n\
-         if [ \"$1\" != \"--project\" ] || [ \"$2\" != \"{ecproj}\" ]; then\n\
-           printf 'unexpected project: %s %s\\n' \"$1\" \"$2\" >&2\n\
-           exit 1\n\
-         fi\n\
-         if [ \"$3\" != \"render\" ] || [ \"$4\" != \"--out\" ] || [ \"$5\" != \"{out}\" ]; then\n\
-           printf 'unexpected out: %s %s %s\\n' \"$3\" \"$4\" \"$5\" >&2\n\
-           exit 1\n\
-         fi\n\
-         if [ \"$6\" != \"--format\" ] || [ \"$7\" != \"png\" ]; then\n\
-           printf 'unexpected format: %s %s\\n' \"$6\" \"$7\" >&2\n\
-           exit 1\n\
-         fi\n\
-         printf 'frame0' > \"${{5%.png}}_00000.png\"\n\
-         printf 'frame1' > \"${{5%.png}}_00001.png\"\n\
-         exit 0\n",
-        ecproj = ecproj_path.display(),
-        out = expected_out.display(),
+    let script_body = fake_render_script(
+        &ecproj_path,
+        "png",
+        "",
+        "printf 'frame0' > \"${out%.png}_00000.png\"\n\
+         printf 'frame1' > \"${out%.png}_00001.png\"",
     );
     let script_path =
         write_executable_script(tmp.path(), "fake-png-seq-cli.sh", &script_body, 0o755);
@@ -538,18 +492,13 @@ fn render_explicit_format_overrides_configured_video_format() {
 
     let tmp = TempDir::new().expect("temp dir");
     let (registry, job_id, ecproj_path) = setup_queued_job(tmp.path(), true);
-    let expected_out = tmp.path().join("sample.mp4");
+    let expected_out = tmp.path().join(format!("sample-{job_id}.mp4"));
 
-    let script_body = format!(
-        "#!/bin/sh\n\
-         if [ \"$#\" -ne 8 ] || [ \"$1\" != \"--project\" ] || [ \"$2\" != \"{ecproj}\" ] || \
-            [ \"$3\" != \"render\" ] || [ \"$4\" != \"--out\" ] || [ \"$5\" != \"{out}\" ] || \
-            [ \"$6\" != \"--format\" ] || [ \"$7\" != \"h264\" ] || [ \"$8\" != \"--progress\" ]; then\n\
-           exit 1\n\
-         fi\n\
-         printf 'fake-mp4' > \"$5\"\n",
-        ecproj = ecproj_path.display(),
-        out = expected_out.display(),
+    let script_body = fake_render_script(
+        &ecproj_path,
+        "h264",
+        MP4_CRF_CHECK,
+        "printf 'fake-mp4' > \"$out\"",
     );
     let script_path =
         write_executable_script(tmp.path(), "fake-override-cli.sh", &script_body, 0o755);
@@ -585,14 +534,13 @@ fn render_accepts_format_aliases() {
         ("png", "png", true),
     ] {
         let tmp = TempDir::new().expect("temp dir");
-        let (registry, job_id, _) = setup_queued_job(tmp.path(), true);
-        let script_body = format!(
-            "#!/bin/sh\n\
-             if [ \"$6\" != \"--format\" ] || [ \"$7\" != \"{expected_ec_fmt}\" ]; then\n\
-               printf 'expected --format {expected_ec_fmt}, got %s %s\\n' \"$6\" \"$7\" >&2\n\
-               exit 1\n\
-             fi\n\
-             printf 'ok' > \"$5\"\n"
+        let (registry, job_id, ecproj_path) = setup_queued_job(tmp.path(), true);
+        let checks = if is_frames { "" } else { MP4_CRF_CHECK };
+        let script_body = fake_render_script(
+            &ecproj_path,
+            expected_ec_fmt,
+            checks,
+            "printf 'ok' > \"$out\"",
         );
         let script_path =
             write_executable_script(tmp.path(), "fake-alias-cli.sh", &script_body, 0o755);
@@ -609,9 +557,15 @@ fn render_accepts_format_aliases() {
 
         assert_eq!(run.status, JobStatusVO::Completed);
         if is_frames {
-            assert_eq!(Path::new(&run.output_path.0), tmp.path().join("frames"));
+            assert_eq!(
+                Path::new(&run.output_path.0),
+                tmp.path().join(job_id.to_string()).join("frames")
+            );
         } else {
-            assert_eq!(Path::new(&run.output_path.0), tmp.path().join("sample.mp4"));
+            assert_eq!(
+                Path::new(&run.output_path.0),
+                tmp.path().join(format!("sample-{job_id}.mp4"))
+            );
         }
     }
 }
@@ -620,8 +574,9 @@ fn render_accepts_format_aliases() {
 fn render_png_sequence_fails_when_frames_dir_cannot_be_created() {
     let tmp = TempDir::new().expect("temp dir");
     let (registry, job_id, _) = setup_queued_job(tmp.path(), true);
-    // Create a regular file at `<work_dir>/frames` so `create_dir_all` fails.
-    fs::write(tmp.path().join("frames"), b"not-a-dir").expect("write blocking file");
+    // Create a regular file at the per-job frames path so `create_dir_all` fails.
+    let frames_path = tmp.path().join(job_id.to_string()).join("frames");
+    fs::write(&frames_path, b"not-a-dir").expect("write blocking file");
 
     let err = CapabilitiesJobRender::new()
         .render_with_executable(
@@ -834,6 +789,7 @@ fn orchestrator_dispatches_render_request_and_requires_job_id() {
             job_id: None,
             render_format: None,
             frame: None,
+            transport: None,
         })
         .unwrap_err();
     assert!(

@@ -319,23 +319,56 @@ fn integration_generate_timeline_sorts_out_of_order_zlayers_and_clamps_negative_
         )
         .expect("timeline");
     let actions = timeline.actions();
+    // Actions come out in z-order (bottom first).
     assert_eq!(actions[0].layer_id, "l_bg");
     assert_eq!(actions[1].layer_id, "l_mid");
     assert_eq!(actions[2].layer_id, "l_top");
-    // With Drag and a negative hold_after_reveal clamped to 0.0: each reveal advances
-    // by DRAG_DURATION + CLIP_MASK_DURATION_SECONDS after the intro beat.
+
+    // BE-S3-009: each action keeps its OWN classification even though the
+    // input order was unsorted (bg is static background; mid/top are Drag
+    // with alternating vertical source directions assigned in input order).
+    let by_id = |id: &str| {
+        classifications
+            .iter()
+            .zip(layers.iter())
+            .find(|(_, layer)| layer.layer_id.value == id)
+            .map(|(c, _)| c.clone())
+            .expect("classification for layer")
+    };
+    for action in actions {
+        let own = by_id(&action.layer_id);
+        assert_eq!(
+            action.reveal_style, own.reveal_style,
+            "{} reveal",
+            action.layer_id
+        );
+        assert_eq!(action.motion, own.motion, "{} motion", action.layer_id);
+        assert_eq!(
+            action.source_direction, own.source_direction,
+            "{} direction",
+            action.layer_id
+        );
+    }
+
+    // Timing with each layer's own classification: bg is static (no reveal),
+    // so mid starts at the intro beat; top follows one Drag reveal later.
+    // The negative hold_after_reveal is clamped to 0.0.
     let first_start = INTRO_DURATION + INTRO_ZOOM_DURATION;
     let step = DRAG_DURATION + CLIP_MASK_DURATION_SECONDS;
     assert!(
         (actions[0].start_time - first_start).abs() < 1e-9,
         "l_bg start"
     );
+    assert_eq!(
+        actions[0].duration, 0.0,
+        "background has no reveal duration"
+    );
     assert!(
-        (actions[1].start_time - (first_start + step)).abs() < 1e-9,
+        (actions[1].start_time - first_start).abs() < 1e-9,
         "l_mid start"
     );
     assert!(
-        (actions[2].start_time - (first_start + 2.0 * step)).abs() < 1e-9,
+        (actions[2].start_time - (first_start + step)).abs() < 1e-9,
         "l_top start"
     );
 }

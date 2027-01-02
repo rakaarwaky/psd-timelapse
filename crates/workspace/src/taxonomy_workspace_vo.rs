@@ -1,38 +1,7 @@
-//! Workspace value objects and error types.
+//! Workspace value objects.
 
-use psd_shared::taxonomy_common_vo::{ErrorMessage, FilePath};
+use psd_shared::taxonomy_common_vo::FilePath;
 use serde::{Deserialize, Serialize};
-use thiserror::Error;
-
-/// Domain error for workspace operations.
-#[derive(Debug, Clone, PartialEq, Eq, Error)]
-#[error("Workspace error: {0}")]
-pub struct WorkspaceDomainError(pub ErrorMessage);
-
-impl WorkspaceDomainError {
-    #[must_use]
-    pub fn new(message: impl Into<ErrorMessage>) -> Self {
-        Self(message.into())
-    }
-}
-
-impl From<ErrorMessage> for WorkspaceDomainError {
-    fn from(msg: ErrorMessage) -> Self {
-        Self::new(msg)
-    }
-}
-
-impl From<&str> for WorkspaceDomainError {
-    fn from(s: &str) -> Self {
-        Self::new(ErrorMessage::new(s))
-    }
-}
-
-impl From<String> for WorkspaceDomainError {
-    fn from(s: String) -> Self {
-        Self::new(ErrorMessage::new(s))
-    }
-}
 
 /// Operation verbs for the Workspace feature.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -97,8 +66,8 @@ impl WorkspaceResponseVO {
     }
 
     #[must_use]
-    pub fn with_changed(mut self) -> Self {
-        self.changed = true;
+    pub fn with_changed(mut self, changed: bool) -> Self {
+        self.changed = changed;
         self
     }
 }

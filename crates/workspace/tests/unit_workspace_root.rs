@@ -63,7 +63,7 @@ fn orchestrator_gitignore_without_root_uses_default_root_fallback() {
     );
     assert_eq!(
         fs::read_to_string(&gitignore).expect("read .gitignore"),
-        ".psd\n"
+        ".psd\n*.psd\n"
     );
 }
 
@@ -91,7 +91,7 @@ fn orchestrator_gitignore_with_root_override_uses_override() {
     );
     assert_eq!(
         fs::read_to_string(&gitignore).expect("read .gitignore"),
-        ".psd\n"
+        ".psd\n*.psd\n"
     );
     assert!(
         !fallback_dir.path().join(".gitignore").exists(),

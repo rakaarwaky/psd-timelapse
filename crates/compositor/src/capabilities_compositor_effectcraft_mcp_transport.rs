@@ -1,21 +1,14 @@
-//! EffectCraft MCP stdio transport capability.
+//! EffectCraft MCP stdio transport capability (ARCH-S1-003).
 //!
-//! Owns the persistent `effectcraft-cli mcp` child process, the headless
-//! JSON-RPC 2.0 request/response framing over stdio, and the 65 s read
-//! deadline. `EffectcraftSession` keeps the EffectCraft domain operations on
-//! top of this transport.
-//!
-//! The 65 s deadline is enforced with a reader thread + channel: each
-//! blocking `read_line` happens on a spawned thread that owns the
-//! `BufReader`, and the main thread waits with `recv_timeout` (chosen
-//! over `set_read_timeout`, which is unavailable on child pipes in
-//! stable Rust, and over a persistent reader loop). The reader is
-//! returned to the transport after each correlated read; a timeout
-//! loses the reader and the caller must reconnect.
-//!
-//! Implements `ICompositorEffectcraftMcpTransportProtocol` (AES403).
+//! Owns the persistent `effectcraft-cli mcp` child, the headless JSON-RPC 2.0
+//! framing over stdio, and the 65 s read deadline. Implements
+//! `ICompositorEffectcraftMcpTransportProtocol`; the composition root injects
+//! it into `EffectcraftSession`, so the session capability never names this
+//! module (AES201 scope 8). Stateless framing helpers live in
+//! `utility_effectcraft_transport` (AES404).
 
 use crate::contract_compositor_protocol::ICompositorEffectcraftMcpTransportProtocol;
+use crate::taxonomy_compositor_constant::EFFECTCRAFT_CLI;
 use crate::taxonomy_compositor_error::{CompositorDomainError, EffectcraftError};
 use crate::utility_effectcraft_transport::{
     build_mcp_request_line, mcp_spawn_args, parse_mcp_tool_payload,
@@ -28,6 +21,11 @@ use std::time::{Duration, Instant};
 // ─── Block 1: Module Declaration ─────────────────────────────────────────────
 
 /// Process-backed MCP stdio transport for `EffectcraftSession`.
+///
+/// Owns the persistent `effectcraft-cli mcp` child, the headless JSON-RPC 2.0
+/// framing over stdio, and the 65 s read deadline. Injected into
+/// `EffectcraftSession` by the composition root; the stateless framing
+/// helpers are in `utility_effectcraft_transport` (ARCH-S1-003, AES404).
 #[derive(Debug, Default)]
 pub struct McpStdioTransport {
     /// Child `effectcraft-cli mcp` process.
@@ -40,39 +38,43 @@ pub struct McpStdioTransport {
     next_id: u64,
 }
 
-/// Map transport failures to the compositor domain error at the protocol
-/// boundary. `Spawn`/`Io` become `Io`; everything else becomes `Validation`.
-///
-/// `NotFound` spawn errors carry the install hint constant from the spawn
-/// utility.
-impl From<EffectcraftError> for CompositorDomainError {
-    fn from(e: EffectcraftError) -> Self {
-        match e {
-            EffectcraftError::Spawn(err) if err.kind() == std::io::ErrorKind::NotFound => {
-                CompositorDomainError::Io(
-                    crate::utility_effectcraft_spawn::EFFECTCRAFT_CLI_NOT_FOUND.to_owned(),
-                )
-            }
-            EffectcraftError::Spawn(err) | EffectcraftError::Io(err) => {
-                CompositorDomainError::Io(err.to_string())
-            }
-            other => CompositorDomainError::Validation(other.to_string()),
-        }
-    }
-}
-
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
 
 impl ICompositorEffectcraftMcpTransportProtocol for McpStdioTransport {
     fn spawn(&mut self) -> Result<(), EffectcraftError> {
-        let mut child = crate::utility_effectcraft_spawn::spawn_effectcraft(
-            Command::new(crate::utility_effectcraft_spawn::EFFECTCRAFT_CLI)
-                .args(mcp_spawn_args())
-                .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .stderr(Stdio::null()),
-        )
-        .map_err(EffectcraftError::Spawn)?;
+        Self::spawn(self)
+    }
+    fn close(&mut self) -> Result<(), EffectcraftError> {
+        Self::close(self)
+    }
+    fn call(&mut self, tool: &str, args: Value) -> Result<Value, CompositorDomainError> {
+        Self::call(self, tool, args)
+    }
+}
+
+// ─── Block 3: Module Helpers ──────────────────────────────────────────────────
+
+impl McpStdioTransport {
+    /// Construct a fresh (disconnected) MCP stdio transport.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Spawn the headless `effectcraft-cli mcp` child and arm the pipes.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EffectcraftError`] when the child cannot be spawned or its
+    /// pipes are unavailable.
+    pub fn spawn(&mut self) -> Result<(), EffectcraftError> {
+        let mut child = Command::new(EFFECTCRAFT_CLI)
+            .args(mcp_spawn_args())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(EffectcraftError::Spawn)?;
         let stdin = child
             .stdin
             .take()
@@ -88,40 +90,51 @@ impl ICompositorEffectcraftMcpTransportProtocol for McpStdioTransport {
         Ok(())
     }
 
-    fn close(&mut self) -> Result<(), EffectcraftError> {
-        if let Some(mut child) = self.child.take() {
-            child.kill().map_err(EffectcraftError::Io)?;
-            child.wait().map_err(EffectcraftError::Io)?;
-        }
+    /// Kill and reap the child, dropping the pipe handles.
+    ///
+    /// The stdin/reader handles are cleared even when `kill()` fails so the
+    /// session never stays half-closed (BE-S3-007).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`EffectcraftError`] when killing or waiting on the child fails.
+    pub fn close(&mut self) -> Result<(), EffectcraftError> {
+        let result = if let Some(mut child) = self.child.take() {
+            child
+                .kill()
+                .map_err(EffectcraftError::Io)
+                .and_then(|()| child.wait().map_err(EffectcraftError::Io))
+                .map(|_| ())
+        } else {
+            Ok(())
+        };
         self.stdin = None;
         self.reader = None;
-        Ok(())
+        result
     }
 
-    fn call(&mut self, tool: &str, args: Value) -> Result<Value, CompositorDomainError> {
+    /// Send one `tools/call` JSON-RPC request and return the parsed engine result.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CompositorDomainError`] when not connected, the child dies, the
+    /// response cannot be parsed, or the 65 s deadline elapses.
+    pub fn call(&mut self, tool: &str, args: Value) -> Result<Value, CompositorDomainError> {
         mcp_tool_result(self, tool, args)
     }
 }
 
-// ─── Block 3: Module Helpers ────────────────────────────────────────────────
-
-impl McpStdioTransport {
-    /// Construct a fresh (disconnected) MCP stdio transport.
-    #[must_use]
-    pub fn new() -> Self {
-        Self::default()
+/// Kill and reap the child on drop so a session dropped without `close()`
+/// (panic or early-return path) never leaks the `effectcraft-cli` child
+/// (BE-S3-007).
+impl Drop for McpStdioTransport {
+    fn drop(&mut self) {
+        let _ = self.close();
     }
 }
 
-/// Send one `tools/call` JSON-RPC request over the McpStdio pipes and
-/// return the parsed engine result.
-///
-/// The request is written as one line to child stdin; the response is
-/// read one line at a time from child stdout until the id correlates.
-/// The server wraps tool payloads in a single text content entry whose
-/// body is the engine JSON, so the text is parsed back into a `Value`
-/// before returning (a JSON `null` payload yields `Value::Null`, not an
-/// error).
+/// Send one `tools/call` JSON-RPC request over the McpStdio pipes and return
+/// the parsed engine result.
 fn mcp_tool_result(
     session: &mut McpStdioTransport,
     tool: &str,
@@ -143,15 +156,11 @@ fn mcp_tool_result(
         .reader
         .take()
         .ok_or(EffectcraftError::NotConnected)?;
-    // 65 s read deadline: the server itself times out requests at 60 s,
-    // so the client budget exceeds the server's by 5 s.
-    // `BufReader` over a child pipe has no `set_read_timeout` on stable
-    // Rust, so the deadline is enforced with a reader thread that owns
-    // the `BufReader`, blocks on `read_line`, and sends the result (and
-    // the reader back, for the next line) via a channel; the main
-    // thread waits with `recv_timeout`. On timeout the reader is lost
-    // (held by the still-blocked thread); the session is broken and the
-    // caller must reconnect.
+    // 65 s read deadline: the server itself times out requests at 60 s, so the
+    // client budget exceeds the server's by 5 s. A reader thread owns the
+    // `BufReader` and blocks on `read_line`; the main thread waits with
+    // `recv_timeout`. On timeout the reader is lost (held by the still-blocked
+    // thread); the session is broken and the caller must reconnect.
     let deadline = Instant::now() + Duration::from_secs(65);
     let mut owned_reader = reader;
     let response_value;
@@ -160,20 +169,12 @@ fn mcp_tool_result(
             .checked_duration_since(Instant::now())
             .ok_or(EffectcraftError::Timeout("timeout after 65s".to_string()))?;
         if remaining == Duration::ZERO {
-            // The reader was moved into a still-blocked reader thread on
-            // the previous iteration and cannot be recovered; the session
-            // is broken. Leave `session.reader` unset so the next call
-            // reports not-connected.
             return Err(EffectcraftError::Timeout("timeout after 65s".to_string()).into());
         }
-        // Spawn a reader thread that owns the `BufReader`, blocks on
-        // `read_line`, and sends the result plus the reader back.
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
             let mut buf = String::new();
             let result = std::io::BufRead::read_line(&mut owned_reader, &mut buf);
-            // I/O errors surface as a zero-byte read: the main side
-            // reports "process died" (pipe closed/failed).
             let n: usize = result.unwrap_or_default();
             let _ = tx.send((n, buf, owned_reader));
         });
@@ -184,7 +185,12 @@ fn mcp_tool_result(
             session.reader = Some(next_reader);
             return Err(EffectcraftError::Mcp("process died".to_string()).into());
         }
-        let response: Value = serde_json::from_str(&line).map_err(EffectcraftError::Json)?;
+        // A stray non-JSON stdout line (e.g. a log line) is skipped without
+        // destroying the session: keep the reader and continue (BE-S3-007).
+        let Ok(response) = serde_json::from_str::<Value>(&line) else {
+            owned_reader = next_reader;
+            continue;
+        };
         if response.get("id").and_then(Value::as_u64) == Some(id) {
             if let Some(error) = response.get("error") {
                 session.reader = Some(next_reader);

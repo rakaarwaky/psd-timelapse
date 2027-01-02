@@ -41,3 +41,15 @@ pub const COMP_WIDTH_F32: f32 = COMP_WIDTH_PX as f32;
 pub const COMP_HEIGHT_F32: f32 = COMP_HEIGHT_PX as f32;
 /// Frames per second of the EffectCraft composition (canonical 30 fps).
 pub const COMP_FPS: f64 = psd_shared::taxonomy_common_constant::DEFAULT_FRAME_RATE;
+
+/// The `effectcraft-cli` executable name (single source of truth).
+pub const EFFECTCRAFT_CLI: &str = "effectcraft-cli";
+
+/// User-facing message when `effectcraft-cli` is not on `PATH`.
+///
+/// Shared by every spawn site so the install hint can't drift.
+pub const EFFECTCRAFT_CLI_NOT_FOUND: &str =
+    "effectcraft-cli not found on PATH; install EffectCraft CLI or add it to PATH";
+
+/// Supported `effectcraft-cli` version, pinned in `scripts/ci.sh` (ARCH-S4-002).
+pub const EFFECTCRAFT_CLI_VERSION: &str = "0.27.0";
