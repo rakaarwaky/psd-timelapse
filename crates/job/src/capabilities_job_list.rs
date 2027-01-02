@@ -22,6 +22,11 @@ impl IJobListProtocol for CapabilitiesJobList {
     ) -> Result<Vec<JobListItemVO>, JobError> {
         // Reload the persisted ledger so jobs created/cancelled by other CLI
         // processes appear (SA-S4-006). No-op for a memory-only registry.
+        let _control = if registry.is_persistent() {
+            Some(crate::utility_job_persistence::lock_job_control()?)
+        } else {
+            None
+        };
         registry.refresh()?;
         Ok(registry.list_items())
     }

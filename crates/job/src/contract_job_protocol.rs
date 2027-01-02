@@ -71,6 +71,8 @@ pub trait IJobRegistryProtocol: Send + Sync {
         output_path: Option<OutputPathVO>,
         duration_s: Option<f64>,
     ) -> bool;
+    /// Whether refresh reads a persisted ledger.
+    fn is_persistent(&self) -> bool;
     /// Reload the persisted registry (no-op when the registry is memory-only).
     ///
     /// Reconciles stale `Running` records whose owner process died, so a

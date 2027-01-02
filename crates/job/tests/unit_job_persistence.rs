@@ -323,3 +323,63 @@ fn second_process_claim_is_blocked_while_first_holds_the_lock() {
         assert_eq!(err.error_id(), 5004, "a Running job must block b: {err}");
     }
 }
+
+#[test]
+fn retry_claims_terminal_jobs_atomically_and_resets_error() {
+    for status in [JobStatusVO::Failed, JobStatusVO::Cancelled] {
+        let tmp = TempDir::new().unwrap();
+        let path = tmp.path().join("jobs.json");
+        let mut run = make_run(JobId::generate(), status);
+        run.error = Some(psd_job::JobErrorDetailVO::new("old failure"));
+        persistence::upsert_job_record_at_path(&run, &path).unwrap();
+        let progress = JobProgressVO::new(run.job_id, "rendering", 10, "retry");
+        let claimed = persistence::claim_job_for_render(
+            &run.job_id,
+            progress.clone(),
+            std::process::id(),
+            &path,
+        )
+        .unwrap();
+        assert_eq!(claimed.status, JobStatusVO::Running);
+        assert!(claimed.error.is_none());
+        assert_eq!(
+            persistence::load_jobs_from_path(&path)[0].status,
+            JobStatusVO::Running
+        );
+        assert!(
+            persistence::claim_job_for_render(&run.job_id, progress, std::process::id(), &path)
+                .is_err()
+        );
+    }
+}
+
+#[test]
+fn refresh_preserves_newer_local_progress_only_for_same_running_owner() {
+    let tmp = TempDir::new().unwrap();
+    let path = tmp.path().join("jobs.json");
+    let mut run = make_run(JobId::generate(), JobStatusVO::Running);
+    run.owner_pid = Some(std::process::id());
+    run.progress = Some(JobProgressVO::new(run.job_id, "rendering", 60, "disk"));
+    persistence::upsert_job_record_at_path(&run, &path).unwrap();
+    let registry =
+        psd_job::JobRegistry::from_records(vec![run.clone()]).with_persisted_path(path.clone());
+    registry.update_progress(
+        &run.job_id,
+        JobStatusVO::Running,
+        JobProgressVO::new(run.job_id, "rendering", 65, "local"),
+        None,
+        None,
+    );
+    registry.refresh().unwrap();
+    assert_eq!(
+        registry.get(&run.job_id).unwrap().progress.unwrap().percent,
+        65
+    );
+    run.status = JobStatusVO::Cancelled;
+    persistence::upsert_job_record_at_path(&run, &path).unwrap();
+    registry.refresh().unwrap();
+    assert_eq!(
+        registry.get(&run.job_id).unwrap().status,
+        JobStatusVO::Cancelled
+    );
+}

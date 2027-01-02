@@ -24,7 +24,7 @@ pub fn draw_help_tab(frame: &mut Frame, area: Rect, state: &InteractiveTuiState)
         Line::raw("  Tab / Shift-Tab    cycle tabs            Esc  close dialog / leave Help"),
         Line::raw("  ↑ ↓  /  j k        move the job selection  g G Home End  first / last job"),
         Line::raw("  n                  new render job (PSD path dialog)"),
-        Line::raw("  r                  render the selected queued job (format dialog)"),
+        Line::raw("  r                  render or retry the selected job (format dialog)"),
         Line::raw("  c                  cancel the selected job (confirm dialog)"),
         Line::raw("  s / F5             refresh the job list (also every 2 s)"),
         Line::raw("  e / t              Pipeline: edit the PSD path / toggle the transport"),

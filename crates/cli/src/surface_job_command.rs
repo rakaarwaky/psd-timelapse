@@ -268,7 +268,7 @@ fn verb_usage(verb: &str) -> &'static str {
     match verb {
         "render" => concat!(
             "job render <job_id> [--format mp4|png-sequence] [--frame N]\n\n",
-            "Renders a queued job via effectcraft-cli.\n",
+            "Renders a queued, failed, or cancelled job via effectcraft-cli.\n",
             "Precondition:\n",
             "  <output_dir>/<job_id>/psd-timelapse.ecproj, where <output_dir> is the\n",
             "  parent directory of the `output:` path printed by `job run`\n",
@@ -298,7 +298,7 @@ fn job_subcommand_summary() -> &'static str {
         "job <run|render|list|status|cancel>\n\n",
         "Subcommands:\n",
         "  run <input.psd>                             Prepare a PSD scene and queue a render job\n",
-        "  render <job_id> [--format mp4|png-sequence] [--frame N]    Render a queued job\n",
+        "  render <job_id> [--format mp4|png-sequence] [--frame N]    Render or retry a job\n",
         "  list                                          List all known jobs\n",
         "  status <job_id>                             Live telemetry for a job\n",
         "  cancel <job_id>                             Cancel a queued or running job\n",

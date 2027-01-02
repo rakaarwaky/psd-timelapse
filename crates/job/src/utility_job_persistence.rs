@@ -33,6 +33,17 @@ pub fn job_registry_path() -> PathBuf {
     XDGPaths::data_dir().join(JOB_REGISTRY_FILE)
 }
 
+/// Serialize render claims, telemetry, completion and cancellation across processes.
+pub fn lock_job_control() -> Result<File, JobError> {
+    let path = job_registry_path().with_file_name("jobs-control.json");
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir).map_err(|err| {
+            JobError::domain(format!("cannot create job control directory: {err}"))
+        })?;
+    }
+    acquire_lock(&path)
+}
+
 /// Load persisted job records from a specific path.
 ///
 /// A missing file loads empty. A corrupt (unparseable) file is quarantined to
@@ -306,9 +317,12 @@ pub fn claim_job_for_render(
     let Some(target) = records.iter_mut().find(|r| r.job_id == *job_id) else {
         return Err(JobError::not_found(job_id.to_string()));
     };
-    if target.status != JobStatusVO::Queued {
+    if !matches!(
+        target.status,
+        JobStatusVO::Queued | JobStatusVO::Failed | JobStatusVO::Cancelled
+    ) {
         return Err(JobError::invalid_operation(format!(
-            "job '{job_id}' is in '{}' state; render_job requires a queued job",
+            "job '{job_id}' is in '{}' state; render_job requires a queued, failed, or cancelled job",
             target.status.label()
         )));
     }
@@ -320,6 +334,7 @@ pub fn claim_job_for_render(
     target.status = JobStatusVO::Running;
     target.progress = Some(progress);
     target.error = None;
+    target.duration_s = None;
     target.owner_pid = Some(owner_pid);
     let claimed = target.clone();
     write_records_atomically(&records, path)?;
