@@ -209,15 +209,25 @@ impl ManifestWriter {
     }
 
     /// Serialize a sub-manifest (brush or drag) into a pretty-printed JSON document.
+    ///
+    /// The map is keyed by the canonical `layer_id` (unique per PSD layer), not
+    /// the display `name`: PSD layer names are not unique, and name-keying would
+    /// silently drop every same-named layer after the first (SA-S2-001). The
+    /// display name is preserved inside each entry. Downstream readers iterate
+    /// the map values and bind by `layer_id`, so the key change is transparent.
     fn sub_manifest_json(
         root_key: &str,
         entries: &[SimpleLayerVO],
     ) -> Result<String, AnimatorDomainError> {
-        // The simplified manifest maps layer name -> layer entry.
         let mut map = serde_json::Map::new();
         for entry in entries {
+            let key = if entry.layer_id.is_empty() {
+                entry.name.clone()
+            } else {
+                entry.layer_id.clone()
+            };
             map.insert(
-                entry.name.clone(),
+                key,
                 serde_json::to_value(entry).map_err(|error| {
                     AnimatorDomainError::from(AnimatorManifestError::new(format!(
                         "failed to serialize layer entry {name}: {error}",

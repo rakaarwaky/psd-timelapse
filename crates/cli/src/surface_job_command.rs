@@ -1,29 +1,29 @@
 //! `psd-cli` — Job command surface for the CLI.
 //!
-//! AES406 Smart surface: maps CLI args to `JobRequestVO`, delegates to
-//! the job aggregate, renders results to stderr. No business logic.
+//! AES406 Smart surface: maps CLI args to `JobRequestVO`, delegates to the job
+//! aggregate, renders structured results to stdout and errors to stderr. No
+//! business logic and no container composition (ARCH-S1-001/ARCH-S2-001).
 
 use psd_job::{
-    JobContainer, execute_request, taxonomy_job_request::JobRequestVO,
-    taxonomy_job_response::JobResponseVO, taxonomy_job_vo::JobId,
+    taxonomy_job_request::JobRequestVO, taxonomy_job_response::JobResponseVO,
+    taxonomy_job_vo::JobId,
 };
 use psd_shared::taxonomy_common_vo::{ErrorMessage, Uuid as SharedUuid};
 use uuid::Uuid;
 
+use crate::contract_cli_dependency_aggregate::CliDependencyAggregate;
 use crate::taxonomy_cli_error::CliError;
 use crate::utility_cli_flag_value::take_value_flag;
 
-/// Run the `job` subcommand tree and render results to stderr.
-///
-/// Returns 0 on success, 1 on failure.
+/// Run the `job` subcommand tree. Structured results go to stdout; errors and
+/// usage go to stderr. Returns 0 on success, 1 on failure.
 #[must_use]
-pub fn run_job(args: &[String]) -> i32 {
+pub fn run_job(args: &[String], dependencies: &CliDependencyAggregate) -> i32 {
     let as_str: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
     match parse_job_args(&as_str) {
         Ok(request) => {
-            let container = JobContainer::new();
-            let aggregate = container.orchestrator();
-            match execute_request(aggregate.as_ref(), request) {
+            let aggregate = dependencies.job();
+            match aggregate.execute(request) {
                 Ok(response) => {
                     render_response(response);
                     0
@@ -139,6 +139,16 @@ impl JobVerb {
     }
 }
 
+/// Reject any leftover positional/flag arguments after `consumed` (SA-S1-001).
+fn reject_extra(verb: &str, args: &[&str], consumed: usize) -> Result<(), CliError> {
+    if let Some(extra) = args.get(consumed) {
+        return Err(CliError::InvalidArgument(ErrorMessage::new(format!(
+            "unexpected argument for `{verb}`: {extra}"
+        ))));
+    }
+    Ok(())
+}
+
 /// Parse the `job` subcommand args.
 pub fn parse_job_args(args: &[&str]) -> Result<JobRequestVO, CliError> {
     if args.is_empty() {
@@ -151,6 +161,7 @@ pub fn parse_job_args(args: &[&str]) -> Result<JobRequestVO, CliError> {
                 return Err(CliError::PrintUsage);
             }
             let path = args.get(1).cloned().ok_or(CliError::MissingInputPath)?;
+            reject_extra("job run", args, 2)?;
             JobVerb::Run {
                 input_path: path.to_string(),
             }
@@ -160,23 +171,24 @@ pub fn parse_job_args(args: &[&str]) -> Result<JobRequestVO, CliError> {
             if args.get(1).is_some_and(|a| *a == "--help" || *a == "-h") {
                 return Err(CliError::PrintUsage);
             }
+            reject_extra("job list", args, 1)?;
             JobVerb::List
         }
         "status" => {
             if args.get(1).is_some_and(|a| *a == "--help" || *a == "-h") {
                 return Err(CliError::PrintUsage);
             }
-            JobVerb::Status {
-                job_id: parse_job_id(args.get(1))?,
-            }
+            let job_id = parse_job_id(args.get(1))?;
+            reject_extra("job status", args, 2)?;
+            JobVerb::Status { job_id }
         }
         "cancel" => {
             if args.get(1).is_some_and(|a| *a == "--help" || *a == "-h") {
                 return Err(CliError::PrintUsage);
             }
-            JobVerb::Cancel {
-                job_id: parse_job_id(args.get(1))?,
-            }
+            let job_id = parse_job_id(args.get(1))?;
+            reject_extra("job cancel", args, 2)?;
+            JobVerb::Cancel { job_id }
         }
         unknown => return Err(CliError::UnknownVerb(ErrorMessage::new(unknown))),
     };
@@ -244,17 +256,19 @@ fn parse_job_id(arg: Option<&&str>) -> Result<JobId, CliError> {
 fn verb_usage(verb: &str) -> &'static str {
     match verb {
         "render" => concat!(
-            "job render <job_id> [--format mp4|png-sequence]\n\n",
+            "job render <job_id> [--format mp4|png-sequence] [--frame N]\n\n",
             "Renders a queued job via effectcraft-cli.\n",
             "Precondition:\n",
-            "  <output_dir>/psd-timelapse.ecproj, where <output_dir> is the parent\n",
-            "  directory of the `output:` path printed by `job run`\n",
+            "  <output_dir>/<job_id>/psd-timelapse.ecproj, where <output_dir> is the\n",
+            "  parent directory of the `output:` path printed by `job run`\n",
             "  (default ~/.local/share/psd-timelapse/<stem>-<ts>/). It is generated\n",
             "  automatically when missing; to regenerate a stale one, delete the\n",
             "  file before re-running render.\n",
             "Formats:\n",
             "  mp4            H.264 MP4 video (default)\n",
-            "  png-sequence   PNG frame sequence under <output_dir>/frames/",
+            "  png-sequence   PNG frame sequence under <output_dir>/<job_id>/frames/\n",
+            "Flags:\n",
+            "  --frame N      Render only frame N as a PNG image (forces png-sequence)",
         ),
         "list" => "job list\n\nLists all known jobs (queued and completed).",
         "status" => "job status <job_id>\n\nShows live telemetry (stage and progress) for a job.",
@@ -273,7 +287,7 @@ fn job_subcommand_summary() -> &'static str {
         "job <run|render|list|status|cancel>\n\n",
         "Subcommands:\n",
         "  run <input.psd>                             Queue a new render job\n",
-        "  render <job_id> [--format mp4|png-sequence]    Render a queued job\n",
+        "  render <job_id> [--format mp4|png-sequence] [--frame N]    Render a queued job\n",
         "  list                                          List all known jobs\n",
         "  status <job_id>                             Live telemetry for a job\n",
         "  cancel <job_id>                             Cancel a queued or running job\n",

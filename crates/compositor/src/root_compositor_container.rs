@@ -12,13 +12,18 @@ use crate::agent_compositor_orchestrator::CompositorOrchestrator;
 use crate::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera;
 use crate::capabilities_compositor_effectcraft_brush_apply::CapabilitiesCompositorEffectcraftBrushApply;
 use crate::capabilities_compositor_effectcraft_drag_apply::CapabilitiesCompositorEffectcraftDragApply;
+use crate::capabilities_compositor_effectcraft_mcp_transport::McpStdioTransport;
 use crate::capabilities_compositor_effectcraft_session::EffectcraftSession;
 use crate::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
 use crate::capabilities_compositor_runner::CompositorCapability;
-use crate::contract_compositor_aggregate::{CompositorAggregate, CompositorDependencies};
+use crate::capabilities_compositor_session_drive::CapabilitiesCompositorEffectcraftSessionDrive;
+use crate::contract_compositor_aggregate::{
+    CompositorAggregate, CompositorCapabilityParams, CompositorDependencies,
+};
 use crate::contract_compositor_protocol::{
     ICompositorEffectcraftBrushApplyProtocol, ICompositorEffectcraftCameraProtocol,
     ICompositorEffectcraftDragApplyProtocol, ICompositorEffectcraftMaskRevealProtocol,
+    ICompositorEffectcraftSessionDriveProtocol,
 };
 
 /// Owns the concrete EffectCraft compositor dependencies.
@@ -40,7 +45,7 @@ impl CompositorContainer {
             effectcraft_mask_reveal: Arc::new(CapabilitiesCompositorEffectcraftMaskReveal::new()),
             effectcraft_drag_apply: Arc::new(CapabilitiesCompositorEffectcraftDragApply::new()),
             effectcraft_brush_apply: Arc::new(CapabilitiesCompositorEffectcraftBrushApply::new()),
-            effectcraft_session: EffectcraftSession::default(),
+            effectcraft_session: EffectcraftSession::new(Box::new(McpStdioTransport::new())),
             orchestrator: None,
         }
     }
@@ -59,7 +64,8 @@ impl CompositorContainer {
     #[cfg(any(test, feature = "fake"))]
     #[must_use]
     pub fn with_fake_transport(mut self) -> Self {
-        self.effectcraft_session = EffectcraftSession::with_fake_transport();
+        self.effectcraft_session = EffectcraftSession::with_fake_transport()
+            .with_mcp_transport(Box::new(McpStdioTransport::new()));
         self
     }
 
@@ -74,16 +80,16 @@ impl CompositorContainer {
         let session = std::mem::take(&mut self.effectcraft_session);
         let deps = CompositorDependencies {
             capability: Arc::new(
-                CompositorCapability::new(
-                    crate::taxonomy_compositor_vo::CompositorCapabilityParams {
-                        scripting: Arc::clone(&scripting),
-                        animator: Arc::clone(&animator),
-                        ec_camera: Arc::clone(&self.effectcraft_camera),
-                        ec_mask_reveal: Arc::clone(&self.effectcraft_mask_reveal),
-                        ec_drag_apply: Arc::clone(&self.effectcraft_drag_apply),
-                        ec_brush_apply: Arc::clone(&self.effectcraft_brush_apply),
-                    },
-                )
+                CompositorCapability::new(CompositorCapabilityParams {
+                    scripting: Arc::clone(&scripting),
+                    animator: Arc::clone(&animator),
+                    ec_camera: Arc::clone(&self.effectcraft_camera),
+                    ec_mask_reveal: Arc::clone(&self.effectcraft_mask_reveal),
+                    ec_drag_apply: Arc::clone(&self.effectcraft_drag_apply),
+                    ec_brush_apply: Arc::clone(&self.effectcraft_brush_apply),
+                    session_drive: Arc::new(CapabilitiesCompositorEffectcraftSessionDrive::new())
+                        as Arc<dyn ICompositorEffectcraftSessionDriveProtocol>,
+                })
                 .with_session(session),
             ),
         };
@@ -112,10 +118,11 @@ impl CompositorContainer {
         &self.effectcraft_session
     }
 
-    /// Build a `CompositorDependencies` for direct injection (testing).
+    /// Build a `CompositorDependencies` for direct injection by a composition
+    /// root (the Job root wires its prepare seam this way) or by tests.
     ///
-    /// Consumes the container (a clone of the wired session state is
-    /// embedded in the returned dependencies); call at most once.
+    /// Consumes the container (the wired session state is moved into the
+    /// returned dependencies); call at most once.
     #[must_use]
     pub fn into_dependencies(
         mut self,
@@ -125,16 +132,16 @@ impl CompositorContainer {
         let session = std::mem::take(&mut self.effectcraft_session);
         CompositorDependencies {
             capability: Arc::new(
-                CompositorCapability::new(
-                    crate::taxonomy_compositor_vo::CompositorCapabilityParams {
-                        scripting,
-                        animator,
-                        ec_camera: Arc::clone(&self.effectcraft_camera),
-                        ec_mask_reveal: Arc::clone(&self.effectcraft_mask_reveal),
-                        ec_drag_apply: Arc::clone(&self.effectcraft_drag_apply),
-                        ec_brush_apply: Arc::clone(&self.effectcraft_brush_apply),
-                    },
-                )
+                CompositorCapability::new(CompositorCapabilityParams {
+                    scripting,
+                    animator,
+                    ec_camera: Arc::clone(&self.effectcraft_camera),
+                    ec_mask_reveal: Arc::clone(&self.effectcraft_mask_reveal),
+                    ec_drag_apply: Arc::clone(&self.effectcraft_drag_apply),
+                    ec_brush_apply: Arc::clone(&self.effectcraft_brush_apply),
+                    session_drive: Arc::new(CapabilitiesCompositorEffectcraftSessionDrive::new())
+                        as Arc<dyn ICompositorEffectcraftSessionDriveProtocol>,
+                })
                 .with_session(session),
             ),
         }

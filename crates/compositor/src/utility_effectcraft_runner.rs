@@ -97,34 +97,50 @@ pub fn parse_effectcraft_layer_id(v: &Value) -> Option<u32> {
 /// Match an imported PSD layer (`raw_name` / `layer_name`) to its
 /// `manifest_layers` entry by name and record its canonical manifest `id`
 /// in `layer_mapping`.
+///
+/// `occurrence` disambiguate duplicate display names: it selects the
+/// `occurrence`-th manifest entry (in manifest order) whose name matches, so
+/// the k-th imported layer of a repeated name binds to the k-th same-named
+/// manifest entry instead of every duplicate collapsing onto the first
+/// (SA-S2-001). For unique names pass `0`.
+///
+/// Numbered display names (e.g. `"vm 2"`) fall back to their base name
+/// (`"vm"`) when no manifest entry matches the full name, preferring the
+/// first manifest entry not yet bound.
 pub fn bind_manifest_layer_by_name(
     layer_mapping: &mut std::collections::HashMap<String, u32>,
     manifest_layers: &[psd_scripting::taxonomy_scripting_vo::LayerManifest],
     raw_name: &str,
     layer_name: &str,
     layer_id: u32,
+    occurrence: usize,
 ) {
+    // Exact name matches first: the occurrence-th (in manifest order) wins.
+    let mut seen = 0usize;
+    for manifest_layer in manifest_layers {
+        let name_matches = manifest_layer.name == layer_name || manifest_layer.name == raw_name;
+        if name_matches && !manifest_layer.id.is_empty() {
+            if seen == occurrence {
+                layer_mapping
+                    .entry(manifest_layer.id.clone())
+                    .or_insert(layer_id);
+                return;
+            }
+            seen += 1;
+        }
+    }
+
+    // Fallback for numbered display names with no exact match: bind via
+    // the base name, preferring the first manifest entry not yet bound.
     let base_name = layer_name
         .rsplit_once(' ')
         .filter(|(_, suffix)| suffix.parse::<usize>().is_ok_and(|n| n >= 2))
         .map(|(base, _)| base);
-    let candidate = manifest_layers
-        .iter()
-        .find(|layer| {
-            !layer.id.is_empty()
-                && !layer_mapping.contains_key(&layer.id)
-                && (layer.name == layer_name || layer.name == raw_name)
+    if let Some(layer) = base_name.and_then(|base| {
+        manifest_layers.iter().find(|layer| {
+            !layer.id.is_empty() && !layer_mapping.contains_key(&layer.id) && layer.name == base
         })
-        .or_else(|| {
-            base_name.and_then(|base| {
-                manifest_layers.iter().find(|layer| {
-                    !layer.id.is_empty()
-                        && !layer_mapping.contains_key(&layer.id)
-                        && layer.name == base
-                })
-            })
-        });
-    if let Some(layer) = candidate {
+    }) {
         layer_mapping.insert(layer.id.clone(), layer_id);
     }
 }

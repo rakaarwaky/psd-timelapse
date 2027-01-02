@@ -77,6 +77,7 @@ fn rejects_missing_input_path() {
         job_id: None,
         render_format: None,
         frame: None,
+        transport: None,
     };
     let err = CapabilitiesJobRun::new()
         .run_job(&registry, &request, &config)
@@ -95,6 +96,7 @@ fn rejects_non_run_operation() {
         job_id: None,
         render_format: None,
         frame: None,
+        transport: None,
     };
     let err = CapabilitiesJobRun::new()
         .run_job(&registry, &request, &config)

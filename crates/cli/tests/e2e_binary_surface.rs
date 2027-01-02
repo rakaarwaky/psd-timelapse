@@ -18,12 +18,13 @@ fn init_rejects_extra_arguments() {
 fn version_flag_prints_the_crate_version() {
     let output = run(&["--version"]);
     assert!(output.status.success());
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("psd-timelapse"), "stderr: {stderr}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("psd-timelapse"), "stdout: {stdout}");
     assert!(
-        stderr.contains(env!("CARGO_PKG_VERSION")),
-        "stderr: {stderr}"
+        stdout.contains(env!("CARGO_PKG_VERSION")),
+        "stdout: {stdout}"
     );
+    assert!(output.stderr.is_empty(), "version must not print to stderr");
 }
 
 #[test]
@@ -153,6 +154,10 @@ fn job_render_invalid_flag_and_missing_format_exit_1() {
 #[test]
 fn job_render_with_format_dispatches_to_job_aggregate() {
     let valid_uuid = "00000000-0000-0000-0000-000000000000";
+    // Hermetic: a fresh XDG data dir guarantees an empty ledger, so every
+    // dispatch fails with the deterministic not-found error (BE-S5-002).
+    let tmp = TempTestDir::new("render-dispatch");
+    let xdg_data = tmp.path().join("xdg-data");
 
     // Both formats and the omitted-format path dispatch to the job
     // aggregate (failing with `not found` against the empty registry).
@@ -191,13 +196,15 @@ fn job_render_with_format_dispatches_to_job_aggregate() {
         ],
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_psd-timelapse"))
+            .env("XDG_DATA_HOME", &xdg_data)
             .args(&args)
             .output()
             .expect("run CLI");
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
-            output.status.success()
-                || (stderr.contains("job error:") && stderr.contains("not found")),
+            !output.status.success()
+                && stderr.contains("job error:")
+                && stderr.contains("not found"),
             "args: {args:?}, stderr: {stderr}"
         );
     }
@@ -459,18 +466,14 @@ fn debug_animator_emits_camera_manifest_to_stdout() {
         "debug animator must succeed: {stderr}"
     );
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(
-        stdout.contains("debug [animator]: manifests written to"),
-        "debug animator stdout must emit concise status line, got: {stdout}"
-    );
-    assert!(
-        stdout.contains(
-            dir.join(".debug")
-                .join("fixture-simple")
-                .to_string_lossy()
-                .as_ref()
-        ),
-        "debug animator stdout must reference the .debug work dir at the process cwd, got: {stdout}"
+    let camera_manifest = dir
+        .join(".debug")
+        .join("fixture-simple")
+        .join("camera-manifest.json");
+    assert_eq!(
+        stdout.trim(),
+        camera_manifest.to_string_lossy().as_ref(),
+        "debug animator stdout must be the bare camera-manifest path (DS-CLI-005), got: {stdout}"
     );
     assert!(
         !stdout.contains("camera_keyframes"),
@@ -658,7 +661,9 @@ fn job_status_reports_live_rendering_progress_during_encode() {
         .1
         .trim();
     let work_dir = std::path::Path::new(out_mp4).parent().expect("work dir");
-    std::fs::write(work_dir.join("psd-timelapse.ecproj"), b"{}").expect("write ecproj");
+    let scene_dir = work_dir.join(&job_id);
+    std::fs::create_dir_all(&scene_dir).expect("create per-job scene dir");
+    std::fs::write(scene_dir.join("psd-timelapse.ecproj"), b"{}").expect("write ecproj");
 
     let gate_file = tmp.path().join("gate");
     let fake_cli = fake_bin_dir.join("effectcraft-cli");
@@ -703,7 +708,10 @@ fn job_status_reports_live_rendering_progress_during_encode() {
             .output()
             .expect("poll status");
         let status_stdout = String::from_utf8_lossy(&status_out.stdout);
-        if status_stdout.contains("stage=rendering") && status_stdout.contains("progress=54%") {
+        // Ledger writes are throttled to every 10% (BE-S4-001); during the
+        // gated encode the persisted snapshot is the claim snapshot, so the
+        // live signal is stage=rendering (not the in-flight 54% tick).
+        if status_stdout.contains("stage=rendering") {
             saw_rendering = true;
             break;
         }
@@ -723,7 +731,7 @@ fn job_status_reports_live_rendering_progress_during_encode() {
     );
     assert!(
         saw_rendering,
-        "expected `job status` to report stage=rendering progress=54% during encode"
+        "expected `job status` to report stage=rendering during encode"
     );
 }
 
@@ -766,7 +774,9 @@ fn assert_signal_terminates_and_reaps_child(sig: &str) {
         .1
         .trim();
     let work_dir = std::path::Path::new(out_mp4).parent().expect("work dir");
-    std::fs::write(work_dir.join("psd-timelapse.ecproj"), b"{}").expect("write ecproj");
+    let scene_dir = work_dir.join(&job_id);
+    std::fs::create_dir_all(&scene_dir).expect("create per-job scene dir");
+    std::fs::write(scene_dir.join("psd-timelapse.ecproj"), b"{}").expect("write ecproj");
 
     let pid_file = tmp.path().join("child.pid");
     let fake_cli = fake_bin_dir.join("effectcraft-cli");
@@ -901,7 +911,9 @@ fn job_render_sigkill_fallback_and_partial_output_cleanup_on_signal() {
         .1
         .trim();
     let work_dir = std::path::Path::new(out_mp4).parent().expect("work dir");
-    std::fs::write(work_dir.join("psd-timelapse.ecproj"), b"{}").expect("write ecproj");
+    let scene_dir = work_dir.join(&job_id);
+    std::fs::create_dir_all(&scene_dir).expect("create per-job scene dir");
+    std::fs::write(scene_dir.join("psd-timelapse.ecproj"), b"{}").expect("write ecproj");
 
     let pid_file = tmp.path().join("child.pid");
     let fake_cli = fake_bin_dir.join("effectcraft-cli");
@@ -985,4 +997,164 @@ fn job_render_sigkill_fallback_and_partial_output_cleanup_on_signal() {
         "partial output {} must be removed on interrupt",
         out_mp4_path.display()
     );
+}
+
+// ─── SA-S1-001: every verb rejects extra positional/flag arguments ──────────
+
+#[test]
+fn job_verbs_reject_extra_arguments() {
+    let tmp = TempTestDir::new("extra-args");
+    let xdg_data = tmp.path().join("xdg-data");
+    let valid_uuid = "00000000-0000-0000-0000-000000000000";
+    let psd = tmp.path().join("input.psd");
+    std::fs::write(&psd, b"not a psd").expect("write placeholder");
+    let psd_str = psd.to_string_lossy().into_owned();
+    for args in [
+        vec!["job", "run", psd_str.as_str(), "extra.psd"],
+        vec!["job", "list", "extra"],
+        vec!["job", "status", valid_uuid, "junk"],
+        vec!["job", "cancel", valid_uuid, "--force"],
+    ] {
+        let output = Command::new(bin())
+            .env("XDG_DATA_HOME", &xdg_data)
+            .args(&args)
+            .output()
+            .expect("run CLI");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            !output.status.success() && stderr.contains("usage error:"),
+            "args: {args:?} must exit 1 with a usage error, stderr: {stderr}"
+        );
+        assert!(
+            stderr.contains("unexpected argument"),
+            "args: {args:?}, stderr: {stderr}"
+        );
+    }
+}
+
+#[test]
+fn debug_scripting_and_animator_reject_extra_arguments() {
+    let (dir, psd) = temp_fixture_copy("debug-extra-args");
+    let psd_str = psd.to_string_lossy().into_owned();
+    for args in [
+        vec!["debug", "scripting", psd_str.as_str(), "--bogus"],
+        vec!["debug", "scripting", psd_str.as_str(), "extra.psd"],
+        vec!["debug", "animator", psd_str.as_str(), "extra.psd"],
+    ] {
+        let output = run_with_env_cwd(&args, Some("fake"), &dir);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            !output.status.success() && stderr.contains("usage error:"),
+            "args: {args:?} must exit 1 with a usage error, stderr: {stderr}"
+        );
+        assert!(
+            stderr.contains("unexpected argument"),
+            "args: {args:?}, stderr: {stderr}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ─── BE-S1-001 / D3: help and usage contract ────────────────────────────────
+
+#[test]
+fn debug_help_lists_all_four_stages_including_render() {
+    let output = run(&["debug", "--help"]);
+    assert!(output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    for verb in ["scripting", "animator", "compositor", "render"] {
+        assert!(
+            stderr.contains(verb),
+            "debug help must list {verb}: {stderr}"
+        );
+    }
+    let missing = run(&["debug"]);
+    let stderr = String::from_utf8_lossy(&missing.stderr);
+    assert!(
+        stderr.contains("scripting|animator|compositor|render"),
+        "missing-verb error must list all four verbs: {stderr}"
+    );
+}
+
+#[test]
+fn init_help_prints_usage_and_exits_zero() {
+    let output = run(&["init", "--help"]);
+    assert!(output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("init"));
+}
+
+#[test]
+fn job_render_usage_includes_frame_flag() {
+    let output = run(&["job", "render", "--help"]);
+    assert!(output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("[--frame N]"),
+        "render usage must document --frame N"
+    );
+}
+
+// ─── SA-S3-002: debug scripting prints the bare manifest path on stdout ─────
+
+#[test]
+fn debug_scripting_emits_bare_manifest_path_to_stdout() {
+    let (dir, psd) = temp_fixture_copy("scripting-stdout");
+    let psd_str = psd.to_string_lossy().into_owned();
+    let output = run_with_env_cwd(&["debug", "scripting", &psd_str], Some("fake"), &dir);
+    assert!(
+        output.status.success(),
+        "debug scripting must succeed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let manifest = psd.with_extension("manifest.json");
+    assert_eq!(
+        stdout.trim(),
+        manifest.to_string_lossy().as_ref(),
+        "debug scripting stdout must be the bare manifest path, got: {stdout}"
+    );
+    assert!(manifest.is_file(), "manifest must exist on disk");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ─── Job run execution (hermetic; moved from in-process unit tests) ─────────
+
+#[test]
+fn job_run_rejects_corrupt_psd() {
+    let tmp = TempTestDir::new("run-corrupt");
+    let fixture =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/corrupt.psd");
+    let output = Command::new(bin())
+        .env("XDG_DATA_HOME", tmp.path().join("xdg-data"))
+        .args(["job", "run", &fixture.to_string_lossy()])
+        .output()
+        .expect("run CLI");
+    assert!(!output.status.success());
+}
+
+#[test]
+fn job_run_rejects_empty_psd() {
+    let tmp = TempTestDir::new("run-empty");
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/empty.psd");
+    let output = Command::new(bin())
+        .env("XDG_DATA_HOME", tmp.path().join("xdg-data"))
+        .args(["job", "run", &fixture.to_string_lossy()])
+        .output()
+        .expect("run CLI");
+    assert!(!output.status.success());
+}
+
+#[test]
+fn job_run_accepts_valid_psd() {
+    let tmp = TempTestDir::new("run-valid");
+    let fixture =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/fixture-simple.psd");
+    let output = Command::new(bin())
+        .env("XDG_DATA_HOME", tmp.path().join("xdg-data"))
+        .args(["job", "run", &fixture.to_string_lossy()])
+        .output()
+        .expect("run CLI");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "stderr: {stderr}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("queued"), "stdout: {stdout}");
 }

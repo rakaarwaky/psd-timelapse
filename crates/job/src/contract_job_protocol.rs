@@ -24,9 +24,15 @@ use crate::taxonomy_job_vo::{
 pub trait IJobRegistryProtocol: Send + Sync {
     /// Insert a new job.
     fn insert(&self, run: JobRunVO);
+    /// Insert or replace a job record by identity (mirrors a persisted claim).
+    fn replace_record(&self, run: JobRunVO);
     /// Retrieve a job by identity.
     fn get(&self, job_id: &JobId) -> Option<JobRunVO>;
     /// Update the job status and associated telemetry atomically.
+    ///
+    /// A terminal record (`Completed`/`Failed`/`Cancelled`) is never transitioned
+    /// to a different status by this call; progress/completion writes cannot
+    /// resurrect a cancelled job (FR-JOB-003).
     fn update_progress(
         &self,
         job_id: &JobId,
@@ -35,12 +41,42 @@ pub trait IJobRegistryProtocol: Send + Sync {
         error: Option<JobErrorDetailVO>,
         output_path: Option<OutputPathVO>,
     );
-    /// Atomically claim a queued job or report its current status.
+    /// Atomically claim a queued job for rendering under a single lock.
+    ///
+    /// Rejects with `JobError::NotFound` when the id is unknown,
+    /// `JobError::InvalidOperation` when the job is not `Queued`, and
+    /// `JobError::QueueBusy` when any other job is already `Running`
+    /// (registry-wide sequential guard, SA-S4-002).
     fn try_transition_from_queued(
         &self,
         job_id: &JobId,
         progress: JobProgressVO,
-    ) -> Result<JobRunVO, Option<JobStatusVO>>;
+    ) -> Result<JobRunVO, JobError>;
+    /// Atomically cancel a `Queued`/`Running` job under a single lock.
+    ///
+    /// Returns the updated record plus its previous status. `Err(None)` when the
+    /// id is unknown; `Err(Some(status))` when the job is already terminal.
+    fn try_cancel(&self, job_id: &JobId) -> Result<(JobRunVO, JobStatusVO), Option<JobStatusVO>>;
+    /// Atomically finish a `Running` job with a terminal status under one lock.
+    ///
+    /// Returns `true` when the transition applied (the job was `Running`),
+    /// `false` when the job was already terminal (e.g. cancelled mid-render), so
+    /// completion/failure writes never overwrite a terminal record.
+    fn try_finish(
+        &self,
+        job_id: &JobId,
+        status: JobStatusVO,
+        progress: JobProgressVO,
+        error: Option<JobErrorDetailVO>,
+        output_path: Option<OutputPathVO>,
+        duration_s: Option<f64>,
+    ) -> bool;
+    /// Reload the persisted registry (no-op when the registry is memory-only).
+    ///
+    /// Reconciles stale `Running` records whose owner process died, so a
+    /// long-lived TUI sees jobs created/cancelled by other CLI processes
+    /// (SA-S4-006) and crash recovery applies (BE-S3-006).
+    fn refresh(&self) -> Result<(), JobError>;
     /// Return a snapshot of jobs as list items.
     fn list_items(&self) -> Vec<JobListItemVO>;
 }
@@ -115,3 +151,10 @@ pub trait IJobPrepareProtocol: Send + Sync {
         transport: Option<EffectcraftTransportConfig>,
     ) -> Result<CompositedSceneVO, JobError>;
 }
+
+/// Telemetry sink for job domain events (FR-JOB-001/003/004 Event rows).
+///
+/// The orchestrator emits `JobEvent`s through this seam; the production
+/// container logs them and tests record them. Kept as a closure alias so the
+/// agent depends only on a contract-level type, not a concrete subscriber.
+pub type JobEventSink = std::sync::Arc<dyn Fn(crate::taxonomy_job_event::JobEvent) + Send + Sync>;

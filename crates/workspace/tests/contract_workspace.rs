@@ -14,10 +14,11 @@ use psd_workspace::{
 #[test]
 fn contract_gitignore_protocol_returns_gitignore_path() {
     let dir = tempfile::tempdir().expect("tempdir");
-    let path = CapabilitiesWorkspaceGitignore::new()
+    let (path, changed) = CapabilitiesWorkspaceGitignore::new()
         .ensure_psd_gitignored(dir.path())
         .expect("ensure_psd_gitignored");
     assert_eq!(path, dir.path().join(".gitignore"));
+    assert!(changed);
 }
 
 #[test]

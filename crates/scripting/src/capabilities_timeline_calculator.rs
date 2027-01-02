@@ -46,10 +46,17 @@ impl ITimelineCalculatorProtocol for CapabilitiesTimelineCalculator {
         config: Option<TimelineConfigVO>,
     ) -> Result<TimelineEntity, ScriptingError> {
         let resolved_config = config.unwrap_or_default();
-        let mut ordered_layers: Vec<LayerVO> = layers.to_vec();
-        ordered_layers.sort_by_key(|layer| layer.z_layer.rank());
+        // Sort layers together with their positionally-aligned classifications
+        // so a reordering never assigns another layer's reveal style/duration
+        // (BE-S3-009). The public protocol accepts arbitrary input order.
+        let mut paired: Vec<(LayerVO, LayerClassificationVO)> = layers
+            .iter()
+            .cloned()
+            .zip(classifications.iter().cloned())
+            .collect();
+        paired.sort_by_key(|(layer, _)| layer.z_layer.rank());
 
-        let mut actions = Vec::with_capacity(ordered_layers.len());
+        let mut actions = Vec::with_capacity(paired.len());
         let has_animated = classifications
             .iter()
             .any(|c| c.reveal_style != RevealStyleVO::None);
@@ -59,7 +66,7 @@ impl ITimelineCalculatorProtocol for CapabilitiesTimelineCalculator {
             0.0
         };
 
-        for (layer, classification) in ordered_layers.iter().zip(classifications.iter()) {
+        for (layer, classification) in paired.iter() {
             let mut duration = 0.0;
             let mut clip_duration = 0.0;
             if classification.reveal_style != RevealStyleVO::None {

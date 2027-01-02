@@ -1200,6 +1200,7 @@ dependencies = [
  "signal-hook",
  "tempfile",
  "thiserror",
+ "tracing",
  "uuid",
 ]
 

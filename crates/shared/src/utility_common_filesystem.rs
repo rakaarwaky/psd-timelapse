@@ -64,7 +64,11 @@ pub fn resolve_manifest_output(
     path.to_path_buf()
 }
 
-/// Create parent directories as needed and write `json` to `path`.
+/// Create parent directories as needed and atomically write `json` to `path`.
+///
+/// Writes to a sibling tmp file then renames into place (the same pattern as
+/// the job ledger) so a crash or concurrent reader never observes a partially
+/// written manifest (BE-S2-005).
 ///
 /// On failure returns the failing stage (`"create_dir"` or `"write"`) and the
 /// underlying I/O error so callers can format their domain error message.
@@ -72,5 +76,13 @@ pub fn write_json_artifact(path: &Path, json: &str) -> Result<(), (&'static str,
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         fs::create_dir_all(parent).map_err(|error| ("create_dir", error))?;
     }
-    fs::write(path, json).map_err(|error| ("write", error))
+    let tmp = path.with_extension(format!("json.tmp.{}", std::process::id()));
+    fs::write(&tmp, json).map_err(|error| {
+        let _ = fs::remove_file(&tmp);
+        ("write", error)
+    })?;
+    fs::rename(&tmp, path).map_err(|error| {
+        let _ = fs::remove_file(&tmp);
+        ("write", error)
+    })
 }
