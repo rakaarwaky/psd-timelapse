@@ -17,7 +17,9 @@ use crate::taxonomy_job_error::JobError;
 use crate::taxonomy_job_event::{JobCancelled, JobCompleted, JobCreated, JobEvent, JobFailed};
 use crate::taxonomy_job_request::JobRequestVO;
 use crate::taxonomy_job_response::JobResponseVO;
-use crate::taxonomy_job_vo::{JobConfigVO, JobId, JobOperationVO, JobStatusVO};
+use crate::taxonomy_job_vo::{
+    JobConfigVO, JobErrorDetailVO, JobId, JobOperationVO, JobProgressVO, JobStatusVO,
+};
 use crate::utility_job_paths::{job_ecproj_path, job_scene_dir};
 use crate::utility_job_persistence as persistence;
 
@@ -52,10 +54,45 @@ impl IJobAggregate for JobOrchestrator {
                 {
                     prepare.validate_psd(input_path)?;
                 }
-                let run = self
-                    .runner
-                    .run_job(self.registry.as_ref(), &request, &self.config)?;
-                persistence::save_job_record(self.registry.get(&run.job_id))?;
+                let mut run = if self.prepare.is_some() {
+                    self.runner.create_job(&request, &self.config)?
+                } else {
+                    self.runner
+                        .run_job(self.registry.as_ref(), &request, &self.config)?
+                };
+                // Do not publish a queued job until its scene is ready. This also
+                // prevents another process from rendering a half-written scene.
+                if let Some(prepare) = &self.prepare {
+                    let output = Path::new(&run.output_path.0);
+                    let work_dir = output.parent().unwrap_or_else(|| Path::new("."));
+                    let scene_dir = job_scene_dir(work_dir, &run.job_id);
+                    let preparation = prepare
+                        .prepare_scene(Path::new(&run.input_path.0), &scene_dir, request.transport)
+                        .and_then(|_| {
+                            if job_ecproj_path(work_dir, &run.job_id).is_file() {
+                                Ok(())
+                            } else {
+                                Err(JobError::domain("preparation did not produce .ecproj"))
+                            }
+                        });
+                    if let Err(err) = preparation {
+                        let detail = err.to_string();
+                        run.status = JobStatusVO::Failed;
+                        run.progress = Some(JobProgressVO::new(run.job_id, "failed", 0, &detail));
+                        run.error = Some(JobErrorDetailVO::new(&detail));
+                        self.publish_prepared_run(&run)?;
+                        self.emit(JobEvent::Failed(JobFailed::new(run.job_id, detail.clone())));
+                        return Err(JobError::domain(format!(
+                            "job {} preparation failed: {detail}",
+                            run.job_id
+                        )));
+                    }
+                }
+                if self.prepare.is_some() {
+                    self.publish_prepared_run(&run)?;
+                } else {
+                    persistence::save_job_record(Some(run.clone()))?;
+                }
                 self.emit(JobEvent::Created(JobCreated::new(run.job_id, run.status)));
                 Ok(JobResponseVO::RunCreated(run))
             }
@@ -165,6 +202,19 @@ impl JobOrchestrator {
         if let Some(sink) = &self.event_sink {
             sink(event);
         }
+    }
+
+    /// Publish only after preparation, and never overwrite a concurrent cancellation.
+    fn publish_prepared_run(&self, run: &crate::taxonomy_job_vo::JobRunVO) -> Result<(), JobError> {
+        persistence::save_job_record(Some(run.clone()))?;
+        // Persistent registries reload the published record, including any
+        // cancellation made by another process. In-memory test registries do
+        // not reload; insert only when the record is absent.
+        self.registry.refresh()?;
+        if self.registry.get(&run.job_id).is_none() {
+            self.registry.insert(run.clone());
+        }
+        Ok(())
     }
 
     /// Ensure the per-job `.ecproj` exists, auto-preparing the scene into the

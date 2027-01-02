@@ -7,12 +7,19 @@
 
 use psd_job::taxonomy_job_vo::JobId;
 
-use crate::taxonomy_tui_outcome_vo::{TuiRunOutcomeVO, TuiStepOutcomeVO};
+use crate::taxonomy_tui_outcome_vo::{TuiDetailVO, TuiRunOutcomeVO, TuiStepOutcomeVO};
 use crate::taxonomy_tui_stage_vo::TuiStageIndexVO;
 
 /// Messages a worker thread sends back to the event loop.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TuiWorkerReport {
+    /// A new job scene was prepared, or failed.
+    JobPrepared {
+        /// Input path retained for retry.
+        input: TuiDetailVO,
+        /// Job id on success, or error text.
+        result: Result<JobId, TuiDetailVO>,
+    },
     /// A `job render` worker finished.
     RenderFinished {
         /// Job that was rendered.
@@ -40,7 +47,9 @@ impl TuiWorkerReport {
     pub const fn closes_worker(&self) -> bool {
         matches!(
             self,
-            TuiWorkerReport::RenderFinished { .. } | TuiWorkerReport::PipelineFinished { .. }
+            TuiWorkerReport::JobPrepared { .. }
+                | TuiWorkerReport::RenderFinished { .. }
+                | TuiWorkerReport::PipelineFinished { .. }
         )
     }
 }

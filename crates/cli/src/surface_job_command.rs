@@ -61,10 +61,21 @@ fn render_response(response: JobResponseVO) {
                 concat!(
                     "job {} queued\n",
                     "  input:  {}\n",
+                    "  scene:  {}\n",
                     "  output: {}\n",
                     "  next:   psd-timelapse job render {} [--format mp4|png-sequence]",
                 ),
-                run.job_id, run.input_path.0, run.output_path.0, run.job_id,
+                run.job_id,
+                run.input_path.0,
+                psd_job::utility_job_paths::job_ecproj_path(
+                    std::path::Path::new(&run.output_path.0)
+                        .parent()
+                        .unwrap_or_else(|| std::path::Path::new(".")),
+                    &run.job_id
+                )
+                .display(),
+                run.output_path.0,
+                run.job_id,
             );
         }
         JobResponseVO::Rendered(run) => {
@@ -275,7 +286,7 @@ fn verb_usage(verb: &str) -> &'static str {
         "cancel" => "job cancel <job_id>\n\nCancels a queued or running job.",
         _ => concat!(
             "job run <input.psd>\n\n",
-            "Queues a new render job for the given PSD input.\n",
+            "Prepares the PSD scene and queues a render job.\n",
             "Output defaults to ~/.local/share/psd-timelapse/<stem>-<ts>/",
         ),
     }
@@ -286,7 +297,7 @@ fn job_subcommand_summary() -> &'static str {
     concat!(
         "job <run|render|list|status|cancel>\n\n",
         "Subcommands:\n",
-        "  run <input.psd>                             Queue a new render job\n",
+        "  run <input.psd>                             Prepare a PSD scene and queue a render job\n",
         "  render <job_id> [--format mp4|png-sequence] [--frame N]    Render a queued job\n",
         "  list                                          List all known jobs\n",
         "  status <job_id>                             Live telemetry for a job\n",

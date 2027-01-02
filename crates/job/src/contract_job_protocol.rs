@@ -83,13 +83,24 @@ pub trait IJobRegistryProtocol: Send + Sync {
 
 /// Protocol for starting a new job.
 pub trait IJobRunProtocol: Send + Sync {
+    /// Build a job record without publishing it to the registry.
+    fn create_job(
+        &self,
+        request: &JobRequestVO,
+        config: &JobConfigVO,
+    ) -> Result<JobRunVO, JobError>;
+
     /// Start a new job for the given request against the shared registry.
     fn run_job(
         &self,
         registry: &dyn IJobRegistryProtocol,
         request: &JobRequestVO,
         config: &JobConfigVO,
-    ) -> Result<JobRunVO, JobError>;
+    ) -> Result<JobRunVO, JobError> {
+        let run = self.create_job(request, config)?;
+        registry.insert(run.clone());
+        Ok(run)
+    }
 }
 
 /// Protocol for reading the list of known jobs.

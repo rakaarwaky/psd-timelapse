@@ -111,6 +111,10 @@ fn handle_jobs_key(state: &mut InteractiveTuiState, key: KeyEvent) -> TuiIntent 
         }
         KeyCode::Char('s') | KeyCode::F(5) => TuiIntent::RefreshJobs,
         KeyCode::Char('n') => {
+            if !state.busy.is_idle() {
+                state.toast = TuiToast::error("busy — wait for the running operation to finish");
+                return TuiIntent::None;
+            }
             state.overlay = TuiOverlay::NewJob(NewJobOverlay::default());
             TuiIntent::None
         }

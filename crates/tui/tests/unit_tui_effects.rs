@@ -147,7 +147,7 @@ fn drain(rx: &Receiver<TuiWorkerReport>) -> Vec<TuiWorkerReport> {
 #[test]
 fn queue_intent_submits_new_job_and_reports() {
     let job = Arc::new(StubJob::new());
-    let (tx, _rx) = channel();
+    let (tx, rx) = channel();
     let mut state = state();
     psd_tui::surface_tui_action::execute_intent(
         &mut state,
@@ -157,20 +157,24 @@ fn queue_intent_submits_new_job_and_reports() {
         &deps(&job),
         &tx,
     );
-    let run_calls = job
-        .calls
-        .lock()
-        .unwrap()
-        .iter()
-        .filter(|r| r.operation == JobOperationVO::Run)
-        .count();
-    assert_eq!(run_calls, 1, "one `job run` call per NewJob intent");
-    // Queue is synchronous: it updates state.toast directly (no worker thread,
-    // no channel report). The success toast confirms the job was queued.
-    assert!(
-        state.toast.kind == TuiToastKind::Success && state.toast.text.contains("queued"),
-        "queue intent must set a success toast, got: {state:?}"
+    let report = rx
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("preparation worker report");
+    assert!(matches!(
+        report,
+        TuiWorkerReport::JobPrepared { result: Ok(_), .. }
+    ));
+    psd_tui::apply_worker_report(&mut state, report);
+    assert_eq!(
+        job.calls
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|r| r.operation == JobOperationVO::Run)
+            .count(),
+        1
     );
+    assert!(state.toast.kind == TuiToastKind::Success && state.toast.text.contains("queued"));
 }
 
 #[test]

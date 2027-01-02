@@ -15,10 +15,12 @@ PSD Timelapse turns layered Adobe Photoshop (`.psd`) designs into timelapse vide
 | Step | Action | Command |
 | ---- | ------ | ------- |
 | 1 | Prepare the workspace | `psd-timelapse init` |
-| 2 | Queue a PSD file | `psd-timelapse job run <input.psd>` |
+| 2 | Prepare a PSD scene and queue it | `psd-timelapse job run <input.psd>` |
 | 3 | Render the video using the job ID from step 2 | `psd-timelapse job render <job-id>` |
 | 4 | Check the job status | `psd-timelapse job status <job-id>` |
 
+
+`job run` writes the prepared `.ecproj` under the XDG data directory and prints its path. The MP4 is produced by the separate `job render` command.
 
 ## Reference
 
