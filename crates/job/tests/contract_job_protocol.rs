@@ -63,7 +63,8 @@ fn contract_render_protocol_rejects_non_queued_state() {
         .render_job(&registry, run.job_id, None, None)
         .unwrap_err();
     assert!(
-        err.to_string().contains("requires a queued job"),
+        err.to_string()
+            .contains("requires a queued, failed, or cancelled job"),
         "got: {err}"
     );
 }

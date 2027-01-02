@@ -101,7 +101,12 @@ impl IJobAggregate for JobOrchestrator {
                     JobError::domain("render operation requires a job_id".to_owned())
                 })?;
                 // Auto-prepare the per-job scene when missing (ARCH-S2-001).
-                if let Some(prepare) = &self.prepare {
+                if let Some(prepare) = &self.prepare
+                    && self
+                        .registry
+                        .get(&job_id)
+                        .is_some_and(|run| run.status == JobStatusVO::Queued)
+                {
                     self.ensure_job_scene(prepare.as_ref(), &job_id, request.transport)?;
                 }
                 let result = self.renderer.render_job(
@@ -110,18 +115,13 @@ impl IJobAggregate for JobOrchestrator {
                     request.render_format.as_deref(),
                     request.frame,
                 );
-                let save = persistence::save_job_record(self.registry.get(&job_id));
                 match result {
                     Ok(run) => {
-                        save?;
                         let duration = run.duration_s.map(|d| d.0).unwrap_or(0.0);
                         self.emit(JobEvent::Completed(JobCompleted::new(job_id, duration)));
                         Ok(JobResponseVO::Rendered(run))
                     }
                     Err(err) => {
-                        if let Err(save_err) = save {
-                            tracing::error!("job render persistence failed: {save_err}");
-                        }
                         self.emit(JobEvent::Failed(JobFailed::new(job_id, err.to_string())));
                         Err(err)
                     }
@@ -142,6 +142,8 @@ impl IJobAggregate for JobOrchestrator {
                 let job_id: JobId = request.job_id.ok_or_else(|| {
                     JobError::domain("cancel operation requires a job_id".to_owned())
                 })?;
+                let _control = persistence::lock_job_control()?;
+                self.registry.refresh()?;
                 let previous = self
                     .registry
                     .get(&job_id)
@@ -206,6 +208,7 @@ impl JobOrchestrator {
 
     /// Publish only after preparation, and never overwrite a concurrent cancellation.
     fn publish_prepared_run(&self, run: &crate::taxonomy_job_vo::JobRunVO) -> Result<(), JobError> {
+        let _control = persistence::lock_job_control()?;
         persistence::save_job_record(Some(run.clone()))?;
         // Persistent registries reload the published record, including any
         // cancellation made by another process. In-memory test registries do

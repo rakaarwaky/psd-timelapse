@@ -136,7 +136,7 @@ fn select_relative(state: &mut InteractiveTuiState, delta: i32) {
     state.selected = usize::try_from(next).unwrap_or(0);
 }
 
-/// `r` on the selected job: only queued jobs can be rendered, and only while idle.
+/// `r` on the selected job: only queued, failed, or cancelled jobs can be rendered, and only while idle.
 fn open_render_overlay(state: &mut InteractiveTuiState) -> TuiIntent {
     let Some(row) = state.selected_job().cloned() else {
         state.toast = TuiToast::info("no job selected — press n to queue a PSD");
@@ -144,7 +144,7 @@ fn open_render_overlay(state: &mut InteractiveTuiState) -> TuiIntent {
     };
     if !row.is_renderable() {
         state.toast = TuiToast::error(format!(
-            "job {} is {} — only queued jobs can be rendered (press n to queue a new run)",
+            "job {} is {} — only queued, failed, or cancelled jobs can be rendered (press n to queue a new run)",
             row.short_id(),
             row.status.label()
         ));

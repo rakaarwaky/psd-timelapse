@@ -20,7 +20,7 @@ PSD Timelapse turns layered Adobe Photoshop (`.psd`) designs into timelapse vide
 | 4 | Check the job status | `psd-timelapse job status <job-id>` |
 
 
-`job run` writes the prepared `.ecproj` under the XDG data directory and prints its path. The MP4 is produced by the separate `job render` command.
+`job run` writes the prepared `.ecproj` under the XDG data directory and prints its path. The MP4 is produced by the separate `job render` command. Run `job render <job-id>` again to retry a failed or cancelled render using its existing `.ecproj`. If the project is missing, the retry fails rather than rebuilding it.
 
 ## Reference
 

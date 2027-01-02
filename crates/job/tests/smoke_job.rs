@@ -15,7 +15,10 @@ fn smoke_container_boots_and_runs_job() {
 
     let resp = container
         .orchestrator()
-        .execute(JobRequestVO::run(fixture))
+        .execute(
+            JobRequestVO::run(fixture)
+                .with_transport(Some(psd_shared::EffectcraftTransportConfig::Fake)),
+        )
         .expect("smoke run job");
 
     let elapsed = started.elapsed();

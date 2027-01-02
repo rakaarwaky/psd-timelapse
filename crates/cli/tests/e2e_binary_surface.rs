@@ -670,10 +670,15 @@ fn job_status_reports_live_rendering_progress_during_encode() {
 
     let run_out = Command::new(bin())
         .env("XDG_DATA_HOME", &xdg_data)
+        .env("EFFECTCRAFT_TRANSPORT", "fake")
         .args(["job", "run", &psd_path.to_string_lossy()])
         .output()
         .expect("run job");
-    assert!(run_out.status.success());
+    assert!(
+        run_out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run_out.stderr)
+    );
     let run_stdout = String::from_utf8_lossy(&run_out.stdout);
     let job_id = run_stdout
         .lines()
@@ -783,10 +788,15 @@ fn assert_signal_terminates_and_reaps_child(sig: &str) {
 
     let run_out = Command::new(bin())
         .env("XDG_DATA_HOME", &xdg_data)
+        .env("EFFECTCRAFT_TRANSPORT", "fake")
         .args(["job", "run", &psd_path.to_string_lossy()])
         .output()
         .expect("run job");
-    assert!(run_out.status.success());
+    assert!(
+        run_out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run_out.stderr)
+    );
     let run_stdout = String::from_utf8_lossy(&run_out.stdout);
     let job_id = run_stdout
         .lines()
@@ -920,10 +930,15 @@ fn job_render_sigkill_fallback_and_partial_output_cleanup_on_signal() {
 
     let run_out = Command::new(bin())
         .env("XDG_DATA_HOME", &xdg_data)
+        .env("EFFECTCRAFT_TRANSPORT", "fake")
         .args(["job", "run", &psd_path.to_string_lossy()])
         .output()
         .expect("run job");
-    assert!(run_out.status.success());
+    assert!(
+        run_out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run_out.stderr)
+    );
     let run_stdout = String::from_utf8_lossy(&run_out.stdout);
     let job_id = run_stdout
         .lines()
@@ -1181,6 +1196,7 @@ fn job_run_accepts_valid_psd() {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/fixture-simple.psd");
     let output = Command::new(bin())
         .env("XDG_DATA_HOME", tmp.path().join("xdg-data"))
+        .env("EFFECTCRAFT_TRANSPORT", "fake")
         .args(["job", "run", &fixture.to_string_lossy()])
         .output()
         .expect("run CLI");

@@ -47,8 +47,7 @@ fn write_executable(path: &Path, body: &str) {
     std::fs::set_permissions(path, perms).expect("chmod");
 }
 
-/// Queue a job for the fixture copy and pre-create its per-job `.ecproj` so
-/// the render skips auto-prepare (the fake CLI only implements `render`).
+/// Prepare a job with the fake transport; the fake CLI only implements render.
 fn queue_job(tmp: &TempTestDir, xdg_data: &Path, tag: &str) -> (String, PathBuf) {
     let psd_path = tmp.path().join(format!("{tag}.psd"));
     let fixture_src =
@@ -57,6 +56,7 @@ fn queue_job(tmp: &TempTestDir, xdg_data: &Path, tag: &str) -> (String, PathBuf)
 
     let run_out = Command::new(bin())
         .env("XDG_DATA_HOME", xdg_data)
+        .env("EFFECTCRAFT_TRANSPORT", "fake")
         .args(["job", "run", &psd_path.to_string_lossy()])
         .output()
         .expect("run job");
@@ -126,7 +126,7 @@ fn cancel_from_second_process_terminates_running_render_and_persists_cancelled()
     let fake_cli = fake_bin_dir.join("effectcraft-cli");
     let script = format!(
         "#!/bin/sh\n\
-         printf 'progress 50 100 1.0 1.0\\n' >&2\n\
+         printf 'progress 45 100 1.0 1.0\\n' >&2\n\
          printf 'partial' > \"$5\"\n\
          printf '%s\\n' \"$$\" > \"{pid_file}.tmp\" && mv \"{pid_file}.tmp\" \"{pid_file}\"\n\
          i=0\n\
@@ -169,6 +169,20 @@ fn cancel_from_second_process_terminates_running_render_and_persists_cancelled()
     assert!(
         wait_for_stage(&xdg_data, &job_id, "rendering"),
         "ledger must report rendering before cancel"
+    );
+
+    let mut telemetry_saved = false;
+    for _ in 0..400 {
+        let status = cli(&xdg_data, &["job", "status", &job_id]);
+        if String::from_utf8_lossy(&status.stdout).contains("progress=50%") {
+            telemetry_saved = true;
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+    assert!(
+        telemetry_saved,
+        "render telemetry must reach the ledger before cancellation"
     );
 
     // Cancel from a second CLI process.
@@ -231,7 +245,21 @@ fn cancel_from_second_process_terminates_running_render_and_persists_cancelled()
         stdout.contains("stage=cancelled"),
         "final status must stay cancelled: {stdout}"
     );
-    let _ = std::fs::write(&gate_file, b"go");
+    std::fs::write(&gate_file, b"go").unwrap();
+    let retry = Command::new(bin())
+        .env("XDG_DATA_HOME", &xdg_data)
+        .env("PATH", &path_env)
+        .args(["job", "render", &job_id])
+        .output()
+        .expect("retry cancelled job");
+    assert!(
+        retry.status.success(),
+        "retry failed: {}",
+        String::from_utf8_lossy(&retry.stderr)
+    );
+    assert_eq!(std::fs::read(&out_mp4).unwrap(), b"mp4");
+    let status = cli(&xdg_data, &["job", "status", &job_id]);
+    assert!(String::from_utf8_lossy(&status.stdout).contains("stage=rendered"));
 }
 
 #[test]
@@ -285,7 +313,8 @@ fn second_render_claim_is_rejected_while_another_job_runs() {
         .expect("run render b");
     let stderr_b = String::from_utf8_lossy(&render_b.stderr);
     assert!(
-        !render_b.status.success() && stderr_b.contains("already running"),
+        !render_b.status.success()
+            && (stderr_b.contains("active render") || stderr_b.contains("already running")),
         "second claim must be rejected with queue-busy: {stderr_b}"
     );
     // Job B stays queued (retryable).
