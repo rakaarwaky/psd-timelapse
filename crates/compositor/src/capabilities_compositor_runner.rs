@@ -10,8 +10,8 @@
 //! downstream consumer is the EffectCraft render queue.
 //!
 //! This capability does NOT call `effectcraft-cli render`. Rendering is
-//! intended to be performed by the EffectCraft render queue; integration
-//! and MP4 output configuration have not yet been implemented.
+//! performed by the Job feature's render capability (`psd-job`), which invokes
+//! `effectcraft-cli render` on the saved `.ecproj` and records the MP4 output.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -30,21 +30,23 @@ use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 use psd_shared::taxonomy_pipeline_state_error::PipelineCancelledError;
 use psd_shared::taxonomy_pipeline_state_vo::{PipelineProgress, PipelineStage};
 
+use crate::contract_compositor_aggregate::CompositorCapabilityParams;
 use crate::contract_compositor_protocol::{
     ICompositorEffectcraftBrushApplyProtocol, ICompositorEffectcraftCameraProtocol,
     ICompositorEffectcraftDragApplyProtocol, ICompositorEffectcraftMaskRevealProtocol,
-    ICompositorEffectcraftSessionProtocol, ICompositorProtocol,
+    ICompositorEffectcraftSessionDriveProtocol, ICompositorEffectcraftSessionProtocol,
+    ICompositorProtocol,
 };
 use crate::taxonomy_compositor_constant::{
-    COMP_HEIGHT_F32, COMP_HEIGHT_PX, COMP_WIDTH_F32, COMP_WIDTH_PX, ECPROJ_FILE_NAME,
+    COMP_FPS, COMP_HEIGHT_F32, COMP_HEIGHT_PX, COMP_WIDTH_F32, COMP_WIDTH_PX, ECPROJ_FILE_NAME,
 };
 use crate::taxonomy_compositor_error::{
     CompositorDomainError, CompositorError, RunReservationError,
 };
 use crate::taxonomy_compositor_request::ProgressCallback;
 use crate::taxonomy_compositor_vo::{
-    BuildSceneVoParams, CanvasRect, CompositedSceneVO, CompositorCapabilityParams, ManifestPaths,
-    ScreenSpaceTransform, SessionPreparationParams,
+    BuildSceneVoParams, CanvasRect, CompositedSceneVO, ManifestPaths, ScreenSpaceTransform,
+    SessionPreparationParams,
 };
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
@@ -80,6 +82,8 @@ pub struct CompositorCapability {
     ec_camera: Arc<dyn ICompositorEffectcraftCameraProtocol>,
     ec_drag_apply: Arc<dyn ICompositorEffectcraftDragApplyProtocol>,
     ec_brush_apply: Arc<dyn ICompositorEffectcraftBrushApplyProtocol>,
+    /// Session-drive seam injected by the composition root (ARCH-S1-003).
+    session_drive: Arc<dyn ICompositorEffectcraftSessionDriveProtocol>,
     /// Per-run persistent EffectCraft session.
     ///
     /// `Default` (not connected) keeps `new()` backwards-compatible; the
@@ -132,6 +136,36 @@ impl ICompositorProtocol for CompositorCapability {
         let _guard = self.acquire_run(true)?;
         self.execute_preparation(psd_path, work_dir, effectcraft_transport)
     }
+
+    fn render_frame(
+        &self,
+        ecproj_path: &Path,
+        frame: u32,
+        out_path: &Path,
+    ) -> Result<PathBuf, CompositorDomainError> {
+        let mut cmd = std::process::Command::new(crate::utility_effectcraft_spawn::EFFECTCRAFT_CLI);
+        cmd.arg("--project")
+            .arg(ecproj_path)
+            .arg("render-frame")
+            .arg("--frame")
+            .arg(frame.to_string())
+            .arg("--out")
+            .arg(out_path)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped());
+        let output = crate::utility_effectcraft_spawn::spawn_effectcraft(&mut cmd)
+            .and_then(std::process::Child::wait_with_output)
+            .map_err(|err| CompositorDomainError::Io(err.to_string()))?;
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            return Err(CompositorDomainError::Validation(format!(
+                "effectcraft-cli render-frame failed: {}",
+                stderr.trim()
+            )));
+        }
+        Ok(out_path.to_path_buf())
+    }
 }
 
 // ─── Block 3: Module Helpers ────────────────────────────────────────────────
@@ -148,6 +182,7 @@ impl CompositorCapability {
             ec_camera: params.ec_camera,
             ec_drag_apply: params.ec_drag_apply,
             ec_brush_apply: params.ec_brush_apply,
+            session_drive: params.session_drive,
             session: Mutex::new(crate::EffectcraftSession::default()),
             injected_fake: false,
             state: Mutex::new(CompositorRunState::default()),
@@ -361,18 +396,25 @@ impl CompositorCapability {
                 CompositorDomainError::Validation(format!("invalid scripting manifest JSON: {e}"))
             })?;
 
-        let fps_f64 = scripting_manifest.fps;
-        if !fps_f64.is_finite() || fps_f64 <= 0.0 {
-            return Err(CompositorDomainError::Validation(format!(
-                "scripting manifest fps must be finite and positive, got {fps_f64}"
-            )));
-        }
-        let total_frames_u64 = scripting_manifest.total_frames;
-        if total_frames_u64 == 0 {
-            return Err(CompositorDomainError::Validation(
-                "scripting manifest total_frames must be positive".to_owned(),
-            ));
-        }
+        // FR-COMPOSITOR-005 (D4): absent/invalid fps defaults to the canonical
+        // 30 fps with a warning; zero total_frames defaults to one frame, rather
+        // than aborting preparation.
+        let raw_fps = scripting_manifest.fps;
+        let fps_f64 = if raw_fps.is_finite() && raw_fps > 0.0 {
+            raw_fps
+        } else {
+            tracing::warn!(
+                "scripting manifest fps invalid ({raw_fps}); defaulting to {COMP_FPS} fps"
+            );
+            COMP_FPS
+        };
+        let raw_total_frames = scripting_manifest.total_frames;
+        let total_frames_u64 = if raw_total_frames == 0 {
+            tracing::warn!("scripting manifest total_frames is zero; defaulting to 1 frame");
+            1
+        } else {
+            raw_total_frames
+        };
         let duration_sec = total_frames_u64 as f64 / fps_f64;
         let manifest_layers = scripting_manifest.layers;
         let manifest_canvas = scripting_manifest
@@ -442,7 +484,10 @@ impl CompositorCapability {
             EffectcraftTransportConfig::Fake => {
                 #[cfg(any(test, feature = "fake"))]
                 {
-                    *session = crate::EffectcraftSession::with_fake_transport();
+                    // Reuse the injected session (keeps its MCP seam for a
+                    // later explicit McpStdio run); connect(Fake) closes any
+                    // live child and resets the fake state.
+                    session.connect(EffectcraftTransportConfig::Fake)?;
                     session.configure_fake_layers(params.manifest_layers);
                 }
                 #[cfg(not(any(test, feature = "fake")))]
@@ -452,22 +497,18 @@ impl CompositorCapability {
             }
             EffectcraftTransportConfig::McpStdio => session.connect(transport)?,
         }
-        let drive = crate::capabilities_compositor_session_drive::CapabilitiesCompositorEffectcraftSessionDrive::new();
         let cancel_check = || self.ensure_not_cancelled();
-        if let Err(err) =
-            crate::contract_compositor_protocol::ICompositorEffectcraftSessionDriveProtocol::drive_session_preparation(
-                &drive,
-                &mut *session,
-                &cancel_check,
-                &*self.ec_mask_reveal,
-                &*self.ec_camera,
-                crate::taxonomy_compositor_vo::EffectcraftManifestApplySeams {
-                    drag_apply: &*self.ec_drag_apply,
-                    brush_apply: &*self.ec_brush_apply,
-                },
-                params,
-            )
-        {
+        if let Err(err) = self.session_drive.drive_session_preparation(
+            &mut *session,
+            &cancel_check,
+            &*self.ec_mask_reveal,
+            &*self.ec_camera,
+            crate::contract_compositor_protocol::EffectcraftManifestApplySeams {
+                drag_apply: &*self.ec_drag_apply,
+                brush_apply: &*self.ec_brush_apply,
+            },
+            params,
+        ) {
             if let Err(close_err) = session.close() {
                 tracing::warn!("EffectCraft session close after drive failure failed: {close_err}");
             }

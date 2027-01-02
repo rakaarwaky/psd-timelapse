@@ -137,7 +137,7 @@ The crate is deliberately split in two halves so the behaviour is testable witho
 | Render | only queued jobs, only while idle | `safety.render` | otherwise a toast names the reason and the next key |
 | Cancel | only queued or running jobs, always confirmed | `safety.cancel` | `y` in a modal, never a bare keystroke |
 | Quit | confirmed while a worker runs | `safety.quit` | `ConfirmQuit` dialog |
-| Errors | name the next step | `safety.errors` | `render failed: <err> — press s to refresh, then r to retry` |
+| Errors | name the next step | `safety.errors` | `render failed: <err> — press s to refresh, then n to queue a new run` |
 
 ### DS-TUI-013: Help tab
 

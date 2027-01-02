@@ -49,3 +49,13 @@ pub const MAX_LAYER_RASTER_PIXELS: i64 = 64_000_000;
 
 /// Maximum number of parsed `PsdFile` documents retained in the adapter cache.
 pub const PSD_OBJECT_CACHE_MAX_SIZE: usize = 16;
+
+/// Maximum accepted PSD input file size in bytes (512 MiB). Inputs larger than
+/// this fail fast with an actionable error before the full read/decode, so a
+/// hostile/corrupt giant file cannot exhaust memory (BE-S4-002).
+pub const MAX_PSD_FILE_BYTES: u64 = 512 * 1024 * 1024;
+
+/// Total byte budget for the adapter's decoded-document cache (256 MiB). The
+/// cache evicts oldest entries by total bytes, not just count, so 16 large
+/// documents cannot exhaust memory on the 4-core CI runner (BE-S4-002).
+pub const PSD_OBJECT_CACHE_MAX_BYTES: u64 = 256 * 1024 * 1024;

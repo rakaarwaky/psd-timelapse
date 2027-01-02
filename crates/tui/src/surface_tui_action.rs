@@ -93,16 +93,13 @@ pub fn poll_selected_status(
     }
 }
 
-/// Validate the PSD (the same check `job run` does), then queue the job.
+/// Queue the job; the orchestrator validates the PSD at queue time (the same
+/// check `job run` performs) and surfaces the error through the dialog.
 fn submit_new_job(
     state: &mut InteractiveTuiState,
     input: &str,
     dependencies: &TuiDependencyAggregate,
 ) {
-    if let Err(err) = psd_job::validate_psd_input(input) {
-        reopen_new_job_with_error(state, input, err.to_string());
-        return;
-    }
     match dependencies.job().execute(JobRequestVO::run(input)) {
         Ok(JobResponseVO::RunCreated(run)) => {
             state.overlay = TuiOverlay::None;
@@ -174,36 +171,23 @@ fn start_render(
     });
 }
 
-/// Worker body for `job render`: locate the job, prepare the `.ecproj` when it
-/// is missing (the same auto-prepare `job render` performs), then render.
+/// Worker body for `job render`: the orchestrator auto-prepares the `.ecproj`
+/// when missing (the same policy `job render` applies), then renders.
 fn render_job_worker(
     job_id: JobId,
     format: RenderFormatVO,
     dependencies: &TuiDependencyAggregate,
 ) -> TuiStepOutcomeVO {
-    match prepare_and_render(job_id, format, dependencies) {
-        Ok(path) => TuiStepOutcomeVO::succeeded(path),
-        Err(err) => TuiStepOutcomeVO::failed(err),
-    }
-}
-
-/// Prepare-then-render body: ensure the `.ecproj`, then render.
-fn prepare_and_render(
-    job_id: JobId,
-    format: RenderFormatVO,
-    dependencies: &TuiDependencyAggregate,
-) -> Result<String, String> {
-    let job = dependencies.job();
-    psd_job::ensure_job_scene(job.as_ref(), &job_id, Some(dependencies.transport()))
-        .map_err(|err| err.to_string())?;
-    let rendered = job
+    let rendered = dependencies
+        .job()
         .execute(JobRequestVO::render(
             job_id,
             Some(format.label().to_string()),
         ))
-        .map_err(|err| err.to_string())?;
+        .map_err(|err| err.to_string());
     match rendered {
-        JobResponseVO::Rendered(run) => Ok(run.output_path.0),
-        _ => Err("unexpected response when rendering a job".to_string()),
+        Ok(JobResponseVO::Rendered(run)) => TuiStepOutcomeVO::succeeded(run.output_path.0),
+        Ok(_) => TuiStepOutcomeVO::failed("unexpected response when rendering a job"),
+        Err(err) => TuiStepOutcomeVO::failed(err),
     }
 }

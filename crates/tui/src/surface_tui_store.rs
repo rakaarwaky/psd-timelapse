@@ -26,7 +26,7 @@ pub fn apply_worker_report(state: &mut InteractiveTuiState, report: TuiWorkerRep
                     short_job_id(&job_id)
                 )),
                 TuiStepOutcomeVO::Failed(detail) => TuiToast::error(format!(
-                    "render failed: {detail} — press s to refresh, then r to retry"
+                    "render failed: {detail} — press s to refresh, then n to queue a new run"
                 )),
             };
         }

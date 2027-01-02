@@ -185,6 +185,32 @@ fn session_drive_layer_mapping_prefers_psd_ids_over_numbers_in_layer_names() {
     assert_eq!(mapping.get("Layer 3"), Some(&42));
 }
 
+/// SA-S2-001: duplicate display names bind one-to-one by occurrence — the
+/// k-th same-named imported layer maps to the k-th same-named manifest entry.
+#[test]
+fn session_drive_layer_mapping_disambiguates_duplicate_names_by_occurrence() {
+    use psd_compositor::capabilities_compositor_session_drive::build_session_drive_layer_mapping;
+
+    let manifest = [
+        manifest_layer("ink-1", "Ink"),
+        manifest_layer("ink-2", "Ink"),
+    ];
+    let raw_names = ["Ink/fixture.psd", "Ink/fixture.psd"];
+    let layer_ids = [21u32, 22];
+
+    let mapping = build_session_drive_layer_mapping(&raw_names, &layer_ids, &manifest);
+    assert_eq!(
+        mapping.get("ink-1"),
+        Some(&21),
+        "first duplicate binds first entry"
+    );
+    assert_eq!(
+        mapping.get("ink-2"),
+        Some(&22),
+        "second duplicate binds second entry"
+    );
+}
+
 #[test]
 fn parse_effectcraft_layer_id_handles_flat_and_wrapped_shapes() {
     use psd_compositor::utility_effectcraft_runner::parse_effectcraft_layer_id;
@@ -470,15 +496,16 @@ fn bind_manifest_layer_by_name_matches_layer_or_raw_name_and_preserves_existing(
         "01 Background",
         "Background",
         1,
+        0,
     );
     assert_eq!(mapping.get("bg"), Some(&1));
 
     // Matches `raw_name` ("Ink_01"), but must NOT overwrite existing mapping for "ink".
-    bind_manifest_layer_by_name(&mut mapping, &manifest_layers, "Ink_01", "Ink", 2);
+    bind_manifest_layer_by_name(&mut mapping, &manifest_layers, "Ink_01", "Ink", 2, 0);
     assert_eq!(mapping.get("ink"), Some(&99));
 
     // Empty `id` is ignored even when name matches.
-    bind_manifest_layer_by_name(&mut mapping, &manifest_layers, "EmptyId", "EmptyId", 3);
+    bind_manifest_layer_by_name(&mut mapping, &manifest_layers, "EmptyId", "EmptyId", 3, 0);
     assert!(!mapping.contains_key(""));
     assert!(!mapping.contains_key("unmatched"));
     assert_eq!(mapping.len(), 2);

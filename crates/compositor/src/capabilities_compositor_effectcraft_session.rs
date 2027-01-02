@@ -37,17 +37,31 @@ use std::path::Path;
 /// it spawns the child MCP process, for `Fake` it keeps an in-memory
 /// `state` map. `Default` means not connected; command methods report
 /// not-connected until `connect` is called.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct EffectcraftSession {
     /// Selected transport kind; read by every command method.
     transport: EffectcraftTransportConfig,
-    /// Process-backed MCP stdio transport (McpStdio only).
-    mcp: crate::capabilities_compositor_effectcraft_mcp_transport::McpStdioTransport,
+    /// Process-backed MCP stdio transport seam (McpStdio only), injected by
+    /// the composition root (`root_compositor_container`). `None` means no
+    /// transport was wired: McpStdio commands report not-connected.
+    mcp: Option<Box<dyn ICompositorEffectcraftMcpTransportProtocol>>,
     /// In-memory project state, active only for the fake transport.
     state: HashMap<String, Value>,
 }
 
 // ─── Block 2: Module Contract ───────────────────────────────────────────────
+
+/// Manual `Debug`: the injected transport seam is a trait object, so report
+/// whether it is wired instead of its internals.
+impl std::fmt::Debug for EffectcraftSession {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EffectcraftSession")
+            .field("transport", &self.transport)
+            .field("mcp_wired", &self.mcp.is_some())
+            .field("state_entries", &self.state.len())
+            .finish()
+    }
+}
 
 impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
     fn connect(&mut self, config: EffectcraftTransportConfig) -> Result<(), CompositorDomainError> {
@@ -56,10 +70,11 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
         }
         match config {
             EffectcraftTransportConfig::McpStdio => {
-                self.mcp.spawn()?;
+                self.mcp()?.spawn()?;
                 self.transport = EffectcraftTransportConfig::McpStdio;
             }
             EffectcraftTransportConfig::Fake => {
+                self.state.clear();
                 self.transport = EffectcraftTransportConfig::Fake;
             }
         }
@@ -73,7 +88,7 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
                 // 1:1 mapping: the engine command id and params feed
                 // the MCP `command_run` tool.
                 let args = json!({ "id": command, "params": params });
-                self.mcp.call("command_run", args)
+                self.mcp()?.call("command_run", args)
             }
         }
     }
@@ -95,7 +110,7 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
                     .map(|(id, params)| json!({ "id": id, "params": params }))
                     .collect();
                 let args = json!({ "steps": step_objs });
-                let result = self.mcp.call("command_batch", args)?;
+                let result = self.mcp()?.call("command_batch", args)?;
                 result
                     .get("results")
                     .and_then(Value::as_array)
@@ -115,10 +130,12 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
                 Ok(Value::Object(self.state.clone().into_iter().collect()))
             }
             EffectcraftTransportConfig::McpStdio => {
-                let project = self.mcp.call("get_project", json!({}))?;
+                let project = self.mcp()?.call("get_project", json!({}))?;
                 let active_comp = match project.get("activeComp") {
                     Some(Value::Number(id)) => match id.as_u64() {
-                        Some(comp_id) => self.mcp.call("get_comp", json!({ "comp": comp_id }))?,
+                        Some(comp_id) => {
+                            self.mcp()?.call("get_comp", json!({ "comp": comp_id }))?
+                        }
                         None => Value::Null,
                     },
                     Some(obj @ Value::Object(_)) => obj.clone(),
@@ -146,14 +163,18 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
             }
             EffectcraftTransportConfig::McpStdio => {
                 let args = json!({ "path": ecproj_path.display().to_string() });
-                self.mcp.call("save_project", args)?;
+                self.mcp()?.call("save_project", args)?;
                 Ok(())
             }
         }
     }
 
     fn close(&mut self) -> Result<(), CompositorDomainError> {
-        self.mcp.close()?;
+        // A session without an injected transport (fake/default) closes as a
+        // no-op; only a wired MCP seam can fail.
+        if let Some(mcp) = self.mcp.as_deref_mut() {
+            mcp.close()?;
+        }
         if self.transport != EffectcraftTransportConfig::Fake {
             self.transport = EffectcraftTransportConfig::McpStdio;
         }
@@ -268,6 +289,38 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
 // ─── Block 3: Module Helpers ──────────────────────────────────────────────────
 
 impl EffectcraftSession {
+    /// Construct a session with an injected MCP stdio transport seam
+    /// (the composition root wires `McpStdioTransport`).
+    #[must_use]
+    pub fn new(mcp: Box<dyn ICompositorEffectcraftMcpTransportProtocol>) -> Self {
+        Self {
+            mcp: Some(mcp),
+            ..Self::default()
+        }
+    }
+
+    /// Attach an MCP stdio transport seam (builder form). The composition
+    /// root wires the seam even into fake sessions so an explicit `McpStdio`
+    /// override can still spawn the engine.
+    #[must_use]
+    pub fn with_mcp_transport(
+        mut self,
+        mcp: Box<dyn ICompositorEffectcraftMcpTransportProtocol>,
+    ) -> Self {
+        self.mcp = Some(mcp);
+        self
+    }
+
+    /// Borrow the injected MCP transport, or report not-connected.
+    fn mcp(
+        &mut self,
+    ) -> Result<&mut dyn ICompositorEffectcraftMcpTransportProtocol, EffectcraftError> {
+        match self.mcp.as_deref_mut() {
+            Some(mcp) => Ok(mcp),
+            None => Err(EffectcraftError::NotConnected),
+        }
+    }
+
     fn import_overlay_asset(
         &mut self,
         asset: &std::path::Path,

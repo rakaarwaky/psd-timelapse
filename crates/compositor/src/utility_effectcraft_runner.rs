@@ -97,19 +97,31 @@ pub fn parse_effectcraft_layer_id(v: &Value) -> Option<u32> {
 /// Match an imported PSD layer (`raw_name` / `layer_name`) to its
 /// `manifest_layers` entry by name and record its canonical manifest `id`
 /// in `layer_mapping`.
+///
+/// `occurrence` disambiguate duplicate display names: it selects the
+/// `occurrence`-th manifest entry (in manifest order) whose name matches, so
+/// the k-th imported layer of a repeated name binds to the k-th same-named
+/// manifest entry instead of every duplicate collapsing onto the first
+/// (SA-S2-001). For unique names pass `0`.
 pub fn bind_manifest_layer_by_name(
     layer_mapping: &mut std::collections::HashMap<String, u32>,
     manifest_layers: &[psd_scripting::taxonomy_scripting_vo::LayerManifest],
     raw_name: &str,
     layer_name: &str,
     layer_id: u32,
+    occurrence: usize,
 ) {
+    let mut seen = 0usize;
     for manifest_layer in manifest_layers {
         let name_matches = manifest_layer.name == layer_name || manifest_layer.name == raw_name;
         if name_matches && !manifest_layer.id.is_empty() {
-            layer_mapping
-                .entry(manifest_layer.id.clone())
-                .or_insert(layer_id);
+            if seen == occurrence {
+                layer_mapping
+                    .entry(manifest_layer.id.clone())
+                    .or_insert(layer_id);
+                return;
+            }
+            seen += 1;
         }
     }
 }

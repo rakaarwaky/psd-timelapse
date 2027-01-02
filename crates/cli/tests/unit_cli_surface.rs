@@ -1,7 +1,5 @@
-use std::path::Path;
-
 use psd_cli::{
-    CliError,
+    CliContainer, CliDependencyAggregate, CliError,
     surface_debug_command::{parse_compositor_args, run_debug},
     surface_help_command::run_help,
     surface_init_command::run_init,
@@ -10,17 +8,15 @@ use psd_cli::{
 use psd_job::taxonomy_job_vo::JobOperationVO;
 use psd_shared::taxonomy_common_vo::ErrorMessage;
 
-/// Path to a fixture PSD relative to the workspace root.
-fn fixture_path(name: &str) -> String {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../fixtures")
-        .join(name)
-        .to_string_lossy()
-        .into_owned()
-}
-
 fn args(items: &[&str]) -> Vec<String> {
     items.iter().map(|s| (*s).to_string()).collect()
+}
+
+/// Wired aggregates for surface handlers. Parse-error tests never reach the
+/// aggregates; verb-execution tests live in `e2e_binary_surface.rs` where the
+/// binary can be sandboxed with `XDG_DATA_HOME` (BE-S5-002).
+fn deps() -> CliDependencyAggregate {
+    CliContainer::new().dependencies()
 }
 
 #[test]
@@ -30,70 +26,68 @@ fn help_returns_zero() {
 
 #[test]
 fn init_rejects_extra_args() {
-    assert_eq!(run_init(&args(&["unexpected"])), 1);
+    assert_eq!(run_init(&args(&["unexpected"]), &deps()), 1);
 }
 
 #[test]
 fn job_missing_or_unknown_verb_returns_one() {
-    assert_eq!(run_job(&[]), 1);
-    assert_eq!(run_job(&args(&["unknown"])), 1);
+    assert_eq!(run_job(&[], &deps()), 1);
+    assert_eq!(run_job(&args(&["unknown"]), &deps()), 1);
 }
 
 #[test]
 fn job_missing_arguments_return_one() {
-    assert_eq!(run_job(&args(&["run"])), 1);
-    assert_eq!(run_job(&args(&["render"])), 1);
-    assert_eq!(run_job(&args(&["status"])), 1);
-    assert_eq!(run_job(&args(&["cancel"])), 1);
+    assert_eq!(run_job(&args(&["run"]), &deps()), 1);
+    assert_eq!(run_job(&args(&["render"]), &deps()), 1);
+    assert_eq!(run_job(&args(&["status"]), &deps()), 1);
+    assert_eq!(run_job(&args(&["cancel"]), &deps()), 1);
 }
 
 #[test]
 fn job_invalid_uuid_returns_one() {
-    assert_eq!(run_job(&args(&["render", "not-a-uuid"])), 1);
-    assert_eq!(run_job(&args(&["status", "not-a-uuid"])), 1);
-    assert_eq!(run_job(&args(&["cancel", "not-a-uuid"])), 1);
+    assert_eq!(run_job(&args(&["render", "not-a-uuid"]), &deps()), 1);
+    assert_eq!(run_job(&args(&["status", "not-a-uuid"]), &deps()), 1);
+    assert_eq!(run_job(&args(&["cancel", "not-a-uuid"]), &deps()), 1);
 }
 
 #[test]
 fn job_render_invalid_flags_return_one() {
     let valid_uuid = "00000000-0000-0000-0000-000000000000";
-    assert_eq!(run_job(&args(&["render", valid_uuid, "--format"])), 1);
-    assert_eq!(run_job(&args(&["render", valid_uuid, "--format="])), 1);
-    assert_eq!(run_job(&args(&["render", valid_uuid, "--bogus"])), 1);
-    assert_eq!(run_job(&args(&["render", valid_uuid, "extra-arg"])), 1);
+    assert_eq!(
+        run_job(&args(&["render", valid_uuid, "--format"]), &deps()),
+        1
+    );
+    assert_eq!(
+        run_job(&args(&["render", valid_uuid, "--format="]), &deps()),
+        1
+    );
+    assert_eq!(
+        run_job(&args(&["render", valid_uuid, "--bogus"]), &deps()),
+        1
+    );
+    assert_eq!(
+        run_job(&args(&["render", valid_uuid, "extra-arg"]), &deps()),
+        1
+    );
 }
 
 #[test]
 fn job_help_flags_return_zero_in_process() {
     for verb in ["run", "render", "list", "status", "cancel"] {
-        assert_eq!(run_job(&args(&[verb, "--help"])), 0, "verb={verb} --help");
-        assert_eq!(run_job(&args(&[verb, "-h"])), 0, "verb={verb} -h");
+        assert_eq!(
+            run_job(&args(&[verb, "--help"]), &deps()),
+            0,
+            "verb={verb} --help"
+        );
+        assert_eq!(run_job(&args(&[verb, "-h"]), &deps()), 0, "verb={verb} -h");
     }
 }
 
 #[test]
 fn job_help_and_dash_h_return_zero_with_subcommand_summary() {
     for flag in ["--help", "-h", "help"] {
-        assert_eq!(run_job(&args(&[flag])), 0, "flag={flag}");
+        assert_eq!(run_job(&args(&[flag]), &deps()), 0, "flag={flag}");
     }
-}
-
-#[test]
-fn job_run_rejects_corrupt_psd() {
-    let path = fixture_path("corrupt.psd");
-    assert_eq!(run_job(&args(&["run", path.as_str()])), 1);
-}
-
-#[test]
-fn job_run_rejects_empty_psd() {
-    let path = fixture_path("empty.psd");
-    assert_eq!(run_job(&args(&["run", path.as_str()])), 1);
-}
-
-#[test]
-fn job_run_accepts_valid_psd() {
-    let path = fixture_path("fixture-simple.psd");
-    assert_eq!(run_job(&args(&["run", path.as_str()])), 0);
 }
 
 #[test]
@@ -120,23 +114,29 @@ fn job_render_accepts_equals_and_flag_before_id() {
 fn job_render_duplicate_format_flag_rejected() {
     let valid_uuid = "00000000-0000-0000-0000-000000000000";
     assert_eq!(
-        run_job(&args(&[
-            "render",
-            valid_uuid,
-            "--format",
-            "mp4",
-            "--format",
-            "png-sequence"
-        ])),
+        run_job(
+            &args(&[
+                "render",
+                valid_uuid,
+                "--format",
+                "mp4",
+                "--format",
+                "png-sequence"
+            ]),
+            &deps()
+        ),
         1
     );
     assert_eq!(
-        run_job(&args(&[
-            "render",
-            valid_uuid,
-            "--format=mp4",
-            "--format=png-sequence"
-        ])),
+        run_job(
+            &args(&[
+                "render",
+                valid_uuid,
+                "--format=mp4",
+                "--format=png-sequence"
+            ]),
+            &deps()
+        ),
         1
     );
 }
@@ -190,18 +190,31 @@ fn job_render_frame_parses_valid_frame() {
 fn job_render_frame_invalid_values_return_one() {
     let valid_uuid = "00000000-0000-0000-0000-000000000000";
     // non-numeric frame value
-    assert_eq!(run_job(&args(&["render", valid_uuid, "--frame", "abc"])), 1);
+    assert_eq!(
+        run_job(&args(&["render", valid_uuid, "--frame", "abc"]), &deps()),
+        1
+    );
     // negative frame value
-    assert_eq!(run_job(&args(&["render", valid_uuid, "--frame", "-3"])), 1);
+    assert_eq!(
+        run_job(&args(&["render", valid_uuid, "--frame", "-3"]), &deps()),
+        1
+    );
     // missing frame value
-    assert_eq!(run_job(&args(&["render", valid_uuid, "--frame"])), 1);
+    assert_eq!(
+        run_job(&args(&["render", valid_uuid, "--frame"]), &deps()),
+        1
+    );
     // empty `--frame=` value
-    assert_eq!(run_job(&args(&["render", valid_uuid, "--frame="])), 1);
+    assert_eq!(
+        run_job(&args(&["render", valid_uuid, "--frame="]), &deps()),
+        1
+    );
     // duplicate --frame flags
     assert_eq!(
-        run_job(&args(&[
-            "render", valid_uuid, "--frame", "1", "--frame", "2"
-        ])),
+        run_job(
+            &args(&["render", valid_uuid, "--frame", "1", "--frame", "2"]),
+            &deps()
+        ),
         1
     );
 }
@@ -220,41 +233,46 @@ fn job_render_frame_error_messages_are_actionable() {
 #[test]
 fn debug_render_frame_usage_errors_return_one() {
     // Missing input path
-    assert_eq!(run_debug(&args(&["render"])), 1);
+    assert_eq!(run_debug(&args(&["render"]), &deps()), 1);
     // Missing --frame entirely
-    assert_eq!(run_debug(&args(&["render", "scene.psd"])), 1);
+    assert_eq!(run_debug(&args(&["render", "scene.psd"]), &deps()), 1);
     // Missing --frame value
-    assert_eq!(run_debug(&args(&["render", "scene.psd", "--frame"])), 1);
+    assert_eq!(
+        run_debug(&args(&["render", "scene.psd", "--frame"]), &deps()),
+        1
+    );
     // Non-numeric frame value
     assert_eq!(
-        run_debug(&args(&["render", "scene.psd", "--frame", "abc"])),
+        run_debug(&args(&["render", "scene.psd", "--frame", "abc"]), &deps()),
         1
     );
     // Empty --frame= value
-    assert_eq!(run_debug(&args(&["render", "scene.psd", "--frame="])), 1);
+    assert_eq!(
+        run_debug(&args(&["render", "scene.psd", "--frame="]), &deps()),
+        1
+    );
     // Duplicate --frame
     assert_eq!(
-        run_debug(&args(&[
-            "render",
-            "scene.psd",
-            "--frame",
-            "1",
-            "--frame",
-            "2"
-        ])),
+        run_debug(
+            &args(&["render", "scene.psd", "--frame", "1", "--frame", "2"]),
+            &deps()
+        ),
         1
     );
     // Unknown flag
-    assert_eq!(run_debug(&args(&["render", "scene.psd", "--bogus"])), 1);
+    assert_eq!(
+        run_debug(&args(&["render", "scene.psd", "--bogus"]), &deps()),
+        1
+    );
 }
 
 #[test]
 fn debug_usage_errors_return_one() {
-    assert_eq!(run_debug(&[]), 1);
-    assert_eq!(run_debug(&args(&["unknown"])), 1);
-    assert_eq!(run_debug(&args(&["scripting"])), 1);
-    assert_eq!(run_debug(&args(&["animator"])), 1);
-    assert_eq!(run_debug(&args(&["compositor"])), 1);
+    assert_eq!(run_debug(&[], &deps()), 1);
+    assert_eq!(run_debug(&args(&["unknown"]), &deps()), 1);
+    assert_eq!(run_debug(&args(&["scripting"]), &deps()), 1);
+    assert_eq!(run_debug(&args(&["animator"]), &deps()), 1);
+    assert_eq!(run_debug(&args(&["compositor"]), &deps()), 1);
 }
 
 #[test]

@@ -80,3 +80,19 @@ impl JobCancelled {
         }
     }
 }
+
+/// One job domain event delivered to the orchestrator's event sink (FR-JOB-001/003/004).
+///
+/// The sink is a telemetry seam: the production container logs events, tests
+/// record them. Events are immutable VO payloads (AES705).
+#[derive(Debug, Clone, PartialEq)]
+pub enum JobEvent {
+    /// A new job was created and queued.
+    Created(JobCreated),
+    /// A job finished rendering successfully.
+    Completed(JobCompleted),
+    /// A job failed.
+    Failed(JobFailed),
+    /// A job was cancelled by the operator.
+    Cancelled(JobCancelled),
+}

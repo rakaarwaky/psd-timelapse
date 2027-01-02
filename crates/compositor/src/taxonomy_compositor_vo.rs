@@ -300,57 +300,6 @@ pub struct SessionPreparationParams<'a> {
     pub drag_manifest_path: &'a Path,
 }
 
-/// Result of the PSD-import phase, including the layer metadata and
-/// canvas-space fit transform the later phases use.
-pub(crate) struct PsdImport {
-    pub(crate) comp_id: u64,
-    pub(crate) image_item_ids: Vec<u64>,
-    pub(crate) layers: Vec<ImportedPsdLayer>,
-    pub(crate) fit_scale: f64,
-    pub(crate) offset_x: f64,
-    pub(crate) offset_y: f64,
-}
-
-pub(crate) struct ImportedPsdLayer {
-    pub(crate) name: String,
-    pub(crate) blend_mode: Option<String>,
-}
-
-/// Parameters for constructing the CompositorCapability.
-pub struct CompositorCapabilityParams {
-    /// Upstream scripting aggregate.
-    pub scripting:
-        std::sync::Arc<dyn psd_scripting::contract_scripting_aggregate::ScriptingAggregate>,
-    /// Upstream animator aggregate.
-    pub animator: std::sync::Arc<dyn psd_animator::contract_animator_aggregate::AnimatorAggregate>,
-    /// EffectCraft camera protocol.
-    pub ec_camera: std::sync::Arc<
-        dyn crate::contract_compositor_protocol::ICompositorEffectcraftCameraProtocol,
-    >,
-    /// EffectCraft mask reveal protocol.
-    pub ec_mask_reveal: std::sync::Arc<
-        dyn crate::contract_compositor_protocol::ICompositorEffectcraftMaskRevealProtocol,
-    >,
-    /// EffectCraft drag-manifest apply protocol.
-    pub ec_drag_apply: std::sync::Arc<
-        dyn crate::contract_compositor_protocol::ICompositorEffectcraftDragApplyProtocol,
-    >,
-    /// EffectCraft brush-manifest apply protocol.
-    pub ec_brush_apply: std::sync::Arc<
-        dyn crate::contract_compositor_protocol::ICompositorEffectcraftBrushApplyProtocol,
-    >,
-}
-
-/// Borrowed drag/brush apply seams injected into the session drive.
-pub struct EffectcraftManifestApplySeams<'a> {
-    /// Drag-manifest apply capability seam.
-    pub drag_apply:
-        &'a dyn crate::contract_compositor_protocol::ICompositorEffectcraftDragApplyProtocol,
-    /// Brush-manifest apply capability seam.
-    pub brush_apply:
-        &'a dyn crate::contract_compositor_protocol::ICompositorEffectcraftBrushApplyProtocol,
-}
-
 /// Planned EffectCraft keyframe operation for the shared brush overlay layer.
 #[derive(Debug, Clone, PartialEq)]
 pub enum BrushKeyframeOp {
@@ -613,4 +562,33 @@ impl EffectcraftKeyframes {
         }
         Ok(parsed)
     }
+}
+
+/// Result of the PSD-import phase, including the layer metadata and
+/// canvas-space fit transform the later phases use.
+///
+/// Plain data VO (no contract types): the import-phase vocabulary shared by
+/// the session-drive capability and its tests (ARCH-S1-004 keeps DI bundles
+/// out of taxonomy; data VOs belong here).
+pub struct PsdImport {
+    /// EffectCraft composition id created for the import.
+    pub comp_id: u64,
+    /// Footage item ids registered for the PSD layers.
+    pub image_item_ids: Vec<u64>,
+    /// Imported layers in PSD order.
+    pub layers: Vec<ImportedPsdLayer>,
+    /// Canvas-fit scale applied to the imported composition.
+    pub fit_scale: f64,
+    /// Canvas-fit x offset.
+    pub offset_x: f64,
+    /// Canvas-fit y offset.
+    pub offset_y: f64,
+}
+
+/// One imported PSD layer's display name and optional blend mode.
+pub struct ImportedPsdLayer {
+    /// Display name reported by the import.
+    pub name: String,
+    /// Blend mode reported by the import, when the session provides one.
+    pub blend_mode: Option<String>,
 }

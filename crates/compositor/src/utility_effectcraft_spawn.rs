@@ -6,14 +6,7 @@
 
 use std::process::{Child, Command};
 
-/// The `effectcraft-cli` executable name.
-pub const EFFECTCRAFT_CLI: &str = "effectcraft-cli";
-
-/// User-facing message when `effectcraft-cli` is not on `PATH`.
-///
-/// Shared by every spawn site so the install hint can't drift.
-pub const EFFECTCRAFT_CLI_NOT_FOUND: &str =
-    "effectcraft-cli not found on PATH; install EffectCraft CLI or add it to PATH";
+pub use crate::taxonomy_compositor_constant::{EFFECTCRAFT_CLI, EFFECTCRAFT_CLI_NOT_FOUND};
 
 /// Spawn a configured EffectCraft command while preserving its arguments and
 /// standard streams. Callers choose the executable to support render test seams.

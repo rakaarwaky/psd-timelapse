@@ -75,6 +75,25 @@ impl CompositorAggregate for CompositorOrchestrator {
             CompositorOperationVO::GetStage => {
                 Ok(CompositorResponseVO::new(request.operation).with_stage(cap.stage()))
             }
+            CompositorOperationVO::RenderFrame => {
+                let ecproj_path = request.ecproj_path.as_ref().ok_or_else(|| {
+                    CompositorDomainError::Validation(
+                        "RENDER_FRAME requires ecproj_path, frame, and out_path".to_owned(),
+                    )
+                })?;
+                let frame = request.frame.ok_or_else(|| {
+                    CompositorDomainError::Validation(
+                        "RENDER_FRAME requires ecproj_path, frame, and out_path".to_owned(),
+                    )
+                })?;
+                let out_path = request.out_path.as_ref().ok_or_else(|| {
+                    CompositorDomainError::Validation(
+                        "RENDER_FRAME requires ecproj_path, frame, and out_path".to_owned(),
+                    )
+                })?;
+                let rendered = cap.render_frame(ecproj_path, frame, out_path)?;
+                Ok(CompositorResponseVO::new(request.operation).with_rendered_frame(rendered))
+            }
         }
     }
 }

@@ -131,7 +131,7 @@ mod s1_three_d_guard_warn {
             &|| Ok(()),
             &mask_reveal,
             &camera,
-            psd_compositor::taxonomy_compositor_vo::EffectcraftManifestApplySeams {
+            psd_compositor::contract_compositor_protocol::EffectcraftManifestApplySeams {
                 drag_apply: &psd_compositor::capabilities_compositor_effectcraft_drag_apply::CapabilitiesCompositorEffectcraftDragApply::new(),
                 brush_apply: &psd_compositor::capabilities_compositor_effectcraft_brush_apply::CapabilitiesCompositorEffectcraftBrushApply::new(),
             },

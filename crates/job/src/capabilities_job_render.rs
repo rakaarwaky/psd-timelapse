@@ -2,16 +2,22 @@
 //!
 //! Implements `IJobRenderProtocol` for the Job feature. Two render formats
 //! are supported: `mp4` (single H.264 file) and `png-sequence` (PNG frame
-//! sequence under `<work_dir>/frames/`).
+//! sequence under `<work_dir>/<job_id>/frames/`).
+//!
+//! Encoding contract (PRD, BE-S3-015): MP4 renders pass the canonical
+//! `PsdToMp4Config` CRF to `effectcraft-cli` via `--rate-control quality
+//! --video-quality <crf>`; the codec is selected by `--format h264`. The
+//! encoder speed preset is not exposed by `effectcraft-cli` 0.27.0, so the
+//! engine default applies (documented in `PsdToMp4Config`).
 
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use psd_compositor::taxonomy_compositor_constant::ECPROJ_FILE_NAME;
+use psd_shared::taxonomy_pipeline_state_vo::PsdToMp4Config;
 use signal_hook::SigId;
 
 use crate::contract_job_protocol::IJobRegistryProtocol;
@@ -21,6 +27,7 @@ use crate::taxonomy_job_vo::{
     JobConfigVO, JobErrorDetailVO, JobId, JobProgressVO, JobRunVO, JobStatusVO, OutputPathVO,
     RenderFormatVO,
 };
+use crate::utility_job_paths::{job_ecproj_path, job_frames_dir};
 use crate::utility_job_persistence as persistence;
 
 // ─── Block 1: Module Declaration ────────────────────────────────────────────
@@ -123,7 +130,9 @@ impl CapabilitiesJobRender {
             .parent()
             .filter(|p| !p.as_os_str().is_empty())
             .unwrap_or_else(|| Path::new("."));
-        let ecproj_path = work_dir.join(ECPROJ_FILE_NAME);
+        // Per-job scene identity so jobs sharing a work dir never render each
+        // other's .ecproj (BE-S3-003).
+        let ecproj_path = job_ecproj_path(work_dir, &job_id);
 
         if !ecproj_path.is_file() {
             return Err(JobError::invalid_operation(format!(
@@ -136,10 +145,11 @@ impl CapabilitiesJobRender {
         let stem = input_stem(Path::new(&run.input_path.0));
         let (out_arg, frames_dir): (PathBuf, Option<PathBuf>) =
             if render_format == RenderFormatVO::PngSequence {
-                let frames_dir = work_dir.join("frames");
+                let frames_dir = job_frames_dir(work_dir, &job_id);
                 (frames_dir.join(format!("{stem}.png")), Some(frames_dir))
             } else {
-                (work_dir.join(format!("{stem}.mp4")), None)
+                // MP4 output is the per-job path recorded at queue time.
+                (output_path.to_path_buf(), None)
             };
 
         let rendering_progress = JobProgressVO::new(
@@ -148,18 +158,21 @@ impl CapabilitiesJobRender {
             10,
             format!("rendering {} via effectcraft-cli", render_format.label()),
         );
-        if let Err(actual) = registry.try_transition_from_queued(&job_id, rendering_progress) {
-            return match actual {
-                None => Err(JobError::not_found(job_id.to_string())),
-                Some(status) => Err(JobError::invalid_operation(format!(
-                    "job '{job_id}' is in '{}' state; render_job requires a queued job",
-                    status.label()
-                ))),
-            };
-        }
-        if self.persist {
-            persistence::save_job_record(registry.get(&job_id));
-        }
+        // Claim the job: cross-process atomic claim on the persisted ledger when
+        // persistence is on (FR-JOB-005), otherwise the in-memory registry CAS.
+        let _claimed = if self.persist {
+            let claimed = persistence::claim_job_for_render(
+                &job_id,
+                rendering_progress,
+                std::process::id(),
+                &persistence::job_registry_path(),
+            )?;
+            registry.replace_record(claimed.clone());
+            claimed
+        } else {
+            registry.try_transition_from_queued(&job_id, rendering_progress)?
+        };
+        let started = Instant::now();
 
         // PNG sequences must be written under a dedicated frames directory;
         // create it before invoking the encoder (post-claim, so a failure
@@ -180,6 +193,7 @@ impl CapabilitiesJobRender {
             job_id,
             ecproj_path: &ecproj_path,
             out_arg: &out_arg,
+            frames_dir: frames_dir.as_deref(),
             render_format: &render_format,
             frame,
             executable,
@@ -188,15 +202,24 @@ impl CapabilitiesJobRender {
                 let completion_output = frames_dir
                     .as_ref()
                     .map(|dir| OutputPathVO(dir.to_string_lossy().into_owned()));
-                registry.update_progress(
+                let duration_s = started.elapsed().as_secs_f64();
+                let finished = registry.try_finish(
                     &job_id,
                     JobStatusVO::Completed,
                     JobProgressVO::new(job_id, "rendered", 100, "render complete"),
                     None,
                     completion_output,
+                    Some(duration_s),
                 );
+                if !finished {
+                    // Cancelled (or otherwise terminal) mid-render: never
+                    // resurrect it as Completed (BE-S3-001).
+                    return Err(JobError::domain(format!(
+                        "job '{job_id}' was cancelled before render completion"
+                    )));
+                }
                 if self.persist {
-                    persistence::save_job_record(registry.get(&job_id));
+                    log_persist_error(persistence::save_job_record(registry.get(&job_id)));
                 }
                 registry
                     .get(&job_id)
@@ -212,7 +235,8 @@ impl CapabilitiesJobRender {
     /// Record a `Failed` status and progress snapshot for the job.
     ///
     /// The last-known progress percent is preserved so a render interrupted
-    /// at ~65% is not reported back as 0% by `job status` (issue #677).
+    /// at ~65% is not reported back as 0% by `job status` (issue #677). A
+    /// terminal record (e.g. cancelled mid-render) is never overwritten.
     fn mark_failed(&self, registry: &dyn IJobRegistryProtocol, job_id: JobId, err: &JobError) {
         let err_msg = err.to_string();
         let last_percent = registry
@@ -220,15 +244,16 @@ impl CapabilitiesJobRender {
             .and_then(|run| run.progress)
             .map(|progress| progress.percent)
             .unwrap_or(0);
-        registry.update_progress(
+        let finished = registry.try_finish(
             &job_id,
             JobStatusVO::Failed,
             JobProgressVO::new(job_id, "failed", last_percent, &err_msg),
             Some(JobErrorDetailVO::new(err_msg)),
             None,
+            None,
         );
-        if self.persist {
-            persistence::save_job_record(registry.get(&job_id));
+        if finished && self.persist {
+            log_persist_error(persistence::save_job_record(registry.get(&job_id)));
         }
     }
 
@@ -237,6 +262,7 @@ impl CapabilitiesJobRender {
         let job_id = invocation.job_id;
         let ecproj_path = invocation.ecproj_path;
         let out_arg = invocation.out_arg;
+        let frames_dir = invocation.frames_dir;
         let render_format = invocation.render_format;
         let frame = invocation.frame;
         let executable = invocation.executable;
@@ -264,6 +290,16 @@ impl CapabilitiesJobRender {
                 .arg(n.to_string());
         }
         cmd.arg("--progress");
+        // PRD encode contract: carry the canonical CRF to the encoder for MP4.
+        // effectcraft-cli 0.27.0 maps `--rate-control quality --video-quality N`
+        // to the H.264 constant-rate-factor; the codec is `--format h264`.
+        if *render_format == RenderFormatVO::Mp4 {
+            let config = PsdToMp4Config::default();
+            cmd.arg("--rate-control")
+                .arg("quality")
+                .arg("--video-quality")
+                .arg(config.crf.to_string());
+        }
 
         let mut child = psd_compositor::utility_effectcraft_spawn::spawn_effectcraft(
             cmd.stdin(Stdio::null())
@@ -303,6 +339,14 @@ impl CapabilitiesJobRender {
                             eprintln!(
                                 "job {job_id}  stage=rendering  progress={pct}%  ({done}/{total} frames)"
                             );
+                            // Skip telemetry once the record is terminal (e.g.
+                            // cancelled): never resurrect it (BE-S3-001).
+                            let terminal = registry
+                                .get(&job_id)
+                                .is_some_and(|run| run.status.is_terminal());
+                            if terminal {
+                                continue;
+                            }
                             registry.update_progress(
                                 &job_id,
                                 JobStatusVO::Running,
@@ -318,8 +362,12 @@ impl CapabilitiesJobRender {
                                 None,
                                 None,
                             );
-                            if persist {
-                                persistence::save_job_record(registry.get(&job_id));
+                            // Throttle ledger writes to every 10% instead of
+                            // every percent tick (BE-S4-001).
+                            if persist && pct.is_multiple_of(10) {
+                                log_persist_error(persistence::save_job_record(
+                                    registry.get(&job_id),
+                                ));
                             }
                         }
                     } else if !line.trim().is_empty() {
@@ -329,13 +377,40 @@ impl CapabilitiesJobRender {
                 lines
             });
 
+            let mut last_disk_check = Instant::now();
             let wait_result = loop {
-                if interrupted.load(Ordering::SeqCst) {
-                    terminate_and_reap_child(&mut child);
-                    if out_arg.is_file() {
-                        let _ = std::fs::remove_file(out_arg);
+                // Cancel detection: in-memory registry (same-process TUI) plus
+                // a throttled poll of the persisted record (second CLI process).
+                let cancelled = registry
+                    .get(&job_id)
+                    .is_some_and(|run| run.status == JobStatusVO::Cancelled)
+                    || (persist && last_disk_check.elapsed() >= Duration::from_millis(500) && {
+                        last_disk_check = Instant::now();
+                        persistence::load_jobs_from_path(&persistence::job_registry_path())
+                            .iter()
+                            .any(|r| r.job_id == job_id && r.status == JobStatusVO::Cancelled)
+                    });
+                if interrupted.load(Ordering::SeqCst) || cancelled {
+                    if cancelled {
+                        // Mirror the persisted terminal record into the
+                        // in-memory registry so the failure/completion writes
+                        // below cannot overwrite Cancelled (BE-S3-001,
+                        // cross-process cancel).
+                        if let Some(record) =
+                            persistence::load_jobs_from_path(&persistence::job_registry_path())
+                                .into_iter()
+                                .find(|r| r.job_id == job_id && r.status.is_terminal())
+                        {
+                            registry.replace_record(record);
+                        }
                     }
-                    break Err(JobError::new("render interrupted by signal".to_owned()));
+                    terminate_and_reap_child(&mut child);
+                    remove_partial_output(out_arg, frames_dir);
+                    break Err(if cancelled {
+                        JobError::domain(format!("job '{job_id}' cancelled during render"))
+                    } else {
+                        JobError::new("render interrupted by signal".to_owned())
+                    });
                 }
                 match child.try_wait() {
                     Ok(Some(status)) => break Ok(status),
@@ -371,6 +446,27 @@ impl CapabilitiesJobRender {
     }
 }
 
+/// Log a persistence failure without aborting an in-flight encode; the
+/// orchestrator's own save propagates the error to the caller (BE-S2-001).
+fn log_persist_error(result: Result<(), JobError>) {
+    if let Err(err) = result {
+        tracing::error!("job render persistence failed: {err}");
+        eprintln!("job persistence warning: {err}");
+    }
+}
+
+/// Remove partial output (MP4 file or PNG frames dir) after cancel/interrupt.
+fn remove_partial_output(out_arg: &Path, frames_dir: Option<&Path>) {
+    if out_arg.is_file() {
+        let _ = std::fs::remove_file(out_arg);
+    }
+    if let Some(dir) = frames_dir
+        && dir.is_dir()
+    {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
 /// Terminate `child` cleanly (`SIGTERM` with a brief grace period on Unix,
 /// falling back to `SIGKILL`) and reap it so no orphan/zombie remains.
 fn terminate_and_reap_child(child: &mut std::process::Child) {
@@ -400,6 +496,7 @@ struct RenderInvocation<'a> {
     job_id: JobId,
     ecproj_path: &'a Path,
     out_arg: &'a Path,
+    frames_dir: Option<&'a Path>,
     render_format: &'a RenderFormatVO,
     frame: Option<u32>,
     executable: &'a str,

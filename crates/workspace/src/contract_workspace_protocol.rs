@@ -8,17 +8,19 @@ use std::path::Path;
 
 use psd_shared::taxonomy_common_vo::FilePath;
 
-use crate::taxonomy_workspace_vo::WorkspaceDomainError;
+use crate::taxonomy_workspace_error::WorkspaceDomainError;
 
 /// Protocol for keeping `.psd` files out of version control.
 pub trait IWorkspaceGitignoreProtocol: Send + Sync {
-    /// Ensure `.psd` is listed in the `.gitignore` at `workspace_root`.
+    /// Ensure the `.psd` and `*.psd` ignore entries exist in the `.gitignore`
+    /// at `workspace_root`.
     ///
-    /// Returns the path of the `.gitignore` file that was ensured.
+    /// Returns the `.gitignore` path plus whether anything changed on disk
+    /// (`false` when both entries were already present, SA-S1-002).
     fn ensure_psd_gitignored(
         &self,
         workspace_root: &Path,
-    ) -> Result<std::path::PathBuf, WorkspaceDomainError>;
+    ) -> Result<(std::path::PathBuf, bool), WorkspaceDomainError>;
 }
 
 /// Protocol for resolving the default workspace root when the request does not
@@ -30,11 +32,13 @@ pub trait IWorkspaceRootProtocol: Send + Sync {
 
 /// Protocol for linking the XDG data directory into the workspace.
 pub trait IWorkspacePsdProtocol: Send + Sync {
-    /// Create a symlink from the XDG data directory to the workspace root.
+    /// Create a symlink from the XDG data directory to the workspace root,
+    /// creating the data directory first so the link never dangles (SA-S4-004).
     ///
-    /// Returns the path of the created (or already-present) symlink.
+    /// Returns the symlink path plus whether it was newly created (`false`
+    /// when an entry already existed, SA-S1-002).
     fn link_xdg_data(
         &self,
         workspace_root: &Path,
-    ) -> Result<std::path::PathBuf, WorkspaceDomainError>;
+    ) -> Result<(std::path::PathBuf, bool), WorkspaceDomainError>;
 }

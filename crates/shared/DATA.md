@@ -12,7 +12,7 @@ This kernel manages the value objects, error envelopes, constants, and stateless
 |------|-------------|
 | pipeline_stage | Current stage of the render pipeline |
 | pipeline_progress | Percentage and frame count during render |
-| pipeline_config | Immutable render configuration (dimensions, crf, preset, codec) |
+| pipeline_config | Immutable render configuration (dimensions, crf, preset, codec, png_sequence) |
 | pipeline_error | Structured error envelope for domain and pipeline state failures |
 | job_state | Terminal state variants (completed/failed/cancelled) |
 
@@ -38,21 +38,18 @@ This kernel manages the value objects, error envelopes, constants, and stateless
 | manifest_path | Filesystem path where a render manifest is written |
 | xdg_paths | Linux XDG Base Directory specification paths |
 
-### DT-SHARED-004: Logging and request context vocabulary
+### DT-SHARED-004: Logging vocabulary
 
 | Type | Description |
 |------|-------------|
-| logging_constants | Logger identity, rotation limits, environment switches, and valid levels |
-| request_id_token | Correlation identifier token for request-scoped tracing |
+| logging_constants | Logger identity, rotation limits, and environment switches for log files and levels |
 
-### DT-SHARED-005: Auth, network, and output policy vocabulary
+### DT-SHARED-005: EffectCraft transport policy vocabulary
 
 | Type | Description |
 |------|-------------|
-| auth_constants | Bearer/CSRF environment switches, header names, and PBKDF2 parameters |
-| transport_constants | Loopback host lists, wildcard hosts, hosted profile switch, and output confinement override |
-| effectcraft_transport_config | EffectCraft transport selection vocabulary: `mcp-stdio` (default, plan `d77e51ff` PR8) \| `subprocess` (explicit selection or automatic fallback on connect/spawn failure) \| `bridge-tcp` \| `fake` (in-memory test transport, plan `d77e51ff` PR6/PR7) |
-| effectcraft_env_vars | EffectCraft environment switch names: `EFFECTCRAFT_TRANSPORT` (transport selection; overridden by `--effectcraft-transport` on `debug compositor`, invalid env warns and falls back to `McpStdio` while invalid CLI exits 1; `effectcraft_mcp` feature removed in PR8), `EFFECTCRAFT_BRIDGE_ADDR` (bridge TCP endpoint), `EFFECTCRAFT_CONTROL_TOKEN` (bridge auth token) |
+| effectcraft_transport_config | EffectCraft transport selection vocabulary: `mcp-stdio` (default) \| `fake` (in-memory test transport). `subprocess` and `bridge-tcp` were retired with the persistent MCP transport. |
+| effectcraft_env_vars | `EFFECTCRAFT_TRANSPORT` (transport selection; an invalid value warns and falls back to `mcp-stdio`). |
 
 ## Reference
 

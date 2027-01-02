@@ -12,16 +12,29 @@ pub fn no_color_requested() -> bool {
     std::env::var_os("NO_COLOR").is_some_and(|value| !value.is_empty())
 }
 
-/// EffectCraft transport from `EFFECTCRAFT_TRANSPORT`, falling back to the default.
+/// EffectCraft transport from `EFFECTCRAFT_TRANSPORT`, falling back to the
+/// default.
 ///
-/// An unrecognised value falls back to `mcp-stdio`, matching the CLI flag
-/// behaviour documented in `README.md`.
+/// An unrecognised non-empty value prints a warning naming the value and the
+/// `mcp-stdio` fallback on stderr (SA-S5-006); an empty or unset variable
+/// selects the default silently. This differs from the CLI flag behaviour:
+/// an invalid `--effectcraft-transport` value exits 1.
 #[must_use]
 pub fn transport_from_env() -> EffectcraftTransportConfig {
-    std::env::var("EFFECTCRAFT_TRANSPORT")
-        .ok()
-        .and_then(|raw| EffectcraftTransportConfig::parse_cli_value(&raw, false).ok())
-        .unwrap_or_default()
+    match std::env::var("EFFECTCRAFT_TRANSPORT") {
+        Ok(raw) if !raw.trim().is_empty() => {
+            match EffectcraftTransportConfig::parse_cli_value(&raw, false) {
+                Ok(config) => config,
+                Err(_err) => {
+                    eprintln!(
+                        "warning: invalid EFFECTCRAFT_TRANSPORT value {raw:?}; falling back to mcp-stdio"
+                    );
+                    EffectcraftTransportConfig::default()
+                }
+            }
+        }
+        _ => EffectcraftTransportConfig::default(),
+    }
 }
 
 /// Workspace root: the process working directory, or `.` when it is unavailable.

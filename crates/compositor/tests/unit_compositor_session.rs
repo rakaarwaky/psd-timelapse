@@ -55,7 +55,9 @@ fn effectcraft_cli_on_path() -> bool {
 
 #[test]
 fn connect_resolves_mcp_stdio_transport() {
-    let mut session = EffectcraftSession::default();
+    let mut session = EffectcraftSession::new(Box::new(
+        psd_compositor::capabilities_compositor_effectcraft_mcp_transport::McpStdioTransport::new(),
+    ));
     if !effectcraft_cli_on_path() {
         // effectcraft-cli not on PATH: McpStdio spawn must fail cleanly
         // with a Spawn error mapped to Io, not panic or hang.
@@ -416,7 +418,9 @@ fn mcp_stdio_exec_batch_info_round_trip() {
         eprintln!("effectcraft-cli not on PATH; skipping McpStdio round-trip");
         return;
     }
-    let mut session = EffectcraftSession::default();
+    let mut session = EffectcraftSession::new(Box::new(
+        psd_compositor::capabilities_compositor_effectcraft_mcp_transport::McpStdioTransport::new(),
+    ));
     session
         .connect(EffectcraftTransportConfig::McpStdio)
         .expect("McpStdio spawn");
@@ -476,7 +480,9 @@ fn mcp_stdio_spawn_path_exercised() {
         eprintln!("effectcraft-cli not on PATH; cannot exercise spawn path");
         return;
     }
-    let mut session = EffectcraftSession::default();
+    let mut session = EffectcraftSession::new(Box::new(
+        psd_compositor::capabilities_compositor_effectcraft_mcp_transport::McpStdioTransport::new(),
+    ));
     assert!(
         session
             .connect(EffectcraftTransportConfig::McpStdio)
@@ -748,7 +754,7 @@ fn drive_persistent_session_enables_3d_switches_for_camera_manifest_three_d_laye
             &|| Ok(()),
             &mask_reveal,
             &camera,
-            psd_compositor::taxonomy_compositor_vo::EffectcraftManifestApplySeams {
+            psd_compositor::contract_compositor_protocol::EffectcraftManifestApplySeams {
                 drag_apply: &psd_compositor::capabilities_compositor_effectcraft_drag_apply::CapabilitiesCompositorEffectcraftDragApply::new(),
                 brush_apply: &psd_compositor::capabilities_compositor_effectcraft_brush_apply::CapabilitiesCompositorEffectcraftBrushApply::new(),
             },
@@ -872,7 +878,7 @@ fn drive_persistent_session_resolves_brush_capsule_shape_name_in_three_d_layers(
             &|| Ok(()),
             &mask_reveal,
             &camera,
-            psd_compositor::taxonomy_compositor_vo::EffectcraftManifestApplySeams {
+            psd_compositor::contract_compositor_protocol::EffectcraftManifestApplySeams {
                 drag_apply: &psd_compositor::capabilities_compositor_effectcraft_drag_apply::CapabilitiesCompositorEffectcraftDragApply::new(),
                 brush_apply: &psd_compositor::capabilities_compositor_effectcraft_brush_apply::CapabilitiesCompositorEffectcraftBrushApply::new(),
             },
@@ -1015,7 +1021,7 @@ fn drive_persistent_session_applies_blend_modes_by_imported_layer_position() {
             &|| Ok(()),
             &mask_reveal,
             &camera,
-            psd_compositor::taxonomy_compositor_vo::EffectcraftManifestApplySeams {
+            psd_compositor::contract_compositor_protocol::EffectcraftManifestApplySeams {
                 drag_apply: &psd_compositor::capabilities_compositor_effectcraft_drag_apply::CapabilitiesCompositorEffectcraftDragApply::new(),
                 brush_apply: &psd_compositor::capabilities_compositor_effectcraft_brush_apply::CapabilitiesCompositorEffectcraftBrushApply::new(),
             },

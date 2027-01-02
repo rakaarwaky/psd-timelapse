@@ -23,7 +23,7 @@ impl IJobStatusProtocol for CapabilitiesJobStatus {
     ) -> Result<JobProgressVO, JobError> {
         let run = registry
             .get(&job_id)
-            .ok_or_else(|| JobError::new(format!("no job found for id '{job_id}'")))?;
+            .ok_or_else(|| JobError::not_found(job_id.to_string()))?;
 
         // Use the stored progress snapshot if available, keeping `stage` aligned
         // with terminal/non-running statuses so `job status` never reports a

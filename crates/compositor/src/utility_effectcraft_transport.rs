@@ -1,8 +1,9 @@
 //! EffectCraft transport utility helpers (MCP stdio framing).
 //!
-//! Pure/stateless helpers extracted from `capabilities_compositor_effectcraft_session.rs`
-//! to keep session implementation files below the AES301 size threshold and to
-//! allow direct unit testing of MCP payload parsing and spawn arguments.
+//! Pure/stateless helpers only (AES404): spawn arguments, request framing,
+//! and payload parsing. The stateful `McpStdioTransport` (child process,
+//! pipes, read deadline) lives in the session capability file
+//! (`capabilities_compositor_effectcraft_session.rs`, ARCH-S1-003).
 
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use serde_json::{Value, json};
