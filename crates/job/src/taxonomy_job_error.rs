@@ -29,6 +29,10 @@ pub enum JobError {
     /// Terminal-state violation (e.g. cancelling a completed job).
     #[error("job '{0}' is in terminal state '{1}'")]
     TerminalState(ErrorMessage, ErrorMessage),
+
+    /// Another job is already running; sequential execution forbids a second claim.
+    #[error("job queue busy: {0}")]
+    QueueBusy(ErrorMessage),
 }
 
 impl JobError {
@@ -45,12 +49,12 @@ impl JobError {
     }
 
     /// Construct an error for a job not found by id.
+    ///
+    /// Stores the bare id; the `Display` template supplies the sentence so the
+    /// message is not double-wrapped (SA-S3-004).
     #[must_use]
     pub fn not_found(job_id: impl Into<String>) -> Self {
-        Self::NotFound(ErrorMessage::new(format!(
-            "job '{}' not found",
-            job_id.into()
-        )))
+        Self::NotFound(ErrorMessage::new(job_id.into()))
     }
 
     /// Construct an error for an invalid operation.
@@ -60,12 +64,21 @@ impl JobError {
     }
 
     /// Construct an error for a terminal-state violation.
+    ///
+    /// Stores the bare id and status label; the `Display` template supplies the
+    /// sentence (SA-S3-004).
     #[must_use]
     pub fn terminal_state(job_id: impl Into<String>, status: impl Into<String>) -> Self {
         Self::TerminalState(
-            ErrorMessage::new(format!("job '{}'", job_id.into())),
-            ErrorMessage::new(format!("is in terminal state '{}'", status.into())),
+            ErrorMessage::new(job_id.into()),
+            ErrorMessage::new(status.into()),
         )
+    }
+
+    /// Construct an error for a rejected render claim because another job is running.
+    #[must_use]
+    pub fn queue_busy(message: impl Into<String>) -> Self {
+        Self::QueueBusy(ErrorMessage::new(message.into()))
     }
 
     /// Stable numeric id. Callers branch on this, never on the message.
@@ -77,6 +90,7 @@ impl JobError {
             Self::NotFound(_) => 5001,
             Self::InvalidOperation(_) => 5002,
             Self::TerminalState(_, _) => 5003,
+            Self::QueueBusy(_) => 5004,
         }
     }
 
@@ -88,6 +102,7 @@ impl JobError {
             Self::NotFound(_) => "JOB_NOT_FOUND",
             Self::InvalidOperation(_) => "JOB_INVALID_OPERATION",
             Self::TerminalState(_, _) => "JOB_TERMINAL_STATE",
+            Self::QueueBusy(_) => "JOB_QUEUE_BUSY",
         }
     }
 

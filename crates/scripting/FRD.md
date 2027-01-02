@@ -125,7 +125,7 @@ The former Python implementation and external parity baseline are no longer avai
 | Method | `calculate_duration` |
 | Input | Animation type (`RevealStyleVO`). |
 | Output | Start frame, duration, clip duration, and visible range. |
-| Error | Return `ScriptingError::TimelineCalculation` if timing cannot be calculated. |
+| Error | None in current implementation (`build_timeline` is total over its inputs); invalid request operands surface as `ScriptingError::InvalidRequest`. |
 | Event | None |
 
 #### Test

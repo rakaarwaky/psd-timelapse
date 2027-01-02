@@ -20,6 +20,8 @@ pub struct CompositorResponseVO {
     pub active: bool,
     /// Current pipeline stage.
     pub stage: PipelineStage,
+    /// Output PNG path for `RenderFrame`.
+    pub rendered_frame: Option<std::path::PathBuf>,
 }
 
 impl CompositorResponseVO {
@@ -31,6 +33,7 @@ impl CompositorResponseVO {
             scene: None,
             active: false,
             stage: PipelineStage::Idle,
+            rendered_frame: None,
         }
     }
 
@@ -55,11 +58,24 @@ impl CompositorResponseVO {
         self
     }
 
+    /// Attach the rendered frame output path (`RenderFrame`).
+    #[must_use]
+    pub fn with_rendered_frame(mut self, path: std::path::PathBuf) -> Self {
+        self.rendered_frame = Some(path);
+        self
+    }
+
     /// Extract the prepared scene. Returns `None` when a different verb was
     /// served, so callers keep the `Option` shape the envelope carries.
     #[must_use]
     pub fn into_scene(self) -> Option<CompositedSceneVO> {
         self.scene
+    }
+
+    /// Extract the rendered frame path (`RenderFrame`); `None` for other verbs.
+    #[must_use]
+    pub fn into_rendered_frame(self) -> Option<std::path::PathBuf> {
+        self.rendered_frame
     }
 
     /// Extract the pipeline stage. `GetStage` callers read this directly;

@@ -1,9 +1,10 @@
-//! L2 Compositor feature member for `psd-timelapse`.
+//! L3 Compositor feature member for `psd-timelapse`.
 //!
 //! Exposes the EffectCraft capability seam for the System job pipeline: create
 //! an `.ecproj` composition, import PSD layers, apply timeline/keyframe/camera
 //! edits, and hand the saved project to the renderer. Capabilities drive
-//! `effectcraft-cli` (v0.26.0) over the configured transport.
+//! `effectcraft-cli` (v0.27.0, pinned in `scripts/ci.sh`) over the configured
+//! transport.
 
 #![forbid(unsafe_code)]
 

@@ -101,6 +101,24 @@ impl From<serde_json::Error> for CompositorDomainError {
     }
 }
 
+/// Map transport failures to the compositor domain error at the protocol
+/// boundary. `Spawn`/`Io` become `Io`; everything else becomes `Validation`.
+impl From<EffectcraftError> for CompositorDomainError {
+    fn from(e: EffectcraftError) -> Self {
+        match e {
+            EffectcraftError::Spawn(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                CompositorDomainError::Io(
+                    crate::taxonomy_compositor_constant::EFFECTCRAFT_CLI_NOT_FOUND.to_owned(),
+                )
+            }
+            EffectcraftError::Spawn(err) | EffectcraftError::Io(err) => {
+                CompositorDomainError::Io(err.to_string())
+            }
+            other => CompositorDomainError::Validation(other.to_string()),
+        }
+    }
+}
+
 /// Effect type unifying McpStdio and test-transport failures.
 ///
 /// Carries infrastructure payloads (`io::Error`, `serde_json::Error`,

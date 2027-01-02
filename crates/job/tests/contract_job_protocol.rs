@@ -20,6 +20,7 @@ fn contract_run_protocol_rejects_non_run_operation() {
         job_id: None,
         render_format: None,
         frame: None,
+        transport: None,
     };
     let err = run_cap.run_job(&registry, &request, &config).unwrap_err();
     assert!(
@@ -81,7 +82,9 @@ fn contract_status_protocol_reports_not_found_for_unknown_id() {
     let registry = JobRegistry::new();
     let job_id = psd_job::taxonomy_job_vo::JobId::generate();
     let err = status_cap.status(&registry, job_id).unwrap_err();
-    assert!(err.to_string().contains("no job found"));
+    // Stable codes, not messages (SA-S3-003).
+    assert_eq!(err.error_id(), 5001);
+    assert_eq!(err.error_code(), "JOB_NOT_FOUND");
 }
 
 #[test]
@@ -90,7 +93,8 @@ fn contract_cancel_protocol_rejects_unknown_job() {
     let registry = JobRegistry::new();
     let job_id = psd_job::taxonomy_job_vo::JobId::generate();
     let err = cancel_cap.cancel_job(&registry, job_id).unwrap_err();
-    assert!(err.to_string().contains("no job found"));
+    assert_eq!(err.error_id(), 5001);
+    assert_eq!(err.error_code(), "JOB_NOT_FOUND");
 }
 
 #[test]
@@ -112,5 +116,18 @@ fn contract_cancel_protocol_rejects_terminal_state() {
 
     let cancel_cap = CapabilitiesJobCancel::new();
     let err = cancel_cap.cancel_job(&registry, run.job_id).unwrap_err();
-    assert!(err.to_string().contains("cannot be cancelled"));
+    assert_eq!(err.error_id(), 5003);
+    assert_eq!(err.error_code(), "JOB_TERMINAL_STATE");
+}
+
+#[test]
+fn contract_job_error_display_is_not_double_wrapped() {
+    // SA-S3-004: constructors store bare operands; Display supplies the sentence.
+    let err = psd_job::JobError::not_found("abc");
+    assert_eq!(err.to_string(), "job 'abc' not found");
+    let err = psd_job::JobError::terminal_state("abc", "completed");
+    assert_eq!(
+        err.to_string(),
+        "job 'abc' is in terminal state 'completed'"
+    );
 }
