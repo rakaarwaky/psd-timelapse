@@ -126,7 +126,7 @@ fn next_step_hint(status: JobStatusVO) -> &'static str {
         JobStatusVO::Queued => "Next: press r to render this job (choose mp4 or png-sequence).",
         JobStatusVO::Running => "Rendering — progress refreshes every 2 s; press c to cancel.",
         JobStatusVO::Completed => "Done — open the Output path above to view the result.",
-        JobStatusVO::Failed => "Failed — press s to refresh, then n to queue a new run.",
-        JobStatusVO::Cancelled => "Cancelled — press n to queue a new run.",
+        JobStatusVO::Failed => "Failed — press r to retry this job.",
+        JobStatusVO::Cancelled => "Cancelled — press r to retry this job.",
     }
 }

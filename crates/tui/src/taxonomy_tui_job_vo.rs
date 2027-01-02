@@ -50,10 +50,13 @@ impl TuiJobRow {
             .collect()
     }
 
-    /// True when `job render` can accept this job (only queued jobs can).
+    /// True when `job render` can accept this job (queued, failed, or cancelled jobs can).
     #[must_use]
     pub const fn is_renderable(&self) -> bool {
-        matches!(self.status, JobStatusVO::Queued)
+        matches!(
+            self.status,
+            JobStatusVO::Queued | JobStatusVO::Failed | JobStatusVO::Cancelled
+        )
     }
 
     /// True when `job cancel` can accept this job (queued or running).

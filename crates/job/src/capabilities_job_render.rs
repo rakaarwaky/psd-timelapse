@@ -109,9 +109,12 @@ impl CapabilitiesJobRender {
             .get(&job_id)
             .ok_or_else(|| JobError::not_found(job_id.to_string()))?;
 
-        if run.status != JobStatusVO::Queued {
+        if !matches!(
+            run.status,
+            JobStatusVO::Queued | JobStatusVO::Failed | JobStatusVO::Cancelled
+        ) {
             return Err(JobError::invalid_operation(format!(
-                "job '{job_id}' is in '{}' state; render_job requires a queued job",
+                "job '{job_id}' is in '{}' state; render_job requires a queued, failed, or cancelled job",
                 run.status.label()
             )));
         }
@@ -136,10 +139,40 @@ impl CapabilitiesJobRender {
 
         if !ecproj_path.is_file() {
             return Err(JobError::invalid_operation(format!(
-                "input .ecproj not found: {} (it is auto-generated when missing; if it could not be generated, run `psd-timelapse debug compositor <input.psd>` to produce one, or verify `effectcraft-cli` is on PATH)",
+                "input .ecproj not found: {} (retry requires the existing project; restore it or create a new job)",
                 ecproj_path.display(),
             )));
         }
+
+        // Hold a process-wide advisory lock until the encoder is reaped. A
+        // cancelled record can become visible before its encoder exits.
+        let lock_path = if self.persist {
+            let path = persistence::job_registry_path().with_file_name("active-render.lock");
+            if let Some(dir) = path.parent() {
+                std::fs::create_dir_all(dir).map_err(|err| {
+                    JobError::domain(format!("cannot create render lock directory: {err}"))
+                })?;
+            }
+            path
+        } else {
+            std::env::temp_dir().join(format!(
+                "psd-timelapse-render-{}-{:p}.lock",
+                std::process::id(),
+                registry as *const dyn IJobRegistryProtocol as *const ()
+            ))
+        };
+        let render_lock = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(&lock_path)
+            .map_err(|err| JobError::domain(format!("cannot open render lock: {err}")))?;
+        render_lock.try_lock().map_err(|err| {
+            JobError::queue_busy(format!(
+                "an active render is still running; cannot render job '{job_id}': {err}"
+            ))
+        })?;
 
         // Resolve the effective `--out` argument and the path to report back.
         let stem = input_stem(Path::new(&run.input_path.0));
@@ -160,6 +193,14 @@ impl CapabilitiesJobRender {
         );
         // Claim the job: cross-process atomic claim on the persisted ledger when
         // persistence is on (FR-JOB-005), otherwise the in-memory registry CAS.
+        let control = if self.persist {
+            Some(persistence::lock_job_control()?)
+        } else {
+            None
+        };
+        if self.persist {
+            registry.refresh()?;
+        }
         let _claimed = if self.persist {
             let claimed = persistence::claim_job_for_render(
                 &job_id,
@@ -172,13 +213,21 @@ impl CapabilitiesJobRender {
         } else {
             registry.try_transition_from_queued(&job_id, rendering_progress)?
         };
+        drop(control);
         let started = Instant::now();
 
         // PNG sequences must be written under a dedicated frames directory;
         // create it before invoking the encoder (post-claim, so a failure
         // is recorded as `Failed`, not silently retried).
         if let Some(frames_dir) = &frames_dir
-            && let Err(err) = std::fs::create_dir_all(frames_dir)
+            && let Err(err) = (|| {
+                if matches!(run.status, JobStatusVO::Failed | JobStatusVO::Cancelled)
+                    && frames_dir.exists()
+                {
+                    std::fs::remove_dir_all(frames_dir)?;
+                }
+                std::fs::create_dir_all(frames_dir)
+            })()
         {
             let job_err = JobError::new(format!(
                 "failed to create frames directory {}: {err}",
@@ -199,6 +248,14 @@ impl CapabilitiesJobRender {
             executable,
         }) {
             Ok(()) => {
+                let _control = if self.persist {
+                    Some(persistence::lock_job_control()?)
+                } else {
+                    None
+                };
+                if self.persist {
+                    registry.refresh()?;
+                }
                 let completion_output = frames_dir
                     .as_ref()
                     .map(|dir| OutputPathVO(dir.to_string_lossy().into_owned()));
@@ -219,7 +276,7 @@ impl CapabilitiesJobRender {
                     )));
                 }
                 if self.persist {
-                    log_persist_error(persistence::save_job_record(registry.get(&job_id)));
+                    persistence::save_job_record(registry.get(&job_id))?;
                 }
                 registry
                     .get(&job_id)
@@ -238,12 +295,35 @@ impl CapabilitiesJobRender {
     /// at ~65% is not reported back as 0% by `job status` (issue #677). A
     /// terminal record (e.g. cancelled mid-render) is never overwritten.
     fn mark_failed(&self, registry: &dyn IJobRegistryProtocol, job_id: JobId, err: &JobError) {
+        let _control = if self.persist {
+            match persistence::lock_job_control() {
+                Ok(lock) => Some(lock),
+                Err(err) => {
+                    tracing::error!("cannot lock job control: {err}");
+                    return;
+                }
+            }
+        } else {
+            None
+        };
+        let local_percent = registry
+            .get(&job_id)
+            .and_then(|run| run.progress)
+            .map(|p| p.percent)
+            .unwrap_or(0);
+        if self.persist
+            && let Err(err) = registry.refresh()
+        {
+            tracing::error!("cannot refresh job state: {err}");
+            return;
+        }
         let err_msg = err.to_string();
         let last_percent = registry
             .get(&job_id)
             .and_then(|run| run.progress)
             .map(|progress| progress.percent)
-            .unwrap_or(0);
+            .unwrap_or(0)
+            .max(local_percent);
         let finished = registry.try_finish(
             &job_id,
             JobStatusVO::Failed,
@@ -339,6 +419,16 @@ impl CapabilitiesJobRender {
                             eprintln!(
                                 "job {job_id}  stage=rendering  progress={pct}%  ({done}/{total} frames)"
                             );
+                            let _control = if persist {
+                                match persistence::lock_job_control() {
+                                    Ok(lock) => Some(lock),
+                                    Err(err) => { tracing::error!("cannot lock job control: {err}"); continue; }
+                                }
+                            } else { None };
+                            if persist && let Err(err) = registry.refresh() {
+                                tracing::error!("cannot refresh job state: {err}");
+                                continue;
+                            }
                             // Skip telemetry once the record is terminal (e.g.
                             // cancelled): never resurrect it (BE-S3-001).
                             let terminal = registry
