@@ -407,6 +407,24 @@ fn intents_report_whether_they_start_a_worker() {
         }
         .starts_worker()
     );
+    assert!(
+        TuiIntent::NewJob {
+            input: "a.psd".to_string()
+        }
+        .starts_worker()
+    );
     assert!(!TuiIntent::RefreshJobs.starts_worker());
     assert!(!TuiIntent::None.has_effect());
+}
+
+#[test]
+fn new_job_is_refused_while_worker_is_busy() {
+    let mut state = InteractiveTuiState::default();
+    state.busy = TuiBusy::Preparing;
+    assert_eq!(
+        handle_key(&mut state, press(KeyCode::Char('n'))),
+        TuiIntent::None
+    );
+    assert_eq!(state.overlay, TuiOverlay::None);
+    assert_eq!(state.toast.kind, TuiToastKind::Error);
 }

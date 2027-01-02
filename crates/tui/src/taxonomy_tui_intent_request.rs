@@ -46,7 +46,10 @@ impl TuiIntent {
     /// True when executing this intent starts background work.
     #[must_use]
     pub const fn starts_worker(&self) -> bool {
-        matches!(self, Self::RenderJob { .. } | Self::RunPipeline { .. })
+        matches!(
+            self,
+            Self::NewJob { .. } | Self::RenderJob { .. } | Self::RunPipeline { .. }
+        )
     }
 
     /// True when executing this intent contacts at least one aggregate.

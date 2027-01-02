@@ -18,8 +18,8 @@ use crate::surface_workspace_action::run_workspace_init;
 use crate::taxonomy_tui_busy_vo::TuiBusy;
 use crate::taxonomy_tui_intent_request::TuiIntent;
 use crate::taxonomy_tui_job_vo::TuiJobRow;
-use crate::taxonomy_tui_outcome_vo::TuiStepOutcomeVO;
-use crate::taxonomy_tui_overlay_vo::{NewJobOverlay, TuiOverlay};
+use crate::taxonomy_tui_outcome_vo::{TuiDetailVO, TuiStepOutcomeVO};
+use crate::taxonomy_tui_overlay_vo::TuiOverlay;
 use crate::taxonomy_tui_report_event::TuiWorkerReport;
 use crate::taxonomy_tui_state_vo::InteractiveTuiState;
 use crate::taxonomy_tui_toast_vo::TuiToast;
@@ -45,7 +45,7 @@ pub fn execute_intent(
             start_render(state, job_id, format, dependencies, sender);
         }
         TuiIntent::CancelJob { job_id } => cancel_job(state, job_id, dependencies),
-        TuiIntent::NewJob { input } => submit_new_job(state, &input, dependencies),
+        TuiIntent::NewJob { input } => submit_new_job(state, &input, dependencies, sender),
         TuiIntent::RunPipeline { psd_path } => {
             start_pipeline(state, psd_path, dependencies, sender);
         }
@@ -93,37 +93,41 @@ pub fn poll_selected_status(
     }
 }
 
-/// Queue the job; the orchestrator validates the PSD at queue time (the same
-/// check `job run` performs) and surfaces the error through the dialog.
+/// Prepare a job on a worker so the event loop stays responsive.
 fn submit_new_job(
     state: &mut InteractiveTuiState,
     input: &str,
     dependencies: &TuiDependencyAggregate,
+    sender: &Sender<TuiWorkerReport>,
 ) {
-    match dependencies.job().execute(JobRequestVO::run(input)) {
-        Ok(JobResponseVO::RunCreated(run)) => {
-            state.overlay = TuiOverlay::None;
-            refresh_jobs(state, dependencies);
-            if let Some(index) = state.jobs.iter().position(|row| row.job_id == run.job_id) {
-                state.selected = index;
-            }
-            state.toast = TuiToast::success(format!(
-                "job {} queued — press r to render it",
-                short_job_id(&run.job_id)
-            ));
-        }
-        Ok(_) => reopen_new_job_with_error(
-            state,
-            input,
-            "unexpected response when queueing a job".to_string(),
-        ),
-        Err(err) => reopen_new_job_with_error(state, input, format!("job run failed: {err}")),
+    if !state.busy.is_idle() {
+        state.toast = TuiToast::error("busy — wait for the running operation to finish");
+        return;
     }
-}
-
-/// Put the New job dialog back on screen with the typed path and the error.
-fn reopen_new_job_with_error(state: &mut InteractiveTuiState, input: &str, message: String) {
-    state.overlay = TuiOverlay::NewJob(NewJobOverlay::with_error(input, message));
+    state.overlay = TuiOverlay::None;
+    state.busy = TuiBusy::Preparing;
+    state.toast = TuiToast::info("preparing job scene …");
+    let input = input.to_owned();
+    let transport = state.transport;
+    let dependencies = dependencies.clone();
+    let sender = sender.clone();
+    std::thread::spawn(move || {
+        let result = match dependencies
+            .job()
+            .execute(JobRequestVO::run(&input).with_transport(Some(transport)))
+        {
+            Ok(JobResponseVO::RunCreated(run)) => Ok(run.job_id),
+            Ok(_) => Err(TuiDetailVO::new("unexpected response when preparing a job")),
+            Err(err) => Err(TuiDetailVO::new(err.to_string())),
+        };
+        send_report(
+            &sender,
+            TuiWorkerReport::JobPrepared {
+                input: TuiDetailVO::new(input),
+                result,
+            },
+        );
+    });
 }
 
 /// Cancel a job through the `job cancel` verb, then refresh the list.

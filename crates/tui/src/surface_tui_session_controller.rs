@@ -127,9 +127,20 @@ fn drain_worker_reports(
 ) {
     while let Ok(report) = receiver.try_recv() {
         let closes_worker = report.closes_worker();
+        let prepared_job = match &report {
+            TuiWorkerReport::JobPrepared {
+                result: Ok(job_id), ..
+            } => Some(*job_id),
+            _ => None,
+        };
         apply_worker_report(state, report);
         if closes_worker {
             refresh_jobs(state, dependencies);
+            if let Some(job_id) = prepared_job
+                && let Some(index) = state.jobs.iter().position(|row| row.job_id == job_id)
+            {
+                state.selected = index;
+            }
         }
     }
 }

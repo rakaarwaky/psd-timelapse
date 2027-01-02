@@ -19,6 +19,8 @@ pub enum TuiBusy {
         /// Short handle shown next to the spinner.
         short_id: String,
     },
+    /// Preparing a new job scene.
+    Preparing,
     /// A pipeline worker is running the three debug stages.
     Pipeline,
 }
@@ -36,6 +38,7 @@ impl TuiBusy {
         match self {
             TuiBusy::Idle => None,
             TuiBusy::Rendering { short_id, .. } => Some(format!("rendering {short_id}")),
+            TuiBusy::Preparing => Some("preparing job".to_string()),
             TuiBusy::Pipeline => Some("running pipeline stages".to_string()),
         }
     }

@@ -18,6 +18,26 @@ use crate::utility_tui_display_format::short_job_id;
 /// Fold one worker report into the state: busy marker, stage rows, toast.
 pub fn apply_worker_report(state: &mut InteractiveTuiState, report: TuiWorkerReport) {
     match report {
+        TuiWorkerReport::JobPrepared { input, result } => {
+            state.busy = TuiBusy::Idle;
+            match result {
+                Ok(job_id) => {
+                    state.toast = TuiToast::success(format!(
+                        "job {} prepared and queued — press r to render",
+                        short_job_id(&job_id)
+                    ));
+                }
+                Err(error) => {
+                    state.overlay = crate::taxonomy_tui_overlay_vo::TuiOverlay::NewJob(
+                        crate::taxonomy_tui_overlay_vo::NewJobOverlay::with_error(
+                            input.value(),
+                            format!("job run failed: {error}"),
+                        ),
+                    );
+                    state.toast = TuiToast::error("job preparation failed");
+                }
+            }
+        }
         TuiWorkerReport::RenderFinished { job_id, outcome } => {
             state.busy = TuiBusy::Idle;
             state.toast = match outcome {

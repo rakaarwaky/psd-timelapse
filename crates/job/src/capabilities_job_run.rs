@@ -4,7 +4,6 @@
 
 use std::path::Path;
 
-use crate::contract_job_protocol::IJobRegistryProtocol;
 use crate::contract_job_protocol::IJobRunProtocol;
 use crate::taxonomy_job_error::JobError;
 use crate::taxonomy_job_request::JobRequestVO;
@@ -24,9 +23,8 @@ impl IJobRunProtocol for CapabilitiesJobRun {
     /// Returns the record for the newly queued job. Errors if the request
     /// operation is not `Run` or if `input_path` is missing, not an existing file,
     /// or does not have a `.psd` extension.
-    fn run_job(
+    fn create_job(
         &self,
-        registry: &dyn IJobRegistryProtocol,
         request: &JobRequestVO,
         config: &JobConfigVO,
     ) -> Result<JobRunVO, JobError> {
@@ -97,7 +95,6 @@ impl IJobRunProtocol for CapabilitiesJobRun {
             &output_path,
             progress,
         );
-        registry.insert(run.clone());
         Ok(run)
     }
 }

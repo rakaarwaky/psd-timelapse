@@ -1158,3 +1158,65 @@ fn job_run_accepts_valid_psd() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("queued"), "stdout: {stdout}");
 }
+
+#[test]
+fn job_run_prepares_ecproj_in_xdg_without_rendering() {
+    let tmp = TempTestDir::new("run-prepares-scene");
+    let fixture =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/fixture-simple.psd");
+    let xdg = tmp.path().join("xdg");
+    let output = Command::new(bin())
+        .current_dir(tmp.path())
+        .env("XDG_DATA_HOME", &xdg)
+        .env("EFFECTCRAFT_TRANSPORT", "fake")
+        .args(["job", "run", &fixture.to_string_lossy()])
+        .output()
+        .expect("run");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let scene = stdout
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("scene:  "))
+        .expect("scene output");
+    let scene = std::path::Path::new(scene);
+    assert!(scene.starts_with(&xdg), "{}", scene.display());
+    assert!(scene.is_file(), "{}", scene.display());
+    assert!(!tmp.path().join(".debug").exists());
+    let mp4 = stdout
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("output: "))
+        .expect("output path");
+    assert!(!std::path::Path::new(mp4).exists());
+}
+
+#[test]
+fn job_run_reports_preparation_failure() {
+    let tmp = TempTestDir::new("run-preparation-fails");
+    let fixture =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/fixture-simple.psd");
+    let output = Command::new(bin())
+        .current_dir(tmp.path())
+        .env("XDG_DATA_HOME", tmp.path().join("xdg"))
+        .env("EFFECTCRAFT_TRANSPORT", "mcp-stdio")
+        .env("PATH", tmp.path())
+        .args(["job", "run", &fixture.to_string_lossy()])
+        .output()
+        .expect("run");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        !output.status.success(),
+        "preparation unexpectedly succeeded"
+    );
+    assert!(stderr.contains("preparation failed"), "{stderr}");
+    assert!(!String::from_utf8_lossy(&output.stdout).contains("queued"));
+    let list = Command::new(bin())
+        .env("XDG_DATA_HOME", tmp.path().join("xdg"))
+        .args(["job", "list"])
+        .output()
+        .expect("list");
+    assert!(String::from_utf8_lossy(&list.stdout).contains("failed"));
+}
