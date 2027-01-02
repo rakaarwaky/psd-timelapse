@@ -364,7 +364,7 @@ impl CapabilitiesJobRender {
                             );
                             // Throttle ledger writes to every 10% instead of
                             // every percent tick (BE-S4-001).
-                            if persist && pct % 10 == 0 {
+                            if persist && pct.is_multiple_of(10) {
                                 log_persist_error(persistence::save_job_record(
                                     registry.get(&job_id),
                                 ));

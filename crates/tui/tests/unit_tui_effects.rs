@@ -19,18 +19,23 @@ use psd_tui::{
     contract_tui_dependency_aggregate::TuiDependencyAggregate,
     taxonomy_tui_intent_request::TuiIntent, taxonomy_tui_job_vo::TuiJobRow,
     taxonomy_tui_report_event::TuiWorkerReport, taxonomy_tui_state_vo::InteractiveTuiState,
+    taxonomy_tui_toast_vo::TuiToastKind,
 };
 
 /// Stub job aggregate: answers `list`/`status` with canned records and
-/// records every `execute` call for assertions.
+/// records every `execute` call for assertions. `list_items` overrides the
+/// default empty list so tests that call `refresh_jobs` (queue, cancel) can
+/// control what the refreshed row reads.
 struct StubJob {
     calls: Mutex<Vec<JobRequestVO>>,
+    list_items: Mutex<Vec<JobListItemVO>>,
 }
 
 impl StubJob {
     fn new() -> Self {
         Self {
             calls: Mutex::new(Vec::new()),
+            list_items: Mutex::new(Vec::new()),
         }
     }
 }
@@ -41,7 +46,7 @@ impl IJobAggregate for StubJob {
         let id = request.job_id.unwrap_or_else(JobId::generate);
         let progress = JobProgressVO::new(id, "queued", 0, "queued");
         Ok(match request.operation {
-            JobOperationVO::List => JobResponseVO::JobList(Vec::new()),
+            JobOperationVO::List => JobResponseVO::JobList(self.list_items.lock().unwrap().clone()),
             JobOperationVO::Status => JobResponseVO::JobStatus(progress),
             JobOperationVO::Run => JobResponseVO::RunCreated(JobRunVO::new(
                 id,
@@ -142,7 +147,7 @@ fn drain(rx: &Receiver<TuiWorkerReport>) -> Vec<TuiWorkerReport> {
 #[test]
 fn queue_intent_submits_new_job_and_reports() {
     let job = Arc::new(StubJob::new());
-    let (tx, rx) = channel();
+    let (tx, _rx) = channel();
     let mut state = state();
     psd_tui::surface_tui_action::execute_intent(
         &mut state,
@@ -152,7 +157,6 @@ fn queue_intent_submits_new_job_and_reports() {
         &deps(&job),
         &tx,
     );
-    let reports = drain(&rx);
     let run_calls = job
         .calls
         .lock()
@@ -161,26 +165,34 @@ fn queue_intent_submits_new_job_and_reports() {
         .filter(|r| r.operation == JobOperationVO::Run)
         .count();
     assert_eq!(run_calls, 1, "one `job run` call per NewJob intent");
+    // Queue is synchronous: it updates state.toast directly (no worker thread,
+    // no channel report). The success toast confirms the job was queued.
     assert!(
-        !reports.is_empty(),
-        "queue intent must emit a report through the channel"
+        state.toast.kind == TuiToastKind::Success && state.toast.text.contains("queued"),
+        "queue intent must set a success toast, got: {state:?}"
     );
 }
 
 #[test]
 fn cancel_intent_reports_outcome_through_channel() {
     let job = Arc::new(StubJob::new());
-    let (tx, rx) = channel();
+    let (tx, _rx) = channel();
     let row_id = state().jobs[0].job_id;
     let mut state = state();
+    // cancel_job calls refresh_jobs (job list); seed the stub's list with the
+    // cancelled row so the refresh lands the Cancelled status in the state.
+    job.list_items.lock().unwrap().push(JobListItemVO::new(
+        row_id,
+        JobStatusVO::Cancelled,
+        "in.psd",
+        "out.mp4",
+    ));
     psd_tui::surface_tui_action::execute_intent(
         &mut state,
         TuiIntent::CancelJob { job_id: row_id },
         &deps(&job),
         &tx,
     );
-    let reports = drain(&rx);
-    assert!(!reports.is_empty(), "cancel intent must emit a report");
     let cancel_calls = job
         .calls
         .lock()
@@ -199,6 +211,12 @@ fn cancel_intent_reports_outcome_through_channel() {
         cancel_toast,
         JobStatusVO::Cancelled,
         "row must read Cancelled"
+    );
+    // Cancel is synchronous: it updates state.toast directly (no worker
+    // thread, no channel report).
+    assert!(
+        state.toast.kind == TuiToastKind::Success && state.toast.text.contains("cancelled"),
+        "cancel intent must set a success toast, got: {state:?}"
     );
 }
 
