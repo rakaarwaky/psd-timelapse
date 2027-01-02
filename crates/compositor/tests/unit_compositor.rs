@@ -512,6 +512,21 @@ fn bind_manifest_layer_by_name_matches_layer_or_raw_name_and_preserves_existing(
 }
 
 #[test]
+fn duplicate_names_bind_to_distinct_manifest_layers() {
+    use psd_compositor::utility_effectcraft_runner::bind_manifest_layer_by_name;
+
+    let layers = vec![
+        manifest_layer("first", "vm"),
+        manifest_layer("second", "vm"),
+    ];
+    let mut mapping = HashMap::new();
+    bind_manifest_layer_by_name(&mut mapping, &layers, "vm 2", "vm 2", 10, 0);
+    bind_manifest_layer_by_name(&mut mapping, &layers, "vm", "vm", 20, 1);
+    assert_eq!(mapping.get("first"), Some(&10));
+    assert_eq!(mapping.get("second"), Some(&20));
+}
+
+#[test]
 fn all_layer_set_switch_call_sites_send_plural_layers_param() {
     use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
     use psd_compositor::utility_effectcraft_motion_blur::MOTION_BLUR_SWITCHES;
