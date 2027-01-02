@@ -1,13 +1,11 @@
-//! THE single home for motion-blur switch-on logic.
+//! Single home for disabling motion blur on generated layers.
 //!
-//! Every layer in the compositor must have `motionBlur` enabled so the 3D camera
-//! renders the design correctly. No other file may set this switch directly —
-//! all switch-on logic flows through this module.
+//! Motion blur is disabled to keep EffectCraft renders practical.
 //!
 //! Two executor variants are provided:
-//! * [`enable_motion_blur_switches`] — session-executor path
+//! * [`disable_motion_blur_switches`] — session-executor path
 //!   (`&mut dyn ICompositorEffectcraftSessionProtocol`).
-//! * [`enable_motion_blur_switches_cli`] — CLI `run_cmd` path
+//! * [`disable_motion_blur_switches_cli`] — CLI `run_cmd` path
 //!   (effectcraft `exec` subprocess).
 //!
 //! Both variants are thin wrappers over the shared
@@ -20,16 +18,16 @@ use crate::taxonomy_compositor_error::CompositorDomainError;
 
 /// The single switch that makes a layer participate in the motion-blur effect.
 ///
-/// This is the single source of truth for *which* motion-blur switch is enabled.
+/// This is the single source of truth for *which* motion-blur switch is disabled.
 pub const MOTION_BLUR_SWITCHES: [&str; 1] = ["motionBlur"];
 
-/// Enable the motion-blur switch on a layer through a session executor.
+/// Disable the motion-blur switch on a layer through a session executor.
 ///
 /// # Arguments
 /// * `layer_id` — the EffectCraft numeric layer id.
 /// * `exec_fn` — a `FnMut(&str, Value) -> Result<Value, _>` that executes an
 ///   EffectCraft command (typically `session.exec`).
-pub fn enable_motion_blur_switches<F>(
+pub fn disable_motion_blur_switches<F>(
     layer_id: u32,
     exec_fn: F,
 ) -> Result<(), CompositorDomainError>
@@ -43,15 +41,15 @@ where
             json!({
                 "layers": [layer_id],
                 "switch": switch,
-                "value": true,
+                "value": false,
             }),
         )?;
     }
     Ok(())
 }
 
-/// Enable the motion-blur switch on a layer through a CLI `run_cmd` executor.
-pub fn enable_motion_blur_switches_cli<F>(
+/// Disable the motion-blur switch on a layer through a CLI `run_cmd` executor.
+pub fn disable_motion_blur_switches_cli<F>(
     ecproj_path: &std::path::Path,
     layer_id: u32,
     run_cmd: &mut F,
@@ -60,7 +58,7 @@ where
     F: FnMut(&std::path::Path, &[&str]) -> Result<Value, CompositorDomainError>,
 {
     for switch in MOTION_BLUR_SWITCHES {
-        let params = json!({ "layers": [layer_id], "switch": switch, "value": true }).to_string();
+        let params = json!({ "layers": [layer_id], "switch": switch, "value": false }).to_string();
         run_cmd(
             ecproj_path,
             &["exec", "layer.setSwitch", "--params", &params],

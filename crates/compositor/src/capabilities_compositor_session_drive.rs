@@ -63,7 +63,7 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
         cancel_check()?;
 
         // Bind: re-create PSD layers in the main comp (reverse so the
-        // top-most lands on top), restoring names, 3D/motion-blur
+        // top-most lands on top), restoring names, 3D and disabled motion-blur
         // switches, and anchors, and record the name → layer-id mapping.
         let mut layer_mapping =
             drive_phase_bind_layers(session, cancel_check, &import, params.manifest_layers)?;
@@ -108,7 +108,7 @@ impl ICompositorEffectcraftSessionDriveProtocol for CapabilitiesCompositorEffect
         )?;
 
         // Enforce the animator's authoritative three_d_layers list from the
-        // camera manifest. Every name in the list gets threeD + motionBlur.
+        // camera manifest. Every name in the list gets threeD enabled and motionBlur disabled.
         // This covers PSD layers, brush-reveal capsule shapes, and any other
         // layer the animator deems 3D-participating. The switch lists and exec
         // logic live in the single shared `utility_effectcraft_three_d_camera`
@@ -146,13 +146,12 @@ fn drive_phase_setup_comp(
         "comp.settings",
         json!({
             "comp": comp_name,
-            "motionBlurSamples": 16,
             "renderer": "advanced3D",
         }),
     )?;
     session.exec(
         "comp.setSwitch",
-        json!({"comp": comp_name, "switch": "motionBlur", "value": true}),
+        json!({"comp": comp_name, "switch": "motionBlur", "value": false}),
     )?;
     session.exec("comp.open", json!({"comp": comp_name}))?;
     Ok(())
@@ -275,7 +274,7 @@ fn drive_phase_import_psd_layers(
 }
 
 /// Bind phase: add every image item to the main comp (reverse so the
-/// top-most PSD layer lands on top), enable 3D + motion-blur, rename,
+/// top-most PSD layer lands on top), enable 3D and disable motion-blur, rename,
 /// restore anchors, and build the name → layer-id mapping used by the
 /// keyframe phases.
 fn drive_phase_bind_layers(
@@ -309,12 +308,12 @@ fn drive_phase_bind_layers(
                 "EffectCraft layer.addItem returned no layer id for item {item_id}"
             ))
         })?;
-        // Enable threeD and motionBlur via the single shared modules.
+        // Enable threeD and disable motionBlur via the single shared modules.
         crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches(
             layer_id,
             |cmd, params| session.exec(cmd, params),
         )?;
-        crate::utility_effectcraft_motion_blur::enable_motion_blur_switches(
+        crate::utility_effectcraft_motion_blur::disable_motion_blur_switches(
             layer_id,
             |cmd, params| session.exec(cmd, params),
         )?;
@@ -481,7 +480,7 @@ fn drive_phase_apply_keyframes(
                 &l.brush_keyframes,
                 c,
             )?;
-            // Capsule already carries threeD + motionBlur from
+            // Capsule already carries threeD enabled and motionBlur disabled from
             // `apply_mask_reveal_session`; re-issue below is
             // idempotent (re-setting an already-true switch has no
             // visible effect), kept for the authoritative-list contract.
@@ -492,7 +491,7 @@ fn drive_phase_apply_keyframes(
 }
 
 /// Camera-manifest three_d_layers enforcement: enable threeD +
-/// motionBlur on every name the animator listed, warning for entries
+/// disable motionBlur on every name the animator listed, warning for entries
 /// that resolved to no layer.
 fn drive_phase_enable_three_d_layers(
     session: &mut dyn ICompositorEffectcraftSessionProtocol,
@@ -501,7 +500,7 @@ fn drive_phase_enable_three_d_layers(
 ) -> Result<(), CompositorDomainError> {
     // DF-001b guard: the camera manifest is a required pipeline artifact, so a
     // missing/unreadable/malformed file fails the run rather than silently
-    // disabling threeD/motionBlur enforcement (BE-S3-008). Warn (with
+    // disabling threeD and motionBlur enforcement (BE-S3-008). Warn (with
     // resolved/total counts and the full missing list) when `three_d_layers`
     // names resolve to no layer.
     let three_d_names = read_camera_manifest_three_d_layers(camera_manifest_path)?;
@@ -514,7 +513,7 @@ fn drive_phase_enable_three_d_layers(
                     ec_id,
                     |cmd, params| session.exec(cmd, params),
                 )?;
-                crate::utility_effectcraft_motion_blur::enable_motion_blur_switches(
+                crate::utility_effectcraft_motion_blur::disable_motion_blur_switches(
                     ec_id,
                     |cmd, params| session.exec(cmd, params),
                 )?;
@@ -527,7 +526,7 @@ fn drive_phase_enable_three_d_layers(
         tracing::warn!(
             "three_d_layers entries without a matching layer in the \
              session-drive mapping ({resolved_three_d}/{} resolved): \
-             missing [{}]; threeD and motionBlur switches not enabled \
+             missing [{}]; threeD and motionBlur switches not applied \
              for the missing entries (manifest: {camera_manifest_path:?})",
             resolved_three_d + missing_three_d.len(),
             missing_three_d.join(", ")

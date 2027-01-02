@@ -762,12 +762,20 @@ fn drive_persistent_session_enables_3d_switches_for_camera_manifest_three_d_laye
         )
         .expect("drive must succeed");
 
-    // The matched "Layer 1" entry got threeD + motionBlur (both true) on
+    // The matched "Layer 1" entry got threeD enabled and motionBlur disabled on
     // the fake layer 1; "GhostLayer" is unmatched and adds no switches.
     // The import loop records the two switch-on calls; the drive's
     // three_d_layers enforcement is a no-op duplicate.
     let saved_raw = std::fs::read_to_string(&ecproj_path).expect("read persisted .ecproj");
     let saved: serde_json::Value = serde_json::from_str(&saved_raw).expect("parse .ecproj");
+    assert!(
+        saved["comp_switch_calls"]
+            .as_array()
+            .expect("composition switches recorded")
+            .iter()
+            .any(|call| call["switch"] == "motionBlur" && call["value"] == false),
+        "generated composition must have motion blur disabled"
+    );
     let switches = saved["switch_calls"]
         .as_array()
         .expect("switch_calls recorded");
@@ -785,7 +793,7 @@ fn drive_persistent_session_enables_3d_switches_for_camera_manifest_three_d_laye
         .collect();
     let motion_blur: Vec<_> = switches
         .iter()
-        .filter(|s| s["switch"] == "motionBlur" && s["value"] == true)
+        .filter(|s| s["switch"] == "motionBlur" && s["value"] == false)
         .collect();
     assert!(
         !three_d.is_empty(),
@@ -793,14 +801,14 @@ fn drive_persistent_session_enables_3d_switches_for_camera_manifest_three_d_laye
     );
     assert!(
         !motion_blur.is_empty(),
-        "matched three_d_layers entry must enable the motionBlur switch: {switches:?}"
+        "matched three_d_layers entry must disable the motionBlur switch: {switches:?}"
     );
 }
 
 // S2: capsule-name binding path — a brush manifest with one motion-bearing
 // layer produces a `BrushReveal_layer_1` shape; a camera manifest listing
 // that shape name in `three_d_layers` must resolve the shape id and enable
-// the threeD/motionBlur switches on it end-to-end.
+// the threeD and motionBlur switches on it end-to-end.
 #[test]
 fn drive_persistent_session_resolves_brush_capsule_shape_name_in_three_d_layers() {
     use psd_compositor::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;
@@ -907,8 +915,8 @@ fn drive_persistent_session_resolves_brush_capsule_shape_name_in_three_d_layers(
     assert!(
         matched
             .iter()
-            .any(|s| s["switch"] == "motionBlur" && s["value"] == true),
-        "capsule shape layer must have motionBlur switch enabled: {switches:?}"
+            .any(|s| s["switch"] == "motionBlur" && s["value"] == false),
+        "capsule shape layer must have motionBlur switch disabled: {switches:?}"
     );
 
     // The shape layer is recorded by the fake transport under "shapes".

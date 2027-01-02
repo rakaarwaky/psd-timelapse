@@ -124,14 +124,14 @@ pub trait ICompositorEffectcraftSessionProtocol: Send {
         main_layer_id: u32,
     ) -> Result<(), CompositorDomainError>;
 
-    /// Import the shared brush overlay asset and enable its 3D / motion-blur
+    /// Import the shared brush overlay asset and enable its 3D and disable motion-blur
     /// switches; returns the created layer id.
     fn import_brush_overlay(
         &mut self,
     ) -> Result<crate::taxonomy_compositor_vo::LayerId, CompositorDomainError>;
 
     /// Import the shared cursor overlay asset (`cursor.png`) and enable its
-    /// 3D / motion-blur switches; returns the created layer id.
+    /// 3D enabled and motion-blur disabled; returns the created layer id.
     fn import_cursor_overlay(
         &mut self,
     ) -> Result<crate::taxonomy_compositor_vo::LayerId, CompositorDomainError>;

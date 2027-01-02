@@ -1,7 +1,7 @@
 //! Camera-manifest enforcement failure paths (BE-S3-008): a missing or
 //! malformed camera-manifest.json at the enforcement phase fails the run
 //! with an error naming the file, instead of silently disabling
-//! threeD/motionBlur.
+//! threeD with motionBlur disabled.
 
 use psd_compositor::capabilities_compositor_camera::CapabilitiesCompositorEffectcraftCamera;
 use psd_compositor::capabilities_compositor_mask_reveal::CapabilitiesCompositorEffectcraftMaskReveal;

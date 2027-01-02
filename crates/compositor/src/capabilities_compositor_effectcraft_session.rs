@@ -273,7 +273,7 @@ impl ICompositorEffectcraftSessionProtocol for EffectcraftSession {
         &mut self,
     ) -> Result<crate::taxonomy_compositor_vo::LayerId, CompositorDomainError> {
         let asset = crate::utility_effectcraft_assets::locate_brush_asset()?;
-        // Every overlay gets its threeD and motion-blur switches enabled in
+        // Every overlay gets its threeD enabled and motion-blur disabled in
         // `import_overlay_asset`.
         self.import_overlay_asset(&asset, "brush")
     }
@@ -360,8 +360,8 @@ impl EffectcraftSession {
                 "EffectCraft {label} overlay: layer.setSwitch (threeD) failed for layer {layer_id}: {e}"
             ))
         })?;
-        // overlays participate in motion blur; no caller may skip it
-        crate::utility_effectcraft_motion_blur::enable_motion_blur_switches(
+        // disable motion blur on overlays
+        crate::utility_effectcraft_motion_blur::disable_motion_blur_switches(
             layer_id,
             |cmd, params| self.exec(cmd, params),
         )
@@ -371,7 +371,7 @@ impl EffectcraftSession {
             ))
         })?;
         tracing::debug!(
-            "overlay {label}: threeD + motionBlur switches enabled on layer {layer_id}"
+            "overlay {label}: threeD enabled and motionBlur disabled on layer {layer_id}"
         );
         // Best-effort rename: a failing rename must not abort the overlay
         // import (see `fake_rename_is_best_effort_in_overlay_import_path`).

@@ -4,7 +4,7 @@
 //! mask-reveal capsule shapes, and every other imported element) must have
 //! `threeD` enabled so the 3D camera frames the design correctly. No other
 //! file may set this switch directly — all switch-on logic flows through this
-//! module. The `motionBlur` switch is enabled by the sibling
+//! module. The `motionBlur` switch is disabled by the sibling
 //! [`crate::utility_effectcraft_motion_blur`] module.
 //!
 //! Two executor variants are provided:
@@ -23,7 +23,7 @@ use crate::taxonomy_compositor_error::CompositorDomainError;
 
 /// The single switch that makes a layer participate in the 3D camera.
 ///
-/// This is the single source of truth for *which* threeD switch is enabled.
+/// This is the single source of truth for *which* threeD switch is disabled.
 pub const THREE_D_CAMERA_SWITCHES: [&str; 1] = ["threeD"];
 
 /// Enable the 3D-camera switch on a layer through a session executor.

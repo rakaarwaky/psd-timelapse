@@ -200,7 +200,7 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
             }),
         )?;
 
-        // 5) Enable threeD + motionBlur switches on the shape layer so it follows
+        // 5) Enable threeD and disable motionBlur switches on the shape layer so it follows
         //    the camera perspective correctly. Without this, the capsule stays in
         //    2D space while the camera moves in 3D, breaking the spotlight.
         //    The switch lists and exec logic live in the single shared
@@ -209,7 +209,7 @@ impl CapabilitiesCompositorEffectcraftMaskReveal {
         crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches(
             shape_id, &mut exec,
         )?;
-        crate::utility_effectcraft_motion_blur::enable_motion_blur_switches(shape_id, &mut exec)?;
+        crate::utility_effectcraft_motion_blur::disable_motion_blur_switches(shape_id, &mut exec)?;
 
         Ok(shape_id)
     }

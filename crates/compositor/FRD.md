@@ -25,16 +25,16 @@ The **Compositor** feature sits between the upstream scripting and animator feat
 
 #### Business Logic
 
-- The preparation phase shall create a new EffectCraft project and a 1080×1920 (9:16 vertical) composition named `PSD Timelapse <psd-stem>`, using the frame rate and total duration from the scripting manifest; the composition shall use 16 motion-blur samples, the `advanced3D` renderer, and motion blur enabled, and shall be opened as the active composition before any layer operation.
+- The preparation phase shall create a new EffectCraft project and a 1080×1920 (9:16 vertical) composition named `PSD Timelapse <psd-stem>`, using the frame rate and total duration from the scripting manifest; the composition shall use the `advanced3D` renderer and have motion blur disabled, and shall be opened as the active composition before any layer operation.
 - The PSD shall be imported with `file.import` using `importAs: compositionLayerSizes` and `addToComp: false`; the imported composition shall be opened, its layer names and image items enumerated, and the fit transform derived from the imported composition dimensions (falling back to the scripting manifest canvas, then 1080×1920) onto the 1080×1920 composition.
-- Every imported image item shall be added to the main composition in reverse layer order so the top-most PSD layer lands on top; each added layer shall receive 3D transforms and motion blur, be renamed to the cleaned layer name, restore its anchor and position fitted into composition space, and receive any non-`Normal` blend mode declared in the scripting manifest.
+- Every imported image item shall be added to the main composition in reverse layer order so the top-most PSD layer lands on top; each added layer shall receive 3D transforms with motion blur disabled, be renamed to the cleaned layer name, restore its anchor and position fitted into composition space, and receive any non-`Normal` blend mode declared in the scripting manifest.
 - A layer mapping from manifest layer identifiers (and display names) to EffectCraft layer identifiers shall be built during binding and reused by the timing and keyframe phases.
 - Per-layer timing shall set each layer's in-point to `visible_range[0] / fps` and its out-point to the composition duration so revealed layers remain visible until the composition ends; static layers without animator entries shall have in-point 0 and out-point equal to the total duration.
 - The drag manifest shall be applied before the brush manifest, each through its own capability (FR-COMPOSITOR-006 for drag, FR-COMPOSITOR-007 for brush); the drag and brush keyframe times shall be clamped to each layer's active range `[in, out]`.
 - Keyframe application shall enable animation on each property before the first key (`prop.toggleAnimation`, then `prop.addKey` per key at `frame / fps`).
 - Keyframe interpolation shall default to linear and shall use ease-in-out when the manifest declares silk easing.
 - Property mapping: opacity keys map to `opacity`; position keys map to `transform/position/X` and `transform/position/Y`; rotation keys map to `transform/rotation`.
-- The camera manifest shall be applied by the camera capability (FR-COMPOSITOR-002), then every name in the camera manifest's `three_d_layers` whitelist shall receive 3D and motion-blur switches via `layer.setSwitch`.
+- The camera manifest shall be applied by the camera capability (FR-COMPOSITOR-002), then every name in the camera manifest's `three_d_layers` whitelist shall receive 3D enabled and motion blur disabled via `layer.setSwitch`.
 - The project shall be saved once at the end of preparation and the session shall be closed; a failure in any phase shall close the session before propagating the error.
 
 #### Edge Cases
@@ -62,9 +62,9 @@ The **Compositor** feature sits between the upstream scripting and animator feat
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
-| FR-COMPOSITOR-001 | Manifests with fps 30 and total duration 10.2 s; preparation runs | `.ecproj` exists; the active composition is 1080×1920, 30 fps, with motion blur enabled and the `advanced3D` renderer. |
-| FR-COMPOSITOR-001 | PSD with 5 visible layers; preparation runs | The main composition contains 5 bound layers in top-most-first order with cleaned names, threeD and motion blur enabled. |
-| FR-COMPOSITOR-001 | Brush and drag layers in the manifests; preparation runs | Layer timings, drag keys, brush keys, and brush mask-reveal capsules exist, and any capsule named in `three_d_layers` receives the 3D and motion-blur switches idempotently. |
+| FR-COMPOSITOR-001 | Manifests with fps 30 and total duration 10.2 s; preparation runs | `.ecproj` exists; the active composition is 1080×1920, 30 fps, with motion blur disabled and the `advanced3D` renderer. |
+| FR-COMPOSITOR-001 | PSD with 5 visible layers; preparation runs | The main composition contains 5 bound layers in top-most-first order with cleaned names, threeD enabled and motion blur disabled. |
+| FR-COMPOSITOR-001 | Brush and drag layers in the manifests; preparation runs | Layer timings, drag keys, brush keys, and brush mask-reveal capsules exist, and any capsule named in `three_d_layers` has 3D enabled and motion blur disabled idempotently. |
 | FR-COMPOSITOR-001 | `three_d_layers` contains a numeric (non-string) entry; preparation runs | The numeric entry is dropped and the remaining string entries are processed without error. |
 | FR-COMPOSITOR-001 | `three_d_layers` names an unknown layer; preparation runs | The run continues and a warning lists the unresolved entries with resolved/total counts. |
 | FR-COMPOSITOR-001 | Import returns no composition identifier or no active-composition layer list; preparation runs | A validation error naming the missing response field is returned. |
@@ -139,7 +139,7 @@ The **Compositor** feature sits between the upstream scripting and animator feat
 - The in-memory `fake` transport shall run the persistent preparation path with no spawned engine process and write its in-memory project state as JSON when saved.
 - Connecting the session shall arm the selected transport: for `mcp-stdio`, the persistent engine child is spawned through the MCP stdio transport capability (FR-COMPOSITOR-008); for `fake`, the in-memory transport is armed; subsequent command execution, batch execution, project information, save, close, overlay import, and anchor restore operations shall operate on the connected session.
 - Executing an engine command shall map one command id and its parameters to the engine's `command_run` tool; a batch shall send all steps in one atomic request; project information shall return the active composition and project state; saving shall persist the project to the supplied `.ecproj` path; closing shall terminate the child process and release transport resources.
-- Importing an overlay shall import the shared asset as footage, add it to the composition, enable 3D switches, and rename it best-effort; the brush overlay shall additionally enable motion blur.
+- Importing an overlay shall import the shared asset as footage, add it to the composition, enable 3D switches, and rename it best-effort; both overlays shall have motion blur disabled.
 - A failing overlay rename shall log a warning and continue the import.
 - Anchor restoration shall open the imported composition, read the layer's position and anchor, reopen the main composition, and write the fitted position, anchor, and (when the fit scale differs from 1) scale back to the main layer; unresolvable layer indices are skipped after reopening the main composition while command errors propagate.
 - A save in persistent mode shall write the project once at the end of preparation (FR-COMPOSITOR-001).
@@ -169,7 +169,7 @@ The **Compositor** feature sits between the upstream scripting and animator feat
 | FR-COMPOSITOR-003 | No transport override is supplied; session connects | The default `mcp-stdio` transport is used and the headless engine child is spawned. |
 | FR-COMPOSITOR-003 | `EFFECTCRAFT_TRANSPORT` selects `fake` with no request override; preparation runs | The `fake` transport wins over the default and no engine process is spawned. |
 | FR-COMPOSITOR-003 | `fake` transport selected via `--effectcraft-transport fake` or `EFFECTCRAFT_TRANSPORT=fake`; preparation runs | No engine process is spawned; the in-memory project is saved. |
-| FR-COMPOSITOR-003 | Overlay assets imported during preparation | The cursor and brush overlays are imported as footage, added to the composition with 3D switches enabled and renamed; the brush overlay also has motion blur enabled. |
+| FR-COMPOSITOR-003 | Overlay assets imported during preparation | The cursor and brush overlays are imported as footage, added to the composition with 3D switches enabled and renamed; both overlays have motion blur disabled. |
 | FR-COMPOSITOR-003 | Overlay import rename fails | A warning is logged and the import continues. |
 | FR-COMPOSITOR-003 | An invalid `--effectcraft-transport` value is passed to `debug compositor` | The command exits with code 1 before scripting and animator run. |
 | FR-COMPOSITOR-003 | An invalid `EFFECTCRAFT_TRANSPORT` value is set | A warning is logged and the transport falls back to `mcp-stdio`. |
@@ -195,7 +195,7 @@ The **Compositor** feature sits between the upstream scripting and animator feat
 - The matte shall use the brush's sweep envelope and the same active keyframe range as the overlay; its semicircular tip sits inside the brush ring ahead of its center, offset proportional to the brush diameter and limited by the available clearance at the far edge.
 - The shape layer shall be created with `layer.newShape` (rounded, full white fill, no stroke), with animation enabled on its roundness, size, and position before the first key; the trailing edge stays fixed while the capsule grows along the sweep axis, with linear interpolation across the reveal keys; the corner radius is half the cross-axis size scaled by the configured roundedness percentage.
 - The shape layer shall receive Gaussian Blur (`effect.apply` with `ec.blur.gaussian`) on that same layer before it is attached: `effect.apply` returns a `paths` array, and `prop.set` sets `<paths[0]>/blurriness` to the fixed value 40. The blur is never keyframed and is applied for every matte reveal.
-- The shape layer shall be attached to the target layer with `layer.setTrackMatte` (`kind: "alpha"`) and shall have 3D and motion-blur switches enabled.
+- The shape layer shall be attached to the target layer with `layer.setTrackMatte` (`kind: "alpha"`) and shall have 3D enabled and motion blur disabled.
 - A failed `prop.toggleAnimation` shall log a warning and continue with the key insertion.
 - Both the project-path application and the session application shall produce the same mask reveal.
 

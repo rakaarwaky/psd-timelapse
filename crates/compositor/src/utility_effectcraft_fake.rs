@@ -31,6 +31,10 @@ pub(crate) fn fake_exec(
             );
             json!({"ok": true})
         }
+        "comp.setSwitch" => {
+            push_list_entry(state, "comp_switch_calls", params);
+            json!({"ok": true})
+        }
         // PSD-layer import: one composition plus one item id, so the
         // drive loop can resolve comp ids, layer names, and item ids.
         "file.import" => {

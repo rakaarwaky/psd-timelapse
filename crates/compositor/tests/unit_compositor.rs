@@ -530,8 +530,8 @@ fn duplicate_names_bind_to_distinct_manifest_layers() {
 fn all_layer_set_switch_call_sites_send_plural_layers_param() {
     use psd_compositor::taxonomy_compositor_error::CompositorDomainError;
     use psd_compositor::utility_effectcraft_motion_blur::MOTION_BLUR_SWITCHES;
-    use psd_compositor::utility_effectcraft_motion_blur::enable_motion_blur_switches;
-    use psd_compositor::utility_effectcraft_motion_blur::enable_motion_blur_switches_cli;
+    use psd_compositor::utility_effectcraft_motion_blur::disable_motion_blur_switches;
+    use psd_compositor::utility_effectcraft_motion_blur::disable_motion_blur_switches_cli;
     use psd_compositor::utility_effectcraft_three_d_camera::THREE_D_CAMERA_SWITCHES;
     use psd_compositor::utility_effectcraft_three_d_camera::enable_three_d_camera_switches;
     use psd_compositor::utility_effectcraft_three_d_camera::enable_three_d_camera_switches_cli;
@@ -572,7 +572,7 @@ fn all_layer_set_switch_call_sites_send_plural_layers_param() {
     };
 
     enable_three_d_camera_switches(5, three_d_recorder).expect("threeD session switches");
-    enable_motion_blur_switches(5, mb_recorder).expect("motionBlur session switches");
+    disable_motion_blur_switches(5, mb_recorder).expect("motionBlur session switches");
 
     let sent: Vec<Value> = [three_d_sent, mb_sent].into_iter().flatten().collect();
 
@@ -597,8 +597,8 @@ fn all_layer_set_switch_call_sites_send_plural_layers_param() {
         );
         assert_eq!(
             params.get("value"),
-            Some(&json!(true)),
-            "setSwitch must enable (value=true): {params}"
+            Some(&json!(params["switch"] == "threeD")),
+            "threeD must be enabled and motionBlur disabled: {params}"
         );
         let switch_kind = params.get("switch").and_then(Value::as_str);
         assert!(
@@ -648,7 +648,7 @@ fn all_layer_set_switch_call_sites_send_plural_layers_param() {
         &mut cli_recorder,
     )
     .expect("threeD CLI switches");
-    enable_motion_blur_switches_cli(
+    disable_motion_blur_switches_cli(
         std::path::Path::new("/tmp/whatever.ecproj"),
         7,
         &mut cli_recorder,

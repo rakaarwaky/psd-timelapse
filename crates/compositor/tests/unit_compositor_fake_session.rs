@@ -300,9 +300,9 @@ fn fake_save_writes_state_as_json() {
     let _ = std::fs::remove_file(path);
 }
 
-/// Assert that the created layer's motionBlur switch was enabled exactly
+/// Assert that the created layer's motionBlur switch was disabled exactly
 /// once via the plural `layers` shape (threeD is out of scope here).
-fn assert_motion_blur_enabled_once(info: &Value, who: &str) {
+fn assert_motion_blur_disabled_once(info: &Value, who: &str) {
     let created_id = info
         .get("added_layers")
         .and_then(Value::as_array)
@@ -320,12 +320,12 @@ fn assert_motion_blur_enabled_once(info: &Value, who: &str) {
             call.get("shape") == Some(&json!("layers"))
                 && call.get("switch") == Some(&json!("motionBlur"))
                 && call.get("layers") == Some(&json!([created_id.clone()]))
-                && call.get("value") == Some(&json!(true))
+                && call.get("value") == Some(&json!(false))
         })
         .count();
     assert_eq!(
         mb_calls, 1,
-        "{who} overlay must enable motionBlur exactly once on its created layer"
+        "{who} overlay must disable motionBlur exactly once on its created layer"
     );
 }
 
@@ -351,11 +351,11 @@ fn fake_import_cursor_overlay_imports_cursor_and_adds_layer() {
         .expect("added_layers list");
     assert_eq!(added_layers.len(), 1);
     // only motionBlur is asserted here (threeD is out of scope)
-    assert_motion_blur_enabled_once(&info, "cursor");
+    assert_motion_blur_disabled_once(&info, "cursor");
 }
 
 #[test]
-fn fake_import_brush_overlay_enables_motion_blur() {
+fn fake_import_brush_overlay_disables_motion_blur() {
     let mut session = fake_session();
     session.exec("comp.new", json!({"name": "main"})).unwrap();
 
@@ -370,7 +370,7 @@ fn fake_import_brush_overlay_enables_motion_blur() {
         .and_then(Value::as_array)
         .expect("added_layers list");
     assert_eq!(added_layers.len(), 1);
-    assert_motion_blur_enabled_once(&info, "brush");
+    assert_motion_blur_disabled_once(&info, "brush");
 }
 
 // PR3: fake `layer.setSwitch` handler accepts both param shapes and records
