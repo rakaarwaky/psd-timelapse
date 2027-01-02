@@ -75,6 +75,9 @@ impl IJobRegistryProtocol for JobRegistry {
             duration_s,
         )
     }
+    fn is_persistent(&self) -> bool {
+        self.persisted_path.is_some()
+    }
     fn refresh(&self) -> Result<(), JobError> {
         Self::refresh(self)
     }
@@ -206,9 +209,12 @@ impl JobRegistry {
         let Some(run) = guard.iter_mut().find(|run| run.job_id == *job_id) else {
             return Err(JobError::not_found(job_id.to_string()));
         };
-        if run.status != JobStatusVO::Queued {
+        if !matches!(
+            run.status,
+            JobStatusVO::Queued | JobStatusVO::Failed | JobStatusVO::Cancelled
+        ) {
             return Err(JobError::invalid_operation(format!(
-                "job '{job_id}' is in '{}' state; render_job requires a queued job",
+                "job '{job_id}' is in '{}' state; render_job requires a queued, failed, or cancelled job",
                 run.status.label()
             )));
         }
@@ -220,6 +226,7 @@ impl JobRegistry {
         run.status = JobStatusVO::Running;
         run.progress = Some(progress);
         run.error = None;
+        run.duration_s = None;
         Ok(run.clone())
     }
 
@@ -290,8 +297,22 @@ impl JobRegistry {
         let Some(path) = self.persisted_path.clone() else {
             return Ok(());
         };
-        let records = persistence::reload_reconciled(&path)?;
+        let mut records = persistence::reload_reconciled(&path)?;
         let mut guard = self.lock();
+        for record in &mut records {
+            if record.status != JobStatusVO::Running {
+                continue;
+            }
+            if let Some(local) = guard.iter().find(|run| {
+                run.job_id == record.job_id
+                    && run.status == JobStatusVO::Running
+                    && run.owner_pid == record.owner_pid
+            }) && local.progress.as_ref().map_or(0, |p| p.percent)
+                > record.progress.as_ref().map_or(0, |p| p.percent)
+            {
+                record.progress.clone_from(&local.progress);
+            }
+        }
         *guard = records;
         Ok(())
     }

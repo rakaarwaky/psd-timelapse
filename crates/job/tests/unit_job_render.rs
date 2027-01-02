@@ -170,12 +170,7 @@ fn render_rejects_missing_registry_entry() {
 
 #[test]
 fn render_rejects_non_queued_job_and_preserves_status() {
-    for status in [
-        JobStatusVO::Completed,
-        JobStatusVO::Running,
-        JobStatusVO::Failed,
-        JobStatusVO::Cancelled,
-    ] {
+    for status in [JobStatusVO::Completed, JobStatusVO::Running] {
         let tmp = TempDir::new().expect("temp dir");
         let (registry, job_id, _) = setup_queued_job(tmp.path(), true);
         registry.update_status(&job_id, status);
@@ -184,7 +179,8 @@ fn render_rejects_non_queued_job_and_preserves_status() {
             .render_job(&registry, job_id, None, None)
             .unwrap_err();
         assert!(
-            err.to_string().contains("requires a queued job"),
+            err.to_string()
+                .contains("requires a queued, failed, or cancelled job"),
             "status {status:?} got: {err}"
         );
         let preserved = registry.get(&job_id).expect("job still in registry");
@@ -256,7 +252,8 @@ fn registry_try_transition_from_queued_is_atomic() {
         "expected InvalidOperation, got: {err:?}"
     );
     assert!(
-        err.to_string().contains("requires a queued job"),
+        err.to_string()
+            .contains("requires a queued, failed, or cancelled job"),
         "got: {err}"
     );
 }
@@ -1059,4 +1056,248 @@ fn render_failure_preserves_last_known_progress_instead_of_resetting_to_zero() {
         progress.percent, 65,
         "last-known progress must be preserved"
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn retry_failed_and_cancelled_jobs_uses_existing_project() {
+    let _guard = SCRIPT_EXEC_LOCK.lock().unwrap();
+    for status in [JobStatusVO::Failed, JobStatusVO::Cancelled] {
+        let tmp = TempDir::new().unwrap();
+        let (registry, job_id, ecproj) = setup_queued_job(tmp.path(), true);
+        registry.update_status(&job_id, status);
+        let script = write_executable_script(
+            tmp.path(),
+            "retry-cli",
+            &fake_render_script(&ecproj, "h264", MP4_CRF_CHECK, "printf ok > \"$out\""),
+            0o755,
+        );
+        let result = CapabilitiesJobRender::new()
+            .render_with_executable(&registry, job_id, script.to_str().unwrap(), None, None)
+            .unwrap();
+        assert_eq!(result.status, JobStatusVO::Completed);
+        assert_eq!(fs::read(&ecproj).unwrap(), b"{}");
+        assert_eq!(fs::read(result.output_path.0).unwrap(), b"ok");
+    }
+}
+
+#[test]
+fn retry_requires_existing_project_without_changing_status() {
+    for status in [JobStatusVO::Failed, JobStatusVO::Cancelled] {
+        let tmp = TempDir::new().unwrap();
+        let (registry, job_id, _) = setup_queued_job(tmp.path(), false);
+        registry.update_status(&job_id, status);
+        let err = CapabilitiesJobRender::new()
+            .render_job(&registry, job_id, None, None)
+            .unwrap_err();
+        assert!(err.to_string().contains("input .ecproj not found"));
+        assert_eq!(registry.get(&job_id).unwrap().status, status);
+    }
+}
+
+#[test]
+fn retry_rejects_a_render_still_holding_its_lock() {
+    let tmp = TempDir::new().unwrap();
+    let (registry, job_id, _) = setup_queued_job(tmp.path(), true);
+    registry.update_status(&job_id, JobStatusVO::Cancelled);
+    let lock_path = std::env::temp_dir().join(format!(
+        "psd-timelapse-render-{}-{:p}.lock",
+        std::process::id(),
+        &registry as *const JobRegistry as *const ()
+    ));
+    let lock = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(lock_path)
+        .unwrap();
+    lock.lock().unwrap();
+    let err = CapabilitiesJobRender::new()
+        .render_job(&registry, job_id, None, None)
+        .unwrap_err();
+    assert!(err.to_string().contains("active render"), "{err}");
+    assert_eq!(
+        registry.get(&job_id).unwrap().status,
+        JobStatusVO::Cancelled
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn cancelled_render_must_stop_before_retry_can_start() {
+    let _guard = SCRIPT_EXEC_LOCK.lock().unwrap();
+    let tmp = TempDir::new().unwrap();
+    let (registry, job_id, ecproj) = setup_queued_job(tmp.path(), true);
+    let marker = tmp.path().join("started");
+    let body = format!("touch '{}'; sleep 2", marker.display());
+    let slow = write_executable_script(
+        tmp.path(),
+        "slow-cli",
+        &fake_render_script(&ecproj, "h264", MP4_CRF_CHECK, &body),
+        0o755,
+    );
+    let fast = write_executable_script(
+        tmp.path(),
+        "fast-cli",
+        &fake_render_script(&ecproj, "h264", MP4_CRF_CHECK, "printf ok > \"$out\""),
+        0o755,
+    );
+    std::thread::scope(|scope| {
+        let worker = scope.spawn(|| {
+            CapabilitiesJobRender::new().render_with_executable(
+                &registry,
+                job_id,
+                slow.to_str().unwrap(),
+                None,
+                None,
+            )
+        });
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while !marker.exists() && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(marker.exists(), "renderer did not start");
+        registry.try_cancel(&job_id).unwrap();
+        let err = CapabilitiesJobRender::new()
+            .render_with_executable(&registry, job_id, fast.to_str().unwrap(), None, None)
+            .unwrap_err();
+        assert!(err.to_string().contains("active render"), "{err}");
+        assert!(worker.join().unwrap().is_err());
+    });
+    let retried = CapabilitiesJobRender::new()
+        .render_with_executable(&registry, job_id, fast.to_str().unwrap(), None, None)
+        .unwrap();
+    assert_eq!(retried.status, JobStatusVO::Completed);
+}
+
+#[cfg(unix)]
+#[test]
+fn retry_png_removes_old_frames_before_single_frame_render() {
+    let _guard = SCRIPT_EXEC_LOCK.lock().unwrap();
+    let tmp = TempDir::new().unwrap();
+    let (registry, job_id, ecproj) = setup_queued_job(tmp.path(), true);
+    registry.update_status(&job_id, JobStatusVO::Failed);
+    let frames = tmp.path().join(job_id.to_string()).join("frames");
+    fs::create_dir_all(&frames).unwrap();
+    fs::write(frames.join("stale.png"), b"stale").unwrap();
+    let script = write_executable_script(
+        tmp.path(),
+        "retry-png",
+        &fake_render_script(&ecproj, "png", "", "printf ok > \"$out\""),
+        0o755,
+    );
+    CapabilitiesJobRender::new()
+        .render_with_executable(&registry, job_id, script.to_str().unwrap(), None, Some(1))
+        .unwrap();
+    assert!(!frames.join("stale.png").exists());
+    assert!(frames.join("sample.png").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn completed_render_surfaces_failed_ledger_refresh() {
+    const MARK: &str = "PSD_TEST_LEDGER_FAILURE_CHILD";
+    if std::env::var_os(MARK).is_none() {
+        let tmp = TempDir::new().unwrap();
+        let result = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "completed_render_surfaces_failed_ledger_refresh",
+                "--nocapture",
+            ])
+            .env(MARK, "1")
+            .env("XDG_DATA_HOME", tmp.path())
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        return;
+    }
+    let tmp = TempDir::new().unwrap();
+    let (seed, job_id, ecproj) = setup_queued_job(tmp.path(), true);
+    let run = seed.get(&job_id).unwrap();
+    let ledger = psd_job::utility_job_persistence::job_registry_path();
+    psd_job::utility_job_persistence::upsert_job_record_at_path(&run, &ledger).unwrap();
+    let registry = JobRegistry::from_records(vec![run]).with_persisted_path(ledger.clone());
+    let lock = ledger.with_extension("json.lock");
+    let body = format!("rm -f '{}'; mkdir '{}'", lock.display(), lock.display());
+    let script = write_executable_script(
+        tmp.path(),
+        "damage-ledger",
+        &fake_render_script(&ecproj, "h264", MP4_CRF_CHECK, &body),
+        0o755,
+    );
+    let result = CapabilitiesJobRender::new()
+        .with_persistence(true)
+        .render_with_executable(&registry, job_id, script.to_str().unwrap(), None, None);
+    assert!(
+        result.is_err(),
+        "ledger lock failure must not report success"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn cross_process_encoder_lock_rejects_second_job() {
+    const MODE: &str = "PSD_TEST_RENDER_LOCK_MODE";
+    match std::env::var(MODE).as_deref() {
+        Ok("holder") => {
+            let lock_path = psd_job::utility_job_persistence::job_registry_path()
+                .with_file_name("active-render.lock");
+            fs::create_dir_all(lock_path.parent().unwrap()).unwrap();
+            let file = fs::OpenOptions::new()
+                .create(true)
+                .truncate(false)
+                .read(true)
+                .write(true)
+                .open(lock_path)
+                .unwrap();
+            file.lock().unwrap();
+            fs::write(std::env::var("PSD_TEST_LOCK_READY").unwrap(), b"ready").unwrap();
+            while !Path::new(&std::env::var("PSD_TEST_LOCK_RELEASE").unwrap()).exists() {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+        }
+        Ok("parent") => {
+            let tmp = TempDir::new().unwrap();
+            let (registry, job_id, _) = setup_queued_job(tmp.path(), true);
+            let ready = tmp.path().join("ready");
+            let release = tmp.path().join("release");
+            let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "cross_process_encoder_lock_rejects_second_job"])
+                .env(MODE, "holder")
+                .env("PSD_TEST_LOCK_READY", &ready)
+                .env("PSD_TEST_LOCK_RELEASE", &release)
+                .spawn()
+                .unwrap();
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            while !ready.exists() && std::time::Instant::now() < deadline {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            assert!(ready.exists());
+            let result = CapabilitiesJobRender::new()
+                .with_persistence(true)
+                .render_with_executable(&registry, job_id, "unused", None, None);
+            fs::write(&release, b"done").unwrap();
+            assert!(child.wait().unwrap().success());
+            assert!(result.unwrap_err().to_string().contains("active render"));
+        }
+        _ => {
+            let tmp = TempDir::new().unwrap();
+            let result = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "cross_process_encoder_lock_rejects_second_job"])
+                .env(MODE, "parent")
+                .env("XDG_DATA_HOME", tmp.path())
+                .output()
+                .unwrap();
+            assert!(
+                result.status.success(),
+                "{}",
+                String::from_utf8_lossy(&result.stderr)
+            );
+        }
+    }
 }
