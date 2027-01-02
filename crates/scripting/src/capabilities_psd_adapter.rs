@@ -13,7 +13,9 @@ use psd_shared::utility_common_layer_name::is_fx_layer;
 use tracing::{debug, warn};
 
 use crate::contract_scripting_protocol::IPsdInputProtocol;
-use crate::taxonomy_scripting_constant::PSD_OBJECT_CACHE_MAX_SIZE;
+use crate::taxonomy_scripting_constant::{
+    MAX_PSD_FILE_BYTES, PSD_OBJECT_CACHE_MAX_BYTES, PSD_OBJECT_CACHE_MAX_SIZE,
+};
 use crate::taxonomy_scripting_error::ScriptingError;
 use crate::taxonomy_scripting_vo::{LayerId, LayerVO, PsdInfoVO, ZLayer};
 use crate::utility_scripting_geometry::{
@@ -27,7 +29,10 @@ type CacheKey = (String, u128);
 
 #[derive(Debug, Default)]
 struct PsdCache {
-    entries: VecDeque<(CacheKey, Arc<PsdFile>)>,
+    /// Each entry carries its source file size so eviction can honor a total
+    /// byte budget, not just a document count (BE-S4-002).
+    entries: VecDeque<(CacheKey, Arc<PsdFile>, u64)>,
+    total_bytes: u64,
 }
 
 /// Read PSD metadata and ordered top-level visual layers via `craft-psd` (FR-SCRIPTING-001).
@@ -158,15 +163,30 @@ impl PsdCache {
     fn get(&self, key: &CacheKey) -> Option<Arc<PsdFile>> {
         self.entries
             .iter()
-            .find(|(k, _)| k == key)
-            .map(|(_, file)| Arc::clone(file))
+            .find(|(k, _, _)| k == key)
+            .map(|(_, file, _)| Arc::clone(file))
     }
 
-    fn insert(&mut self, key: CacheKey, file: Arc<PsdFile>) {
-        self.entries.retain(|(k, _)| k != &key);
-        self.entries.push_back((key, file));
-        while self.entries.len() > PSD_OBJECT_CACHE_MAX_SIZE {
-            self.entries.pop_front();
+    fn insert(&mut self, key: CacheKey, file: Arc<PsdFile>, bytes: u64) {
+        self.entries.retain(|(k, _, b)| {
+            if k == &key {
+                self.total_bytes = self.total_bytes.saturating_sub(*b);
+                false
+            } else {
+                true
+            }
+        });
+        self.entries.push_back((key, file, bytes));
+        self.total_bytes = self.total_bytes.saturating_add(bytes);
+        // Evict oldest entries until both the count and byte budgets hold;
+        // always retain at least the most recent document.
+        while self.entries.len() > 1
+            && (self.entries.len() > PSD_OBJECT_CACHE_MAX_SIZE
+                || self.total_bytes > PSD_OBJECT_CACHE_MAX_BYTES)
+        {
+            if let Some((_, _, b)) = self.entries.pop_front() {
+                self.total_bytes = self.total_bytes.saturating_sub(b);
+            }
         }
     }
 }
@@ -246,6 +266,14 @@ impl CapabilitiesPsdAdapter {
             }
         }
 
+        // Fail fast on oversized inputs before the full read/decode (BE-S4-002).
+        let size = fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+        if size > MAX_PSD_FILE_BYTES {
+            return Err(ScriptingError::psd_validation(format!(
+                "PSD input too large ({size} bytes > {MAX_PSD_FILE_BYTES} bytes): {path_str}"
+            )));
+        }
+
         let bytes = fs::read(path).map_err(|error| {
             ScriptingError::psd_parse(format!("Failed to read PSD input '{path_str}': {error}"))
         })?;
@@ -260,7 +288,7 @@ impl CapabilitiesPsdAdapter {
             .cache
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        guard.insert(key, Arc::clone(&arc));
+        guard.insert(key, Arc::clone(&arc), size);
         Ok(arc)
     }
 

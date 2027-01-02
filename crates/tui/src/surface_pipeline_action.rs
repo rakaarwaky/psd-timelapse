@@ -116,25 +116,25 @@ fn animator_step(dependencies: &TuiDependencyAggregate, psd_path: &str) -> Resul
     Ok(work_dir.to_string_lossy().into_owned())
 }
 
-/// Stage 3 — compositor: build the `.ecproj` through EffectCraft.
+/// Stage 3 — compositor: build the `.ecproj` through the injected compositor
+/// aggregate (ARCH-S2-001). A missing handle is reported as a stage failure,
+/// as `contract_tui_dependency_aggregate` documents.
 fn compositor_step(
     dependencies: &TuiDependencyAggregate,
     psd_path: &str,
 ) -> Result<String, String> {
+    let compositor = dependencies
+        .compositor()
+        .ok_or_else(|| "compositor aggregate not wired".to_string())?;
     let work_dir = work_dir_for_psd(Path::new(psd_path));
-    prepare_scene(Path::new(psd_path), &work_dir, dependencies)
-}
-
-/// Build the `.ecproj` for one PSD in one work directory and return its path.
-///
-/// Thin wrapper over the shared Job prepare-scene use-case; passes the TUI's
-/// selected transport explicitly.
-pub fn prepare_scene(
-    psd_path: &Path,
-    work_dir: &Path,
-    dependencies: &TuiDependencyAggregate,
-) -> Result<String, String> {
-    let scene = psd_job::prepare_scene(psd_path, work_dir, Some(dependencies.transport()))
-        .map_err(|err| err.to_string())?;
+    let request = psd_compositor::taxonomy_compositor_request::CompositorRequestVO::prepare_scene(
+        Path::new(psd_path).to_path_buf(),
+        work_dir,
+    )
+    .with_effectcraft_transport(dependencies.transport());
+    let response = compositor.execute(request).map_err(|err| err.to_string())?;
+    let scene = response
+        .into_scene()
+        .ok_or_else(|| "compositor prepare_scene returned no scene".to_string())?;
     Ok(scene.ecproj_path.to_string_lossy().into_owned())
 }

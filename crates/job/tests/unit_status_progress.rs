@@ -162,7 +162,7 @@ fn persistence_upsert_is_atomic_and_leaves_no_tmp_files() {
     let id1 = JobId::generate();
     let run1 = make_run(id1, JobStatusVO::Queued, None);
 
-    persistence::upsert_job_record_at_path(&run1, &path);
+    persistence::upsert_job_record_at_path(&run1, &path).expect("upsert run1");
     let loaded = persistence::load_jobs_from_path(&path);
     assert_eq!(loaded.len(), 1);
     assert_eq!(loaded[0].job_id, id1);
@@ -170,7 +170,7 @@ fn persistence_upsert_is_atomic_and_leaves_no_tmp_files() {
     // Overwrite cleanly and verify no leftover `.tmp.*` files remain.
     let mut run1_done = run1;
     run1_done.status = JobStatusVO::Completed;
-    persistence::upsert_job_record_at_path(&run1_done, &path);
+    persistence::upsert_job_record_at_path(&run1_done, &path).expect("upsert run1_done");
     let loaded2 = persistence::load_jobs_from_path(&path);
     assert_eq!(loaded2.len(), 1);
     assert_eq!(loaded2[0].status, JobStatusVO::Completed);
@@ -193,12 +193,12 @@ fn persistence_upsert_preserves_concurrent_job_records() {
     let run1 = make_run(id1, JobStatusVO::Queued, None);
     let run2 = make_run(id2, JobStatusVO::Queued, None);
 
-    persistence::upsert_job_record_at_path(&run1, &path);
-    persistence::upsert_job_record_at_path(&run2, &path);
+    persistence::upsert_job_record_at_path(&run1, &path).expect("upsert run1");
+    persistence::upsert_job_record_at_path(&run2, &path).expect("upsert run2");
 
     let mut run1_updated = run1;
     run1_updated.status = JobStatusVO::Running;
-    persistence::upsert_job_record_at_path(&run1_updated, &path);
+    persistence::upsert_job_record_at_path(&run1_updated, &path).expect("upsert run1_updated");
 
     let loaded = persistence::load_jobs_from_path(&path);
     assert_eq!(loaded.len(), 2);
@@ -212,4 +212,44 @@ fn persistence_upsert_preserves_concurrent_job_records() {
             .iter()
             .any(|r| r.job_id == id2 && r.status == JobStatusVO::Queued)
     );
+}
+
+/// True parallel upserts: two threads hammer the same ledger with distinct
+/// records; the advisory lock must preserve every record (BE-S5-001).
+#[test]
+fn persistence_parallel_upserts_from_two_threads_lose_no_records() {
+    let tmp = TempDir::new().expect("temp dir");
+    let path = tmp.path().join("jobs.json");
+
+    let ids_a: Vec<JobId> = (0..8).map(|_| JobId::generate()).collect();
+    let ids_b: Vec<JobId> = (0..8).map(|_| JobId::generate()).collect();
+    let runs_a: Vec<JobRunVO> = ids_a
+        .iter()
+        .map(|id| make_run(*id, JobStatusVO::Queued, None))
+        .collect();
+    let runs_b: Vec<JobRunVO> = ids_b
+        .iter()
+        .map(|id| make_run(*id, JobStatusVO::Queued, None))
+        .collect();
+
+    let path_a = path.clone();
+    let path_b = path.clone();
+    let handle_a = std::thread::spawn(move || {
+        for run in &runs_a {
+            persistence::upsert_job_record_at_path(run, &path_a).expect("upsert a");
+        }
+    });
+    let handle_b = std::thread::spawn(move || {
+        for run in &runs_b {
+            persistence::upsert_job_record_at_path(run, &path_b).expect("upsert b");
+        }
+    });
+    handle_a.join().expect("thread a");
+    handle_b.join().expect("thread b");
+
+    let loaded = persistence::load_jobs_from_path(&path);
+    assert_eq!(loaded.len(), 16, "no records may be lost: {loaded:?}");
+    for id in ids_a.iter().chain(ids_b.iter()) {
+        assert!(loaded.iter().any(|r| r.job_id == *id), "missing {id}");
+    }
 }

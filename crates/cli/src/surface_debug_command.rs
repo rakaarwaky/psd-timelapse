@@ -1,29 +1,36 @@
 //! `psd-cli` — Debug command surface.
 //!
-//! AES406 Smart surface: runs the pipeline at three depths via
-//! scripting, animator, and compositor aggregates. No business logic.
+//! AES406 Smart surface: runs the pipeline at four depths via the injected
+//! scripting, animator, and compositor aggregates (ARCH-S1-001). No business
+//! logic, no container composition, no subprocess spawn — the single-frame
+//! render goes through the compositor `RenderFrame` aggregate verb.
 //!
 //!   debug scripting  <input.psd>  — scripting stage only
 //!   debug animator   <input.psd>  — scripting + animator (sequential)
 //!   debug compositor <input.psd>  — scripting + animator + compositor (sequential)
+//!   debug render     <input.psd> --frame <N> — full pipeline + one PNG frame
+//!
+//! Output contract (DS-CLI-005 `out.debug.path`): each stage prints its primary
+//! artifact path bare on stdout (scripting manifest, animator camera manifest,
+//! compositor `.ecproj`, render frame PNG); diagnostics go to stderr.
 //!
 //! `--effectcraft-transport <value>` (compositor verb only) sets the
 //! EffectCraft transport for the run (overrides the `EFFECTCRAFT_TRANSPORT`
 //! env var).
 
-use psd_animator::{AnimatorAggregate, AnimatorContainer, AnimatorRequestVO};
-use psd_compositor::taxonomy_compositor_constant::ECPROJ_FILE_NAME;
+use psd_compositor::taxonomy_compositor_request::CompositorRequestVO;
 use psd_job::utility_job_paths::{display_path, manifest_path_for, work_dir_for_psd};
-use psd_scripting::{ScriptingAggregate, ScriptingContainer, ScriptingRequestVO};
+use psd_scripting::taxonomy_scripting_request::ScriptingRequestVO;
 use psd_shared::EffectcraftTransportConfig;
 use psd_shared::taxonomy_common_vo::FilePath;
 use psd_shared::taxonomy_path_vo::{ManifestPathVO, PsdFilePathVO};
 
+use crate::contract_cli_dependency_aggregate::CliDependencyAggregate;
 use crate::utility_cli_flag_value::take_value_flag;
 
 /// Run the `debug` subcommand tree. Returns 0 on success, 1 on failure.
 #[must_use]
-pub fn run_debug(args: &[String]) -> i32 {
+pub fn run_debug(args: &[String], dependencies: &CliDependencyAggregate) -> i32 {
     let as_str: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
     match parse_debug_args(&as_str) {
         Ok(verb) => match verb {
@@ -33,26 +40,26 @@ pub fn run_debug(args: &[String]) -> i32 {
             }
             DebugVerb::Scripting { input_path } => {
                 let abs = resolve_absolute_path_str(&input_path);
-                debug_scripting(&abs)
+                debug_scripting(dependencies, &abs)
             }
             DebugVerb::Animator { input_path } => {
                 let abs = resolve_absolute_path_str(&input_path);
-                debug_animator(&abs)
+                debug_animator(dependencies, &abs)
             }
             DebugVerb::Compositor {
                 input_path,
                 transport,
             } => {
                 let abs = resolve_absolute_path_str(&input_path);
-                debug_compositor(&abs, transport)
+                debug_compositor(dependencies, &abs, transport)
             }
             DebugVerb::Render { input_path, frame } => {
                 let abs = resolve_absolute_path_str(&input_path);
-                debug_render(&abs, frame)
+                debug_render(dependencies, &abs, frame)
             }
         },
         Err(msg) => {
-            eprintln!("debug usage error: {msg}");
+            eprintln!("usage error: {msg}");
             1
         }
     }
@@ -77,18 +84,29 @@ enum DebugVerb {
     Render { input_path: String, frame: u32 },
 }
 
-/// Parse `debug` args: `<scripting|animator|compositor> <input.psd> [--effectcraft-transport <value>]`.
+/// Reject leftover positional/flag arguments after the consumed input path
+/// (SA-S1-001: every verb rejects extras with a usage error).
+fn reject_extra(verb: &str, args: &[&str], consumed: usize) -> Result<(), String> {
+    if let Some(extra) = args.get(consumed) {
+        return Err(format!("unexpected argument for `debug {verb}`: {extra}"));
+    }
+    Ok(())
+}
+
+/// Parse `debug` args:
+/// `<scripting|animator|compositor|render> <input.psd> [flags]`.
 fn parse_debug_args(args: &[&str]) -> Result<DebugVerb, String> {
     if args.is_empty() {
-        return Err("missing verb: expected scripting|animator|compositor".to_string());
+        return Err("missing verb: expected scripting|animator|compositor|render".to_string());
     }
     let verb = match args[0] {
         "--help" | "-h" | "help" => DebugVerb::Help(concat!(
-            "debug <scripting|animator|compositor> <input.psd> [--effectcraft-transport <value>]\n\n",
+            "debug <scripting|animator|compositor|render> <input.psd>\n\n",
             "Subcommands:\n",
             "  scripting <input.psd>                                    Run scripting stage only\n",
             "  animator <input.psd>                                     Run scripting + animator\n",
-            "  compositor <input.psd> [--effectcraft-transport <value>] Run scripting + animator + compositor",
+            "  compositor <input.psd> [--effectcraft-transport <value>] Run scripting + animator + compositor\n",
+            "  render <input.psd> --frame <N>                           Run the full pipeline, then one PNG frame",
         )),
         "scripting" => {
             let path = args
@@ -98,6 +116,7 @@ fn parse_debug_args(args: &[&str]) -> Result<DebugVerb, String> {
             if path == "--help" || path == "-h" {
                 return Ok(DebugVerb::Help("debug scripting <input.psd>"));
             }
+            reject_extra("scripting", args, 2)?;
             DebugVerb::Scripting {
                 input_path: path.to_string(),
             }
@@ -110,6 +129,7 @@ fn parse_debug_args(args: &[&str]) -> Result<DebugVerb, String> {
             if path == "--help" || path == "-h" {
                 return Ok(DebugVerb::Help("debug animator <input.psd>"));
             }
+            reject_extra("animator", args, 2)?;
             DebugVerb::Animator {
                 input_path: path.to_string(),
             }
@@ -224,27 +244,21 @@ fn resolve_absolute_path_str(input_path: &str) -> String {
 ///
 /// No job id, no XDG paths: this is the fast local loop companion to
 /// `job render`, which writes into the XDG workspace for a queued job.
-fn debug_render(input_path: &str, frame: u32) -> i32 {
+/// The frame render goes through the compositor `RenderFrame` aggregate verb
+/// so the surface never spawns a subprocess (ARCH-S1-001).
+fn debug_render(dependencies: &CliDependencyAggregate, input_path: &str, frame: u32) -> i32 {
     // Run the full pipeline (scripting + animator + compositor) to generate
-    // the .ecproj in .debug/ at the process cwd.
-    let code = debug_compositor(input_path, None);
-    if code != 0 {
-        return code;
-    }
-
+    // the .ecproj in .debug/ at the process cwd. Only the frame path is
+    // printed on stdout; upstream stage diagnostics stay on stderr.
+    let ecproj_path = match run_compositor_stage(dependencies, input_path, None) {
+        Ok(path) => std::path::PathBuf::from(path),
+        Err(err) => {
+            eprintln!("debug [render] error: {err}");
+            return 1;
+        }
+    };
     let psd_path = std::path::PathBuf::from(input_path);
     let debug_dir = work_dir_for_psd(&psd_path);
-
-    // The .ecproj file name written by the compositor into debug_dir
-    let ecproj_path = debug_dir.join(ECPROJ_FILE_NAME);
-    if !ecproj_path.exists() {
-        eprintln!(
-            "debug [render]: .ecproj not found at {}",
-            ecproj_path.display()
-        );
-        return 1;
-    }
-
     // Output: <cwd>/.debug/<stem>/frame-<NNNNN>.png (no job id, no XDG path)
     let out_path = debug_dir.join(format!("frame-{frame:05}.png"));
 
@@ -254,117 +268,108 @@ fn debug_render(input_path: &str, frame: u32) -> i32 {
         out_path.display()
     );
 
-    let mut cmd =
-        std::process::Command::new(psd_compositor::utility_effectcraft_spawn::EFFECTCRAFT_CLI);
-    cmd.arg("--project").arg(&ecproj_path);
-    cmd.arg("render-frame");
-    cmd.arg("--frame").arg(frame.to_string());
-    cmd.arg("--out").arg(&out_path);
-    cmd.stdin(std::process::Stdio::null());
-    cmd.stdout(std::process::Stdio::piped());
-    cmd.stderr(std::process::Stdio::piped());
-
-    let output = match psd_compositor::utility_effectcraft_spawn::spawn_effectcraft(&mut cmd)
-        .and_then(std::process::Child::wait_with_output)
-    {
-        Ok(o) => o,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            eprintln!("debug [render]: {}", e);
-            return 1;
-        }
-        Err(e) => {
-            eprintln!("debug [render]: failed to spawn effectcraft-cli: {e}");
-            return 1;
-        }
-    };
-
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        eprintln!("debug [render]: effectcraft-cli render failed: {stderr}");
+    let Some(compositor) = dependencies.compositor() else {
+        eprintln!("debug [render] error: compositor aggregate not wired");
         return 1;
+    };
+    let request = CompositorRequestVO::render_frame(ecproj_path, frame, out_path.clone());
+    match compositor.execute(request) {
+        Ok(response) => match response.into_rendered_frame() {
+            Some(path) => {
+                eprintln!(
+                    "debug [render]: frame {frame} written to {}",
+                    path.display()
+                );
+                println!("{}", path.display());
+                0
+            }
+            None => {
+                eprintln!("debug [render] error: no rendered frame path returned");
+                1
+            }
+        },
+        Err(err) => {
+            eprintln!("debug [render] error: {err}");
+            1
+        }
     }
-
-    eprintln!(
-        "debug [render]: frame {frame} written to {}",
-        out_path.display()
-    );
-    0
 }
 
-fn debug_scripting(input_path: &str) -> i32 {
+/// Stage 1 body: write the scripting manifest next to the input PSD and
+/// return its path. Diagnostics go to stderr; stdout is left to the verb.
+fn run_scripting_stage(
+    dependencies: &CliDependencyAggregate,
+    input_path: &str,
+) -> Result<String, String> {
     eprintln!(
         "debug [scripting]: generating scripting manifest for {}",
         display_path(input_path, 200)
     );
-    let container = ScriptingContainer::new();
-    let orchestrator = container.orchestrator();
-
     let psd_path = PsdFilePathVO::new(input_path.to_string());
     let output_path = ManifestPathVO::new(manifest_path_for(input_path));
-
     let request = ScriptingRequestVO::orchestrate(psd_path).with_output_path(output_path);
 
-    match orchestrator.execute(request) {
-        Ok(response) => {
-            if let Some(manifest_path) = response.manifest_path {
-                eprintln!(
-                    "debug [scripting]: manifest written to {}",
-                    manifest_path.value
-                );
-                0
-            } else {
-                eprintln!("debug [scripting]: no manifest path returned");
-                1
-            }
+    let response = dependencies
+        .scripting()
+        .execute(request)
+        .map_err(|err| display_path(&err.to_string(), 200))?;
+    let manifest_path = response
+        .manifest_path
+        .ok_or_else(|| "no manifest path returned".to_string())?;
+    eprintln!(
+        "debug [scripting]: manifest written to {}",
+        manifest_path.value
+    );
+    Ok(manifest_path.value)
+}
+
+fn debug_scripting(dependencies: &CliDependencyAggregate, input_path: &str) -> i32 {
+    match run_scripting_stage(dependencies, input_path) {
+        Ok(manifest_path) => {
+            // DS-CLI-005 out.debug.path: bare artifact path on stdout.
+            println!("{manifest_path}");
+            0
         }
         Err(err) => {
-            eprintln!(
-                "debug [scripting] error: {}",
-                display_path(&err.to_string(), 200)
-            );
+            eprintln!("debug [scripting] error: {err}");
             1
         }
     }
 }
 
 /// Stages 1 + 2: run scripting, then the animator orchestrate verb which
-/// writes `animator-manifest.json`, `camera-manifest.json`, `brush-manifest.json`
-/// and `drag-manifest.json` into a debug directory next to the input PSD.
-fn debug_animator(input_path: &str) -> i32 {
-    let code = run_animator_stage(input_path);
-    if code != 0 {
-        return code;
+/// writes the `camera-manifest.json`, `brush-manifest.json` and
+/// `drag-manifest.json` sidecars into the debug work directory (the full
+/// animator manifest itself stays in memory; the sidecars are the artifacts).
+fn debug_animator(dependencies: &CliDependencyAggregate, input_path: &str) -> i32 {
+    match run_animator_stage(dependencies, input_path) {
+        Ok(camera_manifest) => {
+            // DS-CLI-005 out.debug.path: the camera manifest is the stage's
+            // primary artifact; print its path bare on stdout.
+            println!("{camera_manifest}");
+            0
+        }
+        Err(err) => {
+            eprintln!("debug [animator] error: {err}");
+            1
+        }
     }
-    // Emit a concise status line to stdout; the manifest files are already
-    // written to `.debug` and can be inspected separately.
-    println!(
-        "debug [animator]: manifests written to {}",
-        work_dir_for_psd(std::path::Path::new(input_path)).display()
-    );
-    0
 }
 
-fn run_animator_stage(input_path: &str) -> i32 {
-    let code = debug_scripting(input_path);
-    if code != 0 {
-        return code;
-    }
+/// Stage 1 + 2 body: returns the camera-manifest path; no stdout output.
+fn run_animator_stage(
+    dependencies: &CliDependencyAggregate,
+    input_path: &str,
+) -> Result<String, String> {
+    run_scripting_stage(dependencies, input_path)?;
 
     eprintln!(
         "debug [animator]: generating camera/brush/drag manifests for {}",
         display_path(input_path, 200)
     );
-    let container = AnimatorContainer::new();
-    let orchestrator = container.orchestrator();
-
     let work_dir = work_dir_for_psd(std::path::Path::new(input_path));
-    if let Err(err) = std::fs::create_dir_all(&work_dir) {
-        eprintln!(
-            "debug [animator] error: cannot create {}: {err}",
-            work_dir.display()
-        );
-        return 1;
-    }
+    std::fs::create_dir_all(&work_dir)
+        .map_err(|err| format!("cannot create {}: {err}", work_dir.display()))?;
 
     let manifest_path = manifest_path_for(input_path);
     let file_path = FilePath::new(manifest_path);
@@ -376,54 +381,47 @@ fn run_animator_stage(input_path: &str) -> i32 {
     );
     let psd_path_vo = FilePath::new(input_path.to_string());
 
-    let request = AnimatorRequestVO::orchestrate(file_path)
-        .with_output_path(output_path)
-        .with_psd_path(psd_path_vo);
+    let request =
+        psd_animator::taxonomy_animator_request::AnimatorRequestVO::orchestrate(file_path)
+            .with_output_path(output_path)
+            .with_psd_path(psd_path_vo);
 
-    match orchestrator.execute(request) {
-        Ok(_resp) => {
-            let camera_file = work_dir.join("camera-manifest.json");
-            let brush_file = work_dir.join("brush-manifest.json");
-            let drag_file = work_dir.join("drag-manifest.json");
-            eprintln!("debug [animator]: wrote:");
-            for file in [&camera_file, &brush_file, &drag_file] {
-                if file.is_file() {
-                    eprintln!("  - {}", file.display());
-                }
-            }
-            0
-        }
-        Err(err) => {
-            eprintln!("debug [animator] error: {err}");
-            1
+    dependencies
+        .animator()
+        .execute(request)
+        .map_err(|err| err.to_string())?;
+    let camera_file = work_dir.join("camera-manifest.json");
+    let brush_file = work_dir.join("brush-manifest.json");
+    let drag_file = work_dir.join("drag-manifest.json");
+    eprintln!("debug [animator]: wrote:");
+    for file in [&camera_file, &brush_file, &drag_file] {
+        if file.is_file() {
+            eprintln!("  - {}", file.display());
         }
     }
+    Ok(camera_file.to_string_lossy().into_owned())
 }
 
 /// Stages 1 + 2 + 3: run scripting + animator, then the compositor
 /// `prepare_scene` verb which produces an `.ecproj` file via EffectCraft.
 ///
+/// The scripting/animator pre-run is intentional (SA-S4-007): it guarantees
+/// `debug compositor` leaves the same per-stage artifacts as running
+/// `debug scripting` and `debug animator` first (the scripting manifest next
+/// to the input PSD), while the compositor prepare flow rebuilds the flat
+/// work-dir manifests it consumes per FR-COMPOSITOR-005.
+///
 /// `transport` is the parsed `--effectcraft-transport` value;
 /// it overrides `EFFECTCRAFT_TRANSPORT` when `Some`.
-fn debug_compositor(input_path: &str, transport: Option<EffectcraftTransportConfig>) -> i32 {
-    let code = run_animator_stage(input_path);
-    if code != 0 {
-        return code;
-    }
-
-    eprintln!(
-        "debug [compositor]: generating EffectCraft .ecproj for {}",
-        display_path(input_path, 200)
-    );
-    let psd_path = std::path::PathBuf::from(input_path);
-    let work_dir = work_dir_for_psd(&psd_path);
-    match psd_job::prepare_scene(&psd_path, &work_dir, transport) {
-        Ok(scene) => {
-            eprintln!(
-                "debug [compositor]: .ecproj written to {}",
-                scene.ecproj_path.display()
-            );
-            println!("{}", scene.ecproj_path.display());
+fn debug_compositor(
+    dependencies: &CliDependencyAggregate,
+    input_path: &str,
+    transport: Option<EffectcraftTransportConfig>,
+) -> i32 {
+    match run_compositor_stage(dependencies, input_path, transport) {
+        Ok(ecproj_path) => {
+            eprintln!("debug [compositor]: .ecproj written to {ecproj_path}");
+            println!("{ecproj_path}");
             0
         }
         Err(err) => {
@@ -431,4 +429,33 @@ fn debug_compositor(input_path: &str, transport: Option<EffectcraftTransportConf
             1
         }
     }
+}
+
+/// Stage 1 + 2 + 3 body: returns the `.ecproj` path; no stdout output.
+fn run_compositor_stage(
+    dependencies: &CliDependencyAggregate,
+    input_path: &str,
+    transport: Option<EffectcraftTransportConfig>,
+) -> Result<String, String> {
+    run_animator_stage(dependencies, input_path)?;
+
+    eprintln!(
+        "debug [compositor]: generating EffectCraft .ecproj for {}",
+        display_path(input_path, 200)
+    );
+    let compositor = dependencies
+        .compositor()
+        .ok_or_else(|| "compositor aggregate not wired".to_string())?;
+    let psd_path = std::path::PathBuf::from(input_path);
+    let work_dir = work_dir_for_psd(&psd_path);
+    // The flag wins; otherwise use the transport resolved at the composition
+    // root (env warn-and-fallback already applied there).
+    let config = transport.unwrap_or_else(|| dependencies.transport());
+    let request =
+        CompositorRequestVO::prepare_scene(psd_path, work_dir).with_effectcraft_transport(config);
+    let response = compositor.execute(request).map_err(|err| err.to_string())?;
+    let scene = response
+        .into_scene()
+        .ok_or_else(|| "no scene returned".to_string())?;
+    Ok(scene.ecproj_path.to_string_lossy().into_owned())
 }

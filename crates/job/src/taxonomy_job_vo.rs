@@ -123,6 +123,15 @@ impl JobStatusVO {
             JobStatusVO::Failed => "failed",
         }
     }
+
+    /// True when the status is terminal (`Completed`, `Failed`, `Cancelled`).
+    ///
+    /// Terminal records are never transitioned back to a non-terminal state by
+    /// progress/completion writes (FR-JOB-003 cancellation durability).
+    #[must_use]
+    pub const fn is_terminal(self) -> bool {
+        matches!(self, Self::Completed | Self::Failed | Self::Cancelled)
+    }
 }
 
 impl fmt::Display for JobStatusVO {
@@ -202,6 +211,10 @@ impl JobListItemVO {
 }
 
 /// The in-memory job record kept while a job is running.
+///
+/// Persisted as one element of the `jobs.json` array (see `utility_job_persistence`).
+/// Optional fields carry `#[serde(default)]` so ledgers written by older releases
+/// (which lack them) still deserialize; new fields are additive-only.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JobRunVO {
     /// Job identifier.
@@ -213,9 +226,20 @@ pub struct JobRunVO {
     /// Output MP4 path.
     pub output_path: OutputPathVO,
     /// Progress snapshot, if available.
+    #[serde(default)]
     pub progress: Option<JobProgressVO>,
     /// Error message, if failed.
+    #[serde(default)]
     pub error: Option<JobErrorDetailVO>,
+    /// Wall-clock render duration in seconds, recorded on completion.
+    #[serde(default)]
+    pub duration_s: Option<JobDurationVO>,
+    /// PID of the process that claimed the job for rendering, if running.
+    ///
+    /// Used on load to reconcile stale `Running` records whose owner died
+    /// (crash/quit recovery, BE-S3-006). `None` for legacy records.
+    #[serde(default)]
+    pub owner_pid: Option<u32>,
 }
 
 impl JobRunVO {
@@ -234,6 +258,8 @@ impl JobRunVO {
             output_path: OutputPathVO(output_path.into()),
             progress: Some(progress),
             error: None,
+            duration_s: None,
+            owner_pid: None,
         }
     }
 }

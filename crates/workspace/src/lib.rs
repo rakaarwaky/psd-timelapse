@@ -14,6 +14,7 @@ pub mod capabilities_workspace_root;
 pub mod contract_workspace_aggregate;
 pub mod contract_workspace_protocol;
 pub mod root_workspace_container;
+pub mod taxonomy_workspace_error;
 pub mod taxonomy_workspace_vo;
 
 pub use agent_workspace_orchestrator::WorkspaceOrchestrator;
@@ -25,6 +26,5 @@ pub use contract_workspace_protocol::{
     IWorkspaceGitignoreProtocol, IWorkspacePsdProtocol, IWorkspaceRootProtocol,
 };
 pub use root_workspace_container::{WorkspaceContainer, build_workspace_orchestrator};
-pub use taxonomy_workspace_vo::{
-    WorkspaceDomainError, WorkspaceOperationVO, WorkspaceRequestVO, WorkspaceResponseVO,
-};
+pub use taxonomy_workspace_error::WorkspaceDomainError;
+pub use taxonomy_workspace_vo::{WorkspaceOperationVO, WorkspaceRequestVO, WorkspaceResponseVO};

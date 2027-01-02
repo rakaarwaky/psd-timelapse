@@ -9,6 +9,7 @@
 use serde_json::{Value, json};
 use std::str::FromStr;
 
+use crate::contract_compositor_protocol::EffectcraftManifestApplySeams;
 use crate::contract_compositor_protocol::{
     ICompositorEffectcraftBrushApplyProtocol, ICompositorEffectcraftCameraProtocol,
     ICompositorEffectcraftDragApplyProtocol, ICompositorEffectcraftMaskRevealProtocol,
@@ -17,8 +18,7 @@ use crate::contract_compositor_protocol::{
 use crate::taxonomy_compositor_constant::{COMP_HEIGHT_F64, COMP_WIDTH_F64};
 use crate::taxonomy_compositor_error::CompositorDomainError;
 use crate::taxonomy_compositor_vo::{
-    EffectcraftKeyframes, EffectcraftManifestApplySeams, ImportedPsdLayer, PsdImport,
-    SessionPreparationParams,
+    EffectcraftKeyframes, ImportedPsdLayer, PsdImport, SessionPreparationParams,
 };
 use crate::utility_effectcraft_mask_reveal::mask_reveal_config_for_stroke;
 use crate::utility_effectcraft_runner::{
@@ -286,6 +286,16 @@ fn drive_phase_bind_layers(
 ) -> Result<std::collections::HashMap<String, u32>, CompositorDomainError> {
     let mut layer_mapping: std::collections::HashMap<String, u32> =
         std::collections::HashMap::new();
+    // Precompute per-name occurrence indices in forward (PSD) order so the
+    // reverse bind loop still binds the k-th same-named imported layer to the
+    // k-th same-named manifest entry (SA-S2-001).
+    let mut name_counts: std::collections::HashMap<String, usize> =
+        std::collections::HashMap::new();
+    let occurrences: Vec<usize> = import
+        .layers
+        .iter()
+        .map(|layer| next_occurrence(&mut name_counts, &clean_imported_layer_name(&layer.name)))
+        .collect();
     for (i, (imported_layer, &item_id)) in import
         .layers
         .iter()
@@ -320,14 +330,16 @@ fn drive_phase_bind_layers(
             raw_name,
             &layer_name,
             layer_id,
+            occurrences[i],
         );
         // Restore the PSD layer's anchor/position/scale from the imported
         // composition (mirrors `set_layer_anchor_from_imported` in the
         // importer; unresolvable ids skipped, command errors propagate).
         session.restore_layer_anchor(import.comp_id, i, layer_id)?;
         // layer.addItem defaults to Normal. Copy the imported layer's mode by
-        // position because EffectCraft can disambiguate duplicate PSD names.
-        // Sessions that omit blendMode still use the scripting manifest.
+        // position; duplicate display names are disambiguated by occurrence
+        // index in the manifest binding (SA-S2-001). Sessions that omit
+        // blendMode still use the scripting manifest.
         let blend_mode = match imported_layer.blend_mode.as_deref() {
             Some(mode) => Some(mode),
             None => manifest_layers
@@ -487,37 +499,39 @@ fn drive_phase_enable_three_d_layers(
     camera_manifest_path: &std::path::Path,
     layer_mapping: &std::collections::HashMap<String, u32>,
 ) -> Result<(), CompositorDomainError> {
-    // DF-001b guard: warn (with resolved/total counts and the full
-    // missing list) when `three_d_layers` names resolve to no layer.
-    if let Some(three_d_names) = read_camera_manifest_three_d_layers(camera_manifest_path) {
-        let mut missing_three_d: Vec<String> = Vec::new();
-        let mut resolved_three_d = 0usize;
-        for name in &three_d_names {
-            match layer_mapping.get(name) {
-                Some(&ec_id) => {
-                    crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches(
-                        ec_id,
-                        |cmd, params| session.exec(cmd, params),
-                    )?;
-                    crate::utility_effectcraft_motion_blur::enable_motion_blur_switches(
-                        ec_id,
-                        |cmd, params| session.exec(cmd, params),
-                    )?;
-                    resolved_three_d += 1;
-                }
-                None => missing_three_d.push(name.clone()),
+    // DF-001b guard: the camera manifest is a required pipeline artifact, so a
+    // missing/unreadable/malformed file fails the run rather than silently
+    // disabling threeD/motionBlur enforcement (BE-S3-008). Warn (with
+    // resolved/total counts and the full missing list) when `three_d_layers`
+    // names resolve to no layer.
+    let three_d_names = read_camera_manifest_three_d_layers(camera_manifest_path)?;
+    let mut missing_three_d: Vec<String> = Vec::new();
+    let mut resolved_three_d = 0usize;
+    for name in &three_d_names {
+        match layer_mapping.get(name) {
+            Some(&ec_id) => {
+                crate::utility_effectcraft_three_d_camera::enable_three_d_camera_switches(
+                    ec_id,
+                    |cmd, params| session.exec(cmd, params),
+                )?;
+                crate::utility_effectcraft_motion_blur::enable_motion_blur_switches(
+                    ec_id,
+                    |cmd, params| session.exec(cmd, params),
+                )?;
+                resolved_three_d += 1;
             }
+            None => missing_three_d.push(name.clone()),
         }
-        if !missing_three_d.is_empty() {
-            tracing::warn!(
-                "three_d_layers entries without a matching layer in the \
-                 session-drive mapping ({resolved_three_d}/{} resolved): \
-                 missing [{}]; threeD and motionBlur switches not enabled \
-                 for the missing entries (manifest: {camera_manifest_path:?})",
-                resolved_three_d + missing_three_d.len(),
-                missing_three_d.join(", ")
-            );
-        }
+    }
+    if !missing_three_d.is_empty() {
+        tracing::warn!(
+            "three_d_layers entries without a matching layer in the \
+             session-drive mapping ({resolved_three_d}/{} resolved): \
+             missing [{}]; threeD and motionBlur switches not enabled \
+             for the missing entries (manifest: {camera_manifest_path:?})",
+            resolved_three_d + missing_three_d.len(),
+            missing_three_d.join(", ")
+        );
     }
     Ok(())
 }
@@ -525,12 +539,16 @@ fn drive_phase_enable_three_d_layers(
 // ─── Block 3: Module Helpers ─────────────────────────────────────────────────
 
 /// Record display names and the corresponding canonical manifest ID.
+///
+/// `occurrence` selects which same-named manifest entry this imported layer
+/// binds to (SA-S2-001 duplicate-name disambiguation).
 fn bind_imported_layer(
     mapping: &mut std::collections::HashMap<String, u32>,
     manifest_layers: &[LayerManifest],
     raw_name: &str,
     layer_name: &str,
     layer_id: u32,
+    occurrence: usize,
 ) {
     let manifest_entry = |key: &str| manifest_layers.iter().find(|layer| layer.id == key);
     for name in [raw_name, layer_name] {
@@ -545,7 +563,14 @@ fn bind_imported_layer(
     {
         mapping.entry(fallback).or_insert(layer_id);
     }
-    bind_manifest_layer_by_name(mapping, manifest_layers, raw_name, layer_name, layer_id);
+    bind_manifest_layer_by_name(
+        mapping,
+        manifest_layers,
+        raw_name,
+        layer_name,
+        layer_id,
+        occurrence,
+    );
 }
 
 /// Build the session's layer mapping for tests.
@@ -564,32 +589,56 @@ pub fn build_session_drive_layer_mapping(
     );
     let mut layer_mapping: std::collections::HashMap<String, u32> =
         std::collections::HashMap::new();
+    let mut name_counts: std::collections::HashMap<String, usize> =
+        std::collections::HashMap::new();
     for (i, raw_name) in raw_names.iter().enumerate() {
         let layer_id = layer_ids[i];
         let layer_name = clean_imported_layer_name(raw_name);
+        let occurrence = next_occurrence(&mut name_counts, &layer_name);
         bind_imported_layer(
             &mut layer_mapping,
             manifest_layers,
             raw_name,
             &layer_name,
             layer_id,
+            occurrence,
         );
     }
     layer_mapping
 }
 
+/// Return the zero-based occurrence index of `name` and advance its counter.
+fn next_occurrence(
+    name_counts: &mut std::collections::HashMap<String, usize>,
+    name: &str,
+) -> usize {
+    let counter = name_counts.entry(name.to_owned()).or_insert(0);
+    let occurrence = *counter;
+    *counter += 1;
+    occurrence
+}
+
 /// Read the `three_d_layers` array from a camera-manifest file.
 ///
-/// Returns `None` if the file is missing, unreadable, or malformed;
-/// returns `Some(vec)` with the layer names otherwise.
-fn read_camera_manifest_three_d_layers(path: &std::path::Path) -> Option<Vec<String>> {
-    if !path.is_file() {
-        return None;
-    }
-    let content = std::fs::read_to_string(path).ok()?;
+/// The camera manifest is a required pipeline artifact: a missing, unreadable,
+/// or malformed file is an error naming the file, not a silent skip (BE-S3-008).
+fn read_camera_manifest_three_d_layers(
+    path: &std::path::Path,
+) -> Result<Vec<String>, CompositorDomainError> {
+    let content = std::fs::read_to_string(path).map_err(|e| {
+        CompositorDomainError::Io(format!(
+            "camera manifest unreadable '{}': {e}",
+            path.display()
+        ))
+    })?;
     let manifest: psd_animator::taxonomy_animator_vo::CameraManifestVO =
-        serde_json::from_str(&content).ok()?;
-    manifest.three_d_layers
+        serde_json::from_str(&content).map_err(|e| {
+            CompositorDomainError::Validation(format!(
+                "camera manifest invalid '{}': {e}",
+                path.display()
+            ))
+        })?;
+    Ok(manifest.three_d_layers.unwrap_or_default())
 }
 
 impl CapabilitiesCompositorEffectcraftSessionDrive {

@@ -15,14 +15,14 @@ WorkspaceRequestVO → WorkspaceOrchestrator::execute()
 
 ## Functional Requirements
 
-### FR-WORKSPACE-001: Ensure `.psd` is listed in `.gitignore`
+### FR-WORKSPACE-001: Ensure PSD inputs and the `.psd` data link are ignored
 
-**Description:** The crate shall ensure the workspace root contains a `.gitignore` file with a `.psd` entry, creating the file or appending the entry as needed.
+**Description:** The crate shall ensure the workspace root contains a `.gitignore` file with `.psd` (the XDG data symlink) and `*.psd` (PSD inputs, PR-PSD-003) entries, creating the file or appending missing entries as needed.
 
 #### Business Logic
 
-- If `.gitignore` does not exist at the workspace root, create it with the `.psd` entry.
-- If `.gitignore` exists but lacks the `.psd` entry, append it with a trailing newline.
+- If `.gitignore` does not exist at the workspace root, create it with the `.psd` and `*.psd` entries.
+- If `.gitignore` exists but lacks either entry, append the missing one(s) with a trailing newline.
 - If the entry is already present, leave the file unchanged.
 - The operation must be idempotent: repeated invocations produce the same result.
 
@@ -47,9 +47,9 @@ WorkspaceRequestVO → WorkspaceOrchestrator::execute()
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
-| FR-WORKSPACE-001 | Ensure gitignore in empty workspace | `.gitignore` created with `.psd` entry |
-| FR-WORKSPACE-001 | Ensure gitignore when `.psd` already present | File unchanged, original path returned |
-| FR-WORKSPACE-001 | Ensure gitignore when file exists without entry | Entry appended, path returned |
+| FR-WORKSPACE-001 | Ensure gitignore in empty workspace | `.gitignore` created with `.psd` and `*.psd` entries |
+| FR-WORKSPACE-001 | Ensure gitignore when both entries present | File unchanged, `changed = false` returned |
+| FR-WORKSPACE-001 | Ensure gitignore when file exists without entry | Missing entry appended, path returned |
 
 #### Metric
 
@@ -71,7 +71,7 @@ WorkspaceRequestVO → WorkspaceOrchestrator::execute()
 #### Edge Cases
 
 - Workspace root is not a valid directory (propagate I/O error via `WorkspaceDomainError`).
-- XDG data directory does not exist (create it as part of `XDGPaths::data_dir()` behavior).
+- XDG data directory does not exist (created by `link_xdg_data` before the symlink is written; `XDGPaths::data_dir()` itself stays resolution-only).
 - Symlink creation fails due to permissions or filesystem limitations (propagate I/O error).
 
 #### Technical Specification

@@ -6,6 +6,10 @@
 
 use std::path::{Path, PathBuf};
 
+use psd_compositor::taxonomy_compositor_constant::ECPROJ_FILE_NAME;
+
+use crate::taxonomy_job_vo::JobId;
+
 /// `<stem>.manifest.json` next to the input PSD.
 #[must_use]
 pub fn manifest_path_for(input_path: &str) -> String {
@@ -13,6 +17,36 @@ pub fn manifest_path_for(input_path: &str) -> String {
         .with_extension("manifest.json")
         .to_string_lossy()
         .into_owned()
+}
+
+/// Per-job scene directory: `<work_dir>/<job_id>/`.
+///
+/// Isolates each job's `.ecproj` and manifests so jobs sharing a work dir never
+/// reuse or overwrite each other's scene (BE-S3-003).
+#[must_use]
+pub fn job_scene_dir(work_dir: &Path, job_id: &JobId) -> PathBuf {
+    work_dir.join(job_id.to_string())
+}
+
+/// Per-job `.ecproj` path: `<work_dir>/<job_id>/psd-timelapse.ecproj`.
+#[must_use]
+pub fn job_ecproj_path(work_dir: &Path, job_id: &JobId) -> PathBuf {
+    job_scene_dir(work_dir, job_id).join(ECPROJ_FILE_NAME)
+}
+
+/// Per-job MP4 output path: `<work_dir>/<stem>-<job_id>.mp4`.
+///
+/// The job-id suffix keeps same-stem inputs in a shared output dir from
+/// overwriting each other's deliverable (BE-S3-003).
+#[must_use]
+pub fn job_output_mp4(work_dir: &Path, stem: &str, job_id: &JobId) -> PathBuf {
+    work_dir.join(format!("{stem}-{job_id}.mp4"))
+}
+
+/// Per-job PNG frames directory: `<work_dir>/<job_id>/frames/`.
+#[must_use]
+pub fn job_frames_dir(work_dir: &Path, job_id: &JobId) -> PathBuf {
+    job_scene_dir(work_dir, job_id).join("frames")
 }
 
 /// `.debug/<psd-stem>` at the process cwd, resolved to an absolute path.
