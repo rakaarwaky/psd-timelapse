@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use psd_job::{JobContainer, JobOperationVO, JobRequestVO, JobResponseVO, JobStatusVO};
+use psd_shared::EffectcraftTransportConfig;
 
 fn fixture_path() -> String {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -17,7 +18,10 @@ fn e2e_run_then_list_reports_the_queued_job() {
     let orchestrator = container.orchestrator();
 
     let run_resp = orchestrator
-        .execute(JobRequestVO::run(fixture_path()))
+        .execute(
+            JobRequestVO::run(fixture_path())
+                .with_transport(Some(EffectcraftTransportConfig::Fake)),
+        )
         .expect("run job");
     let run = match run_resp {
         JobResponseVO::RunCreated(run) => run,
@@ -40,7 +44,10 @@ fn e2e_status_and_cancel_round_trip() {
     let container = JobContainer::new();
     let orchestrator = container.orchestrator();
     let run_resp = orchestrator
-        .execute(JobRequestVO::run(fixture_path()))
+        .execute(
+            JobRequestVO::run(fixture_path())
+                .with_transport(Some(EffectcraftTransportConfig::Fake)),
+        )
         .expect("run job");
     let job_id = match run_resp {
         JobResponseVO::RunCreated(run) => run.job_id,

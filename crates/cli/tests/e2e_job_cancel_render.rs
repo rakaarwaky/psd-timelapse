@@ -47,8 +47,7 @@ fn write_executable(path: &Path, body: &str) {
     std::fs::set_permissions(path, perms).expect("chmod");
 }
 
-/// Queue a job for the fixture copy and pre-create its per-job `.ecproj` so
-/// the render skips auto-prepare (the fake CLI only implements `render`).
+/// Prepare a job with the fake transport; the fake CLI only implements render.
 fn queue_job(tmp: &TempTestDir, xdg_data: &Path, tag: &str) -> (String, PathBuf) {
     let psd_path = tmp.path().join(format!("{tag}.psd"));
     let fixture_src =
@@ -57,6 +56,7 @@ fn queue_job(tmp: &TempTestDir, xdg_data: &Path, tag: &str) -> (String, PathBuf)
 
     let run_out = Command::new(bin())
         .env("XDG_DATA_HOME", xdg_data)
+        .env("EFFECTCRAFT_TRANSPORT", "fake")
         .args(["job", "run", &psd_path.to_string_lossy()])
         .output()
         .expect("run job");
