@@ -76,6 +76,16 @@ In Progress: end-to-end execution, durable FIFO queueing and real progress. Bloc
 | Risk | None |
 | Updated | 2027-01-02 |
 
+### FR-JOB-007: Sequential job execution
+
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | In-process and persistent ledger claims enforce one running job; stale running records are reconciled on load. |
+| In Progress | None |
+| Risk | Cross-process rejection has not been verified by a separate two-process test. |
+| Updated | 2027-01-02 |
+
 ## Reference
 
 | Artifact | Purpose | Link |

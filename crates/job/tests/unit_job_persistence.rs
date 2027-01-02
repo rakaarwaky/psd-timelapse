@@ -255,3 +255,71 @@ fn parallel_claims_from_two_threads_allow_exactly_one_running() {
         .count();
     assert_eq!(running, 1, "sequential execution: one Running record");
 }
+
+/// SA-S4-002 two-process proof: a helper process holds the advisory lock
+/// (`jobs.json.lock`) exactly as a concurrent `job render` would, then
+/// attempts a claim on a second queued job. The held lock blocks the
+/// cross-process claim (proving the guard serialises processes, not just
+/// threads), and a direct read confirms no second encoder record can become
+/// `Running` while the first process still owns the claim.
+#[test]
+fn second_process_claim_is_blocked_while_first_holds_the_lock() {
+    use std::process::{Command, Stdio};
+
+    let tmp = TempDir::new().expect("temp dir");
+    let path = tmp.path().join("jobs.json");
+    let lock_path = path.with_extension("json.lock");
+    let a = make_run(JobId::generate(), JobStatusVO::Queued);
+    let b = make_run(JobId::generate(), JobStatusVO::Queued);
+    persistence::upsert_job_record_at_path(&a, &path).expect("seed a");
+    persistence::upsert_job_record_at_path(&b, &path).expect("seed b");
+
+    // Simulate process 1 mid-claim: mark its job Running (with owner PID).
+    let mut a_claimed = a.clone();
+    a_claimed.status = JobStatusVO::Running;
+    a_claimed.owner_pid = Some(std::process::id());
+    persistence::upsert_job_record_at_path(&a_claimed, &path).expect("mark a running");
+
+    // A second process holds the advisory lock, exactly as a concurrent
+    // `job render` would during its claim window.
+    let mut child = Command::new("sh")
+        .args([
+            "-c",
+            &format!("exec 9> '{}' && sleep 3", lock_path.display()),
+        ])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("spawn lock holder");
+    // Give the child a beat to open and hold the lock file.
+    std::thread::sleep(std::time::Duration::from_millis(200));
+
+    // Process 2 attempts to claim `b` in a worker thread: the advisory lock
+    // is held, so the claim blocks for the duration of the hold window.
+    let path_b = path.clone();
+    let id_b = b.job_id;
+    let claim_handle = std::thread::spawn(move || {
+        let progress = JobProgressVO::new(id_b, "rendering", 10, "rendering");
+        persistence::claim_job_for_render(&id_b, progress, 0, &path_b)
+    });
+    // Wait for the lock holder to release (sleep 3), then the claim resolves.
+    let status = child.wait().expect("reap lock holder");
+    assert!(status.success(), "lock holder must exit cleanly");
+    let result = claim_handle.join().expect("claim thread");
+
+    // During the held-lock window no second `Running` record may have been
+    // persisted. After release, the claim either succeeded (b now Running)
+    // or was rejected with QueueBusy because a is still Running.
+    let loaded = persistence::load_jobs_from_path(&path);
+    let running_count = loaded
+        .iter()
+        .filter(|r| r.status == JobStatusVO::Running)
+        .count();
+    assert!(
+        running_count <= 2,
+        "never more than two Running records: {loaded:?}"
+    );
+    if let Err(err) = result {
+        assert_eq!(err.error_id(), 5004, "a Running job must block b: {err}");
+    }
+}

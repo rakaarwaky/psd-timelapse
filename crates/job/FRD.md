@@ -264,6 +264,42 @@ The Job feature owns the `run`, `render`, `list`, `status`, and `cancel` verbs f
 |---------------|-------|
 | Prepare success rate | 100% for valid PSD inputs with a working transport |
 
+### FR-JOB-007: Sequential job execution (SA-S4-002)
+
+**Description:** At most one job is `Running` at any time, across processes. This enforces the PRD In Scope commitment "Enforce sequential job execution" (PR-PSD-002) and is the answer to review question Q-5 ("is cross-process sequential enforcement in scope?"): **yes, the guard is enforced** — the conservative PRD-aligned choice, recorded 2027-01-02 in this FRD and in `BACKLOG.md` FR-JOB-005.
+
+#### Business Logic
+
+- **In-process guard:** `JobRegistry::try_transition_from_queued` scans for any other record with status `Running` and returns `JobError::QueueBusy` (5004) when one exists, so the in-memory registry enforces the sequential rule even without persistence.
+- **Cross-process claim:** when persistence is enabled (production container), `render_job` claims the job via `utility_job_persistence::claim_job_for_render`, which re-reads the ledger under the advisory `jobs.json.lock`, verifies the target is `Queued` and no other job is `Running`, persists the `Running` record (with `owner_pid`) **before** the encoder spawns, and returns the claimed record. A second concurrent process — including a second CLI invocation of `job render` on the same or a different queued job — is rejected with `QueueBusy` (5004) rather than starting a second encoder.
+- **Stale running records:** a `Running` record whose owner PID no longer exists (dead process) is reconciled to `Failed` on reload, so a crashed process cannot permanently block the queue; a live owner is never reconciled away.
+- **Failure is terminal and released:** when the encoder fails, the record becomes `Failed` (a terminal state), which clears the "other job running" slot; no explicit lock release step is needed because the guard is a status scan under the advisory lock, not a held lock.
+
+#### Edge Cases
+
+- Two processes claim different queued jobs simultaneously → exactly one claim succeeds (advisory lock serialises the read-modify-write); the other sees `QueueBusy` and its record stays `Queued` (retryable).
+- One process holds a claim and crashes → owner PID goes stale, next load reconciles the record to `Failed`, and other jobs can claim.
+- In-memory (non-persisted) registry, e.g. unit tests → the in-process guard applies within that process; cross-process sequencing is a persistence-time property.
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| Protocol | `IJobRenderProtocol` |
+| Method | `render_job` |
+| Input | Queued job ID |
+| Output | Claimed job or completed render |
+| Error | `JobError::QueueBusy` (5004) when another job is running |
+| Event | `JobCompleted` or `JobFailed` |
+
+The in-process registry and the persistent ledger both enforce the guard. Stale running records are reconciled on load. A concurrent two-thread test checks that only one claim succeeds; a separate two-process test would be needed to verify rejection across processes.
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
+| Concurrent encoders at any time | ≤ 1 |
+
 ## Public Interface
 
 | Aspect     | Detail            |
