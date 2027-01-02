@@ -289,7 +289,7 @@ impl CapabilitiesJobRender {
                 .arg("--end")
                 .arg(n.to_string());
         }
-        cmd.arg("--progress");
+        cmd.arg("--progress").arg("--gpu");
         // PRD encode contract: carry the canonical CRF to the encoder for MP4.
         // effectcraft-cli 0.27.0 maps `--rate-control quality --video-quality N`
         // to the H.264 constant-rate-factor; the codec is `--format h264`.

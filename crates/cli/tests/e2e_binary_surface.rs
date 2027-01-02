@@ -1,5 +1,36 @@
 use std::process::Command;
 
+#[cfg(unix)]
+#[test]
+fn debug_render_requests_gpu_from_effectcraft() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (dir, psd) = temp_fixture_copy("debug-render-gpu");
+    let fake_cli = dir.join("effectcraft-cli");
+    std::fs::write(
+        &fake_cli,
+        "#!/bin/sh\ngpu=0\nwhile [ $# -gt 0 ]; do\n  case \"$1\" in --gpu) gpu=1;; esac\n  shift\ndone\n[ \"$gpu\" = 1 ]\n",
+    )
+    .expect("write fake CLI");
+    std::fs::set_permissions(&fake_cli, std::fs::Permissions::from_mode(0o755))
+        .expect("make fake CLI executable");
+    let output = Command::new(bin())
+        .current_dir(&dir)
+        .env("PATH", &dir)
+        .env("EFFECTCRAFT_TRANSPORT", "fake")
+        .args(["debug", "render"])
+        .arg(&psd)
+        .args(["--frame", "0"])
+        .output()
+        .expect("run debug render");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    std::fs::remove_dir_all(dir).expect("remove fixture directory");
+}
+
 fn run(args: &[&str]) -> std::process::Output {
     Command::new(env!("CARGO_BIN_EXE_psd-timelapse"))
         .args(args)

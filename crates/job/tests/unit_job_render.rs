@@ -75,7 +75,7 @@ fn fake_render_script(
            printf 'unexpected project args: %s %s %s\\n' \"$1\" \"$2\" \"$3\" >&2\n\
            exit 1\n\
          fi\n\
-         out=\"\"; fmt=\"\"; rate=\"\"; quality=\"\"; start=\"\"; end=\"\"; progress=0\n\
+         out=\"\"; fmt=\"\"; rate=\"\"; quality=\"\"; start=\"\"; end=\"\"; progress=0; gpu=0\n\
          shift 3\n\
          while [ $# -gt 0 ]; do\n\
            case \"$1\" in\n\
@@ -85,6 +85,7 @@ fn fake_render_script(
              --video-quality) quality=\"$2\"; shift 2;;\n\
              --start) start=\"$2\"; shift 2;;\n\
              --end) end=\"$2\"; shift 2;;\n\
+             --gpu) gpu=1; shift;;\n\
              --progress) progress=1; shift;;\n\
              *) printf 'unexpected arg: %s\\n' \"$1\" >&2; exit 1;;\n\
            esac\n\
@@ -97,6 +98,7 @@ fn fake_render_script(
            printf 'missing --progress\\n' >&2\n\
            exit 1\n\
          fi\n\
+         if [ \"$gpu\" != 1 ]; then exit 1; fi\n\
          {extra_checks}\n\
          {write_body}\n\
          exit 0\n",

@@ -151,6 +151,7 @@ impl ICompositorProtocol for CompositorCapability {
             .arg(frame.to_string())
             .arg("--out")
             .arg(out_path)
+            .arg("--gpu")
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped());
